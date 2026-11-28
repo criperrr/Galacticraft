@@ -102,9 +102,14 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -674,6 +679,56 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
         }
         return true;
+    }
+
+    /**
+     * Opens a 27-slot read-only inspection view of the parked rocket's cargo inventory.
+     * Players can inspect every item loaded into the rocket, but cannot insert or extract items
+     * manually (loading/unloading must go through Cargo Loader / Cargo Unloader).
+     */
+    public void openReadOnlyRocketCargo(@NotNull ServerPlayer player) {
+        if (!this.isRocketAssembled()) {
+            return;
+        }
+        SimpleContainer cargo = this.rocketCargo;
+        player.openMenu(new SimpleMenuProvider(
+                (syncId, playerInv, p) -> new ChestMenu(MenuType.GENERIC_9x3, syncId, playerInv, cargo, 3) {
+                    @Override
+                    public void clicked(int slotId, int button, ClickType clickType, Player clickPlayer) {
+                        if (slotId >= 0 && slotId < cargo.getContainerSize()) {
+                            this.sendAllDataToRemote();
+                            return;
+                        }
+                        if (clickType == ClickType.QUICK_MOVE || clickType == ClickType.PICKUP_ALL) {
+                            this.sendAllDataToRemote();
+                            return;
+                        }
+                        super.clicked(slotId, button, clickType, clickPlayer);
+                    }
+
+                    @Override
+                    public @NotNull ItemStack quickMoveStack(Player clickPlayer, int index) {
+                        return ItemStack.EMPTY;
+                    }
+
+                    @Override
+                    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+                        return slot.container != cargo && super.canTakeItemForPickAll(stack, slot);
+                    }
+
+                    @Override
+                    public boolean stillValid(Player checkPlayer) {
+                        return !HangarTerminalBlockEntity.this.isRemoved()
+                                && HangarTerminalBlockEntity.this.isRocketAssembled()
+                                && checkPlayer.distanceToSqr(
+                                        HangarTerminalBlockEntity.this.getPadCenterPos().getX() + 0.5,
+                                        HangarTerminalBlockEntity.this.getPadCenterPos().getY() + 1.5,
+                                        HangarTerminalBlockEntity.this.getPadCenterPos().getZ() + 0.5
+                                ) <= 256.0;
+                    }
+                },
+                Component.literal("Carga do Foguete (Somente Leitura)")
+        ));
     }
 
     private void tickLaunchSequence(Level level) {

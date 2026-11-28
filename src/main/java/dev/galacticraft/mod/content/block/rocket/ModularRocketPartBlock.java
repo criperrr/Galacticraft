@@ -183,6 +183,17 @@ public class ModularRocketPartBlock extends BaseEntityBlock {
     @Override
     protected @NotNull InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof ModularRocketPartBlockEntity be) {
+            if (player.isShiftKeyDown() && be.getAssembledTerminalPos() != null) {
+                if (level.isClientSide) {
+                    return InteractionResult.SUCCESS;
+                }
+                if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                        && level.getBlockEntity(be.getAssembledTerminalPos()) instanceof dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity terminal
+                        && terminal.isRocketAssembled()) {
+                    terminal.openReadOnlyRocketCargo(serverPlayer);
+                    return InteractionResult.CONSUME;
+                }
+            }
             if (be.isSciencePayloadModule() && !be.getScienceDrive().isEmpty()) {
                 ItemInteractionResult res = be.handleScienceModuleInteraction(level, player, InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                 if (res.consumesAction()) {
