@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:galacticraft/moon_dungeon_key",
+  "parent": "minecraft:galacticraft/moon",
   "criteria": {
     "buggy_schematic": {
       "conditions": {
