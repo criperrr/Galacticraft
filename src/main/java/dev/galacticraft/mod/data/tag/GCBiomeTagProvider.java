@@ -188,8 +188,6 @@ public class GCBiomeTagProvider extends FabricTagProvider<Biome> {
 
         this.tag(GCBiomeTags.MOON_RUINS_HAS_STRUCTURE)
                 .add(GCBiomes.Moon.BASALTIC_MARE);
-        this.tag(GCBiomeTags.MOON_BOSS_HAS_STRUCTURE)
-                .addTag(GCBiomeTags.MOON);
 
         this.tag(BiomeTags.WITHOUT_PATROL_SPAWNS)
                 .addTag(GCBiomeTags.MOON)

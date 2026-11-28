@@ -125,7 +125,6 @@ public class GCModelProvider extends FabricModelProvider {
         this.createMoonTurf(generator);
         generator.createTrivialCube(GCBlocks.MOON_DIRT);
         createRotatedDelegate(generator, GCBlocks.MOON_DIRT_PATH);
-        generator.createTrivialCube(GCBlocks.MOON_DUNGEON_BRICK);
         generator.createTrivialCube(GCBlocks.CHISELED_MOON_ROCK_BRICK);
         generator.createAxisAlignedPillarBlock(GCBlocks.MOON_ROCK_PILLAR, TexturedModel.COLUMN);
         generator.createAxisAlignedPillarBlock(GCBlocks.OLIVINE_BLOCK, TexturedModel.COLUMN);
@@ -475,8 +474,6 @@ public class GCModelProvider extends FabricModelProvider {
 
         // DUMMY
         generator.createAirLikeBlock(GCBlocks.SOLAR_PANEL_PART, GCItems.BLUE_SOLAR_WAFER);
-        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.BOSS_SPAWNER, ModelTemplates.PARTICLE_ONLY.create(GCBlocks.BOSS_SPAWNER, TextureMapping.particle(Blocks.SPAWNER), generator.modelOutput)));
-        generator.delegateItemModel(GCBlocks.BOSS_SPAWNER, ModelLocationUtils.getModelLocation(Blocks.SPAWNER));
 
         // MISC MACHINES
 //        generator.createNonTemplateModelBlock(GCBlocks.CRYOGENIC_CHAMBER);

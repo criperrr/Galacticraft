@@ -146,7 +146,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.MOON_TURF, "Moon Turf");
         this.block(GCBlocks.MOON_DIRT, "Moon Dirt");
         this.block(GCBlocks.MOON_DIRT_PATH, "Moon Dirt Path");
-        this.block(GCBlocks.MOON_DUNGEON_BRICK, "Moon Dungeon Brick");
 
         this.block(GCBlocks.MOON_SURFACE_ROCK, "Moon Surface Rock");
         this.block(GCBlocks.MOON_SURFACE_ROCK_SLAB, "Moon Surface Rock Slab");
@@ -634,7 +633,6 @@ public class GCTranslationProvider extends TranslationProvider {
         // MISC WORLD GEN
         this.block(GCBlocks.CAVERNOUS_VINES, "Cavernous Vines");
         this.block(GCBlocks.CAVERNOUS_VINES_PLANT, "Cavernous Vines Plant");
-        this.block(GCBlocks.BOSS_SPAWNER, "Boss Spawner");
 
         // MULTIBLOCK PARTS
         this.block(GCBlocks.SOLAR_PANEL_PART, "Solar Panel");
@@ -1249,7 +1247,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.entity(GCEntityTypes.EVOLVED_EVOKER, "Evolved Evoker");
         this.entity(GCEntityTypes.EVOLVED_PILLAGER, "Evolved Pillager");
         this.entity(GCEntityTypes.EVOLVED_SKELETON, "Evolved Skeleton");
-        this.entity(GCEntityTypes.SKELETON_BOSS, "Evolved Skeleton Boss");
         this.entity(GCEntityTypes.EVOLVED_SPIDER, "Evolved Spider");
         this.entity(GCEntityTypes.EVOLVED_VINDICATOR, "Evolved Vindicator");
         this.entity(GCEntityTypes.EVOLVED_WITCH, "Evolved Witch");
@@ -1509,7 +1506,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.deathBy(GCDamageTypes.VINE_POISON, "%s succumbed to the poison of some vines",
                 "%s succumbed to the poison of some vines while trying to escape %s");
 
-        this.add(Boss.SKELETON_BOSS_DESPAWN, "Boss despawned, don't leave the boss room while fighting! Re-enter room to respawn boss.");
     }
 
     protected void generateRocketPartTranslations() {
@@ -1545,10 +1541,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Subtitles.OXYGEN_FAN, "Oxygen Fan hums");
         this.add(Subtitles.PARACHUTE, "Parachute opens");
         this.add(Subtitles.ROCKET_IGNITE, "Rocket ignites");
-        this.add(Subtitles.SKELETON_BOSS_DEATH, "Evolved Skeleton Boss dies");
-        this.add(Subtitles.SKELETON_BOSS_LAUGH, "Evolved Skeleton Boss laughs");
-        this.add(Subtitles.SKELETON_BOSS_OOH, "Ooh");
-        this.add(Subtitles.SKELETON_BOSS_OUCH, "Ouch");
         this.add(Subtitles.SLIMELING_DEATH, "Slimeling dies");
     }
 
@@ -1949,8 +1941,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.advancement(Advancements.CHEESE_TAX, "Cheese Tax", "Give Cheese to a pet Wolf");
         this.advancement(Advancements.THROW_METEOR_CHUNK, "Nice to Meteor You", "Hit a mob with a Throwable Meteor Chunk");
         this.advancement(Advancements.SPACE_STATION, "Space Station", "Create your own Space Station!");
-        this.advancement(Advancements.MOON_DUNGEON, "Worse than a Wither", "Find an Evolved Skeleton Boss in a Moon Dungeon");
-        this.advancement(Advancements.MOON_DUNGEON_KEY, "I Has the Key", "Kill the boss in the Moon Dungeon, and steal its key");
         this.advancement(Advancements.BUGGY_SCHEMATIC, "Glitchy Schematic", "Obtain a Moon Buggy Schematic");
         this.advancement(Advancements.BUGGY, "Buggy", "Weld a Moon Buggy together");
     }

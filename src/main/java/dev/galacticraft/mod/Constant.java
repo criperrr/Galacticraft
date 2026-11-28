@@ -95,7 +95,6 @@ public interface Constant {
         String MOON_SURFACE_ROCK_STAIRS = "moon_surface_rock_stairs";
         String MOON_SURFACE_ROCK_SLAB = "moon_surface_rock_slab";
         String MOON_SURFACE_ROCK_WALL = "moon_surface_rock_wall";
-        String MOON_DUNGEON_BRICK = "moon_dungeon_brick";
 
         String MOON_ROCK = "moon_rock";
         String MOON_ROCK_SLAB = "moon_rock_slab";
@@ -430,7 +429,6 @@ public interface Constant {
         String TREASURE_CHEST_TIER_2 = "treasure_chest_tier_2";
         String TREASURE_CHEST_TIER_3 = "treasure_chest_tier_3";
         String CRASHED_PROBE_BLOCK = "crashed_probe";
-        String BOSS_SPAWNER = "boss_spawner";
 
         // Moon Cheese
         String MOON_CHEESE_BLOCK = "moon_cheese_block";
@@ -1507,7 +1505,6 @@ public interface Constant {
         String COMET_CUBE = "comet_cube";
         String GAZER = "gazer";
         String FALLING_METEOR = "falling_meteor";
-        String EVOLVED_SKELETON_BOSS = "evolved_skeleton_boss";
         String SLIMELING = "slimeling";
         String GRAPPLE = "grapple";
         String MODULAR_ROCKET_FLIGHT = "modular_rocket_flight";
@@ -1545,7 +1542,6 @@ public interface Constant {
         String COMET_CUBE = "textures/entity/comet_cube.png";
         String GAZER = "textures/entity/gazer.png";
         String LANDER = "textures/entity/lander.png";
-        String SKELETON_BOSS = "textures/entity/skeletonboss.png";
         String SLIMELING = "textures/entity/slimeling.png";
     }
 
@@ -1903,7 +1899,6 @@ public interface Constant {
         String LEAVE_ROCKET_DURING_COUNTDOWN = "leave_rocket_during_countdown";
         String ROCKET_LAUNCH = "launch_rocket";
         String SAFE_LANDING = "safe_landing";
-        String FIND_MOON_BOSS = "boss_moon";
         String CREATE_SPACE_STATION = "create_space_station";
     }
 }

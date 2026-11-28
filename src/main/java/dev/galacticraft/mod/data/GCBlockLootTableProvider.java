@@ -89,7 +89,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.MOON_TURF);
         this.dropSelf(GCBlocks.MOON_DIRT);
         this.dropOther(GCBlocks.MOON_DIRT_PATH, GCBlocks.MOON_DIRT);
-        this.dropSelf(GCBlocks.MOON_DUNGEON_BRICK);
 
         this.dropSelf(GCBlocks.MOON_SURFACE_ROCK);
         this.dropSelf(GCBlocks.MOON_SURFACE_ROCK_SLAB);
@@ -483,7 +482,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.LUNAR_CARTOGRAPHY_TABLE);
 
         this.add(GCBlocks.CAVERNOUS_VINES, BlockLootSubProvider::createShearsOnlyDrop);
-        this.add(GCBlocks.BOSS_SPAWNER, noDrop());
 
         this.add(GCBlocks.FUELING_PAD, this::createLaunchPadTable);
         this.add(GCBlocks.ROCKET_LAUNCH_PAD, this::createLaunchPadTable);

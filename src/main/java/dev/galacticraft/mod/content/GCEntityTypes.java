@@ -26,7 +26,6 @@ import dev.galacticraft.api.entity.attribute.GcApiEntityAttributes;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Constant.Entity;
 import dev.galacticraft.mod.content.entity.*;
-import dev.galacticraft.mod.content.entity.boss.SkeletonBoss;
 import dev.galacticraft.mod.content.entity.evolved.*;
 import dev.galacticraft.mod.content.entity.moon.*;
 import dev.galacticraft.mod.content.entity.vehicle.Buggy;
@@ -222,14 +221,6 @@ public class GCEntityTypes {
             .updateInterval(1)
             .alwaysUpdateVelocity(true)
             .build());
-    // Bosses
-    public static final EntityType<SkeletonBoss> SKELETON_BOSS = ENTITIES.register(Entity.EVOLVED_SKELETON_BOSS, EntityType.Builder.of(SkeletonBoss::new, MobCategory.MONSTER)
-            .sized(1.5F, 4.0F)
-            .fireImmune()
-            .clientTrackingRange(80)
-            .updateInterval(3)
-            .alwaysUpdateVelocity(true)
-            .build());
 
     public static void register() {
         FabricDefaultAttributeRegistry.register(MOON_VILLAGER, MoonVillagerEntity.createMobAttributes().add(GcApiEntityAttributes.CAN_BREATHE_IN_SPACE, 1.0D));
@@ -249,6 +240,5 @@ public class GCEntityTypes {
         FabricDefaultAttributeRegistry.register(GREY, GreyEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(ARCH_GREY, ArchGreyEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(SLIMELING, SlimelingEntity.createAttributes());
-        FabricDefaultAttributeRegistry.register(SKELETON_BOSS, SkeletonBoss.createAttributes().add(GcApiEntityAttributes.CAN_BREATHE_IN_SPACE, 1.0D));
     }
 }

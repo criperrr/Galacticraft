@@ -521,35 +521,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
                 .addCriterion("create_space_station", CreateSpaceStationTrigger.TriggerInstance.created())
                 .save(consumer, Constant.MOD_ID + "/space_station");
 
-        AdvancementHolder moonDungeonAdvancement = Advancement.Builder.advancement().parent(moonAdvancement)
-                .display(
-                        GCBlocks.MOON_DUNGEON_BRICK,
-                        title(MOON_DUNGEON),
-                        description(MOON_DUNGEON),
-                        null,
-                        AdvancementType.GOAL,
-                        true,
-                        true,
-                        false
-                )
-                .addCriterion("found_moon_dungeon", FindMoonBossTrigger.TriggerInstance.found())
-                .save(consumer, Constant.MOD_ID + "/moon_dungeon");
-
-        AdvancementHolder moonDungeonKeyAdvancement = Advancement.Builder.advancement().parent(moonDungeonAdvancement)
-                .display(
-                        Items.TRIAL_KEY,
-                        title(MOON_DUNGEON_KEY),
-                        description(MOON_DUNGEON_KEY),
-                        null,
-                        AdvancementType.CHALLENGE,
-                        true,
-                        true,
-                        false
-                )
-                .addCriterion("moon_dungeon_key", InventoryChangeTrigger.TriggerInstance.hasItems(GCBlocks.BOSS_SPAWNER))
-                .save(consumer, Constant.MOD_ID + "/moon_dungeon_key");
-
-        AdvancementHolder buggySchematicAdvancement = Advancement.Builder.advancement().parent(moonDungeonKeyAdvancement)
+        AdvancementHolder buggySchematicAdvancement = Advancement.Builder.advancement().parent(moonAdvancement)
                 .display(
                         GCItems.MOON_BUGGY_SCHEMATIC,
                         title(BUGGY_SCHEMATIC),
