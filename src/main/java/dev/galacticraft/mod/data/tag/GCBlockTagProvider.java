@@ -926,6 +926,8 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.FUSION_MAGNET_COIL,
                 GCBlocks.FUSION_PLASMA_GLASS,
                 GCBlocks.FUEL_LOADER,
+                GCBlocks.CARGO_LOADER,
+                GCBlocks.CARGO_UNLOADER,
                 GCBlocks.OXYGEN_COLLECTOR,
                 GCBlocks.OXYGEN_SEALER,
                 GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR,

@@ -73,6 +73,11 @@ public final class GCMachineStatuses {
     public static final MachineStatus NOT_ENOUGH_FUEL = MachineStatus.create(Translations.MachineStatus.NOT_ENOUGH_FUEL, ChatFormatting.RED, MachineStatus.Type.MISSING_FLUIDS);
     public static final MachineStatus NO_ROCKET = MachineStatus.create(Translations.MachineStatus.NO_ROCKET, ChatFormatting.RED, MachineStatus.Type.MISSING_RESOURCE);
     public static final MachineStatus ROCKET_IS_FULL = MachineStatus.create(Translations.MachineStatus.ROCKET_IS_FULL, ChatFormatting.GOLD, MachineStatus.Type.OUTPUT_FULL);
+    public static final MachineStatus LOADING_CARGO = MachineStatus.create(Translations.MachineStatus.LOADING_CARGO, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
+    public static final MachineStatus UNLOADING_CARGO = MachineStatus.create(Translations.MachineStatus.UNLOADING_CARGO, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
+    public static final MachineStatus NO_ITEMS = MachineStatus.create(Translations.MachineStatus.NO_ITEMS, ChatFormatting.RED, MachineStatus.Type.MISSING_ITEMS);
+    public static final MachineStatus INVENTORY_FULL = MachineStatus.create(Translations.MachineStatus.INVENTORY_FULL, ChatFormatting.GOLD, MachineStatus.Type.OUTPUT_FULL);
+    public static final MachineStatus ROCKET_EMPTY = MachineStatus.create(Translations.MachineStatus.ROCKET_EMPTY, ChatFormatting.YELLOW, MachineStatus.Type.MISSING_ITEMS);
 
     // Food Canner
     public static final MachineStatus CANNING = MachineStatus.create(Translations.MachineStatus.CANNING, ChatFormatting.GREEN, MachineStatus.Type.WORKING);

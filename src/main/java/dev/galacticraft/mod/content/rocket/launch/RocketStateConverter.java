@@ -33,8 +33,10 @@ import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -108,13 +110,69 @@ public final class RocketStateConverter {
                 oxygenDroplets,
                 assembledPartPositions,
                 passengerUuids,
+                null,
                 level::addFreshEntity
         );
     }
 
+    public static @Nullable ModularRocketFlightEntity convertToFlightEntity(
+            @NotNull ServerLevel level,
+            @NotNull BlockPos padCenter,
+            @NotNull Direction padFacing,
+            @Nullable BlockPos originTerminalPos,
+            @NotNull RocketAssemblyGraph graph,
+            long energyGj,
+            long oxygenDroplets,
+            @NotNull List<BlockPos> assembledPartPositions,
+            @NotNull List<UUID> passengerUuids,
+            @Nullable NonNullList<ItemStack> cargoStacks
+    ) {
+        return convertToFlightEntity(
+                level,
+                padCenter,
+                padFacing,
+                originTerminalPos,
+                graph,
+                energyGj,
+                oxygenDroplets,
+                assembledPartPositions,
+                passengerUuids,
+                cargoStacks,
+                level::addFreshEntity
+        );
+    }
+
+    public static @Nullable ModularRocketFlightEntity convertToFlightEntity(
+            @NotNull ServerLevel level,
+            @NotNull BlockPos padCenter,
+            @NotNull Direction padFacing,
+            @Nullable BlockPos originTerminalPos,
+            @NotNull RocketAssemblyGraph graph,
+            long energyGj,
+            long oxygenDroplets,
+            @NotNull List<BlockPos> assembledPartPositions,
+            @NotNull List<UUID> passengerUuids,
+            @NotNull Predicate<ModularRocketFlightEntity> entitySpawner
+    ) {
+        return convertToFlightEntity(
+                level,
+                padCenter,
+                padFacing,
+                originTerminalPos,
+                graph,
+                energyGj,
+                oxygenDroplets,
+                assembledPartPositions,
+                passengerUuids,
+                null,
+                entitySpawner
+        );
+    }
+
     /**
-     * Overload accepting an explicit {@code entitySpawner} predicate (defaults to {@code level::addFreshEntity})
-     * to permit deterministic rollback failure-injection verification in automated tests.
+     * Overload accepting an explicit {@code cargoStacks} snapshot and {@code entitySpawner} predicate
+     * (defaults to {@code level::addFreshEntity}) to permit deterministic rollback failure-injection
+     * verification in automated tests.
      */
     public static @Nullable ModularRocketFlightEntity convertToFlightEntity(
             @NotNull ServerLevel level,
@@ -126,6 +184,7 @@ public final class RocketStateConverter {
             long oxygenDroplets,
             @NotNull List<BlockPos> assembledPartPositions,
             @NotNull List<UUID> passengerUuids,
+            @Nullable NonNullList<ItemStack> cargoStacks,
             @NotNull Predicate<ModularRocketFlightEntity> entitySpawner
     ) {
         if (graph.isEmpty() || assembledPartPositions.isEmpty()) {
@@ -169,6 +228,9 @@ public final class RocketStateConverter {
                 passengerUuids,
                 scienceDrives
         );
+        if (cargoStacks != null) {
+            flightEntity.loadCargoStacks(cargoStacks);
+        }
 
         // 2. STRICT ROLLBACK ORDER: Spawn entity into the world BEFORE mutating or clearing any block!
         if (!entitySpawner.test(flightEntity)) {
@@ -294,15 +356,21 @@ public final class RocketStateConverter {
             return false;
         }
 
-        // 4. If landed back on a formed HangarTerminal's launchpad, restore exact per-stage fuel, energy & oxygen
+        // 4. If landed back on a formed HangarTerminal's launchpad, restore exact per-stage fuel, energy, oxygen & cargo
         HangarTerminalBlockEntity nearbyTerminal = findFormedTerminalForPad(level, groundPos);
         if (nearbyTerminal != null) {
             nearbyTerminal.adoptLandedModularRocket(
                     placedMasters,
                     graph,
                     flightEntity.getStoredEnergyGj(),
-                    flightEntity.getStoredOxygenDroplets()
+                    flightEntity.getStoredOxygenDroplets(),
+                    flightEntity.copyCargoStacks()
             );
+            flightEntity.getCargoInventory().clearContent();
+        } else if (!flightEntity.getCargoInventory().isEmpty()) {
+            // Wild terrain touchdown (landing legs): drop cargo safely beside the rocket so items are never lost
+            Containers.dropContents(level, landingBasePos.above(), flightEntity.getCargoInventory());
+            flightEntity.getCargoInventory().clearContent();
         }
 
         // 5. Safely dismount all passengers onto solid ground beside the rocket and discard flight entity

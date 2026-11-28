@@ -435,6 +435,11 @@ public interface Translations {
         String NOT_ENOUGH_FUEL = "ui.galacticraft.status.not_enough_fuel";
         String NO_ROCKET = "ui.galacticraft.status.no_rocket";
         String ROCKET_IS_FULL = "ui.galacticraft.status.rocket_is_full";
+        String LOADING_CARGO = "ui.galacticraft.status.loading_cargo";
+        String UNLOADING_CARGO = "ui.galacticraft.status.unloading_cargo";
+        String NO_ITEMS = "ui.galacticraft.status.no_items";
+        String INVENTORY_FULL = "ui.galacticraft.status.inventory_full";
+        String ROCKET_EMPTY = "ui.galacticraft.status.rocket_empty";
         String CANNING = "ui.galacticraft.status.canning";
         String TRANSFERRING_CAN = "ui.galacticraft.status.transferring_can";
         String NO_FOOD = "ui.galacticraft.status.no_food";
