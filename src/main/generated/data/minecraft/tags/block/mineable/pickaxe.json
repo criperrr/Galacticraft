@@ -208,7 +208,6 @@
     "galacticraft:moon_dirt",
     "galacticraft:moon_dirt_path",
     "galacticraft:moon_surface_rock",
-    "galacticraft:moon_dungeon_brick",
     "galacticraft:mars_surface_rock",
     "galacticraft:mars_sub_surface_rock",
     "galacticraft:mars_basalt",
@@ -351,7 +350,6 @@
     "galacticraft:canned_food",
     "galacticraft:vacuum_glass_strong",
     "galacticraft:olivine_glass",
-    "galacticraft:olivine_glass_pane",
-    "galacticraft:boss_spawner"
+    "galacticraft:olivine_glass_pane"
   ]
 }

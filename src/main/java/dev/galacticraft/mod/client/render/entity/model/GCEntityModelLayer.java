@@ -44,9 +44,6 @@ public class GCEntityModelLayer {
     public static final ModelLayerLocation PARACHEST = registerModelLayer("parachest");
     public static final ModelLayerLocation MOON_VILLAGER = registerModelLayer("moon_villager");
 
-    // Bosses
-    public static final ModelLayerLocation SKELETON_BOSS = registerModelLayer("skeleton_boss");
-
     // Block Entity Renderers
     public static final ModelLayerLocation FLAG = registerModelLayer("flag");
     public static final ModelLayerLocation SOLAR_PANEL = registerModelLayer("solar_panel");
@@ -67,8 +64,6 @@ public class GCEntityModelLayer {
         EntityModelLayerRegistry.registerModelLayer(LANDER, LanderModel::createBodyLayer);
         EntityModelLayerRegistry.registerModelLayer(PARACHEST, ParachestModel::createParachuteLayer);
         EntityModelLayerRegistry.registerModelLayer(MOON_VILLAGER, MoonVillagerModel::createBodyLayer);
-
-        EntityModelLayerRegistry.registerModelLayer(SKELETON_BOSS, EvolvedSkeletonBossModel::createBodyLayer);
 
         EntityModelLayerRegistry.registerModelLayer(FLAG, FlagBlockEntityRenderer::createBodyLayer);
         EntityModelLayerRegistry.registerModelLayer(SOLAR_PANEL, SolarPanelBlockEntityRenderer::getTexturedModelData);

@@ -54,8 +54,6 @@ public interface Translations {
         String CHEESE_TAX = "advancement.galacticraft.cheese_tax";
         String THROW_METEOR_CHUNK = "advancement.galacticraft.throw_meteor_chunk";
         String SPACE_STATION = "advancement.galacticraft.space_station";
-        String MOON_DUNGEON = "advancement.galacticraft.moon_dungeon";
-        String MOON_DUNGEON_KEY = "advancement.galacticraft.moon_dungeon_key";
         String BUGGY_SCHEMATIC = "advancement.galacticraft.buggy_schematic";
         String BUGGY = "advancement.galacticraft.buggy";
     }
@@ -148,10 +146,6 @@ public interface Translations {
         String OXYGEN_FAN = "subtitles.galacticraft.machine.oxygen.fan";
         String PARACHUTE = "subtitles.galacticraft.player.parachute";
         String ROCKET_IGNITE = "subtitles.galacticraft.entity.rocket.ignite";
-        String SKELETON_BOSS_DEATH = "subtitles.galacticraft.entity.skeleton_boss.death";
-        String SKELETON_BOSS_LAUGH = "subtitles.galacticraft.entity.skeleton_boss.laugh";
-        String SKELETON_BOSS_OOH = "subtitles.galacticraft.entity.skeleton_boss.ooh";
-        String SKELETON_BOSS_OUCH = "subtitles.galacticraft.entity.skeleton_boss.ouch";
         String SLIMELING_DEATH = "subtitles.galacticraft.entity.slimeling.death";
     }
 
@@ -570,7 +564,6 @@ public interface Translations {
     }
 
     interface Boss {
-        String SKELETON_BOSS_DESPAWN = "gui.skeleton_boss.message";
     }
 
     interface Misc {

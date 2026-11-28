@@ -23,11 +23,7 @@
 package dev.galacticraft.mod.world.gen.structure;
 
 import dev.galacticraft.mod.Constant;
-import dev.galacticraft.mod.content.GCBlocks;
-import dev.galacticraft.mod.structure.GCStructurePieceTypes;
 import dev.galacticraft.mod.structure.GCStructureTemplatePools;
-import dev.galacticraft.mod.structure.dungeon.DungeonConfiguration;
-import dev.galacticraft.mod.structure.dungeon.DungeonStructure;
 import dev.galacticraft.mod.tag.GCBiomeTags;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderOwner;
@@ -55,7 +51,6 @@ public class GCStructures {
         public static final ResourceKey<Structure> RUINS = key("moon_ruins");
         public static final ResourceKey<Structure> PILLAGER_BASE = key("moon_pillager_base");
         public static final ResourceKey<Structure> VILLAGE = key("moon_village");
-        public static final ResourceKey<Structure> BOSS = key("moon_boss");
     }
 
     private static ResourceKey<Structure> key(String id) {
@@ -87,8 +82,6 @@ public class GCStructures {
                 true,
                 Heightmap.Types.WORLD_SURFACE_WG
         ));
-        context.register(Moon.BOSS, new DungeonStructure(new Structure.StructureSettings(biomeLookup.getOrThrow(GCBiomeTags.MOON_BOSS_HAS_STRUCTURE)), new DungeonConfiguration(GCBlocks.MOON_DUNGEON_BRICK.defaultBlockState(), 25, 8, 16,
-                5, 6, GCStructurePieceTypes.ROOM_BOSS, GCStructurePieceTypes.ROOM_TREASURE)));
     }
 
     @Contract("_ -> new")

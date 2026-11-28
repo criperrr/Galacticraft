@@ -246,20 +246,6 @@ public class GCEntityLoot extends GCEntityLootSubProvider {
                                         )
                         )
         );
-
-        add(GCEntityTypes.SKELETON_BOSS,
-                LootTable.lootTable()
-                        .withPool(
-                                LootPool.lootPool()
-                                        .setRolls(ConstantValue.exactly(1.0F))
-                                        .add(LootItem.lootTableItem(Items.ARROW)) // Replace with key
-                        )
-                        .withPool(
-                                LootPool.lootPool()
-                                        .setRolls(ConstantValue.exactly(1.0F))
-                                        .add(LootItem.lootTableItem(Items.WITHER_SKELETON_SKULL))
-                        )
-        );
     }
 
     @Override

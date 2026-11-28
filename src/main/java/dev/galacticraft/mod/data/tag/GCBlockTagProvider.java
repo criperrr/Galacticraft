@@ -108,7 +108,6 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 .add(Blocks.SPAWNER)
                 .add(Blocks.TRIAL_SPAWNER)
                 .add(Blocks.VAULT)
-                .add(GCBlocks.BOSS_SPAWNER)
                 .add(GCBlocks.MOON_CHEESE_LEAVES);
 
         this.tag(GCBlockTags.FOOTPRINTS)
@@ -843,8 +842,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 .add(GCBlocks.CHISELED_MOON_ROCK_BRICK)
                 .add(GCBlocks.MOON_BASALT_BRICK)
                 .add(GCBlocks.CRACKED_MOON_BASALT_BRICK)
-                .add(GCBlocks.MERCURY_BASALT_BRICK)
-                .add(GCBlocks.MOON_DUNGEON_BRICK);
+                .add(GCBlocks.MERCURY_BASALT_BRICK);
 
         this.tag(BlockTags.BEACON_BASE_BLOCKS)
                 .add(GCBlocks.TIN_BLOCK)
@@ -1254,7 +1252,6 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                         GCBlocks.MOON_DIRT,
                         GCBlocks.MOON_DIRT_PATH,
                         GCBlocks.MOON_SURFACE_ROCK,
-                        GCBlocks.MOON_DUNGEON_BRICK,
                         GCBlocks.MARS_SURFACE_ROCK,
                         GCBlocks.MARS_SUB_SURFACE_ROCK,
                         GCBlocks.MARS_BASALT,
@@ -1401,8 +1398,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                         GCBlocks.CANNED_FOOD,
                         GCBlocks.STRONG_VACUUM_GLASS,
                         GCBlocks.OLIVINE_GLASS,
-                        GCBlocks.OLIVINE_GLASS_PANE,
-                        GCBlocks.BOSS_SPAWNER
+                        GCBlocks.OLIVINE_GLASS_PANE
                 );
 
         this.tag(BlockTags.MINEABLE_WITH_AXE)
@@ -1562,8 +1558,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.RAW_URANIUM_BLOCK,
                 GCBlocks.URANIUM_BLOCK,
                 GCBlocks.LONSDALEITE_BLOCK,
-                GCBlocks.OLIVINE_GLASS,
-                GCBlocks.MOON_DUNGEON_BRICK
+                GCBlocks.OLIVINE_GLASS
         );
 
         var replaceableTagAppender = this.tag(BlockTags.REPLACEABLE);

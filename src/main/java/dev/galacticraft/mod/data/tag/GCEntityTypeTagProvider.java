@@ -78,8 +78,7 @@ public class GCEntityTypeTagProvider extends FabricTagProvider.EntityTypeTagProv
                 .add(GCEntityTypes.LANDER);
 
         this.getOrCreateTagBuilder(EntityTypeTags.SKELETONS)
-                .add(GCEntityTypes.EVOLVED_SKELETON)
-                .add(GCEntityTypes.SKELETON_BOSS);
+                .add(GCEntityTypes.EVOLVED_SKELETON);
         this.getOrCreateTagBuilder(EntityTypeTags.ZOMBIES)
                 .add(GCEntityTypes.EVOLVED_ZOMBIE);
         this.getOrCreateTagBuilder(EntityTypeTags.RAIDERS)

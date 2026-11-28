@@ -68,7 +68,6 @@ public class GCCreativeModeTabs {
                 output.accept(MOON_TURF);
                 output.accept(MOON_DIRT);
                 output.accept(MOON_DIRT_PATH);
-                output.accept(MOON_DUNGEON_BRICK);
 
                 output.accept(MOON_SURFACE_ROCK);
                 output.accept(MOON_SURFACE_ROCK_STAIRS);

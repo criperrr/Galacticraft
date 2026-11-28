@@ -41,10 +41,6 @@ public class GCSounds {
     public static final SoundEvent VEHICLE_PROPELLER = register("entity.vehicle.propeller");
     public static final SoundEvent VEHICLE_VTOL_THRUSTER = register("entity.vehicle.vtol_thruster");
     public static final SoundEvent VEHICLE_GEAR_HYDRAULICS = register("entity.vehicle.gear_hydraulics");
-    public static final SoundEvent SKELETON_BOSS_DEATH = register("entity.skeleton_boss.death");
-    public static final SoundEvent SKELETON_BOSS_LAUGH = register("entity.skeleton_boss.laugh");
-    public static final SoundEvent SKELETON_BOSS_OOH = register("entity.skeleton_boss.ooh");
-    public static final SoundEvent SKELETON_BOSS_OUCH = register("entity.skeleton_boss.ouch");
     public static final SoundEvent METEOR_THROW = register("entity.meteor_chunk.throw");
     public static final SoundEvent ROCKET_IGNITE = register("entity.rocket.ignite");
     public static final SoundEvent SLIMELING_DEATH = register("entity.slimeling.death");
