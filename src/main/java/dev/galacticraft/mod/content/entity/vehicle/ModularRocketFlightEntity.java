@@ -176,6 +176,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             ModularRocketFlightEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> SUICIDE_BURN_ALT = SynchedEntityData.defineId(
             ModularRocketFlightEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> HAS_CHILD_HITBOXES = SynchedEntityData.defineId(
+            ModularRocketFlightEntity.class, EntityDataSerializers.BOOLEAN);
 
     private float pitchDegO = 0.0F;
     private float yawDegO = 0.0F;
@@ -190,6 +192,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private final List<UUID> crewUuids = new ArrayList<>();
     private final Map<BlockPos, ItemStack> partScienceDrives = new LinkedHashMap<>();
     private final SimpleContainer cargoInventory = new SimpleContainer(27);
+    private final List<VehiclePartEntity> childHitboxes = new ArrayList<>();
+    private int childHitboxSignature = -1;
+    private @Nullable UUID remoteOperatorUuid = null;
 
     // Control inputs & runtime counters
     private float pilotPitchInput = 0.0F;
@@ -242,6 +247,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         builder.define(AGL_BLOCKS, 0.0F);
         builder.define(HOVER_THROTTLE, 0.5F);
         builder.define(SUICIDE_BURN_ALT, 40.0F);
+        builder.define(HAS_CHILD_HITBOXES, false);
     }
 
     @Override
@@ -254,7 +260,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     @Override
     public @NotNull EntityDimensions getDimensions(@NotNull Pose pose) {
-        float w = Math.max(1.5F, this.getMaxRadiusBlocks() * 2.0F);
+        float w = Math.max(1.2F, this.getMaxRadiusBlocks() * 1.85F);
         float h = Math.max(2.0F, this.getTotalHeightBlocks());
         return EntityDimensions.scalable(w, h);
     }
@@ -463,7 +469,115 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     @Override
     public boolean canBeCollidedWith() {
-        return true;
+        return !this.entityData.get(HAS_CHILD_HITBOXES);
+    }
+
+    @Override
+    public boolean canCollideWith(Entity other) {
+        if (other instanceof VehiclePartEntity || this.hasPassenger(other)) {
+            return false;
+        }
+        return super.canCollideWith(other);
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    public boolean hasSolidChildHitboxes() {
+        return !this.childHitboxes.isEmpty() || this.entityData.get(HAS_CHILD_HITBOXES);
+    }
+
+    public boolean isUnmanned() {
+        return this.getAssemblyGraph().crewSeats().isEmpty();
+    }
+
+    public @Nullable UUID getRemoteOperatorUuid() {
+        return this.remoteOperatorUuid;
+    }
+
+    public void setRemoteOperator(@Nullable UUID operatorUuid) {
+        this.remoteOperatorUuid = operatorUuid;
+    }
+
+    public boolean isRemoteOperator(@NotNull Player player) {
+        return this.remoteOperatorUuid != null && this.remoteOperatorUuid.equals(player.getUUID());
+    }
+
+    public float getTotalFuelPercent() {
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        long cap = 0L;
+        long cur = 0L;
+        for (RocketStageNode stage : graph.activeStages()) {
+            cap += stage.totalFuelCapacityDroplets();
+            cur += stage.totalCurrentFuelDroplets();
+        }
+        if (cap <= 0L) {
+            return 100.0F;
+        }
+        return Math.clamp((float) cur * 100.0F / (float) cap, 0.0F, 100.0F);
+    }
+
+    public @NotNull String getUnmannedLabel() {
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        for (MountedPartNode part : graph.allActiveParts()) {
+            if (part.config().category() == RocketPartCategory.COMMAND) {
+                return part.config().familyId().replace('_', ' ').toUpperCase(Locale.ROOT);
+            }
+        }
+        return "FOGUETE #" + this.getId();
+    }
+
+    private void syncChildHitboxes(ServerLevel serverLevel) {
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        List<MountedPartNode> activeParts = graph.allActiveParts();
+        if (activeParts.isEmpty()) {
+            this.discardChildHitboxes();
+            return;
+        }
+        int sig = activeParts.size() * 31 + graph.totalHeightBlocks();
+        boolean needsRebuild = this.childHitboxSignature != sig
+                || this.childHitboxes.size() != activeParts.size()
+                || this.childHitboxes.stream().anyMatch(Entity::isRemoved);
+        if (needsRebuild) {
+            this.discardChildHitboxes();
+            double minPartY = computeMinPartY(graph);
+            for (MountedPartNode part : activeParts) {
+                VehiclePartEntity child = dev.galacticraft.mod.content.GCEntityTypes.VEHICLE_PART.create(serverLevel);
+                if (child == null) {
+                    continue;
+                }
+                double px = part.relativePos().getX();
+                double py = part.relativePos().getY() - minPartY;
+                double pz = part.relativePos().getZ();
+                float width = part.config().category() == RocketPartCategory.ENGINE
+                        ? Math.max(1.1F, part.config().diameter() * 0.62F)
+                        : Math.max(0.95F, part.config().diameter() * 0.88F);
+                float height = Math.max(1.0F, (float) part.config().heightBlocks());
+                child.attachToRocket(this, part.config().category().name().toLowerCase(Locale.ROOT), new Vec3(px, py, pz), width, height);
+                if (serverLevel.addFreshEntity(child)) {
+                    this.childHitboxes.add(child);
+                }
+            }
+            this.childHitboxSignature = sig;
+            this.entityData.set(HAS_CHILD_HITBOXES, !this.childHitboxes.isEmpty());
+        } else {
+            for (VehiclePartEntity child : this.childHitboxes) {
+                child.syncPositionToParent();
+            }
+        }
+    }
+
+    private void discardChildHitboxes() {
+        for (VehiclePartEntity child : this.childHitboxes) {
+            if (!child.isRemoved()) {
+                child.discard();
+            }
+        }
+        this.childHitboxes.clear();
+        this.childHitboxSignature = -1;
+        this.entityData.set(HAS_CHILD_HITBOXES, false);
     }
 
     @Override
@@ -542,6 +656,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         }
         if (player instanceof ServerPlayer serverPlayer && player.isShiftKeyDown()) {
             this.openCargoInventory(serverPlayer);
+            return InteractionResult.CONSUME;
+        }
+        if (this.isUnmanned() && player instanceof ServerPlayer serverPlayer) {
+            this.setRemoteOperator(serverPlayer.getUUID());
+            ServerPlayNetworking.send(serverPlayer, new dev.galacticraft.mod.network.s2c.StartRocketRemotePayload(this.getId()));
             return InteractionResult.CONSUME;
         }
         if (!player.isPassenger() && this.canAddPassenger(player)) {
@@ -856,6 +975,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             Vec3 settle = new Vec3(0.0, this.onGround() ? 0.0 : -0.06, 0.0);
             this.setDeltaMovement(settle);
             this.move(MoverType.SELF, settle);
+            this.syncChildHitboxes(serverLevel);
             this.pilotPitchInput = 0.0F;
             this.pilotYawInput = 0.0F;
             return;
@@ -868,6 +988,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             case COASTING -> this.tickCoasting(serverLevel, env, ambientPa);
             case LANDED -> this.setDeltaMovement(Vec3.ZERO);
         }
+        this.syncChildHitboxes(serverLevel);
 
         // Apply active failure consequences (Cabin breach suffocation, fuel leak, flameout)
         this.tickActiveFailures(serverLevel, env);
@@ -1650,6 +1771,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private void handleOrbitalEscape(ServerLevel serverLevel) {
         RocketAssemblyGraph currentGraph = this.getAssemblyGraph();
         List<Entity> passengers = new ArrayList<>(this.getPassengers());
+        if (passengers.isEmpty() && this.isUnmanned() && this.remoteOperatorUuid != null) {
+            if (serverLevel.getPlayerByUUID(this.remoteOperatorUuid) instanceof ServerPlayer remoteOp && remoteOp.isAlive()) {
+                passengers.add(remoteOp);
+            }
+        }
         if (passengers.isEmpty()) {
             this.discard();
             return;
@@ -1908,6 +2034,14 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             }
         }
         return result;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide) {
+            this.discardChildHitboxes();
+        }
+        super.remove(reason);
     }
 
     @Override

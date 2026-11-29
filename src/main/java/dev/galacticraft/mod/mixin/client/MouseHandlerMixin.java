@@ -28,6 +28,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.galacticraft.mod.client.render.astro.AstroSkyEngine;
 import dev.galacticraft.mod.client.render.astro.AstroSpyglassManager;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
+import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
@@ -45,7 +46,7 @@ public class MouseHandlerMixin {
             AstroSpyglassManager.onMouseScroll(vertical);
             return;
         }
-        if (ClientDroneRemoteController.isActive()) {
+        if (ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()) {
             return;
         }
         if (!AstroSkyEngine.CONFIG.enableSpyglassZoom || !AstroSpyglassManager.isInUse() || !AstroSpyglassManager.onMouseScroll(vertical)) {
@@ -55,7 +56,7 @@ public class MouseHandlerMixin {
 
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void gc$blockMouseButtonsInTelescope(long window, int button, int action, int modifiers, CallbackInfo ci) {
-        if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive()) {
+        if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()) {
             ci.cancel();
         }
     }
@@ -78,6 +79,10 @@ public class MouseHandlerMixin {
         }
         if (ClientDroneRemoteController.isActive()) {
             ClientDroneRemoteController.onMouseTurn(yawDelta, pitchDelta);
+            return;
+        }
+        if (ClientRocketRemoteController.isActive()) {
+            ClientRocketRemoteController.onMouseTurn(yawDelta, pitchDelta);
             return;
         }
         original.call(player, yawDelta, pitchDelta);

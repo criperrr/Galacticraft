@@ -27,6 +27,7 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.GalacticraftClient;
 import dev.galacticraft.mod.client.GCKeyBinds;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
+import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
@@ -75,7 +76,7 @@ public class MinecraftMixin {
 
     @Inject(method = "handleKeybinds", at = @At("HEAD"), cancellable = true)
     private void gc$lockKeybindsInTelescope(CallbackInfo ci) {
-        if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive()) {
+        if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()) {
             KeyMapping.releaseAll();
             ci.cancel();
             return;
@@ -97,6 +98,9 @@ public class MinecraftMixin {
             ci.cancel();
         } else if (ClientDroneRemoteController.isActive()) {
             ClientDroneRemoteController.exitControl();
+            ci.cancel();
+        } else if (ClientRocketRemoteController.isActive()) {
+            ClientRocketRemoteController.exitControl();
             ci.cancel();
         }
     }
