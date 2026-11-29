@@ -38,6 +38,7 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(SyncResearchProgressPayload.TYPE, SyncResearchProgressPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SyncActiveUnmannedRocketsPayload.TYPE, SyncActiveUnmannedRocketsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(StartRocketRemotePayload.TYPE, StartRocketRemotePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenUnmannedCelestialScreenPayload.TYPE, OpenUnmannedCelestialScreenPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(BubbleMaxPayload.TYPE, BubbleMaxPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(BubbleVisibilityPayload.TYPE, BubbleVisibilityPayload.STREAM_CODEC);
@@ -59,6 +60,7 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(ModularRocketControlPayload.TYPE, ModularRocketControlPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(RequestActiveUnmannedRocketsPayload.TYPE, RequestActiveUnmannedRocketsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ModularRocketRemoteLinkPayload.TYPE, ModularRocketRemoteLinkPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(DispatchUnmannedRocketPayload.TYPE, DispatchUnmannedRocketPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SelectPartBuilderConfigPayload.TYPE, SelectPartBuilderConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ResearchTerminalActionPayload.TYPE, ResearchTerminalActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ResearchMachineActionPayload.TYPE, ResearchMachineActionPayload.STREAM_CODEC);

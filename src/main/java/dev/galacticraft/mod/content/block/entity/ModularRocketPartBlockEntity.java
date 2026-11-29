@@ -633,8 +633,30 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
+    public InteractionResult tryOpenParkedRocketCargo(Level level, Player player) {
+        if (this.assembledTerminalPos == null) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && level.getBlockEntity(this.assembledTerminalPos) instanceof HangarTerminalBlockEntity terminal
+                && terminal.isRocketAssembled()) {
+            terminal.openReadOnlyRocketCargo(serverPlayer);
+            return InteractionResult.CONSUME;
+        }
+        return InteractionResult.PASS;
+    }
+
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
+        if (player.isShiftKeyDown() && this.assembledTerminalPos != null) {
+            InteractionResult cargoRes = this.tryOpenParkedRocketCargo(level, player);
+            if (cargoRes.consumesAction()) {
+                return cargoRes;
+            }
+        }
         if (this.isSciencePayloadModule() && !this.scienceDrive.isEmpty()) {
             ItemInteractionResult res = this.handleScienceModuleInteraction(level, player, InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             if (res.consumesAction()) {
@@ -647,6 +669,9 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
             }
             this.toggleHatch();
             return InteractionResult.CONSUME;
+        }
+        if (this.assembledTerminalPos != null) {
+            return this.tryOpenParkedRocketCargo(level, player);
         }
         return InteractionResult.PASS;
     }

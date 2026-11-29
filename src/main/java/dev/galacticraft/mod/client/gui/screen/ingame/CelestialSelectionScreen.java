@@ -36,6 +36,7 @@ import dev.galacticraft.api.universe.celestialbody.satellite.Orbitable;
 import dev.galacticraft.impl.universe.celestialbody.type.SatelliteType;
 import dev.galacticraft.impl.universe.position.config.SatelliteConfig;
 import dev.galacticraft.mod.client.util.Graphics;
+import dev.galacticraft.mod.network.c2s.DispatchUnmannedRocketPayload;
 import dev.galacticraft.mod.network.c2s.PlanetTeleportPayload;
 import dev.galacticraft.mod.network.c2s.SatelliteCreationPayload;
 import dev.galacticraft.mod.network.c2s.SatelliteUpdatePayload;
@@ -76,10 +77,12 @@ public class CelestialSelectionScreen extends CelestialScreen {
     protected int BOT = 0;
 
     public final boolean mapMode;
+    public final boolean unmannedRemote;
     public final boolean canCreateStations;
 
     private final @Nullable RocketData data;
     private final Set<ResourceLocation> disabledDestinations;
+    private boolean dispatchedUnmanned = false;
 
     protected final CelestialBody<?, ?> fromBody;
 
@@ -97,8 +100,20 @@ public class CelestialSelectionScreen extends CelestialScreen {
             CelestialBody<?, ?> fromBody,
             Collection<ResourceLocation> disabledDestinations
     ) {
+        this(mapMode, false, data, canCreateStations, fromBody, disabledDestinations);
+    }
+
+    public CelestialSelectionScreen(
+            boolean mapMode,
+            boolean unmannedRemote,
+            @Nullable RocketData data,
+            boolean canCreateStations,
+            CelestialBody<?, ?> fromBody,
+            Collection<ResourceLocation> disabledDestinations
+    ) {
         super(Component.empty());
         this.mapMode = mapMode;
+        this.unmannedRemote = unmannedRemote;
         this.data = data;
         this.canCreateStations = canCreateStations;
         this.fromBody = fromBody;
@@ -118,7 +133,16 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
     @Override
     public boolean shouldCloseOnEsc() {
-        return this.mapMode;
+        return this.mapMode || this.unmannedRemote;
+    }
+
+    @Override
+    public void onClose() {
+        if (this.unmannedRemote && !this.dispatchedUnmanned) {
+            this.dispatchedUnmanned = true;
+            ClientPlayNetworking.send(new DispatchUnmannedRocketPayload(java.util.Optional.empty()));
+        }
+        super.onClose();
     }
 
     @Override
@@ -306,6 +330,13 @@ public class CelestialSelectionScreen extends CelestialScreen {
                 : this.celestialBodies.getKey(this.selectedBody);
 
         if (destination == null) {
+            return;
+        }
+
+        if (this.unmannedRemote) {
+            this.dispatchedUnmanned = true;
+            ClientPlayNetworking.send(new DispatchUnmannedRocketPayload(java.util.Optional.of(destination)));
+            this.minecraft.setScreen(null);
             return;
         }
 

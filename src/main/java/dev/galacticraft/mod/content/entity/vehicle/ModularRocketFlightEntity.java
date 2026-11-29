@@ -1785,13 +1785,36 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         );
     }
 
+    public void prepareAutonomousSafeDescent() {
+        this.setFlightPhase(FlightPhase.RETRO_DESCENT);
+        this.targetThrottle = 0.0F;
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(AUTOPILOT_ENABLED, true);
+        this.entityData.set(PARACHUTES_DEPLOYED, true);
+        this.entityData.set(LANDING_GEAR_DEPLOYED, this.getAssemblyGraph().hasLandingGear());
+        this.entityData.set(PITCH_DEG, 0.0F);
+        this.entityData.set(ROLL_DEG, 0.0F);
+        this.suborbitalAscentAttempt = true;
+        this.setDeltaMovement(0.0, -0.15, 0.0);
+    }
+
     private void handleOrbitalEscape(ServerLevel serverLevel) {
         RocketAssemblyGraph currentGraph = this.getAssemblyGraph();
         List<Entity> passengers = new ArrayList<>(this.getPassengers());
-        if (passengers.isEmpty() && this.isUnmanned() && this.remoteOperatorUuid != null) {
-            if (serverLevel.getPlayerByUUID(this.remoteOperatorUuid) instanceof ServerPlayer remoteOp && remoteOp.isAlive()) {
-                passengers.add(remoteOp);
+        if (passengers.isEmpty() && this.isUnmanned()) {
+            if (this.remoteOperatorUuid != null
+                    && serverLevel.getPlayerByUUID(this.remoteOperatorUuid) instanceof ServerPlayer remoteOp
+                    && remoteOp.isAlive()) {
+                dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager.holdInOrbit(remoteOp, this);
+                ServerPlayNetworking.send(remoteOp, new dev.galacticraft.mod.network.s2c.OpenUnmannedCelestialScreenPayload(
+                        RocketPrefabs.TIER_1,
+                        serverLevel.galacticraft$getCelestialBody(),
+                        GCConfigUtil.disabledCelestialScreenDestinations(remoteOp.getServer())
+                ));
+                return;
             }
+            this.prepareAutonomousSafeDescent();
+            return;
         }
         if (passengers.isEmpty()) {
             this.discard();

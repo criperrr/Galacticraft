@@ -52,6 +52,7 @@ public class GCServerPacketReceivers {
         registerPacket(ModularRocketControlPayload.TYPE);
         registerPacket(RequestActiveUnmannedRocketsPayload.TYPE);
         registerPacket(ModularRocketRemoteLinkPayload.TYPE);
+        registerPacket(DispatchUnmannedRocketPayload.TYPE);
         registerPacket(SelectPartBuilderConfigPayload.TYPE);
         registerPacket(ResearchTerminalActionPayload.TYPE);
         registerPacket(ResearchMachineActionPayload.TYPE);

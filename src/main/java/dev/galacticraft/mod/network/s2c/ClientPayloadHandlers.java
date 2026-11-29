@@ -39,6 +39,18 @@ public final class ClientPayloadHandlers {
         ));
     }
 
+    public static void openUnmannedCelestialScreen(OpenUnmannedCelestialScreenPayload payload) {
+        dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController.exitControl();
+        Minecraft.getInstance().setScreen(new CelestialSelectionScreen(
+                false,
+                true,
+                payload.data(),
+                false,
+                payload.celestialBody().value(),
+                payload.disabledDestinations()
+        ));
+    }
+
     private ClientPayloadHandlers() {
     }
 }
