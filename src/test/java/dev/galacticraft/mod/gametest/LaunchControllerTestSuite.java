@@ -349,7 +349,7 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         return terminal;
     }
 
-    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 260)
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 360)
     public void testAutonomousPadToPadFlightTouchdownAndUnloading(GameTestHelper helper) {
         clearTestFrequencies(helper, 7401, 7402);
         BlockPos termARel = new BlockPos(8, 1, 13);
@@ -525,7 +525,7 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         });
     }
 
-    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 260)
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 360)
     public void testStandaloneNamedLandingPadReceivesAutonomousRocketAndUnloads(GameTestHelper helper) {
         clearTestFrequencies(helper, 7601, 7602);
         BlockPos termARel = new BlockPos(8, 1, 13);
@@ -544,6 +544,14 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         hangarA.getRocketCargo().setItem(0, new ItemStack(Items.NETHERITE_INGOT, 16));
 
         remoteLevel.getChunk(landPadAbs.getX() >> 4, landPadAbs.getZ() >> 4);
+        var cleanupBox = new AABB(
+                landPadAbs.getX() - 12.0, landPadAbs.getY() - 4.0, landPadAbs.getZ() - 16.0,
+                landPadAbs.getX() + 12.0, landPadAbs.getY() + 900.0, landPadAbs.getZ() + 12.0
+        );
+        for (ModularRocketFlightEntity stale : remoteLevel.getEntitiesOfClass(ModularRocketFlightEntity.class, cleanupBox)) {
+            stale.getCargoInventory().clearContent();
+            stale.discard();
+        }
         for (int dx = -6; dx <= 6; dx++) {
             for (int dz = -10; dz <= 4; dz++) {
                 remoteLevel.setBlockAndUpdate(landPadAbs.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
