@@ -141,6 +141,7 @@
     "galacticraft:cargo_loader",
     "galacticraft:cargo_unloader",
     "galacticraft:launch_controller",
+    "galacticraft:landing_pad_terminal",
     "galacticraft:air_lock_frame",
     "galacticraft:air_lock_controller",
     "galacticraft:cryogenic_chamber",

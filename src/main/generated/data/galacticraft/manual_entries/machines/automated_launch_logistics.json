@@ -54,6 +54,7 @@
   ],
   "related_items": [
     "galacticraft:launch_controller",
+    "galacticraft:landing_pad_terminal",
     "galacticraft:cargo_loader",
     "galacticraft:cargo_unloader",
     "galacticraft:fuel_loader",
