@@ -57,10 +57,10 @@ public enum RocketParachuteProfile {
             Constant.id("textures/entity/rocket/parachute/orion_ringsail.png"),
             3, 3.5F, 8.2F, false
     ),
-    /** 3x3..11x11 Avionics Ring: autonomous steerable ram-air parafoil wing (twin wings for 7x7+). */
-    AVIONICS_PARAFOIL(
-            Constant.id("textures/entity/rocket/parachute/avionics_parafoil.png"),
-            1, 3.6F, 6.6F, true
+    /** 3x3..11x11 Avionics Ring: circular ringsail cargo recovery canopy/cluster scaling 1/2/3/4/6 domes. */
+    AVIONICS_CIRCULAR_CLUSTER(
+            Constant.id("textures/entity/rocket/parachute/avionics_circular.png"),
+            1, 3.6F, 6.4F, false
     ),
     /** 7x7 Stargarrison heavy bridge: 4-canopy cruciform cluster + central stabilization drogue. */
     STARGARRISON_QUAD_HEAVY(
@@ -182,20 +182,33 @@ public enum RocketParachuteProfile {
             );
         }
         if (id.contains("avionics_ring")) {
-            boolean twinWings = d >= 7;
-            float scale = switch (d) {
-                case 1, 3 -> 1.0F;
-                case 5 -> 1.30F;
-                case 7 -> 1.18F;
-                case 9 -> 1.38F;
-                default -> 1.60F;
+            int canopies = switch (d) {
+                case 1, 3 -> 1;
+                case 5 -> 2;
+                case 7 -> 3;
+                case 9 -> 4;
+                default -> 6;
+            };
+            float radius = switch (d) {
+                case 1, 3 -> 3.6F;
+                case 5 -> 3.3F;
+                case 7 -> 3.5F;
+                case 9 -> 3.8F;
+                default -> 4.1F;
+            };
+            float riser = switch (d) {
+                case 1, 3 -> 6.2F;
+                case 5 -> 7.4F;
+                case 7 -> 8.6F;
+                case 9 -> 9.8F;
+                default -> 11.4F;
             };
             return new ResolvedParachute(
-                    AVIONICS_PARAFOIL,
+                    AVIONICS_CIRCULAR_CLUSTER,
                     d,
-                    AVIONICS_PARAFOIL.baseCanopyRadius * scale,
-                    AVIONICS_PARAFOIL.baseRiserHeight * (0.95F + d * 0.08F),
-                    twinWings ? 2 : 1
+                    radius,
+                    riser,
+                    canopies
             );
         }
         if (id.contains("capsule_vostok")) {

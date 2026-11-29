@@ -90,9 +90,15 @@ public final class RocketParachuteRenderer {
             case ORION_TRIPLE_CLUSTER -> renderCanopyCluster(
                     poseStack, bufferSource, profile.texture(), hullRadius, r, h, 3, 21.5F, false, false, timeSec, packedLight
             );
-            case AVIONICS_PARAFOIL -> renderAvionicsParafoil(
-                    poseStack, bufferSource, profile.texture(), hullRadius, r, h, resolved.effectiveCanopies() >= 2, timeSec, packedLight
-            );
+            case AVIONICS_CIRCULAR_CLUSTER -> {
+                int canopies = resolved.effectiveCanopies();
+                if (canopies <= 1) {
+                    renderSingleConical(poseStack, bufferSource, profile.texture(), hullRadius, r, h, timeSec, packedLight);
+                } else {
+                    float cant = canopies == 2 ? 20.0F : (canopies == 3 ? 21.5F : (canopies == 4 ? 23.5F : 26.0F));
+                    renderCanopyCluster(poseStack, bufferSource, profile.texture(), hullRadius, r, h, canopies, cant, false, false, timeSec, packedLight);
+                }
+            }
             case STARGARRISON_QUAD_HEAVY -> renderCanopyCluster(
                     poseStack, bufferSource, profile.texture(), hullRadius, r, h, 4, 24.0F, true, false, timeSec, packedLight
             );
@@ -375,193 +381,6 @@ public final class RocketParachuteRenderer {
 
         VertexConsumer domeVc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(texture));
         emitCurvedDome(domeVc, mat, nmat, armLen, effR, effR * 0.68F, 16, 6, true, light);
-    }
-
-    private static void renderAvionicsParafoil(
-            PoseStack poseStack,
-            MultiBufferSource bufferSource,
-            ResourceLocation texture,
-            float hullRadius,
-            float wingHalfSpan,
-            float riserHeight,
-            boolean twinWings,
-            float timeSec,
-            int light
-    ) {
-        float spreaderY = Math.max(1.0F, riserHeight * 0.22F);
-        VertexConsumer lineVc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
-        Matrix4f rootMat = poseStack.last().pose();
-        Matrix3f rootNmat = poseStack.last().normal();
-
-        // 4 harness straps from avionics ring up to control actuator bar
-        float barHalfW = Math.max(0.45F, hullRadius * 0.55F);
-        emitCable(lineVc, rootMat, rootNmat, -hullRadius * 0.65F, 0.0F, -hullRadius * 0.35F, -barHalfW, spreaderY, 0.0F, 0.048F, 76, 84, 96, light);
-        emitCable(lineVc, rootMat, rootNmat, -hullRadius * 0.65F, 0.0F, hullRadius * 0.35F, -barHalfW, spreaderY, 0.0F, 0.048F, 76, 84, 96, light);
-        emitCable(lineVc, rootMat, rootNmat, hullRadius * 0.65F, 0.0F, -hullRadius * 0.35F, barHalfW, spreaderY, 0.0F, 0.048F, 76, 84, 96, light);
-        emitCable(lineVc, rootMat, rootNmat, hullRadius * 0.65F, 0.0F, hullRadius * 0.35F, barHalfW, spreaderY, 0.0F, 0.048F, 76, 84, 96, light);
-        emitCable(lineVc, rootMat, rootNmat, -barHalfW, spreaderY, 0.0F, barHalfW, spreaderY, 0.0F, 0.075F, 64, 72, 84, light);
-
-        float armLen = riserHeight - spreaderY;
-        float chord = wingHalfSpan * 0.92F;
-        if (twinWings) {
-            for (int side = -1; side <= 1; side += 2) {
-                poseStack.pushPose();
-                poseStack.translate(side * barHalfW * 0.7F, spreaderY, 0.0F);
-                poseStack.mulPose(Axis.ZP.rotationDegrees(-side * 16.5F));
-                poseStack.mulPose(Axis.XP.rotationDegrees(5.0F + Mth.sin(timeSec * 1.9F + side) * 2.0F));
-                emitParafoilWingUnit(poseStack, bufferSource, texture, wingHalfSpan * 0.92F, chord * 0.92F, armLen, timeSec + side, light);
-                poseStack.popPose();
-            }
-        } else {
-            poseStack.pushPose();
-            poseStack.translate(0.0F, spreaderY, 0.0F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(6.5F + Mth.sin(timeSec * 1.8F) * 2.0F));
-            emitParafoilWingUnit(poseStack, bufferSource, texture, wingHalfSpan, chord, armLen, timeSec, light);
-            poseStack.popPose();
-        }
-    }
-
-    /**
-     * Emits a realistic 3D ram-air cambered airfoil parafoil wing with 9 inflated cells, arched
-     * anhedral span, open intake cells along the leading edge, closed trailing edge, wingtip ribs,
-     * and A/B/C/D cascade suspension lines converging into twin braided risers.
-     */
-    private static void emitParafoilWingUnit(
-            PoseStack poseStack,
-            MultiBufferSource bufferSource,
-            ResourceLocation texture,
-            float halfSpan,
-            float chord,
-            float wingY,
-            float timeSec,
-            int light
-    ) {
-        int cells = 9;
-        int chordSteps = 5;
-        float thickness = chord * 0.21F;
-        float archDrop = halfSpan * 0.22F;
-        float flutter = 0.015F * Mth.sin(timeSec * 4.2F);
-
-        // Airfoil normalized chord stations (0 = leading edge, 1 = trailing edge)
-        float[] zNorm = {0.0F, 0.16F, 0.38F, 0.64F, 0.85F, 1.0F};
-        float[] topH = {0.36F, 0.92F, 1.00F, 0.72F, 0.34F, 0.0F};
-        float[] botH = {-0.14F, -0.05F, 0.02F, 0.04F, 0.02F, 0.0F};
-
-        VertexConsumer wingVc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(texture));
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f nmat = poseStack.last().normal();
-
-        // Spanwise + chordwise inflated cell surfaces (top cambered skin + bottom flatter skin)
-        for (int c = 0; c < cells; c++) {
-            // 2 sub-strips per cell so center of cell pillows cleanly upward
-            for (int sub = 0; sub < 2; sub++) {
-                float u0 = (c + sub * 0.5F) / cells;
-                float u1 = (c + (sub + 1) * 0.5F) / cells;
-                float s0 = u0 * 2.0F - 1.0F; // -1..1
-                float s1 = u1 * 2.0F - 1.0F;
-                float x0 = s0 * halfSpan;
-                float x1 = s1 * halfSpan;
-                float arch0 = -archDrop * s0 * s0;
-                float arch1 = -archDrop * s1 * s1;
-                float pil0 = (sub == 1) ? thickness * 0.18F : 0.0F;
-                float pil1 = (sub == 0) ? thickness * 0.18F : 0.0F;
-
-                for (int k = 0; k < chordSteps; k++) {
-                    float v0 = zNorm[k];
-                    float v1 = zNorm[k + 1];
-                    float z0 = (v0 - 0.45F) * chord;
-                    float z1 = (v1 - 0.45F) * chord;
-                    float trailWave0 = (k == chordSteps) ? flutter : 0.0F;
-                    float trailWave1 = (k + 1 == chordSteps) ? flutter : 0.0F;
-
-                    // Top cambered surface
-                    float yt00 = wingY + arch0 + topH[k] * thickness + pil0 + trailWave0;
-                    float yt10 = wingY + arch1 + topH[k] * thickness + pil1 + trailWave0;
-                    float yt11 = wingY + arch1 + topH[k + 1] * thickness + pil1 + trailWave1;
-                    float yt01 = wingY + arch0 + topH[k + 1] * thickness + pil0 + trailWave1;
-                    emitLitQuad(wingVc, mat, nmat, x0, yt00, z0, x1, yt10, z0, x1, yt11, z1, x0, yt01, z1, u0, v0, u1, v1, 255, 255, 255, light);
-
-                    // Bottom surface (slightly cooler shaded interior feel)
-                    float yb00 = wingY + arch0 + botH[k] * thickness;
-                    float yb10 = wingY + arch1 + botH[k] * thickness;
-                    float yb11 = wingY + arch1 + botH[k + 1] * thickness;
-                    float yb01 = wingY + arch0 + botH[k + 1] * thickness;
-                    emitLitQuad(wingVc, mat, nmat, x0, yb01, z1, x1, yb11, z1, x1, yb10, z0, x0, yb00, z0, u0, v1, u1, v0, 215, 220, 228, light);
-                }
-            }
-
-            // Internal airfoil rib walls between cells (dark charcoal ribs visible inside open leading-edge mouths!)
-            float uRib = (float) c / cells;
-            float sRib = uRib * 2.0F - 1.0F;
-            float xRib = sRib * halfSpan;
-            float archRib = -archDrop * sRib * sRib;
-            boolean outerEnd = (c == 0);
-            int ribR = outerEnd ? 220 : 48;
-            int ribG = outerEnd ? 110 : 54;
-            int ribB = outerEnd ? 44 : 66;
-            emitParafoilRib(wingVc, mat, nmat, xRib, wingY + archRib, chord, thickness, zNorm, topH, botH, uRib, ribR, ribG, ribB, light);
-        }
-        // Rightmost outer wingtip end-rib
-        emitParafoilRib(wingVc, mat, nmat, halfSpan, wingY - archDrop, chord, thickness, zNorm, topH, botH, 1.0F, 220, 110, 44, light);
-
-        // Twin braided risers + A/B/C/D cascade suspension lines + rear steering brake lines
-        VertexConsumer lineVc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
-        float riserSplitY = wingY * 0.36F;
-        float leftRiserX = -halfSpan * 0.24F;
-        float rightRiserX = halfSpan * 0.24F;
-        emitCable(lineVc, mat, nmat, 0.0F, 0.0F, 0.0F, leftRiserX, riserSplitY, 0.0F, 0.05F, 88, 94, 106, light);
-        emitCable(lineVc, mat, nmat, 0.0F, 0.0F, 0.0F, rightRiserX, riserSplitY, 0.0F, 0.05F, 88, 94, 106, light);
-
-        float[] attachChordFrac = {0.16F, 0.56F, 0.96F};
-        for (int c = 0; c <= cells; c += 1) {
-            if (c % 2 != 0 && c != cells) {
-                continue;
-            }
-            float u = (float) c / cells;
-            float s = u * 2.0F - 1.0F;
-            float rx = s * halfSpan;
-            float ry = wingY - archDrop * s * s;
-            float baseRiserX = (s <= 0.0F) ? leftRiserX : rightRiserX;
-            for (int row = 0; row < attachChordFrac.length; row++) {
-                float rz = (attachChordFrac[row] - 0.45F) * chord;
-                int cr = row == 2 ? 236 : 210;
-                int cg = row == 2 ? 156 : 204;
-                int cb = row == 2 ? 64 : 186;
-                emitCable(lineVc, mat, nmat, baseRiserX, riserSplitY, 0.0F, rx, ry, rz, 0.022F, cr, cg, cb, light);
-            }
-        }
-    }
-
-    private static void emitParafoilRib(
-            VertexConsumer vc,
-            Matrix4f mat,
-            Matrix3f nmat,
-            float x,
-            float baseY,
-            float chord,
-            float thickness,
-            float[] zNorm,
-            float[] topH,
-            float[] botH,
-            float u,
-            int r,
-            int g,
-            int b,
-            int light
-    ) {
-        for (int k = 0; k < zNorm.length - 1; k++) {
-            float z0 = (zNorm[k] - 0.45F) * chord;
-            float z1 = (zNorm[k + 1] - 0.45F) * chord;
-            emitLitQuad(
-                    vc, mat, nmat,
-                    x, baseY + botH[k] * thickness, z0,
-                    x, baseY + botH[k + 1] * thickness, z1,
-                    x, baseY + topH[k + 1] * thickness, z1,
-                    x, baseY + topH[k] * thickness, z0,
-                    u, zNorm[k], u, zNorm[k + 1],
-                    r, g, b, light
-            );
-        }
     }
 
     /**

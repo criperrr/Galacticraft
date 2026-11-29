@@ -796,6 +796,31 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return;
         }
 
+        // Under deployed parachutes, manual flight steering & throttle are locked out (passive recovery descent)
+        if (this.isParachutesDeployed()) {
+            this.pilotPitchInput = 0.0F;
+            this.pilotYawInput = 0.0F;
+            this.pilotRetroBurnHeld = false;
+            this.targetThrottle = 0.0F;
+            this.entityData.set(THROTTLE, 0.0F);
+            this.entityData.set(MANUAL_OVERRIDE_ACTIVE, false);
+            if (toggleLandingGear) {
+                if (this.getAssemblyGraph().hasLandingGear()) {
+                    boolean next = !this.isLandingGearDeployed();
+                    this.entityData.set(LANDING_GEAR_DEPLOYED, next);
+                    this.level().playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 0.8F, next ? 0.9F : 1.2F);
+                    pilot.displayClientMessage(
+                            Component.literal("[TREM DE POUSO] " + (next ? "ESTENDIDO" : "RECOLHIDO"))
+                                    .withStyle(next ? ChatFormatting.GREEN : ChatFormatting.YELLOW),
+                            true
+                    );
+                } else {
+                    pilot.displayClientMessage(Component.literal("[TREM DE POUSO] Módulo landing_gear não equipado.").withStyle(ChatFormatting.YELLOW), true);
+                }
+            }
+            return;
+        }
+
         if (Math.abs(this.pilotPitchInput) > 0.05F || Math.abs(this.pilotYawInput) > 0.05F) {
             this.manualOverrideHoldTicks = 40;
             this.entityData.set(MANUAL_OVERRIDE_ACTIVE, true);
@@ -1358,14 +1383,6 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         double agl = Math.max(0.0, this.getY() - groundY);
         this.entityData.set(AGL_BLOCKS, (float) agl);
 
-        // Attitude control for landing minigame: WASD tilts rocket smoothly to translate over landing site & auto-levels when released
-        float nextPitch = Mth.clamp(this.getPitchDeg() * 0.86F + this.pilotPitchInput * 1.4F, -22.0F, 22.0F);
-        float nextRoll = Mth.clamp(this.getRollDeg() * 0.86F - this.pilotYawInput * 1.4F, -22.0F, 22.0F);
-        this.entityData.set(PITCH_DEG, nextPitch);
-        this.entityData.set(ROLL_DEG, nextRoll);
-        this.entityData.set(TVC_PITCH_DEG, Mth.clamp(this.pilotPitchInput * 8.0F, -10.0F, 10.0F));
-        this.entityData.set(TVC_YAW_DEG, Mth.clamp(this.pilotYawInput * 8.0F, -10.0F, 10.0F));
-
         Vec3 vel = this.getDeltaMovement();
         // Realistic planet-scaled descent gravity (Moon ~0.006/t, Mars ~0.011/t, Earth ~0.026/t)
         double gravityStep = Math.max(0.005, env.gravityG() * 0.026);
@@ -1374,8 +1391,36 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         boolean hasParachutes = this.isParachutesDeployed() || hasParachutePart(graph);
         if (hasParachutes && env.pressureAtm() >= 0.05 && agl <= 180.0 && vel.y < -0.10) {
             this.entityData.set(PARACHUTES_DEPLOYED, true);
-            nextVy = Math.max(nextVy, -0.22);
         }
+
+        // Passive circular parachute descent: self-level vertically, kill engines, ignore WASD/throttle steering!
+        if (this.isParachutesDeployed()) {
+            this.pilotPitchInput = 0.0F;
+            this.pilotYawInput = 0.0F;
+            this.pilotRetroBurnHeld = false;
+            this.targetThrottle = 0.0F;
+            this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.85F);
+            this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.85F);
+            this.entityData.set(TVC_PITCH_DEG, 0.0F);
+            this.entityData.set(TVC_YAW_DEG, 0.0F);
+            this.entityData.set(THROTTLE, 0.0F);
+            this.entityData.set(CAMERA_SHAKE, 0.0F);
+            this.entityData.set(CURRENT_TWR, 0.0F);
+            this.entityData.set(CURRENT_G_LOAD, 0.0F);
+            if (graph.hasLandingGear() && agl <= 120.0 && !this.isLandingGearDeployed()) {
+                this.entityData.set(LANDING_GEAR_DEPLOYED, true);
+            }
+            this.setDeltaMovement(vel.x * 0.90, Math.max(nextVy, -0.20), vel.z * 0.90);
+            return;
+        }
+
+        // Attitude control for propulsive landing minigame (when NOT under parachutes): WASD tilts rocket smoothly
+        float nextPitch = Mth.clamp(this.getPitchDeg() * 0.86F + this.pilotPitchInput * 1.4F, -22.0F, 22.0F);
+        float nextRoll = Mth.clamp(this.getRollDeg() * 0.86F - this.pilotYawInput * 1.4F, -22.0F, 22.0F);
+        this.entityData.set(PITCH_DEG, nextPitch);
+        this.entityData.set(ROLL_DEG, nextRoll);
+        this.entityData.set(TVC_PITCH_DEG, Mth.clamp(this.pilotPitchInput * 8.0F, -10.0F, 10.0F));
+        this.entityData.set(TVC_YAW_DEG, Mth.clamp(this.pilotYawInput * 8.0F, -10.0F, 10.0F));
 
         RocketStageNode activeStage = graph.activeStage();
         double wetMassKg = Math.max(200.0, ModularFlightPhysics.computeTotalWetMassKg(graph));
