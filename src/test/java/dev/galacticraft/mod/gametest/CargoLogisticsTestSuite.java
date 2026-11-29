@@ -39,6 +39,8 @@ import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.item.VehicleCrateItem;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
+import dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager;
+import dev.galacticraft.mod.content.rocket.part.RocketParachuteProfile;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
 import dev.galacticraft.mod.machine.GCMachineStatuses;
@@ -49,12 +51,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Headless Minecraft GameTests validating Fase 1 Interplanetary Cargo Logistics:
@@ -90,7 +94,8 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
     private static void assembleSimple3x3Rocket(GameTestHelper helper, HangarTerminalBlockEntity terminal) {
         terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
         terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
-        terminal.getRocketSlots().setItem(2, partStack("capsule_gemini_3x3_2b", RocketPartCategory.COMMAND));
+        terminal.getRocketSlots().setItem(2, partStack("cargo_bay_pressurized_3x3_1b", RocketPartCategory.PAYLOAD));
+        terminal.getRocketSlots().setItem(3, partStack("capsule_gemini_3x3_2b", RocketPartCategory.COMMAND));
         helper.assertTrue(terminal.buildRocketFromSlots(), "Expected 3x3 rocket to assemble");
     }
 
@@ -150,7 +155,7 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
 
             // Step 3: Fill all active cargo slots to max -> loader with gold must report ROCKET_IS_FULL
             int activeCapacity = terminal.getRocketCargoSlotCapacity();
-            helper.assertTrue(activeCapacity == 9, "Expected crewed rocket without cargo bays to have 9 locker slots, got " + activeCapacity);
+            helper.assertTrue(activeCapacity == 9, "Expected single 3x3 cargo bay to provide exactly 9 slots (1 bar), got " + activeCapacity);
             for (int i = 0; i < activeCapacity; i++) {
                 terminal.getRocketCargo().setItem(i, new ItemStack(Items.IRON_INGOT, 64));
             }
@@ -320,27 +325,28 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             helper.assertTrue(inserted == 0L, "Expected 0 items inserted when rocket has 0 cargo bays, got " + inserted);
         }
 
-        // 2. Rebuild WITH 3x3_2b + 3x3_1b cargo bays -> 3 rows (27 slots)
+        // 2. Rebuild WITH 3x (3x3) cargo bays -> 27 slots (3 bars, strictly 9 slots per 3x3 module regardless of height)
         terminal.tearDownAssembledRocket(helper.getLevel(), terminal.getPadCenterPos().above(), null, false);
         terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
         terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
         terminal.getRocketSlots().setItem(2, partStack("cargo_bay_pressurized_3x3_2b", RocketPartCategory.PAYLOAD));
         terminal.getRocketSlots().setItem(3, partStack("cargo_bay_pressurized_3x3_1b", RocketPartCategory.PAYLOAD));
-        terminal.getRocketSlots().setItem(4, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
+        terminal.getRocketSlots().setItem(4, partStack("cargo_bay_unpressurized_3x3_1b", RocketPartCategory.PAYLOAD));
+        terminal.getRocketSlots().setItem(5, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
         helper.assertTrue(terminal.buildRocketFromSlots(), "Expected unmanned cargo rocket to assemble");
-        helper.assertTrue(terminal.getRocketCargoRows() == 3 && terminal.getRocketCargoSlotCapacity() == 27,
-                "Expected 3 rows (27 slots) from 2b+1b cargo bays, got " + terminal.getRocketCargoSlotCapacity());
+        helper.assertTrue(terminal.getRocketCargoSlotCapacity() == 27 && terminal.getRocketCargoRows() == 3,
+                "Expected 27 slots (3 bars) from 3x 3x3 cargo bays, got " + terminal.getRocketCargoSlotCapacity());
 
-        // Spatial 3x2 Vehicle Crate (Bush Plane) must occupy 6 cells; max 3 crates fit in a 9x3 grid
+        // Spatial 3x2 Vehicle Crate (Bush Plane) must occupy 6 cells; max 3 crates fit in a 27-slot (9x3) grid
         ItemStack bushPlaneCrate = VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_LIGHT_AIRPLANE));
         ItemVariant crateVariant = ItemVariant.of(bushPlaneCrate);
         try (Transaction tx = Transaction.openOuter()) {
             long inserted = terminal.getRocketCargoStorage().insert(crateVariant, 5L, tx);
             tx.commit();
-            helper.assertTrue(inserted == 3L, "Expected exactly 3x (3x2) vehicle crates to fit in 9x3 grid, got " + inserted);
+            helper.assertTrue(inserted == 3L, "Expected exactly 3x (3x2) vehicle crates to fit in 27-slot grid, got " + inserted);
         }
-        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoRows()) == 18,
-                "Expected 18 occupied cells for 3x (3x2) crates, got " + SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoRows()));
+        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoSlotCapacity()) == 18,
+                "Expected 18 occupied cells for 3x (3x2) crates, got " + SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoSlotCapacity()));
 
         // Inserting 1x1 iron must land in row 2 (cells 18..26), never overlapping cells 0..17
         try (Transaction tx = Transaction.openOuter()) {
@@ -348,7 +354,7 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             tx.commit();
             helper.assertTrue(insertedIron == 10L, "Expected 10 iron ingots inserted into remaining row");
         }
-        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoRows()) == 19,
+        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoSlotCapacity()) == 19,
                 "Expected 19 occupied cells after adding 1x1 iron stack");
 
         // Convert to flight entity -> must be solid (canBeCollidedWith == true) and refuse passengers (0 seats)
@@ -381,5 +387,114 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             helper.assertTrue(!flight.hasSolidChildHitboxes(), "Expected child hitboxes cleaned up on discard");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "cargoLogistics", timeoutTicks = 80)
+    public void testExactPerModuleSlotsStationaryOrbitAndCommandParachutes(GameTestHelper helper) {
+        // 1. Verify exact per-module diameter slot table: 1x1=5, 3x3=9, 5x5=12, 7x7=15, 9x9=18, 11x11=27
+        helper.assertTrue(SpatialRocketCargoHelper.slotsForCargoBayDiameter(1) == 5, "1x1 cargo bay must be 5 slots");
+        helper.assertTrue(SpatialRocketCargoHelper.slotsForCargoBayDiameter(3) == 9, "3x3 cargo bay must be 9 slots (1 bar)");
+        helper.assertTrue(SpatialRocketCargoHelper.slotsForCargoBayDiameter(5) == 12, "5x5 cargo bay must be 12 slots (1 bar + 3)");
+        helper.assertTrue(SpatialRocketCargoHelper.slotsForCargoBayDiameter(7) == 15, "7x7 cargo bay must be 15 slots (1 bar + 6)");
+        helper.assertTrue(SpatialRocketCargoHelper.slotsForCargoBayDiameter(9) == 18, "9x9 cargo bay must be 18 slots (2 bars)");
+        helper.assertTrue(SpatialRocketCargoHelper.slotsForCargoBayDiameter(11) == 27, "11x11 cargo bay must be 27 slots (3 bars)");
+
+        // Partial-row spatial check: 5x5 (12 slots) allows 3x2 crate at col 0 (0..2, 9..11), rejects col 1 (12 >= 12)
+        SimpleContainer partialCargo = new SimpleContainer(SpatialRocketCargoHelper.MAX_SLOTS);
+        ItemStack bushCrate = VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_LIGHT_AIRPLANE));
+        helper.assertTrue(SpatialRocketCargoHelper.canPlaceAt(partialCargo, 0, bushCrate, -1, 12),
+                "Expected 3x2 vehicle crate to fit at anchor 0 in 12-slot (5x5) cargo bay");
+        helper.assertTrue(!SpatialRocketCargoHelper.canPlaceAt(partialCargo, 1, bushCrate, -1, 12),
+                "Expected 3x2 vehicle crate rejected at anchor 1 in 12-slot (5x5) cargo bay (overflows slot 12)");
+
+        // 2. Verify command-module-specific parachute profile resolution across sizes & types
+        RocketPartCatalog catalog = RocketPartCatalog.getInstance();
+        helper.assertTrue(resolveProfileForModel(catalog, "capsule_vostok_1x1_1b").profile() == RocketParachuteProfile.VOSTOK_CONICAL,
+                "Expected VOSTOK_CONICAL for 1x1 Vostok");
+        helper.assertTrue(resolveProfileForModel(catalog, "probe_sputnik_cubesat_1x1_1b").profile() == RocketParachuteProfile.PROBE_DISK_GAP_BAND,
+                "Expected PROBE_DISK_GAP_BAND for 1x1 Probe");
+        helper.assertTrue(resolveProfileForModel(catalog, "probe_surveyor_bus_3x3_1b").canopyRadius()
+                > resolveProfileForModel(catalog, "probe_sputnik_cubesat_1x1_1b").canopyRadius(),
+                "Expected 3x3 Probe DGB parachute to be larger than 1x1 Probe");
+        helper.assertTrue(resolveProfileForModel(catalog, "capsule_gemini_3x3_2b").profile() == RocketParachuteProfile.GEMINI_RINGSAIL_DROGUE,
+                "Expected GEMINI_RINGSAIL_DROGUE for 3x3 Gemini");
+        helper.assertTrue(resolveProfileForModel(catalog, "capsule_orion_5x5_3b").profile() == RocketParachuteProfile.ORION_TRIPLE_CLUSTER,
+                "Expected ORION_TRIPLE_CLUSTER for 5x5 Orion");
+        var avionics3 = resolveProfileForModel(catalog, "avionics_ring_saturn_iu_3x3_1b");
+        var avionics9 = resolveProfileForModel(catalog, "avionics_ring_saturn_iu_9x9_1b");
+        helper.assertTrue(avionics3.profile() == RocketParachuteProfile.AVIONICS_PARAFOIL && avionics3.effectiveCanopies() == 1,
+                "Expected single AVIONICS_PARAFOIL for 3x3 Avionics Ring");
+        helper.assertTrue(avionics9.profile() == RocketParachuteProfile.AVIONICS_PARAFOIL && avionics9.effectiveCanopies() == 2,
+                "Expected twin AVIONICS_PARAFOIL for 9x9 Avionics Ring");
+        helper.assertTrue(resolveProfileForModel(catalog, "cockpit_stargarrison_7x7_2b").profile() == RocketParachuteProfile.STARGARRISON_QUAD_HEAVY,
+                "Expected STARGARRISON_QUAD_HEAVY for 7x7 Stargarrison");
+        helper.assertTrue(resolveProfileForModel(catalog, "cockpit_stargarrison_11x11_4b").profile() == RocketParachuteProfile.STARGARRISON_HEPTA_COLOSSAL,
+                "Expected STARGARRISON_HEPTA_COLOSSAL for 11x11 Stargarrison");
+
+        // 3. Verify stationary orbital hold: closing screen (ESC / Optional.empty()) keeps rocket in orbit!
+        BlockPos termRel = new BlockPos(8, 1, 13);
+        HangarTerminalBlockEntity terminal = createFormedTerminal(helper, termRel);
+        terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
+        terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
+        terminal.getRocketSlots().setItem(2, partStack("cargo_bay_pressurized_3x3_1b", RocketPartCategory.PAYLOAD));
+        terminal.getRocketSlots().setItem(3, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
+        helper.assertTrue(terminal.buildRocketFromSlots(), "Expected unmanned rocket assembled for orbital hold test");
+        helper.assertTrue(RocketParachuteProfile.resolve(terminal.getAssemblyGraph()).profile() == RocketParachuteProfile.AVIONICS_PARAFOIL,
+                "Expected assembled Avionics Ring graph to resolve to AVIONICS_PARAFOIL parachute");
+        terminal.getRocketCargo().setItem(0, new ItemStack(Items.DIAMOND, 12));
+
+        List<BlockPos> parts = new ArrayList<>(terminal.getAssembledRocketPartPositions());
+        ModularRocketFlightEntity flight = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                terminal.getPadCenterPos(),
+                terminal.getFacing(),
+                terminal.getBlockPos(),
+                terminal.getAssemblyGraph(),
+                terminal.getRocketEnergy(),
+                terminal.getRocketOxygenDroplets(),
+                parts,
+                List.of(),
+                terminal.copyRocketCargoStacks()
+        );
+        helper.assertTrue(flight != null && flight.isAlive(), "Expected live unmanned flight entity");
+
+        var operator = helper.makeMockServerPlayerInLevel();
+        int orbitId = UnmannedOrbitalDispatchManager.holdInOrbit(helper.getLevel(), operator, flight);
+        helper.assertTrue(orbitId < 0, "Expected negative synthetic orbitId, got " + orbitId);
+        helper.assertTrue(!flight.isAlive(), "Expected flight entity discarded once parked in orbit");
+        helper.assertTrue(UnmannedOrbitalDispatchManager.hasOrbitingRocket(helper.getLevel().getServer(), orbitId),
+                "Expected rocket registered in stationary orbit");
+
+        // Pressing ESC (Optional.empty()) MUST NOT descend — rocket stays parked in orbit!
+        boolean escHandled = UnmannedOrbitalDispatchManager.dispatch(helper.getLevel().getServer(), operator, Optional.empty());
+        helper.assertTrue(escHandled, "Expected ESC close handled cleanly");
+        helper.assertTrue(UnmannedOrbitalDispatchManager.hasOrbitingRocket(helper.getLevel().getServer(), orbitId),
+                "Expected unmanned rocket to REMAIN in orbit after ESC without auto-descending");
+        boolean listedInOrbit = UnmannedOrbitalDispatchManager.listOrbitingEntries(helper.getLevel()).stream()
+                .anyMatch(e -> e.entityId() == orbitId && e.phaseOrdinal() == UnmannedOrbitalDispatchManager.ORBIT_PHASE_ORDINAL);
+        helper.assertTrue(listedInOrbit, "Expected orbiting rocket listed for Hangar Terminal Remoto tab with ORBIT phase");
+
+        // Clean up test entry by dispatching to overworld and discarding the spawned entity
+        UnmannedOrbitalDispatchManager.openOrbitalDispatchFor(operator, orbitId);
+        boolean dispatched = UnmannedOrbitalDispatchManager.dispatch(
+                helper.getLevel().getServer(),
+                operator,
+                Optional.of(dev.galacticraft.mod.Constant.id("earth"))
+        );
+        helper.assertTrue(dispatched, "Expected orbiting rocket dispatched cleanly on explicit command");
+        helper.assertTrue(!UnmannedOrbitalDispatchManager.hasOrbitingRocket(helper.getLevel().getServer(), orbitId),
+                "Expected orbiting rocket removed from orbit after explicit dispatch");
+        for (var entity : helper.getLevel().getAllEntities()) {
+            if (entity instanceof ModularRocketFlightEntity r && r.isUnmanned()) {
+                r.discard();
+            }
+        }
+        helper.succeed();
+    }
+
+    private static RocketParachuteProfile.ResolvedParachute resolveProfileForModel(RocketPartCatalog catalog, String modelId) {
+        RocketPartSpec spec = catalog.getPart(modelId);
+        RocketPartConfig cfg = spec != null ? spec.toConfig(RocketLivery.WHITE) : catalog.defaultConfigFor(RocketPartCategory.COMMAND);
+        return RocketParachuteProfile.resolveForCommandConfig(cfg);
     }
 }
