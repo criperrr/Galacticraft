@@ -138,6 +138,8 @@
     "galacticraft:telemetry_coprocessor_card",
     "galacticraft:quantum_archive_core",
     "galacticraft:fuel_loader",
+    "galacticraft:cargo_loader",
+    "galacticraft:cargo_unloader",
     "galacticraft:air_lock_frame",
     "galacticraft:air_lock_controller",
     "galacticraft:cryogenic_chamber",

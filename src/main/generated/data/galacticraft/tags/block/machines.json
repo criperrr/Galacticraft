@@ -33,6 +33,8 @@
     "galacticraft:fusion_magnet_coil",
     "galacticraft:fusion_plasma_glass",
     "galacticraft:fuel_loader",
+    "galacticraft:cargo_loader",
+    "galacticraft:cargo_unloader",
     "galacticraft:oxygen_collector",
     "galacticraft:oxygen_sealer",
     "galacticraft:oxygen_bubble_distributor",

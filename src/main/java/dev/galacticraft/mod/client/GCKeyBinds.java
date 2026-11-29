@@ -29,6 +29,7 @@ import dev.galacticraft.mod.client.gui.screen.ingame.CelestialSelectionScreen;
 import dev.galacticraft.mod.client.gui.screen.manual.AerospaceManualScreen;
 import dev.galacticraft.mod.client.gui.screen.manual.ResearchUnlockToast;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
+import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartPlacementPreviewRenderer;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
@@ -76,7 +77,7 @@ public class GCKeyBinds {
 
     public static void handleKeybinds(Minecraft client) {
         if (client.level != null && client.player != null) {
-            if (ClientDroneRemoteController.isActive() || ClientTelescopeController.isActive()) {
+            if (ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive() || ClientTelescopeController.isActive()) {
                 while (OPEN_CELESTIAL_SCREEN.consumeClick()) {
                 }
                 while (OPEN_ROCKET_INVENTORY.consumeClick()) {
@@ -114,6 +115,11 @@ public class GCKeyBinds {
                     }
                     while (OPEN_ROCKET_INVENTORY.consumeClick()) {
                         ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
+                    }
+                    if (OPEN_ROCKET_INVENTORY.same(client.options.keySwapOffhand)) {
+                        while (client.options.keySwapOffhand.consumeClick()) {
+                            ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
+                        }
                     }
                 } else {
                     while (ROCKET_LES_ABORT.consumeClick()) {

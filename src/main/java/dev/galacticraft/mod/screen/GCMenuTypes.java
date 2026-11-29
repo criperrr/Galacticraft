@@ -82,6 +82,8 @@ public class GCMenuTypes {
     public static final MenuType<MachineMenu<EnergyStorageModuleBlockEntity>> ENERGY_STORAGE_MODULE = SynchronizedMenuType.createSimple(MachineMenu::new);
 
     public static final MenuType<FuelLoaderMenu> FUEL_LOADER = SynchronizedMenuType.create(FuelLoaderMenu::new);
+    public static final MenuType<CargoLoaderMenu> CARGO_LOADER = SynchronizedMenuType.create(CargoLoaderMenu::new);
+    public static final MenuType<CargoUnloaderMenu> CARGO_UNLOADER = SynchronizedMenuType.create(CargoUnloaderMenu::new);
 
     public static final MenuType<FoodCannerMenu> FOOD_CANNER = SynchronizedMenuType.create(FoodCannerMenu::new);
 
@@ -91,6 +93,7 @@ public class GCMenuTypes {
     public static final MenuType<AirlockControllerMenu> AIRLOCK_CONTROLLER_MENU = new MenuType<>(AirlockControllerMenu::new, FeatureFlags.VANILLA_SET);
     public static final MenuType<RocketWorkbenchMenu> ROCKET_WORKBENCH = new ExtendedScreenHandlerType<>(RocketWorkbenchMenu::new, RocketWorkbenchMenu.OpeningData.CODEC);
     public static final MenuType<HangarTerminalMenu> HANGAR_TERMINAL = new ExtendedScreenHandlerType<>(HangarTerminalMenu::new, HangarTerminalOpeningData.STREAM_CODEC);
+    public static final MenuType<RocketCargoMenu> ROCKET_CARGO = new ExtendedScreenHandlerType<>(RocketCargoMenu::new, RocketCargoMenu.OpeningData.STREAM_CODEC);
     public static final MenuType<PartAssemblerMenu> PART_ASSEMBLER = SynchronizedMenuType.create(PartAssemblerMenu::new);
     public static final MenuType<RocketMenu> ROCKET = new ExtendedScreenHandlerType<>(RocketMenu::new, ByteBufCodecs.INT);
     public static final MenuType<ParachestMenu> PARACHEST = new ExtendedScreenHandlerType<>(ParachestMenu::new, ParachestMenu.OpeningData.STREAM_CODEC);
@@ -141,12 +144,15 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_STORAGE_MODULE_MENU), OXYGEN_STORAGE_MODULE);
 
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.FUEL_LOADER_MENU), FUEL_LOADER);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.CARGO_LOADER_MENU), CARGO_LOADER);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.CARGO_UNLOADER_MENU), CARGO_UNLOADER);
 
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.FOOD_CANNER_MENU), FOOD_CANNER);
 
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.AIR_LOCK_CONTROLLER_MENU), AIRLOCK_CONTROLLER_MENU);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET_WORKBENCH_MENU), ROCKET_WORKBENCH);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.HANGAR_TERMINAL_MENU), HANGAR_TERMINAL);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET_CARGO_MENU), ROCKET_CARGO);
         Registry.register(BuiltInRegistries.MENU, Constant.id("part_assembler_menu"), PART_ASSEMBLER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET), ROCKET);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.PARACHEST), PARACHEST);

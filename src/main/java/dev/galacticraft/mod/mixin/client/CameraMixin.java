@@ -25,6 +25,7 @@ package dev.galacticraft.mod.mixin.client;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
+import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.content.block.entity.CryogenicChamberBlockEntity;
 import dev.galacticraft.mod.content.block.entity.CryogenicChamberPartBlockEntity;
@@ -86,6 +87,11 @@ public abstract class CameraMixin {
         if (ClientDroneRemoteController.isActive()) {
             this.setRotation(ClientDroneRemoteController.getCameraYaw(partialTicks), ClientDroneRemoteController.getCameraPitch(partialTicks));
             this.setPosition(ClientDroneRemoteController.getCameraPosition(partialTicks));
+            return;
+        }
+        if (ClientRocketRemoteController.isActive()) {
+            this.setRotation(ClientRocketRemoteController.getCameraYaw(partialTicks), ClientRocketRemoteController.getCameraPitch(partialTicks));
+            this.setPosition(ClientRocketRemoteController.getCameraPosition(partialTicks));
             return;
         }
         if (entity instanceof Player player && player.isInCryoSleep()) {

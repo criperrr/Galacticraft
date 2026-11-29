@@ -71,6 +71,8 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.RESEARCH_DATA_LINK,
             GCBlockEntityTypes.TELEMETRY_ANALYZER,
             GCBlockEntityTypes.FUEL_LOADER,
+            GCBlockEntityTypes.CARGO_LOADER,
+            GCBlockEntityTypes.CARGO_UNLOADER,
             GCBlockEntityTypes.OXYGEN_COLLECTOR,
             GCBlockEntityTypes.OXYGEN_DETECTOR,
             GCBlockEntityTypes.OXYGEN_COMPRESSOR,

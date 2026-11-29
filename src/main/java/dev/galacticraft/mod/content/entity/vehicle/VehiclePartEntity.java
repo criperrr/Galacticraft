@@ -38,6 +38,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.UUID;
 
@@ -53,6 +55,7 @@ public class VehiclePartEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_PARENT_ID = SynchedEntityData.defineId(VehiclePartEntity.class, EntityDataSerializers.INT);
 
     private @Nullable ModularVehicleEntity parent;
+    private @Nullable ModularRocketFlightEntity rocketParent;
     private @Nullable UUID parentUuid;
     private String partSection = "body";
     private Vec3 localOffset = Vec3.ZERO;
@@ -71,6 +74,7 @@ public class VehiclePartEntity extends Entity {
 
     public void attachTo(@NotNull ModularVehicleEntity parent, @NotNull String partSection, @NotNull Vec3 localOffset, float width, float height, boolean solidCollision) {
         this.parent = parent;
+        this.rocketParent = null;
         this.parentUuid = parent.getUUID();
         this.partSection = partSection;
         this.localOffset = localOffset;
@@ -84,9 +88,28 @@ public class VehiclePartEntity extends Entity {
         this.syncPositionToParent();
     }
 
+    public void attachToRocket(@NotNull ModularRocketFlightEntity rocket, @NotNull String partSection, @NotNull Vec3 localOffset, float width, float height) {
+        this.parent = null;
+        this.rocketParent = rocket;
+        this.parentUuid = rocket.getUUID();
+        this.partSection = partSection;
+        this.localOffset = localOffset;
+        this.partDimensions = EntityDimensions.scalable(width, height);
+        this.solidCollision = true;
+        this.entityData.set(DATA_WIDTH, width);
+        this.entityData.set(DATA_HEIGHT, height);
+        this.entityData.set(DATA_SOLID, true);
+        this.entityData.set(DATA_PARENT_ID, rocket.getId());
+        this.refreshDimensions();
+        this.syncPositionToParent();
+    }
+
     private @Nullable Entity resolveParent() {
         if (this.parent != null) {
             return this.parent;
+        }
+        if (this.rocketParent != null) {
+            return this.rocketParent;
         }
         int pid = this.entityData.get(DATA_PARENT_ID);
         return pid >= 0 ? this.level().getEntity(pid) : null;
@@ -97,6 +120,22 @@ public class VehiclePartEntity extends Entity {
     }
 
     public void syncPositionToParent() {
+        if (this.rocketParent != null && !this.rocketParent.isRemoved()) {
+            Quaternionf rot = ModularRocketFlightEntity.buildAttitudeQuaternion(
+                    this.rocketParent.getYawDeg(),
+                    this.rocketParent.getPitchDeg(),
+                    this.rocketParent.getRollDeg()
+            );
+            Vector3f rotated = new Vector3f((float) this.localOffset.x, (float) this.localOffset.y, (float) this.localOffset.z);
+            rot.transform(rotated);
+            this.setPos(
+                    this.rocketParent.getX() + rotated.x,
+                    this.rocketParent.getY() + rotated.y,
+                    this.rocketParent.getZ() + rotated.z
+            );
+            this.setYRot(this.rocketParent.getYawDeg());
+            return;
+        }
         if (this.parent == null || this.parent.isRemoved()) {
             return;
         }
@@ -115,7 +154,9 @@ public class VehiclePartEntity extends Entity {
     public void tick() {
         super.tick();
         if (!this.level().isClientSide) {
-            if (this.parent == null || this.parent.isRemoved()) {
+            boolean hasVehicle = this.parent != null && !this.parent.isRemoved();
+            boolean hasRocket = this.rocketParent != null && !this.rocketParent.isRemoved();
+            if (!hasVehicle && !hasRocket) {
                 this.discard();
                 return;
             }
@@ -155,6 +196,9 @@ public class VehiclePartEntity extends Entity {
         if (this.parent != null && !this.parent.isRemoved()) {
             return this.parent.hurt(source, amount);
         }
+        if (this.rocketParent != null && !this.rocketParent.isRemoved()) {
+            return this.rocketParent.hurt(source, amount);
+        }
         return false;
     }
 
@@ -162,6 +206,9 @@ public class VehiclePartEntity extends Entity {
     public @NotNull InteractionResult interact(Player player, InteractionHand hand) {
         if (this.parent != null && !this.parent.isRemoved()) {
             return this.parent.interactFromSection(player, hand, this.partSection);
+        }
+        if (this.rocketParent != null && !this.rocketParent.isRemoved()) {
+            return this.rocketParent.interact(player, hand);
         }
         return InteractionResult.PASS;
     }
@@ -189,7 +236,7 @@ public class VehiclePartEntity extends Entity {
 
     @Override
     public boolean is(Entity entity) {
-        return this == entity || this.parent == entity;
+        return this == entity || this.parent == entity || this.rocketParent == entity;
     }
 
     @Override

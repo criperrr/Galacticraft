@@ -49,6 +49,9 @@ import dev.galacticraft.mod.network.c2s.BuildRocketFromInventoryPayload;
 import dev.galacticraft.mod.network.c2s.EditRocketCorePayload;
 import dev.galacticraft.mod.network.c2s.HangarTerminalActionPayload;
 import dev.galacticraft.mod.network.c2s.HangarTerminalActionPayload.Action;
+import dev.galacticraft.mod.network.c2s.ModularRocketRemoteLinkPayload;
+import dev.galacticraft.mod.network.c2s.RequestActiveUnmannedRocketsPayload;
+import dev.galacticraft.mod.network.s2c.SyncActiveUnmannedRocketsPayload;
 import dev.galacticraft.mod.screen.HangarTerminalMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -95,13 +98,20 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     private static final int COL_TOP_Y = 25;
     private static final int COL_HEIGHT = 141;
 
-    // Formed-mode top tab bar (388x258) — 3 equal aerospace tabs
+    // Formed-mode top tab bar (388x258) — 4 equal aerospace tabs
     private static final int TAB_Y = 23;
     private static final int TAB_H = 16;
     private static final int TAB_ASSEMBLY_X = 8;
-    private static final int TAB_ROCKET_X = 133;
-    private static final int TAB_SIM_X = 258;
-    private static final int TAB_W = 122;
+    private static final int TAB_ROCKET_X = 102;
+    private static final int TAB_SIM_X = 196;
+    private static final int TAB_REMOTE_X = 290;
+    private static final int TAB_W = 90;
+
+    private static volatile List<SyncActiveUnmannedRocketsPayload.Entry> activeUnmannedRockets = List.of();
+
+    static {
+        SyncActiveUnmannedRocketsPayload.CLIENT_HANDLER = list -> activeUnmannedRockets = List.copyOf(list);
+    }
 
     // Simulation-tab 3-column layout (388x258)
     private static final int SIM_DEST_X = 8;
@@ -209,7 +219,9 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     private TerminalButton assemblyTabButton;
     private TerminalButton rocketTabButton;
     private TerminalButton simTabButton;
+    private TerminalButton remoteTabButton;
     private TerminalButton goToAssemblyButton;
+    private int remoteRefreshCooldown = 0;
 
     // VAB-mode & Rocket-tab widgets
     private TerminalButton moveUpButton;
@@ -357,7 +369,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         // Formed-mode tab bar buttons
         this.assemblyTabButton = this.addRenderableWidget(new TerminalButton(
                 x + TAB_ASSEMBLY_X, y + TAB_Y, TAB_W, TAB_H,
-                Component.literal("Montagem (VAB)"),
+                Component.literal("Montagem"),
                 ButtonStyle.TAB_INACTIVE,
                 btn -> {
                     this.activeTab = FormedTab.ASSEMBLY;
@@ -379,6 +391,17 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                 ButtonStyle.TAB_INACTIVE,
                 btn -> {
                     this.activeTab = FormedTab.SIMULATION;
+                    this.refreshState(true);
+                }
+        ));
+        this.remoteTabButton = this.addRenderableWidget(new TerminalButton(
+                x + TAB_REMOTE_X, y + TAB_Y, TAB_W, TAB_H,
+                Component.literal("Remoto"),
+                ButtonStyle.TAB_INACTIVE,
+                btn -> {
+                    this.activeTab = FormedTab.REMOTE;
+                    this.remoteRefreshCooldown = 0;
+                    ClientPlayNetworking.send(RequestActiveUnmannedRocketsPayload.INSTANCE);
                     this.refreshState(true);
                 }
         ));
@@ -585,6 +608,14 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         } else {
             this.refreshState(false);
         }
+        if (be != null && be.isFormed() && this.activeTab == FormedTab.REMOTE) {
+            if (this.remoteRefreshCooldown <= 0) {
+                ClientPlayNetworking.send(RequestActiveUnmannedRocketsPayload.INSTANCE);
+                this.remoteRefreshCooldown = 20;
+            } else {
+                this.remoteRefreshCooldown--;
+            }
+        }
     }
 
     private void refreshInventoryParts() {
@@ -730,6 +761,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         boolean rocketTab = formed && this.activeTab == FormedTab.ROCKET;
         boolean assemblyTab = formed && this.activeTab == FormedTab.ASSEMBLY;
         boolean simTab = formed && this.activeTab == FormedTab.SIMULATION;
+        boolean remoteTab = formed && this.activeTab == FormedTab.REMOTE;
 
         // Auto-load mounted core stack into the live VAB editor when in Core mode
         if (assemblyTab && !this.vabBoosterMode && !be.isAssemblyInProgress()) {
@@ -757,7 +789,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             this.assemblyTabButton.active = formed;
             this.assemblyTabButton.setStyle(assemblyTab ? ButtonStyle.TAB_ACTIVE : ButtonStyle.TAB_INACTIVE);
             this.assemblyTabButton.setMessage(Component.literal(
-                    this.vabDraft.isEmpty() ? "Montagem (VAB)" : "VAB (" + this.vabDraft.size() + ")"
+                    this.vabDraft.isEmpty() ? "Montagem" : "VAB (" + this.vabDraft.size() + ")"
             ));
         }
         if (this.rocketTabButton != null) {
@@ -774,6 +806,13 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             this.simTabButton.active = formed;
             this.simTabButton.setStyle(simTab ? ButtonStyle.TAB_ACTIVE : ButtonStyle.TAB_INACTIVE);
             this.simTabButton.setMessage(Component.literal("Simulação"));
+        }
+        if (this.remoteTabButton != null) {
+            this.remoteTabButton.visible = formed;
+            this.remoteTabButton.active = formed;
+            this.remoteTabButton.setStyle(remoteTab ? ButtonStyle.TAB_ACTIVE : ButtonStyle.TAB_INACTIVE);
+            int unmannedCount = activeUnmannedRockets.size();
+            this.remoteTabButton.setMessage(Component.literal(unmannedCount > 0 ? "Remoto (" + unmannedCount + ")" : "Remoto"));
         }
         if (this.goToAssemblyButton != null) {
             boolean showGoToVab = (rocketTab && !hasMounted) || (simTab && !hasMounted && this.vabDraft.isEmpty());
@@ -1166,6 +1205,29 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             int x = this.leftPos;
             int y = this.topPos;
 
+            // -1. Click inside Active Unmanned Rockets list (Remote Mission Control tab)
+            if (this.activeTab == FormedTab.REMOTE) {
+                List<SyncActiveUnmannedRocketsPayload.Entry> list = activeUnmannedRockets;
+                int rowStartX = x + 14;
+                int rowStartY = y + 66;
+                int rowW = 360;
+                int rowH = 28;
+                int maxRows = Math.min(6, list.size());
+                for (int i = 0; i < maxRows; i++) {
+                    int ry = rowStartY + i * (rowH + 2);
+                    int btnX = rowStartX + rowW - 76;
+                    int btnY = ry + 6;
+                    if (mouseX >= btnX && mouseX < btnX + 72 && mouseY >= btnY && mouseY < btnY + 16) {
+                        SyncActiveUnmannedRocketsPayload.Entry entry = list.get(i);
+                        if (entry.inRemoteRange()) {
+                            ClientPlayNetworking.send(new ModularRocketRemoteLinkPayload(entry.entityId(), true));
+                            this.onClose();
+                            return true;
+                        }
+                    }
+                }
+            }
+
             // 0. Click inside Left Destination List (Simulation tab)
             if (this.activeTab == FormedTab.SIMULATION
                     && (!this.vabDraft.isEmpty() || !this.cachedMountedSummary.parts().isEmpty())) {
@@ -1544,6 +1606,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             headerTitle = "Plataforma — Status do Foguete (" + be.getPlatformSize().getSerializedName() + ")";
         } else if (this.activeTab == FormedTab.SIMULATION) {
             headerTitle = "Simulador de Física de Voo (" + be.getPlatformSize().getSerializedName() + ")";
+        } else if (this.activeTab == FormedTab.REMOTE) {
+            headerTitle = "Controle Remoto — Foguetes Não-Tripulados Ativos";
         } else {
             headerTitle = "VAB — Montagem de Foguete (" + be.getPlatformSize().getSerializedName() + ")";
         }
@@ -1554,6 +1618,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                 this.renderRocketTabMode(graphics, x, y, mouseX, mouseY, be);
             } else if (this.activeTab == FormedTab.SIMULATION) {
                 this.renderSimulationTabMode(graphics, x, y, mouseX, mouseY, be);
+            } else if (this.activeTab == FormedTab.REMOTE) {
+                this.renderRemoteTabMode(graphics, x, y, mouseX, mouseY);
             } else {
                 this.renderVabMode(graphics, x, y, mouseX, mouseY, be);
             }
@@ -1561,6 +1627,134 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         }
 
         this.renderConfigMode(graphics, x, y, be);
+    }
+
+    private void renderRemoteTabMode(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
+        int px = x + 8;
+        int py = y + 42;
+        int pw = 372;
+        int ph = 208;
+        graphics.fill(px, py, px + pw, py + ph, 0xFF0E1520);
+        graphics.renderOutline(px, py, pw, ph, COLOR_BORDER_INNER);
+
+        graphics.drawString(this.font, Component.literal("FOGUETES NÃO-TRIPULADOS ATIVOS NA DIMENSÃO"), px + 8, py + 7, COLOR_ACCENT_CYAN, false);
+        graphics.fill(px + 6, py + 19, px + pw - 6, py + 20, COLOR_BORDER_INNER);
+
+        List<SyncActiveUnmannedRocketsPayload.Entry> list = activeUnmannedRockets;
+        if (list.isEmpty()) {
+            graphics.drawCenteredString(
+                    this.font,
+                    Component.literal("Nenhum foguete não-tripulado ativo detectado."),
+                    px + pw / 2,
+                    py + 86,
+                    0xFF8FA3B8
+            );
+            graphics.drawCenteredString(
+                    this.font,
+                    Component.literal("Lance um foguete com Avionics Ring ou Probe Core para controlar remotamente."),
+                    px + pw / 2,
+                    py + 100,
+                    0xFF5D7288
+            );
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        int rowStartX = x + 14;
+        int rowStartY = y + 66;
+        int rowW = 360;
+        int rowH = 28;
+        int maxRows = Math.min(6, list.size());
+
+        for (int i = 0; i < maxRows; i++) {
+            SyncActiveUnmannedRocketsPayload.Entry entry = list.get(i);
+            int ry = rowStartY + i * (rowH + 2);
+            graphics.fill(rowStartX, ry, rowStartX + rowW, ry + rowH, 0xFF131D2A);
+            graphics.renderOutline(rowStartX, ry, rowW, rowH, entry.inRemoteRange() ? 0xFF2E5470 : 0xFF3A3038);
+
+            boolean isOrbiting = entry.phaseOrdinal() == dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager.ORBIT_PHASE_ORDINAL;
+            String phaseStr;
+            int phaseColor;
+            switch (entry.phaseOrdinal()) {
+                case 0 -> {
+                    phaseStr = "SUBIDA";
+                    phaseColor = 0xFF5CE1FF;
+                }
+                case 1 -> {
+                    phaseStr = "STAGING";
+                    phaseColor = 0xFFFFB74D;
+                }
+                case 2 -> {
+                    phaseStr = "COAST";
+                    phaseColor = 0xFFF2D06B;
+                }
+                case 3 -> {
+                    phaseStr = "ABORT";
+                    phaseColor = 0xFFFF6666;
+                }
+                case 4 -> {
+                    phaseStr = "DESCIDA";
+                    phaseColor = 0xFFFF9B54;
+                }
+                case 6 -> {
+                    phaseStr = "ÓRBITA";
+                    phaseColor = 0xFFC084FC;
+                }
+                default -> {
+                    phaseStr = "POUSADO";
+                    phaseColor = 0xFF5CE68A;
+                }
+            }
+
+            graphics.drawString(this.font, Component.literal(entry.label()), rowStartX + 6, ry + 4, 0xFFE6F2FF, false);
+            graphics.drawString(this.font, Component.literal("[" + phaseStr + "]"), rowStartX + 190, ry + 4, phaseColor, false);
+
+            String telemetry;
+            if (isOrbiting) {
+                telemetry = String.format(
+                        java.util.Locale.ROOT,
+                        "Órbita Estacionária  |  Fuel %.0f%%  |  Carga %d/%d",
+                        entry.fuelPercent(),
+                        entry.cargoOccupied(),
+                        entry.cargoTotal()
+                );
+            } else {
+                double dist = mc.player != null
+                        ? Math.sqrt(mc.player.distanceToSqr(entry.x(), entry.y(), entry.z()))
+                        : 0.0;
+                telemetry = String.format(
+                        java.util.Locale.ROOT,
+                        "XYZ(%d, %d, %d)  %.0fm  |  Fuel %.0f%%  |  Carga %d/%d",
+                        (int) Math.floor(entry.x()),
+                        (int) Math.floor(entry.y()),
+                        (int) Math.floor(entry.z()),
+                        dist,
+                        entry.fuelPercent(),
+                        entry.cargoOccupied(),
+                        entry.cargoTotal()
+                );
+            }
+            graphics.drawString(this.font, Component.literal(telemetry), rowStartX + 6, ry + 16, 0xFF9BB4CC, false);
+
+            int btnX = rowStartX + rowW - 76;
+            int btnY = ry + 6;
+            boolean hovered = mouseX >= btnX && mouseX < btnX + 72 && mouseY >= btnY && mouseY < btnY + 16;
+            int btnBg = isOrbiting
+                    ? (hovered ? 0xFF6B3FA0 : 0xFF4B2B78)
+                    : (entry.inRemoteRange() ? (hovered ? 0xFF287FA8 : 0xFF1A5878) : 0xFF2A262E);
+            int btnBorder = isOrbiting ? 0xFFC084FC : (entry.inRemoteRange() ? 0xFF5CE1FF : 0xFF584A52);
+            int btnText = (isOrbiting || entry.inRemoteRange()) ? 0xFFFFFFFF : 0xFF887A82;
+            String btnLabel = isOrbiting ? "Despachar" : (entry.inRemoteRange() ? "Controlar" : "Sem Sinal");
+            graphics.fill(btnX, btnY, btnX + 72, btnY + 16, btnBg);
+            graphics.renderOutline(btnX, btnY, 72, 16, btnBorder);
+            graphics.drawCenteredString(
+                    this.font,
+                    Component.literal(btnLabel),
+                    btnX + 36,
+                    btnY + 4,
+                    btnText
+            );
+        }
     }
 
     private void renderConfigMode(GuiGraphics graphics, int x, int y, HangarTerminalBlockEntity be) {
@@ -3422,7 +3616,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     private enum FormedTab {
         ASSEMBLY,
         ROCKET,
-        SIMULATION
+        SIMULATION,
+        REMOTE
     }
 
     private enum ButtonStyle {

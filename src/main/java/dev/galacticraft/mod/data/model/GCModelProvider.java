@@ -497,6 +497,17 @@ public class GCModelProvider extends FabricModelProvider {
 
         createFuelLoader(generator, GCBlocks.FUEL_LOADER);
 
+        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.CARGO_LOADER, TextureProvider.builder(Constant.MOD_ID)
+                .sides("block/machine_side")
+                .front("block/cargo_loader_front")
+                .build()
+        );
+        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.CARGO_UNLOADER, TextureProvider.builder(Constant.MOD_ID)
+                .sides("block/machine_side")
+                .front("block/cargo_unloader_front")
+                .build()
+        );
+
         createOxygenCompressor(generator, GCBlocks.OXYGEN_COMPRESSOR);
         createOxygenCompressor(generator, GCBlocks.OXYGEN_DECOMPRESSOR);
 

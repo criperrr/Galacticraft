@@ -37,6 +37,9 @@ public class GCClientPacketReceiver {
         register(ResetPerspectivePacket.TYPE);
         register(CapeAssignmentsPacket.TYPE);
         register(SyncResearchProgressPayload.TYPE);
+        register(SyncActiveUnmannedRocketsPayload.TYPE);
+        register(StartRocketRemotePayload.TYPE);
+        register(OpenUnmannedCelestialScreenPayload.TYPE);
     }
 
     public static <P extends S2CPayload> void register(CustomPacketPayload.Type<P> type) {

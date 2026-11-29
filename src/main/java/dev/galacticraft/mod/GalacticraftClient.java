@@ -162,9 +162,12 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.OXYGEN_STORAGE_MODULE, OxygenStorageModuleScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_SEALER, OxygenSealerScreen::new);
         MenuScreens.register(GCMenuTypes.FUEL_LOADER, FuelLoaderScreen::new);
+        MenuScreens.register(GCMenuTypes.CARGO_LOADER, CargoLoaderScreen::new);
+        MenuScreens.register(GCMenuTypes.CARGO_UNLOADER, CargoUnloaderScreen::new);
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);
         MenuScreens.register(GCMenuTypes.HANGAR_TERMINAL, HangarTerminalScreen::new);
+        MenuScreens.register(GCMenuTypes.ROCKET_CARGO, RocketCargoScreen::new);
         MenuScreens.register(GCMenuTypes.PART_ASSEMBLER, PartAssemblerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET, RocketInventoryScreen::new);
         MenuScreens.register(GCMenuTypes.PARACHEST, ParachestScreen::new);
@@ -205,6 +208,7 @@ public class GalacticraftClient implements ClientModInitializer {
         GCEntityModelLayer.register();
         dev.galacticraft.mod.client.render.astro.ClientTelescopeController.registerEvents();
         dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController.registerEvents();
+        dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController.registerEvents();
         dev.galacticraft.mod.client.render.vehicle.FixedWingFlightHud.registerEvents();
         registerFeatureRenderers();
         GalacticraftRocketPartRenderers.register();

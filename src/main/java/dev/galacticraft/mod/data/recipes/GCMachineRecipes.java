@@ -883,6 +883,30 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.CARGO_LOADER)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('H', Items.HOPPER)
+                .define('C', Items.CHEST)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("AHA")
+                .pattern("ACA")
+                .pattern("AWA")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_ALUMINUM), has(GCItems.COMPRESSED_ALUMINUM))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.CARGO_UNLOADER)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('H', Items.HOPPER)
+                .define('C', Items.CHEST)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("AWA")
+                .pattern("ACA")
+                .pattern("AHA")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_ALUMINUM), has(GCItems.COMPRESSED_ALUMINUM))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.AIR_LOCK_FRAME, 4)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)
                 .define('S', GCItems.COMPRESSED_STEEL)

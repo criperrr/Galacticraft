@@ -55,6 +55,7 @@ import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.rocket.assembly.RocketAssemblyGraphBuilder;
+import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.content.rocket.failure.LaunchFailureEngine;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
@@ -68,8 +69,10 @@ import dev.galacticraft.mod.particle.EntityParticleOption;
 import dev.galacticraft.mod.particle.GCParticleTypes;
 import dev.galacticraft.mod.screen.HangarTerminalMenu;
 import dev.galacticraft.mod.screen.HangarTerminalOpeningData;
+import dev.galacticraft.mod.screen.RocketCargoMenu;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.CombinedStorage;
@@ -113,6 +116,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
@@ -169,6 +173,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final String TAG_LAUNCH_PHASE = "LaunchPhase";
     private static final String TAG_LAUNCH_COUNTDOWN_TICKS = "LaunchCountdownTicks";
     private static final String TAG_LAST_ABORT_REASON = "LastAbortReason";
+    private static final String TAG_ROCKET_CARGO = "RocketCargo";
+
+    public static final int ROCKET_CARGO_SLOTS = SpatialRocketCargoHelper.MAX_SLOTS;
 
     public static final int LAUNCH_COUNTDOWN_TOTAL_TICKS = 200; // T-10.00s
     public static final int THRUST_BUILDUP_START_TICKS = 60;    // T-3.00s
@@ -213,6 +220,14 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private int launchCountdownTicks = 0;
     private String lastLaunchAbortReason = "";
     private final List<java.util.UUID> launchCrewUuids = new ArrayList<>();
+    private final SimpleContainer rocketCargo = new SimpleContainer(ROCKET_CARGO_SLOTS) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            HangarTerminalBlockEntity.this.setChanged();
+        }
+    };
+    private final Storage<ItemVariant> rocketCargoStorage = SpatialRocketCargoHelper.createStorage(this.rocketCargo, this::getRocketCargoSlotCapacity);
     private boolean launchClampCheckPassed = false;
     private @Nullable ModularRocketFlightEntity lastLaunchedEntity = null;
     private long rocketFuelDroplets = 0L;
@@ -499,21 +514,24 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
         }
 
-        // Collect pilot + nearby crew inside the hangar/pad envelope (up to seat capacity)
+        // Collect pilot + nearby crew inside the hangar/pad envelope (strictly bounded by actual seat capacity;
+        // unmanned rockets with only an Avionics Ring or Probe Core have 0 seats and mount nobody)
         this.launchCrewUuids.clear();
-        int maxSeats = Math.max(1, this.assemblyGraph.crewSeats().size());
-        if (initiator != null) {
-            this.launchCrewUuids.add(initiator.getUUID());
-        }
-        AABB padVolume = this.computeAssembledRocketWorldBounds();
-        if (padVolume != null) {
-            AABB crewZone = padVolume.inflate(4.0, 2.0, 4.0);
-            for (ServerPlayer nearby : serverLevel.getEntitiesOfClass(ServerPlayer.class, crewZone)) {
-                if (this.launchCrewUuids.size() >= maxSeats) {
-                    break;
-                }
-                if (!this.launchCrewUuids.contains(nearby.getUUID()) && nearby.isAlive() && !nearby.isSpectator()) {
-                    this.launchCrewUuids.add(nearby.getUUID());
+        int maxSeats = this.assemblyGraph.crewSeats().size();
+        if (maxSeats > 0) {
+            if (initiator != null) {
+                this.launchCrewUuids.add(initiator.getUUID());
+            }
+            AABB padVolume = this.computeAssembledRocketWorldBounds();
+            if (padVolume != null) {
+                AABB crewZone = padVolume.inflate(4.0, 2.0, 4.0);
+                for (ServerPlayer nearby : serverLevel.getEntitiesOfClass(ServerPlayer.class, crewZone)) {
+                    if (this.launchCrewUuids.size() >= maxSeats) {
+                        break;
+                    }
+                    if (!this.launchCrewUuids.contains(nearby.getUUID()) && nearby.isAlive() && !nearby.isSpectator()) {
+                        this.launchCrewUuids.add(nearby.getUUID());
+                    }
                 }
             }
         }
@@ -569,6 +587,21 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             long remainingEnergyGj,
             long remainingOxygenDroplets
     ) {
+        this.adoptLandedModularRocket(masterPartPositions, landedGraph, remainingEnergyGj, remainingOxygenDroplets, null);
+    }
+
+    /**
+     * Adopts a modular rocket that touched down safely on this formed launchpad via
+     * {@link RocketStateConverter#convertToStaticBlocks}, restoring exact per-stage fuel, energy,
+     * oxygen, and cargo inventory.
+     */
+    public void adoptLandedModularRocket(
+            List<BlockPos> masterPartPositions,
+            RocketAssemblyGraph landedGraph,
+            long remainingEnergyGj,
+            long remainingOxygenDroplets,
+            @Nullable NonNullList<ItemStack> landedCargo
+    ) {
         if (this.level == null || this.level.isClientSide || !this.formed) {
             return;
         }
@@ -595,8 +628,110 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         this.rocketEnergy = Math.max(0L, remainingEnergyGj);
         this.rocketOxygenDroplets = Math.max(0L, remainingOxygenDroplets);
+        this.loadRocketCargoStacks(landedCargo);
         this.rebuildAssemblyGraph();
         this.sync();
+    }
+
+    public @NotNull SimpleContainer getRocketCargo() {
+        return this.rocketCargo;
+    }
+
+    public @NotNull Storage<ItemVariant> getRocketCargoStorage() {
+        return this.rocketCargoStorage;
+    }
+
+    public @NotNull NonNullList<ItemStack> copyRocketCargoStacks() {
+        int size = this.rocketCargo.getContainerSize();
+        NonNullList<ItemStack> copy = NonNullList.withSize(size, ItemStack.EMPTY);
+        for (int i = 0; i < size; i++) {
+            copy.set(i, this.rocketCargo.getItem(i).copy());
+        }
+        return copy;
+    }
+
+    public void loadRocketCargoStacks(@Nullable NonNullList<ItemStack> stacks) {
+        this.rocketCargo.clearContent();
+        if (stacks == null) {
+            return;
+        }
+        int count = Math.min(stacks.size(), this.rocketCargo.getContainerSize());
+        for (int i = 0; i < count; i++) {
+            this.rocketCargo.setItem(i, stacks.get(i).copy());
+        }
+    }
+
+    public boolean isRocketCargoEmpty() {
+        for (int i = 0; i < this.rocketCargo.getContainerSize(); i++) {
+            if (!this.rocketCargo.getItem(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public int getRocketCargoSlotCapacity() {
+        if (!this.isRocketAssembled() || this.assemblyGraph.isEmpty()) {
+            return 0;
+        }
+        return SpatialRocketCargoHelper.computeCargoSlots(this.assemblyGraph);
+    }
+
+    public int getRocketCargoRows() {
+        return SpatialRocketCargoHelper.rowsForSlots(this.getRocketCargoSlotCapacity());
+    }
+
+    public boolean isRocketCargoFull() {
+        return SpatialRocketCargoHelper.isCargoFull(this.rocketCargo, this.getRocketCargoSlotCapacity());
+    }
+
+    /**
+     * Opens a dynamic read-only spatial inspection view of the parked rocket's cargo inventory.
+     * Players can inspect every item and multi-slot vehicle crate footprint loaded into the rocket,
+     * but cannot insert or extract items manually (loading/unloading must go through Cargo Loader / Unloader).
+     */
+    public void openReadOnlyRocketCargo(@NotNull ServerPlayer player) {
+        if (!this.isRocketAssembled()) {
+            return;
+        }
+        int activeSlots = this.getRocketCargoSlotCapacity();
+        if (activeSlots <= 0) {
+            player.displayClientMessage(
+                    Component.literal("[CARGA] Este foguete não possui módulos de carga instalados!")
+                            .withStyle(net.minecraft.ChatFormatting.YELLOW),
+                    true
+            );
+            return;
+        }
+        player.openMenu(new ExtendedScreenHandlerFactory<RocketCargoMenu.OpeningData>() {
+            @Override
+            public RocketCargoMenu.OpeningData getScreenOpeningData(ServerPlayer serverPlayer) {
+                return new RocketCargoMenu.OpeningData(true, activeSlots);
+            }
+
+            @Override
+            public @NotNull Component getDisplayName() {
+                return Component.literal("Carga do Foguete (Somente Leitura)");
+            }
+
+            @Override
+            public @NotNull AbstractContainerMenu createMenu(int syncId, Inventory playerInv, Player menuPlayer) {
+                return new RocketCargoMenu(
+                        syncId,
+                        playerInv,
+                        HangarTerminalBlockEntity.this.rocketCargo,
+                        true,
+                        activeSlots,
+                        checkPlayer -> !HangarTerminalBlockEntity.this.isRemoved()
+                                && HangarTerminalBlockEntity.this.isRocketAssembled()
+                                && checkPlayer.distanceToSqr(
+                                        HangarTerminalBlockEntity.this.getPadCenterPos().getX() + 0.5,
+                                        HangarTerminalBlockEntity.this.getPadCenterPos().getY() + 1.5,
+                                        HangarTerminalBlockEntity.this.getPadCenterPos().getZ() + 0.5
+                                ) <= 256.0
+                );
+            }
+        });
     }
 
     private void tickLaunchSequence(Level level) {
@@ -733,6 +868,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         RocketAssemblyGraph graphSnapshot = this.assemblyGraph;
         long energySnapshot = this.rocketEnergy;
         long oxygenSnapshot = this.rocketOxygenDroplets;
+        NonNullList<ItemStack> cargoSnapshot = this.copyRocketCargoStacks();
 
         ModularRocketFlightEntity launched = RocketStateConverter.convertToFlightEntity(
                 serverLevel,
@@ -743,7 +879,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 energySnapshot,
                 oxygenSnapshot,
                 partSnapshot,
-                crewSnapshot
+                crewSnapshot,
+                cargoSnapshot
         );
         if (launched == null) {
             this.abortLaunchSequence("Falha de spawn atômico (rollback intacto)");
@@ -762,6 +899,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.rocketFuelDroplets = 0L;
         this.rocketEnergy = 0L;
         this.rocketOxygenDroplets = 0L;
+        this.rocketCargo.clearContent();
         this.launchPhase = LaunchSequencePhase.IDLE;
         this.launchCountdownTicks = 0;
         this.launchClampCheckPassed = false;
@@ -936,6 +1074,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.rocketFuelDroplets = 0L;
             this.rocketEnergy = 0L;
             this.rocketOxygenDroplets = 0L;
+            if (dropItems && !this.isRocketCargoEmpty()) {
+                BlockPos dropPos = brokenPos != null ? brokenPos : this.getPadCenterPos().above();
+                Containers.dropContents(level, dropPos, this.rocketCargo);
+            }
+            this.rocketCargo.clearContent();
 
             for (BlockPos partPos : targets) {
                 if (level.isLoaded(partPos)
@@ -1783,6 +1926,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.rocketFuelDroplets = 0L;
             this.rocketEnergy = 0L;
             this.rocketOxygenDroplets = 0L;
+            if (!this.isRocketCargoEmpty()) {
+                Containers.dropContents(level, this.getPadCenterPos().above(), this.rocketCargo);
+            }
+            this.rocketCargo.clearContent();
             this.sync();
             return;
         }
@@ -3065,6 +3212,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.rocketFuelDroplets = 0L;
             this.rocketEnergy = 0L;
             this.rocketOxygenDroplets = 0L;
+            if (this.level != null && !this.isRocketCargoEmpty()) {
+                Containers.dropContents(this.level, this.getPadCenterPos().above(), this.rocketCargo);
+            }
+            this.rocketCargo.clearContent();
         } finally {
             this.tearingDownRocket = false;
         }
@@ -3605,6 +3756,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         tag.putLong(TAG_ROCKET_ENERGY, this.rocketEnergy);
         tag.putLong(TAG_ROCKET_OXYGEN, this.rocketOxygenDroplets);
+        CompoundTag cargoTag = new CompoundTag();
+        ContainerHelper.saveAllItems(cargoTag, this.copyRocketCargoStacks(), registries);
+        tag.put(TAG_ROCKET_CARGO, cargoTag);
         tag.putString(TAG_SELECTED_SYMMETRY, this.selectedSymmetry.getSerializedName());
         tag.putString(TAG_SELECTED_CROSSFEED, this.selectedCrossfeed.getSerializedName());
 
@@ -3747,6 +3901,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         this.rocketEnergy = Math.max(0L, tag.getLong(TAG_ROCKET_ENERGY));
         this.rocketOxygenDroplets = Math.max(0L, tag.getLong(TAG_ROCKET_OXYGEN));
+        NonNullList<ItemStack> loadedCargo = NonNullList.withSize(ROCKET_CARGO_SLOTS, ItemStack.EMPTY);
+        if (tag.contains(TAG_ROCKET_CARGO, Tag.TAG_COMPOUND)) {
+            ContainerHelper.loadAllItems(tag.getCompound(TAG_ROCKET_CARGO), loadedCargo, registries);
+        }
+        this.loadRocketCargoStacks(loadedCargo);
 
         if (tag.contains(TAG_SELECTED_SYMMETRY, Tag.TAG_STRING)) {
             String symName = tag.getString(TAG_SELECTED_SYMMETRY);

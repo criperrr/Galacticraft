@@ -69,16 +69,28 @@ public record ModularRocketControlPayload(
     @Override
     public void handle(@NotNull ServerPlayNetworking.Context context) {
         ServerPlayer player = context.player();
+        ModularRocketFlightEntity rocket = null;
+        boolean isRemoteOperator = false;
+
         Entity vehicle = player.getVehicle();
-        if (!(vehicle instanceof ModularRocketFlightEntity rocket)) {
+        if (vehicle instanceof ModularRocketFlightEntity seated && seated.getId() == this.entityId) {
+            rocket = seated;
+        } else if (player.level().getEntity(this.entityId) instanceof ModularRocketFlightEntity remote
+                && remote.isAlive()
+                && remote.isUnmanned()
+                && remote.isRemoteOperator(player)) {
+            double maxRange = RequestActiveUnmannedRocketsPayload.REMOTE_LINK_MAX_RANGE + 64.0;
+            if (RequestActiveUnmannedRocketsPayload.isWithinHorizontalRange(remote, player, maxRange)) {
+                rocket = remote;
+                isRemoteOperator = true;
+            }
+        }
+        if (rocket == null) {
             return;
         }
-        if (rocket.getId() != this.entityId) {
-            return;
-        }
-        // Only the controlling pilot (first passenger) may issue flight commands,
-        // except LES Abort which any seated crew member may trigger in an emergency.
-        boolean isPilot = rocket.getFirstPassenger() == player;
+        // Only the controlling pilot (first passenger) or linked remote operator of an unmanned rocket
+        // may issue flight commands, except LES Abort which any seated crew member may trigger in an emergency.
+        boolean isPilot = isRemoteOperator || rocket.getFirstPassenger() == player;
         boolean lesAbort = (this.actionFlags & FLAG_LES_ABORT) != 0;
         if (!isPilot && !lesAbort) {
             return;

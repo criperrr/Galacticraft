@@ -683,6 +683,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.OXYGEN_COMPRESSOR, "Oxygen Compressor");
         this.block(GCBlocks.OXYGEN_STORAGE_MODULE, "Oxygen Storage Module");
         this.block(GCBlocks.FUEL_LOADER, "Fuel Loader");
+        this.block(GCBlocks.CARGO_LOADER, "Cargo Loader");
+        this.block(GCBlocks.CARGO_UNLOADER, "Cargo Unloader");
 
         this.block(GCBlocks.AIR_LOCK_CONTROLLER, "Airlock Controller");
         this.block(GCBlocks.AIR_LOCK_FRAME, "Airlock Frame");
@@ -1557,6 +1559,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.ENERGY_STORAGE_MODULE, "Stores a large amount of energy.");
         this.blockDesc(GCBlocks.FOOD_CANNER, "Compresses several food items into a single can. Canned foods can be eaten while wearing an oxygen mask.");
         this.blockDesc(GCBlocks.FUEL_LOADER, "Loads fuel into a rocket placed on an adjacent launch pad.");
+        this.blockDesc(GCBlocks.CARGO_LOADER, "Loads items into a rocket docked on an adjacent launch pad.");
+        this.blockDesc(GCBlocks.CARGO_UNLOADER, "Unloads items from a rocket docked on an adjacent launch pad.");
         this.blockDesc(GCBlocks.GLOWSTONE_LANTERN, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.GLOWSTONE_TORCH, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.MOON_CHEESE_WHEEL, "Can be placed and eaten like a cake. Made with all-natural Moon cheese.");
@@ -1752,6 +1756,11 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.NOT_ENOUGH_FUEL, "Not Enough Fuel");
         this.add(MachineStatus.NO_ROCKET, "No Rocket");
         this.add(MachineStatus.ROCKET_IS_FULL, "Rocket Is Full");
+        this.add(MachineStatus.LOADING_CARGO, "Loading Cargo");
+        this.add(MachineStatus.UNLOADING_CARGO, "Unloading Cargo");
+        this.add(MachineStatus.NO_ITEMS, "No Items");
+        this.add(MachineStatus.INVENTORY_FULL, "Inventory Full");
+        this.add(MachineStatus.ROCKET_EMPTY, "Rocket Empty");
         this.add(MachineStatus.CANNING, "Canning");
         this.add(MachineStatus.TRANSFERRING_CAN, "Transferring Can");
         this.add(MachineStatus.NO_FOOD, "No Food");
