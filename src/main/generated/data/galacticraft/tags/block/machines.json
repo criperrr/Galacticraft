@@ -35,6 +35,7 @@
     "galacticraft:fuel_loader",
     "galacticraft:cargo_loader",
     "galacticraft:cargo_unloader",
+    "galacticraft:launch_controller",
     "galacticraft:oxygen_collector",
     "galacticraft:oxygen_sealer",
     "galacticraft:oxygen_bubble_distributor",
