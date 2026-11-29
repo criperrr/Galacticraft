@@ -115,6 +115,11 @@ public class GCKeyBinds {
                     while (OPEN_ROCKET_INVENTORY.consumeClick()) {
                         ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
                     }
+                    if (OPEN_ROCKET_INVENTORY.same(client.options.keySwapOffhand)) {
+                        while (client.options.keySwapOffhand.consumeClick()) {
+                            ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
+                        }
+                    }
                 } else {
                     while (ROCKET_LES_ABORT.consumeClick()) {
                     }

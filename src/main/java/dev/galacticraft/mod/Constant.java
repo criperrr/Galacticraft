@@ -1603,6 +1603,7 @@ public interface Constant {
         String AIR_LOCK_CONTROLLER_MENU = "air_lock_menu";
         String ROCKET_WORKBENCH_MENU = "rocket_workbench_menu";
         String HANGAR_TERMINAL_MENU = "hangar_terminal_menu";
+        String ROCKET_CARGO_MENU = "rocket_cargo_menu";
         String ROCKET = "rocket";
         String PARACHEST = "parachest";
         String BUGGY_BENCH = "buggy_bench";

@@ -55,6 +55,7 @@ import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.rocket.assembly.RocketAssemblyGraphBuilder;
+import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.content.rocket.failure.LaunchFailureEngine;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
@@ -68,9 +69,9 @@ import dev.galacticraft.mod.particle.EntityParticleOption;
 import dev.galacticraft.mod.particle.GCParticleTypes;
 import dev.galacticraft.mod.screen.HangarTerminalMenu;
 import dev.galacticraft.mod.screen.HangarTerminalOpeningData;
+import dev.galacticraft.mod.screen.RocketCargoMenu;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
@@ -102,14 +103,9 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -231,7 +227,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             HangarTerminalBlockEntity.this.setChanged();
         }
     };
-    private final InventoryStorage rocketCargoStorage = InventoryStorage.of(this.rocketCargo, null);
+    private final Storage<ItemVariant> rocketCargoStorage = SpatialRocketCargoHelper.createStorage(this.rocketCargo);
     private boolean launchClampCheckPassed = false;
     private @Nullable ModularRocketFlightEntity lastLaunchedEntity = null;
     private long rocketFuelDroplets = 0L;
@@ -518,21 +514,24 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
         }
 
-        // Collect pilot + nearby crew inside the hangar/pad envelope (up to seat capacity)
+        // Collect pilot + nearby crew inside the hangar/pad envelope (strictly bounded by actual seat capacity;
+        // unmanned rockets with only an Avionics Ring or Probe Core have 0 seats and mount nobody)
         this.launchCrewUuids.clear();
-        int maxSeats = Math.max(1, this.assemblyGraph.crewSeats().size());
-        if (initiator != null) {
-            this.launchCrewUuids.add(initiator.getUUID());
-        }
-        AABB padVolume = this.computeAssembledRocketWorldBounds();
-        if (padVolume != null) {
-            AABB crewZone = padVolume.inflate(4.0, 2.0, 4.0);
-            for (ServerPlayer nearby : serverLevel.getEntitiesOfClass(ServerPlayer.class, crewZone)) {
-                if (this.launchCrewUuids.size() >= maxSeats) {
-                    break;
-                }
-                if (!this.launchCrewUuids.contains(nearby.getUUID()) && nearby.isAlive() && !nearby.isSpectator()) {
-                    this.launchCrewUuids.add(nearby.getUUID());
+        int maxSeats = this.assemblyGraph.crewSeats().size();
+        if (maxSeats > 0) {
+            if (initiator != null) {
+                this.launchCrewUuids.add(initiator.getUUID());
+            }
+            AABB padVolume = this.computeAssembledRocketWorldBounds();
+            if (padVolume != null) {
+                AABB crewZone = padVolume.inflate(4.0, 2.0, 4.0);
+                for (ServerPlayer nearby : serverLevel.getEntitiesOfClass(ServerPlayer.class, crewZone)) {
+                    if (this.launchCrewUuids.size() >= maxSeats) {
+                        break;
+                    }
+                    if (!this.launchCrewUuids.contains(nearby.getUUID()) && nearby.isAlive() && !nearby.isSpectator()) {
+                        this.launchCrewUuids.add(nearby.getUUID());
+                    }
                 }
             }
         }
@@ -672,63 +671,46 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     }
 
     public boolean isRocketCargoFull() {
-        for (int i = 0; i < this.rocketCargo.getContainerSize(); i++) {
-            ItemStack stack = this.rocketCargo.getItem(i);
-            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
-                return false;
-            }
-        }
-        return true;
+        return SpatialRocketCargoHelper.isCargoFull(this.rocketCargo);
     }
 
     /**
-     * Opens a 27-slot read-only inspection view of the parked rocket's cargo inventory.
-     * Players can inspect every item loaded into the rocket, but cannot insert or extract items
-     * manually (loading/unloading must go through Cargo Loader / Cargo Unloader).
+     * Opens a 27-slot read-only spatial inspection view of the parked rocket's cargo inventory.
+     * Players can inspect every item and multi-slot vehicle crate footprint loaded into the rocket,
+     * but cannot insert or extract items manually (loading/unloading must go through Cargo Loader / Unloader).
      */
     public void openReadOnlyRocketCargo(@NotNull ServerPlayer player) {
         if (!this.isRocketAssembled()) {
             return;
         }
-        SimpleContainer cargo = this.rocketCargo;
-        player.openMenu(new SimpleMenuProvider(
-                (syncId, playerInv, p) -> new ChestMenu(MenuType.GENERIC_9x3, syncId, playerInv, cargo, 3) {
-                    @Override
-                    public void clicked(int slotId, int button, ClickType clickType, Player clickPlayer) {
-                        if (slotId >= 0 && slotId < cargo.getContainerSize()) {
-                            this.sendAllDataToRemote();
-                            return;
-                        }
-                        if (clickType == ClickType.QUICK_MOVE || clickType == ClickType.PICKUP_ALL) {
-                            this.sendAllDataToRemote();
-                            return;
-                        }
-                        super.clicked(slotId, button, clickType, clickPlayer);
-                    }
+        player.openMenu(new ExtendedScreenHandlerFactory<RocketCargoMenu.OpeningData>() {
+            @Override
+            public RocketCargoMenu.OpeningData getScreenOpeningData(ServerPlayer serverPlayer) {
+                return new RocketCargoMenu.OpeningData(true);
+            }
 
-                    @Override
-                    public @NotNull ItemStack quickMoveStack(Player clickPlayer, int index) {
-                        return ItemStack.EMPTY;
-                    }
+            @Override
+            public @NotNull Component getDisplayName() {
+                return Component.literal("Carga do Foguete (Somente Leitura)");
+            }
 
-                    @Override
-                    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-                        return slot.container != cargo && super.canTakeItemForPickAll(stack, slot);
-                    }
-
-                    @Override
-                    public boolean stillValid(Player checkPlayer) {
-                        return !HangarTerminalBlockEntity.this.isRemoved()
+            @Override
+            public @NotNull AbstractContainerMenu createMenu(int syncId, Inventory playerInv, Player menuPlayer) {
+                return new RocketCargoMenu(
+                        syncId,
+                        playerInv,
+                        HangarTerminalBlockEntity.this.rocketCargo,
+                        true,
+                        checkPlayer -> !HangarTerminalBlockEntity.this.isRemoved()
                                 && HangarTerminalBlockEntity.this.isRocketAssembled()
                                 && checkPlayer.distanceToSqr(
                                         HangarTerminalBlockEntity.this.getPadCenterPos().getX() + 0.5,
                                         HangarTerminalBlockEntity.this.getPadCenterPos().getY() + 1.5,
                                         HangarTerminalBlockEntity.this.getPadCenterPos().getZ() + 0.5
-                                ) <= 256.0;
-                    }
-                },
-                Component.literal("Carga do Foguete (Somente Leitura)")
-        ));
+                                ) <= 256.0
+                );
+            }
+        });
     }
 
     private void tickLaunchSequence(Level level) {

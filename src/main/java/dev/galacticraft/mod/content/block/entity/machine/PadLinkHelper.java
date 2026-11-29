@@ -27,13 +27,13 @@ import dev.galacticraft.mod.attachments.MultiblockLinkManager;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.special.launchpad.AbstractLaunchPad;
 import dev.galacticraft.mod.content.block.special.launchpad.LaunchPadBlockEntity;
+import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -114,30 +114,12 @@ public final class PadLinkHelper {
 
         public boolean isCargoFull() {
             Container container = this.getCargoContainer();
-            if (container == null) {
-                return false;
-            }
-            for (int i = 0; i < container.getContainerSize(); i++) {
-                ItemStack stack = container.getItem(i);
-                if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
-                    return false;
-                }
-            }
-            return true;
+            return container != null && SpatialRocketCargoHelper.isCargoFull(container);
         }
 
         public int getOccupiedSlotCount() {
             Container container = this.getCargoContainer();
-            if (container == null) {
-                return 0;
-            }
-            int occupied = 0;
-            for (int i = 0; i < container.getContainerSize(); i++) {
-                if (!container.getItem(i).isEmpty()) {
-                    occupied++;
-                }
-            }
-            return occupied;
+            return container != null ? SpatialRocketCargoHelper.countOccupiedCells(container) : 0;
         }
 
         public int getTotalSlotCount() {

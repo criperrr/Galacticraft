@@ -77,7 +77,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -85,7 +84,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -464,14 +462,19 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     @Override
+    public boolean canBeCollidedWith() {
+        return true;
+    }
+
+    @Override
     public boolean shouldIgnoreShiftExit() {
         return this.getFlightPhase() != FlightPhase.LANDED;
     }
 
     @Override
     protected boolean canAddPassenger(@NotNull Entity passenger) {
-        int maxSeats = Math.max(1, this.getAssemblyGraph().crewSeats().size());
-        return this.getPassengers().size() < maxSeats;
+        int maxSeats = this.getAssemblyGraph().crewSeats().size();
+        return maxSeats > 0 && this.getPassengers().size() < maxSeats;
     }
 
     @Override
@@ -506,10 +509,30 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     public void openCargoInventory(@NotNull ServerPlayer player) {
-        player.openMenu(new SimpleMenuProvider(
-                (syncId, playerInv, p) -> ChestMenu.threeRows(syncId, playerInv, this.cargoInventory),
-                Component.literal("Inventário do Foguete Modular")
-        ));
+        player.openMenu(new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData>() {
+            @Override
+            public dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData getScreenOpeningData(ServerPlayer serverPlayer) {
+                return new dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData(false);
+            }
+
+            @Override
+            public @NotNull Component getDisplayName() {
+                return Component.literal("Inventário do Foguete Modular");
+            }
+
+            @Override
+            public @NotNull net.minecraft.world.inventory.AbstractContainerMenu createMenu(int syncId, net.minecraft.world.entity.player.Inventory playerInv, Player menuPlayer) {
+                return new dev.galacticraft.mod.screen.RocketCargoMenu(
+                        syncId,
+                        playerInv,
+                        ModularRocketFlightEntity.this.cargoInventory,
+                        false,
+                        checkPlayer -> ModularRocketFlightEntity.this.isAlive()
+                                && (checkPlayer.getVehicle() == ModularRocketFlightEntity.this
+                                        || checkPlayer.distanceToSqr(ModularRocketFlightEntity.this) <= 64.0)
+                );
+            }
+        });
     }
 
     @Override
@@ -901,6 +924,12 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return;
         }
         if (!this.getPassengers().isEmpty()) {
+            this.emptyWatchdogTicks = 0;
+            this.watchdogBeaconSent = false;
+            return;
+        }
+        // Unmanned vehicles (avionics ring / probe core with 0 crew seats) fly autonomously without a pilot
+        if (this.getAssemblyGraph().crewSeats().isEmpty()) {
             this.emptyWatchdogTicks = 0;
             this.watchdogBeaconSent = false;
             return;

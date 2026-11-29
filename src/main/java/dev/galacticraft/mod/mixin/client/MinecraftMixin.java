@@ -25,20 +25,43 @@ package dev.galacticraft.mod.mixin.client;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.GalacticraftClient;
+import dev.galacticraft.mod.client.GCKeyBinds;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
+import dev.galacticraft.mod.network.c2s.OpenRocketPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.main.GameConfig;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public class MinecraftMixin {
+    @Shadow
+    @Nullable
+    public LocalPlayer player;
+
+    @Shadow
+    @Nullable
+    public Screen screen;
+
+    @Shadow
+    @Final
+    public Options options;
+
     @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/social/PlayerSocialManager;<init>(Lnet/minecraft/client/Minecraft;Lcom/mojang/authlib/minecraft/UserApiService;)V"))
     private void initGcResources(GameConfig gameConfig, CallbackInfo ci) {
         GalacticraftClient.init();
@@ -55,6 +78,15 @@ public class MinecraftMixin {
         if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive()) {
             KeyMapping.releaseAll();
             ci.cancel();
+            return;
+        }
+        // Intercept F (keySwapOffhand) before vanilla consumes it when riding a rocket, so [F] opens rocket cargo
+        if (this.screen == null && this.player != null
+                && (this.player.getVehicle() instanceof ModularRocketFlightEntity || this.player.getVehicle() instanceof RocketEntity)
+                && GCKeyBinds.OPEN_ROCKET_INVENTORY.same(this.options.keySwapOffhand)) {
+            while (this.options.keySwapOffhand.consumeClick()) {
+                ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
+            }
         }
     }
 
