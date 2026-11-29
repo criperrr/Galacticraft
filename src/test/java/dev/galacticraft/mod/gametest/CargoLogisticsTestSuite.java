@@ -346,9 +346,20 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
                 terminal.copyRocketCargoStacks()
         );
         helper.assertTrue(flight != null && flight.isAlive(), "Expected live unmanned ModularRocketFlightEntity");
-        helper.assertTrue(flight.canBeCollidedWith(), "ModularRocketFlightEntity must be solid (canBeCollidedWith == true)");
+        helper.assertTrue(flight.isUnmanned(), "Avionics Ring rocket must report isUnmanned() == true");
         helper.assertTrue(flight.getPassengers().isEmpty(), "Unmanned rocket must launch with 0 passengers");
-        flight.discard();
-        helper.succeed();
+        flight.setFlightPhase(ModularRocketFlightEntity.FlightPhase.LANDED);
+
+        // After ticking once, per-part solid child hitboxes must spawn (fixing 16-block section boundaries)
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(flight.hasSolidChildHitboxes(),
+                    "Expected per-part solid child hitboxes active on ModularRocketFlightEntity");
+            var operator = helper.makeMockServerPlayerInLevel();
+            flight.setRemoteOperator(operator.getUUID());
+            helper.assertTrue(flight.isRemoteOperator(operator), "Expected operator linked to unmanned rocket");
+            flight.discard();
+            helper.assertTrue(!flight.hasSolidChildHitboxes(), "Expected child hitboxes cleaned up on discard");
+            helper.succeed();
+        });
     }
 }
