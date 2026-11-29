@@ -28,6 +28,7 @@ import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.api.rocket.part.modular.RocketLivery;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
+import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.CargoLoaderBlockEntity;
@@ -35,10 +36,14 @@ import dev.galacticraft.mod.content.block.entity.machine.CargoUnloaderBlockEntit
 import dev.galacticraft.mod.content.block.platform.HangarTerminalBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
+import dev.galacticraft.mod.content.item.VehicleCrateItem;
+import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
 import dev.galacticraft.mod.machine.GCMachineStatuses;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -291,5 +296,59 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             helper.assertTrue(terminal.isRocketCargoEmpty(), "Expected terminal cargo empty after unloading");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "cargoLogistics", timeoutTicks = 80)
+    public void testSpatialVehicleCrateFootprintUnmannedAvionicsAndSolidRocket(GameTestHelper helper) {
+        BlockPos termRel = new BlockPos(8, 1, 13);
+        HangarTerminalBlockEntity terminal = createFormedTerminal(helper, termRel);
+
+        // Assemble unmanned rocket using Avionics Ring (0 crew seats)
+        terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
+        terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
+        terminal.getRocketSlots().setItem(2, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
+        helper.assertTrue(terminal.buildRocketFromSlots(), "Expected unmanned avionics rocket to assemble");
+        helper.assertTrue(terminal.getAssemblyGraph().crewSeats().isEmpty(),
+                "Avionics Ring rocket must have 0 crew seats, got " + terminal.getAssemblyGraph().crewSeats().size());
+
+        // Spatial 3x2 Vehicle Crate (Bush Plane) must occupy 6 cells; max 3 crates fit in a 9x3 grid
+        ItemStack bushPlaneCrate = VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_LIGHT_AIRPLANE));
+        ItemVariant crateVariant = ItemVariant.of(bushPlaneCrate);
+        try (Transaction tx = Transaction.openOuter()) {
+            long inserted = terminal.getRocketCargoStorage().insert(crateVariant, 5L, tx);
+            tx.commit();
+            helper.assertTrue(inserted == 3L, "Expected exactly 3x (3x2) vehicle crates to fit in 9x3 grid, got " + inserted);
+        }
+        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo()) == 18,
+                "Expected 18 occupied cells for 3x (3x2) crates, got " + SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo()));
+
+        // Inserting 1x1 iron must land in row 2 (cells 18..26), never overlapping cells 0..17
+        try (Transaction tx = Transaction.openOuter()) {
+            long insertedIron = terminal.getRocketCargoStorage().insert(ItemVariant.of(Items.IRON_INGOT), 10L, tx);
+            tx.commit();
+            helper.assertTrue(insertedIron == 10L, "Expected 10 iron ingots inserted into remaining row");
+        }
+        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo()) == 19,
+                "Expected 19 occupied cells after adding 1x1 iron stack");
+
+        // Convert to flight entity -> must be solid (canBeCollidedWith == true) and refuse passengers (0 seats)
+        List<BlockPos> parts = new ArrayList<>(terminal.getAssembledRocketPartPositions());
+        ModularRocketFlightEntity flight = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                terminal.getPadCenterPos(),
+                terminal.getFacing(),
+                terminal.getBlockPos(),
+                terminal.getAssemblyGraph(),
+                terminal.getRocketEnergy(),
+                terminal.getRocketOxygenDroplets(),
+                parts,
+                List.of(),
+                terminal.copyRocketCargoStacks()
+        );
+        helper.assertTrue(flight != null && flight.isAlive(), "Expected live unmanned ModularRocketFlightEntity");
+        helper.assertTrue(flight.canBeCollidedWith(), "ModularRocketFlightEntity must be solid (canBeCollidedWith == true)");
+        helper.assertTrue(flight.getPassengers().isEmpty(), "Unmanned rocket must launch with 0 passengers");
+        flight.discard();
+        helper.succeed();
     }
 }
