@@ -1437,16 +1437,27 @@ public class GCModelProvider extends FabricModelProvider {
         ResourceLocation sideModel = Constant.id("block/reinforced_launch_pad_side");
         ResourceLocation cornerModel = Constant.id("block/reinforced_launch_pad_corner");
 
-        PropertyDispatch.C2<ReinforcedLaunchPadBlock.PadPart, Direction> dispatch = PropertyDispatch.properties(
+        ResourceLocation formedStandaloneModel = Constant.id("block/landing_pad_formed_standalone");
+        ResourceLocation formedCenterModel = Constant.id("block/landing_pad_formed_center");
+        ResourceLocation formedSideModel = Constant.id("block/landing_pad_formed_side");
+        ResourceLocation formedCornerModel = Constant.id("block/landing_pad_formed_corner");
+
+        PropertyDispatch.C3<ReinforcedLaunchPadBlock.PadPart, Direction, Boolean> dispatch = PropertyDispatch.properties(
                 ReinforcedLaunchPadBlock.PART,
-                ReinforcedLaunchPadBlock.FACING
+                ReinforcedLaunchPadBlock.FACING,
+                ReinforcedLaunchPadBlock.LANDING_PAD
         );
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             VariantProperties.Rotation rot = getRotationFromDirection(direction);
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.STANDALONE, direction, Variant.variant().with(VariantProperties.MODEL, standaloneModel));
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CENTER, direction, Variant.variant().with(VariantProperties.MODEL, centerModel));
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.SIDE, direction, Variant.variant().with(VariantProperties.MODEL, sideModel).with(VariantProperties.Y_ROT, rot));
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CORNER, direction, Variant.variant().with(VariantProperties.MODEL, cornerModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.STANDALONE, direction, false, Variant.variant().with(VariantProperties.MODEL, standaloneModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CENTER, direction, false, Variant.variant().with(VariantProperties.MODEL, centerModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.SIDE, direction, false, Variant.variant().with(VariantProperties.MODEL, sideModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CORNER, direction, false, Variant.variant().with(VariantProperties.MODEL, cornerModel).with(VariantProperties.Y_ROT, rot));
+
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.STANDALONE, direction, true, Variant.variant().with(VariantProperties.MODEL, formedStandaloneModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CENTER, direction, true, Variant.variant().with(VariantProperties.MODEL, formedCenterModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.SIDE, direction, true, Variant.variant().with(VariantProperties.MODEL, formedSideModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CORNER, direction, true, Variant.variant().with(VariantProperties.MODEL, formedCornerModel).with(VariantProperties.Y_ROT, rot));
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, standaloneModel);

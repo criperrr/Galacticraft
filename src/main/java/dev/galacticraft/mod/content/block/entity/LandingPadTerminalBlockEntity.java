@@ -101,6 +101,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     private static final String TAG_PAD_SIZE = "PadSize";
     private static final String TAG_FORMED = "Formed";
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
+    private static final String TAG_DECK_WIDTH_X = "DeckWidthX";
+    private static final String TAG_DECK_DEPTH_Z = "DeckDepthZ";
     private static final String TAG_LINKED_TILES = "LinkedTiles";
     private static final String TAG_ROCKET_DOCKED = "RocketDocked";
     private static final String TAG_DOCKED_PARTS = "DockedParts";
@@ -118,6 +120,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     private PlatformSize padSize = PlatformSize.SIZE_3X3;
     private boolean formed = false;
     private BlockPos padCenterOffset = new BlockPos(0, 0, -3);
+    private int deckWidthX = PlatformSize.SIZE_3X3.padDeckWidth();
+    private int deckDepthZ = PlatformSize.SIZE_3X3.padDeckWidth();
     private final List<BlockPos> linkedPadTiles = new ArrayList<>();
 
     private boolean rocketDocked = false;
@@ -166,8 +170,18 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         }
         this.padSize = size;
         this.padCenterOffset = computeDefaultCenterOffset(this.getPadFacing(), size);
+        this.deckWidthX = size.padDeckWidth();
+        this.deckDepthZ = size.padDeckWidth();
         this.setChanged();
         this.sync();
+    }
+
+    public int getDeckWidthX() {
+        return this.deckWidthX > 0 ? this.deckWidthX : this.padSize.padDeckWidth();
+    }
+
+    public int getDeckDepthZ() {
+        return this.deckDepthZ > 0 ? this.deckDepthZ : this.padSize.padDeckWidth();
     }
 
     public @NotNull Storage<FluidVariant> getFuelStorage() {
@@ -409,16 +423,57 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
             return false;
         }
 
+        int minX = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlockPos p : padTiles) {
+            if (p.getX() < minX) minX = p.getX();
+            if (p.getX() > maxX) maxX = p.getX();
+            if (p.getZ() < minZ) minZ = p.getZ();
+            if (p.getZ() > maxZ) maxZ = p.getZ();
+        }
+        this.deckWidthX = Math.max(3, maxX - minX + 1);
+        this.deckDepthZ = Math.max(3, maxZ - minZ + 1);
         this.padCenterOffset = padCenter.subtract(this.worldPosition).immutable();
         this.linkedPadTiles.clear();
         this.linkedPadTiles.addAll(padTiles);
         MultiblockLinkManager.linkAll(serverLevel, this.linkedPadTiles, this.worldPosition);
         this.formed = true;
+        this.setPadTilesFormedVisual(serverLevel, this.linkedPadTiles, true);
         this.updateActiveBlockState(true);
         serverLevel.playSound(null, padCenter, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.7F, 1.25F);
+        serverLevel.playSound(null, padCenter, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.65F, 1.35F);
         this.setChanged();
         this.sync();
         return true;
+    }
+
+    private void setPadTilesFormedVisual(@NotNull ServerLevel serverLevel, @NotNull List<BlockPos> tiles, boolean formedVisual) {
+        for (BlockPos p : tiles) {
+            if (!serverLevel.isLoaded(p)) {
+                continue;
+            }
+            BlockState st = serverLevel.getBlockState(p);
+            if (st.getBlock() instanceof ReinforcedLaunchPadBlock
+                    && st.hasProperty(ReinforcedLaunchPadBlock.LANDING_PAD)
+                    && st.getValue(ReinforcedLaunchPadBlock.LANDING_PAD) != formedVisual) {
+                serverLevel.setBlock(p, st.setValue(ReinforcedLaunchPadBlock.LANDING_PAD, formedVisual), Block.UPDATE_CLIENTS);
+            }
+        }
+        for (BlockPos p : tiles) {
+            if (!serverLevel.isLoaded(p)) {
+                continue;
+            }
+            BlockState st = serverLevel.getBlockState(p);
+            if (st.getBlock() instanceof ReinforcedLaunchPadBlock) {
+                BlockState updated = st.updateShape(Direction.NORTH, serverLevel.getBlockState(p.north()), serverLevel, p, p.north());
+                serverLevel.setBlock(p, updated, Block.UPDATE_ALL);
+                if (formedVisual && updated.getValue(ReinforcedLaunchPadBlock.PART) != ReinforcedLaunchPadBlock.PadPart.CENTER) {
+                    serverLevel.sendParticles(ParticleTypes.CLOUD, p.getX() + 0.5, p.getY() + 0.55, p.getZ() + 0.5, 2, 0.25, 0.05, 0.25, 0.01);
+                }
+            }
+        }
     }
 
     public boolean disassembleLandingPad() {
@@ -429,8 +484,10 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
             return false;
         }
         if (!this.linkedPadTiles.isEmpty()) {
+            List<BlockPos> tilesToRevert = new ArrayList<>(this.linkedPadTiles);
             MultiblockLinkManager.unlinkAll(serverLevel, this.linkedPadTiles);
             this.linkedPadTiles.clear();
+            this.setPadTilesFormedVisual(serverLevel, tilesToRevert, false);
         }
         this.formed = false;
         this.updateActiveBlockState(false);
@@ -443,8 +500,10 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         if (this.level instanceof ServerLevel serverLevel) {
             this.unbindDockedRocket(serverLevel, true);
             if (!this.linkedPadTiles.isEmpty()) {
+                List<BlockPos> tilesToRevert = new ArrayList<>(this.linkedPadTiles);
                 MultiblockLinkManager.unlinkAll(serverLevel, this.linkedPadTiles);
                 this.linkedPadTiles.clear();
+                this.setPadTilesFormedVisual(serverLevel, tilesToRevert, false);
             }
         }
         this.formed = false;
@@ -468,8 +527,11 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         if (this.isRocketDocked()) {
             this.unbindDockedRocket(serverLevel, true);
         }
+        List<BlockPos> tilesToRevert = new ArrayList<>(this.linkedPadTiles);
+        tilesToRevert.remove(brokenTilePos);
         MultiblockLinkManager.unlinkAll(serverLevel, this.linkedPadTiles);
         this.linkedPadTiles.clear();
+        this.setPadTilesFormedVisual(serverLevel, tilesToRevert, false);
         this.formed = false;
         this.launchCountdownTicks = 0;
         this.autonomousLaunchPending = false;
@@ -966,6 +1028,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         tag.putString(TAG_PAD_SIZE, this.padSize.getSerializedName());
         tag.putBoolean(TAG_FORMED, this.formed);
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
+        tag.putInt(TAG_DECK_WIDTH_X, this.getDeckWidthX());
+        tag.putInt(TAG_DECK_DEPTH_Z, this.getDeckDepthZ());
         if (!this.linkedPadTiles.isEmpty()) {
             long[] arr = new long[this.linkedPadTiles.size()];
             for (int i = 0; i < arr.length; i++) {
@@ -1015,6 +1079,12 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {
             this.padCenterOffset = BlockPos.of(tag.getLong(TAG_PAD_CENTER_OFFSET));
         }
+        this.deckWidthX = tag.contains(TAG_DECK_WIDTH_X, Tag.TAG_INT)
+                ? Math.max(3, tag.getInt(TAG_DECK_WIDTH_X))
+                : this.padSize.padDeckWidth();
+        this.deckDepthZ = tag.contains(TAG_DECK_DEPTH_Z, Tag.TAG_INT)
+                ? Math.max(3, tag.getInt(TAG_DECK_DEPTH_Z))
+                : this.padSize.padDeckWidth();
         this.linkedPadTiles.clear();
         if (tag.contains(TAG_LINKED_TILES, Tag.TAG_LONG_ARRAY)) {
             for (long packed : tag.getLongArray(TAG_LINKED_TILES)) {

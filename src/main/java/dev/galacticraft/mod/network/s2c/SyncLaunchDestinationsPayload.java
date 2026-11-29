@@ -63,7 +63,11 @@ public record SyncLaunchDestinationsPayload(
         );
 
         public @NotNull String shortDimensionLabel() {
-            String path = this.dimensionId.getPath();
+            return shortDimensionLabel(this.dimensionId);
+        }
+
+        public static @NotNull String shortDimensionLabel(@NotNull ResourceLocation dimId) {
+            String path = dimId.getPath();
             if ("overworld".equals(path)) {
                 return "Terra";
             }
