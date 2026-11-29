@@ -174,6 +174,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final String TAG_LAUNCH_COUNTDOWN_TICKS = "LaunchCountdownTicks";
     private static final String TAG_LAST_ABORT_REASON = "LastAbortReason";
     private static final String TAG_ROCKET_CARGO = "RocketCargo";
+    private static final String TAG_AUTONOMOUS_LAUNCH_PENDING = "AutonomousLaunchPending";
+    private static final String TAG_AUTONOMOUS_ORIGIN_FREQ = "AutonomousOriginFreq";
+    private static final String TAG_AUTONOMOUS_DEST_FREQ = "AutonomousDestFreq";
+    private static final String TAG_AUTONOMOUS_CONTROLLER_POS = "AutonomousControllerPos";
 
     public static final int ROCKET_CARGO_SLOTS = SpatialRocketCargoHelper.MAX_SLOTS;
 
@@ -229,6 +233,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     };
     private final Storage<ItemVariant> rocketCargoStorage = SpatialRocketCargoHelper.createStorage(this.rocketCargo, this::getRocketCargoSlotCapacity);
     private boolean launchClampCheckPassed = false;
+    private boolean autonomousLaunchPending = false;
+    private int autonomousOriginFrequency = 0;
+    private int autonomousDestinationFrequency = 0;
+    private @Nullable BlockPos autonomousOriginControllerPos = null;
     private @Nullable ModularRocketFlightEntity lastLaunchedEntity = null;
     private long rocketFuelDroplets = 0L;
     private FluidVariant rocketFuelVariant = FluidVariant.of(GCFluids.FUEL);
@@ -358,6 +366,46 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return this.rocketFuelDroplets;
     }
 
+    public long getRocketFuelCapacityDroplets() {
+        if (!this.isRocketAssembled()) {
+            return 0L;
+        }
+        long graphCap = this.assemblyGraph.totalFuelCapacityDroplets();
+        long partCap = this.getAssembledFuelCapacityDroplets();
+        return Math.max(graphCap, partCap);
+    }
+
+    public float getRocketFuelPercent() {
+        if (!this.isRocketAssembled()) {
+            return 0.0F;
+        }
+        long cap = this.getRocketFuelCapacityDroplets();
+        if (cap <= 0L) {
+            RocketStageNode stage0 = this.assemblyGraph.activeStage();
+            if (stage0 != null && ModularFlightPhysics.resolvePropellant(stage0.propellantId()) == PropellantType.SOLID) {
+                return 100.0F;
+            }
+            return 0.0F;
+        }
+        long cur = Math.max(this.rocketFuelDroplets, this.assemblyGraph.totalCurrentFuelDroplets());
+        return Math.clamp((float) cur * 100.0F / (float) cap, 0.0F, 100.0F);
+    }
+
+    public boolean isRocketFullyFueled() {
+        if (!this.isRocketAssembled()) {
+            return false;
+        }
+        long cap = this.getRocketFuelCapacityDroplets();
+        if (cap <= 0L) {
+            RocketStageNode stage0 = this.assemblyGraph.activeStage();
+            return stage0 != null
+                    && stage0.activeThrustKn() > 0.0
+                    && ModularFlightPhysics.resolvePropellant(stage0.propellantId()) == PropellantType.SOLID;
+        }
+        long cur = Math.max(this.rocketFuelDroplets, this.assemblyGraph.totalCurrentFuelDroplets());
+        return cur >= cap;
+    }
+
     public RocketAssemblyGraph getAssemblyGraph() {
         return this.assemblyGraph;
     }
@@ -452,6 +500,34 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
      * </ul>
      */
     public boolean startLaunchSequence(@Nullable ServerPlayer initiator) {
+        return this.startLaunchSequenceInternal(initiator, false, 0, 0, null);
+    }
+
+    /**
+     * Initiates an automated, unmanned pad-to-pad launch sequence triggered by a linked
+     * {@code LaunchControllerBlockEntity}. Nearby players are never boarded automatically, and
+     * at {@code T = 0.00s} the spawned {@link ModularRocketFlightEntity} is configured for
+     * autonomous orbital transfer to {@code destinationFrequency}.
+     */
+    public boolean startAutonomousLaunchSequence(
+            int originFrequency,
+            int destinationFrequency,
+            @Nullable BlockPos controllerPos
+    ) {
+        return this.startLaunchSequenceInternal(null, true, originFrequency, destinationFrequency, controllerPos);
+    }
+
+    public boolean isAutonomousLaunchPending() {
+        return this.autonomousLaunchPending;
+    }
+
+    private boolean startLaunchSequenceInternal(
+            @Nullable ServerPlayer initiator,
+            boolean autonomous,
+            int originFrequency,
+            int destinationFrequency,
+            @Nullable BlockPos controllerPos
+    ) {
         if (!(this.level instanceof ServerLevel serverLevel) || !this.formed || this.tearingDown) {
             return false;
         }
@@ -514,11 +590,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
         }
 
-        // Collect pilot + nearby crew inside the hangar/pad envelope (strictly bounded by actual seat capacity;
-        // unmanned rockets with only an Avionics Ring or Probe Core have 0 seats and mount nobody)
+        // Collect pilot + nearby crew inside the hangar/pad envelope (skipped for autonomous unmanned flights
+        // and rockets with 0 crew seats such as Avionics Rings / Probe Cores)
         this.launchCrewUuids.clear();
         int maxSeats = this.assemblyGraph.crewSeats().size();
-        if (maxSeats > 0) {
+        if (!autonomous && maxSeats > 0) {
             if (initiator != null) {
                 this.launchCrewUuids.add(initiator.getUUID());
             }
@@ -536,6 +612,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
         }
 
+        this.autonomousLaunchPending = autonomous;
+        this.autonomousOriginFrequency = autonomous ? originFrequency : 0;
+        this.autonomousDestinationFrequency = autonomous ? destinationFrequency : 0;
+        this.autonomousOriginControllerPos = (autonomous && controllerPos != null) ? controllerPos.immutable() : null;
         this.launchPhase = LaunchSequencePhase.PRE_FLIGHT_DELUGE;
         this.launchCountdownTicks = LAUNCH_COUNTDOWN_TOTAL_TICKS;
         this.lastLaunchAbortReason = "";
@@ -562,6 +642,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.launchPhase = LaunchSequencePhase.IDLE;
         this.launchCountdownTicks = 0;
         this.launchClampCheckPassed = false;
+        this.autonomousLaunchPending = false;
+        this.autonomousOriginFrequency = 0;
+        this.autonomousDestinationFrequency = 0;
+        this.autonomousOriginControllerPos = null;
         this.lastLaunchAbortReason = (reason != null && !reason.isBlank()) ? reason : "Safe Pad Abort";
 
         if (this.level instanceof ServerLevel serverLevel) {
@@ -887,6 +971,17 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             return;
         }
 
+        if (this.autonomousLaunchPending) {
+            launched.configureAutonomousRoute(
+                    this.autonomousOriginFrequency,
+                    this.autonomousDestinationFrequency,
+                    serverLevel.dimension(),
+                    this.worldPosition,
+                    padCenter,
+                    this.autonomousOriginControllerPos
+            );
+        }
+
         // Liftoff certified successful: clear terminal references without touching blocks (already cleared atomically)
         this.lastLaunchedEntity = launched;
         this.assembledRocketParts.clear();
@@ -903,6 +998,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.launchPhase = LaunchSequencePhase.IDLE;
         this.launchCountdownTicks = 0;
         this.launchClampCheckPassed = false;
+        this.autonomousLaunchPending = false;
+        this.autonomousOriginFrequency = 0;
+        this.autonomousDestinationFrequency = 0;
+        this.autonomousOriginControllerPos = null;
         this.launchCrewUuids.clear();
         this.rebuildFluidStorage();
 
@@ -3823,6 +3922,14 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         if (!this.lastLaunchAbortReason.isEmpty()) {
             tag.putString(TAG_LAST_ABORT_REASON, this.lastLaunchAbortReason);
         }
+        if (this.autonomousLaunchPending) {
+            tag.putBoolean(TAG_AUTONOMOUS_LAUNCH_PENDING, true);
+            tag.putInt(TAG_AUTONOMOUS_ORIGIN_FREQ, this.autonomousOriginFrequency);
+            tag.putInt(TAG_AUTONOMOUS_DEST_FREQ, this.autonomousDestinationFrequency);
+            if (this.autonomousOriginControllerPos != null) {
+                tag.putLong(TAG_AUTONOMOUS_CONTROLLER_POS, this.autonomousOriginControllerPos.asLong());
+            }
+        }
     }
 
     @Override
@@ -4010,6 +4117,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.lastLaunchAbortReason = tag.contains(TAG_LAST_ABORT_REASON, Tag.TAG_STRING)
                 ? tag.getString(TAG_LAST_ABORT_REASON)
                 : "";
+        this.autonomousLaunchPending = tag.getBoolean(TAG_AUTONOMOUS_LAUNCH_PENDING);
+        this.autonomousOriginFrequency = tag.getInt(TAG_AUTONOMOUS_ORIGIN_FREQ);
+        this.autonomousDestinationFrequency = tag.getInt(TAG_AUTONOMOUS_DEST_FREQ);
+        this.autonomousOriginControllerPos = tag.contains(TAG_AUTONOMOUS_CONTROLLER_POS, Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong(TAG_AUTONOMOUS_CONTROLLER_POS))
+                : null;
         this.rebuildFluidStorage();
 
         if (this.level != null && this.level.isClientSide) {

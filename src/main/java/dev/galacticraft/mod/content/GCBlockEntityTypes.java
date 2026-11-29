@@ -93,6 +93,7 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<FuelLoaderBlockEntity> FUEL_LOADER = register(Constant.Block.FUEL_LOADER, FuelLoaderBlockEntity::new, GCBlocks.FUEL_LOADER);
     public static final BlockEntityType<CargoLoaderBlockEntity> CARGO_LOADER = register(Constant.Block.CARGO_LOADER, CargoLoaderBlockEntity::new, GCBlocks.CARGO_LOADER);
     public static final BlockEntityType<CargoUnloaderBlockEntity> CARGO_UNLOADER = register(Constant.Block.CARGO_UNLOADER, CargoUnloaderBlockEntity::new, GCBlocks.CARGO_UNLOADER);
+    public static final BlockEntityType<LaunchControllerBlockEntity> LAUNCH_CONTROLLER = register(Constant.Block.LAUNCH_CONTROLLER, LaunchControllerBlockEntity::new, GCBlocks.LAUNCH_CONTROLLER);
     public static final BlockEntityType<ParachestBlockEntity> PARACHEST = register(Constant.Block.PARACHEST, ParachestBlockEntity::new, GCBlocks.PARACHEST);
     public static final BlockEntityType<ShortRangeTelepadBlockEntity> SHORT_RANGE_TELEPAD = register(Constant.Block.SHORT_RANGE_TELEPAD, ShortRangeTelepadBlockEntity::new, GCBlocks.SHORT_RANGE_TELEPAD);
     public static final BlockEntityType<CrashedProbeBlockEntity> CRASHED_PROBE = register(Constant.Block.CRASHED_PROBE_BLOCK, CrashedProbeBlockEntity::new, GCBlocks.CRASHED_PROBE);

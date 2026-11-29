@@ -84,6 +84,7 @@ public class GCMenuTypes {
     public static final MenuType<FuelLoaderMenu> FUEL_LOADER = SynchronizedMenuType.create(FuelLoaderMenu::new);
     public static final MenuType<CargoLoaderMenu> CARGO_LOADER = SynchronizedMenuType.create(CargoLoaderMenu::new);
     public static final MenuType<CargoUnloaderMenu> CARGO_UNLOADER = SynchronizedMenuType.create(CargoUnloaderMenu::new);
+    public static final MenuType<LaunchControllerMenu> LAUNCH_CONTROLLER = SynchronizedMenuType.create(LaunchControllerMenu::new);
 
     public static final MenuType<FoodCannerMenu> FOOD_CANNER = SynchronizedMenuType.create(FoodCannerMenu::new);
 
@@ -146,6 +147,7 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.FUEL_LOADER_MENU), FUEL_LOADER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.CARGO_LOADER_MENU), CARGO_LOADER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.CARGO_UNLOADER_MENU), CARGO_UNLOADER);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.LAUNCH_CONTROLLER_MENU), LAUNCH_CONTROLLER);
 
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.FOOD_CANNER_MENU), FOOD_CANNER);
 

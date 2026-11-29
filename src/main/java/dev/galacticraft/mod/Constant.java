@@ -960,6 +960,7 @@ public interface Constant {
         ResourceLocation FUEL_LOADER_SCREEN = id("textures/gui/fuel_loader_screen.png");
         ResourceLocation CARGO_LOADER_SCREEN = id("textures/gui/cargo_loader_screen.png");
         ResourceLocation CARGO_UNLOADER_SCREEN = id("textures/gui/cargo_unloader_screen.png");
+        ResourceLocation LAUNCH_CONTROLLER_SCREEN = id("textures/gui/launch_controller_screen.png");
         ResourceLocation SOLAR_PANEL_DAY = id("textures/gui/solar_panel/day.png");
         ResourceLocation SOLAR_PANEL_NIGHT = id("textures/gui/solar_panel/night.png");
         ResourceLocation SOLAR_PANEL_BLOCKED = id("textures/gui/solar_panel/blocked.png");
@@ -1600,6 +1601,7 @@ public interface Constant {
         String FUEL_LOADER_MENU = "fuel_loader_menu";
         String CARGO_LOADER_MENU = "cargo_loader_menu";
         String CARGO_UNLOADER_MENU = "cargo_unloader_menu";
+        String LAUNCH_CONTROLLER_MENU = "launch_controller_menu";
         String AIR_LOCK_CONTROLLER_MENU = "air_lock_menu";
         String ROCKET_WORKBENCH_MENU = "rocket_workbench_menu";
         String HANGAR_TERMINAL_MENU = "hangar_terminal_menu";

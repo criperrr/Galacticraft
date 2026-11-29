@@ -907,6 +907,19 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.LAUNCH_CONTROLLER)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('F', GCItems.FREQUENCY_MODULE)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('R', Items.REDSTONE)
+                .pattern("DFD")
+                .pattern("AWA")
+                .pattern("DRD")
+                .unlockedBy(getHasName(GCItems.FREQUENCY_MODULE), has(GCItems.FREQUENCY_MODULE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.AIR_LOCK_FRAME, 4)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)
                 .define('S', GCItems.COMPRESSED_STEEL)

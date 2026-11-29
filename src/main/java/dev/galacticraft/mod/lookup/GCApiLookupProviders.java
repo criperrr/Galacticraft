@@ -73,6 +73,7 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.FUEL_LOADER,
             GCBlockEntityTypes.CARGO_LOADER,
             GCBlockEntityTypes.CARGO_UNLOADER,
+            GCBlockEntityTypes.LAUNCH_CONTROLLER,
             GCBlockEntityTypes.OXYGEN_COLLECTOR,
             GCBlockEntityTypes.OXYGEN_DETECTOR,
             GCBlockEntityTypes.OXYGEN_COMPRESSOR,

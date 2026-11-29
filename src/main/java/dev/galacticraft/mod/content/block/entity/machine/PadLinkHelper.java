@@ -135,6 +135,36 @@ public final class PadLinkHelper {
             Container container = this.getCargoContainer();
             return container != null ? container.getContainerSize() : 0;
         }
+
+        public boolean isRocketFullyFueled() {
+            if (this.terminal != null) {
+                return !this.terminal.isRemoved()
+                        && this.terminal.isFormed()
+                        && this.terminal.isRocketFullyFueled();
+            }
+            if (this.legacyDockable != null && !this.legacyDockable.inFlight()) {
+                return this.legacyDockable.getFuelTankCapacity() > 0L
+                        && this.legacyDockable.getFuelTankAmount() >= this.legacyDockable.getFuelTankCapacity();
+            }
+            return false;
+        }
+
+        public float getFuelPercent() {
+            if (this.terminal != null) {
+                return this.terminal.getRocketFuelPercent();
+            }
+            if (this.legacyDockable != null && this.legacyDockable.getFuelTankCapacity() > 0L) {
+                return Math.clamp((float) this.legacyDockable.getFuelTankAmount() * 100.0F / (float) this.legacyDockable.getFuelTankCapacity(), 0.0F, 100.0F);
+            }
+            return 0.0F;
+        }
+
+        public boolean isRocketLaunching() {
+            if (this.terminal != null) {
+                return !this.terminal.isRemoved() && this.terminal.isLaunchSequenceActive();
+            }
+            return this.legacyDockable != null && this.legacyDockable.inFlight();
+        }
     }
 
     /**
