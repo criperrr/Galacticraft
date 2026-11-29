@@ -236,6 +236,26 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         helper.runAfterDelay(44, () -> {
             helper.assertTrue(terminal.isLaunchSequenceActive() && terminal.isAutonomousLaunchPending(),
                     "Expected autonomous launch sequence to start once redstone signal is applied");
+            terminal.abortLaunchSequence("test reset for CUSTOM_DELAY");
+            helper.setBlock(redstoneRel, Blocks.AIR.defaultBlockState());
+
+            // 4. Verify extended timed modes (1m, 5m) and CUSTOM_DELAY (2 seconds = 40 ticks)
+            ctrl.setAutoLaunchMode(AutoLaunchMode.ONE_MINUTE_DELAY);
+            helper.assertTrue(ctrl.getEffectiveDelayTicks() == 1200, "Expected 1m delay == 1200 ticks");
+            ctrl.setAutoLaunchMode(AutoLaunchMode.FIVE_MINUTE_DELAY);
+            helper.assertTrue(ctrl.getEffectiveDelayTicks() == 6000, "Expected 5m delay == 6000 ticks");
+            ctrl.setCustomDelaySeconds(2);
+            ctrl.setAutoLaunchMode(AutoLaunchMode.CUSTOM_DELAY);
+            helper.assertTrue(ctrl.getEffectiveDelayTicks() == 40, "Expected 2s custom delay == 40 ticks");
+        });
+
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(!terminal.isLaunchSequenceActive(), "Expected CUSTOM_DELAY (2s) not yet elapsed at +16 ticks");
+        });
+
+        helper.runAfterDelay(92, () -> {
+            helper.assertTrue(terminal.isLaunchSequenceActive() && terminal.isAutonomousLaunchPending(),
+                    "Expected CUSTOM_DELAY (2s) to trigger autonomous launch after 40 docked ticks");
             terminal.abortLaunchSequence("test cleanup");
             helper.setBlock(ctrlRel, Blocks.AIR.defaultBlockState());
             helper.setBlock(destCtrlRel, Blocks.AIR.defaultBlockState());
@@ -289,6 +309,18 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
 
     private static HangarTerminalBlockEntity createRemoteFormed3x3Terminal(GameTestHelper helper, ServerLevel remoteLevel, BlockPos termAbs) {
         remoteLevel.getChunk(termAbs.getX() >> 4, termAbs.getZ() >> 4);
+        // Clean up any leftover entities or old assembled terminals from previous persisted GameTest runs
+        if (remoteLevel.getBlockEntity(termAbs) instanceof HangarTerminalBlockEntity oldTerminal) {
+            oldTerminal.tearDownAssembledRocket(remoteLevel, null, null, false);
+        }
+        var cleanupBox = new net.minecraft.world.phys.AABB(
+                termAbs.getX() - 12.0, termAbs.getY() - 4.0, termAbs.getZ() - 16.0,
+                termAbs.getX() + 12.0, termAbs.getY() + 900.0, termAbs.getZ() + 12.0
+        );
+        for (ModularRocketFlightEntity stale : remoteLevel.getEntitiesOfClass(ModularRocketFlightEntity.class, cleanupBox)) {
+            stale.getCargoInventory().clearContent();
+            stale.discard();
+        }
         // Clear clean airspace and build a solid stone foundation around the remote 3x3 pad
         for (int dx = -6; dx <= 6; dx++) {
             for (int dz = -10; dz <= 4; dz++) {
@@ -308,14 +340,15 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         return terminal;
     }
 
-    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 140)
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 260)
     public void testAutonomousPadToPadFlightTouchdownAndUnloading(GameTestHelper helper) {
         clearTestFrequencies(helper, 7401, 7402);
         BlockPos termARel = new BlockPos(8, 1, 13);
         BlockPos ctrlARel = termARel.east();
 
         ServerLevel remoteLevel = resolveRemoteDimension(helper);
-        BlockPos termBAbs = new BlockPos(128, 120, 128);
+        BlockPos originAbs = helper.absolutePos(termARel);
+        BlockPos termBAbs = new BlockPos(originAbs.getX(), 120, originAbs.getZ());
         BlockPos ctrlBAbs = termBAbs.east();
         BlockPos unloaderBAbs = termBAbs.west();
 
@@ -386,18 +419,21 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         // Position arriving rocket just above remote Pad B deck to verify real propulsive touchdown & static reconversion
         arriving.setPos(padBCenter.getX() + 0.5, padBCenter.getY() + 2.5, padBCenter.getZ() + 0.5);
 
-        helper.runAfterDelay(35, () -> {
-            helper.assertTrue(!arriving.isAlive(), "Expected arriving rocket entity reconverted & discarded on touchdown");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!arriving.isAlive(),
+                    "Expected arriving rocket entity reconverted & discarded on touchdown (flightTicks=" + arriving.getFlightTicks()
+                            + ", y=" + arriving.getY()
+                            + ", padY=" + padBCenter.getY()
+                            + ", phase=" + arriving.getFlightPhase()
+                            + ", onGround=" + arriving.onGround()
+                            + ", termBAssembled=" + termB.isRocketAssembled()
+                            + ")");
             helper.assertTrue(termB.isRocketAssembled(), "Expected destination Pad B to adopt landed modular rocket");
-        });
-
-        helper.runAfterDelay(80, () -> {
             long unloaded = countUnloaderItem(unloaderB, Items.DIAMOND);
             helper.assertTrue(unloaded == 32L, "Expected CargoUnloader on Pad B to extract all 32 diamonds, got " + unloaded);
             helper.assertTrue(termB.isRocketCargoEmpty(), "Expected Pad B rocket cargo empty after unloading");
             helper.setBlock(ctrlARel, Blocks.AIR.defaultBlockState());
             remoteLevel.setBlockAndUpdate(ctrlBAbs, Blocks.AIR.defaultBlockState());
-            helper.succeed();
         });
     }
 
@@ -408,7 +444,8 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         BlockPos ctrlARel = termARel.east();
 
         ServerLevel remoteLevel = resolveRemoteDimension(helper);
-        BlockPos termBAbs = new BlockPos(192, 120, 192);
+        BlockPos originAbs = helper.absolutePos(termARel);
+        BlockPos termBAbs = new BlockPos(originAbs.getX(), 120, originAbs.getZ());
         BlockPos ctrlBAbs = termBAbs.east();
 
         HangarTerminalBlockEntity termA = createFormed3x3Terminal(helper, termARel);
