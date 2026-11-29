@@ -1089,6 +1089,7 @@ public final class ManualCatalog {
                 "manual.galacticraft.hint.default",
                 List.of(
                         Constant.id("launch_controller"),
+                        Constant.id("landing_pad_terminal"),
                         Constant.id("cargo_loader"),
                         Constant.id("cargo_unloader"),
                         Constant.id("fuel_loader"),

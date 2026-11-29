@@ -201,7 +201,9 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("block.galacticraft.cargo_loader", "Carregador de Carga");
         builder.add("block.galacticraft.cargo_unloader", "Descarregador de Carga");
         builder.add("block.galacticraft.launch_controller", "Controlador de Lançamento");
+        builder.add("block.galacticraft.landing_pad_terminal", "Terminal de Plataforma de Pouso");
         builder.add("tooltip.galacticraft.launch_controller.description", "Automatiza lançamentos não-tripulados entre plataformas vinculadas por frequência com carregamento seguro de chunks.");
+        builder.add("tooltip.galacticraft.landing_pad_terminal.description", "Forma uma plataforma de pouso plana independente do hangar de montagem, com nome personalizado, carga, combustível e relançamento.");
         builder.add("ui.galacticraft.status.loading_cargo", "Carregando Carga");
         builder.add("ui.galacticraft.status.unloading_cargo", "Descarregando Carga");
         builder.add("ui.galacticraft.status.no_items", "Sem Itens");
@@ -231,6 +233,11 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.launch_controller.mode.five_minute_delay", "Atraso 5 min");
         builder.add("ui.galacticraft.launch_controller.mode.custom_delay", "Timer: %s");
         builder.add("ui.galacticraft.launch_controller.mode.redstone_signal", "Sinal Redstone");
+        builder.add("ui.galacticraft.landing_pad.name", "Nome:");
+        builder.add("ui.galacticraft.landing_pad.form", "Formar Pad");
+        builder.add("ui.galacticraft.landing_pad.disassemble", "Desvincular");
+        builder.add("ui.galacticraft.landing_pad.waiting", "Pad de pouso pronto — aguardando foguete");
+        builder.add("ui.galacticraft.landing_pad.unformed_hint", "Escolha o tamanho e clique em Formar Pad");
 
         builder.add("manual.galacticraft.entry.launch_logistics.title", "Logística Interplanetária e Lançamento Automático");
         builder.add("manual.galacticraft.entry.launch_logistics.h1", "Voos Autônomos Pad-a-Pad de Carga");

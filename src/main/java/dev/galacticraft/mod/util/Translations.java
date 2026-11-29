@@ -567,6 +567,11 @@ public interface Translations {
         String LAUNCH_MODE_FIVE_MINUTE_DELAY = "ui.galacticraft.launch_controller.mode.five_minute_delay";
         String LAUNCH_MODE_CUSTOM_DELAY = "ui.galacticraft.launch_controller.mode.custom_delay";
         String LAUNCH_MODE_REDSTONE_SIGNAL = "ui.galacticraft.launch_controller.mode.redstone_signal";
+        String LANDING_PAD_NAME = "ui.galacticraft.landing_pad.name";
+        String LANDING_PAD_FORM = "ui.galacticraft.landing_pad.form";
+        String LANDING_PAD_DISASSEMBLE = "ui.galacticraft.landing_pad.disassemble";
+        String LANDING_PAD_WAITING = "ui.galacticraft.landing_pad.waiting";
+        String LANDING_PAD_UNFORMED_HINT = "ui.galacticraft.landing_pad.unformed_hint";
         String MACHINE_STATUS = "ui.galacticraft.machine.status";
         String OXYGEN_TANK_1_LEVEL = "ui.galacticraft.player_inv_screen.oxygen_tank_1_level";
         String OXYGEN_TANK_2_LEVEL = "ui.galacticraft.player_inv_screen.oxygen_tank_2_level";

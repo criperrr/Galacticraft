@@ -542,6 +542,7 @@ public interface Constant {
         String CARGO_LOADER = "cargo_loader";
         String CARGO_UNLOADER = "cargo_unloader";
         String LAUNCH_CONTROLLER = "launch_controller";
+        String LANDING_PAD_TERMINAL = "landing_pad_terminal";
 
         // Space Base
         String HYDRAULIC_PLATFORM = "hydraulic_platform";
@@ -1602,6 +1603,7 @@ public interface Constant {
         String CARGO_LOADER_MENU = "cargo_loader_menu";
         String CARGO_UNLOADER_MENU = "cargo_unloader_menu";
         String LAUNCH_CONTROLLER_MENU = "launch_controller_menu";
+        String LANDING_PAD_TERMINAL_MENU = "landing_pad_terminal_menu";
         String AIR_LOCK_CONTROLLER_MENU = "air_lock_menu";
         String ROCKET_WORKBENCH_MENU = "rocket_workbench_menu";
         String HANGAR_TERMINAL_MENU = "hangar_terminal_menu";

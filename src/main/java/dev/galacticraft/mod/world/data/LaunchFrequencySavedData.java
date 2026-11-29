@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.world.data;
 
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
@@ -39,19 +40,24 @@ import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Global Overworld-backed {@link SavedData} indexing Launch Controller frequencies
- * to interdimensional {@link GlobalPos} coordinates.
+ * to interdimensional {@link GlobalPos} coordinates, human-readable platform names,
+ * and pad archetypes (VAB hangar vs. standalone landing pad).
  */
 public final class LaunchFrequencySavedData extends SavedData {
     public static final int UNSET_FREQUENCY = 0;
     public static final int MIN_FREQUENCY = 1;
     public static final int MAX_FREQUENCY = 999_999;
+    public static final int AUTO_ALLOCATE_START = 100;
 
     private static final String DATA_NAME = "galacticraft_launch_frequencies";
     private static final Factory<LaunchFrequencySavedData> FACTORY = new Factory<>(
@@ -60,7 +66,18 @@ public final class LaunchFrequencySavedData extends SavedData {
             DataFixTypes.SAVED_DATA_COMMAND_STORAGE
     );
 
-    private final Map<Integer, GlobalPos> frequencyToPos = new LinkedHashMap<>();
+    public record PadRegistration(
+            int frequency,
+            @NotNull GlobalPos pos,
+            @NotNull String name,
+            boolean landingPadOnly
+    ) {
+        public @NotNull String displayName() {
+            return !this.name.isBlank() ? this.name : ("Pad #" + this.frequency);
+        }
+    }
+
+    private final Map<Integer, PadRegistration> frequencyToReg = new LinkedHashMap<>();
     private final Map<GlobalPos, Integer> posToFrequency = new HashMap<>();
 
     public static @NotNull LaunchFrequencySavedData get(@NotNull MinecraftServer server) {
@@ -76,35 +93,57 @@ public final class LaunchFrequencySavedData extends SavedData {
     }
 
     /**
-     * Registers or updates the local frequency owned by {@code pos}.
+     * Finds the first free frequency starting from {@link #AUTO_ALLOCATE_START} so players
+     * who name a platform without picking a manual number get an automatic unique channel.
+     */
+    public int allocateFreeFrequency() {
+        int candidate = AUTO_ALLOCATE_START;
+        while (candidate <= MAX_FREQUENCY && this.frequencyToReg.containsKey(candidate)) {
+            candidate++;
+        }
+        return candidate <= MAX_FREQUENCY ? candidate : MIN_FREQUENCY;
+    }
+
+    public boolean registerFrequency(int rawFrequency, @NotNull GlobalPos pos) {
+        return this.registerFrequency(rawFrequency, pos, "", false);
+    }
+
+    /**
+     * Registers or updates the local frequency and display name owned by {@code pos}.
      * Passing {@link #UNSET_FREQUENCY} removes any previous registration for {@code pos}.
      *
      * @return {@code true} if the frequency was claimed or cleared, or {@code false} on collision
      *         with a different controller position.
      */
-    public boolean registerFrequency(int rawFrequency, @NotNull GlobalPos pos) {
+    public boolean registerFrequency(int rawFrequency, @NotNull GlobalPos pos, @Nullable String rawName, boolean landingPadOnly) {
         int frequency = clampFrequency(rawFrequency);
         GlobalPos immutablePos = GlobalPos.of(pos.dimension(), pos.pos().immutable());
+        String cleanName = ModularPadHost.sanitizePadName(rawName);
 
         if (frequency == UNSET_FREQUENCY) {
             this.unregisterAt(immutablePos);
             return true;
         }
 
-        GlobalPos existingOwner = this.frequencyToPos.get(frequency);
-        if (existingOwner != null && !existingOwner.equals(immutablePos)) {
+        PadRegistration existing = this.frequencyToReg.get(frequency);
+        if (existing != null && !existing.pos().equals(immutablePos)) {
             return false;
         }
 
         Integer previousFreq = this.posToFrequency.get(immutablePos);
-        if (previousFreq != null && previousFreq == frequency && immutablePos.equals(existingOwner)) {
+        if (previousFreq != null
+                && previousFreq == frequency
+                && existing != null
+                && existing.pos().equals(immutablePos)
+                && existing.name().equals(cleanName)
+                && existing.landingPadOnly() == landingPadOnly) {
             return true;
         }
-        if (previousFreq != null) {
-            this.frequencyToPos.remove(previousFreq);
+        if (previousFreq != null && previousFreq != frequency) {
+            this.frequencyToReg.remove(previousFreq);
         }
 
-        this.frequencyToPos.put(frequency, immutablePos);
+        this.frequencyToReg.put(frequency, new PadRegistration(frequency, immutablePos, cleanName, landingPadOnly));
         this.posToFrequency.put(immutablePos, frequency);
         this.setDirty();
         return true;
@@ -117,9 +156,9 @@ public final class LaunchFrequencySavedData extends SavedData {
         GlobalPos immutablePos = GlobalPos.of(pos.dimension(), pos.pos().immutable());
         Integer existingFreq = this.posToFrequency.remove(immutablePos);
         if (existingFreq != null) {
-            GlobalPos mapped = this.frequencyToPos.get(existingFreq);
-            if (immutablePos.equals(mapped)) {
-                this.frequencyToPos.remove(existingFreq);
+            PadRegistration mapped = this.frequencyToReg.get(existingFreq);
+            if (mapped != null && immutablePos.equals(mapped.pos())) {
+                this.frequencyToReg.remove(existingFreq);
             }
             this.setDirty();
         }
@@ -130,19 +169,24 @@ public final class LaunchFrequencySavedData extends SavedData {
      */
     public void unregisterFrequencyIfMatches(int frequency, @NotNull GlobalPos expectedPos) {
         GlobalPos immutablePos = GlobalPos.of(expectedPos.dimension(), expectedPos.pos().immutable());
-        GlobalPos current = this.frequencyToPos.get(frequency);
-        if (immutablePos.equals(current)) {
-            this.frequencyToPos.remove(frequency);
+        PadRegistration current = this.frequencyToReg.get(frequency);
+        if (current != null && immutablePos.equals(current.pos())) {
+            this.frequencyToReg.remove(frequency);
             this.posToFrequency.remove(immutablePos);
             this.setDirty();
         }
     }
 
     public @Nullable GlobalPos resolve(int frequency) {
+        PadRegistration reg = this.resolveRegistration(frequency);
+        return reg != null ? reg.pos() : null;
+    }
+
+    public @Nullable PadRegistration resolveRegistration(int frequency) {
         if (frequency <= UNSET_FREQUENCY) {
             return null;
         }
-        return this.frequencyToPos.get(frequency);
+        return this.frequencyToReg.get(frequency);
     }
 
     public int getFrequencyAt(@NotNull GlobalPos pos) {
@@ -155,22 +199,38 @@ public final class LaunchFrequencySavedData extends SavedData {
         if (frequency == UNSET_FREQUENCY) {
             return false;
         }
-        GlobalPos owner = this.frequencyToPos.get(frequency);
-        return owner != null && !owner.equals(GlobalPos.of(selfPos.dimension(), selfPos.pos().immutable()));
+        PadRegistration owner = this.frequencyToReg.get(frequency);
+        return owner != null && !owner.pos().equals(GlobalPos.of(selfPos.dimension(), selfPos.pos().immutable()));
     }
 
     public @NotNull Map<Integer, GlobalPos> allEntries() {
-        return Collections.unmodifiableMap(this.frequencyToPos);
+        Map<Integer, GlobalPos> map = new LinkedHashMap<>();
+        for (PadRegistration reg : this.frequencyToReg.values()) {
+            map.put(reg.frequency(), reg.pos());
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
+    public @NotNull List<PadRegistration> allRegistrations() {
+        List<PadRegistration> list = new ArrayList<>(this.frequencyToReg.values());
+        list.sort(Comparator.comparingInt(PadRegistration::frequency));
+        return Collections.unmodifiableList(list);
     }
 
     @Override
     public @NotNull CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         ListTag list = new ListTag();
-        for (Map.Entry<Integer, GlobalPos> entry : this.frequencyToPos.entrySet()) {
+        for (PadRegistration reg : this.frequencyToReg.values()) {
             CompoundTag item = new CompoundTag();
-            item.putInt("Frequency", entry.getKey());
-            item.putString("Dimension", entry.getValue().dimension().location().toString());
-            item.putLong("Pos", entry.getValue().pos().asLong());
+            item.putInt("Frequency", reg.frequency());
+            item.putString("Dimension", reg.pos().dimension().location().toString());
+            item.putLong("Pos", reg.pos().pos().asLong());
+            if (!reg.name().isEmpty()) {
+                item.putString("Name", reg.name());
+            }
+            if (reg.landingPadOnly()) {
+                item.putBoolean("LandingPadOnly", true);
+            }
             list.add(item);
         }
         tag.put("Entries", list);
@@ -191,8 +251,12 @@ public final class LaunchFrequencySavedData extends SavedData {
                 ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimId);
                 BlockPos blockPos = BlockPos.of(item.getLong("Pos")).immutable();
                 GlobalPos globalPos = GlobalPos.of(dimension, blockPos);
-                if (!data.frequencyToPos.containsKey(frequency) && !data.posToFrequency.containsKey(globalPos)) {
-                    data.frequencyToPos.put(frequency, globalPos);
+                String name = item.contains("Name", Tag.TAG_STRING)
+                        ? ModularPadHost.sanitizePadName(item.getString("Name"))
+                        : "";
+                boolean landingOnly = item.getBoolean("LandingPadOnly");
+                if (!data.frequencyToReg.containsKey(frequency) && !data.posToFrequency.containsKey(globalPos)) {
+                    data.frequencyToReg.put(frequency, new PadRegistration(frequency, globalPos, name, landingOnly));
                     data.posToFrequency.put(globalPos, frequency);
                 }
             }

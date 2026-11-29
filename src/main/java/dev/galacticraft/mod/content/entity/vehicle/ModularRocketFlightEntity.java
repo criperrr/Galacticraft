@@ -38,7 +38,7 @@ import dev.galacticraft.mod.config.GCConfigUtil;
 import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.GCStats;
 import dev.galacticraft.mod.content.advancements.GCTriggers;
-import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.PadLinkHelper;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
@@ -127,8 +127,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     public static final int PASSENGER_WATCHDOG_TICKS = 60;
     public static final int VACUUM_NOZZLE_BLOWOUT_TICKS = 40;
     public static final double AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y = 800.0;
-    /** Radius 2 grants ChunkLevel 31 (ENTITY_TICKING) so unattended arriving rockets tick in empty dimensions. */
-    public static final int AUTONOMOUS_ARRIVAL_TICKET_RADIUS = 2;
+    /** Radius 3 grants ChunkLevel 30/31 (ENTITY_TICKING) across the 3x3 chunk neighborhood covering pads straddling chunk borders. */
+    public static final int AUTONOMOUS_ARRIVAL_TICKET_RADIUS = 3;
     public static final TicketType<ChunkPos> AUTONOMOUS_ARRIVAL_TICKET = TicketType.create(
             "gc_autonomous_rocket_arrival",
             Comparator.comparingLong(ChunkPos::toLong),
@@ -220,6 +220,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private int autonomousOriginFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
     private int autonomousDestinationFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
     private @Nullable ResourceKey<Level> autonomousOriginDimension = null;
+    private @Nullable BlockPos autonomousOriginTerminalPos = null;
     private @Nullable BlockPos autonomousOriginPadCenter = null;
     private @Nullable BlockPos autonomousOriginControllerPos = null;
     private boolean autonomousReturningToOrigin = false;
@@ -574,6 +575,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.autonomousDestinationFrequency = LaunchFrequencySavedData.clampFrequency(destinationFrequency);
         this.autonomousOriginDimension = originDimension;
         this.originTerminalPos = originTerminalPos != null ? originTerminalPos.immutable() : null;
+        this.autonomousOriginTerminalPos = this.originTerminalPos;
         this.autonomousOriginPadCenter = originPadCenter.immutable();
         this.autonomousOriginControllerPos = originControllerPos != null ? originControllerPos.immutable() : null;
         this.autonomousReturningToOrigin = false;
@@ -597,6 +599,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             int originFrequency,
             int destinationFrequency,
             @Nullable ResourceKey<Level> originDimension,
+            @Nullable BlockPos originTerminalPos,
             @Nullable BlockPos originPadCenter,
             @Nullable BlockPos originControllerPos,
             boolean returningToOrigin
@@ -605,6 +608,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.autonomousOriginFrequency = LaunchFrequencySavedData.clampFrequency(originFrequency);
         this.autonomousDestinationFrequency = LaunchFrequencySavedData.clampFrequency(destinationFrequency);
         this.autonomousOriginDimension = originDimension;
+        this.autonomousOriginTerminalPos = originTerminalPos != null ? originTerminalPos.immutable() : null;
         this.autonomousOriginPadCenter = originPadCenter != null ? originPadCenter.immutable() : null;
         this.autonomousOriginControllerPos = originControllerPos != null ? originControllerPos.immutable() : null;
         this.autonomousReturningToOrigin = returningToOrigin;
@@ -2059,7 +2063,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     private record ResolvedPadDestination(
             @NotNull ServerLevel level,
-            @NotNull HangarTerminalBlockEntity terminal,
+            @NotNull ModularPadHost host,
             @NotNull BlockPos padCenter
     ) {
     }
@@ -2080,7 +2084,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         }
 
         if (destination != null) {
-            return this.transferToPadDescent(destination.level(), destination.terminal(), destination.padCenter(), false);
+            return this.transferToPadDescent(destination.level(), destination.host(), destination.padCenter(), false);
         }
 
         // Safe fallback: return to origin launchpad preserving 100% of rocket cargo
@@ -2090,12 +2094,13 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             ServerLevel originLevel = server.getLevel(this.autonomousOriginDimension);
             if (originLevel != null) {
                 originLevel.getChunk(this.autonomousOriginPadCenter.getX() >> 4, this.autonomousOriginPadCenter.getZ() >> 4);
-                HangarTerminalBlockEntity originTerminal = (this.originTerminalPos != null
-                        && originLevel.getBlockEntity(this.originTerminalPos) instanceof HangarTerminalBlockEntity t
-                        && t.isFormed())
-                        ? t
+                BlockPos origTermPos = this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos;
+                ModularPadHost originHost = (origTermPos != null
+                        && originLevel.getBlockEntity(origTermPos) instanceof ModularPadHost host
+                        && host.isPadFormed())
+                        ? host
                         : null;
-                return this.transferToPadDescent(originLevel, originTerminal, this.autonomousOriginPadCenter, true);
+                return this.transferToPadDescent(originLevel, originHost, this.autonomousOriginPadCenter, true);
             }
         }
 
@@ -2130,19 +2135,21 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return null;
         }
 
-        HangarTerminalBlockEntity destTerminal = PadLinkHelper.findAdjacentHangarTerminal(destLevel, ctrlPos);
-        if (destTerminal == null
-                || !destTerminal.isFormed()
-                || destTerminal.isRocketAssembled()
-                || destTerminal.isLaunchSequenceActive()) {
+        ModularPadHost destHost = PadLinkHelper.findAdjacentPadHost(destLevel, ctrlPos);
+        if (destHost == null
+                || !destHost.isPadFormed()
+                || destHost.isRocketDocked()
+                || destHost.isLaunchSequenceActive()
+                || !this.fitsOnPadHost(destHost)) {
             return null;
         }
 
-        BlockPos padCenter = destTerminal.getPadCenterPos();
+        BlockPos padCenter = destHost.getPadCenterPos();
         destLevel.getChunk(padCenter.getX() >> 4, padCenter.getZ() >> 4);
+        double halfAirspace = Math.max(4.0, destHost.getPadDeckWidth() * 0.5 + 1.5);
         AABB padAirspace = new AABB(
-                padCenter.getX() - 4.0, padCenter.getY(), padCenter.getZ() - 4.0,
-                padCenter.getX() + 5.0, padCenter.getY() + AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y + 64.0, padCenter.getZ() + 5.0
+                padCenter.getX() + 0.5 - halfAirspace, padCenter.getY(), padCenter.getZ() + 0.5 - halfAirspace,
+                padCenter.getX() + 0.5 + halfAirspace, padCenter.getY() + AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y + 64.0, padCenter.getZ() + 0.5 + halfAirspace
         );
         List<ModularRocketFlightEntity> inbound = destLevel.getEntitiesOfClass(
                 ModularRocketFlightEntity.class, padAirspace, e -> e != this && e.isAlive());
@@ -2150,12 +2157,36 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return null;
         }
 
-        return new ResolvedPadDestination(destLevel, destTerminal, padCenter);
+        return new ResolvedPadDestination(destLevel, destHost, padCenter);
+    }
+
+    /**
+     * Checks that this rocket's core diameter and outermost radial booster footprint fit cleanly
+     * inside {@code host}'s deck without overhanging or overwriting adjacent machines.
+     */
+    private boolean fitsOnPadHost(@NotNull ModularPadHost host) {
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        if (graph.isEmpty()) {
+            return true;
+        }
+        int maxCoreDiameter = 1;
+        int maxReachBlocks = 0;
+        for (MountedPartNode part : graph.allActiveParts()) {
+            int d = Math.max(part.config().diameter(), part.config().topDiameter());
+            int half = Math.max(0, (d - 1) / 2);
+            if (part.relativePos().getX() == 0 && part.relativePos().getZ() == 0) {
+                maxCoreDiameter = Math.max(maxCoreDiameter, d);
+            }
+            maxReachBlocks = Math.max(maxReachBlocks, Math.abs(part.relativePos().getX()) + half);
+            maxReachBlocks = Math.max(maxReachBlocks, Math.abs(part.relativePos().getZ()) + half);
+        }
+        int padHalfDeck = host.getPadDeckWidth() / 2;
+        return maxCoreDiameter <= host.getMaxRocketDiameter() && maxReachBlocks <= padHalfDeck;
     }
 
     private @Nullable ModularRocketFlightEntity transferToPadDescent(
             @NotNull ServerLevel targetLevel,
-            @Nullable HangarTerminalBlockEntity targetTerminal,
+            @Nullable ModularPadHost targetHost,
             @NotNull BlockPos targetPadCenter,
             boolean returningToOrigin
     ) {
@@ -2166,8 +2197,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         targetLevel.resetEmptyTime();
 
         double spawnY = targetPadCenter.getY() + AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y;
-        Direction facing = targetTerminal != null ? targetTerminal.getFacing() : this.padFacing;
-        BlockPos terminalPos = targetTerminal != null ? targetTerminal.getBlockPos() : this.originTerminalPos;
+        Direction facing = targetHost != null ? targetHost.getPadFacing() : this.padFacing;
+        BlockPos hostPos = targetHost != null ? targetHost.getHostBlockPos() : this.originTerminalPos;
 
         ModularRocketFlightEntity arriving = new ModularRocketFlightEntity(dev.galacticraft.mod.content.GCEntityTypes.MODULAR_ROCKET_FLIGHT, targetLevel);
         arriving.setPos(targetPadCenter.getX() + 0.5, spawnY, targetPadCenter.getZ() + 0.5);
@@ -2176,7 +2207,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 this.storedEnergyGj,
                 this.storedOxygenDroplets,
                 facing,
-                terminalPos,
+                hostPos,
                 targetPadCenter.getY(),
                 FlightPhase.RETRO_DESCENT,
                 List.of(),
@@ -2185,10 +2216,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         arriving.loadCargoStacks(this.copyCargoStacks());
         arriving.prepareAutonomousPadDescent(
                 targetPadCenter,
-                terminalPos,
+                hostPos,
                 this.autonomousOriginFrequency,
                 this.autonomousDestinationFrequency,
                 this.autonomousOriginDimension,
+                this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos,
                 this.autonomousOriginPadCenter,
                 this.autonomousOriginControllerPos,
                 returningToOrigin
@@ -2324,11 +2356,15 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             BlockPos landingBase = this.autonomousTargetPadCenter != null
                     ? this.autonomousTargetPadCenter.above()
                     : landingPos;
-            boolean padOccupied = this.autonomousTargetTerminalPos != null
-                    && serverLevel.isLoaded(this.autonomousTargetTerminalPos)
-                    && serverLevel.getBlockEntity(this.autonomousTargetTerminalPos) instanceof HangarTerminalBlockEntity destTerm
-                    && destTerm.isRocketAssembled();
-            if (!padOccupied && RocketStateConverter.convertToStaticBlocks(serverLevel, landingBase, this)) {
+            boolean padBlocked = false;
+            if (this.autonomousTargetTerminalPos != null && serverLevel.isLoaded(this.autonomousTargetTerminalPos)) {
+                if (serverLevel.getBlockEntity(this.autonomousTargetTerminalPos) instanceof ModularPadHost destHost) {
+                    padBlocked = !destHost.isPadFormed() || destHost.isRocketDocked() || !this.fitsOnPadHost(destHost);
+                } else {
+                    padBlocked = true;
+                }
+            }
+            if (!padBlocked && RocketStateConverter.convertToStaticBlocks(serverLevel, landingBase, this)) {
                 serverLevel.playSound(null, landingBase, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 1.1F, 0.85F);
                 if (this.autonomousReturningToOrigin
                         && this.autonomousOriginControllerPos != null
@@ -2338,17 +2374,19 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 }
                 return;
             }
-            if (padOccupied && !this.autonomousReturningToOrigin
+            if (!this.autonomousReturningToOrigin
                     && this.autonomousOriginDimension != null
                     && this.autonomousOriginPadCenter != null) {
                 ServerLevel originLevel = serverLevel.getServer().getLevel(this.autonomousOriginDimension);
                 if (originLevel != null) {
-                    HangarTerminalBlockEntity originTerminal = (this.originTerminalPos != null
-                            && originLevel.getBlockEntity(this.originTerminalPos) instanceof HangarTerminalBlockEntity t
-                            && t.isFormed())
-                            ? t
+                    BlockPos origTermPos = this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos;
+                    originLevel.getChunk(this.autonomousOriginPadCenter.getX() >> 4, this.autonomousOriginPadCenter.getZ() >> 4);
+                    ModularPadHost originHost = (origTermPos != null
+                            && originLevel.getBlockEntity(origTermPos) instanceof ModularPadHost host
+                            && host.isPadFormed())
+                            ? host
                             : null;
-                    if (this.transferToPadDescent(originLevel, originTerminal, this.autonomousOriginPadCenter, true) != null) {
+                    if (this.transferToPadDescent(originLevel, originHost, this.autonomousOriginPadCenter, true) != null) {
                         return;
                     }
                 }
@@ -2579,6 +2617,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         } else {
             this.autonomousOriginDimension = null;
         }
+        this.autonomousOriginTerminalPos = tag.contains("AutonomousOriginTermPos", Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong("AutonomousOriginTermPos"))
+                : null;
         this.autonomousOriginPadCenter = tag.contains("AutonomousOriginPadCenter", Tag.TAG_LONG)
                 ? BlockPos.of(tag.getLong("AutonomousOriginPadCenter"))
                 : null;
@@ -2644,6 +2685,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             tag.putInt("AutonomousDestFreq", this.autonomousDestinationFrequency);
             if (this.autonomousOriginDimension != null) {
                 tag.putString("AutonomousOriginDim", this.autonomousOriginDimension.location().toString());
+            }
+            if (this.autonomousOriginTerminalPos != null) {
+                tag.putLong("AutonomousOriginTermPos", this.autonomousOriginTerminalPos.asLong());
             }
             if (this.autonomousOriginPadCenter != null) {
                 tag.putLong("AutonomousOriginPadCenter", this.autonomousOriginPadCenter.asLong());

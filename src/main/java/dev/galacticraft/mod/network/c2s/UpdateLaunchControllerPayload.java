@@ -28,6 +28,7 @@ import dev.galacticraft.mod.content.block.entity.machine.AutoLaunchMode;
 import dev.galacticraft.mod.screen.LaunchControllerMenu;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -35,6 +36,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 
 public record UpdateLaunchControllerPayload(
+        String padName,
         int localFrequency,
         int destinationFrequency,
         boolean autoLaunchEnabled,
@@ -47,6 +49,7 @@ public record UpdateLaunchControllerPayload(
     public static final Type<UpdateLaunchControllerPayload> TYPE = new Type<>(ID);
     public static final StreamCodec<ByteBuf, UpdateLaunchControllerPayload> STREAM_CODEC = StreamCodec.of(
             (buf, payload) -> {
+                ByteBufCodecs.STRING_UTF8.encode(buf, payload.padName());
                 buf.writeInt(payload.localFrequency());
                 buf.writeInt(payload.destinationFrequency());
                 buf.writeBoolean(payload.autoLaunchEnabled());
@@ -56,6 +59,7 @@ public record UpdateLaunchControllerPayload(
                 buf.writeBoolean(payload.triggerManualLaunch());
             },
             buf -> new UpdateLaunchControllerPayload(
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
                     buf.readInt(),
                     buf.readInt(),
                     buf.readBoolean(),
@@ -71,13 +75,15 @@ public record UpdateLaunchControllerPayload(
         ServerPlayer player = context.player();
         if (player.containerMenu instanceof LaunchControllerMenu menu && menu.be.canAccess(player)) {
             menu.be.applyConfiguration(
+                    this.padName,
                     this.localFrequency,
                     this.destinationFrequency,
                     this.autoLaunchEnabled,
                     AutoLaunchMode.byOrdinal(this.autoLaunchModeOrdinal),
                     this.customDelaySeconds,
                     this.chunkLoadEnabled,
-                    this.triggerManualLaunch
+                    this.triggerManualLaunch,
+                    player
             );
         }
     }

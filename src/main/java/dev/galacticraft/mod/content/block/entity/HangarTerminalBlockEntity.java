@@ -136,9 +136,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * auto-detected pad alignment, hologram preview state, and multiblock assembly/disassembly with
  * lossless original-block restoration.
  */
-public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxelMaster, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
+public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxelMaster, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
     public static final int ROCKET_SLOT_COUNT = 8;
 
+    private static final String TAG_PAD_NAME = "PadName";
     private static final String TAG_PLATFORM_TYPE = "PlatformType";
     private static final String TAG_PLATFORM_SIZE = "PlatformSize";
     private static final String TAG_PREVIEW_ENABLED = "PreviewEnabled";
@@ -194,6 +195,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final Set<HangarTerminalBlockEntity> CLIENT_TERMINALS = ConcurrentHashMap.newKeySet();
     private static final Set<HangarTerminalBlockEntity> CLIENT_TERMINALS_VIEW = Collections.unmodifiableSet(CLIENT_TERMINALS);
 
+    private String padName = "";
     private PlatformType platformType = PlatformType.VERTICAL;
     private PlatformSize platformSize = PlatformSize.SIZE_1X1;
     private boolean previewEnabled = true;
@@ -364,6 +366,80 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
     public long getRocketFuelDroplets() {
         return this.rocketFuelDroplets;
+    }
+
+    @Override
+    public @NotNull BlockPos getHostBlockPos() {
+        return this.worldPosition;
+    }
+
+    @Override
+    public @NotNull Direction getPadFacing() {
+        return this.getFacing();
+    }
+
+    @Override
+    public boolean isPadFormed() {
+        return this.isFormed();
+    }
+
+    @Override
+    public boolean isLandingPadOnly() {
+        return false;
+    }
+
+    @Override
+    public boolean isHostRemoved() {
+        return this.isRemoved();
+    }
+
+    @Override
+    public boolean isRocketDocked() {
+        return this.isRocketAssembled();
+    }
+
+    @Override
+    public int getMaxRocketDiameter() {
+        return this.platformSize.diameter();
+    }
+
+    @Override
+    public int getPadDeckWidth() {
+        return this.platformSize.padDeckWidth();
+    }
+
+    @Override
+    public boolean isPartOfDockedRocket(@Nullable BlockPos pos) {
+        return this.isPartOfAssembledRocket(pos);
+    }
+
+    @Override
+    public void tearDownDockedRocket(@NotNull Level level, @Nullable BlockPos brokenPos, @Nullable Player player, boolean dropItems) {
+        this.tearDownAssembledRocket(level, brokenPos, player, dropItems);
+    }
+
+    @Override
+    public @NotNull String getPadName() {
+        return this.padName;
+    }
+
+    @Override
+    public void setPadName(@Nullable String name) {
+        String clean = ModularPadHost.sanitizePadName(name);
+        if (!clean.equals(this.padName)) {
+            this.padName = clean;
+            if (this.level instanceof ServerLevel serverLevel) {
+                for (Direction dir : Direction.values()) {
+                    BlockPos adj = this.worldPosition.relative(dir);
+                    if (serverLevel.isLoaded(adj)
+                            && serverLevel.getBlockEntity(adj) instanceof dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity ctrl) {
+                        ctrl.syncPadNameFromHost(this.padName, serverLevel);
+                    }
+                }
+            }
+            this.setChanged();
+            this.sync();
+        }
     }
 
     public long getRocketFuelCapacityDroplets() {
@@ -3917,6 +3993,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         tag.putInt(TAG_ASSEMBLY_TOTAL_DURATION, this.assemblyTotalDurationTicks);
         tag.putInt(TAG_ASSEMBLY_COMPLETED_STEPS, this.assemblyCompletedSteps);
         tag.putInt(TAG_ASSEMBLY_TOTAL_STEPS, this.assemblyTotalSteps);
+        if (!this.padName.isEmpty()) {
+            tag.putString(TAG_PAD_NAME, this.padName);
+        }
         tag.putString(TAG_LAUNCH_PHASE, this.launchPhase.name());
         tag.putInt(TAG_LAUNCH_COUNTDOWN_TICKS, this.launchCountdownTicks);
         if (!this.lastLaunchAbortReason.isEmpty()) {
@@ -4113,6 +4192,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         } else {
             this.launchPhase = LaunchSequencePhase.IDLE;
         }
+        this.padName = tag.contains(TAG_PAD_NAME, Tag.TAG_STRING)
+                ? ModularPadHost.sanitizePadName(tag.getString(TAG_PAD_NAME))
+                : "";
         this.launchCountdownTicks = Math.max(0, tag.getInt(TAG_LAUNCH_COUNTDOWN_TICKS));
         this.lastLaunchAbortReason = tag.contains(TAG_LAST_ABORT_REASON, Tag.TAG_STRING)
                 ? tag.getString(TAG_LAST_ABORT_REASON)

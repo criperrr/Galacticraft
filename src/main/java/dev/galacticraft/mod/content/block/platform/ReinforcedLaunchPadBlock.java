@@ -22,11 +22,14 @@
 
 package dev.galacticraft.mod.content.block.platform;
 
+import dev.galacticraft.mod.attachments.MultiblockLinkManager;
+import dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -140,6 +143,19 @@ public class ReinforcedLaunchPadBlock extends Block {
 
     private static boolean isPad(BlockGetter level, BlockPos pos) {
         return level.getBlockState(pos).getBlock() instanceof ReinforcedLaunchPadBlock;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            BlockPos masterPos = MultiblockLinkManager.getMasterPos(level, pos);
+            if (masterPos != null
+                    && level.isLoaded(masterPos)
+                    && level.getBlockEntity(masterPos) instanceof LandingPadTerminalBlockEntity landingPad) {
+                landingPad.onPadTileBroken(pos);
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

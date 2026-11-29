@@ -25,6 +25,7 @@ package dev.galacticraft.mod.content.block.entity.machine;
 import dev.galacticraft.api.entity.Dockable;
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.special.launchpad.AbstractLaunchPad;
 import dev.galacticraft.mod.content.block.special.launchpad.LaunchPadBlockEntity;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
@@ -41,9 +42,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Resolves adjacent launchpads (both modern modular {@link HangarTerminalBlockEntity} platforms
- * via direct adjacency or {@code PlatformProxyBlock} / {@link MultiblockLinkManager} links, and
- * legacy {@link LaunchPadBlockEntity} docks) for cargo loaders, unloaders, and launch controllers.
+ * Resolves adjacent launch and landing pads (both modern {@link ModularPadHost} platforms —
+ * {@link HangarTerminalBlockEntity} assembly hangars and standalone {@code LandingPadTerminalBlockEntity}
+ * decks — via direct adjacency or {@link MultiblockLinkManager} links, and legacy {@link LaunchPadBlockEntity}
+ * docks) for cargo loaders, unloaders, and launch controllers.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class PadLinkHelper {
@@ -61,24 +63,31 @@ public final class PadLinkHelper {
 
     public record LinkedCargoTarget(
             @NotNull BlockPos linkPos,
-            @Nullable HangarTerminalBlockEntity terminal,
+            @Nullable ModularPadHost padHost,
             @Nullable Dockable legacyDockable
     ) {
+        public @Nullable HangarTerminalBlockEntity terminal() {
+            return this.padHost instanceof HangarTerminalBlockEntity hangar ? hangar : null;
+        }
+
         public boolean hasRocket() {
-            if (this.terminal != null) {
-                return !this.terminal.isRemoved()
-                        && this.terminal.isFormed()
-                        && this.terminal.isRocketAssembled();
+            if (this.padHost != null) {
+                return !this.padHost.isHostRemoved()
+                        && this.padHost.isPadFormed()
+                        && this.padHost.isRocketDocked();
             }
             return this.legacyDockable != null && !this.legacyDockable.inFlight();
         }
 
         public @Nullable Storage<ItemVariant> getCargoStorage() {
-            if (this.terminal != null) {
-                if (this.terminal.isRemoved() || !this.terminal.isFormed() || !this.terminal.isRocketAssembled()) {
+            if (this.padHost != null) {
+                if (this.padHost.isHostRemoved()
+                        || !this.padHost.isPadFormed()
+                        || !this.padHost.isRocketDocked()
+                        || this.padHost.isLaunchSequenceActive()) {
                     return null;
                 }
-                return this.terminal.getRocketCargoStorage();
+                return this.padHost.getRocketCargoStorage();
             }
             if (this.legacyDockable != null && !this.legacyDockable.inFlight() && this.legacyDockable instanceof Container container) {
                 return InventoryStorage.of(container, null);
@@ -87,11 +96,11 @@ public final class PadLinkHelper {
         }
 
         public @Nullable Container getCargoContainer() {
-            if (this.terminal != null) {
-                if (this.terminal.isRemoved() || !this.terminal.isFormed() || !this.terminal.isRocketAssembled()) {
+            if (this.padHost != null) {
+                if (this.padHost.isHostRemoved() || !this.padHost.isPadFormed() || !this.padHost.isRocketDocked()) {
                     return null;
                 }
-                return this.terminal.getRocketCargo();
+                return this.padHost.getRocketCargo();
             }
             if (this.legacyDockable != null && !this.legacyDockable.inFlight() && this.legacyDockable instanceof Container container) {
                 return container;
@@ -113,34 +122,34 @@ public final class PadLinkHelper {
         }
 
         public boolean isCargoFull() {
-            if (this.terminal != null) {
-                return this.terminal.isRocketCargoFull();
+            if (this.padHost != null) {
+                return this.padHost.isRocketCargoFull();
             }
             Container container = this.getCargoContainer();
             return container != null && SpatialRocketCargoHelper.isCargoFull(container);
         }
 
         public int getOccupiedSlotCount() {
-            if (this.terminal != null) {
-                return SpatialRocketCargoHelper.countOccupiedCells(this.terminal.getRocketCargo(), this.terminal.getRocketCargoRows());
+            if (this.padHost != null) {
+                return SpatialRocketCargoHelper.countOccupiedCells(this.padHost.getRocketCargo(), this.padHost.getRocketCargoSlotCapacity());
             }
             Container container = this.getCargoContainer();
             return container != null ? SpatialRocketCargoHelper.countOccupiedCells(container) : 0;
         }
 
         public int getTotalSlotCount() {
-            if (this.terminal != null) {
-                return this.terminal.getRocketCargoSlotCapacity();
+            if (this.padHost != null) {
+                return this.padHost.getRocketCargoSlotCapacity();
             }
             Container container = this.getCargoContainer();
             return container != null ? container.getContainerSize() : 0;
         }
 
         public boolean isRocketFullyFueled() {
-            if (this.terminal != null) {
-                return !this.terminal.isRemoved()
-                        && this.terminal.isFormed()
-                        && this.terminal.isRocketFullyFueled();
+            if (this.padHost != null) {
+                return !this.padHost.isHostRemoved()
+                        && this.padHost.isPadFormed()
+                        && this.padHost.isRocketFullyFueled();
             }
             if (this.legacyDockable != null && !this.legacyDockable.inFlight()) {
                 return this.legacyDockable.getFuelTankCapacity() > 0L
@@ -150,8 +159,8 @@ public final class PadLinkHelper {
         }
 
         public float getFuelPercent() {
-            if (this.terminal != null) {
-                return this.terminal.getRocketFuelPercent();
+            if (this.padHost != null) {
+                return this.padHost.getRocketFuelPercent();
             }
             if (this.legacyDockable != null && this.legacyDockable.getFuelTankCapacity() > 0L) {
                 return Math.clamp((float) this.legacyDockable.getFuelTankAmount() * 100.0F / (float) this.legacyDockable.getFuelTankCapacity(), 0.0F, 100.0F);
@@ -160,24 +169,24 @@ public final class PadLinkHelper {
         }
 
         public boolean isRocketLaunching() {
-            if (this.terminal != null) {
-                return !this.terminal.isRemoved() && this.terminal.isLaunchSequenceActive();
+            if (this.padHost != null) {
+                return !this.padHost.isHostRemoved() && this.padHost.isLaunchSequenceActive();
             }
             return this.legacyDockable != null && this.legacyDockable.inFlight();
         }
     }
 
     /**
-     * Finds the first formed or unformed adjacent {@link HangarTerminalBlockEntity} (either directly
-     * adjacent or via a multiblock proxy voxel linked through {@link MultiblockLinkManager}).
+     * Finds the first adjacent {@link ModularPadHost} (assembly hangar or dedicated landing pad),
+     * either directly adjacent or via a linked pad/proxy tile in {@link MultiblockLinkManager}.
      */
-    public static @Nullable HangarTerminalBlockEntity findAdjacentHangarTerminal(@NotNull Level level, @NotNull BlockPos pos) {
+    public static @Nullable ModularPadHost findAdjacentPadHost(@NotNull Level level, @NotNull BlockPos pos) {
         for (Direction dir : SCAN_ORDER) {
             BlockPos neighbor = pos.relative(dir);
             if (!level.isLoaded(neighbor)) {
                 continue;
             }
-            HangarTerminalBlockEntity direct = resolveHangarTerminalAt(level, neighbor);
+            ModularPadHost direct = resolvePadHostAt(level, neighbor);
             if (direct != null) {
                 return direct;
             }
@@ -186,8 +195,16 @@ public final class PadLinkHelper {
     }
 
     /**
-     * Resolves an adjacent cargo-capable launchpad (prioritizing modular {@link HangarTerminalBlockEntity},
-     * then falling back to legacy {@link LaunchPadBlockEntity}).
+     * Finds the first formed or unformed adjacent {@link HangarTerminalBlockEntity}.
+     */
+    public static @Nullable HangarTerminalBlockEntity findAdjacentHangarTerminal(@NotNull Level level, @NotNull BlockPos pos) {
+        ModularPadHost host = findAdjacentPadHost(level, pos);
+        return host instanceof HangarTerminalBlockEntity hangar ? hangar : null;
+    }
+
+    /**
+     * Resolves an adjacent cargo-capable launch or landing pad (prioritizing modern {@link ModularPadHost}
+     * terminals, then falling back to legacy {@link LaunchPadBlockEntity}).
      */
     public static @Nullable LinkedCargoTarget findAdjacentTarget(@NotNull Level level, @NotNull BlockPos machinePos) {
         for (Direction dir : SCAN_ORDER) {
@@ -195,9 +212,9 @@ public final class PadLinkHelper {
             if (!level.isLoaded(neighbor)) {
                 continue;
             }
-            HangarTerminalBlockEntity terminal = resolveHangarTerminalAt(level, neighbor);
-            if (terminal != null) {
-                return new LinkedCargoTarget(terminal.getBlockPos(), terminal, null);
+            ModularPadHost host = resolvePadHostAt(level, neighbor);
+            if (host != null) {
+                return new LinkedCargoTarget(host.getHostBlockPos(), host, null);
             }
             LaunchPadBlockEntity legacyPad = resolveLegacyPadAt(level, neighbor);
             if (legacyPad != null) {
@@ -207,16 +224,16 @@ public final class PadLinkHelper {
         return null;
     }
 
-    private static @Nullable HangarTerminalBlockEntity resolveHangarTerminalAt(@NotNull Level level, @NotNull BlockPos pos) {
+    public static @Nullable ModularPadHost resolvePadHostAt(@NotNull Level level, @NotNull BlockPos pos) {
         BlockEntity directBe = level.getBlockEntity(pos);
-        if (directBe instanceof HangarTerminalBlockEntity terminal && !terminal.isRemoved()) {
-            return terminal;
+        if (directBe instanceof ModularPadHost host && !host.isHostRemoved()) {
+            return host;
         }
         BlockPos masterPos = MultiblockLinkManager.getMasterPos(level, pos);
         if (masterPos != null && level.isLoaded(masterPos)) {
             BlockEntity masterBe = level.getBlockEntity(masterPos);
-            if (masterBe instanceof HangarTerminalBlockEntity terminal && !terminal.isRemoved()) {
-                return terminal;
+            if (masterBe instanceof ModularPadHost host && !host.isHostRemoved()) {
+                return host;
             }
         }
         return null;

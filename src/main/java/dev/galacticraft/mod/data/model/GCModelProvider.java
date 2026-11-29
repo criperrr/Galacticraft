@@ -314,6 +314,7 @@ public class GCModelProvider extends FabricModelProvider {
         this.createGantryCraneRail(generator);
         this.createHorizontalHandcraftedModelBlock(generator, GCBlocks.PLATFORM_UPGRADE_SOCKET);
         this.createHangarTerminal(generator);
+        this.createLandingPadTerminal(generator);
         generator.createAirLikeBlock(GCBlocks.PLATFORM_PROXY, GCItems.COMPRESSED_STEEL);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_COMMAND);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_ENGINE);
@@ -1485,6 +1486,25 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, model);
+    }
+
+    private void createLandingPadTerminal(BlockModelGenerators generator) {
+        Block block = GCBlocks.LANDING_PAD_TERMINAL;
+        TextureMapping mapping = new TextureMapping()
+                .put(TextureSlot.TOP, Constant.id("block/machine_side"))
+                .put(TextureSlot.SIDE, Constant.id("block/machine_side"))
+                .put(TextureSlot.FRONT, Constant.id("block/landing_pad_terminal_front"));
+        ResourceLocation model = ModelTemplates.CUBE_ORIENTABLE.create(block, mapping, generator.modelOutput);
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock.FACING,
+                dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock.ACTIVE
+        );
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(direction);
+            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
     }
 
     private void createHangarTerminal(BlockModelGenerators generator) {

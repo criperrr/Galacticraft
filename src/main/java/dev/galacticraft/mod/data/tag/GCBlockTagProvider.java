@@ -929,6 +929,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.CARGO_LOADER,
                 GCBlocks.CARGO_UNLOADER,
                 GCBlocks.LAUNCH_CONTROLLER,
+                GCBlocks.LANDING_PAD_TERMINAL,
                 GCBlocks.OXYGEN_COLLECTOR,
                 GCBlocks.OXYGEN_SEALER,
                 GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR,

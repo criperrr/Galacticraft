@@ -686,6 +686,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.CARGO_LOADER, "Cargo Loader");
         this.block(GCBlocks.CARGO_UNLOADER, "Cargo Unloader");
         this.block(GCBlocks.LAUNCH_CONTROLLER, "Launch Controller");
+        this.block(GCBlocks.LANDING_PAD_TERMINAL, "Landing Pad Terminal");
 
         this.block(GCBlocks.AIR_LOCK_CONTROLLER, "Airlock Controller");
         this.block(GCBlocks.AIR_LOCK_FRAME, "Airlock Frame");
@@ -1563,6 +1564,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.CARGO_LOADER, "Loads items into a rocket docked on an adjacent launch pad.");
         this.blockDesc(GCBlocks.CARGO_UNLOADER, "Unloads items from a rocket docked on an adjacent launch pad.");
         this.blockDesc(GCBlocks.LAUNCH_CONTROLLER, "Automates unmanned interplanetary rocket launches between linked launch pad frequencies with optional chunkloading.");
+        this.blockDesc(GCBlocks.LANDING_PAD_TERMINAL, "Forms a standalone flat reinforced landing pad separate from the rocket assembly hangar, supporting named routing, refueling, cargo transfer, and re-launches.");
         this.blockDesc(GCBlocks.GLOWSTONE_LANTERN, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.GLOWSTONE_TORCH, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.MOON_CHEESE_WHEEL, "Can be placed and eaten like a cake. Made with all-natural Moon cheese.");
@@ -1888,6 +1890,11 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.LAUNCH_MODE_FIVE_MINUTE_DELAY, "5m Delay");
         this.add(Ui.LAUNCH_MODE_CUSTOM_DELAY, "Timer: %s");
         this.add(Ui.LAUNCH_MODE_REDSTONE_SIGNAL, "Redstone");
+        this.add(Ui.LANDING_PAD_NAME, "Name:");
+        this.add(Ui.LANDING_PAD_FORM, "Form Pad");
+        this.add(Ui.LANDING_PAD_DISASSEMBLE, "Unlink Pad");
+        this.add(Ui.LANDING_PAD_WAITING, "Landing pad ready — awaiting rocket");
+        this.add(Ui.LANDING_PAD_UNFORMED_HINT, "Pick size & click Form Pad");
         this.add(Ui.MACHINE_STATUS, "Status: %s");
         this.add(Ui.OXYGEN_TANK_1_LEVEL, "Oxygen Tank 1: %s");
         this.add(Ui.OXYGEN_TANK_2_LEVEL, "Oxygen Tank 2: %s");

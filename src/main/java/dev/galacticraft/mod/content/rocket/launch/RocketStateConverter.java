@@ -27,7 +27,7 @@ import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCEntityTypes;
-import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.entity.ModularRocketPartBlockEntity;
 import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
@@ -296,6 +296,14 @@ public final class RocketStateConverter {
                 || groundState.is(GCBlocks.ROCKET_LAUNCH_PAD)
                 || groundState.is(GCBlocks.PLATFORM_PROXY);
 
+        ModularPadHost nearbyHost = findFormedPadHost(level, groundPos);
+        if (nearbyHost != null && nearbyHost.isRocketDocked()) {
+            BlockState baseState = level.getBlockState(landingBasePos);
+            if (baseState.getBlock() instanceof ModularRocketPartBlock || baseState.is(GCBlocks.ROCKET_PART_BOUNDS)) {
+                return false;
+            }
+        }
+
         if (!isPadFoundation) {
             if (!graph.hasLandingGear()) {
                 return false;
@@ -356,10 +364,9 @@ public final class RocketStateConverter {
             return false;
         }
 
-        // 4. If landed back on a formed HangarTerminal's launchpad, restore exact per-stage fuel, energy, oxygen & cargo
-        HangarTerminalBlockEntity nearbyTerminal = findFormedTerminalForPad(level, groundPos);
-        if (nearbyTerminal != null) {
-            nearbyTerminal.adoptLandedModularRocket(
+        // 4. If landed back on a formed modular pad (HangarTerminal or LandingPadTerminal), restore fuel, energy, oxygen & cargo
+        if (nearbyHost != null) {
+            nearbyHost.adoptLandedModularRocket(
                     placedMasters,
                     graph,
                     flightEntity.getStoredEnergyGj(),
@@ -390,13 +397,13 @@ public final class RocketStateConverter {
         return true;
     }
 
-    private static @Nullable HangarTerminalBlockEntity findFormedTerminalForPad(ServerLevel level, BlockPos groundPos) {
+    private static @Nullable ModularPadHost findFormedPadHost(ServerLevel level, BlockPos groundPos) {
         BlockPos master = MultiblockLinkManager.getMasterPos(level, groundPos);
-        if (master != null && level.getBlockEntity(master) instanceof HangarTerminalBlockEntity terminal && terminal.isFormed()) {
-            return terminal;
+        if (master != null && level.getBlockEntity(master) instanceof ModularPadHost host && host.isPadFormed()) {
+            return host;
         }
-        if (level.getBlockEntity(groundPos) instanceof HangarTerminalBlockEntity terminal && terminal.isFormed()) {
-            return terminal;
+        if (level.getBlockEntity(groundPos) instanceof ModularPadHost host && host.isPadFormed()) {
+            return host;
         }
         return null;
     }

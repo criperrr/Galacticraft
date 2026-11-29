@@ -134,6 +134,28 @@ public class GCApiLookupProviders {
                 (terminal, direction) -> terminal.getRocketFluidStorage(),
                 GCBlockEntityTypes.HANGAR_TERMINAL
         );
+        FluidStorage.SIDED.registerForBlockEntity(
+                (terminal, direction) -> terminal.getFuelStorage(),
+                GCBlockEntityTypes.LANDING_PAD_TERMINAL
+        );
+        FluidStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var masterPos = MultiblockLinkManager.getMasterPos(world, pos);
+            if (masterPos != null && world.getBlockEntity(masterPos) instanceof dev.galacticraft.mod.content.block.entity.ModularPadHost padHost
+                    && padHost.isPadFormed()) {
+                return padHost instanceof dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity landingPad
+                        ? landingPad.getFuelStorage()
+                        : padHost.getRocketFluidStorage();
+            }
+            return null;
+        }, GCBlocks.REINFORCED_LAUNCH_PAD);
+        EnergyStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var masterPos = MultiblockLinkManager.getMasterPos(world, pos);
+            if (masterPos != null && world.getBlockEntity(masterPos) instanceof dev.galacticraft.mod.content.block.entity.ModularPadHost padHost
+                    && padHost.isPadFormed()) {
+                return padHost.getRocketEnergyStorage();
+            }
+            return null;
+        }, GCBlocks.REINFORCED_LAUNCH_PAD);
         EnergyStorage.SIDED.registerForBlockEntity(
                 (terminal, direction) -> terminal.getRocketEnergyStorage(),
                 GCBlockEntityTypes.HANGAR_TERMINAL

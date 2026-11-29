@@ -36,14 +36,17 @@ import dev.galacticraft.machinelib.api.transfer.TransferType;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
-import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.machine.GCMachineStatuses;
+import dev.galacticraft.mod.network.s2c.SyncLaunchDestinationsPayload;
 import dev.galacticraft.mod.screen.LaunchControllerMenu;
 import dev.galacticraft.mod.world.data.LaunchFrequencySavedData;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -56,12 +59,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
 /**
- * Automates unmanned pad-to-pad launches on an adjacent modular {@link HangarTerminalBlockEntity}
- * using global frequencies persisted in {@link LaunchFrequencySavedData}, 7 {@link AutoLaunchMode}
- * trigger policies, and safe finite-TTL {@link TicketType} chunkloading.
+ * Automates unmanned pad-to-pad launches on an adjacent {@link ModularPadHost} (either a full VAB
+ * {@code HangarTerminalBlockEntity} or a dedicated standalone {@code LandingPadTerminalBlockEntity})
+ * using named global frequencies persisted in {@link LaunchFrequencySavedData}, 10 {@link AutoLaunchMode}
+ * trigger policies (including custom timers 1s..3600s), and safe finite-TTL {@link TicketType} chunkloading.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class LaunchControllerBlockEntity extends MachineBlockEntity {
@@ -82,6 +88,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             CHUNK_TICKET_TTL_TICKS
     );
 
+    private static final String TAG_PAD_NAME = "PadName";
     private static final String TAG_LOCAL_FREQ = "LocalFrequency";
     private static final String TAG_DEST_FREQ = "DestinationFrequency";
     private static final String TAG_AUTO_LAUNCH = "AutoLaunchEnabled";
@@ -106,6 +113,8 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             )
     );
 
+    private String padName = "";
+    private String lastSyncedHostName = "";
     private int localFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
     private int destinationFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
     private boolean autoLaunchEnabled = false;
@@ -124,11 +133,44 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     private int rocketCargoOccupied = 0;
     private int rocketCargoCapacity = 0;
     private int fallbackCooldownTicks = 0;
+    private int launchRetryCooldown = 0;
     private @Nullable ChunkPos loadedTicketChunk = null;
     private boolean frequencyDirty = true;
 
     public LaunchControllerBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.LAUNCH_CONTROLLER, pos, state, SPEC);
+    }
+
+    public @NotNull String getPadName() {
+        return this.padName;
+    }
+
+    public void setPadName(@Nullable String name) {
+        String clean = ModularPadHost.sanitizePadName(name);
+        if (!clean.equals(this.padName)) {
+            this.padName = clean;
+            this.lastSyncedHostName = clean;
+            this.frequencyDirty = true;
+            if (this.level instanceof ServerLevel serverLevel) {
+                ModularPadHost host = PadLinkHelper.findAdjacentPadHost(serverLevel, this.worldPosition);
+                if (host != null && !clean.equals(host.getPadName())) {
+                    host.setPadName(clean);
+                }
+                this.syncFrequencyRegistration(serverLevel);
+            }
+            this.setChanged();
+        }
+    }
+
+    public void syncPadNameFromHost(@Nullable String hostName, @NotNull ServerLevel level) {
+        String clean = ModularPadHost.sanitizePadName(hostName);
+        this.lastSyncedHostName = clean;
+        if (!clean.equals(this.padName)) {
+            this.padName = clean;
+            this.frequencyDirty = true;
+            this.syncFrequencyRegistration(level);
+            this.setChanged();
+        }
     }
 
     public int getLocalFrequency() {
@@ -269,18 +311,37 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Applies a full settings update received from the client UI.
+     * Applies a full settings update received from the client UI. If a player enters a platform name
+     * while {@code localFreq} is still {@code 0}, automatically assigns the next available frequency.
      */
     public void applyConfiguration(
+            @Nullable String rawPadName,
             int localFreq,
             int destFreq,
             boolean autoLaunch,
             @NotNull AutoLaunchMode mode,
             int customDelaySeconds,
             boolean chunkLoad,
-            boolean triggerManualLaunch
+            boolean triggerManualLaunch,
+            @Nullable ServerPlayer sender
     ) {
-        this.setLocalFrequency(localFreq);
+        String cleanName = ModularPadHost.sanitizePadName(rawPadName);
+        int effectiveLocal = LaunchFrequencySavedData.clampFrequency(localFreq);
+        if (effectiveLocal == LaunchFrequencySavedData.UNSET_FREQUENCY
+                && !cleanName.isEmpty()
+                && this.level instanceof ServerLevel serverLevel) {
+            effectiveLocal = LaunchFrequencySavedData.get(serverLevel.getServer()).allocateFreeFrequency();
+        }
+
+        this.padName = cleanName;
+        this.lastSyncedHostName = cleanName;
+        if (this.level instanceof ServerLevel serverLevel) {
+            ModularPadHost host = PadLinkHelper.findAdjacentPadHost(serverLevel, this.worldPosition);
+            if (host != null && !cleanName.equals(host.getPadName())) {
+                host.setPadName(cleanName);
+            }
+        }
+        this.setLocalFrequency(effectiveLocal);
         this.setDestinationFrequency(destFreq);
         this.setAutoLaunchEnabled(autoLaunch);
         this.setAutoLaunchMode(mode);
@@ -288,6 +349,9 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.setChunkLoadEnabled(chunkLoad);
         if (triggerManualLaunch && this.level instanceof ServerLevel serverLevel) {
             this.triggerManualAutonomousLaunch(serverLevel);
+        }
+        if (sender != null && this.level instanceof ServerLevel serverLevel) {
+            this.sendDestinationsSync(sender, serverLevel);
         }
     }
 
@@ -302,8 +366,8 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Manually triggers an autonomous unmanned pad-to-pad launch when energized and linked to an
-     * assembled rocket with a valid non-self destination frequency.
+     * Manually triggers an autonomous unmanned pad-to-pad launch when energized and linked to a
+     * docked rocket with a valid non-self destination frequency.
      */
     public boolean triggerManualAutonomousLaunch(@NotNull ServerLevel level) {
         if (!this.energyStorage().canExtract(ENERGY_STANDBY_PER_TICK)) {
@@ -314,10 +378,10 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             return false;
         }
         PadLinkHelper.LinkedCargoTarget target = PadLinkHelper.findAdjacentTarget(level, this.worldPosition);
-        if (target == null || target.terminal() == null || !target.hasRocket() || target.isRocketLaunching()) {
+        if (target == null || target.padHost() == null || !target.hasRocket() || target.isRocketLaunching()) {
             return false;
         }
-        boolean started = target.terminal().startAutonomousLaunchSequence(
+        boolean started = target.padHost().startAutonomousLaunchSequence(
                 this.localFrequency,
                 this.destinationFrequency,
                 this.worldPosition
@@ -364,14 +428,29 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.energyStorage().extract(requiredEnergy);
         this.updateChunkTicket(level, this.chunkLoadEnabled);
 
+        PadLinkHelper.LinkedCargoTarget target = PadLinkHelper.findAdjacentTarget(level, pos);
+        ModularPadHost padHost = target != null ? target.padHost() : null;
+        if (padHost != null) {
+            String hostName = padHost.getPadName();
+            if (!hostName.equals(this.lastSyncedHostName)) {
+                this.lastSyncedHostName = hostName;
+                if (!hostName.isEmpty() && !hostName.equals(this.padName)) {
+                    this.padName = hostName;
+                    this.frequencyDirty = true;
+                    this.setChanged();
+                }
+            } else if (!this.padName.isEmpty() && hostName.isEmpty()) {
+                padHost.setPadName(this.padName);
+                this.lastSyncedHostName = this.padName;
+            }
+        }
+
         if (this.frequencyDirty || ((level.getGameTime() + pos.asLong()) % 20L) == 0L) {
             this.syncFrequencyRegistration(level);
             this.refreshDestinationValidity(level);
         }
 
-        PadLinkHelper.LinkedCargoTarget target = PadLinkHelper.findAdjacentTarget(level, pos);
-        HangarTerminalBlockEntity terminal = target != null ? target.terminal() : null;
-        this.padLinked = terminal != null && terminal.isFormed();
+        this.padLinked = padHost != null && padHost.isPadFormed();
         this.rocketPresent = this.padLinked && target.hasRocket();
         this.rocketLaunching = this.padLinked && target.isRocketLaunching();
         this.rocketFuelPercent = this.rocketPresent ? Math.round(target.getFuelPercent()) : 0;
@@ -383,38 +462,49 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         }
         if (!this.padLinked) {
             this.dockedTicks = 0;
+            this.launchRetryCooldown = 0;
             return GCMachineStatuses.NO_LAUNCH_PAD;
         }
         if (this.rocketLaunching) {
             this.dockedTicks = 0;
+            this.launchRetryCooldown = 0;
             return GCMachineStatuses.LAUNCH_CONTROLLER_LAUNCHING;
         }
         if (!this.rocketPresent) {
             this.dockedTicks = 0;
+            this.launchRetryCooldown = 0;
             return GCMachineStatuses.NO_ROCKET;
         }
 
-        this.dockedTicks++;
+        if (this.dockedTicks < Integer.MAX_VALUE - 1) {
+            this.dockedTicks++;
+        }
         if (this.fallbackCooldownTicks > 0) {
             this.fallbackCooldownTicks--;
+        }
+        if (this.launchRetryCooldown > 0) {
+            this.launchRetryCooldown--;
         }
 
         if (this.autoLaunchEnabled
                 && this.fallbackCooldownTicks == 0
+                && this.launchRetryCooldown == 0
                 && this.destinationFrequency > LaunchFrequencySavedData.UNSET_FREQUENCY
                 && this.destinationFrequency != this.localFrequency
                 && this.isAutoLaunchConditionMet(level, pos, target)) {
-            boolean started = terminal.startAutonomousLaunchSequence(
+            boolean started = padHost.startAutonomousLaunchSequence(
                     this.localFrequency,
                     this.destinationFrequency,
                     this.worldPosition
             );
             if (started) {
                 this.dockedTicks = 0;
+                this.launchRetryCooldown = 0;
                 this.rocketLaunching = true;
                 this.setChanged();
                 return GCMachineStatuses.LAUNCH_CONTROLLER_LAUNCHING;
             }
+            this.launchRetryCooldown = 20;
         }
 
         if (this.destinationFrequency > LaunchFrequencySavedData.UNSET_FREQUENCY && !this.destinationValid) {
@@ -453,7 +543,11 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             this.frequencyDirty = false;
             return true;
         }
-        boolean claimed = data.registerFrequency(this.localFrequency, selfPos);
+        ModularPadHost host = PadLinkHelper.findAdjacentPadHost(level, this.worldPosition);
+        boolean landingOnly = host != null && host.isLandingPadOnly();
+        String effectiveName = !this.padName.isEmpty() ? this.padName : (host != null ? host.getPadName() : "");
+
+        boolean claimed = data.registerFrequency(this.localFrequency, selfPos, effectiveName, landingOnly);
         if (!claimed) {
             GlobalPos existingOwner = data.resolve(this.localFrequency);
             if (existingOwner != null && !existingOwner.equals(selfPos)) {
@@ -462,7 +556,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
                         || (ownerLevel.isLoaded(existingOwner.pos())
                         && !(ownerLevel.getBlockEntity(existingOwner.pos()) instanceof LaunchControllerBlockEntity))) {
                     data.unregisterFrequencyIfMatches(this.localFrequency, existingOwner);
-                    claimed = data.registerFrequency(this.localFrequency, selfPos);
+                    claimed = data.registerFrequency(this.localFrequency, selfPos, effectiveName, landingOnly);
                 }
             }
         }
@@ -509,9 +603,33 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.chunkTicketActive = false;
     }
 
+    public void sendDestinationsSync(@NotNull ServerPlayer player, @NotNull ServerLevel level) {
+        LaunchFrequencySavedData data = LaunchFrequencySavedData.get(level.getServer());
+        List<SyncLaunchDestinationsPayload.DestinationEntry> entries = new ArrayList<>();
+        for (LaunchFrequencySavedData.PadRegistration reg : data.allRegistrations()) {
+            ServerLevel ownerLevel = level.getServer().getLevel(reg.pos().dimension());
+            if (ownerLevel == null
+                    || (ownerLevel.isLoaded(reg.pos().pos())
+                    && !(ownerLevel.getBlockEntity(reg.pos().pos()) instanceof LaunchControllerBlockEntity))) {
+                data.unregisterFrequencyIfMatches(reg.frequency(), reg.pos());
+                continue;
+            }
+            entries.add(new SyncLaunchDestinationsPayload.DestinationEntry(
+                    reg.frequency(),
+                    reg.name(),
+                    reg.pos().dimension().location(),
+                    reg.landingPadOnly()
+            ));
+        }
+        ServerPlayNetworking.send(player, new SyncLaunchDestinationsPayload(this.padName, entries));
+    }
+
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (!this.padName.isEmpty()) {
+            tag.putString(TAG_PAD_NAME, this.padName);
+        }
         tag.putInt(TAG_LOCAL_FREQ, this.localFrequency);
         tag.putInt(TAG_DEST_FREQ, this.destinationFrequency);
         tag.putBoolean(TAG_AUTO_LAUNCH, this.autoLaunchEnabled);
@@ -525,6 +643,10 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     @Override
     public void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        this.padName = tag.contains(TAG_PAD_NAME, Tag.TAG_STRING)
+                ? ModularPadHost.sanitizePadName(tag.getString(TAG_PAD_NAME))
+                : "";
+        this.lastSyncedHostName = this.padName;
         this.localFrequency = LaunchFrequencySavedData.clampFrequency(tag.getInt(TAG_LOCAL_FREQ));
         this.destinationFrequency = LaunchFrequencySavedData.clampFrequency(tag.getInt(TAG_DEST_FREQ));
         this.autoLaunchEnabled = tag.getBoolean(TAG_AUTO_LAUNCH);
@@ -540,6 +662,10 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
 
     @Override
     public @Nullable MachineMenu<? extends MachineBlockEntity> createMenu(int syncId, Inventory inv, Player player) {
-        return new LaunchControllerMenu(syncId, (ServerPlayer) player, this);
+        if (player instanceof ServerPlayer serverPlayer && this.level instanceof ServerLevel serverLevel) {
+            this.sendDestinationsSync(serverPlayer, serverLevel);
+            return new LaunchControllerMenu(syncId, serverPlayer, this);
+        }
+        return null;
     }
 }
