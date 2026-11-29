@@ -91,7 +91,8 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
 
     @Override
     public boolean shouldRender(@NotNull ModularRocketFlightEntity entity, @NotNull Frustum frustum, double camX, double camY, double camZ) {
-        return frustum.isVisible(entity.getBoundingBoxForCulling().inflate(8.0));
+        double inflate = entity.isParachutesDeployed() ? 24.0 : 8.0;
+        return frustum.isVisible(entity.getBoundingBoxForCulling().inflate(inflate));
     }
 
     @Override
@@ -243,9 +244,11 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
             renderMachCone(poseStack, bufferSource, entity.getTotalHeightBlocks() * 0.72F, Math.max(1.4F, entity.getMaxRadiusBlocks() * 1.45F), alpha);
         }
 
-        // Deployed recovery/LES parachute canopy above capsule
+        // Deployed command-module-specific recovery/LES parachute system above top module
         if (entity.isParachutesDeployed()) {
-            renderParachuteCanopy(poseStack, bufferSource, entity.getTotalHeightBlocks() + 3.2F, Math.max(2.2F, entity.getMaxRadiusBlocks() * 2.1F), packedLight);
+            float attachY = Math.max(1.0F, entity.getTotalHeightBlocks() - 0.15F);
+            int canopyLight = sampleStageLightmap(level, entity, attachY + 5.0F, packedLight);
+            RocketParachuteRenderer.renderForRocket(poseStack, bufferSource, graph, attachY, timeSec, canopyLight);
         }
 
         poseStack.popPose();
@@ -319,30 +322,6 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
         poseStack.translate(0.0F, yPos, 0.0F);
         VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
         emitPlumeCone(vc, poseStack.last().pose(), radius * 0.35F, radius * 1.35F, -radius * 1.15F, 225, 244, 255, a);
-        poseStack.popPose();
-    }
-
-    public static void renderParachuteCanopy(PoseStack poseStack, MultiBufferSource bufferSource, float canopyY, float radius, int packedLight) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
-        poseStack.pushPose();
-        poseStack.translate(0.0F, canopyY, 0.0F);
-        Matrix4f mat = poseStack.last().pose();
-        int segs = 8;
-        float domeH = radius * 0.55F;
-        for (int i = 0; i < segs; i++) {
-            double a0 = (Math.PI * 2.0 * i) / segs;
-            double a1 = (Math.PI * 2.0 * (i + 1)) / segs;
-            float x0 = (float) (Math.cos(a0) * radius);
-            float z0 = (float) (Math.sin(a0) * radius);
-            float x1 = (float) (Math.cos(a1) * radius);
-            float z1 = (float) (Math.sin(a1) * radius);
-            boolean orangePanel = (i % 2) == 0;
-            int r = orangePanel ? 245 : 240;
-            int g = orangePanel ? 118 : 240;
-            int b = orangePanel ? 38 : 242;
-            emitQuad(vc, mat, x0, 0.0F, z0, x1, 0.0F, z1, x1 * 0.25F, domeH, z1 * 0.25F, x0 * 0.25F, domeH, z0 * 0.25F,
-                    r, g, b, 255, packedLight);
-        }
         poseStack.popPose();
     }
 

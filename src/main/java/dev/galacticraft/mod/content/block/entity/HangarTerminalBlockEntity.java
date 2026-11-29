@@ -227,7 +227,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             HangarTerminalBlockEntity.this.setChanged();
         }
     };
-    private final Storage<ItemVariant> rocketCargoStorage = SpatialRocketCargoHelper.createStorage(this.rocketCargo, this::getRocketCargoRows);
+    private final Storage<ItemVariant> rocketCargoStorage = SpatialRocketCargoHelper.createStorage(this.rocketCargo, this::getRocketCargoSlotCapacity);
     private boolean launchClampCheckPassed = false;
     private @Nullable ModularRocketFlightEntity lastLaunchedEntity = null;
     private long rocketFuelDroplets = 0L;
@@ -670,23 +670,23 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return true;
     }
 
-    public int getRocketCargoRows() {
+    public int getRocketCargoSlotCapacity() {
         if (!this.isRocketAssembled() || this.assemblyGraph.isEmpty()) {
             return 0;
         }
-        return SpatialRocketCargoHelper.computeCargoRows(this.assemblyGraph);
+        return SpatialRocketCargoHelper.computeCargoSlots(this.assemblyGraph);
     }
 
-    public int getRocketCargoSlotCapacity() {
-        return SpatialRocketCargoHelper.activeSlots(this.getRocketCargoRows());
+    public int getRocketCargoRows() {
+        return SpatialRocketCargoHelper.rowsForSlots(this.getRocketCargoSlotCapacity());
     }
 
     public boolean isRocketCargoFull() {
-        return SpatialRocketCargoHelper.isCargoFull(this.rocketCargo, this.getRocketCargoRows());
+        return SpatialRocketCargoHelper.isCargoFull(this.rocketCargo, this.getRocketCargoSlotCapacity());
     }
 
     /**
-     * Opens a dynamic 9xN read-only spatial inspection view of the parked rocket's cargo inventory.
+     * Opens a dynamic read-only spatial inspection view of the parked rocket's cargo inventory.
      * Players can inspect every item and multi-slot vehicle crate footprint loaded into the rocket,
      * but cannot insert or extract items manually (loading/unloading must go through Cargo Loader / Unloader).
      */
@@ -694,8 +694,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         if (!this.isRocketAssembled()) {
             return;
         }
-        int rows = this.getRocketCargoRows();
-        if (rows <= 0) {
+        int activeSlots = this.getRocketCargoSlotCapacity();
+        if (activeSlots <= 0) {
             player.displayClientMessage(
                     Component.literal("[CARGA] Este foguete não possui módulos de carga instalados!")
                             .withStyle(net.minecraft.ChatFormatting.YELLOW),
@@ -706,7 +706,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         player.openMenu(new ExtendedScreenHandlerFactory<RocketCargoMenu.OpeningData>() {
             @Override
             public RocketCargoMenu.OpeningData getScreenOpeningData(ServerPlayer serverPlayer) {
-                return new RocketCargoMenu.OpeningData(true, rows);
+                return new RocketCargoMenu.OpeningData(true, activeSlots);
             }
 
             @Override
@@ -721,7 +721,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                         playerInv,
                         HangarTerminalBlockEntity.this.rocketCargo,
                         true,
-                        rows,
+                        activeSlots,
                         checkPlayer -> !HangarTerminalBlockEntity.this.isRemoved()
                                 && HangarTerminalBlockEntity.this.isRocketAssembled()
                                 && checkPlayer.distanceToSqr(

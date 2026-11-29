@@ -77,9 +77,8 @@ public record RequestActiveUnmannedRocketsPayload() implements C2SPayload {
         for (Entity entity : serverLevel.getAllEntities()) {
             if (entity instanceof ModularRocketFlightEntity rocket && rocket.isAlive() && rocket.isUnmanned()) {
                 boolean inRange = isWithinHorizontalRange(rocket, player, REMOTE_LINK_MAX_RANGE);
-                int rows = rocket.getCargoRows();
-                int occupied = SpatialRocketCargoHelper.countOccupiedCells(rocket.getCargoInventory(), rows);
-                int total = SpatialRocketCargoHelper.activeSlots(rows);
+                int total = rocket.getCargoSlotCapacity();
+                int occupied = SpatialRocketCargoHelper.countOccupiedCells(rocket.getCargoInventory(), total);
                 list.add(new SyncActiveUnmannedRocketsPayload.Entry(
                         rocket.getId(),
                         rocket.getUnmannedLabel(),
@@ -100,7 +99,10 @@ public record RequestActiveUnmannedRocketsPayload() implements C2SPayload {
             double dz = e.z() - player.getZ();
             return dx * dx + dy * dy + dz * dz;
         }));
-        ServerPlayNetworking.send(player, new SyncActiveUnmannedRocketsPayload(list));
+        List<SyncActiveUnmannedRocketsPayload.Entry> combined = new ArrayList<>();
+        combined.addAll(dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager.listOrbitingEntries(serverLevel));
+        combined.addAll(list);
+        ServerPlayNetworking.send(player, new SyncActiveUnmannedRocketsPayload(combined));
     }
 
     @Override

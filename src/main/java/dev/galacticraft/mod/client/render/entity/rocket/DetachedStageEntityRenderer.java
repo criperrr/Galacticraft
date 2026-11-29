@@ -154,11 +154,12 @@ public class DetachedStageEntityRenderer extends EntityRenderer<DetachedStageEnt
         }
 
         if (entity.isParachuteOpen()) {
-            ModularRocketFlightEntityRenderer.renderParachuteCanopy(
+            RocketParachuteRenderer.renderForDetachedStage(
                     poseStack,
                     bufferSource,
-                    Math.max(2.0F, graph.totalHeightBlocks() + 2.5F),
-                    Math.max(1.8F, (float) graph.maxRadiusBlocks() * 1.9F),
+                    Math.max(1.0F, (float) graph.maxRadiusBlocks() * 2.0F),
+                    Math.max(1.0F, graph.totalHeightBlocks() - 0.15F),
+                    timeSec,
                     sampledLight
             );
         }

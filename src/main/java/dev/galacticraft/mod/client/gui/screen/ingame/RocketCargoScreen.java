@@ -38,13 +38,15 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Dynamic 9xN ({@code 1..6} rows) spatial rocket cargo screen that visually renders multi-slot
- * {@link SpatialCargoItem} crates across their full WxH grid footprint, with live green/red
- * placement preview and hover tooltips over every covered cell.
+ * Dynamic spatial rocket cargo screen ({@code 1..54} exact active slots across {@code 1..6} rows).
+ * Masks unused trailing slots in partial rows (e.g. 5, 12, 15 slots) cleanly into the GUI frame and
+ * visually renders multi-slot {@link SpatialCargoItem} crates across their full WxH grid footprint,
+ * with live green/red placement preview and hover tooltips over every covered cell.
  */
 @Environment(EnvType.CLIENT)
 public class RocketCargoScreen extends AbstractContainerScreen<RocketCargoMenu> {
     private static final ResourceLocation CONTAINER_BACKGROUND = ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private static final int VANILLA_PANEL_GRAY = 0xFFC6C6C6;
     private final int containerRows;
 
     public RocketCargoScreen(RocketCargoMenu menu, Inventory inv, Component title) {
@@ -61,8 +63,17 @@ public class RocketCargoScreen extends AbstractContainerScreen<RocketCargoMenu> 
         graphics.blit(CONTAINER_BACKGROUND, x, y, 0, 0, this.imageWidth, this.containerRows * 18 + 17);
         graphics.blit(CONTAINER_BACKGROUND, x, y + this.containerRows * 18 + 17, 0, 126, this.imageWidth, 96);
 
-        Container cargo = this.menu.getCargo();
         int slotCount = this.menu.getCargoSlotCount();
+        int gridCells = this.containerRows * SpatialRocketCargoHelper.COLS;
+        for (int i = slotCount; i < gridCells; i++) {
+            int col = i % SpatialRocketCargoHelper.COLS;
+            int row = i / SpatialRocketCargoHelper.COLS;
+            int bx = x + 7 + col * 18;
+            int by = y + 17 + row * 18;
+            graphics.fill(bx, by, bx + 18, by + 18, VANILLA_PANEL_GRAY);
+        }
+
+        Container cargo = this.menu.getCargo();
         for (int i = 0; i < slotCount; i++) {
             ItemStack stack = cargo.getItem(i);
             if (stack.isEmpty()) {
@@ -140,7 +151,7 @@ public class RocketCargoScreen extends AbstractContainerScreen<RocketCargoMenu> 
                 int anchor = this.hoveredSlot.index;
                 int col = anchor % SpatialRocketCargoHelper.COLS;
                 int row = anchor / SpatialRocketCargoHelper.COLS;
-                boolean fits = SpatialRocketCargoHelper.canPlaceAt(cargo, anchor, carried, -1, this.containerRows);
+                boolean fits = SpatialRocketCargoHelper.canPlaceAt(cargo, anchor, carried, -1, slotCount);
                 int drawW = Math.min(w, SpatialRocketCargoHelper.COLS - col) * 18;
                 int drawH = Math.min(h, this.containerRows - row) * 18;
                 int bx = this.leftPos + 7 + col * 18;
@@ -162,7 +173,7 @@ public class RocketCargoScreen extends AbstractContainerScreen<RocketCargoMenu> 
         }
         Slot hovered = this.hoveredSlot;
         if (hovered != null && hovered.index < this.menu.getCargoSlotCount()) {
-            int anchor = SpatialRocketCargoHelper.getAnchorSlotForCell(this.menu.getCargo(), hovered.index, this.containerRows);
+            int anchor = SpatialRocketCargoHelper.getAnchorSlotForCell(this.menu.getCargo(), hovered.index, this.menu.getCargoSlotCount());
             if (anchor != -1) {
                 ItemStack stack = this.menu.getCargo().getItem(anchor);
                 if (!stack.isEmpty()) {

@@ -59,6 +59,12 @@ public record ModularRocketRemoteLinkPayload(int entityId, boolean connect) impl
         if (!(player.level() instanceof ServerLevel serverLevel)) {
             return;
         }
+        if (this.entityId < 0) {
+            if (this.connect) {
+                dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager.openOrbitalDispatchFor(player, this.entityId);
+            }
+            return;
+        }
         Entity entity = serverLevel.getEntity(this.entityId);
         if (!(entity instanceof ModularRocketFlightEntity rocket) || !rocket.isAlive()) {
             if (this.connect) {

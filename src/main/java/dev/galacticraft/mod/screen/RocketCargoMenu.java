@@ -40,45 +40,44 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Predicate;
 
 /**
- * Dynamic 9xN ({@code 1..6} rows = {@code 9..54} slots) spatial cargo menu for modular rockets.
- * Supports both editable (in-flight) and read-only (parked on pad) modes, strictly enforcing
- * {@link SpatialCargoItem} 2D footprints.
+ * Dynamic spatial cargo menu ({@code 1..54} exact active slots across {@code 1..6} rows) for
+ * modular rockets. Supports both editable (in-flight) and read-only (parked on pad) modes,
+ * strictly enforcing {@link SpatialCargoItem} 2D footprints even across partial rows.
  */
 public class RocketCargoMenu extends AbstractContainerMenu {
-    public record OpeningData(boolean readOnly, int rows) {
+    public record OpeningData(boolean readOnly, int activeSlots) {
         public static final StreamCodec<ByteBuf, OpeningData> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, OpeningData::readOnly,
-                ByteBufCodecs.VAR_INT, OpeningData::rows,
+                ByteBufCodecs.VAR_INT, OpeningData::activeSlots,
                 OpeningData::new
         );
     }
 
     private final Container cargo;
     private final boolean readOnly;
-    private final int rows;
     private final int cargoSlotCount;
+    private final int rows;
     private final Predicate<Player> validCheck;
 
     public RocketCargoMenu(int syncId, Inventory playerInv, OpeningData data) {
-        this(syncId, playerInv, new SimpleContainer(SpatialRocketCargoHelper.MAX_SLOTS), data.readOnly(), data.rows(), player -> true);
+        this(syncId, playerInv, new SimpleContainer(SpatialRocketCargoHelper.MAX_SLOTS), data.readOnly(), data.activeSlots(), player -> true);
     }
 
-    public RocketCargoMenu(int syncId, Inventory playerInv, Container cargo, boolean readOnly, int rows, Predicate<Player> validCheck) {
+    public RocketCargoMenu(int syncId, Inventory playerInv, Container cargo, boolean readOnly, int activeSlots, Predicate<Player> validCheck) {
         super(GCMenuTypes.ROCKET_CARGO, syncId);
         this.cargo = cargo;
         this.readOnly = readOnly;
-        this.rows = Math.clamp(rows, 1, SpatialRocketCargoHelper.MAX_ROWS);
-        this.cargoSlotCount = this.rows * SpatialRocketCargoHelper.COLS;
+        this.cargoSlotCount = Math.clamp(activeSlots, 1, SpatialRocketCargoHelper.MAX_SLOTS);
+        this.rows = SpatialRocketCargoHelper.rowsForSlots(this.cargoSlotCount);
         this.validCheck = validCheck;
 
-        for (int row = 0; row < this.rows; row++) {
-            for (int col = 0; col < SpatialRocketCargoHelper.COLS; col++) {
-                int index = row * SpatialRocketCargoHelper.COLS + col;
-                this.addSlot(new SpatialRocketSlot(cargo, index, 8 + col * 18, 18 + row * 18));
-            }
+        for (int index = 0; index < this.cargoSlotCount; index++) {
+            int row = index / SpatialRocketCargoHelper.COLS;
+            int col = index % SpatialRocketCargoHelper.COLS;
+            this.addSlot(new SpatialRocketSlot(cargo, index, 8 + col * 18, 18 + row * 18));
         }
 
-        // Standard vanilla chest player inventory positioning for any row count (1..6)
+        // Standard vanilla chest player inventory positioning for any visual row count (1..6)
         int invOffset = (this.rows - 4) * 18;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -118,7 +117,7 @@ public class RocketCargoMenu extends AbstractContainerMenu {
         }
 
         if (slotId >= 0 && slotId < this.cargoSlotCount) {
-            int anchor = SpatialRocketCargoHelper.getAnchorSlotForCell(this.cargo, slotId, this.rows);
+            int anchor = SpatialRocketCargoHelper.getAnchorSlotForCell(this.cargo, slotId, this.cargoSlotCount);
             ItemStack carried = this.getCarried();
 
             if (anchor != -1 && anchor != slotId) {
@@ -132,14 +131,14 @@ public class RocketCargoMenu extends AbstractContainerMenu {
 
             if (clickType == ClickType.SWAP && button >= 0 && button < 9) {
                 ItemStack hotbarStack = player.getInventory().getItem(button);
-                if (!hotbarStack.isEmpty() && !SpatialRocketCargoHelper.canPlaceAt(this.cargo, slotId, hotbarStack, anchor, this.rows)) {
+                if (!hotbarStack.isEmpty() && !SpatialRocketCargoHelper.canPlaceAt(this.cargo, slotId, hotbarStack, anchor, this.cargoSlotCount)) {
                     this.sendAllDataToRemote();
                     return;
                 }
             }
 
             if (!carried.isEmpty() && (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_CRAFT)) {
-                if (!SpatialRocketCargoHelper.canPlaceAt(this.cargo, slotId, carried, anchor, this.rows)) {
+                if (!SpatialRocketCargoHelper.canPlaceAt(this.cargo, slotId, carried, anchor, this.cargoSlotCount)) {
                     this.sendAllDataToRemote();
                     return;
                 }
@@ -172,7 +171,7 @@ public class RocketCargoMenu extends AbstractContainerMenu {
             int w = SpatialCargoItem.widthOf(stack);
             int h = SpatialCargoItem.heightOf(stack);
             if (w > 1 || h > 1) {
-                int fit = SpatialRocketCargoHelper.findFirstFitSlot(this.cargo, stack, this.rows);
+                int fit = SpatialRocketCargoHelper.findFirstFitSlot(this.cargo, stack, this.cargoSlotCount);
                 if (fit == -1) {
                     return ItemStack.EMPTY;
                 }
@@ -190,7 +189,7 @@ public class RocketCargoMenu extends AbstractContainerMenu {
                     }
                 }
                 for (int i = 0; i < this.cargoSlotCount && !stack.isEmpty(); i++) {
-                    if (!SpatialRocketCargoHelper.isCellOccupied(this.cargo, i, this.rows)) {
+                    if (!SpatialRocketCargoHelper.isCellOccupied(this.cargo, i, this.cargoSlotCount)) {
                         int move = Math.min(stack.getCount(), maxStack);
                         this.cargo.setItem(i, stack.split(move));
                         this.cargo.setChanged();
@@ -241,8 +240,8 @@ public class RocketCargoMenu extends AbstractContainerMenu {
             if (RocketCargoMenu.this.readOnly) {
                 return false;
             }
-            int occupant = SpatialRocketCargoHelper.getAnchorSlotForCell(RocketCargoMenu.this.cargo, this.cellIndex, RocketCargoMenu.this.rows);
-            return SpatialRocketCargoHelper.canPlaceAt(RocketCargoMenu.this.cargo, this.cellIndex, stack, occupant, RocketCargoMenu.this.rows);
+            int occupant = SpatialRocketCargoHelper.getAnchorSlotForCell(RocketCargoMenu.this.cargo, this.cellIndex, RocketCargoMenu.this.cargoSlotCount);
+            return SpatialRocketCargoHelper.canPlaceAt(RocketCargoMenu.this.cargo, this.cellIndex, stack, occupant, RocketCargoMenu.this.cargoSlotCount);
         }
     }
 }

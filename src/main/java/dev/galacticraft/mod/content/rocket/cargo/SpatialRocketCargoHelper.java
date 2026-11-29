@@ -44,10 +44,19 @@ import java.util.Locale;
 import java.util.function.IntSupplier;
 
 /**
- * Dynamic 2D spatial grid logic (9 columns x {@code 0..6} rows = {@code 0..54} cells) for modular
- * rocket cargo inventories. Row capacity scales dynamically with installed {@code cargo_bay_*}
- * modules, and multi-slot footprints declared by {@link SpatialCargoItem} (such as
- * {@code VehicleCrateItem}) are strictly enforced in both GUI and Fabric Transfer API operations.
+ * Dynamic 2D spatial grid logic (9 columns x up to 6 rows, {@code 0..54} exact active slots) for
+ * modular rocket cargo inventories. Capacity scales strictly per installed {@code cargo_bay_*}
+ * module diameter:
+ * <ul>
+ *   <li>{@code 1x1}: 5 slots per module</li>
+ *   <li>{@code 3x3}: 9 slots (1 bar) per module</li>
+ *   <li>{@code 5x5}: 12 slots (1 bar + 3 slots) per module</li>
+ *   <li>{@code 7x7}: 15 slots (1 bar + 6 slots) per module</li>
+ *   <li>{@code 9x9}: 18 slots (2 bars) per module</li>
+ *   <li>{@code 11x11}: 27 slots (3 bars) per module</li>
+ * </ul>
+ * Multi-slot footprints declared by {@link SpatialCargoItem} (such as {@code VehicleCrateItem})
+ * are strictly enforced in both GUI and Fabric Transfer API operations, including across partial rows.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class SpatialRocketCargoHelper {
@@ -60,41 +69,64 @@ public final class SpatialRocketCargoHelper {
     }
 
     /**
-     * Computes how many 9-slot cargo rows ({@code 0..6}) a modular rocket provides based on its
-     * installed {@code cargo_bay_*} modules (plus 1 compact crew locker row if crewed capsules are present).
-     * Unmanned rockets with 0 cargo bays have {@code 0} rows ({@code 0} cargo slots).
+     * Returns the exact cargo slot grant for a single {@code cargo_bay_*} module of the given diameter.
      */
-    public static int computeCargoRows(@NotNull RocketAssemblyGraph graph) {
+    public static int slotsForCargoBayDiameter(int diameter) {
+        if (diameter <= 1) {
+            return 5;
+        }
+        if (diameter <= 3) {
+            return 9;
+        }
+        if (diameter <= 5) {
+            return 12;
+        }
+        if (diameter <= 7) {
+            return 15;
+        }
+        if (diameter <= 9) {
+            return 18;
+        }
+        return 27;
+    }
+
+    /**
+     * Computes exact active cargo slots ({@code 0..54}) strictly from installed {@code cargo_bay_*}
+     * modules. Rockets without any cargo bay module have {@code 0} cargo slots.
+     */
+    public static int computeCargoSlots(@NotNull RocketAssemblyGraph graph) {
         if (graph.isEmpty()) {
             return 0;
         }
-        int bayRows = 0;
+        int totalSlots = 0;
         for (MountedPartNode part : graph.allActiveParts()) {
             RocketPartConfig cfg = part.config();
             String id = (cfg.familyId() + "_" + cfg.modelId()).toLowerCase(Locale.ROOT);
             if (id.contains("cargo_bay")) {
-                int sizeTier = cfg.diameter() >= 9 ? 3 : (cfg.diameter() >= 5 ? 2 : 1);
-                bayRows += Math.max(1, sizeTier + Math.max(0, cfg.heightBlocks() - 1));
+                totalSlots += slotsForCargoBayDiameter(cfg.diameter());
             }
         }
-        int crewLockerRows = graph.crewSeats().isEmpty() ? 0 : 1;
-        return Math.clamp(bayRows + crewLockerRows, 0, MAX_ROWS);
+        return Math.clamp(totalSlots, 0, MAX_SLOTS);
     }
 
-    public static int activeSlots(int rows) {
-        return Math.clamp(rows, 0, MAX_ROWS) * COLS;
+    /**
+     * Returns the number of visual 9-column rows ({@code 0..6}) needed to display {@code activeSlots}.
+     */
+    public static int rowsForSlots(int activeSlots) {
+        int clamped = Math.clamp(activeSlots, 0, MAX_SLOTS);
+        return (clamped + COLS - 1) / COLS;
     }
 
     public static int getAnchorSlotForCell(@NotNull Container cargo, int cellIndex) {
-        return getAnchorSlotForCell(cargo, cellIndex, Math.min(MAX_ROWS, cargo.getContainerSize() / COLS));
+        return getAnchorSlotForCell(cargo, cellIndex, Math.min(MAX_SLOTS, cargo.getContainerSize()));
     }
 
     /**
      * Returns the anchor slot index of the item occupying {@code cellIndex} (either directly or
      * as part of a multi-slot {@link SpatialCargoItem} rectangle), or {@code -1} if free.
      */
-    public static int getAnchorSlotForCell(@NotNull Container cargo, int cellIndex, int activeRows) {
-        int limit = Math.min(activeSlots(activeRows), cargo.getContainerSize());
+    public static int getAnchorSlotForCell(@NotNull Container cargo, int cellIndex, int activeSlots) {
+        int limit = Math.min(Math.clamp(activeSlots, 0, MAX_SLOTS), cargo.getContainerSize());
         if (cellIndex < 0 || cellIndex >= limit) {
             return -1;
         }
@@ -116,26 +148,25 @@ public final class SpatialRocketCargoHelper {
         return -1;
     }
 
-    public static boolean isCellOccupied(@NotNull Container cargo, int cellIndex, int activeRows) {
-        return getAnchorSlotForCell(cargo, cellIndex, activeRows) != -1;
+    public static boolean isCellOccupied(@NotNull Container cargo, int cellIndex, int activeSlots) {
+        return getAnchorSlotForCell(cargo, cellIndex, activeSlots) != -1;
     }
 
-    public static boolean canPlaceAt(@NotNull Container cargo, int anchorIndex, @NotNull ItemStack stack, int ignoreAnchorIndex, int activeRows) {
-        int clampedRows = Math.clamp(activeRows, 0, MAX_ROWS);
-        int limit = Math.min(activeSlots(clampedRows), cargo.getContainerSize());
-        if (stack.isEmpty() || clampedRows <= 0 || anchorIndex < 0 || anchorIndex >= limit) {
+    public static boolean canPlaceAt(@NotNull Container cargo, int anchorIndex, @NotNull ItemStack stack, int ignoreAnchorIndex, int activeSlots) {
+        int limit = Math.min(Math.clamp(activeSlots, 0, MAX_SLOTS), cargo.getContainerSize());
+        if (stack.isEmpty() || limit <= 0 || anchorIndex < 0 || anchorIndex >= limit) {
             return false;
         }
         int col = anchorIndex % COLS;
         int row = anchorIndex / COLS;
         int w = SpatialCargoItem.widthOf(stack);
         int h = SpatialCargoItem.heightOf(stack);
-        if (col + w > COLS || row + h > clampedRows) {
+        if (col + w > COLS) {
             return false;
         }
 
         if (w == 1 && h == 1) {
-            int occupant = getAnchorSlotForCell(cargo, anchorIndex, clampedRows);
+            int occupant = getAnchorSlotForCell(cargo, anchorIndex, limit);
             if (occupant == -1 || occupant == ignoreAnchorIndex) {
                 return true;
             }
@@ -150,7 +181,10 @@ public final class SpatialRocketCargoHelper {
         for (int dy = 0; dy < h; dy++) {
             for (int dx = 0; dx < w; dx++) {
                 int cell = (row + dy) * COLS + (col + dx);
-                int occupant = getAnchorSlotForCell(cargo, cell, clampedRows);
+                if (cell >= limit) {
+                    return false;
+                }
+                int occupant = getAnchorSlotForCell(cargo, cell, limit);
                 if (occupant != -1 && occupant != ignoreAnchorIndex) {
                     return false;
                 }
@@ -159,9 +193,8 @@ public final class SpatialRocketCargoHelper {
         return true;
     }
 
-    public static int findFirstFitSlot(@NotNull Container cargo, @NotNull ItemStack stack, int activeRows) {
-        int clampedRows = Math.clamp(activeRows, 0, MAX_ROWS);
-        int limit = Math.min(activeSlots(clampedRows), cargo.getContainerSize());
+    public static int findFirstFitSlot(@NotNull Container cargo, @NotNull ItemStack stack, int activeSlots) {
+        int limit = Math.min(Math.clamp(activeSlots, 0, MAX_SLOTS), cargo.getContainerSize());
         if (stack.isEmpty() || limit <= 0) {
             return -1;
         }
@@ -180,7 +213,7 @@ public final class SpatialRocketCargoHelper {
         }
 
         for (int i = 0; i < limit; i++) {
-            if (canPlaceAt(cargo, i, stack, -1, clampedRows)) {
+            if (canPlaceAt(cargo, i, stack, -1, limit)) {
                 return i;
             }
         }
@@ -188,14 +221,14 @@ public final class SpatialRocketCargoHelper {
     }
 
     public static int countOccupiedCells(@NotNull Container cargo) {
-        return countOccupiedCells(cargo, Math.min(MAX_ROWS, cargo.getContainerSize() / COLS));
+        return countOccupiedCells(cargo, Math.min(MAX_SLOTS, cargo.getContainerSize()));
     }
 
-    public static int countOccupiedCells(@NotNull Container cargo, int activeRows) {
-        int limit = Math.min(activeSlots(activeRows), cargo.getContainerSize());
+    public static int countOccupiedCells(@NotNull Container cargo, int activeSlots) {
+        int limit = Math.min(Math.clamp(activeSlots, 0, MAX_SLOTS), cargo.getContainerSize());
         int occupied = 0;
         for (int i = 0; i < limit; i++) {
-            if (isCellOccupied(cargo, i, activeRows)) {
+            if (isCellOccupied(cargo, i, limit)) {
                 occupied++;
             }
         }
@@ -203,16 +236,16 @@ public final class SpatialRocketCargoHelper {
     }
 
     public static boolean isCargoFull(@NotNull Container cargo) {
-        return isCargoFull(cargo, Math.min(MAX_ROWS, cargo.getContainerSize() / COLS));
+        return isCargoFull(cargo, Math.min(MAX_SLOTS, cargo.getContainerSize()));
     }
 
-    public static boolean isCargoFull(@NotNull Container cargo, int activeRows) {
-        int limit = Math.min(activeSlots(activeRows), cargo.getContainerSize());
+    public static boolean isCargoFull(@NotNull Container cargo, int activeSlots) {
+        int limit = Math.min(Math.clamp(activeSlots, 0, MAX_SLOTS), cargo.getContainerSize());
         if (limit <= 0) {
             return true;
         }
         for (int i = 0; i < limit; i++) {
-            int occupant = getAnchorSlotForCell(cargo, i, activeRows);
+            int occupant = getAnchorSlotForCell(cargo, i, limit);
             if (occupant == -1) {
                 return false;
             }
@@ -228,25 +261,21 @@ public final class SpatialRocketCargoHelper {
         return true;
     }
 
-    public static @NotNull Storage<ItemVariant> createStorage(@NotNull Container cargo, @NotNull IntSupplier activeRowsSupplier) {
-        return new SpatialCargoStorage(cargo, activeRowsSupplier);
+    public static @NotNull Storage<ItemVariant> createStorage(@NotNull Container cargo, @NotNull IntSupplier activeSlotsSupplier) {
+        return new SpatialCargoStorage(cargo, activeSlotsSupplier);
     }
 
     private static final class SpatialCargoStorage extends SnapshotParticipant<NonNullList<ItemStack>> implements Storage<ItemVariant> {
         private final Container cargo;
-        private final IntSupplier activeRowsSupplier;
+        private final IntSupplier activeSlotsSupplier;
 
-        private SpatialCargoStorage(Container cargo, IntSupplier activeRowsSupplier) {
+        private SpatialCargoStorage(Container cargo, IntSupplier activeSlotsSupplier) {
             this.cargo = cargo;
-            this.activeRowsSupplier = activeRowsSupplier;
-        }
-
-        private int currentRows() {
-            return Math.clamp(this.activeRowsSupplier.getAsInt(), 0, MAX_ROWS);
+            this.activeSlotsSupplier = activeSlotsSupplier;
         }
 
         private int currentLimit() {
-            return Math.min(activeSlots(this.currentRows()), this.cargo.getContainerSize());
+            return Math.min(Math.clamp(this.activeSlotsSupplier.getAsInt(), 0, MAX_SLOTS), this.cargo.getContainerSize());
         }
 
         @Override
@@ -275,9 +304,8 @@ public final class SpatialRocketCargoHelper {
         @Override
         public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
             StoragePreconditions.notBlankNotNegative(resource, maxAmount);
-            int rows = this.currentRows();
             int limit = this.currentLimit();
-            if (maxAmount == 0 || rows <= 0 || limit <= 0) {
+            if (maxAmount == 0 || limit <= 0) {
                 return 0;
             }
             ItemStack probe = resource.toStack(1);
@@ -290,7 +318,7 @@ public final class SpatialRocketCargoHelper {
 
             if (w > 1 || h > 1) {
                 while (remaining > 0) {
-                    int anchor = findFirstFitSlot(this.cargo, probe, rows);
+                    int anchor = findFirstFitSlot(this.cargo, probe, limit);
                     if (anchor == -1) {
                         break;
                     }
@@ -324,7 +352,7 @@ public final class SpatialRocketCargoHelper {
             }
 
             for (int i = 0; i < limit && remaining > 0; i++) {
-                if (isCellOccupied(this.cargo, i, rows)) {
+                if (isCellOccupied(this.cargo, i, limit)) {
                     continue;
                 }
                 int canAdd = (int) Math.min(remaining, maxStack);

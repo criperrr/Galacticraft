@@ -1672,6 +1672,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             graphics.fill(rowStartX, ry, rowStartX + rowW, ry + rowH, 0xFF131D2A);
             graphics.renderOutline(rowStartX, ry, rowW, rowH, entry.inRemoteRange() ? 0xFF2E5470 : 0xFF3A3038);
 
+            boolean isOrbiting = entry.phaseOrdinal() == dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager.ORBIT_PHASE_ORDINAL;
             String phaseStr;
             int phaseColor;
             switch (entry.phaseOrdinal()) {
@@ -1695,6 +1696,10 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                     phaseStr = "DESCIDA";
                     phaseColor = 0xFFFF9B54;
                 }
+                case 6 -> {
+                    phaseStr = "ÓRBITA";
+                    phaseColor = 0xFFC084FC;
+                }
                 default -> {
                     phaseStr = "POUSADO";
                     phaseColor = 0xFF5CE68A;
@@ -1704,35 +1709,47 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             graphics.drawString(this.font, Component.literal(entry.label()), rowStartX + 6, ry + 4, 0xFFE6F2FF, false);
             graphics.drawString(this.font, Component.literal("[" + phaseStr + "]"), rowStartX + 190, ry + 4, phaseColor, false);
 
-            double dist = mc.player != null
-                    ? Math.sqrt(mc.player.distanceToSqr(entry.x(), entry.y(), entry.z()))
-                    : 0.0;
-            String telemetry = String.format(
-                    java.util.Locale.ROOT,
-                    "XYZ(%d, %d, %d)  %.0fm  |  Fuel %.0f%%  |  Carga %d/%d",
-                    (int) Math.floor(entry.x()),
-                    (int) Math.floor(entry.y()),
-                    (int) Math.floor(entry.z()),
-                    dist,
-                    entry.fuelPercent(),
-                    entry.cargoOccupied(),
-                    entry.cargoTotal()
-            );
+            String telemetry;
+            if (isOrbiting) {
+                telemetry = String.format(
+                        java.util.Locale.ROOT,
+                        "Órbita Estacionária  |  Fuel %.0f%%  |  Carga %d/%d",
+                        entry.fuelPercent(),
+                        entry.cargoOccupied(),
+                        entry.cargoTotal()
+                );
+            } else {
+                double dist = mc.player != null
+                        ? Math.sqrt(mc.player.distanceToSqr(entry.x(), entry.y(), entry.z()))
+                        : 0.0;
+                telemetry = String.format(
+                        java.util.Locale.ROOT,
+                        "XYZ(%d, %d, %d)  %.0fm  |  Fuel %.0f%%  |  Carga %d/%d",
+                        (int) Math.floor(entry.x()),
+                        (int) Math.floor(entry.y()),
+                        (int) Math.floor(entry.z()),
+                        dist,
+                        entry.fuelPercent(),
+                        entry.cargoOccupied(),
+                        entry.cargoTotal()
+                );
+            }
             graphics.drawString(this.font, Component.literal(telemetry), rowStartX + 6, ry + 16, 0xFF9BB4CC, false);
 
             int btnX = rowStartX + rowW - 76;
             int btnY = ry + 6;
             boolean hovered = mouseX >= btnX && mouseX < btnX + 72 && mouseY >= btnY && mouseY < btnY + 16;
-            int btnBg = entry.inRemoteRange()
-                    ? (hovered ? 0xFF287FA8 : 0xFF1A5878)
-                    : 0xFF2A262E;
-            int btnBorder = entry.inRemoteRange() ? 0xFF5CE1FF : 0xFF584A52;
-            int btnText = entry.inRemoteRange() ? 0xFFFFFFFF : 0xFF887A82;
+            int btnBg = isOrbiting
+                    ? (hovered ? 0xFF6B3FA0 : 0xFF4B2B78)
+                    : (entry.inRemoteRange() ? (hovered ? 0xFF287FA8 : 0xFF1A5878) : 0xFF2A262E);
+            int btnBorder = isOrbiting ? 0xFFC084FC : (entry.inRemoteRange() ? 0xFF5CE1FF : 0xFF584A52);
+            int btnText = (isOrbiting || entry.inRemoteRange()) ? 0xFFFFFFFF : 0xFF887A82;
+            String btnLabel = isOrbiting ? "Despachar" : (entry.inRemoteRange() ? "Controlar" : "Sem Sinal");
             graphics.fill(btnX, btnY, btnX + 72, btnY + 16, btnBg);
             graphics.renderOutline(btnX, btnY, 72, 16, btnBorder);
             graphics.drawCenteredString(
                     this.font,
-                    Component.literal(entry.inRemoteRange() ? "Controlar" : "Sem Sinal"),
+                    Component.literal(btnLabel),
                     btnX + 36,
                     btnY + 4,
                     btnText
