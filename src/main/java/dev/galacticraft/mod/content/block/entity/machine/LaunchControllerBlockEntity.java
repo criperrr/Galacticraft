@@ -101,7 +101,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 80)
+                            .pos(8, 75)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
@@ -415,6 +415,30 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     protected void tickConstant(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         super.tickConstant(level, pos, state, profiler);
         this.chargeFromSlot(CHARGE_SLOT);
+
+        // Auto-register any LaunchController placed next to a formed pad so it immediately appears
+        // in the destination picker across all planets without requiring manual frequency setup.
+        if (this.localFrequency == LaunchFrequencySavedData.UNSET_FREQUENCY
+                && ((level.getGameTime() + pos.asLong()) % 10L) == 0L) {
+            ModularPadHost host = PadLinkHelper.findAdjacentPadHost(level, pos);
+            if (host != null && host.isPadFormed()) {
+                this.autoRegisterWithHost(level, host);
+            }
+        }
+    }
+
+    private void autoRegisterWithHost(@NotNull ServerLevel level, @NotNull ModularPadHost host) {
+        String hostName = host.getPadName();
+        if (this.padName.isEmpty() && !hostName.isEmpty()) {
+            this.padName = hostName;
+            this.lastSyncedHostName = hostName;
+        }
+        if (this.localFrequency == LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            this.localFrequency = LaunchFrequencySavedData.get(level.getServer()).allocateFreeFrequency();
+            this.frequencyDirty = true;
+            this.syncFrequencyRegistration(level);
+            this.setChanged();
+        }
     }
 
     @Override
@@ -663,6 +687,10 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     @Override
     public @Nullable MachineMenu<? extends MachineBlockEntity> createMenu(int syncId, Inventory inv, Player player) {
         if (player instanceof ServerPlayer serverPlayer && this.level instanceof ServerLevel serverLevel) {
+            ModularPadHost host = PadLinkHelper.findAdjacentPadHost(serverLevel, this.worldPosition);
+            if (host != null && host.isPadFormed()) {
+                this.autoRegisterWithHost(serverLevel, host);
+            }
             this.sendDestinationsSync(serverPlayer, serverLevel);
             return new LaunchControllerMenu(syncId, serverPlayer, this);
         }
