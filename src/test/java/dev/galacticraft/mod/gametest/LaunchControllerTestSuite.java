@@ -30,11 +30,16 @@ import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
 import dev.galacticraft.machinelib.api.machine.MachineStatuses;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.ModularRocketPartBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.AutoLaunchMode;
 import dev.galacticraft.mod.content.block.entity.machine.CargoUnloaderBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.FuelLoaderBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity;
 import dev.galacticraft.mod.content.block.platform.HangarTerminalBlock;
+import dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
@@ -42,6 +47,7 @@ import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
 import dev.galacticraft.mod.world.data.LaunchFrequencySavedData;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -50,11 +56,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -513,6 +521,355 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
             helper.setBlock(ctrlARel, Blocks.AIR.defaultBlockState());
             remoteLevel.setBlockAndUpdate(ctrlBAbs, Blocks.AIR.defaultBlockState());
             helper.succeed();
+        });
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 260)
+    public void testStandaloneNamedLandingPadReceivesAutonomousRocketAndUnloads(GameTestHelper helper) {
+        clearTestFrequencies(helper, 7601, 7602);
+        BlockPos termARel = new BlockPos(8, 1, 13);
+        BlockPos ctrlARel = termARel.east();
+
+        ServerLevel remoteLevel = resolveRemoteDimension(helper);
+        BlockPos originAbs = helper.absolutePos(termARel);
+        BlockPos landPadAbs = new BlockPos(originAbs.getX() + 32, 120, originAbs.getZ() + 32);
+        BlockPos ctrlBAbs = landPadAbs.east();
+        BlockPos unloaderBAbs = landPadAbs.west();
+
+        // Build full VAB Hangar on Origin (Earth) and a dedicated flat Landing Pad (NO VAB gantry!) on Destination
+        HangarTerminalBlockEntity hangarA = createFormed3x3Terminal(helper, termARel);
+        assemble3x3CargoRocket(helper, hangarA);
+        helper.assertTrue(hangarA.creativeToggleFillRocket(), "Expected rocket fueled at VAB Hangar A");
+        hangarA.getRocketCargo().setItem(0, new ItemStack(Items.NETHERITE_INGOT, 16));
+
+        remoteLevel.getChunk(landPadAbs.getX() >> 4, landPadAbs.getZ() >> 4);
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -10; dz <= 4; dz++) {
+                remoteLevel.setBlockAndUpdate(landPadAbs.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 16; dy++) {
+                    remoteLevel.setBlockAndUpdate(landPadAbs.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        remoteLevel.setBlockAndUpdate(landPadAbs, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity landingPadB = (LandingPadTerminalBlockEntity) remoteLevel.getBlockEntity(landPadAbs);
+        helper.assertTrue(landingPadB != null, "Expected LandingPadTerminalBlockEntity");
+        landingPadB.setPadSize(PlatformSize.SIZE_3X3);
+        landingPadB.setPadName("Pouso Lua Sul");
+        helper.assertTrue(landingPadB.formLandingPad(null, true), "Expected standalone flat landing pad to form");
+        helper.assertTrue(landingPadB.isLandingPadOnly(), "Expected isLandingPadOnly == true");
+
+        helper.setBlock(ctrlARel, GCBlocks.LAUNCH_CONTROLLER.defaultBlockState());
+        remoteLevel.setBlockAndUpdate(ctrlBAbs, GCBlocks.LAUNCH_CONTROLLER.defaultBlockState());
+        remoteLevel.setBlockAndUpdate(unloaderBAbs, GCBlocks.CARGO_UNLOADER.defaultBlockState());
+
+        LaunchControllerBlockEntity ctrlA = helper.getBlockEntity(ctrlARel);
+        LaunchControllerBlockEntity ctrlB = (LaunchControllerBlockEntity) remoteLevel.getBlockEntity(ctrlBAbs);
+        CargoUnloaderBlockEntity unloaderB = (CargoUnloaderBlockEntity) remoteLevel.getBlockEntity(unloaderBAbs);
+        helper.assertTrue(ctrlA != null && ctrlB != null && unloaderB != null, "Expected controllers and unloader");
+
+        ctrlA.setPadName("VAB Terra");
+        helper.assertTrue(ctrlA.setLocalFrequency(7601), "Expected VAB Terra freq 7601");
+        ctrlB.setPadName("Pouso Lua Sul");
+        helper.assertTrue(ctrlB.setLocalFrequency(7602), "Expected Pouso Lua Sul freq 7602");
+
+        // Verify named registration persisted in global LaunchFrequencySavedData
+        LaunchFrequencySavedData data = LaunchFrequencySavedData.get(helper.getLevel().getServer());
+        LaunchFrequencySavedData.PadRegistration regB = data.resolveRegistration(7602);
+        helper.assertTrue(regB != null && "Pouso Lua Sul".equals(regB.name()) && regB.landingPadOnly(),
+                "Expected named landing-pad-only registration in SavedData, got " + regB);
+
+        ctrlB.energyStorage().setEnergy(25_000L);
+        ctrlB.setChunkLoadEnabled(true);
+        unloaderB.energyStorage().setEnergy(20_000L);
+
+        // Launch rocket from VAB Hangar A to dedicated Landing Pad B
+        List<BlockPos> partSnapshot = new ArrayList<>(hangarA.getAssembledRocketPartPositions());
+        RocketAssemblyGraph graph = hangarA.getAssemblyGraph();
+        ModularRocketFlightEntity departing = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                hangarA.getPadCenterPos(),
+                hangarA.getFacing(),
+                hangarA.getBlockPos(),
+                graph,
+                hangarA.getRocketEnergy(),
+                hangarA.getRocketOxygenDroplets(),
+                partSnapshot,
+                List.of(),
+                hangarA.copyRocketCargoStacks()
+        );
+        helper.assertTrue(departing != null && departing.isAlive(), "Expected departing rocket");
+        hangarA.tearDownAssembledRocket(helper.getLevel(), null, null, false);
+        departing.configureAutonomousRoute(
+                7601,
+                7602,
+                helper.getLevel().dimension(),
+                hangarA.getBlockPos(),
+                hangarA.getPadCenterPos(),
+                ctrlA.getBlockPos()
+        );
+
+        ModularRocketFlightEntity arriving = departing.handleAutonomousOrbitalTransfer(helper.getLevel());
+        helper.assertTrue(arriving != null && arriving.isAlive() && !arriving.isAutonomousReturningToOrigin(),
+                "Expected autonomous transfer to standalone Landing Pad B");
+        BlockPos padBCenter = landingPadB.getPadCenterPos();
+        arriving.setPos(padBCenter.getX() + 0.5, padBCenter.getY() + 2.5, padBCenter.getZ() + 0.5);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!arriving.isAlive(), "Expected arriving rocket adopted onto standalone Landing Pad B");
+            helper.assertTrue(landingPadB.isRocketDocked(), "Expected standalone Landing Pad B to dock landed rocket");
+            long unloaded = countUnloaderItem(unloaderB, Items.NETHERITE_INGOT);
+            helper.assertTrue(unloaded == 16L, "Expected CargoUnloader at Landing Pad B to extract 16 netherite ingots, got " + unloaded);
+            helper.setBlock(ctrlARel, Blocks.AIR.defaultBlockState());
+            remoteLevel.setBlockAndUpdate(ctrlBAbs, Blocks.AIR.defaultBlockState());
+        });
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 240)
+    public void testFuelLoaderRefuelsModularRocketOnStandaloneLandingPad(GameTestHelper helper) {
+        BlockPos hangarRel = new BlockPos(4, 1, 13);
+        BlockPos padRel = new BlockPos(12, 1, 13);
+        BlockPos fuelLoaderRel = padRel.east();
+
+        // Build an unfueled 3x3 rocket at VAB Hangar, convert to flight entity, and land it onto a standalone LandingPadTerminal
+        HangarTerminalBlockEntity hangar = createFormed3x3Terminal(helper, hangarRel);
+        assemble3x3CargoRocket(helper, hangar);
+        List<BlockPos> partSnapshot = new ArrayList<>(hangar.getAssembledRocketPartPositions());
+        RocketAssemblyGraph graph = hangar.getAssemblyGraph();
+        ModularRocketFlightEntity flying = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                hangar.getPadCenterPos(),
+                hangar.getFacing(),
+                hangar.getBlockPos(),
+                graph,
+                hangar.getRocketEnergy(),
+                hangar.getRocketOxygenDroplets(),
+                partSnapshot,
+                List.of(),
+                hangar.copyRocketCargoStacks()
+        );
+        helper.assertTrue(flying != null && flying.isAlive(), "Expected converted rocket entity");
+        hangar.tearDownAssembledRocket(helper.getLevel(), null, null, false);
+
+        helper.setBlock(padRel, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity landingPad = helper.getBlockEntity(padRel);
+        helper.assertTrue(landingPad != null, "Expected LandingPadTerminalBlockEntity");
+        landingPad.setPadSize(PlatformSize.SIZE_3X3);
+        helper.assertTrue(landingPad.formLandingPad(null, true), "Expected standalone 3x3 landing pad formed");
+
+        boolean landed = RocketStateConverter.convertToStaticBlocks(helper.getLevel(), landingPad.getPadCenterPos().above(), flying);
+        helper.assertTrue(landed && landingPad.isRocketDocked(), "Expected rocket reconverted & docked on standalone landing pad");
+        helper.assertTrue(landingPad.getRocketFuelPercent() == 0.0F, "Expected docked rocket initially empty of fuel");
+
+        // Place classic FuelLoader adjacent to LandingPadTerminal and supply energy + fuel
+        helper.setBlock(fuelLoaderRel, GCBlocks.FUEL_LOADER.defaultBlockState());
+        FuelLoaderBlockEntity fuelLoader = helper.getBlockEntity(fuelLoaderRel);
+        helper.assertTrue(fuelLoader != null, "Expected FuelLoaderBlockEntity");
+        fuelLoader.energyStorage().setEnergy(50_000L);
+        long initialTankDroplets = FluidConstants.BUCKET * 10L;
+        fuelLoader.fluidStorage().slot(FuelLoaderBlockEntity.FUEL_TANK).set(GCFluids.FUEL, initialTankDroplets);
+
+        helper.succeedWhen(() -> {
+            long remaining = fuelLoader.fluidStorage().slot(FuelLoaderBlockEntity.FUEL_TANK).getAmount();
+            float rocketPct = landingPad.getRocketFuelPercent();
+            helper.assertTrue(rocketPct > 0.0F, "Expected FuelLoader to pump fuel into docked modular rocket (pct=" + rocketPct
+                    + ", progress=" + fuelLoader.getProgress() + ", status=" + fuelLoader.getState().getStatus() + ")");
+            helper.assertTrue(remaining < initialTankDroplets, "Expected FuelLoader tank to drain proportionally");
+        });
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 80)
+    public void testBreakingDockedRocketPartAndPadTileOnLandingPadCleanlyResetsState(GameTestHelper helper) {
+        BlockPos hangarRel = new BlockPos(4, 1, 13);
+        BlockPos padRel = new BlockPos(12, 1, 13);
+
+        HangarTerminalBlockEntity hangar = createFormed3x3Terminal(helper, hangarRel);
+        assemble3x3CargoRocket(helper, hangar);
+        hangar.getRocketCargo().setItem(0, new ItemStack(Items.GOLD_INGOT, 24));
+
+        List<BlockPos> partSnapshot = new ArrayList<>(hangar.getAssembledRocketPartPositions());
+        RocketAssemblyGraph graph = hangar.getAssemblyGraph();
+        ModularRocketFlightEntity flying = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                hangar.getPadCenterPos(),
+                hangar.getFacing(),
+                hangar.getBlockPos(),
+                graph,
+                hangar.getRocketEnergy(),
+                hangar.getRocketOxygenDroplets(),
+                partSnapshot,
+                List.of(),
+                hangar.copyRocketCargoStacks()
+        );
+        helper.assertTrue(flying != null, "Expected flight entity");
+        hangar.tearDownAssembledRocket(helper.getLevel(), null, null, false);
+
+        helper.setBlock(padRel, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity landingPad = helper.getBlockEntity(padRel);
+        helper.assertTrue(landingPad != null && landingPad.formLandingPad(null, true), "Expected formed standalone landing pad");
+
+        BlockPos enginePos = landingPad.getPadCenterPos().above();
+        helper.assertTrue(RocketStateConverter.convertToStaticBlocks(helper.getLevel(), enginePos, flying),
+                "Expected rocket reconverted onto landing pad");
+        helper.assertTrue(landingPad.isRocketDocked(), "Expected landing pad rocketDocked == true");
+
+        // Verify reconstructed part is linked back to LandingPadTerminalBlockEntity
+        ModularRocketPartBlockEntity partBe = (ModularRocketPartBlockEntity) helper.getLevel().getBlockEntity(enginePos);
+        helper.assertTrue(partBe != null && landingPad.getBlockPos().equals(partBe.getAssembledTerminalPos()),
+                "Expected reconstructed rocket part linked to LandingPadTerminalBlockEntity");
+
+        // Breaking a single docked part must tear down the whole rocket, drop all 24 gold ingots, and clear rocketDocked
+        partBe.tearDown(helper.getLevel(), enginePos, null, true);
+        helper.assertTrue(!landingPad.isRocketDocked(), "Expected rocketDocked == false after breaking a docked rocket part");
+        helper.assertTrue(landingPad.isRocketCargoEmpty(), "Expected landingPad cargo cleared after teardown");
+        helper.assertTrue(helper.getLevel().getBlockState(enginePos).isAir(), "Expected broken rocket master cleared to air");
+
+        AABB dropBox = new AABB(enginePos).inflate(4.0);
+        int droppedGold = 0;
+        for (ItemEntity itemEntity : helper.getLevel().getEntitiesOfClass(ItemEntity.class, dropBox)) {
+            if (itemEntity.getItem().is(Items.GOLD_INGOT)) {
+                droppedGold += itemEntity.getItem().getCount();
+            }
+        }
+        helper.assertTrue(droppedGold == 24, "Expected all 24 gold ingots dropped on rocket teardown, got " + droppedGold);
+
+        // Breaking one ReinforcedLaunchPadBlock tile of the formed deck must cleanly unform the LandingPadTerminal
+        BlockPos centerTile = landingPad.getPadCenterPos();
+        helper.getLevel().setBlockAndUpdate(centerTile, Blocks.AIR.defaultBlockState());
+        helper.assertTrue(!landingPad.isPadFormed(), "Expected LandingPadTerminal unformed when a linked deck tile breaks");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 160)
+    public void testOversizedRocketRejectedBySmallLandingPadAndFallsBackSafely(GameTestHelper helper) {
+        clearTestFrequencies(helper, 7701, 7702);
+        BlockPos termARel = new BlockPos(8, 1, 13);
+        BlockPos ctrlARel = termARel.east();
+
+        ServerLevel remoteLevel = resolveRemoteDimension(helper);
+        BlockPos originAbs = helper.absolutePos(termARel);
+        BlockPos smallPadAbs = new BlockPos(originAbs.getX() + 64, 120, originAbs.getZ() + 64);
+        BlockPos ctrlBAbs = smallPadAbs.east();
+
+        HangarTerminalBlockEntity termA = createFormed3x3Terminal(helper, termARel);
+        assemble3x3CargoRocket(helper, termA);
+        helper.assertTrue(termA.creativeToggleFillRocket(), "Expected 3x3 rocket fueled");
+        termA.getRocketCargo().setItem(0, new ItemStack(Items.NETHER_STAR, 12));
+
+        // Prepare a SIZE_1X1 landing pad on destination (too small for a 3x3 rocket!)
+        remoteLevel.getChunk(smallPadAbs.getX() >> 4, smallPadAbs.getZ() >> 4);
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -6; dz <= 4; dz++) {
+                remoteLevel.setBlockAndUpdate(smallPadAbs.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 10; dy++) {
+                    remoteLevel.setBlockAndUpdate(smallPadAbs.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        remoteLevel.setBlockAndUpdate(smallPadAbs, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity smallPad = (LandingPadTerminalBlockEntity) remoteLevel.getBlockEntity(smallPadAbs);
+        helper.assertTrue(smallPad != null, "Expected small LandingPadTerminalBlockEntity");
+        smallPad.setPadSize(PlatformSize.SIZE_1X1);
+        helper.assertTrue(smallPad.formLandingPad(null, true), "Expected 1x1 landing pad formed");
+
+        helper.setBlock(ctrlARel, GCBlocks.LAUNCH_CONTROLLER.defaultBlockState());
+        remoteLevel.setBlockAndUpdate(ctrlBAbs, GCBlocks.LAUNCH_CONTROLLER.defaultBlockState());
+        LaunchControllerBlockEntity ctrlA = helper.getBlockEntity(ctrlARel);
+        LaunchControllerBlockEntity ctrlB = (LaunchControllerBlockEntity) remoteLevel.getBlockEntity(ctrlBAbs);
+        helper.assertTrue(ctrlA != null && ctrlB != null, "Expected controllers");
+        helper.assertTrue(ctrlA.setLocalFrequency(7701), "Expected freq 7701");
+        helper.assertTrue(ctrlB.setLocalFrequency(7702), "Expected freq 7702");
+
+        List<BlockPos> partSnapshot = new ArrayList<>(termA.getAssembledRocketPartPositions());
+        RocketAssemblyGraph graph = termA.getAssemblyGraph();
+        ModularRocketFlightEntity departing = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                termA.getPadCenterPos(),
+                termA.getFacing(),
+                termA.getBlockPos(),
+                graph,
+                termA.getRocketEnergy(),
+                termA.getRocketOxygenDroplets(),
+                partSnapshot,
+                List.of(),
+                termA.copyRocketCargoStacks()
+        );
+        helper.assertTrue(departing != null && departing.isAlive(), "Expected departing 3x3 rocket");
+        termA.tearDownAssembledRocket(helper.getLevel(), null, null, false);
+        departing.configureAutonomousRoute(
+                7701,
+                7702,
+                helper.getLevel().dimension(),
+                termA.getBlockPos(),
+                termA.getPadCenterPos(),
+                ctrlA.getBlockPos()
+        );
+
+        // Orbital transfer must reject SIZE_1X1 destination pad and safely return to SIZE_3X3 origin Pad A
+        ModularRocketFlightEntity returning = departing.handleAutonomousOrbitalTransfer(helper.getLevel());
+        helper.assertTrue(returning != null && returning.isAlive(), "Expected fallback rocket spawned over origin");
+        helper.assertTrue(returning.isAutonomousReturningToOrigin(),
+                "Expected 3x3 rocket to reject 1x1 destination pad and fall back to origin");
+        helper.assertTrue(countItem(returning.getCargoInventory(), Items.NETHER_STAR) == 12,
+                "Expected all 12 nether stars preserved during size-mismatch fallback");
+
+        BlockPos padACenter = termA.getPadCenterPos();
+        returning.setPos(padACenter.getX() + 0.5, padACenter.getY() + 2.5, padACenter.getZ() + 0.5);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!returning.isAlive(), "Expected fallback rocket landed back on origin Pad A");
+            helper.assertTrue(termA.isRocketAssembled(), "Expected origin Pad A to re-adopt returned 3x3 rocket");
+            helper.assertTrue(countItem(termA.getRocketCargo(), Items.NETHER_STAR) == 12,
+                    "Expected all 12 nether stars intact on origin Pad A");
+            helper.setBlock(ctrlARel, Blocks.AIR.defaultBlockState());
+            remoteLevel.setBlockAndUpdate(ctrlBAbs, Blocks.AIR.defaultBlockState());
+        });
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 80)
+    public void testAutoAllocatedFrequencyAndFarEdgePadNameSync(GameTestHelper helper) {
+        BlockPos padRel = new BlockPos(8, 1, 13);
+        helper.setBlock(padRel, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity landingPad = helper.getBlockEntity(padRel);
+        helper.assertTrue(landingPad != null, "Expected LandingPadTerminalBlockEntity");
+        landingPad.setPadSize(PlatformSize.SIZE_3X3);
+        helper.assertTrue(landingPad.formLandingPad(null, true), "Expected 3x3 landing pad formed");
+
+        // Place LaunchController against the FAR north edge of the 5x5 deck (6 blocks away from terminal!)
+        BlockPos farCtrlRel = padRel.north(6);
+        helper.setBlock(farCtrlRel, GCBlocks.LAUNCH_CONTROLLER.defaultBlockState());
+        LaunchControllerBlockEntity ctrl = helper.getBlockEntity(farCtrlRel);
+        helper.assertTrue(ctrl != null, "Expected far-edge LaunchControllerBlockEntity");
+        ctrl.energyStorage().setEnergy(25_000L);
+
+        // Apply a name while localFreq == 0 -> must auto-allocate a free frequency >= 100 and sync name to pad
+        ctrl.applyConfiguration("Base Alfa Lua", 0, 0, false, AutoLaunchMode.INSTANT, 60, false, false, null);
+        int allocatedFreq = ctrl.getLocalFrequency();
+        helper.assertTrue(allocatedFreq >= LaunchFrequencySavedData.AUTO_ALLOCATE_START,
+                "Expected auto-allocated frequency >= 100 when naming with LOC=0, got " + allocatedFreq);
+        helper.assertTrue("Base Alfa Lua".equals(landingPad.getPadName()),
+                "Expected far-edge controller to sync pad name to LandingPadTerminal, got '" + landingPad.getPadName() + "'");
+
+        LaunchFrequencySavedData data = LaunchFrequencySavedData.get(helper.getLevel().getServer());
+        LaunchFrequencySavedData.PadRegistration reg = data.resolveRegistration(allocatedFreq);
+        helper.assertTrue(reg != null && "Base Alfa Lua".equals(reg.name()) && reg.landingPadOnly(),
+                "Expected auto-allocated named landing-pad entry in SavedData, got " + reg);
+
+        // Now rename directly on the distant LandingPadTerminal -> controller on the far edge must sync automatically!
+        landingPad.setPadName("Base Beta Marte");
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue("Base Beta Marte".equals(ctrl.getPadName()),
+                    "Expected far-edge LaunchController to adopt renamed pad name, got '" + ctrl.getPadName() + "'");
+            LaunchFrequencySavedData.PadRegistration updated = data.resolveRegistration(allocatedFreq);
+            helper.assertTrue(updated != null && "Base Beta Marte".equals(updated.name()),
+                    "Expected SavedData updated with new pad name, got " + updated);
+            helper.setBlock(farCtrlRel, Blocks.AIR.defaultBlockState());
         });
     }
 }
