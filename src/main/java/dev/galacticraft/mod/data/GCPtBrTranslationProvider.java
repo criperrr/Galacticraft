@@ -216,7 +216,7 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.launch_controller.dest_freq", "Dst:");
         builder.add("ui.galacticraft.launch_controller.auto_launch", "Auto: %s");
         builder.add("ui.galacticraft.launch_controller.chunk_load", "Chunk: %s");
-        builder.add("ui.galacticraft.launch_controller.launch_now", "IR!");
+        builder.add("ui.galacticraft.launch_controller.launch_now", "LANÇAR");
         builder.add("ui.galacticraft.launch_controller.freq_conflict", "CONFLITO FREQ");
         builder.add("ui.galacticraft.launch_controller.dest_ok", "DEST #%s OK");
         builder.add("ui.galacticraft.launch_controller.dest_missing", "SEM DEST #%s");
@@ -227,6 +227,9 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.launch_controller.mode.rocket_fueled", "Tanque Cheio");
         builder.add("ui.galacticraft.launch_controller.mode.ten_second_delay", "Atraso 10s");
         builder.add("ui.galacticraft.launch_controller.mode.thirty_second_delay", "Atraso 30s");
+        builder.add("ui.galacticraft.launch_controller.mode.one_minute_delay", "Atraso 1 min");
+        builder.add("ui.galacticraft.launch_controller.mode.five_minute_delay", "Atraso 5 min");
+        builder.add("ui.galacticraft.launch_controller.mode.custom_delay", "Timer: %s");
         builder.add("ui.galacticraft.launch_controller.mode.redstone_signal", "Sinal Redstone");
 
         builder.add("manual.galacticraft.entry.launch_logistics.title", "Logística Interplanetária e Lançamento Automático");

@@ -29,22 +29,27 @@ import org.jetbrains.annotations.NotNull;
  * Automated launch trigger policies evaluated by {@link LaunchControllerBlockEntity}.
  */
 public enum AutoLaunchMode {
-    INSTANT(Translations.Ui.LAUNCH_MODE_INSTANT, 0),
-    CARGO_IS_UNLOADED(Translations.Ui.LAUNCH_MODE_CARGO_UNLOADED, 0),
-    CARGO_IS_FULL(Translations.Ui.LAUNCH_MODE_CARGO_FULL, 0),
-    ROCKET_IS_FUELED(Translations.Ui.LAUNCH_MODE_ROCKET_FUELED, 0),
-    TEN_SECOND_DELAY(Translations.Ui.LAUNCH_MODE_TEN_SECOND_DELAY, 200),
-    THIRTY_SECOND_DELAY(Translations.Ui.LAUNCH_MODE_THIRTY_SECOND_DELAY, 600),
-    REDSTONE_SIGNAL(Translations.Ui.LAUNCH_MODE_REDSTONE_SIGNAL, 0);
+    INSTANT(Translations.Ui.LAUNCH_MODE_INSTANT, 0, false),
+    CARGO_IS_UNLOADED(Translations.Ui.LAUNCH_MODE_CARGO_UNLOADED, 0, false),
+    CARGO_IS_FULL(Translations.Ui.LAUNCH_MODE_CARGO_FULL, 0, false),
+    ROCKET_IS_FUELED(Translations.Ui.LAUNCH_MODE_ROCKET_FUELED, 0, false),
+    TEN_SECOND_DELAY(Translations.Ui.LAUNCH_MODE_TEN_SECOND_DELAY, 200, true),
+    THIRTY_SECOND_DELAY(Translations.Ui.LAUNCH_MODE_THIRTY_SECOND_DELAY, 600, true),
+    ONE_MINUTE_DELAY(Translations.Ui.LAUNCH_MODE_ONE_MINUTE_DELAY, 1200, true),
+    FIVE_MINUTE_DELAY(Translations.Ui.LAUNCH_MODE_FIVE_MINUTE_DELAY, 6000, true),
+    CUSTOM_DELAY(Translations.Ui.LAUNCH_MODE_CUSTOM_DELAY, 0, true),
+    REDSTONE_SIGNAL(Translations.Ui.LAUNCH_MODE_REDSTONE_SIGNAL, 0, false);
 
     private static final AutoLaunchMode[] VALUES = values();
 
     private final String translationKey;
     private final int delayTicks;
+    private final boolean timed;
 
-    AutoLaunchMode(String translationKey, int delayTicks) {
+    AutoLaunchMode(String translationKey, int delayTicks, boolean timed) {
         this.translationKey = translationKey;
         this.delayTicks = delayTicks;
+        this.timed = timed;
     }
 
     public @NotNull String translationKey() {
@@ -55,8 +60,16 @@ public enum AutoLaunchMode {
         return this.delayTicks;
     }
 
+    public boolean isTimed() {
+        return this.timed;
+    }
+
     public @NotNull AutoLaunchMode next() {
         return VALUES[(this.ordinal() + 1) % VALUES.length];
+    }
+
+    public @NotNull AutoLaunchMode previous() {
+        return VALUES[(this.ordinal() - 1 + VALUES.length) % VALUES.length];
     }
 
     public static @NotNull AutoLaunchMode byOrdinal(int ordinal) {

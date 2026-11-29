@@ -1873,7 +1873,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.LAUNCH_CONTROLLER_DEST_FREQ, "Dst:");
         this.add(Ui.LAUNCH_CONTROLLER_AUTO_LAUNCH, "Auto: %s");
         this.add(Ui.LAUNCH_CONTROLLER_CHUNK_LOAD, "Chunk: %s");
-        this.add(Ui.LAUNCH_CONTROLLER_LAUNCH_NOW, "GO!");
+        this.add(Ui.LAUNCH_CONTROLLER_LAUNCH_NOW, "LAUNCH");
         this.add(Ui.LAUNCH_CONTROLLER_FREQ_CONFLICT, "FREQ CONFLICT");
         this.add(Ui.LAUNCH_CONTROLLER_DEST_OK, "DEST #%s OK");
         this.add(Ui.LAUNCH_CONTROLLER_DEST_MISSING, "NO DEST #%s");
@@ -1884,6 +1884,9 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.LAUNCH_MODE_ROCKET_FUELED, "Rocket Fueled");
         this.add(Ui.LAUNCH_MODE_TEN_SECOND_DELAY, "10s Delay");
         this.add(Ui.LAUNCH_MODE_THIRTY_SECOND_DELAY, "30s Delay");
+        this.add(Ui.LAUNCH_MODE_ONE_MINUTE_DELAY, "1m Delay");
+        this.add(Ui.LAUNCH_MODE_FIVE_MINUTE_DELAY, "5m Delay");
+        this.add(Ui.LAUNCH_MODE_CUSTOM_DELAY, "Timer: %s");
         this.add(Ui.LAUNCH_MODE_REDSTONE_SIGNAL, "Redstone");
         this.add(Ui.MACHINE_STATUS, "Status: %s");
         this.add(Ui.OXYGEN_TANK_1_LEVEL, "Oxygen Tank 1: %s");

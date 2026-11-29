@@ -132,7 +132,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     public static final TicketType<ChunkPos> AUTONOMOUS_ARRIVAL_TICKET = TicketType.create(
             "gc_autonomous_rocket_arrival",
             Comparator.comparingLong(ChunkPos::toLong),
-            100
+            600
     );
 
     /**
@@ -1649,7 +1649,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         if (padCenter == null) {
             return;
         }
-        if ((this.flightTicks % 20) == 0 || this.activeArrivalTicketChunk == null) {
+        if (this.flightTicks <= 1 || (this.flightTicks % 20) == 0 || this.activeArrivalTicketChunk == null) {
             this.refreshAutonomousArrivalTicket(serverLevel, padCenter);
         }
 

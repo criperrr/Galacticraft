@@ -36,6 +36,7 @@ public class LaunchControllerMenu extends MachineMenu<LaunchControllerBlockEntit
     public int destinationFrequency = 0;
     public boolean autoLaunchEnabled = false;
     public int autoLaunchModeOrdinal = 0;
+    public int customDelaySeconds = LaunchControllerBlockEntity.DEFAULT_CUSTOM_DELAY_SECONDS;
     public boolean chunkLoadEnabled = false;
     public boolean padLinked = false;
     public boolean rocketPresent = false;
@@ -44,13 +45,17 @@ public class LaunchControllerMenu extends MachineMenu<LaunchControllerBlockEntit
     public boolean destinationValid = false;
     public boolean chunkTicketActive = false;
     public int dockedTicks = 0;
+    public int effectiveDelayTicks = 0;
+    public int rocketFuelPercent = 0;
+    public int rocketCargoOccupied = 0;
+    public int rocketCargoCapacity = 0;
 
     public LaunchControllerMenu(int syncId, ServerPlayer player, LaunchControllerBlockEntity machine) {
         super(GCMenuTypes.LAUNCH_CONTROLLER, syncId, player, machine);
     }
 
     public LaunchControllerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.LAUNCH_CONTROLLER, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.LAUNCH_CONTROLLER, syncId, inv, pos, 32, 136);
     }
 
     public @NotNull AutoLaunchMode getAutoLaunchMode() {
@@ -64,6 +69,7 @@ public class LaunchControllerMenu extends MachineMenu<LaunchControllerBlockEntit
         data.registerInt(this.be::getDestinationFrequency, v -> this.destinationFrequency = v);
         data.registerBoolean(this.be::isAutoLaunchEnabled, v -> this.autoLaunchEnabled = v);
         data.registerInt(this.be::getAutoLaunchModeOrdinal, v -> this.autoLaunchModeOrdinal = v);
+        data.registerInt(this.be::getCustomDelaySeconds, v -> this.customDelaySeconds = v);
         data.registerBoolean(this.be::isChunkLoadEnabled, v -> this.chunkLoadEnabled = v);
         data.registerBoolean(this.be::isPadLinked, v -> this.padLinked = v);
         data.registerBoolean(this.be::isRocketPresent, v -> this.rocketPresent = v);
@@ -72,5 +78,9 @@ public class LaunchControllerMenu extends MachineMenu<LaunchControllerBlockEntit
         data.registerBoolean(this.be::isDestinationValid, v -> this.destinationValid = v);
         data.registerBoolean(this.be::isChunkTicketActive, v -> this.chunkTicketActive = v);
         data.registerInt(this.be::getDockedTicks, v -> this.dockedTicks = v);
+        data.registerInt(this.be::getEffectiveDelayTicks, v -> this.effectiveDelayTicks = v);
+        data.registerInt(this.be::getRocketFuelPercent, v -> this.rocketFuelPercent = v);
+        data.registerInt(this.be::getRocketCargoOccupied, v -> this.rocketCargoOccupied = v);
+        data.registerInt(this.be::getRocketCargoCapacity, v -> this.rocketCargoCapacity = v);
     }
 }

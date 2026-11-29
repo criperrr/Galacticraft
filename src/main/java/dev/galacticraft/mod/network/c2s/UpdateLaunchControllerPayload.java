@@ -28,7 +28,6 @@ import dev.galacticraft.mod.content.block.entity.machine.AutoLaunchMode;
 import dev.galacticraft.mod.screen.LaunchControllerMenu;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -40,19 +39,31 @@ public record UpdateLaunchControllerPayload(
         int destinationFrequency,
         boolean autoLaunchEnabled,
         int autoLaunchModeOrdinal,
+        int customDelaySeconds,
         boolean chunkLoadEnabled,
         boolean triggerManualLaunch
 ) implements C2SPayload {
     public static final ResourceLocation ID = Constant.id("update_launch_controller");
     public static final Type<UpdateLaunchControllerPayload> TYPE = new Type<>(ID);
-    public static final StreamCodec<ByteBuf, UpdateLaunchControllerPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, UpdateLaunchControllerPayload::localFrequency,
-            ByteBufCodecs.VAR_INT, UpdateLaunchControllerPayload::destinationFrequency,
-            ByteBufCodecs.BOOL, UpdateLaunchControllerPayload::autoLaunchEnabled,
-            ByteBufCodecs.VAR_INT, UpdateLaunchControllerPayload::autoLaunchModeOrdinal,
-            ByteBufCodecs.BOOL, UpdateLaunchControllerPayload::chunkLoadEnabled,
-            ByteBufCodecs.BOOL, UpdateLaunchControllerPayload::triggerManualLaunch,
-            UpdateLaunchControllerPayload::new
+    public static final StreamCodec<ByteBuf, UpdateLaunchControllerPayload> STREAM_CODEC = StreamCodec.of(
+            (buf, payload) -> {
+                buf.writeInt(payload.localFrequency());
+                buf.writeInt(payload.destinationFrequency());
+                buf.writeBoolean(payload.autoLaunchEnabled());
+                buf.writeInt(payload.autoLaunchModeOrdinal());
+                buf.writeInt(payload.customDelaySeconds());
+                buf.writeBoolean(payload.chunkLoadEnabled());
+                buf.writeBoolean(payload.triggerManualLaunch());
+            },
+            buf -> new UpdateLaunchControllerPayload(
+                    buf.readInt(),
+                    buf.readInt(),
+                    buf.readBoolean(),
+                    buf.readInt(),
+                    buf.readInt(),
+                    buf.readBoolean(),
+                    buf.readBoolean()
+            )
     );
 
     @Override
@@ -64,6 +75,7 @@ public record UpdateLaunchControllerPayload(
                     this.destinationFrequency,
                     this.autoLaunchEnabled,
                     AutoLaunchMode.byOrdinal(this.autoLaunchModeOrdinal),
+                    this.customDelaySeconds,
                     this.chunkLoadEnabled,
                     this.triggerManualLaunch
             );

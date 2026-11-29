@@ -68,10 +68,13 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     public static final int CHARGE_SLOT = 0;
     public static final long ENERGY_STANDBY_PER_TICK = 10L;
     public static final long ENERGY_CHUNKLOAD_PER_TICK = 40L;
-    /** Radius 2 grants ChunkLevel 31 (ENTITY_TICKING) so rockets &amp; machines tick at remote pads. */
-    public static final int CHUNK_TICKET_RADIUS = 2;
+    /** Radius 3 grants ChunkLevel 30/31 (ENTITY_TICKING) across the 3x3 chunk neighborhood covering pads straddling chunk borders. */
+    public static final int CHUNK_TICKET_RADIUS = 3;
     public static final int CHUNK_TICKET_TTL_TICKS = 40;
     public static final int FALLBACK_RETURN_COOLDOWN_TICKS = 100;
+    public static final int MIN_CUSTOM_DELAY_SECONDS = 1;
+    public static final int MAX_CUSTOM_DELAY_SECONDS = 3600;
+    public static final int DEFAULT_CUSTOM_DELAY_SECONDS = 60;
 
     public static final TicketType<ChunkPos> LAUNCH_CONTROLLER_TICKET = TicketType.create(
             "gc_launch_controller",
@@ -83,6 +86,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     private static final String TAG_DEST_FREQ = "DestinationFrequency";
     private static final String TAG_AUTO_LAUNCH = "AutoLaunchEnabled";
     private static final String TAG_AUTO_MODE = "AutoLaunchMode";
+    private static final String TAG_CUSTOM_DELAY_SEC = "CustomDelaySeconds";
     private static final String TAG_CHUNK_LOAD = "ChunkLoadEnabled";
     private static final String TAG_DOCKED_TICKS = "DockedTicks";
     private static final String TAG_FALLBACK_COOLDOWN = "FallbackCooldownTicks";
@@ -90,7 +94,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 62)
+                            .pos(8, 80)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
@@ -106,6 +110,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     private int destinationFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
     private boolean autoLaunchEnabled = false;
     private AutoLaunchMode autoLaunchMode = AutoLaunchMode.INSTANT;
+    private int customDelaySeconds = DEFAULT_CUSTOM_DELAY_SECONDS;
     private boolean chunkLoadEnabled = false;
 
     private boolean padLinked = false;
@@ -115,6 +120,9 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     private boolean destinationValid = false;
     private boolean chunkTicketActive = false;
     private int dockedTicks = 0;
+    private int rocketFuelPercent = 0;
+    private int rocketCargoOccupied = 0;
+    private int rocketCargoCapacity = 0;
     private int fallbackCooldownTicks = 0;
     private @Nullable ChunkPos loadedTicketChunk = null;
     private boolean frequencyDirty = true;
@@ -173,6 +181,40 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
 
     public int getDockedTicks() {
         return this.dockedTicks;
+    }
+
+    public int getCustomDelaySeconds() {
+        return this.customDelaySeconds;
+    }
+
+    public int getEffectiveDelayTicks() {
+        if (!this.autoLaunchMode.isTimed()) {
+            return 0;
+        }
+        return this.autoLaunchMode == AutoLaunchMode.CUSTOM_DELAY
+                ? this.customDelaySeconds * 20
+                : this.autoLaunchMode.delayTicks();
+    }
+
+    public int getRocketFuelPercent() {
+        return this.rocketFuelPercent;
+    }
+
+    public int getRocketCargoOccupied() {
+        return this.rocketCargoOccupied;
+    }
+
+    public int getRocketCargoCapacity() {
+        return this.rocketCargoCapacity;
+    }
+
+    public static int clampCustomDelaySeconds(int seconds) {
+        return Math.clamp(seconds, MIN_CUSTOM_DELAY_SECONDS, MAX_CUSTOM_DELAY_SECONDS);
+    }
+
+    public void setCustomDelaySeconds(int seconds) {
+        this.customDelaySeconds = clampCustomDelaySeconds(seconds);
+        this.setChanged();
     }
 
     /**
@@ -234,6 +276,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             int destFreq,
             boolean autoLaunch,
             @NotNull AutoLaunchMode mode,
+            int customDelaySeconds,
             boolean chunkLoad,
             boolean triggerManualLaunch
     ) {
@@ -241,6 +284,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.setDestinationFrequency(destFreq);
         this.setAutoLaunchEnabled(autoLaunch);
         this.setAutoLaunchMode(mode);
+        this.setCustomDelaySeconds(customDelaySeconds);
         this.setChunkLoadEnabled(chunkLoad);
         if (triggerManualLaunch && this.level instanceof ServerLevel serverLevel) {
             this.triggerManualAutonomousLaunch(serverLevel);
@@ -330,6 +374,9 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.padLinked = terminal != null && terminal.isFormed();
         this.rocketPresent = this.padLinked && target.hasRocket();
         this.rocketLaunching = this.padLinked && target.isRocketLaunching();
+        this.rocketFuelPercent = this.rocketPresent ? Math.round(target.getFuelPercent()) : 0;
+        this.rocketCargoOccupied = this.rocketPresent ? target.getOccupiedSlotCount() : 0;
+        this.rocketCargoCapacity = this.rocketPresent ? target.getTotalSlotCount() : 0;
 
         if (this.frequencyConflict) {
             return GCMachineStatuses.FREQUENCY_CONFLICT;
@@ -391,8 +438,8 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             case CARGO_IS_UNLOADED -> target.isCargoEmpty();
             case CARGO_IS_FULL -> target.getTotalSlotCount() > 0 && target.isCargoFull();
             case ROCKET_IS_FUELED -> target.isRocketFullyFueled();
-            case TEN_SECOND_DELAY -> this.dockedTicks >= AutoLaunchMode.TEN_SECOND_DELAY.delayTicks();
-            case THIRTY_SECOND_DELAY -> this.dockedTicks >= AutoLaunchMode.THIRTY_SECOND_DELAY.delayTicks();
+            case TEN_SECOND_DELAY, THIRTY_SECOND_DELAY, ONE_MINUTE_DELAY, FIVE_MINUTE_DELAY, CUSTOM_DELAY ->
+                    this.dockedTicks >= this.getEffectiveDelayTicks();
             case REDSTONE_SIGNAL -> level.hasNeighborSignal(pos);
         };
     }
@@ -469,6 +516,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         tag.putInt(TAG_DEST_FREQ, this.destinationFrequency);
         tag.putBoolean(TAG_AUTO_LAUNCH, this.autoLaunchEnabled);
         tag.putInt(TAG_AUTO_MODE, this.autoLaunchMode.ordinal());
+        tag.putInt(TAG_CUSTOM_DELAY_SEC, this.customDelaySeconds);
         tag.putBoolean(TAG_CHUNK_LOAD, this.chunkLoadEnabled);
         tag.putInt(TAG_DOCKED_TICKS, this.dockedTicks);
         tag.putInt(TAG_FALLBACK_COOLDOWN, this.fallbackCooldownTicks);
@@ -481,6 +529,9 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.destinationFrequency = LaunchFrequencySavedData.clampFrequency(tag.getInt(TAG_DEST_FREQ));
         this.autoLaunchEnabled = tag.getBoolean(TAG_AUTO_LAUNCH);
         this.autoLaunchMode = AutoLaunchMode.byOrdinal(tag.getInt(TAG_AUTO_MODE));
+        this.customDelaySeconds = tag.contains(TAG_CUSTOM_DELAY_SEC)
+                ? clampCustomDelaySeconds(tag.getInt(TAG_CUSTOM_DELAY_SEC))
+                : DEFAULT_CUSTOM_DELAY_SECONDS;
         this.chunkLoadEnabled = tag.getBoolean(TAG_CHUNK_LOAD);
         this.dockedTicks = Math.max(0, tag.getInt(TAG_DOCKED_TICKS));
         this.fallbackCooldownTicks = Math.max(0, tag.getInt(TAG_FALLBACK_COOLDOWN));

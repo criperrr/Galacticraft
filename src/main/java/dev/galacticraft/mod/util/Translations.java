@@ -563,6 +563,9 @@ public interface Translations {
         String LAUNCH_MODE_ROCKET_FUELED = "ui.galacticraft.launch_controller.mode.rocket_fueled";
         String LAUNCH_MODE_TEN_SECOND_DELAY = "ui.galacticraft.launch_controller.mode.ten_second_delay";
         String LAUNCH_MODE_THIRTY_SECOND_DELAY = "ui.galacticraft.launch_controller.mode.thirty_second_delay";
+        String LAUNCH_MODE_ONE_MINUTE_DELAY = "ui.galacticraft.launch_controller.mode.one_minute_delay";
+        String LAUNCH_MODE_FIVE_MINUTE_DELAY = "ui.galacticraft.launch_controller.mode.five_minute_delay";
+        String LAUNCH_MODE_CUSTOM_DELAY = "ui.galacticraft.launch_controller.mode.custom_delay";
         String LAUNCH_MODE_REDSTONE_SIGNAL = "ui.galacticraft.launch_controller.mode.redstone_signal";
         String MACHINE_STATUS = "ui.galacticraft.machine.status";
         String OXYGEN_TANK_1_LEVEL = "ui.galacticraft.player_inv_screen.oxygen_tank_1_level";
