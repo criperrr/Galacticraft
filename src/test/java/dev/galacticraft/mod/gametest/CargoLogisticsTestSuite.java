@@ -148,8 +148,10 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             helper.assertTrue(loader.getState().getStatus() == GCMachineStatuses.NO_ITEMS,
                     "Expected NO_ITEMS after draining buffer, got " + loader.getState().getStatus());
 
-            // Step 3: Fill all 27 cargo slots to max -> loader with gold must report ROCKET_IS_FULL
-            for (int i = 0; i < terminal.getRocketCargo().getContainerSize(); i++) {
+            // Step 3: Fill all active cargo slots to max -> loader with gold must report ROCKET_IS_FULL
+            int activeCapacity = terminal.getRocketCargoSlotCapacity();
+            helper.assertTrue(activeCapacity == 9, "Expected crewed rocket without cargo bays to have 9 locker slots, got " + activeCapacity);
+            for (int i = 0; i < activeCapacity; i++) {
                 terminal.getRocketCargo().setItem(i, new ItemStack(Items.IRON_INGOT, 64));
             }
             loader.itemStorage().slot(CargoLoaderBlockEntity.BUFFER_START).insert(Items.GOLD_INGOT, 16L);
@@ -303,13 +305,31 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
         BlockPos termRel = new BlockPos(8, 1, 13);
         HangarTerminalBlockEntity terminal = createFormedTerminal(helper, termRel);
 
-        // Assemble unmanned rocket using Avionics Ring (0 crew seats)
+        // 1. Unmanned rocket WITHOUT cargo bay must have 0 cargo slots (cannot accept items)
         terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
         terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
         terminal.getRocketSlots().setItem(2, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
         helper.assertTrue(terminal.buildRocketFromSlots(), "Expected unmanned avionics rocket to assemble");
         helper.assertTrue(terminal.getAssemblyGraph().crewSeats().isEmpty(),
                 "Avionics Ring rocket must have 0 crew seats, got " + terminal.getAssemblyGraph().crewSeats().size());
+        helper.assertTrue(terminal.getRocketCargoRows() == 0 && terminal.getRocketCargoSlotCapacity() == 0,
+                "Unmanned rocket without cargo bays must have 0 cargo slots, got " + terminal.getRocketCargoSlotCapacity());
+        try (Transaction tx = Transaction.openOuter()) {
+            long inserted = terminal.getRocketCargoStorage().insert(ItemVariant.of(Items.IRON_INGOT), 4L, tx);
+            tx.commit();
+            helper.assertTrue(inserted == 0L, "Expected 0 items inserted when rocket has 0 cargo bays, got " + inserted);
+        }
+
+        // 2. Rebuild WITH 3x3_2b + 3x3_1b cargo bays -> 3 rows (27 slots)
+        terminal.tearDownAssembledRocket(helper.getLevel(), terminal.getPadCenterPos().above(), null, false);
+        terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
+        terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
+        terminal.getRocketSlots().setItem(2, partStack("cargo_bay_pressurized_3x3_2b", RocketPartCategory.PAYLOAD));
+        terminal.getRocketSlots().setItem(3, partStack("cargo_bay_pressurized_3x3_1b", RocketPartCategory.PAYLOAD));
+        terminal.getRocketSlots().setItem(4, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
+        helper.assertTrue(terminal.buildRocketFromSlots(), "Expected unmanned cargo rocket to assemble");
+        helper.assertTrue(terminal.getRocketCargoRows() == 3 && terminal.getRocketCargoSlotCapacity() == 27,
+                "Expected 3 rows (27 slots) from 2b+1b cargo bays, got " + terminal.getRocketCargoSlotCapacity());
 
         // Spatial 3x2 Vehicle Crate (Bush Plane) must occupy 6 cells; max 3 crates fit in a 9x3 grid
         ItemStack bushPlaneCrate = VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_LIGHT_AIRPLANE));
@@ -319,8 +339,8 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             tx.commit();
             helper.assertTrue(inserted == 3L, "Expected exactly 3x (3x2) vehicle crates to fit in 9x3 grid, got " + inserted);
         }
-        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo()) == 18,
-                "Expected 18 occupied cells for 3x (3x2) crates, got " + SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo()));
+        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoRows()) == 18,
+                "Expected 18 occupied cells for 3x (3x2) crates, got " + SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoRows()));
 
         // Inserting 1x1 iron must land in row 2 (cells 18..26), never overlapping cells 0..17
         try (Transaction tx = Transaction.openOuter()) {
@@ -328,7 +348,7 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
             tx.commit();
             helper.assertTrue(insertedIron == 10L, "Expected 10 iron ingots inserted into remaining row");
         }
-        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo()) == 19,
+        helper.assertTrue(SpatialRocketCargoHelper.countOccupiedCells(terminal.getRocketCargo(), terminal.getRocketCargoRows()) == 19,
                 "Expected 19 occupied cells after adding 1x1 iron stack");
 
         // Convert to flight entity -> must be solid (canBeCollidedWith == true) and refuse passengers (0 seats)
