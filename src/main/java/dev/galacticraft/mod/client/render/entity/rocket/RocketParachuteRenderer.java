@@ -43,7 +43,7 @@ import org.joml.Vector3f;
  * 100% Sodium / ImmediatelyFast / Iris compatible 3D parachute renderer for modular rockets and
  * detached stages. Renders command-module-specific canopy architectures (Vostok single conical,
  * NASA Probe Disk-Gap-Band, Gemini ringsail + pilot drogue, Apollo/Orion 3-canopy cluster,
- * Avionics Ring steerable ram-air parafoil wing(s), Stargarrison 4-canopy heavy quad & 7-canopy
+ * Avionics Ring circular cargo clusters, Stargarrison 4-canopy heavy quad and 7-canopy
  * colossal hex-crown arrays) with multi-ring curved gores, ripstop textures, Kevlar suspension
  * webs, metallic load-spreader rings, and aerodynamic sway.
  */
