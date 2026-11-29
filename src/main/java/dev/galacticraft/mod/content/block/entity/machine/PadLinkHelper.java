@@ -113,16 +113,25 @@ public final class PadLinkHelper {
         }
 
         public boolean isCargoFull() {
+            if (this.terminal != null) {
+                return this.terminal.isRocketCargoFull();
+            }
             Container container = this.getCargoContainer();
             return container != null && SpatialRocketCargoHelper.isCargoFull(container);
         }
 
         public int getOccupiedSlotCount() {
+            if (this.terminal != null) {
+                return SpatialRocketCargoHelper.countOccupiedCells(this.terminal.getRocketCargo(), this.terminal.getRocketCargoRows());
+            }
             Container container = this.getCargoContainer();
             return container != null ? SpatialRocketCargoHelper.countOccupiedCells(container) : 0;
         }
 
         public int getTotalSlotCount() {
+            if (this.terminal != null) {
+                return this.terminal.getRocketCargoSlotCapacity();
+            }
             Container container = this.getCargoContainer();
             return container != null ? container.getContainerSize() : 0;
         }

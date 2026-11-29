@@ -233,8 +233,8 @@ public final class ClientRocketRemoteController {
             exitControl();
             return;
         }
-        double maxRange = RequestActiveUnmannedRocketsPayload.REMOTE_LINK_MAX_RANGE + 16.0;
-        if (rocket.distanceToSqr(player) > maxRange * maxRange) {
+        double maxRange = RequestActiveUnmannedRocketsPayload.REMOTE_LINK_MAX_RANGE + 64.0;
+        if (!RequestActiveUnmannedRocketsPayload.isWithinHorizontalRange(rocket, player, maxRange)) {
             exitControl();
             return;
         }
@@ -342,9 +342,9 @@ public final class ClientRocketRemoteController {
             case RETRO_DESCENT -> "DESCIDA RETRO";
             case LANDED -> "POUSADO";
         };
-        double dist = rocket.distanceTo(mc.player);
+        double horizDist = Math.sqrt(RequestActiveUnmannedRocketsPayload.horizontalDistanceSqr(rocket, mc.player));
         String camMode = onboardCamera ? "CAM: BORDO" : "CAM: ÓRBITA";
-        String header = String.format(Locale.ROOT, "LINK REMOTO // %s  [%s]  DIST %.0fm", phaseName, camMode, dist);
+        String header = String.format(Locale.ROOT, "LINK REMOTO // %s  [%s]  XZ %.0fm", phaseName, camMode, horizDist);
         graphics.drawCenteredString(font, header, w / 2, py + 5, 0xFF7CE8FF);
 
         double vyMs = rocket.getDeltaMovement().y * 20.0;

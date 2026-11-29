@@ -161,7 +161,7 @@ public class GCEntityTypes {
     public static final EntityType<ModularRocketFlightEntity> MODULAR_ROCKET_FLIGHT = ENTITIES.register(
             Entity.MODULAR_ROCKET_FLIGHT,
             EntityType.Builder.<ModularRocketFlightEntity>of(ModularRocketFlightEntity::new, MobCategory.MISC)
-                    .clientTrackingRange(256)
+                    .clientTrackingRange(384)
                     .updateInterval(1)
                     .alwaysUpdateVelocity(true)
                     .fireImmune()

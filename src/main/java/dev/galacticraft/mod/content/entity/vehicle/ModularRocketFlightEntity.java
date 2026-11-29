@@ -191,7 +191,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private @Nullable BlockPos originTerminalPos = null;
     private final List<UUID> crewUuids = new ArrayList<>();
     private final Map<BlockPos, ItemStack> partScienceDrives = new LinkedHashMap<>();
-    private final SimpleContainer cargoInventory = new SimpleContainer(27);
+    private final SimpleContainer cargoInventory = new SimpleContainer(dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper.MAX_SLOTS);
     private final List<VehiclePartEntity> childHitboxes = new ArrayList<>();
     private int childHitboxSignature = -1;
     private @Nullable UUID remoteOperatorUuid = null;
@@ -622,11 +622,27 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         return copy;
     }
 
+    public int getCargoRows() {
+        return dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper.computeCargoRows(this.getAssemblyGraph());
+    }
+
+    public int getCargoSlotCapacity() {
+        return dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper.activeSlots(this.getCargoRows());
+    }
+
     public void openCargoInventory(@NotNull ServerPlayer player) {
+        int rows = this.getCargoRows();
+        if (rows <= 0) {
+            player.displayClientMessage(
+                    Component.literal("[CARGA] Este foguete não possui módulos de carga instalados!").withStyle(ChatFormatting.YELLOW),
+                    true
+            );
+            return;
+        }
         player.openMenu(new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData>() {
             @Override
             public dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData getScreenOpeningData(ServerPlayer serverPlayer) {
-                return new dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData(false);
+                return new dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData(false, rows);
             }
 
             @Override
@@ -641,6 +657,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                         playerInv,
                         ModularRocketFlightEntity.this.cargoInventory,
                         false,
+                        rows,
                         checkPlayer -> ModularRocketFlightEntity.this.isAlive()
                                 && (checkPlayer.getVehicle() == ModularRocketFlightEntity.this
                                         || checkPlayer.distanceToSqr(ModularRocketFlightEntity.this) <= 64.0)

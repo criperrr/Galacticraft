@@ -80,10 +80,11 @@ public record ModularRocketRemoteLinkPayload(int entityId, boolean connect) impl
         }
 
         double maxRange = RequestActiveUnmannedRocketsPayload.REMOTE_LINK_MAX_RANGE;
-        if (rocket.distanceToSqr(player) > maxRange * maxRange) {
+        if (!RequestActiveUnmannedRocketsPayload.isWithinHorizontalRange(rocket, player, maxRange)) {
+            double horizDist = Math.sqrt(RequestActiveUnmannedRocketsPayload.horizontalDistanceSqr(rocket, player));
             player.displayClientMessage(
-                    Component.literal(String.format("[REMOTO] Fora do alcance de rádio (%.0fm / máx %.0fm) em (%d, %d, %d).",
-                            rocket.distanceTo(player), maxRange, rocket.blockPosition().getX(), rocket.blockPosition().getY(), rocket.blockPosition().getZ()))
+                    Component.literal(String.format("[REMOTO] Fora do alcance horizontal de rádio (%.0fm / máx %.0fm) em (%d, %d, %d).",
+                            horizDist, maxRange, rocket.blockPosition().getX(), rocket.blockPosition().getY(), rocket.blockPosition().getZ()))
                             .withStyle(ChatFormatting.RED),
                     false
             );

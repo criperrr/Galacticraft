@@ -51,7 +51,21 @@ public record RequestActiveUnmannedRocketsPayload() implements C2SPayload {
     public static final ResourceLocation ID = Constant.id("request_active_unmanned_rockets");
     public static final Type<RequestActiveUnmannedRocketsPayload> TYPE = new Type<>(ID);
 
-    public static final double REMOTE_LINK_MAX_RANGE = 250.0;
+    /**
+     * Horizontal (XZ) radio uplink radius in blocks. Vertical altitude (Y) is unrestricted so
+     * rockets ascending to orbit (Y >= 1200) never lose signal during launch.
+     */
+    public static final double REMOTE_LINK_MAX_RANGE = 512.0;
+
+    public static double horizontalDistanceSqr(@NotNull Entity a, @NotNull Entity b) {
+        double dx = a.getX() - b.getX();
+        double dz = a.getZ() - b.getZ();
+        return dx * dx + dz * dz;
+    }
+
+    public static boolean isWithinHorizontalRange(@NotNull Entity a, @NotNull Entity b, double maxHorizRange) {
+        return horizontalDistanceSqr(a, b) <= maxHorizRange * maxHorizRange;
+    }
 
     @Override
     public void handle(@NotNull ServerPlayNetworking.Context context) {
@@ -62,10 +76,10 @@ public record RequestActiveUnmannedRocketsPayload() implements C2SPayload {
         List<SyncActiveUnmannedRocketsPayload.Entry> list = new ArrayList<>();
         for (Entity entity : serverLevel.getAllEntities()) {
             if (entity instanceof ModularRocketFlightEntity rocket && rocket.isAlive() && rocket.isUnmanned()) {
-                double distSq = rocket.distanceToSqr(player);
-                boolean inRange = distSq <= REMOTE_LINK_MAX_RANGE * REMOTE_LINK_MAX_RANGE;
-                int occupied = SpatialRocketCargoHelper.countOccupiedCells(rocket.getCargoInventory());
-                int total = rocket.getCargoInventory().getContainerSize();
+                boolean inRange = isWithinHorizontalRange(rocket, player, REMOTE_LINK_MAX_RANGE);
+                int rows = rocket.getCargoRows();
+                int occupied = SpatialRocketCargoHelper.countOccupiedCells(rocket.getCargoInventory(), rows);
+                int total = SpatialRocketCargoHelper.activeSlots(rows);
                 list.add(new SyncActiveUnmannedRocketsPayload.Entry(
                         rocket.getId(),
                         rocket.getUnmannedLabel(),

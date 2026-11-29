@@ -79,8 +79,8 @@ public record ModularRocketControlPayload(
                 && remote.isAlive()
                 && remote.isUnmanned()
                 && remote.isRemoteOperator(player)) {
-            double maxRange = RequestActiveUnmannedRocketsPayload.REMOTE_LINK_MAX_RANGE + 32.0;
-            if (remote.distanceToSqr(player) <= maxRange * maxRange) {
+            double maxRange = RequestActiveUnmannedRocketsPayload.REMOTE_LINK_MAX_RANGE + 64.0;
+            if (RequestActiveUnmannedRocketsPayload.isWithinHorizontalRange(remote, player, maxRange)) {
                 rocket = remote;
                 isRemoteOperator = true;
             }
