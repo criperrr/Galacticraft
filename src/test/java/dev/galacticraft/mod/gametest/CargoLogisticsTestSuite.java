@@ -422,10 +422,10 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
                 "Expected ORION_TRIPLE_CLUSTER for 5x5 Orion");
         var avionics3 = resolveProfileForModel(catalog, "avionics_ring_saturn_iu_3x3_1b");
         var avionics9 = resolveProfileForModel(catalog, "avionics_ring_saturn_iu_9x9_1b");
-        helper.assertTrue(avionics3.profile() == RocketParachuteProfile.AVIONICS_PARAFOIL && avionics3.effectiveCanopies() == 1,
-                "Expected single AVIONICS_PARAFOIL for 3x3 Avionics Ring");
-        helper.assertTrue(avionics9.profile() == RocketParachuteProfile.AVIONICS_PARAFOIL && avionics9.effectiveCanopies() == 2,
-                "Expected twin AVIONICS_PARAFOIL for 9x9 Avionics Ring");
+        helper.assertTrue(avionics3.profile() == RocketParachuteProfile.AVIONICS_CIRCULAR_CLUSTER && avionics3.effectiveCanopies() == 1,
+                "Expected single circular canopy for 3x3 Avionics Ring");
+        helper.assertTrue(avionics9.profile() == RocketParachuteProfile.AVIONICS_CIRCULAR_CLUSTER && avionics9.effectiveCanopies() == 4,
+                "Expected quad circular canopy cluster for 9x9 Avionics Ring");
         helper.assertTrue(resolveProfileForModel(catalog, "cockpit_stargarrison_7x7_2b").profile() == RocketParachuteProfile.STARGARRISON_QUAD_HEAVY,
                 "Expected STARGARRISON_QUAD_HEAVY for 7x7 Stargarrison");
         helper.assertTrue(resolveProfileForModel(catalog, "cockpit_stargarrison_11x11_4b").profile() == RocketParachuteProfile.STARGARRISON_HEPTA_COLOSSAL,
@@ -439,8 +439,8 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
         terminal.getRocketSlots().setItem(2, partStack("cargo_bay_pressurized_3x3_1b", RocketPartCategory.PAYLOAD));
         terminal.getRocketSlots().setItem(3, partStack("avionics_ring_saturn_iu_3x3_1b", RocketPartCategory.COMMAND));
         helper.assertTrue(terminal.buildRocketFromSlots(), "Expected unmanned rocket assembled for orbital hold test");
-        helper.assertTrue(RocketParachuteProfile.resolve(terminal.getAssemblyGraph()).profile() == RocketParachuteProfile.AVIONICS_PARAFOIL,
-                "Expected assembled Avionics Ring graph to resolve to AVIONICS_PARAFOIL parachute");
+        helper.assertTrue(RocketParachuteProfile.resolve(terminal.getAssemblyGraph()).profile() == RocketParachuteProfile.AVIONICS_CIRCULAR_CLUSTER,
+                "Expected assembled Avionics Ring graph to resolve to AVIONICS_CIRCULAR_CLUSTER circular parachute");
         terminal.getRocketCargo().setItem(0, new ItemStack(Items.DIAMOND, 12));
 
         List<BlockPos> parts = new ArrayList<>(terminal.getAssembledRocketPartPositions());
@@ -459,6 +459,12 @@ public class CargoLogisticsTestSuite implements GalacticraftGameTest {
         helper.assertTrue(flight != null && flight.isAlive(), "Expected live unmanned flight entity");
 
         var operator = helper.makeMockServerPlayerInLevel();
+        // Verify steering & throttle are locked out when parachutes are deployed
+        flight.prepareAutonomousSafeDescent();
+        flight.applyPilotControl(operator, 1.0F, 1.0F, 1.0F, false, false, false, true, false);
+        helper.assertTrue(flight.getThrottle() == 0.0F,
+                "Expected throttle locked to 0 when parachutes are deployed, got " + flight.getThrottle());
+
         int orbitId = UnmannedOrbitalDispatchManager.holdInOrbit(helper.getLevel(), operator, flight);
         helper.assertTrue(orbitId < 0, "Expected negative synthetic orbitId, got " + orbitId);
         helper.assertTrue(!flight.isAlive(), "Expected flight entity discarded once parked in orbit");
