@@ -36,6 +36,7 @@ import dev.galacticraft.mod.client.render.rocket.part.RocketPartGuiPreviewRender
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartGuiPreviewRenderer.StackPart;
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartPlacementPreviewRenderer;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.platform.PlatformBlockRole;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
@@ -50,6 +51,7 @@ import dev.galacticraft.mod.network.c2s.EditRocketCorePayload;
 import dev.galacticraft.mod.network.c2s.HangarTerminalActionPayload;
 import dev.galacticraft.mod.network.c2s.HangarTerminalActionPayload.Action;
 import dev.galacticraft.mod.network.c2s.ModularRocketRemoteLinkPayload;
+import dev.galacticraft.mod.network.c2s.RenameHangarTerminalPayload;
 import dev.galacticraft.mod.network.c2s.RequestActiveUnmannedRocketsPayload;
 import dev.galacticraft.mod.network.s2c.SyncActiveUnmannedRocketsPayload;
 import dev.galacticraft.mod.screen.HangarTerminalMenu;
@@ -59,6 +61,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -66,6 +69,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -205,6 +209,11 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
 
     private final Map<PlatformBlockRole, ItemStack> roleIcons = new EnumMap<>(PlatformBlockRole.class);
 
+    // Header platform naming widgets (works in both Config and VAB modes)
+    private EditBox hangarNameBox;
+    private TerminalButton hangarNameSaveButton;
+    private String lastSyncedHangarName = null;
+
     // Config-mode widgets
     private TerminalButton typeButton;
     private TerminalButton sizePrevButton;
@@ -308,6 +317,27 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         int y = this.topPos;
         int lx = x + COL_LEFT_X + 6;
         int ly = y + COL_TOP_Y;
+
+        // Header platform name field (right side of header bar, synced with LaunchController)
+        int nameBoxW = formed ? 96 : 86;
+        int saveBtnW = 22;
+        int saveBtnX = x + this.imageWidth - saveBtnW - 6;
+        int nameBoxX = saveBtnX - nameBoxW - 3;
+        String initialPadName = this.menu.blockEntity != null ? this.menu.blockEntity.getPadName() : "";
+        this.hangarNameBox = new EditBox(this.font, nameBoxX, y + 4, nameBoxW, 12, Component.literal("Nome do Hangar"));
+        this.hangarNameBox.setMaxLength(ModularPadHost.MAX_PAD_NAME_LENGTH);
+        this.hangarNameBox.setValue(initialPadName);
+        this.hangarNameBox.setHint(Component.literal("Nome do Pad..."));
+        this.hangarNameBox.setTextColor(0xFF7BE8FF);
+        this.addRenderableWidget(this.hangarNameBox);
+        this.lastSyncedHangarName = initialPadName;
+
+        this.hangarNameSaveButton = this.addRenderableWidget(new TerminalButton(
+                saveBtnX, y + 4, saveBtnW, 12,
+                Component.literal("OK"),
+                ButtonStyle.STANDARD,
+                btn -> this.saveHangarNameAndBlur()
+        ));
 
         // Config-mode widgets
         this.typeButton = this.addRenderableWidget(new TerminalButton(
@@ -592,6 +622,34 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         this.refreshState(true);
     }
 
+    private void saveHangarNameAndBlur() {
+        if (this.hangarNameBox == null || this.menu.blockEntity == null) {
+            return;
+        }
+        String clean = ModularPadHost.sanitizePadName(this.hangarNameBox.getValue());
+        this.hangarNameBox.setValue(clean);
+        this.hangarNameBox.setFocused(false);
+        if (this.getFocused() == this.hangarNameBox) {
+            this.setFocused(null);
+        }
+        this.lastSyncedHangarName = clean;
+        ClientPlayNetworking.send(new RenameHangarTerminalPayload(this.menu.blockEntity.getBlockPos(), clean));
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.hangarNameBox != null && this.hangarNameBox.isFocused()) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                this.saveHangarNameAndBlur();
+                return true;
+            }
+            if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
+                return this.hangarNameBox.keyPressed(keyCode, scanCode, modifiers) || true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
@@ -600,6 +658,13 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         if (be != null && be.isFormed() != this.lastFormedLayout) {
             this.rebuildWidgets();
             return;
+        }
+        if (be != null && this.hangarNameBox != null && !this.hangarNameBox.isFocused()) {
+            String curName = be.getPadName();
+            if (!curName.equals(this.lastSyncedHangarName)) {
+                this.hangarNameBox.setValue(curName);
+                this.lastSyncedHangarName = curName;
+            }
         }
         boolean configChanged = be != null && be.getClientConfigVersion() != this.lastObservedConfigVersion;
         if (configChanged || this.validationTickCounter >= 5) {
@@ -1611,7 +1676,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         } else {
             headerTitle = "VAB — Montagem de Foguete (" + be.getPlatformSize().getSerializedName() + ")";
         }
-        graphics.drawString(this.font, Component.literal(headerTitle), x + 8, y + 7, COLOR_TEXT_TITLE, false);
+        int maxTitleW = this.hangarNameBox != null ? Math.max(48, this.hangarNameBox.getX() - (x + 12)) : (panelW - 16);
+        graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(headerTitle, maxTitleW)), x + 8, y + 7, COLOR_TEXT_TITLE, false);
 
         if (formed) {
             if (this.activeTab == FormedTab.ROCKET) {

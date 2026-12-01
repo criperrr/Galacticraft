@@ -46,6 +46,7 @@ public class GCServerPacketReceivers {
         registerPacket(CapeSelectionPayload.TYPE);
         registerPacket(CreativeGcTransferItemPayload.TYPE);
         registerPacket(HangarTerminalActionPayload.TYPE);
+        registerPacket(RenameHangarTerminalPayload.TYPE);
         registerPacket(BuildRocketFromInventoryPayload.TYPE);
         registerPacket(AttachRadialBoosterPayload.TYPE);
         registerPacket(EditRocketCorePayload.TYPE);
@@ -53,6 +54,8 @@ public class GCServerPacketReceivers {
         registerPacket(RequestActiveUnmannedRocketsPayload.TYPE);
         registerPacket(ModularRocketRemoteLinkPayload.TYPE);
         registerPacket(DispatchUnmannedRocketPayload.TYPE);
+        registerPacket(UpdateLaunchControllerPayload.TYPE);
+        registerPacket(LandingPadTerminalActionPayload.TYPE);
         registerPacket(SelectPartBuilderConfigPayload.TYPE);
         registerPacket(ResearchTerminalActionPayload.TYPE);
         registerPacket(ResearchMachineActionPayload.TYPE);

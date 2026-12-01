@@ -464,6 +464,8 @@ public class GCCreativeModeTabs {
                 output.accept(FUEL_LOADER);
                 output.accept(CARGO_LOADER);
                 output.accept(CARGO_UNLOADER);
+                output.accept(LAUNCH_CONTROLLER);
+                output.accept(LANDING_PAD_TERMINAL);
                 output.accept(OXYGEN_COLLECTOR);
                 output.accept(OXYGEN_SEALER);
                 output.accept(OXYGEN_BUBBLE_DISTRIBUTOR);

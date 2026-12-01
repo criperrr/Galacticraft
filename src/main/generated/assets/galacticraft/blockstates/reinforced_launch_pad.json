@@ -1,60 +1,116 @@
 {
   "variants": {
-    "facing=east,part=center": {
+    "facing=east,landing_pad=false,part=center": {
       "model": "galacticraft:block/reinforced_launch_pad_center"
     },
-    "facing=east,part=corner": {
+    "facing=east,landing_pad=false,part=corner": {
       "model": "galacticraft:block/reinforced_launch_pad_corner",
       "y": 90
     },
-    "facing=east,part=side": {
+    "facing=east,landing_pad=false,part=side": {
       "model": "galacticraft:block/reinforced_launch_pad_side",
       "y": 90
     },
-    "facing=east,part=standalone": {
+    "facing=east,landing_pad=false,part=standalone": {
       "model": "galacticraft:block/reinforced_launch_pad"
     },
-    "facing=north,part=center": {
+    "facing=east,landing_pad=true,part=center": {
+      "model": "galacticraft:block/landing_pad_formed_center"
+    },
+    "facing=east,landing_pad=true,part=corner": {
+      "model": "galacticraft:block/landing_pad_formed_corner",
+      "y": 90
+    },
+    "facing=east,landing_pad=true,part=side": {
+      "model": "galacticraft:block/landing_pad_formed_side",
+      "y": 90
+    },
+    "facing=east,landing_pad=true,part=standalone": {
+      "model": "galacticraft:block/landing_pad_formed_standalone"
+    },
+    "facing=north,landing_pad=false,part=center": {
       "model": "galacticraft:block/reinforced_launch_pad_center"
     },
-    "facing=north,part=corner": {
+    "facing=north,landing_pad=false,part=corner": {
       "model": "galacticraft:block/reinforced_launch_pad_corner",
       "y": 0
     },
-    "facing=north,part=side": {
+    "facing=north,landing_pad=false,part=side": {
       "model": "galacticraft:block/reinforced_launch_pad_side",
       "y": 0
     },
-    "facing=north,part=standalone": {
+    "facing=north,landing_pad=false,part=standalone": {
       "model": "galacticraft:block/reinforced_launch_pad"
     },
-    "facing=south,part=center": {
+    "facing=north,landing_pad=true,part=center": {
+      "model": "galacticraft:block/landing_pad_formed_center"
+    },
+    "facing=north,landing_pad=true,part=corner": {
+      "model": "galacticraft:block/landing_pad_formed_corner",
+      "y": 0
+    },
+    "facing=north,landing_pad=true,part=side": {
+      "model": "galacticraft:block/landing_pad_formed_side",
+      "y": 0
+    },
+    "facing=north,landing_pad=true,part=standalone": {
+      "model": "galacticraft:block/landing_pad_formed_standalone"
+    },
+    "facing=south,landing_pad=false,part=center": {
       "model": "galacticraft:block/reinforced_launch_pad_center"
     },
-    "facing=south,part=corner": {
+    "facing=south,landing_pad=false,part=corner": {
       "model": "galacticraft:block/reinforced_launch_pad_corner",
       "y": 180
     },
-    "facing=south,part=side": {
+    "facing=south,landing_pad=false,part=side": {
       "model": "galacticraft:block/reinforced_launch_pad_side",
       "y": 180
     },
-    "facing=south,part=standalone": {
+    "facing=south,landing_pad=false,part=standalone": {
       "model": "galacticraft:block/reinforced_launch_pad"
     },
-    "facing=west,part=center": {
+    "facing=south,landing_pad=true,part=center": {
+      "model": "galacticraft:block/landing_pad_formed_center"
+    },
+    "facing=south,landing_pad=true,part=corner": {
+      "model": "galacticraft:block/landing_pad_formed_corner",
+      "y": 180
+    },
+    "facing=south,landing_pad=true,part=side": {
+      "model": "galacticraft:block/landing_pad_formed_side",
+      "y": 180
+    },
+    "facing=south,landing_pad=true,part=standalone": {
+      "model": "galacticraft:block/landing_pad_formed_standalone"
+    },
+    "facing=west,landing_pad=false,part=center": {
       "model": "galacticraft:block/reinforced_launch_pad_center"
     },
-    "facing=west,part=corner": {
+    "facing=west,landing_pad=false,part=corner": {
       "model": "galacticraft:block/reinforced_launch_pad_corner",
       "y": 270
     },
-    "facing=west,part=side": {
+    "facing=west,landing_pad=false,part=side": {
       "model": "galacticraft:block/reinforced_launch_pad_side",
       "y": 270
     },
-    "facing=west,part=standalone": {
+    "facing=west,landing_pad=false,part=standalone": {
       "model": "galacticraft:block/reinforced_launch_pad"
+    },
+    "facing=west,landing_pad=true,part=center": {
+      "model": "galacticraft:block/landing_pad_formed_center"
+    },
+    "facing=west,landing_pad=true,part=corner": {
+      "model": "galacticraft:block/landing_pad_formed_corner",
+      "y": 270
+    },
+    "facing=west,landing_pad=true,part=side": {
+      "model": "galacticraft:block/landing_pad_formed_side",
+      "y": 270
+    },
+    "facing=west,landing_pad=true,part=standalone": {
+      "model": "galacticraft:block/landing_pad_formed_standalone"
     }
   }
 }

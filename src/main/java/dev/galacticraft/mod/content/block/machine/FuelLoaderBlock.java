@@ -73,8 +73,9 @@ public class FuelLoaderBlock extends MachineBlock {
 
     @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState newState, LevelAccessor world, BlockPos pos, BlockPos posFrom) {
-        if (direction != Direction.UP && direction != Direction.DOWN && newState.getBlock() instanceof AbstractLaunchPad) {
-            ((FuelLoaderBlockEntity) world.getBlockEntity(pos)).updateConnections(direction);
+        if (direction != Direction.UP && direction != Direction.DOWN && newState.getBlock() instanceof AbstractLaunchPad
+                && world.getBlockEntity(pos) instanceof FuelLoaderBlockEntity loader) {
+            loader.updateConnections(direction);
         }
         return super.updateShape(state, direction, newState, world, pos, posFrom);
     }

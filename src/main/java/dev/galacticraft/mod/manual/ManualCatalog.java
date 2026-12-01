@@ -91,6 +91,7 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_VEHICLES_CRATES = Constant.id("mission/vehicle_cargo_crates");
     public static final ResourceLocation ENTRY_VEHICLES_AERODYNAMICS = Constant.id("materials/planetary_aerodynamics");
     public static final ResourceLocation ENTRY_VEHICLES_AI_CORE = Constant.id("lab_log/autonomous_ai_core");
+    public static final ResourceLocation ENTRY_AUTOMATED_LAUNCH_LOGISTICS = Constant.id("machines/automated_launch_logistics");
 
     public static final ResourceLocation ENTRY_INDEX_GUIDE = Constant.id("index/recipe_index");
 
@@ -1072,6 +1073,71 @@ public final class ManualCatalog {
                                         )
                                 ),
                                 "manual.galacticraft.entry.vehicles_ai.flow_cap"
+                        )
+                )
+        ));
+
+        // =====================================================================
+        // AUTOMATED INTERPLANETARY LAUNCH & CARGO LOGISTICS
+        // =====================================================================
+        list.add(new ManualEntry(
+                ENTRY_AUTOMATED_LAUNCH_LOGISTICS,
+                ManualTab.MACHINES, 2, 95,
+                "manual.galacticraft.entry.launch_logistics.title",
+                Constant.id("launch_controller"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(
+                        Constant.id("launch_controller"),
+                        Constant.id("landing_pad_terminal"),
+                        Constant.id("cargo_loader"),
+                        Constant.id("cargo_unloader"),
+                        Constant.id("fuel_loader"),
+                        Constant.id("hangar_terminal")
+                ),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.launch_logistics.h1",
+                                "manual.galacticraft.entry.launch_logistics.body1",
+                                "tip",
+                                "manual.galacticraft.entry.launch_logistics.tip1",
+                                List.of(
+                                        Constant.id("launch_controller"),
+                                        Constant.id("cargo_loader"),
+                                        Constant.id("cargo_unloader"),
+                                        Constant.id("frequency_module")
+                                ),
+                                List.of(ENTRY_MULTIBLOCK_LAUNCH_PAD, ENTRY_VEHICLES_CRATES)
+                        ),
+                        new ManualPage.FlowchartPage(
+                                "manual.galacticraft.entry.launch_logistics.flow_title",
+                                List.of(
+                                        new ManualPage.FlowchartPage.FlowStep(
+                                                Constant.id("cargo_loader"),
+                                                "manual.galacticraft.flow.launch.s1",
+                                                "manual.galacticraft.flow.launch.d1",
+                                                0xFF38BDF8
+                                        ),
+                                        new ManualPage.FlowchartPage.FlowStep(
+                                                Constant.id("launch_controller"),
+                                                "manual.galacticraft.flow.launch.s2",
+                                                "manual.galacticraft.flow.launch.d2",
+                                                0xFFF59E0B
+                                        ),
+                                        new ManualPage.FlowchartPage.FlowStep(
+                                                Constant.id("hangar_terminal"),
+                                                "manual.galacticraft.flow.launch.s3",
+                                                "manual.galacticraft.flow.launch.d3",
+                                                0xFF10B981
+                                        ),
+                                        new ManualPage.FlowchartPage.FlowStep(
+                                                Constant.id("cargo_unloader"),
+                                                "manual.galacticraft.flow.launch.s4",
+                                                "manual.galacticraft.flow.launch.d4",
+                                                0xFFA855F7
+                                        )
+                                ),
+                                "manual.galacticraft.entry.launch_logistics.flow_cap"
                         )
                 )
         ));

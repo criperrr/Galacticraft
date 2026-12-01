@@ -544,10 +544,10 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
 
         if (this.assembledTerminalPos != null
                 && level.isLoaded(this.assembledTerminalPos)
-                && level.getBlockEntity(this.assembledTerminalPos) instanceof HangarTerminalBlockEntity terminal
-                && terminal.isPartOfAssembledRocket(this.worldPosition)
-                && !terminal.isTearingDownRocket()) {
-            terminal.tearDownAssembledRocket(level, brokenPos != null ? brokenPos : this.worldPosition, player, dropItem);
+                && level.getBlockEntity(this.assembledTerminalPos) instanceof ModularPadHost padHost
+                && padHost.isPartOfDockedRocket(this.worldPosition)
+                && !padHost.isTearingDownRocket()) {
+            padHost.tearDownDockedRocket(level, brokenPos != null ? brokenPos : this.worldPosition, player, dropItem);
             return;
         }
 
@@ -641,9 +641,9 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
             return InteractionResult.SUCCESS;
         }
         if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
-                && level.getBlockEntity(this.assembledTerminalPos) instanceof HangarTerminalBlockEntity terminal
-                && terminal.isRocketAssembled()) {
-            terminal.openReadOnlyRocketCargo(serverPlayer);
+                && level.getBlockEntity(this.assembledTerminalPos) instanceof ModularPadHost padHost
+                && padHost.isRocketDocked()) {
+            padHost.openReadOnlyRocketCargo(serverPlayer);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
@@ -688,25 +688,25 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
 
     @Override
     public @Nullable Storage<FluidVariant> getProxyFluidStorage(BlockPos proxyPos, @Nullable Direction side) {
-        HangarTerminalBlockEntity terminal = this.resolveAssembledTerminal();
-        return terminal != null ? terminal.getRocketFluidStorage() : null;
+        ModularPadHost host = this.resolveDockedPadHost();
+        return host != null ? host.getRocketFluidStorage() : null;
     }
 
     @Override
     public @Nullable EnergyStorage getProxyEnergyStorage(BlockPos proxyPos, @Nullable Direction side) {
-        HangarTerminalBlockEntity terminal = this.resolveAssembledTerminal();
-        return terminal != null ? terminal.getRocketEnergyStorage() : null;
+        ModularPadHost host = this.resolveDockedPadHost();
+        return host != null ? host.getRocketEnergyStorage() : null;
     }
 
-    private @Nullable HangarTerminalBlockEntity resolveAssembledTerminal() {
+    private @Nullable ModularPadHost resolveDockedPadHost() {
         if (this.level == null || this.assembledTerminalPos == null || !this.level.isLoaded(this.assembledTerminalPos)) {
             return null;
         }
-        if (this.level.getBlockEntity(this.assembledTerminalPos) instanceof HangarTerminalBlockEntity terminal
-                && !terminal.isRemoved()
-                && terminal.isRocketAssembled()
-                && terminal.isPartOfAssembledRocket(this.worldPosition)) {
-            return terminal;
+        if (this.level.getBlockEntity(this.assembledTerminalPos) instanceof ModularPadHost host
+                && !host.isHostRemoved()
+                && host.isRocketDocked()
+                && host.isPartOfDockedRocket(this.worldPosition)) {
+            return host;
         }
         return null;
     }

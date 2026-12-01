@@ -68,7 +68,8 @@
       "dev.galacticraft.mod.gametest.InnerAndJovianMoonsTestSuite",
       "dev.galacticraft.mod.gametest.ModularVehicleTestSuite",
       "dev.galacticraft.mod.gametest.AutonomousVehicleAiTestSuite",
-      "dev.galacticraft.mod.gametest.CargoLogisticsTestSuite"
+      "dev.galacticraft.mod.gametest.CargoLogisticsTestSuite",
+      "dev.galacticraft.mod.gametest.LaunchControllerTestSuite"
     ]
   },
   "custom": {
