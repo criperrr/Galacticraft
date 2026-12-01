@@ -432,21 +432,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
     @Override
     public void ensurePadRegistered(@NotNull ServerLevel serverLevel) {
-        if (!this.formed || this.isRemoved() || this.tearingDown) {
-            return;
-        }
+        // Assembly platforms (VAB Hangars) are launch-only and must never register as landing destinations.
         var data = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.get(serverLevel.getServer());
         net.minecraft.core.GlobalPos selfPos = net.minecraft.core.GlobalPos.of(serverLevel.dimension(), this.worldPosition);
-        if (this.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY) {
-            int existing = data.getFrequencyAt(selfPos);
-            this.padFrequency = existing > dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
-                    ? existing
-                    : data.allocateFreeFrequency();
-            this.setChanged();
-        }
-        if (!data.registerFrequency(this.padFrequency, selfPos, this.padName, false)) {
-            this.padFrequency = data.allocateFreeFrequency();
-            data.registerFrequency(this.padFrequency, selfPos, this.padName, false);
+        if (this.padFrequency > dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
+                || data.getFrequencyAt(selfPos) > dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            this.unregisterFromGlobalIndex(serverLevel);
             this.setChanged();
         }
     }

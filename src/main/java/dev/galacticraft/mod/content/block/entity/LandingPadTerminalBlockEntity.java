@@ -84,6 +84,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -231,6 +232,30 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     @Override
     public boolean isRocketDocked() {
         return this.rocketDocked && !this.assemblyGraph.isEmpty() && !this.dockedRocketParts.isEmpty();
+    }
+
+    public @NotNull List<BlockPos> getAssembledRocketPartPositions() {
+        return Collections.unmodifiableList(this.dockedRocketParts);
+    }
+
+    public @NotNull RocketAssemblyGraph getAssemblyGraph() {
+        return this.assemblyGraph;
+    }
+
+    public long getRocketEnergy() {
+        return this.rocketEnergyGj;
+    }
+
+    public long getRocketOxygenDroplets() {
+        return this.rocketOxygenDroplets;
+    }
+
+    public @NotNull NonNullList<ItemStack> copyRocketCargoStacks() {
+        NonNullList<ItemStack> copy = NonNullList.withSize(this.rocketCargo.getContainerSize(), ItemStack.EMPTY);
+        for (int i = 0; i < this.rocketCargo.getContainerSize(); i++) {
+            copy.set(i, this.rocketCargo.getItem(i).copy());
+        }
+        return copy;
     }
 
     @Override

@@ -429,7 +429,9 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     }
 
     private void autoRegisterWithHost(@NotNull ServerLevel level, @NotNull ModularPadHost host) {
-        host.ensurePadRegistered(level);
+        if (host.isLandingPadOnly()) {
+            host.ensurePadRegistered(level);
+        }
         String hostName = host.getPadName();
         if (this.padName.isEmpty() && !hostName.isEmpty()) {
             this.padName = hostName;
@@ -565,6 +567,13 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             return true;
         }
         ModularPadHost host = PadLinkHelper.findAdjacentPadHost(level, this.worldPosition);
+        if (host != null && !host.isLandingPadOnly()) {
+            // Assembly platforms (VAB Hangars) can launch rockets but must never be registered as landing destinations.
+            data.unregisterAt(selfPos);
+            this.frequencyConflict = false;
+            this.frequencyDirty = false;
+            return true;
+        }
         boolean landingOnly = host != null && host.isLandingPadOnly();
         String effectiveName = !this.padName.isEmpty() ? this.padName : (host != null ? host.getPadName() : "");
 
@@ -591,7 +600,8 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             return;
         }
         LaunchFrequencySavedData data = LaunchFrequencySavedData.get(level.getServer());
-        this.destinationValid = data.resolve(this.destinationFrequency) != null;
+        LaunchFrequencySavedData.PadRegistration reg = data.resolveRegistration(this.destinationFrequency);
+        this.destinationValid = reg != null && reg.landingPadOnly();
     }
 
     private void updateChunkTicket(@NotNull ServerLevel level, boolean shouldLoad) {
@@ -627,7 +637,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         if (be instanceof LaunchControllerBlockEntity ctrl && !ctrl.isRemoved()) {
             return true;
         }
-        return be instanceof ModularPadHost host && !host.isHostRemoved() && host.isPadFormed();
+        return be instanceof ModularPadHost host && !host.isHostRemoved() && host.isPadFormed() && host.isLandingPadOnly();
     }
 
     public void sendDestinationsSync(@NotNull ServerPlayer player, @NotNull ServerLevel level) {
@@ -652,24 +662,37 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             if (ownerLevel.isLoaded(reg.pos().pos())) {
                 var be = ownerLevel.getBlockEntity(reg.pos().pos());
                 if (be instanceof ModularPadHost host && !host.isHostRemoved() && host.isPadFormed()) {
+                    if (!host.isLandingPadOnly()) {
+                        data.unregisterFrequencyIfMatches(reg.frequency(), reg.pos());
+                        continue;
+                    }
                     canonicalKey = GlobalPos.of(reg.pos().dimension(), host.getHostBlockPos().immutable());
                     if (!host.getPadName().isEmpty()) {
                         resolvedName = host.getPadName();
                     }
-                    landingOnly = host.isLandingPadOnly();
+                    landingOnly = true;
                 } else if (be instanceof LaunchControllerBlockEntity ctrl && !ctrl.isRemoved()) {
                     ModularPadHost linked = PadLinkHelper.findAdjacentPadHost(ownerLevel, reg.pos().pos());
-                    if (linked != null && linked.isPadFormed()) {
-                        canonicalKey = GlobalPos.of(reg.pos().dimension(), linked.getHostBlockPos().immutable());
-                        if (resolvedName.isEmpty() && !linked.getPadName().isEmpty()) {
-                            resolvedName = linked.getPadName();
+                    if (linked == null || !linked.isPadFormed() || !linked.isLandingPadOnly()) {
+                        if (linked != null && !linked.isLandingPadOnly()) {
+                            data.unregisterFrequencyIfMatches(reg.frequency(), reg.pos());
                         }
-                        landingOnly = linked.isLandingPadOnly();
+                        continue;
                     }
+                    canonicalKey = GlobalPos.of(reg.pos().dimension(), linked.getHostBlockPos().immutable());
+                    if (resolvedName.isEmpty() && !linked.getPadName().isEmpty()) {
+                        resolvedName = linked.getPadName();
+                    }
+                    landingOnly = true;
                 } else {
                     data.unregisterFrequencyIfMatches(reg.frequency(), reg.pos());
                     continue;
                 }
+            }
+
+            // Only dedicated landing pads are valid autonomous landing destinations (never VAB assembly platforms)
+            if (!landingOnly) {
+                continue;
             }
 
             // Never list this controller or its own attached pad as a destination for itself

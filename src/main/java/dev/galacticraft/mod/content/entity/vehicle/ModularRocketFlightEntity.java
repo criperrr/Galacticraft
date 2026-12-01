@@ -2087,7 +2087,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return this.transferToPadDescent(destination.level(), destination.host(), destination.padCenter(), false);
         }
 
-        // Safe fallback: return to origin launchpad preserving 100% of rocket cargo
+        // Safe fallback: return to origin landing pad preserving 100% of rocket cargo
+        // (only if the origin itself is a dedicated landing pad — never land back on a VAB assembly platform)
         if (!this.autonomousReturningToOrigin
                 && this.autonomousOriginDimension != null
                 && this.autonomousOriginPadCenter != null) {
@@ -2097,10 +2098,13 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 BlockPos origTermPos = this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos;
                 ModularPadHost originHost = (origTermPos != null
                         && originLevel.getBlockEntity(origTermPos) instanceof ModularPadHost host
-                        && host.isPadFormed())
+                        && host.isPadFormed()
+                        && host.isLandingPadOnly())
                         ? host
                         : null;
-                return this.transferToPadDescent(originLevel, originHost, this.autonomousOriginPadCenter, true);
+                if (originHost != null) {
+                    return this.transferToPadDescent(originLevel, originHost, this.autonomousOriginPadCenter, true);
+                }
             }
         }
 
@@ -2143,6 +2147,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
         if (destHost == null
                 || !destHost.isPadFormed()
+                || !destHost.isLandingPadOnly()
                 || destHost.isRocketDocked()
                 || destHost.isLaunchSequenceActive()
                 || !this.fitsOnPadHost(destHost)) {
