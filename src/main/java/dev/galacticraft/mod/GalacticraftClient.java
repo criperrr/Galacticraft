@@ -213,6 +213,8 @@ public class GalacticraftClient implements ClientModInitializer {
         dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController.registerEvents();
         dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController.registerEvents();
         dev.galacticraft.mod.client.render.vehicle.FixedWingFlightHud.registerEvents();
+        dev.galacticraft.mod.client.render.vehicle.VehicleDrivingHud.registerEvents();
+        ModularVehicleRenderer.registerWorldEvents();
         registerFeatureRenderers();
         GalacticraftRocketPartRenderers.register();
         GCKeyBinds.register();

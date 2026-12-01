@@ -325,6 +325,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return this.platformType;
     }
 
+    @Override
+    public boolean isHorizontalAssemblyPad() {
+        return this.platformType == PlatformType.HORIZONTAL;
+    }
+
     public PlatformSize getPlatformSize() {
         return this.platformSize;
     }
@@ -3220,6 +3225,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 totalLength += Math.max(1, cfg.heightBlocks());
             }
         }
+
         int centerLocalY = horizontal ? Math.min(blueprint.clearanceMax().getY(), 1 + (maxDiam / 2)) : 1;
         int curLocalZ = horizontal ? Math.max(blueprint.clearanceMin().getZ(), -(totalLength / 2)) : 0;
 
@@ -3602,6 +3608,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         root.put("BoosterFuels", boosterList);
 
+        root.putString("CrossfeedMode", this.selectedCrossfeed.name());
         root.putLong("RocketEnergy", this.rocketEnergy);
         root.putLong("RocketOxygen", this.rocketOxygenDroplets);
 
@@ -3685,6 +3692,19 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                     ? ItemStack.parseOptional(registries, pt.getCompound("ScienceDrive"))
                     : ItemStack.EMPTY;
             parsed.add(new ParsedPart(stack, cfg, rx, ry, rz, pt.getFloat("VisOffX"), pt.getFloat("VisOffZ"), drive));
+        }
+
+        if (maxDiam > this.platformSize.padDeckWidth()) {
+            return false;
+        }
+        if (rocketTag.contains("CrossfeedMode", Tag.TAG_STRING)) {
+            String rawCf = rocketTag.getString("CrossfeedMode");
+            for (CrossfeedMode mode : CrossfeedMode.values()) {
+                if (mode.name().equalsIgnoreCase(rawCf)) {
+                    this.selectedCrossfeed = mode;
+                    break;
+                }
+            }
         }
 
         int centerLocalY = horizontal ? Math.min(blueprint.clearanceMax().getY(), 1 + (maxDiam / 2)) : 1;

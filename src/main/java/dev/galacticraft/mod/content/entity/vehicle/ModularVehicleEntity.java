@@ -183,6 +183,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     private final VehicleMissionController missionController = new VehicleMissionController();
     private @Nullable BlockPos pendingDeployTerminalPos;
     private int erectSoundTicks = 0;
+    private @Nullable CompoundTag cachedCarriedMaxDiamTag;
+    private int cachedCarriedMaxDiam = 1;
 
     // Transient input state from pilot C2S/Client inputTick
     private boolean inputForward;
@@ -226,6 +228,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     public float clientElevator;
     public float clientAileron;
     public float clientRudder;
+    public float clientClampRadius = 1.15F;
+    public float clientClampOpenDeg = 26.0F;
 
     public ModularVehicleEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -671,6 +675,11 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             case "rocket_dock_action" -> {
                 if (this.isRocketTransporter() && !this.level().isClientSide) {
                     this.dockOrDeployNearestPad(player);
+                }
+            }
+            case "rocket_tilt_toggle" -> {
+                if (this.isRocketTransporter() && !this.level().isClientSide) {
+                    this.toggleCarriedRocketTilt(player);
                 }
             }
             case "set_gauge" -> {
@@ -2057,6 +2066,14 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         float targetDoor = (this.areDoorsOpen() || this.getAnimState() == VehicleAnimState.BOARDING_RAMP) ? 1.0F : 0.0F;
         this.clientDoorProgress = Mth.lerp(0.18F, this.clientDoorProgress, targetDoor);
 
+        if (this.isRocketTransporter()) {
+            boolean carrying = this.hasCarriedRocket();
+            float targetRadius = carrying ? Math.max(0.50F, this.getCarriedRocketMaxDiameter() * 0.50F) : 1.15F;
+            float targetOpenDeg = carrying ? 0.0F : 26.0F;
+            this.clientClampRadius = Mth.lerp(0.16F, this.clientClampRadius, targetRadius);
+            this.clientClampOpenDeg = Mth.lerp(0.16F, this.clientClampOpenDeg, targetOpenDeg);
+        }
+
         if (this.isAircraft()) {
             float rpm = this.getRotorRpm();
             // Convert RPM to radians per tick (rpm / 60 rev/s / 20 ticks/s * 2pi)
@@ -2116,6 +2133,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         double z = hp.localZ();
         return switch (hp.type()) {
             case LOCOMOTION -> {
+                if (this.isRocketTransporter() || VehicleRegistry.PART_HEAVY_TRACKS.equals(this.getConfiguration().getPart(hp.id()))) {
+                    yield List.of(new net.minecraft.world.phys.AABB(x - 0.52, Math.max(0.0, y - 0.80), z - 1.24, x + 0.52, y + 0.36, z + 1.24));
+                }
                 double wheelR = size == VehicleSizeClass.LARGE ? 0.82 : (size == VehicleSizeClass.MEDIUM ? 0.50 : 0.40);
                 double pad = wheelR + 0.08;
                 double halfThick = size == VehicleSizeClass.LARGE ? 0.44 : 0.30;
@@ -2191,6 +2211,10 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (VehicleRegistry.CHASSIS_CARGO_AIRPLANE.equals(chassisId)) {
             var cargoRamp = new net.minecraft.world.phys.AABB(-1.42, 1.00, -5.65, 1.42, 2.68, -4.15);
             return cargoRamp.clip(localOrigin, localEnd).isPresent();
+        }
+        if (VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(chassisId)) {
+            var leftCabDoor = new net.minecraft.world.phys.AABB(-1.62, 0.80, 2.94, -1.38, 2.22, 3.70);
+            return leftCabDoor.clip(localOrigin, localEnd).isPresent();
         }
         if (size == VehicleSizeClass.MEDIUM) {
             var leftDoor = new net.minecraft.world.phys.AABB(-1.34, 0.96, -0.08, -1.04, 2.08, 1.20);
@@ -2608,25 +2632,94 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         return this.entityData.get(DATA_ERECTING_MODE) != 0;
     }
 
+    public int getErectingMode() {
+        return this.entityData.get(DATA_ERECTING_MODE);
+    }
+
     /**
-     * Docks with the nearest formed {@link dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity}
-     * within 12 blocks: picks up an assembled rocket onto the transporter bed (lying down if horizontal),
-     * or initiates the hydraulic erection/placement sequence onto an empty launch platform.
+     * Manually raises (to 90 deg) or lowers (to 0 deg horizontal transport pose) the rocket currently
+     * clamped on this transporter's hydraulic strongback without deploying onto a platform.
+     */
+    public boolean toggleCarriedRocketTilt(@Nullable Player player) {
+        if (!(this.level() instanceof ServerLevel) || !this.isRocketTransporter()) {
+            return false;
+        }
+        if (!this.hasCarriedRocket()) {
+            if (player != null) {
+                player.displayClientMessage(Component.literal("[TEL] Nenhum foguete acoplado no berço.").withStyle(ChatFormatting.YELLOW), true);
+            }
+            return false;
+        }
+        int curMode = this.entityData.get(DATA_ERECTING_MODE);
+        if (curMode == 1 || curMode == 2) {
+            return false; // Active platform deployment in progress
+        }
+        int nextMode;
+        if (curMode == 3) {
+            nextMode = 4;
+        } else if (curMode == 4) {
+            nextMode = 3;
+        } else {
+            nextMode = this.getErectProgress() >= 0.5F ? 4 : 3;
+        }
+        this.pendingDeployTerminalPos = null;
+        this.entityData.set(DATA_ERECTING_MODE, nextMode);
+        this.erectSoundTicks = 0;
+        if (player != null) {
+            player.displayClientMessage(Component.literal(
+                    nextMode == 4
+                            ? "[TEL] Deitando foguete para posição horizontal (0°)..."
+                            : "[TEL] Erguendo foguete para posição vertical (90°)..."
+            ).withStyle(ChatFormatting.AQUA), true);
+        }
+        return true;
+    }
+
+    public int getCarriedRocketMaxDiameter() {
+        CompoundTag rocketTag = this.getCarriedRocketTag();
+        if (rocketTag.isEmpty() || !rocketTag.contains("Parts", Tag.TAG_LIST)) {
+            this.cachedCarriedMaxDiamTag = null;
+            this.cachedCarriedMaxDiam = 1;
+            return 1;
+        }
+        if (rocketTag == this.cachedCarriedMaxDiamTag) {
+            return this.cachedCarriedMaxDiam;
+        }
+        ListTag partsList = rocketTag.getList("Parts", Tag.TAG_COMPOUND);
+        int maxDiam = 1;
+        for (int i = 0; i < partsList.size(); i++) {
+            CompoundTag pt = partsList.getCompound(i);
+            ItemStack stack = ItemStack.parseOptional(this.registryAccess(), pt.getCompound("Item"));
+            if (!stack.isEmpty() && stack.getItem() instanceof dev.galacticraft.mod.content.item.ModularRocketPartBlockItem partItem) {
+                var cfgPart = partItem.getConfig(stack);
+                maxDiam = Math.max(maxDiam, Math.max(cfgPart.diameter(), cfgPart.topDiameter()));
+            }
+        }
+        this.cachedCarriedMaxDiamTag = rocketTag;
+        this.cachedCarriedMaxDiam = maxDiam;
+        return maxDiam;
+    }
+
+    /**
+     * Docks with the nearest formed {@link dev.galacticraft.mod.content.block.entity.ModularPadHost}
+     * (either an assembly hangar or an open-sky landing/launch pad) within 14 blocks: picks up a
+     * docked/assembled rocket onto the transporter bed (lying down if horizontal), or initiates the
+     * hydraulic erection/placement sequence onto an empty platform.
      */
     public boolean dockOrDeployNearestPad(@Nullable Player player) {
         if (!(this.level() instanceof ServerLevel serverLevel) || !this.isRocketTransporter() || this.isErecting()) {
             return false;
         }
-        var terminal = this.findNearestHangarTerminal(serverLevel, 12.0);
-        if (terminal == null) {
+        var padHost = this.findNearestPadHost(serverLevel, 14.0);
+        if (padHost == null) {
             if (player != null) {
-                player.displayClientMessage(Component.literal("[TEL] Nenhuma plataforma formada próxima (alcance 12m).").withStyle(ChatFormatting.YELLOW), true);
+                player.displayClientMessage(Component.literal("[TEL] Nenhuma plataforma formada próxima (alcance 14m).").withStyle(ChatFormatting.YELLOW), true);
             }
             return false;
         }
 
         if (!this.hasCarriedRocket()) {
-            CompoundTag detached = terminal.detachRocketForTransporter(this.registryAccess());
+            CompoundTag detached = padHost.detachRocketForTransporter(this.registryAccess());
             if (detached == null) {
                 if (player != null) {
                     player.displayClientMessage(Component.literal("[TEL] Nenhum foguete montado pronto para acoplar.").withStyle(ChatFormatting.RED), true);
@@ -2640,35 +2733,50 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             if (player != null) {
                 player.displayClientMessage(Component.literal(
                         detached.getBoolean("Horizontal")
-                                ? "[TEL] Foguete acoplado na posição horizontal! Dirija até a zona de lançamento."
+                                ? "[TEL] Foguete acoplado na posição horizontal! Dirija até a plataforma de lançamento."
                                 : "[TEL] Foguete acoplado na vertical!"
                 ).withStyle(ChatFormatting.AQUA), true);
             }
             return true;
         }
 
-        if (terminal.isRocketAssembled() || terminal.isAssemblyInProgress()) {
+        boolean occupied = padHost.isRocketDocked()
+                || (padHost instanceof dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity h && h.isAssemblyInProgress());
+        if (occupied) {
             if (player != null) {
                 player.displayClientMessage(Component.literal("[TEL] A plataforma de destino já possui um foguete.").withStyle(ChatFormatting.RED), true);
             }
             return false;
         }
 
-        float targetErect = terminal.getPlatformType() == dev.galacticraft.api.platform.PlatformType.HORIZONTAL ? 0.0F : 1.0F;
+        int carriedDiam = this.getCarriedRocketMaxDiameter();
+        if (carriedDiam > padHost.getMaxRocketDiameter()) {
+            if (player != null) {
+                player.displayClientMessage(Component.literal(
+                        "[TEL] Foguete " + carriedDiam + "x" + carriedDiam + " excede o limite da plataforma ("
+                                + padHost.getMaxRocketDiameter() + "x" + padHost.getMaxRocketDiameter() + ")."
+                ).withStyle(ChatFormatting.RED), true);
+            }
+            return false;
+        }
+
+        float targetErect = padHost.isHorizontalAssemblyPad() ? 0.0F : 1.0F;
         float curErect = this.getErectProgress();
         if (Math.abs(curErect - targetErect) < 0.02F) {
-            boolean ok = terminal.deployRocketFromTransporter(this.getCarriedRocketTag(), this.registryAccess());
+            boolean ok = padHost.deployRocketFromTransporter(this.getCarriedRocketTag(), this.registryAccess());
             if (ok) {
                 this.entityData.set(DATA_CARRIED_ROCKET, new CompoundTag());
                 this.entityData.set(DATA_ERECTING_MODE, 0);
                 if (player != null) {
                     player.displayClientMessage(Component.literal("[TEL] Foguete posicionado na plataforma!").withStyle(ChatFormatting.GREEN), true);
                 }
+            } else if (player != null) {
+                player.displayClientMessage(Component.literal("[TEL] Espaço obstruído sobre a plataforma de destino.").withStyle(ChatFormatting.RED), true);
             }
             return ok;
         }
 
-        this.pendingDeployTerminalPos = terminal.getBlockPos().immutable();
+        this.pendingDeployTerminalPos = padHost.getHostBlockPos().immutable();
         this.entityData.set(DATA_ERECTING_MODE, targetErect > curErect ? 1 : 2);
         this.erectSoundTicks = 0;
         if (player != null) {
@@ -2686,49 +2794,77 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (mode == 0) {
             return;
         }
-        if (!this.hasCarriedRocket() || this.pendingDeployTerminalPos == null) {
+        boolean deployMode = (mode == 1 || mode == 2);
+        if (!this.hasCarriedRocket() || (deployMode && this.pendingDeployTerminalPos == null)) {
             this.entityData.set(DATA_ERECTING_MODE, 0);
+            this.pendingDeployTerminalPos = null;
             return;
         }
 
-        // Hold transporter stationary during hydraulic erection
+        // Hold transporter stationary during hydraulic lift/lowering
         this.forwardSpeed = 0.0;
+        boolean raising = (mode == 1 || mode == 3);
         float step = 1.0F / 60.0F;
-        float progress = this.getErectProgress() + (mode == 1 ? step : -step);
+        float progress = this.getErectProgress() + (raising ? step : -step);
         if (this.erectSoundTicks++ % 15 == 0) {
-            level.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 0.75F, 0.7F);
+            level.playSound(null, this.blockPosition(),
+                    raising ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT,
+                    SoundSource.NEUTRAL, 0.75F, 0.7F);
         }
 
-        boolean finished = (mode == 1 && progress >= 1.0F) || (mode == 2 && progress <= 0.0F);
+        boolean finished = (raising && progress >= 1.0F) || (!raising && progress <= 0.0F);
         progress = Mth.clamp(progress, 0.0F, 1.0F);
         this.entityData.set(DATA_ERECT_PROGRESS, progress);
 
         if (finished) {
             this.entityData.set(DATA_ERECTING_MODE, 0);
-            if (level.getBlockEntity(this.pendingDeployTerminalPos) instanceof dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity terminal) {
-                if (terminal.deployRocketFromTransporter(this.getCarriedRocketTag(), this.registryAccess())) {
-                    this.entityData.set(DATA_CARRIED_ROCKET, new CompoundTag());
+            if (deployMode && this.pendingDeployTerminalPos != null) {
+                if (level.getBlockEntity(this.pendingDeployTerminalPos) instanceof dev.galacticraft.mod.content.block.entity.ModularPadHost padHost) {
+                    if (padHost.deployRocketFromTransporter(this.getCarriedRocketTag(), this.registryAccess())) {
+                        this.entityData.set(DATA_CARRIED_ROCKET, new CompoundTag());
+                    }
                 }
             }
             this.pendingDeployTerminalPos = null;
         }
     }
 
-    private @Nullable dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity findNearestHangarTerminal(@NotNull ServerLevel level, double maxDistBlocks) {
+    @Override
+    public @NotNull net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        net.minecraft.world.phys.AABB box = super.getBoundingBoxForCulling();
+        if (this.isRocketTransporter()) {
+            return box.inflate(8.5, this.hasCarriedRocket() ? 14.0 : 5.0, 8.5);
+        }
+        return box;
+    }
+
+    public @Nullable dev.galacticraft.mod.content.block.entity.ModularPadHost findNearestPadHost(@NotNull Level level, double maxDistBlocks) {
         BlockPos center = this.blockPosition();
-        int r = Mth.ceil(maxDistBlocks) + 4;
+        int r = Mth.ceil(maxDistBlocks) + 8;
+        int minCx = (center.getX() - r) >> 4;
+        int maxCx = (center.getX() + r) >> 4;
+        int minCz = (center.getZ() - r) >> 4;
+        int maxCz = (center.getZ() + r) >> 4;
+        int minY = center.getY() - 6;
+        int maxY = center.getY() + 6;
         double bestDistSq = maxDistBlocks * maxDistBlocks;
-        dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity best = null;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -4; dy <= 4; dy++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                    if (level.getBlockEntity(cursor) instanceof dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity terminal && terminal.isFormed()) {
-                        double dSq = terminal.getPadCenterPos().distToCenterSqr(this.position());
+        dev.galacticraft.mod.content.block.entity.ModularPadHost best = null;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
+                if (chunk == null) {
+                    continue;
+                }
+                for (net.minecraft.world.level.block.entity.BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof dev.galacticraft.mod.content.block.entity.ModularPadHost host && host.isPadFormed()) {
+                        BlockPos hostPos = host.getHostBlockPos();
+                        if (hostPos.getY() < minY || hostPos.getY() > maxY) {
+                            continue;
+                        }
+                        double dSq = host.getPadCenterPos().distToCenterSqr(this.position());
                         if (dSq <= bestDistSq) {
                             bestDistSq = dSq;
-                            best = terminal;
+                            best = host;
                         }
                     }
                 }

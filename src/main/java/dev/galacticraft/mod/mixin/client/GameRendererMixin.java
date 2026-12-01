@@ -129,7 +129,8 @@ public abstract class GameRendererMixin implements GameRendererAccessor {
 
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void gc$applyAerospaceTabletZoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Double> cir) {
-        double mult = AerospaceTabletAnimator.fovMultiplier();
+        double mult = AerospaceTabletAnimator.fovMultiplier()
+                * dev.galacticraft.mod.client.render.vehicle.VehicleDrivingHud.getFirstPersonFovMultiplier();
         if (mult < 0.999) {
             cir.setReturnValue(cir.getReturnValue() * mult);
         }

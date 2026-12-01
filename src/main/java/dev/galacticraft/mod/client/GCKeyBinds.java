@@ -49,17 +49,26 @@ import org.lwjgl.glfw.GLFW;
 
 @SuppressWarnings("UnstableApiUsage")
 public class GCKeyBinds {
-    public static final KeyMapping OPEN_CELESTIAL_SCREEN = new KeyMapping(Translations.Keybindings.OPEN_CELESTIAL_SCREEN, GLFW.GLFW_KEY_M, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping OPEN_ROCKET_INVENTORY = new KeyMapping(Translations.Keybindings.ROCKET_INVENTORY, GLFW.GLFW_KEY_F, KeyMapping.CATEGORY_INVENTORY);
-    public static final KeyMapping OPEN_AEROSPACE_MANUAL = new KeyMapping(Translations.Keybindings.OPEN_AEROSPACE_MANUAL, GLFW.GLFW_KEY_G, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping CYCLE_ROCKET_SYMMETRY = new KeyMapping("key.galacticraft.cycle_rocket_symmetry", GLFW.GLFW_KEY_R, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping ROCKET_LES_ABORT = new KeyMapping("key.galacticraft.rocket_les_abort", GLFW.GLFW_KEY_BACKSPACE, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping ROCKET_LANDING_GEAR = new KeyMapping("key.galacticraft.rocket_landing_gear", GLFW.GLFW_KEY_V, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping ROCKET_ENGINE_CUTOFF = new KeyMapping("key.galacticraft.rocket_engine_cutoff", GLFW.GLFW_KEY_X, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping OPEN_VEHICLE_PANEL = new KeyMapping("key.galacticraft.vehicle_panel", GLFW.GLFW_KEY_P, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping AIRCRAFT_THROTTLE_UP = new KeyMapping("key.galacticraft.aircraft_throttle_up", GLFW.GLFW_KEY_R, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping AIRCRAFT_THROTTLE_DOWN = new KeyMapping("key.galacticraft.aircraft_throttle_down", GLFW.GLFW_KEY_C, KeyMapping.CATEGORY_MISC);
-    public static final KeyMapping AIRCRAFT_THROTTLE_CUTOFF = new KeyMapping("key.galacticraft.aircraft_throttle_cutoff", GLFW.GLFW_KEY_X, KeyMapping.CATEGORY_MISC);
+    public static final String CATEGORY_GALACTICRAFT = "key.categories.galacticraft";
+
+    public static final KeyMapping OPEN_CELESTIAL_SCREEN = new KeyMapping(Translations.Keybindings.OPEN_CELESTIAL_SCREEN, GLFW.GLFW_KEY_M, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping OPEN_ROCKET_INVENTORY = new KeyMapping(Translations.Keybindings.ROCKET_INVENTORY, GLFW.GLFW_KEY_F, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping OPEN_AEROSPACE_MANUAL = new KeyMapping(Translations.Keybindings.OPEN_AEROSPACE_MANUAL, GLFW.GLFW_KEY_G, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping CYCLE_ROCKET_SYMMETRY = new KeyMapping("key.galacticraft.cycle_rocket_symmetry", GLFW.GLFW_KEY_R, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping ROCKET_LES_ABORT = new KeyMapping("key.galacticraft.rocket_les_abort", GLFW.GLFW_KEY_BACKSPACE, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping ROCKET_LANDING_GEAR = new KeyMapping("key.galacticraft.rocket_landing_gear", GLFW.GLFW_KEY_V, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping ROCKET_ENGINE_CUTOFF = new KeyMapping("key.galacticraft.rocket_engine_cutoff", GLFW.GLFW_KEY_X, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping OPEN_VEHICLE_PANEL = new KeyMapping("key.galacticraft.vehicle_panel", GLFW.GLFW_KEY_P, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping AIRCRAFT_THROTTLE_UP = new KeyMapping("key.galacticraft.aircraft_throttle_up", GLFW.GLFW_KEY_R, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping AIRCRAFT_THROTTLE_DOWN = new KeyMapping("key.galacticraft.aircraft_throttle_down", GLFW.GLFW_KEY_C, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping AIRCRAFT_THROTTLE_CUTOFF = new KeyMapping("key.galacticraft.aircraft_throttle_cutoff", GLFW.GLFW_KEY_X, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping TRANSPORTER_DOCK_ACTION = new KeyMapping("key.galacticraft.transporter_dock", GLFW.GLFW_KEY_U, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping TRANSPORTER_TILT_ACTION = new KeyMapping("key.galacticraft.transporter_tilt", GLFW.GLFW_KEY_O, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping VEHICLE_ENGINE_TOGGLE = new KeyMapping("key.galacticraft.vehicle_ignition", GLFW.GLFW_KEY_I, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping VEHICLE_BRAKE_TOGGLE = new KeyMapping("key.galacticraft.vehicle_brake", GLFW.GLFW_KEY_B, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping VEHICLE_HEADLIGHTS_TOGGLE = new KeyMapping("key.galacticraft.vehicle_headlights", GLFW.GLFW_KEY_L, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping VEHICLE_ZOOM_IN = new KeyMapping("key.galacticraft.vehicle_zoom_in", GLFW.GLFW_KEY_KP_ADD, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping VEHICLE_ZOOM_OUT = new KeyMapping("key.galacticraft.vehicle_zoom_out", GLFW.GLFW_KEY_KP_SUBTRACT, CATEGORY_GALACTICRAFT);
 
     public static void register() {
         KeyBindingHelper.registerKeyBinding(OPEN_CELESTIAL_SCREEN);
@@ -73,6 +82,13 @@ public class GCKeyBinds {
         KeyBindingHelper.registerKeyBinding(AIRCRAFT_THROTTLE_UP);
         KeyBindingHelper.registerKeyBinding(AIRCRAFT_THROTTLE_DOWN);
         KeyBindingHelper.registerKeyBinding(AIRCRAFT_THROTTLE_CUTOFF);
+        KeyBindingHelper.registerKeyBinding(TRANSPORTER_DOCK_ACTION);
+        KeyBindingHelper.registerKeyBinding(TRANSPORTER_TILT_ACTION);
+        KeyBindingHelper.registerKeyBinding(VEHICLE_ENGINE_TOGGLE);
+        KeyBindingHelper.registerKeyBinding(VEHICLE_BRAKE_TOGGLE);
+        KeyBindingHelper.registerKeyBinding(VEHICLE_HEADLIGHTS_TOGGLE);
+        KeyBindingHelper.registerKeyBinding(VEHICLE_ZOOM_IN);
+        KeyBindingHelper.registerKeyBinding(VEHICLE_ZOOM_OUT);
     }
 
     public static void handleKeybinds(Minecraft client) {
@@ -95,6 +111,20 @@ public class GCKeyBinds {
                 while (OPEN_VEHICLE_PANEL.consumeClick()) {
                 }
                 while (AIRCRAFT_THROTTLE_CUTOFF.consumeClick()) {
+                }
+                while (TRANSPORTER_DOCK_ACTION.consumeClick()) {
+                }
+                while (TRANSPORTER_TILT_ACTION.consumeClick()) {
+                }
+                while (VEHICLE_ENGINE_TOGGLE.consumeClick()) {
+                }
+                while (VEHICLE_BRAKE_TOGGLE.consumeClick()) {
+                }
+                while (VEHICLE_HEADLIGHTS_TOGGLE.consumeClick()) {
+                }
+                while (VEHICLE_ZOOM_IN.consumeClick()) {
+                }
+                while (VEHICLE_ZOOM_OUT.consumeClick()) {
                 }
                 return;
             }

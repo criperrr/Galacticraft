@@ -439,15 +439,15 @@ public final class VehicleRegistry {
                         new VehicleHardpoint("wheel_mr", HardpointType.LOCOMOTION, 1.74, 0.82, 0.0, VehicleSizeClass.LARGE, true),
                         new VehicleHardpoint("wheel_rl", HardpointType.LOCOMOTION, -1.74, 0.82, -2.85, VehicleSizeClass.LARGE, true),
                         new VehicleHardpoint("wheel_rr", HardpointType.LOCOMOTION, 1.74, 0.82, -2.85, VehicleSizeClass.LARGE, true),
-                        new VehicleHardpoint("motor_main", HardpointType.MOTOR, 0.95, 1.25, 3.20, VehicleSizeClass.LARGE, true),
-                        new VehicleHardpoint("powerplant_main", HardpointType.POWERPLANT, 0.95, 1.25, 2.55, VehicleSizeClass.LARGE, true),
-                        new VehicleHardpoint("powerplant_aux", HardpointType.POWERPLANT, 0.0, 0.90, -1.65, VehicleSizeClass.MEDIUM, false),
-                        new VehicleHardpoint("seat_pilot", HardpointType.SEAT, -0.95, 1.38, 3.25, VehicleSizeClass.LARGE, true),
-                        new VehicleHardpoint("seat_passenger_left", HardpointType.SEAT, -0.95, 1.38, 2.55, VehicleSizeClass.LARGE, false),
-                        new VehicleHardpoint("dash_left", HardpointType.DASHBOARD, -1.25, 1.85, 3.95, VehicleSizeClass.SMALL, false),
-                        new VehicleHardpoint("dash_center", HardpointType.DASHBOARD, -0.95, 1.85, 3.95, VehicleSizeClass.SMALL, false),
-                        new VehicleHardpoint("dash_right", HardpointType.DASHBOARD, -0.65, 1.85, 3.95, VehicleSizeClass.SMALL, false),
-                        new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 0.95, 2.05, 3.20, VehicleSizeClass.SMALL, false)
+                        new VehicleHardpoint("motor_main", HardpointType.MOTOR, 0.98, 1.18, 3.28, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("powerplant_main", HardpointType.POWERPLANT, 0.98, 1.18, 2.46, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("powerplant_aux", HardpointType.POWERPLANT, -0.98, 1.38, 1.48, VehicleSizeClass.MEDIUM, false),
+                        new VehicleHardpoint("seat_pilot", HardpointType.SEAT, -0.98, 0.86, 3.18, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("seat_passenger_left", HardpointType.SEAT, -0.98, 0.86, 2.48, VehicleSizeClass.LARGE, false),
+                        new VehicleHardpoint("dash_left", HardpointType.DASHBOARD, -1.29, 1.38, 3.95, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("dash_center", HardpointType.DASHBOARD, -0.98, 1.38, 3.95, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("dash_right", HardpointType.DASHBOARD, -0.67, 1.38, 3.95, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 1.18, 1.72, 3.85, VehicleSizeClass.SMALL, false)
                 )
         ));
 

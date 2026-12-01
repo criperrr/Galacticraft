@@ -191,12 +191,17 @@ public class VehicleControlPanelScreen extends Screen {
             }
         }
 
-        // 2b-bis. Rocket Transporter-Erector dock/erect button above left side of panel
+        // 2b-bis. Rocket Transporter-Erector dock/erect + manual raise/lower buttons above left side of panel
         if (this.vehicle.isRocketTransporter()) {
             int barX = this.panelX + 10;
             int barY = this.panelY - 22;
-            if (hit(mouseX, mouseY, barX, barY, 154, 18)) {
+            int dockW = this.vehicle.hasCarriedRocket() ? 116 : 154;
+            if (hit(mouseX, mouseY, barX, barY, dockW, 18)) {
                 this.sendAction("rocket_dock_action", "", "");
+                return true;
+            }
+            if (this.vehicle.hasCarriedRocket() && hit(mouseX, mouseY, barX + 120, barY, 92, 18)) {
+                this.sendAction("rocket_tilt_toggle", "", "");
                 return true;
             }
         }
@@ -281,9 +286,10 @@ public class VehicleControlPanelScreen extends Screen {
             String label;
             int col;
             boolean active;
+            int erectMode = this.vehicle.getErectingMode();
             if (this.vehicle.isErecting()) {
                 int pct = Math.round(this.vehicle.getErectProgress() * 100.0F);
-                label = "ERGUENDO (" + pct + "%)";
+                label = ((erectMode == 2 || erectMode == 4) ? "BAIXANDO " : "ERGUENDO ") + pct + "%";
                 col = 0xFFFFB84D;
                 active = true;
             } else if (this.vehicle.hasCarriedRocket()) {
@@ -295,7 +301,13 @@ public class VehicleControlPanelScreen extends Screen {
                 col = 0xFF2ED1FF;
                 active = false;
             }
-            drawRockerSwitch(g, swX, barY, 154, 18, label, active, col, mouseX, mouseY);
+            int dockW = this.vehicle.hasCarriedRocket() ? 116 : 154;
+            drawRockerSwitch(g, swX, barY, dockW, 18, label, active, col, mouseX, mouseY);
+            if (this.vehicle.hasCarriedRocket()) {
+                boolean upright = this.vehicle.getErectProgress() >= 0.5F;
+                String tiltLabel = upright ? "DEITAR (0°)" : "ERGUER (90°)";
+                drawRockerSwitch(g, swX + 120, barY, 92, 18, tiltLabel, erectMode == 3 || erectMode == 4, 0xFFFFD166, mouseX, mouseY);
+            }
         }
         if (this.vehicle.getDerivedStats().hasAiCore()) {
             int aiX = x + this.panelW - 110;
