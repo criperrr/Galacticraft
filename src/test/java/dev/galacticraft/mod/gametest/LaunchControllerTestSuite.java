@@ -28,8 +28,11 @@ import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.api.rocket.part.modular.RocketLivery;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
+import dev.galacticraft.api.vehicle.VehicleConfiguration;
+import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.machinelib.api.machine.MachineStatuses;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity;
@@ -41,11 +44,15 @@ import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEn
 import dev.galacticraft.mod.content.block.platform.HangarTerminalBlock;
 import dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock;
 import dev.galacticraft.mod.content.block.platform.ReinforcedLaunchPadBlock;
+import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
+import dev.galacticraft.mod.content.vehicle.VehicleFabricatorRecipes;
 import dev.galacticraft.mod.world.data.LaunchFrequencySavedData;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
@@ -1156,6 +1163,132 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         data.unregisterFrequencyIfMatches(7802, remoteHangarGlobal);
         helper.setBlock(ctrlARel, Blocks.AIR.defaultBlockState());
         remoteLevel.setBlockAndUpdate(remoteCtrlAbs, Blocks.AIR.defaultBlockState());
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 140)
+    public void testRocketTransporterHorizontalHangarToLandingPadCycle(GameTestHelper helper) {
+        helper.assertTrue(VehicleFabricatorRecipes.find(VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER) != null,
+                "Expected VehicleFabricatorRecipes blueprint for CHASSIS_ROCKET_TRANSPORTER");
+        helper.assertTrue(VehicleFabricatorRecipes.find(VehicleRegistry.PART_HEAVY_TRACKS) != null,
+                "Expected VehicleFabricatorRecipes blueprint for PART_HEAVY_TRACKS");
+
+        ServerLevel level = helper.getLevel();
+        BlockPos hangarRel = new BlockPos(5, 1, 14);
+        helper.setBlock(hangarRel, GCBlocks.HANGAR_TERMINAL.defaultBlockState()
+                .setValue(HangarTerminalBlock.FACING, Direction.SOUTH));
+        HangarTerminalBlockEntity horizontalHangar = helper.getBlockEntity(hangarRel);
+        helper.assertTrue(horizontalHangar != null, "Expected HangarTerminalBlockEntity");
+        horizontalHangar.setPlatformType(PlatformType.HORIZONTAL);
+        horizontalHangar.setPlatformSize(PlatformSize.SIZE_3X3);
+        helper.assertTrue(horizontalHangar.assemblePlatform(true), "Expected formed horizontal 3x3 hangar");
+        assemble3x3CargoRocket(helper, horizontalHangar);
+        helper.assertTrue(horizontalHangar.creativeToggleFillRocket(), "Expected horizontal rocket fueled");
+        horizontalHangar.getRocketCargo().setItem(0, new ItemStack(Items.DIAMOND, 12));
+
+        // Verify horizontal parts were spawned lying down (HORIZONTAL == true)
+        for (BlockPos p : horizontalHangar.getAssembledRocketPartPositions()) {
+            helper.assertTrue(level.getBlockState(p).getValue(ModularRocketPartBlock.HORIZONTAL),
+                    "Expected assembled horizontal rocket part blockstate HORIZONTAL=true at " + p);
+        }
+
+        // Assemble Rocket Transporter part-by-part just like every other modular vehicle
+        ModularVehicleEntity tel = GCEntityTypes.MODULAR_VEHICLE.create(level);
+        helper.assertTrue(tel != null, "Expected ModularVehicleEntity for TEL");
+        BlockPos hangarPadCenter = horizontalHangar.getPadCenterPos();
+        tel.setPos(hangarPadCenter.getX() + 0.5, hangarPadCenter.getY() + 1.05, hangarPadCenter.getZ() + 0.5);
+        tel.setConfiguration(VehicleConfiguration.emptyChassis(VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER));
+        level.addFreshEntity(tel);
+
+        helper.assertTrue(!tel.getDerivedStats().isDrivable(), "Bare TEL chassis must not be drivable before assembly");
+        var builderPlayer = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        builderPlayer.getAbilities().instabuild = true;
+        for (int i = 0; i < 6; i++) {
+            tel.tryInstallPart(builderPlayer, new ItemStack(GCItems.HEAVY_TRACKS), VehicleRegistry.PART_HEAVY_TRACKS);
+        }
+        tel.tryInstallPart(builderPlayer, new ItemStack(GCItems.LOX_FUEL_ENGINE), VehicleRegistry.PART_LOX_ENGINE);
+        tel.tryInstallPart(builderPlayer, new ItemStack(GCItems.BATTERY_BANK), VehicleRegistry.PART_BATTERY_BANK);
+        tel.tryInstallPart(builderPlayer, new ItemStack(GCItems.PILOT_COCKPIT_SEAT), VehicleRegistry.PART_PILOT_SEAT);
+
+        helper.assertTrue(tel.getDerivedStats().isDrivable(), "Assembled TEL must be drivable");
+        helper.assertTrue(tel.getDerivedStats().skidSteerEnabled(), "Tracked TEL must enable skid-steer");
+        helper.assertTrue(tel.isPressurizedCabin(), "TEL cab must be pressurized");
+
+        // 1. Dock TEL to horizontal hangar -> picks up rocket lying down (0 deg)
+        helper.assertTrue(tel.dockOrDeployNearestPad(builderPlayer), "Expected TEL to dock and pick up horizontal rocket");
+        helper.assertTrue(tel.hasCarriedRocket(), "Expected TEL to carry detached rocket");
+        helper.assertTrue(tel.getCarriedRocketTag().getBoolean("Horizontal"), "Expected carried tag Horizontal=true");
+        helper.assertTrue(tel.getErectProgress() == 0.0F, "Expected horizontal rocket picked up at 0 deg (erect=0)");
+        helper.assertTrue(!horizontalHangar.isRocketAssembled(), "Expected horizontal hangar cleared after pickup");
+
+        // 2. Prepare standalone LandingPadTerminal well outside 14m scan radius of hangar
+        BlockPos landPadAbs = helper.absolutePos(hangarRel).offset(48, 0, 0);
+        level.getChunk(landPadAbs.getX() >> 4, landPadAbs.getZ() >> 4);
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -10; dz <= 4; dz++) {
+                level.setBlockAndUpdate(landPadAbs.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 16; dy++) {
+                    level.setBlockAndUpdate(landPadAbs.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        level.setBlockAndUpdate(landPadAbs, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity landingPad = (LandingPadTerminalBlockEntity) level.getBlockEntity(landPadAbs);
+        helper.assertTrue(landingPad != null, "Expected LandingPadTerminalBlockEntity");
+        landingPad.setPadSize(PlatformSize.SIZE_3X3);
+        helper.assertTrue(landingPad.formLandingPad(null, true), "Expected formed 3x3 LandingPadTerminal");
+
+        // Move TEL next to the LandingPadTerminal and initiate hydraulic erection (0 -> 90 deg) & deploy
+        BlockPos landCenter = landingPad.getPadCenterPos();
+        tel.setPos(landCenter.getX() + 0.5, landCenter.getY() + 1.05, landCenter.getZ() + 0.5);
+        helper.assertTrue(tel.dockOrDeployNearestPad(builderPlayer), "Expected TEL to start hydraulic erection toward Landing Pad");
+        helper.assertTrue(tel.isErecting(), "Expected TEL hydraulic boom erecting");
+        helper.assertTrue(tel.hasCarriedRocket(), "Rocket must remain clamped to TEL during hydraulic lift");
+
+        for (int t = 0; t < 70 && tel.isErecting(); t++) {
+            tel.tick();
+        }
+        helper.assertTrue(!tel.isErecting(), "Expected hydraulic erection to complete within 70 ticks");
+        helper.assertTrue(!tel.hasCarriedRocket(), "Expected TEL bed empty after deploying rocket onto Landing Pad");
+        helper.assertTrue(tel.getErectProgress() == 1.0F, "Expected boom fully vertical (erect=1.0) at deploy");
+        helper.assertTrue(landingPad.isRocketDocked(), "Expected LandingPadTerminal to dock erected rocket");
+        helper.assertTrue(landingPad.isRocketFullyFueled(), "Expected full propellant preserved across TEL transport");
+        helper.assertTrue(countItem(landingPad.getRocketCargo(), Items.DIAMOND) == 12,
+                "Expected all 12 cargo diamonds preserved on LandingPadTerminal");
+        for (BlockPos p : landingPad.getAssembledRocketPartPositions()) {
+            helper.assertTrue(!level.getBlockState(p).getValue(ModularRocketPartBlock.HORIZONTAL),
+                    "Expected deployed LandingPad rocket part standing upright (HORIZONTAL=false) at " + p);
+        }
+
+        // 3. Also verify TEL can pick a rocket BACK UP from LandingPadTerminal in vertical orientation
+        helper.assertTrue(tel.dockOrDeployNearestPad(builderPlayer), "Expected TEL to pick rocket back up from LandingPadTerminal");
+        helper.assertTrue(tel.hasCarriedRocket(), "Expected TEL carrying rocket picked up from LandingPad");
+        helper.assertTrue(!tel.getCarriedRocketTag().getBoolean("Horizontal"), "Expected vertical rocket tag (Horizontal=false)");
+        helper.assertTrue(tel.getErectProgress() == 1.0F, "Expected vertical pickup at erect=1.0");
+        helper.assertTrue(!landingPad.isRocketDocked(), "Expected LandingPadTerminal empty after pickup");
+
+        // 4. Verify manual hydraulic tilt lowers the vertical rocket to 0 deg for driving and raises back to 90 deg
+        helper.assertTrue(tel.toggleCarriedRocketTilt(builderPlayer), "Expected manual tilt to start lowering vertical rocket");
+        helper.assertTrue(tel.getErectingMode() == 4, "Expected manual lower mode (4)");
+        for (int t = 0; t < 70 && tel.isErecting(); t++) {
+            tel.tick();
+        }
+        helper.assertTrue(!tel.isErecting() && tel.getErectProgress() == 0.0F, "Expected rocket lowered flat (0 deg) for horizontal driving");
+        helper.assertTrue(tel.hasCarriedRocket(), "Rocket must remain clamped to TEL after manual lower");
+
+        helper.assertTrue(tel.toggleCarriedRocketTilt(builderPlayer), "Expected manual tilt to start raising rocket back to vertical");
+        helper.assertTrue(tel.getErectingMode() == 3, "Expected manual raise mode (3)");
+        for (int t = 0; t < 70 && tel.isErecting(); t++) {
+            tel.tick();
+        }
+        helper.assertTrue(!tel.isErecting() && tel.getErectProgress() == 1.0F, "Expected rocket raised back to 90 deg");
+        helper.assertTrue(tel.hasCarriedRocket(), "Rocket must remain clamped to TEL after manual raise");
+
+        // Cleanup
+        tel.discard();
+        landingPad.disassembleLandingPad();
+        level.setBlockAndUpdate(landPadAbs, Blocks.AIR.defaultBlockState());
         helper.succeed();
     }
 }
