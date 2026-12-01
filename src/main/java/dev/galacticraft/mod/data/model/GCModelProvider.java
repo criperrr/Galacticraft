@@ -314,6 +314,7 @@ public class GCModelProvider extends FabricModelProvider {
         this.createGantryCraneRail(generator);
         this.createHorizontalHandcraftedModelBlock(generator, GCBlocks.PLATFORM_UPGRADE_SOCKET);
         this.createHangarTerminal(generator);
+        this.createLandingPadTerminal(generator);
         generator.createAirLikeBlock(GCBlocks.PLATFORM_PROXY, GCItems.COMPRESSED_STEEL);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_COMMAND);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_ENGINE);
@@ -505,6 +506,11 @@ public class GCModelProvider extends FabricModelProvider {
         MachineModelGenerator.createTrivialMachine(generator, GCBlocks.CARGO_UNLOADER, TextureProvider.builder(Constant.MOD_ID)
                 .sides("block/machine_side")
                 .front("block/cargo_unloader_front")
+                .build()
+        );
+        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.LAUNCH_CONTROLLER, TextureProvider.builder(Constant.MOD_ID)
+                .sides("block/machine_side")
+                .front("block/launch_controller_front")
                 .build()
         );
 
@@ -1436,16 +1442,27 @@ public class GCModelProvider extends FabricModelProvider {
         ResourceLocation sideModel = Constant.id("block/reinforced_launch_pad_side");
         ResourceLocation cornerModel = Constant.id("block/reinforced_launch_pad_corner");
 
-        PropertyDispatch.C2<ReinforcedLaunchPadBlock.PadPart, Direction> dispatch = PropertyDispatch.properties(
+        ResourceLocation formedStandaloneModel = Constant.id("block/landing_pad_formed_standalone");
+        ResourceLocation formedCenterModel = Constant.id("block/landing_pad_formed_center");
+        ResourceLocation formedSideModel = Constant.id("block/landing_pad_formed_side");
+        ResourceLocation formedCornerModel = Constant.id("block/landing_pad_formed_corner");
+
+        PropertyDispatch.C3<ReinforcedLaunchPadBlock.PadPart, Direction, Boolean> dispatch = PropertyDispatch.properties(
                 ReinforcedLaunchPadBlock.PART,
-                ReinforcedLaunchPadBlock.FACING
+                ReinforcedLaunchPadBlock.FACING,
+                ReinforcedLaunchPadBlock.LANDING_PAD
         );
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             VariantProperties.Rotation rot = getRotationFromDirection(direction);
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.STANDALONE, direction, Variant.variant().with(VariantProperties.MODEL, standaloneModel));
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CENTER, direction, Variant.variant().with(VariantProperties.MODEL, centerModel));
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.SIDE, direction, Variant.variant().with(VariantProperties.MODEL, sideModel).with(VariantProperties.Y_ROT, rot));
-            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CORNER, direction, Variant.variant().with(VariantProperties.MODEL, cornerModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.STANDALONE, direction, false, Variant.variant().with(VariantProperties.MODEL, standaloneModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CENTER, direction, false, Variant.variant().with(VariantProperties.MODEL, centerModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.SIDE, direction, false, Variant.variant().with(VariantProperties.MODEL, sideModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CORNER, direction, false, Variant.variant().with(VariantProperties.MODEL, cornerModel).with(VariantProperties.Y_ROT, rot));
+
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.STANDALONE, direction, true, Variant.variant().with(VariantProperties.MODEL, formedStandaloneModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CENTER, direction, true, Variant.variant().with(VariantProperties.MODEL, formedCenterModel));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.SIDE, direction, true, Variant.variant().with(VariantProperties.MODEL, formedSideModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(ReinforcedLaunchPadBlock.PadPart.CORNER, direction, true, Variant.variant().with(VariantProperties.MODEL, formedCornerModel).with(VariantProperties.Y_ROT, rot));
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, standaloneModel);
@@ -1485,6 +1502,25 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, model);
+    }
+
+    private void createLandingPadTerminal(BlockModelGenerators generator) {
+        Block block = GCBlocks.LANDING_PAD_TERMINAL;
+        TextureMapping mapping = new TextureMapping()
+                .put(TextureSlot.TOP, Constant.id("block/machine_side"))
+                .put(TextureSlot.SIDE, Constant.id("block/machine_side"))
+                .put(TextureSlot.FRONT, Constant.id("block/landing_pad_terminal_front"));
+        ResourceLocation model = ModelTemplates.CUBE_ORIENTABLE.create(block, mapping, generator.modelOutput);
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock.FACING,
+                dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock.ACTIVE
+        );
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(direction);
+            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
     }
 
     private void createHangarTerminal(BlockModelGenerators generator) {

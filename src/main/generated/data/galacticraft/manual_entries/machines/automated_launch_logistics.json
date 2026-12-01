@@ -1,0 +1,65 @@
+{
+  "era": 2,
+  "icon_item": "galacticraft:launch_controller",
+  "id": "galacticraft:machines/automated_launch_logistics",
+  "order": 95,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.launch_logistics.body1",
+      "callout": "manual.galacticraft.entry.launch_logistics.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.launch_logistics.h1",
+      "link_entries": [
+        "galacticraft:machines/launch_pad_3d",
+        "galacticraft:mission/vehicle_cargo_crates"
+      ],
+      "showcase_items": [
+        "galacticraft:launch_controller",
+        "galacticraft:cargo_loader",
+        "galacticraft:cargo_unloader",
+        "galacticraft:frequency_module"
+      ]
+    },
+    {
+      "type": "flowchart",
+      "caption": "manual.galacticraft.entry.launch_logistics.flow_cap",
+      "steps": [
+        {
+          "detail": "manual.galacticraft.flow.launch.d1",
+          "icon": "galacticraft:cargo_loader",
+          "title": "manual.galacticraft.flow.launch.s1"
+        },
+        {
+          "color": -680437,
+          "detail": "manual.galacticraft.flow.launch.d2",
+          "icon": "galacticraft:launch_controller",
+          "title": "manual.galacticraft.flow.launch.s2"
+        },
+        {
+          "color": -15681151,
+          "detail": "manual.galacticraft.flow.launch.d3",
+          "icon": "galacticraft:hangar_terminal",
+          "title": "manual.galacticraft.flow.launch.s3"
+        },
+        {
+          "color": -5745161,
+          "detail": "manual.galacticraft.flow.launch.d4",
+          "icon": "galacticraft:cargo_unloader",
+          "title": "manual.galacticraft.flow.launch.s4"
+        }
+      ],
+      "title": "manual.galacticraft.entry.launch_logistics.flow_title"
+    }
+  ],
+  "related_items": [
+    "galacticraft:launch_controller",
+    "galacticraft:landing_pad_terminal",
+    "galacticraft:cargo_loader",
+    "galacticraft:cargo_unloader",
+    "galacticraft:fuel_loader",
+    "galacticraft:hangar_terminal"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.launch_logistics.title"
+}

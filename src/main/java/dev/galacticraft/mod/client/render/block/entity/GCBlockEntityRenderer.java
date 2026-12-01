@@ -35,6 +35,7 @@ public class GCBlockEntityRenderer {
         BlockEntityRenderers.register(GCBlockEntityTypes.ROCKET_WORKBENCH, RocketWorkbenchBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.FLAG, FlagBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.HANGAR_TERMINAL, HangarTerminalBlockEntityRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.LANDING_PAD_TERMINAL, LandingPadTerminalBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.MODULAR_ROCKET_PART, ModularRocketPartBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.HELIUM3_FUSION_REACTOR, Helium3FusionReactorRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OBSERVATORY_TELESCOPE, PlanetaryLabRenderers.TelescopeRenderer::new);

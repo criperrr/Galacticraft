@@ -40,6 +40,7 @@ public class GCClientPacketReceiver {
         register(SyncActiveUnmannedRocketsPayload.TYPE);
         register(StartRocketRemotePayload.TYPE);
         register(OpenUnmannedCelestialScreenPayload.TYPE);
+        register(SyncLaunchDestinationsPayload.TYPE);
     }
 
     public static <P extends S2CPayload> void register(CustomPacketPayload.Type<P> type) {

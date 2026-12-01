@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "F": {
+      "item": "galacticraft:frequency_module"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "DFD",
+    "AWA",
+    "DRD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:launch_controller"
+  }
+}

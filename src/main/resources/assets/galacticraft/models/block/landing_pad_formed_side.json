@@ -1,0 +1,38 @@
+{
+  "credit": "Made for Galacticraft 5 — Surviving Mars Multiblock Landing Pad",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "galacticraft:block/landing_pad_edge",
+    "top": "galacticraft:block/landing_pad_edge",
+    "side": "galacticraft:block/landing_pad_side",
+    "curb": "galacticraft:block/landing_pad_edge",
+    "bottom": "galacticraft:block/landing_pad_side"
+  },
+  "elements": [
+    {
+      "name": "landing_deck_slab",
+      "from": [0, 0, 0],
+      "to": [16, 7, 16],
+      "faces": {
+        "north": { "uv": [0, 9, 16, 16], "texture": "#side", "cullface": "north" },
+        "east":  { "uv": [0, 9, 16, 16], "texture": "#side", "cullface": "east" },
+        "south": { "uv": [0, 9, 16, 16], "texture": "#side", "cullface": "south" },
+        "west":  { "uv": [0, 9, 16, 16], "texture": "#side", "cullface": "west" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#top" },
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#bottom", "cullface": "down" }
+      }
+    },
+    {
+      "name": "raised_hazard_curb",
+      "from": [0, 7, 0],
+      "to": [16, 9, 3],
+      "faces": {
+        "north": { "uv": [0, 7, 16, 9], "texture": "#side", "cullface": "north" },
+        "south": { "uv": [0, 7, 16, 9], "texture": "#side" },
+        "east":  { "uv": [0, 7, 3, 9],  "texture": "#side", "cullface": "east" },
+        "west":  { "uv": [13, 7, 16, 9], "texture": "#side", "cullface": "west" },
+        "up":    { "uv": [0, 0, 16, 3], "texture": "#curb" }
+      }
+    }
+  ]
+}

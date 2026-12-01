@@ -41,6 +41,7 @@ import dev.galacticraft.mod.Galacticraft;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCFluids;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.machine.FuelLoaderBlock;
 import dev.galacticraft.mod.content.block.special.launchpad.AbstractLaunchPad;
 import dev.galacticraft.mod.content.block.special.launchpad.LaunchPadBlockEntity;
@@ -49,6 +50,7 @@ import dev.galacticraft.mod.screen.FuelLoaderMenu;
 import dev.galacticraft.mod.util.FluidUtil;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -163,7 +165,17 @@ public class FuelLoaderBlockEntity extends MachineBlockEntity {
             return MachineStatuses.NOT_ENOUGH_ENERGY;
         }
 
-        if (this.linkedRocket == null) {
+        Storage<FluidVariant> targetFuelTank = null;
+        if (this.linkedRocket != null) {
+            targetFuelTank = this.linkedRocket.getFuelTank();
+        } else {
+            ModularPadHost padHost = PadLinkHelper.findAdjacentPadHost(level, pos);
+            if (padHost != null && padHost.isPadFormed() && padHost.isRocketDocked() && !padHost.isLaunchSequenceActive()) {
+                targetFuelTank = padHost.getRocketFluidStorage();
+            }
+        }
+
+        if (targetFuelTank == null) {
             this.incrementProgress(false);
             return GCMachineStatuses.NO_ROCKET;
         }
@@ -171,7 +183,7 @@ public class FuelLoaderBlockEntity extends MachineBlockEntity {
         FluidResourceSlot slot = this.fluidStorage().slot(FUEL_TANK);
 
         try (Transaction transaction = Transaction.openOuter()) {
-            long insert = this.linkedRocket.getFuelTank().insert(FluidVariant.of(slot.getResource(), slot.getComponents()), Math.min(TRANSFER_RATE, slot.getAmount()), transaction);
+            long insert = targetFuelTank.insert(FluidVariant.of(slot.getResource(), slot.getComponents()), Math.min(TRANSFER_RATE, slot.getAmount()), transaction);
             if (insert > 0) {
                 this.incrementProgress(true);
                 this.energyStorage().extract(Galacticraft.CONFIG.fuelLoaderEnergyConsumptionRate());

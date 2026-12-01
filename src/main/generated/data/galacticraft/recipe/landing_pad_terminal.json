@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "P": {
+      "item": "galacticraft:reinforced_launch_pad"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "AGA",
+    "PWP",
+    "APA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:landing_pad_terminal"
+  }
+}

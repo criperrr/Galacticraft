@@ -38,6 +38,9 @@ import dev.galacticraft.mod.config.GCConfigUtil;
 import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.GCStats;
 import dev.galacticraft.mod.content.advancements.GCTriggers;
+import dev.galacticraft.mod.content.block.entity.ModularPadHost;
+import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.PadLinkHelper;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
 import dev.galacticraft.mod.content.block.platform.HangarTerminalBlock;
 import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
@@ -53,12 +56,15 @@ import dev.galacticraft.mod.network.s2c.OpenCelestialScreenPayload;
 import dev.galacticraft.mod.network.s2c.ResetPerspectivePacket;
 import dev.galacticraft.mod.particle.EntityParticleOption;
 import dev.galacticraft.mod.particle.GCParticleTypes;
+import dev.galacticraft.mod.world.data.LaunchFrequencySavedData;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -67,8 +73,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -85,8 +95,10 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,6 +107,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -113,6 +126,14 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     public static final int CRASH_ARM_DELAY_TICKS = 20;
     public static final int PASSENGER_WATCHDOG_TICKS = 60;
     public static final int VACUUM_NOZZLE_BLOWOUT_TICKS = 40;
+    public static final double AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y = 800.0;
+    /** Radius 3 grants ChunkLevel 30/31 (ENTITY_TICKING) across the 3x3 chunk neighborhood covering pads straddling chunk borders. */
+    public static final int AUTONOMOUS_ARRIVAL_TICKET_RADIUS = 3;
+    public static final TicketType<ChunkPos> AUTONOMOUS_ARRIVAL_TICKET = TicketType.create(
+            "gc_autonomous_rocket_arrival",
+            Comparator.comparingLong(ChunkPos::toLong),
+            600
+    );
 
     /**
      * Optional client-only cache cleanup hook invoked from {@link #onClientRemoval()}.
@@ -195,6 +216,17 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private final List<VehiclePartEntity> childHitboxes = new ArrayList<>();
     private int childHitboxSignature = -1;
     private @Nullable UUID remoteOperatorUuid = null;
+    private boolean autonomousLaunch = false;
+    private int autonomousOriginFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
+    private int autonomousDestinationFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
+    private @Nullable ResourceKey<Level> autonomousOriginDimension = null;
+    private @Nullable BlockPos autonomousOriginTerminalPos = null;
+    private @Nullable BlockPos autonomousOriginPadCenter = null;
+    private @Nullable BlockPos autonomousOriginControllerPos = null;
+    private boolean autonomousReturningToOrigin = false;
+    private @Nullable BlockPos autonomousTargetPadCenter = null;
+    private @Nullable BlockPos autonomousTargetTerminalPos = null;
+    private @Nullable ChunkPos activeArrivalTicketChunk = null;
 
     // Control inputs & runtime counters
     private float pilotPitchInput = 0.0F;
@@ -505,6 +537,121 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         return this.remoteOperatorUuid != null && this.remoteOperatorUuid.equals(player.getUUID());
     }
 
+    public boolean isAutonomousLaunch() {
+        return this.autonomousLaunch;
+    }
+
+    public int getAutonomousOriginFrequency() {
+        return this.autonomousOriginFrequency;
+    }
+
+    public int getAutonomousDestinationFrequency() {
+        return this.autonomousDestinationFrequency;
+    }
+
+    public boolean isAutonomousReturningToOrigin() {
+        return this.autonomousReturningToOrigin;
+    }
+
+    public @Nullable BlockPos getAutonomousTargetPadCenter() {
+        return this.autonomousTargetPadCenter;
+    }
+
+    /**
+     * Configures this rocket for an automated, unmanned pad-to-pad ascent initiated by a
+     * {@link LaunchControllerBlockEntity}. Disables passenger watchdog aborts and stores the
+     * origin pad coordinates for safe fallback return if the destination is occupied or destroyed.
+     */
+    public void configureAutonomousRoute(
+            int originFrequency,
+            int destinationFrequency,
+            @NotNull ResourceKey<Level> originDimension,
+            @Nullable BlockPos originTerminalPos,
+            @NotNull BlockPos originPadCenter,
+            @Nullable BlockPos originControllerPos
+    ) {
+        this.autonomousLaunch = true;
+        this.autonomousOriginFrequency = LaunchFrequencySavedData.clampFrequency(originFrequency);
+        this.autonomousDestinationFrequency = LaunchFrequencySavedData.clampFrequency(destinationFrequency);
+        this.autonomousOriginDimension = originDimension;
+        this.originTerminalPos = originTerminalPos != null ? originTerminalPos.immutable() : null;
+        this.autonomousOriginTerminalPos = this.originTerminalPos;
+        this.autonomousOriginPadCenter = originPadCenter.immutable();
+        this.autonomousOriginControllerPos = originControllerPos != null ? originControllerPos.immutable() : null;
+        this.autonomousReturningToOrigin = false;
+        this.autonomousTargetPadCenter = null;
+        this.autonomousTargetTerminalPos = null;
+        this.crewUuids.clear();
+        this.emptyWatchdogTicks = 0;
+        this.entityData.set(AUTOPILOT_ENABLED, true);
+        this.entityData.set(THROTTLE, 1.0F);
+        this.targetThrottle = 1.0F;
+    }
+
+    /**
+     * Prepares this entity for an automated propulsive descent onto a specific pad center,
+     * holding a temporary {@link #AUTONOMOUS_ARRIVAL_TICKET} so the target chunk stays loaded
+     * until touchdown reconversion completes.
+     */
+    public void prepareAutonomousPadDescent(
+            @NotNull BlockPos targetPadCenter,
+            @Nullable BlockPos targetTerminalPos,
+            int originFrequency,
+            int destinationFrequency,
+            @Nullable ResourceKey<Level> originDimension,
+            @Nullable BlockPos originTerminalPos,
+            @Nullable BlockPos originPadCenter,
+            @Nullable BlockPos originControllerPos,
+            boolean returningToOrigin
+    ) {
+        this.autonomousLaunch = true;
+        this.autonomousOriginFrequency = LaunchFrequencySavedData.clampFrequency(originFrequency);
+        this.autonomousDestinationFrequency = LaunchFrequencySavedData.clampFrequency(destinationFrequency);
+        this.autonomousOriginDimension = originDimension;
+        this.autonomousOriginTerminalPos = originTerminalPos != null ? originTerminalPos.immutable() : null;
+        this.autonomousOriginPadCenter = originPadCenter != null ? originPadCenter.immutable() : null;
+        this.autonomousOriginControllerPos = originControllerPos != null ? originControllerPos.immutable() : null;
+        this.autonomousReturningToOrigin = returningToOrigin;
+        this.autonomousTargetPadCenter = targetPadCenter.immutable();
+        this.autonomousTargetTerminalPos = targetTerminalPos != null ? targetTerminalPos.immutable() : null;
+        this.crewUuids.clear();
+        this.emptyWatchdogTicks = 0;
+        this.setFlightPhase(FlightPhase.RETRO_DESCENT);
+        this.targetThrottle = 0.0F;
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(AUTOPILOT_ENABLED, true);
+        this.entityData.set(PARACHUTES_DEPLOYED, false);
+        this.entityData.set(LANDING_GEAR_DEPLOYED, this.getAssemblyGraph().hasLandingGear());
+        this.entityData.set(PITCH_DEG, 0.0F);
+        this.entityData.set(ROLL_DEG, 0.0F);
+        this.suborbitalAscentAttempt = true;
+        this.setDeltaMovement(0.0, -0.5, 0.0);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            this.refreshAutonomousArrivalTicket(serverLevel, this.autonomousTargetPadCenter);
+        }
+    }
+
+    private void refreshAutonomousArrivalTicket(@NotNull ServerLevel serverLevel, @NotNull BlockPos padCenter) {
+        ChunkPos chunkPos = new ChunkPos(padCenter);
+        if (this.activeArrivalTicketChunk != null && !this.activeArrivalTicketChunk.equals(chunkPos)) {
+            serverLevel.getChunkSource().removeRegionTicket(
+                    AUTONOMOUS_ARRIVAL_TICKET, this.activeArrivalTicketChunk, AUTONOMOUS_ARRIVAL_TICKET_RADIUS, this.activeArrivalTicketChunk);
+        }
+        serverLevel.getChunkSource().addRegionTicket(
+                AUTONOMOUS_ARRIVAL_TICKET, chunkPos, AUTONOMOUS_ARRIVAL_TICKET_RADIUS, chunkPos);
+        // Keep unoccupied destination dimensions awake so autonomous descent ticks without players present
+        serverLevel.resetEmptyTime();
+        this.activeArrivalTicketChunk = chunkPos;
+    }
+
+    private void releaseAutonomousArrivalTicket(@NotNull ServerLevel serverLevel) {
+        if (this.activeArrivalTicketChunk != null) {
+            serverLevel.getChunkSource().removeRegionTicket(
+                    AUTONOMOUS_ARRIVAL_TICKET, this.activeArrivalTicketChunk, AUTONOMOUS_ARRIVAL_TICKET_RADIUS, this.activeArrivalTicketChunk);
+            this.activeArrivalTicketChunk = null;
+        }
+    }
+
     public float getTotalFuelPercent() {
         RocketAssemblyGraph graph = this.getAssemblyGraph();
         long cap = 0L;
@@ -674,6 +821,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         if (player instanceof ServerPlayer serverPlayer && player.isShiftKeyDown()) {
             this.openCargoInventory(serverPlayer);
             return InteractionResult.CONSUME;
+        }
+        if (this.autonomousLaunch && this.getFlightPhase() != FlightPhase.LANDED) {
+            return InteractionResult.PASS;
         }
         if (this.isUnmanned() && player instanceof ServerPlayer serverPlayer) {
             this.setRemoteOperator(serverPlayer.getUUID());
@@ -1039,8 +1189,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.lastVerticalSpeedBlocksPerTick = preMove.y;
         this.moveWithHangarClearance(serverLevel, preMove);
 
-        // Post-move touchdown / crash resolution (respecting 20-tick liftoff crash-arming delay)
-        if (this.flightTicks > CRASH_ARM_DELAY_TICKS) {
+        // Post-move touchdown / crash resolution (respecting 20-tick liftoff crash-arming delay on ascent)
+        if (this.flightTicks > CRASH_ARM_DELAY_TICKS || phase == FlightPhase.RETRO_DESCENT) {
             this.checkTouchdownOrCrash(serverLevel, preMove);
         }
 
@@ -1091,8 +1241,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.watchdogBeaconSent = false;
             return;
         }
-        // Unmanned vehicles (avionics ring / probe core with 0 crew seats) fly autonomously without a pilot
-        if (this.getAssemblyGraph().crewSeats().isEmpty()) {
+        // Autonomous pad-to-pad launches and unmanned vehicles (0 crew seats) fly without a pilot
+        if (this.autonomousLaunch || this.getAssemblyGraph().crewSeats().isEmpty()) {
             this.emptyWatchdogTicks = 0;
             this.watchdogBeaconSent = false;
             return;
@@ -1378,6 +1528,10 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     private void tickRetroDescent(ServerLevel serverLevel, PlanetaryEnvironment env, double ambientPa) {
+        if (this.autonomousLaunch && this.autonomousTargetPadCenter != null) {
+            this.tickAutonomousPadDescent(serverLevel, env, ambientPa);
+            return;
+        }
         RocketAssemblyGraph graph = this.getAssemblyGraph();
         double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
         double agl = Math.max(0.0, this.getY() - groundY);
@@ -1492,6 +1646,70 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 nextVy,
                 Mth.clamp(vel.z * 0.92 + steerZ, -0.65, 0.65)
         );
+    }
+
+    private void tickAutonomousPadDescent(ServerLevel serverLevel, PlanetaryEnvironment env, double ambientPa) {
+        BlockPos padCenter = this.autonomousTargetPadCenter;
+        if (padCenter == null) {
+            return;
+        }
+        if (this.flightTicks <= 1 || (this.flightTicks % 20) == 0 || this.activeArrivalTicketChunk == null) {
+            this.refreshAutonomousArrivalTicket(serverLevel, padCenter);
+        }
+
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        double targetX = padCenter.getX() + 0.5;
+        double targetZ = padCenter.getZ() + 0.5;
+        double padTopY = padCenter.getY() + 1.0;
+        double agl = Math.max(0.0, this.getY() - padTopY);
+        this.entityData.set(AGL_BLOCKS, (float) agl);
+        this.entityData.set(PITCH_DEG, 0.0F);
+        this.entityData.set(ROLL_DEG, 0.0F);
+        this.entityData.set(TVC_PITCH_DEG, 0.0F);
+        this.entityData.set(TVC_YAW_DEG, 0.0F);
+        this.entityData.set(PARACHUTES_DEPLOYED, false);
+
+        if (graph.hasLandingGear() && agl <= 80.0 && !this.isLandingGearDeployed()) {
+            this.entityData.set(LANDING_GEAR_DEPLOYED, true);
+        }
+
+        double targetVy;
+        float visualThrottle;
+        if (agl > 120.0) {
+            targetVy = -1.55;
+            visualThrottle = 0.0F;
+        } else if (agl > 30.0) {
+            targetVy = -0.35;
+            visualThrottle = 0.65F;
+        } else {
+            targetVy = -0.14;
+            visualThrottle = 0.45F;
+        }
+
+        Vec3 vel = this.getDeltaMovement();
+        double nextVy = Mth.lerp(0.28, vel.y, targetVy);
+        double nextVx = Mth.clamp((targetX - this.getX()) * 0.25, -0.35, 0.35);
+        double nextVz = Mth.clamp((targetZ - this.getZ()) * 0.25, -0.35, 0.35);
+
+        if (visualThrottle > 0.05F) {
+            RocketStageNode activeStage = graph.activeStage();
+            if (activeStage != null && activeStage.totalCurrentFuelDroplets() > 0L) {
+                ModularFlightPhysics.PropulsionTickResult res = ModularFlightPhysics.stepStagePropulsion(
+                        activeStage, ambientPa, visualThrottle * 0.25F, false);
+                this.setAssemblyGraph(graph.withUpdatedStage(res.updatedStage()));
+            }
+            this.entityData.set(THROTTLE, visualThrottle);
+            this.entityData.set(CAMERA_SHAKE, visualThrottle * 0.22F);
+            this.entityData.set(CURRENT_TWR, 1.0F + visualThrottle * 0.35F);
+            this.entityData.set(CURRENT_G_LOAD, (float) Math.max(0.15, env.gravityG()));
+        } else {
+            this.entityData.set(THROTTLE, 0.0F);
+            this.entityData.set(CAMERA_SHAKE, 0.0F);
+            this.entityData.set(CURRENT_TWR, 0.0F);
+            this.entityData.set(CURRENT_G_LOAD, 0.0F);
+        }
+
+        this.setDeltaMovement(nextVx, nextVy, nextVz);
     }
 
     private void tickCoasting(ServerLevel serverLevel, PlanetaryEnvironment env, double ambientPa) {
@@ -1843,9 +2061,199 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.setDeltaMovement(0.0, -0.15, 0.0);
     }
 
+    private record ResolvedPadDestination(
+            @NotNull ServerLevel level,
+            @NotNull ModularPadHost host,
+            @NotNull BlockPos padCenter
+    ) {
+    }
+
+    /**
+     * Resolves {@link #autonomousDestinationFrequency} in {@link LaunchFrequencySavedData},
+     * temporarily loads the destination chunk, and spawns this rocket descending smoothly onto
+     * {@code (destX, destY + 800, destZ)}. If the destination is missing, destroyed, or occupied,
+     * falls back safely to the origin launchpad without losing cargo.
+     */
+    public @Nullable ModularRocketFlightEntity handleAutonomousOrbitalTransfer(@NotNull ServerLevel serverLevel) {
+        MinecraftServer server = serverLevel.getServer();
+        LaunchFrequencySavedData data = LaunchFrequencySavedData.get(server);
+
+        ResolvedPadDestination destination = null;
+        if (!this.autonomousReturningToOrigin && this.autonomousDestinationFrequency > LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            destination = this.resolveAvailablePadDestination(server, data, this.autonomousDestinationFrequency);
+        }
+
+        if (destination != null) {
+            return this.transferToPadDescent(destination.level(), destination.host(), destination.padCenter(), false);
+        }
+
+        // Safe fallback: return to origin landing pad preserving 100% of rocket cargo
+        // (only if the origin itself is a dedicated landing pad — never land back on a VAB assembly platform)
+        if (!this.autonomousReturningToOrigin
+                && this.autonomousOriginDimension != null
+                && this.autonomousOriginPadCenter != null) {
+            ServerLevel originLevel = server.getLevel(this.autonomousOriginDimension);
+            if (originLevel != null) {
+                originLevel.getChunk(this.autonomousOriginPadCenter.getX() >> 4, this.autonomousOriginPadCenter.getZ() >> 4);
+                BlockPos origTermPos = this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos;
+                ModularPadHost originHost = (origTermPos != null
+                        && originLevel.getBlockEntity(origTermPos) instanceof ModularPadHost host
+                        && host.isPadFormed()
+                        && host.isLandingPadOnly())
+                        ? host
+                        : null;
+                if (originHost != null) {
+                    return this.transferToPadDescent(originLevel, originHost, this.autonomousOriginPadCenter, true);
+                }
+            }
+        }
+
+        // Ultimate safety net if even the origin pad/dimension no longer exists: park safely in orbit
+        dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager.holdInOrbit(serverLevel, null, this);
+        return null;
+    }
+
+    private @Nullable ResolvedPadDestination resolveAvailablePadDestination(
+            @NotNull MinecraftServer server,
+            @NotNull LaunchFrequencySavedData data,
+            int frequency
+    ) {
+        GlobalPos controllerGlobalPos = data.resolve(frequency);
+        if (controllerGlobalPos == null) {
+            return null;
+        }
+        ResourceKey<Level> dimKey = controllerGlobalPos.dimension();
+        ServerLevel destLevel = server.getLevel(dimKey);
+        if (destLevel == null || GCConfigUtil.isDimensionDisabled(server, dimKey)) {
+            return null;
+        }
+
+        BlockPos targetPos = controllerGlobalPos.pos();
+        ChunkPos targetChunk = new ChunkPos(targetPos);
+        destLevel.getChunk(targetChunk.x, targetChunk.z);
+
+        var targetBe = destLevel.getBlockEntity(targetPos);
+        ModularPadHost destHost;
+        if (targetBe instanceof ModularPadHost directHost && !directHost.isHostRemoved()) {
+            destHost = directHost;
+        } else if (targetBe instanceof LaunchControllerBlockEntity destCtrl
+                && !destCtrl.isRemoved()
+                && destCtrl.getLocalFrequency() == frequency) {
+            destHost = PadLinkHelper.findAdjacentPadHost(destLevel, targetPos);
+        } else {
+            data.unregisterFrequencyIfMatches(frequency, controllerGlobalPos);
+            return null;
+        }
+
+        if (destHost == null
+                || !destHost.isPadFormed()
+                || !destHost.isLandingPadOnly()
+                || destHost.isRocketDocked()
+                || destHost.isLaunchSequenceActive()
+                || !this.fitsOnPadHost(destHost)) {
+            return null;
+        }
+
+        BlockPos padCenter = destHost.getPadCenterPos();
+        destLevel.getChunk(padCenter.getX() >> 4, padCenter.getZ() >> 4);
+        double halfAirspace = Math.max(4.0, destHost.getPadDeckWidth() * 0.5 + 1.5);
+        AABB padAirspace = new AABB(
+                padCenter.getX() + 0.5 - halfAirspace, padCenter.getY(), padCenter.getZ() + 0.5 - halfAirspace,
+                padCenter.getX() + 0.5 + halfAirspace, padCenter.getY() + AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y + 64.0, padCenter.getZ() + 0.5 + halfAirspace
+        );
+        List<ModularRocketFlightEntity> inbound = destLevel.getEntitiesOfClass(
+                ModularRocketFlightEntity.class, padAirspace, e -> e != this && e.isAlive());
+        if (!inbound.isEmpty()) {
+            return null;
+        }
+
+        return new ResolvedPadDestination(destLevel, destHost, padCenter);
+    }
+
+    /**
+     * Checks that this rocket's core diameter and outermost radial booster footprint fit cleanly
+     * inside {@code host}'s deck without overhanging or overwriting adjacent machines.
+     */
+    private boolean fitsOnPadHost(@NotNull ModularPadHost host) {
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        if (graph.isEmpty()) {
+            return true;
+        }
+        int maxCoreDiameter = 1;
+        int maxReachBlocks = 0;
+        for (MountedPartNode part : graph.allActiveParts()) {
+            int d = Math.max(part.config().diameter(), part.config().topDiameter());
+            int half = Math.max(0, (d - 1) / 2);
+            if (part.relativePos().getX() == 0 && part.relativePos().getZ() == 0) {
+                maxCoreDiameter = Math.max(maxCoreDiameter, d);
+            }
+            maxReachBlocks = Math.max(maxReachBlocks, Math.abs(part.relativePos().getX()) + half);
+            maxReachBlocks = Math.max(maxReachBlocks, Math.abs(part.relativePos().getZ()) + half);
+        }
+        int padHalfDeck = host.getPadDeckWidth() / 2;
+        return maxCoreDiameter <= host.getMaxRocketDiameter() && maxReachBlocks <= padHalfDeck;
+    }
+
+    private @Nullable ModularRocketFlightEntity transferToPadDescent(
+            @NotNull ServerLevel targetLevel,
+            @Nullable ModularPadHost targetHost,
+            @NotNull BlockPos targetPadCenter,
+            boolean returningToOrigin
+    ) {
+        ChunkPos padChunk = new ChunkPos(targetPadCenter);
+        targetLevel.getChunk(padChunk.x, padChunk.z);
+        targetLevel.getChunkSource().addRegionTicket(
+                AUTONOMOUS_ARRIVAL_TICKET, padChunk, AUTONOMOUS_ARRIVAL_TICKET_RADIUS, padChunk);
+        targetLevel.resetEmptyTime();
+
+        double spawnY = targetPadCenter.getY() + AUTONOMOUS_DESCENT_SPAWN_OFFSET_Y;
+        Direction facing = targetHost != null ? targetHost.getPadFacing() : this.padFacing;
+        BlockPos hostPos = targetHost != null ? targetHost.getHostBlockPos() : this.originTerminalPos;
+
+        ModularRocketFlightEntity arriving = new ModularRocketFlightEntity(dev.galacticraft.mod.content.GCEntityTypes.MODULAR_ROCKET_FLIGHT, targetLevel);
+        arriving.setPos(targetPadCenter.getX() + 0.5, spawnY, targetPadCenter.getZ() + 0.5);
+        arriving.initializeFlightState(
+                this.getAssemblyGraph(),
+                this.storedEnergyGj,
+                this.storedOxygenDroplets,
+                facing,
+                hostPos,
+                targetPadCenter.getY(),
+                FlightPhase.RETRO_DESCENT,
+                List.of(),
+                this.partScienceDrives
+        );
+        arriving.loadCargoStacks(this.copyCargoStacks());
+        arriving.prepareAutonomousPadDescent(
+                targetPadCenter,
+                hostPos,
+                this.autonomousOriginFrequency,
+                this.autonomousDestinationFrequency,
+                this.autonomousOriginDimension,
+                this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos,
+                this.autonomousOriginPadCenter,
+                this.autonomousOriginControllerPos,
+                returningToOrigin
+        );
+
+        if (!targetLevel.addFreshEntity(arriving)) {
+            targetLevel.getChunkSource().removeRegionTicket(
+                    AUTONOMOUS_ARRIVAL_TICKET, padChunk, AUTONOMOUS_ARRIVAL_TICKET_RADIUS, padChunk);
+            return null;
+        }
+
+        this.getCargoInventory().clearContent();
+        this.discard();
+        return arriving;
+    }
+
     private void handleOrbitalEscape(ServerLevel serverLevel) {
         RocketAssemblyGraph currentGraph = this.getAssemblyGraph();
         List<Entity> passengers = new ArrayList<>(this.getPassengers());
+        if (passengers.isEmpty() && this.autonomousLaunch) {
+            this.handleAutonomousOrbitalTransfer(serverLevel);
+            return;
+        }
         if (passengers.isEmpty() && this.isUnmanned()) {
             ServerPlayer remoteOp = (this.remoteOperatorUuid != null
                     && serverLevel.getPlayerByUUID(this.remoteOperatorUuid) instanceof ServerPlayer sp
@@ -1953,6 +2361,47 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     private void performSafeTouchdown(ServerLevel serverLevel, double impactSpeedMs, double horizSpeedMs, double tiltDeg) {
         BlockPos landingPos = BlockPos.containing(this.getX(), Math.floor(this.getY() + 0.1), this.getZ());
+        if (this.autonomousLaunch) {
+            this.releaseAutonomousArrivalTicket(serverLevel);
+            BlockPos landingBase = this.autonomousTargetPadCenter != null
+                    ? this.autonomousTargetPadCenter.above()
+                    : landingPos;
+            boolean padBlocked = false;
+            if (this.autonomousTargetTerminalPos != null && serverLevel.isLoaded(this.autonomousTargetTerminalPos)) {
+                if (serverLevel.getBlockEntity(this.autonomousTargetTerminalPos) instanceof ModularPadHost destHost) {
+                    padBlocked = !destHost.isPadFormed() || destHost.isRocketDocked() || !this.fitsOnPadHost(destHost);
+                } else {
+                    padBlocked = true;
+                }
+            }
+            if (!padBlocked && RocketStateConverter.convertToStaticBlocks(serverLevel, landingBase, this)) {
+                serverLevel.playSound(null, landingBase, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 1.1F, 0.85F);
+                if (this.autonomousReturningToOrigin
+                        && this.autonomousOriginControllerPos != null
+                        && serverLevel.isLoaded(this.autonomousOriginControllerPos)
+                        && serverLevel.getBlockEntity(this.autonomousOriginControllerPos) instanceof LaunchControllerBlockEntity originCtrl) {
+                    originCtrl.onAutonomousFallbackReturned();
+                }
+                return;
+            }
+            if (!this.autonomousReturningToOrigin
+                    && this.autonomousOriginDimension != null
+                    && this.autonomousOriginPadCenter != null) {
+                ServerLevel originLevel = serverLevel.getServer().getLevel(this.autonomousOriginDimension);
+                if (originLevel != null) {
+                    BlockPos origTermPos = this.autonomousOriginTerminalPos != null ? this.autonomousOriginTerminalPos : this.originTerminalPos;
+                    originLevel.getChunk(this.autonomousOriginPadCenter.getX() >> 4, this.autonomousOriginPadCenter.getZ() >> 4);
+                    ModularPadHost originHost = (origTermPos != null
+                            && originLevel.getBlockEntity(origTermPos) instanceof ModularPadHost host
+                            && host.isPadFormed())
+                            ? host
+                            : null;
+                    if (this.transferToPadDescent(originLevel, originHost, this.autonomousOriginPadCenter, true) != null) {
+                        return;
+                    }
+                }
+            }
+        }
         List<Entity> passengers = new ArrayList<>(this.getPassengers());
         boolean gearOk = !this.getAssemblyGraph().hasLandingGear() || this.isLandingGearDeployed();
 
@@ -2122,7 +2571,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     @Override
     public void remove(RemovalReason reason) {
-        if (!this.level().isClientSide) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            this.releaseAutonomousArrivalTicket(serverLevel);
             this.discardChildHitboxes();
         }
         super.remove(reason);
@@ -2168,6 +2618,31 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.emptyWatchdogTicks = tag.getInt("EmptyWatchdogTicks");
         this.lesBurnTicksRemaining = tag.getInt("LesBurnTicks");
         this.suborbitalAscentAttempt = tag.getBoolean("SuborbitalAscentAttempt");
+        this.autonomousLaunch = tag.getBoolean("AutonomousLaunch");
+        this.autonomousOriginFrequency = LaunchFrequencySavedData.clampFrequency(tag.getInt("AutonomousOriginFreq"));
+        this.autonomousDestinationFrequency = LaunchFrequencySavedData.clampFrequency(tag.getInt("AutonomousDestFreq"));
+        if (tag.contains("AutonomousOriginDim", Tag.TAG_STRING)) {
+            ResourceLocation dimLoc = ResourceLocation.tryParse(tag.getString("AutonomousOriginDim"));
+            this.autonomousOriginDimension = dimLoc != null ? ResourceKey.create(Registries.DIMENSION, dimLoc) : null;
+        } else {
+            this.autonomousOriginDimension = null;
+        }
+        this.autonomousOriginTerminalPos = tag.contains("AutonomousOriginTermPos", Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong("AutonomousOriginTermPos"))
+                : null;
+        this.autonomousOriginPadCenter = tag.contains("AutonomousOriginPadCenter", Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong("AutonomousOriginPadCenter"))
+                : null;
+        this.autonomousOriginControllerPos = tag.contains("AutonomousOriginCtrlPos", Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong("AutonomousOriginCtrlPos"))
+                : null;
+        this.autonomousReturningToOrigin = tag.getBoolean("AutonomousReturning");
+        this.autonomousTargetPadCenter = tag.contains("AutonomousTargetPadCenter", Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong("AutonomousTargetPadCenter"))
+                : null;
+        this.autonomousTargetTerminalPos = tag.contains("AutonomousTargetTermPos", Tag.TAG_LONG)
+                ? BlockPos.of(tag.getLong("AutonomousTargetTermPos"))
+                : null;
 
         this.crewUuids.clear();
         if (tag.contains("CrewUuids", Tag.TAG_LIST)) {
@@ -2214,6 +2689,30 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         tag.putInt("EmptyWatchdogTicks", this.emptyWatchdogTicks);
         tag.putInt("LesBurnTicks", this.lesBurnTicksRemaining);
         tag.putBoolean("SuborbitalAscentAttempt", this.suborbitalAscentAttempt);
+        if (this.autonomousLaunch) {
+            tag.putBoolean("AutonomousLaunch", true);
+            tag.putInt("AutonomousOriginFreq", this.autonomousOriginFrequency);
+            tag.putInt("AutonomousDestFreq", this.autonomousDestinationFrequency);
+            if (this.autonomousOriginDimension != null) {
+                tag.putString("AutonomousOriginDim", this.autonomousOriginDimension.location().toString());
+            }
+            if (this.autonomousOriginTerminalPos != null) {
+                tag.putLong("AutonomousOriginTermPos", this.autonomousOriginTerminalPos.asLong());
+            }
+            if (this.autonomousOriginPadCenter != null) {
+                tag.putLong("AutonomousOriginPadCenter", this.autonomousOriginPadCenter.asLong());
+            }
+            if (this.autonomousOriginControllerPos != null) {
+                tag.putLong("AutonomousOriginCtrlPos", this.autonomousOriginControllerPos.asLong());
+            }
+            tag.putBoolean("AutonomousReturning", this.autonomousReturningToOrigin);
+            if (this.autonomousTargetPadCenter != null) {
+                tag.putLong("AutonomousTargetPadCenter", this.autonomousTargetPadCenter.asLong());
+            }
+            if (this.autonomousTargetTerminalPos != null) {
+                tag.putLong("AutonomousTargetTermPos", this.autonomousTargetTerminalPos.asLong());
+            }
+        }
 
         if (!this.crewUuids.isEmpty()) {
             ListTag list = new ListTag();

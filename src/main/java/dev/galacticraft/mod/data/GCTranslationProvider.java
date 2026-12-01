@@ -686,6 +686,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.FUEL_LOADER, "Fuel Loader");
         this.block(GCBlocks.CARGO_LOADER, "Cargo Loader");
         this.block(GCBlocks.CARGO_UNLOADER, "Cargo Unloader");
+        this.block(GCBlocks.LAUNCH_CONTROLLER, "Launch Controller");
+        this.block(GCBlocks.LANDING_PAD_TERMINAL, "Landing Pad Terminal");
 
         this.block(GCBlocks.AIR_LOCK_CONTROLLER, "Airlock Controller");
         this.block(GCBlocks.AIR_LOCK_FRAME, "Airlock Frame");
@@ -1562,6 +1564,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.FUEL_LOADER, "Loads fuel into a rocket placed on an adjacent launch pad.");
         this.blockDesc(GCBlocks.CARGO_LOADER, "Loads items into a rocket docked on an adjacent launch pad.");
         this.blockDesc(GCBlocks.CARGO_UNLOADER, "Unloads items from a rocket docked on an adjacent launch pad.");
+        this.blockDesc(GCBlocks.LAUNCH_CONTROLLER, "Automates unmanned interplanetary rocket launches between linked launch pad frequencies with optional chunkloading.");
+        this.blockDesc(GCBlocks.LANDING_PAD_TERMINAL, "Forms a standalone flat reinforced landing pad separate from the rocket assembly hangar, supporting named routing, refueling, cargo transfer, and re-launches.");
         this.blockDesc(GCBlocks.GLOWSTONE_LANTERN, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.GLOWSTONE_TORCH, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.MOON_CHEESE_WHEEL, "Can be placed and eaten like a cake. Made with all-natural Moon cheese.");
@@ -1762,6 +1766,11 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.NO_ITEMS, "No Items");
         this.add(MachineStatus.INVENTORY_FULL, "Inventory Full");
         this.add(MachineStatus.ROCKET_EMPTY, "Rocket Empty");
+        this.add(MachineStatus.LAUNCH_CONTROLLER_READY, "Ready");
+        this.add(MachineStatus.LAUNCH_CONTROLLER_LAUNCHING, "Launching");
+        this.add(MachineStatus.NO_LAUNCH_PAD, "No Launch Pad");
+        this.add(MachineStatus.FREQUENCY_CONFLICT, "Frequency Conflict");
+        this.add(MachineStatus.INVALID_DESTINATION, "Invalid Destination");
         this.add(MachineStatus.CANNING, "Canning");
         this.add(MachineStatus.TRANSFERRING_CAN, "Transferring Can");
         this.add(MachineStatus.NO_FOOD, "No Food");
@@ -1863,6 +1872,30 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.DETECTOR_MODE, "Current Mode: %s");
         this.add(Ui.DETECTOR_AND, "AND");
         this.add(Ui.DETECTOR_OR, "OR");
+        this.add(Ui.LAUNCH_CONTROLLER_LOCAL_FREQ, "Loc:");
+        this.add(Ui.LAUNCH_CONTROLLER_DEST_FREQ, "Dst:");
+        this.add(Ui.LAUNCH_CONTROLLER_AUTO_LAUNCH, "Auto: %s");
+        this.add(Ui.LAUNCH_CONTROLLER_CHUNK_LOAD, "Chunk: %s");
+        this.add(Ui.LAUNCH_CONTROLLER_LAUNCH_NOW, "LAUNCH");
+        this.add(Ui.LAUNCH_CONTROLLER_FREQ_CONFLICT, "FREQ CONFLICT");
+        this.add(Ui.LAUNCH_CONTROLLER_DEST_OK, "DEST #%s OK");
+        this.add(Ui.LAUNCH_CONTROLLER_DEST_MISSING, "NO DEST #%s");
+        this.add(Ui.LAUNCH_CONTROLLER_ORBIT_HOLD, "SET DEST FREQ");
+        this.add(Ui.LAUNCH_MODE_INSTANT, "Instant");
+        this.add(Ui.LAUNCH_MODE_CARGO_UNLOADED, "Cargo Empty");
+        this.add(Ui.LAUNCH_MODE_CARGO_FULL, "Cargo Full");
+        this.add(Ui.LAUNCH_MODE_ROCKET_FUELED, "Rocket Fueled");
+        this.add(Ui.LAUNCH_MODE_TEN_SECOND_DELAY, "10s Delay");
+        this.add(Ui.LAUNCH_MODE_THIRTY_SECOND_DELAY, "30s Delay");
+        this.add(Ui.LAUNCH_MODE_ONE_MINUTE_DELAY, "1m Delay");
+        this.add(Ui.LAUNCH_MODE_FIVE_MINUTE_DELAY, "5m Delay");
+        this.add(Ui.LAUNCH_MODE_CUSTOM_DELAY, "Timer: %s");
+        this.add(Ui.LAUNCH_MODE_REDSTONE_SIGNAL, "Redstone");
+        this.add(Ui.LANDING_PAD_NAME, "Name:");
+        this.add(Ui.LANDING_PAD_FORM, "Form Pad");
+        this.add(Ui.LANDING_PAD_DISASSEMBLE, "Unlink Pad");
+        this.add(Ui.LANDING_PAD_WAITING, "Landing pad ready — awaiting rocket");
+        this.add(Ui.LANDING_PAD_UNFORMED_HINT, "Pick size & click Form Pad");
         this.add(Ui.MACHINE_STATUS, "Status: %s");
         this.add(Ui.OXYGEN_TANK_1_LEVEL, "Oxygen Tank 1: %s");
         this.add(Ui.OXYGEN_TANK_2_LEVEL, "Oxygen Tank 2: %s");
@@ -2252,6 +2285,21 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.flow.ai.s4", "4. Escort Patrol");
         this.add("manual.galacticraft.flow.ai.d4", "Tracks the owner at a safe ground convoy or overhead drone/helicopter escort offset.");
         this.add("manual.galacticraft.entry.vehicles_ai.flow_cap", "AI vehicles never hijack manual controls when switched back to Manual Mode in the Cockpit Console.");
+
+        this.add("manual.galacticraft.entry.launch_logistics.title", "Interplanetary Cargo & Launch Automation");
+        this.add("manual.galacticraft.entry.launch_logistics.h1", "Pad-to-Pad Autonomous Rocket Flights");
+        this.add("manual.galacticraft.entry.launch_logistics.body1", "Pair a Launch Controller with a Cargo Loader, Cargo Unloader, and Fuel Loader adjacent to any formed Hangar Terminal launchpad. Assign a unique Local Frequency to each pad and set Destination Frequency to the target pad (even across planets or moons). Enable Auto-Launch and pick one of 7 triggers: Instant, Cargo Empty, Cargo Full, Rocket Fueled, 10s Delay, 30s Delay, or Redstone Signal.");
+        this.add("manual.galacticraft.entry.launch_logistics.tip1", "Enable Chunkloading on energized Launch Controllers to keep remote pads loaded safely. If a destination pad is occupied or destroyed while a rocket is in transit, the rocket automatically returns to its origin pad without losing any cargo.");
+        this.add("manual.galacticraft.entry.launch_logistics.flow_title", "Automated Interplanetary Supply Loop");
+        this.add("manual.galacticraft.flow.launch.s1", "1. Cargo & Fuel Loading");
+        this.add("manual.galacticraft.flow.launch.d1", "Cargo Loader and Fuel Loader fill the docked modular rocket's cargo bays and propellant tanks.");
+        this.add("manual.galacticraft.flow.launch.s2", "2. Frequency Trigger");
+        this.add("manual.galacticraft.flow.launch.d2", "Launch Controller detects the configured condition and initiates unmanned liftoff to Destination Frequency.");
+        this.add("manual.galacticraft.flow.launch.s3", "3. Autonomous Transfer");
+        this.add("manual.galacticraft.flow.launch.d3", "At Y >= 1200 the rocket resolves the global frequency index, transfers dimensions, and lands propulsively on the target pad.");
+        this.add("manual.galacticraft.flow.launch.s4", "4. Unloading & Return");
+        this.add("manual.galacticraft.flow.launch.d4", "Cargo Unloader empties the rocket into base storage; set the destination controller to Cargo Empty to send the rocket back!");
+        this.add("manual.galacticraft.entry.launch_logistics.flow_cap", "Frequencies are globally unique across all dimensions and are automatically freed when a Launch Controller is broken.");
 
         this.add("subtitles.galacticraft.entity.vehicle.electric_motor", "Electric vehicle motor hums");
         this.add("subtitles.galacticraft.entity.vehicle.rotor_blades", "Rotor blades spin");

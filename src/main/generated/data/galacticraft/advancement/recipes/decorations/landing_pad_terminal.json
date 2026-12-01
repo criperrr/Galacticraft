@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_reinforced_launch_pad": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:reinforced_launch_pad"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:landing_pad_terminal"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_reinforced_launch_pad"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:landing_pad_terminal"
+    ]
+  }
+}
