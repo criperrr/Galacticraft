@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "galacticraft:item/heavy_hauler_chassis"
+    "layer0": "galacticraft:item/rocket_transporter_chassis"
   }
 }
