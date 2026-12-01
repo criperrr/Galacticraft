@@ -386,6 +386,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.SCOUT_ROVER_CHASSIS, "Apollo LRV / LTV Chassis (Small)");
         this.item(GCItems.UTILITY_BUGGY_CHASSIS, "NASA SEV Pressurized Cruiser Chassis (Medium)");
         this.item(GCItems.HEAVY_HAULER_CHASSIS, "NASA Mars 6x6 Habitat Chassis (Large)");
+        this.item(GCItems.ROCKET_TRANSPORTER_CHASSIS, "Rocket Transporter-Erector Chassis (Large)");
         this.item(GCItems.MICRO_DRONE_CHASSIS, "Ingenuity Micro-Drone Quadcopter Chassis (Small)");
         this.item(GCItems.LIGHT_HELICOPTER_CHASSIS, "NASA Atmospheric Scout Helicopter Chassis (Medium)");
         this.item(GCItems.HEAVY_VTOL_CHASSIS, "Dragonfly Heavy Cargo VTOL Chassis (Large)");

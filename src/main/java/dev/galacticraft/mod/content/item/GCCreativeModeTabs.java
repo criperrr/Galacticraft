@@ -769,6 +769,7 @@ public class GCCreativeModeTabs {
                 output.accept(SCOUT_ROVER_CHASSIS);
                 output.accept(UTILITY_BUGGY_CHASSIS);
                 output.accept(HEAVY_HAULER_CHASSIS);
+                output.accept(ROCKET_TRANSPORTER_CHASSIS);
                 output.accept(STANDARD_WHEEL_SET);
                 output.accept(HEAVY_TRACKS);
                 output.accept(ROCKER_BOGIE_6X6);
@@ -807,6 +808,7 @@ public class GCCreativeModeTabs {
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_SCOUT_ROVER)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_UTILITY_BUGGY)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_HEAVY_HAULER)));
+                output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_MICRO_DRONE)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_LIGHT_HELICOPTER)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_HEAVY_VTOL)));

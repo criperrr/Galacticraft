@@ -191,6 +191,16 @@ public class VehicleControlPanelScreen extends Screen {
             }
         }
 
+        // 2b-bis. Rocket Transporter-Erector dock/erect button above left side of panel
+        if (this.vehicle.isRocketTransporter()) {
+            int barX = this.panelX + 10;
+            int barY = this.panelY - 22;
+            if (hit(mouseX, mouseY, barX, barY, 154, 18)) {
+                this.sendAction("rocket_dock_action", "", "");
+                return true;
+            }
+        }
+
         // 2c. AI_CORE Mission Config & Passenger Taxi quick-depart strip above right side of panel
         if (this.vehicle.getDerivedStats().hasAiCore()) {
             int aiX = this.panelX + this.panelW - 110;
@@ -265,6 +275,27 @@ public class VehicleControlPanelScreen extends Screen {
             drawRockerSwitch(g, swX, barY, 54, 18, "THR 0%", thr < 0.05F, 0xFF7CE8FF, mouseX, mouseY);
             drawRockerSwitch(g, swX + 58, barY, 54, 18, "THR 50%", thr >= 0.35F && thr <= 0.70F, 0xFF3BF078, mouseX, mouseY);
             drawRockerSwitch(g, swX + 116, barY, 54, 18, "THR MAX", thr > 0.85F, 0xFFFF8833, mouseX, mouseY);
+        }
+        if (this.vehicle.isRocketTransporter()) {
+            int barY = y - 22;
+            String label;
+            int col;
+            boolean active;
+            if (this.vehicle.isErecting()) {
+                int pct = Math.round(this.vehicle.getErectProgress() * 100.0F);
+                label = "ERGUENDO (" + pct + "%)";
+                col = 0xFFFFB84D;
+                active = true;
+            } else if (this.vehicle.hasCarriedRocket()) {
+                label = "COLOCAR NO PAD";
+                col = 0xFF5BF5A0;
+                active = true;
+            } else {
+                label = "DOCK: PEGAR FOGUETE";
+                col = 0xFF2ED1FF;
+                active = false;
+            }
+            drawRockerSwitch(g, swX, barY, 154, 18, label, active, col, mouseX, mouseY);
         }
         if (this.vehicle.getDerivedStats().hasAiCore()) {
             int aiX = x + this.panelW - 110;

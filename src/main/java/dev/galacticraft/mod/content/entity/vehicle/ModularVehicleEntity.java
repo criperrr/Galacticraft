@@ -167,11 +167,22 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     private static final EntityDataAccessor<Boolean> DATA_CHUNK_TICKET_ACTIVE = SynchedEntityData.defineId(
             ModularVehicleEntity.class, EntityDataSerializers.BOOLEAN
     );
+    private static final EntityDataAccessor<CompoundTag> DATA_CARRIED_ROCKET = SynchedEntityData.defineId(
+            ModularVehicleEntity.class, EntityDataSerializers.COMPOUND_TAG
+    );
+    private static final EntityDataAccessor<Float> DATA_ERECT_PROGRESS = SynchedEntityData.defineId(
+            ModularVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
+    private static final EntityDataAccessor<Integer> DATA_ERECTING_MODE = SynchedEntityData.defineId(
+            ModularVehicleEntity.class, EntityDataSerializers.INT
+    );
 
     private VehicleDerivedStats derivedStats = VehicleRegistry.computeStats(VehicleConfiguration.emptyChassis(VehicleRegistry.CHASSIS_SCOUT_ROVER));
     private SimpleContainer cargoInventory = new SimpleContainer(0);
     private final List<VehiclePartEntity> childHitboxes = new ArrayList<>();
     private final VehicleMissionController missionController = new VehicleMissionController();
+    private @Nullable BlockPos pendingDeployTerminalPos;
+    private int erectSoundTicks = 0;
 
     // Transient input state from pilot C2S/Client inputTick
     private boolean inputForward;
@@ -245,6 +256,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         builder.define(DATA_MISSION_CONFIG, VehicleMissionConfig.DEFAULT);
         builder.define(DATA_AI_DATA_COUNT, 0);
         builder.define(DATA_CHUNK_TICKET_ACTIVE, false);
+        builder.define(DATA_CARRIED_ROCKET, new CompoundTag());
+        builder.define(DATA_ERECT_PROGRESS, 0.0F);
+        builder.define(DATA_ERECTING_MODE, 0);
     }
 
     @Override
@@ -398,6 +412,10 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     public void setMissionConfig(@NotNull VehicleMissionConfig config) {
         this.entityData.set(DATA_MISSION_CONFIG, config);
         if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+            if (config.enabled()) {
+                this.entityData.set(DATA_ENGINE_ON, true);
+                this.entityData.set(DATA_PARKING_BRAKE, false);
+            }
             this.missionController.onConfigUpdated(serverLevel, this, config);
             this.entityData.set(DATA_AI_STATE, this.missionController.getState());
             this.entityData.set(DATA_CHUNK_TICKET_ACTIVE, this.missionController.getChunkTickets().hasActiveTicket());
@@ -650,6 +668,11 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
                     this.level().playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.NEUTRAL, 0.5F, 1.4F);
                 }
             }
+            case "rocket_dock_action" -> {
+                if (this.isRocketTransporter() && !this.level().isClientSide) {
+                    this.dockOrDeployNearestPad(player);
+                }
+            }
             case "set_gauge" -> {
                 VehicleHardpoint hp = this.getChassisDefinition().findHardpoint(targetSlot);
                 if (hp == null || hp.type() != HardpointType.DASHBOARD) {
@@ -774,7 +797,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             return;
         }
 
-        if (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(this.getChassisDefinition().id())) {
+        if (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(this.getChassisDefinition().id())
+                || VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(this.getChassisDefinition().id())) {
             // Full 8.6m Mars 6x6 Mobile Habitat solid multi-section hull collision
             this.spawnChildPart("front", new Vec3(0.0, 0.15, 2.65), 3.30F, 3.25F, true);
             this.spawnChildPart("cargo", new Vec3(0.0, 0.15, -2.55), 3.35F, 3.45F, true);
@@ -840,7 +864,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (VehicleRegistry.CHASSIS_UTILITY_BUGGY.equals(chassisId)) {
             return EntityDimensions.scalable(2.55F, 2.25F);
         }
-        if (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(chassisId)) {
+        if (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(chassisId)
+                || VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(chassisId)) {
             return EntityDimensions.scalable(3.65F, 3.65F);
         }
         VehicleSizeClass size = this.derivedStats.sizeClass();
@@ -917,6 +942,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         }
 
         if (!this.level().isClientSide) {
+            if (this.level() instanceof ServerLevel serverLevel) {
+                this.tickErectionSequence(serverLevel);
+            }
             this.tickPowerGeneration();
             for (VehiclePartEntity child : this.childHitboxes) {
                 child.syncPositionToParent();
@@ -2531,7 +2559,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (this.isFixedWing()) {
             double minClear = this.derivedStats.sizeClass() == VehicleSizeClass.LARGE ? 2.65 : 1.85;
             sideOffset = Math.copySign(Math.max(Math.abs(sideOffset), minClear), sideOffset);
-        } else if (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(this.getChassisDefinition().id())) {
+        } else if (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(this.getChassisDefinition().id())
+                || VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(this.getChassisDefinition().id())) {
             sideOffset = Math.copySign(Math.max(Math.abs(sideOffset), 2.55), sideOffset);
         }
         double yawRad = Math.toRadians(this.getYRot());
@@ -2559,6 +2588,155 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         super.destroy(source);
     }
 
+    public boolean isRocketTransporter() {
+        return VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(this.getChassisDefinition().id());
+    }
+
+    public boolean hasCarriedRocket() {
+        return !this.entityData.get(DATA_CARRIED_ROCKET).isEmpty();
+    }
+
+    public @NotNull CompoundTag getCarriedRocketTag() {
+        return this.entityData.get(DATA_CARRIED_ROCKET);
+    }
+
+    public float getErectProgress() {
+        return this.entityData.get(DATA_ERECT_PROGRESS);
+    }
+
+    public boolean isErecting() {
+        return this.entityData.get(DATA_ERECTING_MODE) != 0;
+    }
+
+    /**
+     * Docks with the nearest formed {@link dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity}
+     * within 12 blocks: picks up an assembled rocket onto the transporter bed (lying down if horizontal),
+     * or initiates the hydraulic erection/placement sequence onto an empty launch platform.
+     */
+    public boolean dockOrDeployNearestPad(@Nullable Player player) {
+        if (!(this.level() instanceof ServerLevel serverLevel) || !this.isRocketTransporter() || this.isErecting()) {
+            return false;
+        }
+        var terminal = this.findNearestHangarTerminal(serverLevel, 12.0);
+        if (terminal == null) {
+            if (player != null) {
+                player.displayClientMessage(Component.literal("[TEL] Nenhuma plataforma formada próxima (alcance 12m).").withStyle(ChatFormatting.YELLOW), true);
+            }
+            return false;
+        }
+
+        if (!this.hasCarriedRocket()) {
+            CompoundTag detached = terminal.detachRocketForTransporter(this.registryAccess());
+            if (detached == null) {
+                if (player != null) {
+                    player.displayClientMessage(Component.literal("[TEL] Nenhum foguete montado pronto para acoplar.").withStyle(ChatFormatting.RED), true);
+                }
+                return false;
+            }
+            this.entityData.set(DATA_CARRIED_ROCKET, detached);
+            float initialErect = detached.getBoolean("Horizontal") ? 0.0F : 1.0F;
+            this.entityData.set(DATA_ERECT_PROGRESS, initialErect);
+            this.entityData.set(DATA_ERECTING_MODE, 0);
+            if (player != null) {
+                player.displayClientMessage(Component.literal(
+                        detached.getBoolean("Horizontal")
+                                ? "[TEL] Foguete acoplado na posição horizontal! Dirija até a zona de lançamento."
+                                : "[TEL] Foguete acoplado na vertical!"
+                ).withStyle(ChatFormatting.AQUA), true);
+            }
+            return true;
+        }
+
+        if (terminal.isRocketAssembled() || terminal.isAssemblyInProgress()) {
+            if (player != null) {
+                player.displayClientMessage(Component.literal("[TEL] A plataforma de destino já possui um foguete.").withStyle(ChatFormatting.RED), true);
+            }
+            return false;
+        }
+
+        float targetErect = terminal.getPlatformType() == dev.galacticraft.api.platform.PlatformType.HORIZONTAL ? 0.0F : 1.0F;
+        float curErect = this.getErectProgress();
+        if (Math.abs(curErect - targetErect) < 0.02F) {
+            boolean ok = terminal.deployRocketFromTransporter(this.getCarriedRocketTag(), this.registryAccess());
+            if (ok) {
+                this.entityData.set(DATA_CARRIED_ROCKET, new CompoundTag());
+                this.entityData.set(DATA_ERECTING_MODE, 0);
+                if (player != null) {
+                    player.displayClientMessage(Component.literal("[TEL] Foguete posicionado na plataforma!").withStyle(ChatFormatting.GREEN), true);
+                }
+            }
+            return ok;
+        }
+
+        this.pendingDeployTerminalPos = terminal.getBlockPos().immutable();
+        this.entityData.set(DATA_ERECTING_MODE, targetErect > curErect ? 1 : 2);
+        this.erectSoundTicks = 0;
+        if (player != null) {
+            player.displayClientMessage(Component.literal(
+                    targetErect > curErect
+                            ? "[TEL] Acionando sistema hidráulico: erguendo foguete para 90°..."
+                            : "[TEL] Baixando foguete para posição horizontal..."
+            ).withStyle(ChatFormatting.AQUA), true);
+        }
+        return true;
+    }
+
+    private void tickErectionSequence(@NotNull ServerLevel level) {
+        int mode = this.entityData.get(DATA_ERECTING_MODE);
+        if (mode == 0) {
+            return;
+        }
+        if (!this.hasCarriedRocket() || this.pendingDeployTerminalPos == null) {
+            this.entityData.set(DATA_ERECTING_MODE, 0);
+            return;
+        }
+
+        // Hold transporter stationary during hydraulic erection
+        this.forwardSpeed = 0.0;
+        float step = 1.0F / 60.0F;
+        float progress = this.getErectProgress() + (mode == 1 ? step : -step);
+        if (this.erectSoundTicks++ % 15 == 0) {
+            level.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 0.75F, 0.7F);
+        }
+
+        boolean finished = (mode == 1 && progress >= 1.0F) || (mode == 2 && progress <= 0.0F);
+        progress = Mth.clamp(progress, 0.0F, 1.0F);
+        this.entityData.set(DATA_ERECT_PROGRESS, progress);
+
+        if (finished) {
+            this.entityData.set(DATA_ERECTING_MODE, 0);
+            if (level.getBlockEntity(this.pendingDeployTerminalPos) instanceof dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity terminal) {
+                if (terminal.deployRocketFromTransporter(this.getCarriedRocketTag(), this.registryAccess())) {
+                    this.entityData.set(DATA_CARRIED_ROCKET, new CompoundTag());
+                }
+            }
+            this.pendingDeployTerminalPos = null;
+        }
+    }
+
+    private @Nullable dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity findNearestHangarTerminal(@NotNull ServerLevel level, double maxDistBlocks) {
+        BlockPos center = this.blockPosition();
+        int r = Mth.ceil(maxDistBlocks) + 4;
+        double bestDistSq = maxDistBlocks * maxDistBlocks;
+        dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity best = null;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -4; dy <= 4; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                    if (level.getBlockEntity(cursor) instanceof dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity terminal && terminal.isFormed()) {
+                        double dSq = terminal.getPadCenterPos().distToCenterSqr(this.position());
+                        if (dSq <= bestDistSq) {
+                            bestDistSq = dSq;
+                            best = terminal;
+                        }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.contains("VehicleConfig", Tag.TAG_COMPOUND)) {
@@ -2574,6 +2752,10 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         this.missionController.readAdditional(tag);
         this.entityData.set(DATA_AI_STATE, this.missionController.getState());
         this.entityData.set(DATA_AI_DATA_COUNT, this.missionController.getCollectedDataCount());
+        if (tag.contains("CarriedRocket", Tag.TAG_COMPOUND)) {
+            this.entityData.set(DATA_CARRIED_ROCKET, tag.getCompound("CarriedRocket").copy());
+            this.entityData.set(DATA_ERECT_PROGRESS, Mth.clamp(tag.getFloat("ErectProgress"), 0.0F, 1.0F));
+        }
         if (tag.contains("CargoItems", Tag.TAG_LIST)) {
             ListTag list = tag.getList("CargoItems", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -2605,5 +2787,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             }
         }
         tag.put("CargoItems", list);
+        if (this.hasCarriedRocket()) {
+            tag.put("CarriedRocket", this.getCarriedRocketTag().copy());
+            tag.putFloat("ErectProgress", this.getErectProgress());
+        }
     }
 }

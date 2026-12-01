@@ -552,11 +552,60 @@ public final class RocketAssemblyGraphBuilder {
             @Nullable Map<String, Long> boosterCurrentFuel,
             @NotNull CrossfeedMode defaultRadialCrossfeed
     ) {
-        List<PartInput> inputs = new ArrayList<>(entities.size());
+        List<ModularRocketPartBlockEntity> active = new ArrayList<>(entities.size());
+        boolean anyHorizontal = false;
         for (ModularRocketPartBlockEntity be : entities) {
             if (be != null && !be.isRemoved()) {
+                active.add(be);
+                if (be.isHorizontal()) {
+                    anyHorizontal = true;
+                }
+            }
+        }
+        if (!anyHorizontal || active.isEmpty()) {
+            List<PartInput> inputs = new ArrayList<>(active.size());
+            for (ModularRocketPartBlockEntity be : active) {
                 inputs.add(PartInput.fromBlockEntity(padCenter, be));
             }
+            return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel, defaultRadialCrossfeed);
+        }
+
+        // Normalize horizontal assembly along pad-local Z into vertical-equivalent PartInput coordinates
+        int minLocalZ = Integer.MAX_VALUE;
+        int centerLocalY = Integer.MAX_VALUE;
+        for (ModularRocketPartBlockEntity be : active) {
+            BlockPos local = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toLocalPos(
+                    padCenter, be.getFacing(), be.getBlockPos());
+            if (local.getZ() < minLocalZ) {
+                minLocalZ = local.getZ();
+            }
+            if (local.getX() == 0 && !be.getConfig().radial() && local.getY() < centerLocalY) {
+                centerLocalY = local.getY();
+            }
+        }
+        if (centerLocalY == Integer.MAX_VALUE) {
+            centerLocalY = 1;
+        }
+        List<PartInput> inputs = new ArrayList<>(active.size());
+        for (ModularRocketPartBlockEntity be : active) {
+            BlockPos local = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toLocalPos(
+                    padCenter, be.getFacing(), be.getBlockPos());
+            BlockPos normalizedRel = new BlockPos(
+                    local.getX(),
+                    local.getZ() - minLocalZ + 1,
+                    local.getY() - centerLocalY
+            );
+            RocketPartConfig cfg = be.getConfig();
+            RocketPartComposition comp = be.getComposition();
+            RocketPartCostCalculator.CostProfile profile = RocketPartCostCalculator.calculate(cfg, comp);
+            PartIntegrity integrity = be.getIntegrity();
+            inputs.add(new PartInput(
+                    normalizedRel,
+                    cfg,
+                    profile.stats(),
+                    integrity != null ? integrity : PartIntegrity.pristine(profile.maxIntegrity()),
+                    (comp != null && !comp.isEmpty()) ? comp : null
+            ));
         }
         return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel, defaultRadialCrossfeed);
     }
@@ -922,14 +971,24 @@ public final class RocketAssemblyGraphBuilder {
                         null
                 ));
             }
-            // Also check vertical clearance for horizontal hangars (overhead crane roof)
+            // Also check vertical height (diameter) and longitudinal bay length for horizontal hangars
             if (blueprint != null && blueprint.type() == dev.galacticraft.api.platform.PlatformType.HORIZONTAL) {
-                int maxClearanceY = blueprint.clearanceMax().getY();
-                if (maxY > maxClearanceY + 1) {
+                int clearanceHeight = blueprint.clearanceMax().getY() - blueprint.clearanceMin().getY() + 1;
+                int clearanceLength = blueprint.clearanceMax().getZ() - blueprint.clearanceMin().getZ() + 1;
+                int totalLength = minY <= maxY ? (maxY - minY) : 0;
+                if ((maxRadiusBlocks * 2.0) > clearanceHeight + 0.5) {
                     issues.add(new ValidationIssue(
                             IssueCode.CLEARANCE_OBSTRUCTED,
                             IssueSeverity.ERROR,
-                            "Altura do foguete excede o teto do hangar horizontal",
+                            "Diâmetro do foguete excede o teto do hangar horizontal",
+                            null
+                    ));
+                }
+                if (totalLength > clearanceLength) {
+                    issues.add(new ValidationIssue(
+                            IssueCode.CLEARANCE_OBSTRUCTED,
+                            IssueSeverity.ERROR,
+                            "Comprimento do foguete excede a baia do hangar horizontal",
                             null
                     ));
                 }

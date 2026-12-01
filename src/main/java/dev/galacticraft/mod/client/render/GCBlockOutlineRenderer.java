@@ -106,7 +106,7 @@ public class GCBlockOutlineRenderer {
 
                     RocketPartConfig config = partEntity.getConfig();
                     AABB localBounds = FootprintMode.computeBoundsAABB(config);
-                    AABB rotatedBounds = RocketPartMeshRenderer.rotateLocalBounds(localBounds, partEntity.getFacing())
+                    AABB rotatedBounds = RocketPartMeshRenderer.rotateLocalBounds(localBounds, partEntity.getFacing(), partEntity.isHorizontal())
                             .move(
                                     masterPos.getX() - context.cameraX(),
                                     masterPos.getY() - context.cameraY(),

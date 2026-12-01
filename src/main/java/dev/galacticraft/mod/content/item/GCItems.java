@@ -418,6 +418,7 @@ public class GCItems {
     public static final Item SCOUT_ROVER_CHASSIS = ITEMS.register("scout_rover_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_SCOUT_ROVER, new Item.Properties()));
     public static final Item UTILITY_BUGGY_CHASSIS = ITEMS.register("utility_buggy_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_UTILITY_BUGGY, new Item.Properties()));
     public static final Item HEAVY_HAULER_CHASSIS = ITEMS.register("heavy_hauler_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_HEAVY_HAULER, new Item.Properties()));
+    public static final Item ROCKET_TRANSPORTER_CHASSIS = ITEMS.register("rocket_transporter_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER, new Item.Properties()));
     public static final Item MICRO_DRONE_CHASSIS = ITEMS.register("micro_drone_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_MICRO_DRONE, new Item.Properties()));
     public static final Item LIGHT_HELICOPTER_CHASSIS = ITEMS.register("light_helicopter_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_LIGHT_HELICOPTER, new Item.Properties()));
     public static final Item HEAVY_VTOL_CHASSIS = ITEMS.register("heavy_vtol_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_HEAVY_VTOL, new Item.Properties()));

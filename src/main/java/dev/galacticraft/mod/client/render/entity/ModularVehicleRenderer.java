@@ -125,7 +125,8 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         VehicleSizeClass size = chassis.sizeClass();
         this.shadowRadius = entity.isFixedWing()
                 ? (size == VehicleSizeClass.LARGE ? 5.2F : 3.2F)
-                : (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(chassis.id()) ? 3.8F
+                : ((VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(chassis.id())
+                || VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(chassis.id())) ? 3.8F
                 : (size == VehicleSizeClass.LARGE ? 2.8F : (size == VehicleSizeClass.MEDIUM ? 1.9F : 1.40F)));
 
         poseStack.pushPose();
@@ -149,6 +150,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         }
 
         ResourceLocation chassisId = chassis.id();
+        boolean isTransporter = entity.isRocketTransporter();
         ResourceLocation modelLoc = resolveChassisModel(chassisId, size);
         ObjMeshModel chassisModel = ObjModelLoader.getOrLoad(modelLoc);
         VertexConsumer opaque = bufferSource.getBuffer(RenderType.entityCutoutNoCull(ATLAS_TEX));
@@ -162,8 +164,11 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         boolean isLightPlane = VehicleRegistry.CHASSIS_LIGHT_AIRPLANE.equals(chassisId);
         boolean isCargoPlane = VehicleRegistry.CHASSIS_CARGO_AIRPLANE.equals(chassisId);
 
-        // 1. Render all opaque Wavefront .obj groups with live MTS animation bindings
-        for (Map.Entry<String, ObjMeshModel.Group> entry : chassisModel.groups().entrySet()) {
+        // 1. Render chassis hull (dedicated heavy tracked TEL for Rocket Transporter, or Wavefront .obj)
+        if (isTransporter) {
+            renderRocketTransporterChassis(poseStack, opaque, headlights, packedLight);
+        } else {
+            for (Map.Entry<String, ObjMeshModel.Group> entry : chassisModel.groups().entrySet()) {
             String name = entry.getKey();
             if ("glass".equals(name) || "door_left_glass".equals(name) || "door_right_glass".equals(name)) {
                 continue; // Drawn in translucent pass after interior & instruments
@@ -210,6 +215,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
             entry.getValue().render(poseStack, opaque, shade, shade, shade, 1.0F, groupLight);
             poseStack.popPose();
         }
+        }
 
         // 2. Render installed modular parts (wheels, rotors, wings, propellers, landing gear, VTOL thrusters, motor, batteries, seats, cargo, instruments)
         float halfW = size == VehicleSizeClass.LARGE ? 1.62F : (size == VehicleSizeClass.MEDIUM ? 1.12F : 0.86F);
@@ -219,6 +225,9 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         for (VehicleHardpoint hp : chassis.hardpoints()) {
             if (hp.type() == HardpointType.DASHBOARD) {
                 continue;
+            }
+            if (isTransporter && hp.type() == HardpointType.LOCOMOTION) {
+                continue; // Full-length caterpillar tracks are rendered directly on the TEL chassis
             }
             ResourceLocation partId = cfg.getPart(hp.id());
             if (partId == null) {
@@ -255,25 +264,34 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         // 3. Render MTS-style 128x128 layered analog/digital dial gauges + rotating needles
         VehicleInstrumentRenderer.renderAll(poseStack, bufferSource, entity, chassis, cfg);
 
-        // 4. Render translucent .obj glass groups (windshield + animated door glass swinging with doors!)
+        // 3b. Rocket Transporter-Erector hydraulic strongback cradle & carried rocket
+        if (entity.isRocketTransporter()) {
+            renderRocketTransporterStrongback(entity, poseStack, bufferSource, packedLight);
+        }
+
+        // 4. Render translucent .obj glass groups (or TEL armored cab windshield)
         VertexConsumer glassConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(ATLAS_TEX));
-        ObjMeshModel.Group glassGroup = chassisModel.getGroup("glass");
-        if (glassGroup != null) {
-            glassGroup.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
-        }
-        ObjMeshModel.Group doorLeftGlass = chassisModel.getGroup("door_left_glass");
-        if (doorLeftGlass != null) {
-            poseStack.pushPose();
-            (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV)).apply(poseStack, doorOpen);
-            doorLeftGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
-            poseStack.popPose();
-        }
-        ObjMeshModel.Group doorRightGlass = chassisModel.getGroup("door_right_glass");
-        if (doorRightGlass != null) {
-            poseStack.pushPose();
-            (isLightPlane ? DOOR_RIGHT_PLANE : (isLightHeli ? DOOR_RIGHT_HELI : DOOR_RIGHT_SEV)).apply(poseStack, doorOpen);
-            doorRightGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
-            poseStack.popPose();
+        if (isTransporter) {
+            drawAtlasBox(poseStack, glassConsumer, 0, 3, -1.42F, 1.50F, 4.18F, -0.48F, 2.24F, 4.28F, packedLight);
+        } else {
+            ObjMeshModel.Group glassGroup = chassisModel.getGroup("glass");
+            if (glassGroup != null) {
+                glassGroup.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+            }
+            ObjMeshModel.Group doorLeftGlass = chassisModel.getGroup("door_left_glass");
+            if (doorLeftGlass != null) {
+                poseStack.pushPose();
+                (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV)).apply(poseStack, doorOpen);
+                doorLeftGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+            ObjMeshModel.Group doorRightGlass = chassisModel.getGroup("door_right_glass");
+            if (doorRightGlass != null) {
+                poseStack.pushPose();
+                (isLightPlane ? DOOR_RIGHT_PLANE : (isLightHeli ? DOOR_RIGHT_HELI : DOOR_RIGHT_SEV)).apply(poseStack, doorOpen);
+                doorRightGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
         }
 
         // 4b. Render translucent radial Rotor / Propeller Blur Discs above 600 RPM (Sodium/Iris safe!)
@@ -463,6 +481,160 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
             }
         }
         ps.popPose();
+    }
+
+    private static void renderRocketTransporterChassis(
+            PoseStack ps,
+            VertexConsumer atlas,
+            boolean headlights,
+            int light
+    ) {
+        // 1. Twin heavy caterpillar track pods ("esteiras") on Left & Right
+        for (float side : new float[]{-1.86F, 1.86F}) {
+            float tx0 = side - 0.50F;
+            float tx1 = side + 0.50F;
+            // Chevron tread belt
+            drawAtlasBox(ps, atlas, 0, 1, tx0, 0.02F, -4.45F, tx1, 1.10F, 4.35F, light);
+            // Armored track bogie side skirt & road-wheel housings
+            drawAtlasBox(ps, atlas, 1, 0, tx0 - 0.04F, 0.34F, -4.15F, tx1 + 0.04F, 0.88F, 4.05F, light);
+            // Front & rear steel drive sprockets / idlers
+            drawAtlasBox(ps, atlas, 2, 0, tx0 - 0.05F, 0.24F, 3.80F, tx1 + 0.05F, 0.96F, 4.42F, light);
+            drawAtlasBox(ps, atlas, 2, 0, tx0 - 0.05F, 0.24F, -4.52F, tx1 + 0.05F, 0.96F, -3.90F, light);
+            // Cross axles linking track pods to main hull
+            for (float az : new float[]{-3.0F, -0.5F, 2.2F}) {
+                float ax0 = Math.min(0.0F, side);
+                float ax1 = Math.max(0.0F, side);
+                drawAtlasBox(ps, atlas, 2, 0, ax0, 0.52F, az - 0.22F, ax1, 0.82F, az + 0.22F, light);
+            }
+        }
+
+        // 2. Heavy armored flatbed chassis & longitudinal steel I-beams
+        drawAtlasBox(ps, atlas, 1, 0, -1.45F, 0.62F, -4.35F, 1.45F, 1.24F, 4.25F, light);
+        drawAtlasBox(ps, atlas, 2, 0, -1.52F, 0.82F, -4.40F, -1.28F, 1.28F, 4.30F, light);
+        drawAtlasBox(ps, atlas, 2, 0, 1.28F, 0.82F, -4.40F, 1.52F, 1.28F, 4.30F, light);
+        // Rear outrigger hydraulic stabilizer jacks & rear trunnion hinge pedestal
+        drawAtlasBox(ps, atlas, 2, 0, -1.55F, 0.30F, -4.50F, -1.10F, 1.38F, -3.75F, light);
+        drawAtlasBox(ps, atlas, 2, 0, 1.10F, 0.30F, -4.50F, 1.55F, 1.38F, -3.75F, light);
+        drawAtlasBox(ps, atlas, 1, 0, -0.95F, 1.24F, -4.15F, 0.95F, 1.68F, -3.45F, light);
+
+        // 3. Low-profile offset armored operator cab (Left-Front) — leaves center/rear spine open!
+        drawAtlasBox(ps, atlas, 1, 0, -1.48F, 1.24F, 2.30F, -0.42F, 2.38F, 4.22F, light);
+        drawAtlasBox(ps, atlas, 2, 0, -1.50F, 2.32F, 2.32F, -0.40F, 2.44F, 4.20F, light);
+        // Cab warning beacon & headlights
+        int hlLight = headlights ? LightTexture.FULL_BRIGHT : light;
+        drawAtlasBox(ps, atlas, 1, 2, -1.36F, 1.28F, 4.22F, -1.06F, 1.46F, 4.30F, hlLight);
+        drawAtlasBox(ps, atlas, 1, 2, 1.06F, 1.28F, 4.18F, 1.36F, 1.46F, 4.26F, hlLight);
+        drawAtlasBox(ps, atlas, 2, 2, -1.10F, 2.44F, 3.05F, -0.82F, 2.62F, 3.33F, LightTexture.FULL_BRIGHT);
+
+        // 4. Right-front diesel/RTG hydraulic pump housing & radiator grille
+        drawAtlasBox(ps, atlas, 1, 0, 0.44F, 1.24F, 2.30F, 1.48F, 2.02F, 4.12F, light);
+        drawAtlasBox(ps, atlas, 3, 2, 0.56F, 1.36F, 4.10F, 1.36F, 1.92F, 4.18F, light);
+        drawAtlasBox(ps, atlas, 3, 0, 0.52F, 1.28F, 1.85F, 1.18F, 1.60F, 2.30F, light);
+
+        // 5. Lower hydraulic cylinder anchor brackets on the flatbed
+        drawAtlasBox(ps, atlas, 2, 0, -1.02F, 1.24F, -0.25F, -0.68F, 1.56F, 0.35F, light);
+        drawAtlasBox(ps, atlas, 2, 0, 0.68F, 1.24F, -0.25F, 1.02F, 1.56F, 0.35F, light);
+    }
+
+    private static void renderRocketTransporterStrongback(
+            ModularVehicleEntity entity,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int packedLight
+    ) {
+        VertexConsumer atlas = bufferSource.getBuffer(RenderType.entityCutoutNoCull(ATLAS_TEX));
+        float erect = entity.getErectProgress();
+        float tiltDeg = (1.0F - erect) * 90.0F;
+        float tiltRad = (float) Math.toRadians(tiltDeg);
+
+        // 1. Twin telescoping hydraulic lift cylinders connecting deck anchors (+-0.85, 1.40, 0.05)
+        //    to boom lugs at distance L = 3.20 along the strongback (+Y in boom frame)
+        float pivotY = 1.50F;
+        float pivotZ = -3.80F;
+        float lugDist = 3.20F;
+        float lugWorldY = pivotY + lugDist * Mth.cos(tiltRad);
+        float lugWorldZ = pivotZ + lugDist * Mth.sin(tiltRad);
+        float baseY = 1.40F;
+        float baseZ = 0.05F;
+        float dy = lugWorldY - baseY;
+        float dz = lugWorldZ - baseZ;
+        float cylLen = (float) Math.hypot(dy, dz);
+        float cylPitchDeg = (float) Math.toDegrees(Math.atan2(dz, dy));
+        for (float side : new float[]{-0.85F, 0.85F}) {
+            poseStack.pushPose();
+            poseStack.translate(side, baseY, baseZ);
+            poseStack.mulPose(Axis.XP.rotationDegrees(cylPitchDeg));
+            // Outer gunmetal hydraulic barrel + extending gold piston rod
+            drawAtlasBox(poseStack, atlas, 1, 0, -0.14F, 0.0F, -0.14F, 0.14F, cylLen * 0.56F, 0.14F, packedLight);
+            drawAtlasBox(poseStack, atlas, 3, 0, -0.09F, cylLen * 0.45F, -0.09F, 0.09F, cylLen, 0.09F, packedLight);
+            poseStack.popPose();
+        }
+
+        // 2. Articulated strongback truss boom, grapple clamp arms, and carried rocket
+        poseStack.pushPose();
+        poseStack.translate(0.0F, pivotY, pivotZ);
+        poseStack.mulPose(Axis.XP.rotationDegrees(tiltDeg));
+
+        // Dual heavy strongback longitudinal truss rails + cross-ties (sits UNDER rocket at z in [+0.05..+0.42])
+        drawAtlasBox(poseStack, atlas, 2, 0, -0.68F, 0.0F, 0.04F, -0.36F, 7.20F, 0.40F, packedLight);
+        drawAtlasBox(poseStack, atlas, 2, 0, 0.36F, 0.0F, 0.04F, 0.68F, 7.20F, 0.40F, packedLight);
+        for (float by = 0.40F; by <= 6.80F; by += 1.60F) {
+            drawAtlasBox(poseStack, atlas, 1, 0, -0.72F, by, 0.02F, 0.72F, by + 0.24F, 0.42F, packedLight);
+        }
+
+        // Three pairs of heavy hydraulic clamp arms ("braços") wrapping around the rocket cradle
+        for (float armY : new float[]{1.10F, 3.50F, 5.80F}) {
+            // Left & right upright clamp arms extending toward -Z (upward when horizontal!)
+            drawAtlasBox(poseStack, atlas, 2, 0, -1.68F, armY, -1.85F, -1.34F, armY + 0.28F, 0.22F, packedLight);
+            drawAtlasBox(poseStack, atlas, 2, 0, 1.34F, armY, -1.85F, 1.68F, armY + 0.28F, 0.22F, packedLight);
+            // Gold hydraulic clamp tips + base crossbeam
+            drawAtlasBox(poseStack, atlas, 1, 0, -1.68F, armY, 0.02F, 1.68F, armY + 0.28F, 0.34F, packedLight);
+            drawAtlasBox(poseStack, atlas, 3, 0, -1.42F, armY + 0.04F, -1.92F, -1.02F, armY + 0.24F, -1.62F, packedLight);
+            drawAtlasBox(poseStack, atlas, 3, 0, 1.02F, armY + 0.04F, -1.92F, 1.42F, armY + 0.24F, -1.62F, packedLight);
+        }
+
+        if (entity.hasCarriedRocket()) {
+            net.minecraft.nbt.CompoundTag rocketTag = entity.getCarriedRocketTag();
+            if (rocketTag.contains("Parts", net.minecraft.nbt.Tag.TAG_LIST)) {
+                net.minecraft.nbt.ListTag partsList = rocketTag.getList("Parts", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                for (int i = 0; i < partsList.size(); i++) {
+                    net.minecraft.nbt.CompoundTag pt = partsList.getCompound(i);
+                    net.minecraft.world.item.ItemStack stack = net.minecraft.world.item.ItemStack.parseOptional(entity.registryAccess(), pt.getCompound("Item"));
+                    if (stack.isEmpty() || !(stack.getItem() instanceof dev.galacticraft.mod.content.item.ModularRocketPartBlockItem partItem)) {
+                        continue;
+                    }
+                    dev.galacticraft.api.rocket.part.modular.RocketPartConfig partCfg = partItem.getConfig(stack);
+                    var rm = dev.galacticraft.mod.client.render.rocket.part.RocketPartGuiPreviewRenderer.resolve(partCfg);
+                    if (rm == null) {
+                        continue;
+                    }
+                    float rx = pt.getInt("RelX") + pt.getFloat("VisOffX");
+                    float ry = pt.getInt("RelY");
+                    float rz = pt.getInt("RelZ") + pt.getFloat("VisOffZ");
+                    poseStack.pushPose();
+                    // -Z in boom frame is UP (+Y) when horizontal (tiltDeg = 90) and AFT (-Z) when upright (tiltDeg = 0)
+                    poseStack.translate(rx, ry + 0.15F, -1.65F - rz);
+                    dev.galacticraft.mod.client.render.rocket.part.RocketPartMeshRenderer.render(
+                            rm.model(),
+                            rm.texture(),
+                            poseStack,
+                            bufferSource,
+                            packedLight,
+                            OverlayTexture.NO_OVERLAY,
+                            0.0F,
+                            false,
+                            1.0F,
+                            1.0F,
+                            1.0F,
+                            1.0F,
+                            "interstage_engine_shroud".equals(partCfg.familyId()) ? 0.0F : 1.0F
+                    );
+                    poseStack.popPose();
+                }
+            }
+        }
+
+        poseStack.popPose();
     }
 
     private static void renderScanLaserBeam(PoseStack ps, MultiBufferSource bufferSource) {

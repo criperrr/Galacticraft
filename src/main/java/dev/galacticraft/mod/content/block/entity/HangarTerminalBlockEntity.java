@@ -2260,7 +2260,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
             BlockPos placed = this.placePartStackAt(
                     current.worldPos(), current.facing(), current.partStack(),
-                    current.visualOffsetX(), current.visualOffsetZ()
+                    current.visualOffsetX(), current.visualOffsetZ(), current.horizontal()
             );
             if (placed != null) {
                 this.registerAssembledRocketParts(List.of(placed));
@@ -2324,27 +2324,39 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             float visualOffsetX,
             float visualOffsetZ
     ) {
+        return this.placePartStackAt(origin, facing, stack, visualOffsetX, visualOffsetZ, false);
+    }
+
+    private @Nullable BlockPos placePartStackAt(
+            BlockPos origin,
+            Direction facing,
+            ItemStack stack,
+            float visualOffsetX,
+            float visualOffsetZ,
+            boolean horizontal
+    ) {
         if (this.level == null || stack.isEmpty() || !(stack.getItem() instanceof ModularRocketPartBlockItem partItem)) {
             return null;
         }
         RocketPartConfig cfg = partItem.getConfig(stack);
-        if (origin.getY() + Math.max(1, cfg.heightBlocks()) > this.level.getMaxBuildHeight()) {
+        if (!horizontal && origin.getY() + Math.max(1, cfg.heightBlocks()) > this.level.getMaxBuildHeight()) {
             return null;
         }
-        if (!ModularRocketPartBlockItem.canPlaceFootprint(this.level, origin, cfg, facing)) {
+        if (!ModularRocketPartBlockItem.canPlaceFootprint(this.level, origin, cfg, facing, horizontal)) {
             return null;
         }
         Block partBlock = ModularRocketPartBlock.getBlockForCategory(cfg.category());
         BlockState masterState = partBlock.defaultBlockState()
                 .setValue(ModularRocketPartBlock.FACING, facing)
-                .setValue(ModularRocketPartBlock.HATCH_OPEN, false);
+                .setValue(ModularRocketPartBlock.HATCH_OPEN, false)
+                .setValue(ModularRocketPartBlock.HORIZONTAL, horizontal);
         this.level.setBlock(origin, masterState, Block.UPDATE_ALL);
 
         if (this.level.getBlockEntity(origin) instanceof ModularRocketPartBlockEntity partBe) {
             PartIntegrity integrity = stack.get(GCDataComponents.PART_INTEGRITY);
             RocketPartComposition composition = stack.get(GCDataComponents.ROCKET_PART_COMPOSITION);
             RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, composition).stats();
-            partBe.initializePart(cfg, stats, integrity, composition, facing);
+            partBe.initializePart(cfg, stats, integrity, composition, facing, horizontal);
             if (Math.abs(visualOffsetX) > 1.0e-4F || Math.abs(visualOffsetZ) > 1.0e-4F) {
                 partBe.setRadialVisualOffset(visualOffsetX, visualOffsetZ);
             }
@@ -2406,22 +2418,67 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
         BlockPos padCenter = this.getPadCenterPos();
         Direction facing = this.getFacing();
-        int currentY = padCenter.getY() + 1;
+        boolean horizontal = this.platformType == PlatformType.HORIZONTAL;
+        PlatformBlueprint blueprint = this.getActiveBlueprint();
         RocketPadSummary existing = this.scanRocketOnPad();
-        for (MountedRocketPart mounted : existing.parts()) {
-            int topY = mounted.pos().getY() + Math.max(1, mounted.heightBlocks());
-            if (topY > currentY) {
-                currentY = topY;
+
+        int currentY = padCenter.getY() + 1;
+        int currentLocalZ = 0;
+        int centerLocalY = 1;
+        if (horizontal) {
+            int maxDiam = 1;
+            int totalNewLength = 0;
+            for (int slotIdx : inventorySlots) {
+                ItemStack st = inv.getItem(slotIdx);
+                if (!st.isEmpty() && st.getItem() instanceof ModularRocketPartBlockItem partItem) {
+                    RocketPartConfig cfg = partItem.getConfig(st);
+                    maxDiam = Math.max(maxDiam, Math.max(cfg.diameter(), cfg.topDiameter()));
+                    totalNewLength += Math.max(1, cfg.heightBlocks());
+                }
             }
-        }
-        // Account for any already-queued progressive coaxial steps
-        for (PendingAssemblyStep step : this.pendingAssemblySteps) {
-            if (step.worldPos().getX() == padCenter.getX() && step.worldPos().getZ() == padCenter.getZ()
-                    && step.partStack().getItem() instanceof ModularRocketPartBlockItem partItem) {
-                RocketPartConfig queuedCfg = partItem.getConfig(step.partStack());
-                int topY = step.worldPos().getY() + Math.max(1, queuedCfg.heightBlocks());
+            for (MountedRocketPart mounted : existing.parts()) {
+                maxDiam = Math.max(maxDiam, mounted.diameter());
+            }
+            centerLocalY = Math.min(blueprint.clearanceMax().getY(), 1 + (maxDiam / 2));
+            if (existing.parts().isEmpty() && this.pendingAssemblySteps.isEmpty()) {
+                currentLocalZ = Math.max(blueprint.clearanceMin().getZ(), -(totalNewLength / 2));
+            } else {
+                int maxEndZ = blueprint.clearanceMin().getZ();
+                for (MountedRocketPart mounted : existing.parts()) {
+                    BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, mounted.pos());
+                    int endZ = local.getZ() + Math.max(1, mounted.heightBlocks());
+                    if (endZ > maxEndZ) {
+                        maxEndZ = endZ;
+                    }
+                }
+                for (PendingAssemblyStep step : this.pendingAssemblySteps) {
+                    if (step.horizontal() && step.partStack().getItem() instanceof ModularRocketPartBlockItem partItem) {
+                        RocketPartConfig queuedCfg = partItem.getConfig(step.partStack());
+                        BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, step.worldPos());
+                        int endZ = local.getZ() + Math.max(1, queuedCfg.heightBlocks());
+                        if (endZ > maxEndZ) {
+                            maxEndZ = endZ;
+                        }
+                    }
+                }
+                currentLocalZ = maxEndZ;
+            }
+        } else {
+            for (MountedRocketPart mounted : existing.parts()) {
+                int topY = mounted.pos().getY() + Math.max(1, mounted.heightBlocks());
                 if (topY > currentY) {
                     currentY = topY;
+                }
+            }
+            // Account for any already-queued progressive coaxial steps
+            for (PendingAssemblyStep step : this.pendingAssemblySteps) {
+                if (step.worldPos().getX() == padCenter.getX() && step.worldPos().getZ() == padCenter.getZ()
+                        && step.partStack().getItem() instanceof ModularRocketPartBlockItem partItem) {
+                    RocketPartConfig queuedCfg = partItem.getConfig(step.partStack());
+                    int topY = step.worldPos().getY() + Math.max(1, queuedCfg.heightBlocks());
+                    if (topY > currentY) {
+                        currentY = topY;
+                    }
                 }
             }
         }
@@ -2435,15 +2492,23 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 continue;
             }
             RocketPartConfig cfg = partItem.getConfig(stack);
-            BlockPos origin = new BlockPos(padCenter.getX(), currentY, padCenter.getZ());
-
-            if (origin.getY() + Math.max(1, cfg.heightBlocks()) > this.level.getMaxBuildHeight()) {
-                break;
+            int partLen = Math.max(1, cfg.heightBlocks());
+            BlockPos origin;
+            if (horizontal) {
+                if (currentLocalZ + partLen - 1 > blueprint.clearanceMax().getZ()) {
+                    break;
+                }
+                origin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(0, centerLocalY, currentLocalZ));
+            } else {
+                origin = new BlockPos(padCenter.getX(), currentY, padCenter.getZ());
+                if (origin.getY() + partLen > this.level.getMaxBuildHeight()) {
+                    break;
+                }
             }
             Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> localFootprint = FootprintMode.computeLocalFootprint(cfg, false);
             boolean clear = true;
             for (BlockPos localPos : localFootprint.keySet()) {
-                BlockPos wp = FootprintMode.toWorldPos(origin, facing, localPos);
+                BlockPos wp = FootprintMode.toWorldPos(origin, facing, localPos, horizontal);
                 if (reservedVoxels.contains(wp.asLong())) {
                     clear = false;
                     break;
@@ -2458,12 +2523,16 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 break;
             }
             for (BlockPos localPos : localFootprint.keySet()) {
-                reservedVoxels.add(FootprintMode.toWorldPos(origin, facing, localPos).asLong());
+                reservedVoxels.add(FootprintMode.toWorldPos(origin, facing, localPos, horizontal).asLong());
             }
             RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, stack.get(GCDataComponents.ROCKET_PART_COMPOSITION)).stats();
             int durationTicks = computeStepAssemblyTicks(cfg, stats);
-            steps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), durationTicks));
-            currentY += Math.max(1, cfg.heightBlocks());
+            steps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), durationTicks, 0.0F, 0.0F, horizontal));
+            if (horizontal) {
+                currentLocalZ += partLen;
+            } else {
+                currentY += partLen;
+            }
         }
 
         if (steps.isEmpty()) {
@@ -2490,7 +2559,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         for (PendingAssemblyStep step : steps) {
             BlockPos placed = this.placePartStackAt(
                     step.worldPos(), step.facing(), step.partStack(),
-                    step.visualOffsetX(), step.visualOffsetZ()
+                    step.visualOffsetX(), step.visualOffsetZ(), step.horizontal()
             );
             if (placed != null) {
                 builtPositions.add(placed);
@@ -2504,7 +2573,6 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         return false;
     }
-
     /**
      * Attaches a symmetric ring ({@code 2x / 4x / 4x_diag / 8x}) of radial boosters from the player's
      * inventory around the mounted rocket core with atomic clearance and mass-limit validation.
@@ -2727,7 +2795,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         for (PendingAssemblyStep step : steps) {
             BlockPos placed = this.placePartStackAt(
                     step.worldPos(), step.facing(), step.partStack(),
-                    step.visualOffsetX(), step.visualOffsetZ()
+                    step.visualOffsetX(), step.visualOffsetZ(), step.horizontal()
             );
             if (placed != null) {
                 placedPositions.add(placed);
@@ -2856,20 +2924,26 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         boolean creative = isCreativeBypass(player);
 
         // Partition currently mounted parts into coaxial core vs radial boosters
+        boolean isHorizontalPad = this.platformType == PlatformType.HORIZONTAL;
         List<ModularRocketPartBlockEntity> allMounted = this.collectPadPartEntities();
         Map<BlockPos, ModularRocketPartBlockEntity> existingCoreByPos = new LinkedHashMap<>();
         List<ModularRocketPartBlockEntity> existingCoreOrdered = new ArrayList<>();
         List<BlockPos> survivingRadialPositions = new ArrayList<>();
         for (ModularRocketPartBlockEntity be : allMounted) {
-            BlockPos rel = be.getBlockPos().subtract(padCenter);
-            if (rel.getX() == 0 && rel.getZ() == 0 && !be.getConfig().radial()) {
+            BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, be.getBlockPos());
+            boolean isCore = !be.getConfig().radial()
+                    && (isHorizontalPad ? (local.getX() == 0) : (local.getX() == 0 && local.getZ() == 0));
+            if (isCore) {
                 existingCoreByPos.put(be.getBlockPos().immutable(), be);
                 existingCoreOrdered.add(be);
             } else {
                 survivingRadialPositions.add(be.getBlockPos().immutable());
             }
         }
-        existingCoreOrdered.sort(Comparator.comparingInt(be -> be.getBlockPos().getY()));
+        existingCoreOrdered.sort(Comparator.comparingInt(be -> {
+            BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, be.getBlockPos());
+            return isHorizontalPad ? local.getZ() : local.getY();
+        }));
 
         // Resolve and validate every requested entry atomically (preventing any duplicate pad references)
         Set<BlockPos> keptOldCorePositions = new HashSet<>();
@@ -2920,12 +2994,27 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         Set<Long> ignorableOldCoreVoxels = new HashSet<>();
         for (ModularRocketPartBlockEntity oldBe : existingCoreOrdered) {
             Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> fp = FootprintMode.computeLocalFootprint(oldBe.getConfig(), false);
+            boolean oldHorizontal = oldBe.isHorizontal();
             for (BlockPos local : fp.keySet()) {
-                ignorableOldCoreVoxels.add(FootprintMode.toWorldPos(oldBe.getBlockPos(), oldBe.getFacing(), local).asLong());
+                ignorableOldCoreVoxels.add(FootprintMode.toWorldPos(oldBe.getBlockPos(), oldBe.getFacing(), local, oldHorizontal).asLong());
             }
         }
 
         // Pre-validate every new core part's footprint against world blocks and surviving radial boosters
+        boolean horizontal = this.platformType == PlatformType.HORIZONTAL;
+        PlatformBlueprint blueprint = this.getActiveBlueprint();
+        int maxDiam = 1;
+        int totalLength = 0;
+        for (ItemStack st : resolvedStacks) {
+            if (st.getItem() instanceof ModularRocketPartBlockItem partItem) {
+                RocketPartConfig cfg = partItem.getConfig(st);
+                maxDiam = Math.max(maxDiam, Math.max(cfg.diameter(), cfg.topDiameter()));
+                totalLength += Math.max(1, cfg.heightBlocks());
+            }
+        }
+        int centerLocalY = horizontal ? Math.min(blueprint.clearanceMax().getY(), 1 + (maxDiam / 2)) : 1;
+        int curLocalZ = horizontal ? Math.max(blueprint.clearanceMin().getZ(), -(totalLength / 2)) : 0;
+
         List<PendingAssemblyStep> newSteps = new ArrayList<>(resolvedStacks.size());
         Set<Long> reservedNewVoxels = new HashSet<>();
         int curY = padCenter.getY() + 1;
@@ -2934,16 +3023,28 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 return false;
             }
             RocketPartConfig cfg = partItem.getConfig(stack);
-            BlockPos origin = new BlockPos(padCenter.getX(), curY, padCenter.getZ());
-            if (origin.getY() + Math.max(1, cfg.heightBlocks()) > this.level.getMaxBuildHeight()) {
-                if (player != null) {
-                    player.displayClientMessage(Component.literal("[VAB] Edição excede o limite de altura do mundo."), false);
+            int partLen = Math.max(1, cfg.heightBlocks());
+            BlockPos origin;
+            if (horizontal) {
+                if (curLocalZ + partLen - 1 > blueprint.clearanceMax().getZ()) {
+                    if (player != null) {
+                        player.displayClientMessage(Component.literal("[VAB] Edição excede o comprimento da baia horizontal."), false);
+                    }
+                    return false;
                 }
-                return false;
+                origin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(0, centerLocalY, curLocalZ));
+            } else {
+                origin = new BlockPos(padCenter.getX(), curY, padCenter.getZ());
+                if (origin.getY() + partLen > this.level.getMaxBuildHeight()) {
+                    if (player != null) {
+                        player.displayClientMessage(Component.literal("[VAB] Edição excede o limite de altura do mundo."), false);
+                    }
+                    return false;
+                }
             }
             Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> fp = FootprintMode.computeLocalFootprint(cfg, false);
             for (BlockPos local : fp.keySet()) {
-                BlockPos wp = FootprintMode.toWorldPos(origin, facing, local);
+                BlockPos wp = FootprintMode.toWorldPos(origin, facing, local, horizontal);
                 if (!reservedNewVoxels.add(wp.asLong())) {
                     return false;
                 }
@@ -2961,8 +3062,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 }
             }
             RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, stack.get(GCDataComponents.ROCKET_PART_COMPOSITION)).stats();
-            newSteps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), computeStepAssemblyTicks(cfg, stats)));
-            curY += Math.max(1, cfg.heightBlocks());
+            newSteps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), computeStepAssemblyTicks(cfg, stats), 0.0F, 0.0F, horizontal));
+            if (horizontal) {
+                curLocalZ += partLen;
+            } else {
+                curY += partLen;
+            }
         }
 
         // Snapshot removed old core items before teardown so Survival refunds them cleanly
@@ -3035,7 +3140,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             PendingAssemblyStep step = newSteps.get(i);
             BlockPos placed = this.placePartStackAt(
                     step.worldPos(), step.facing(), step.partStack(),
-                    step.visualOffsetX(), step.visualOffsetZ()
+                    step.visualOffsetX(), step.visualOffsetZ(), step.horizontal()
             );
             if (placed != null) {
                 placedPositions.add(placed);
@@ -3070,10 +3175,15 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             ItemStack partStack,
             int durationTicks,
             float visualOffsetX,
-            float visualOffsetZ
+            float visualOffsetZ,
+            boolean horizontal
     ) {
         public PendingAssemblyStep(BlockPos worldPos, Direction facing, ItemStack partStack, int durationTicks) {
-            this(worldPos, facing, partStack, durationTicks, 0.0F, 0.0F);
+            this(worldPos, facing, partStack, durationTicks, 0.0F, 0.0F, false);
+        }
+
+        public PendingAssemblyStep(BlockPos worldPos, Direction facing, ItemStack partStack, int durationTicks, float visualOffsetX, float visualOffsetZ) {
+            this(worldPos, facing, partStack, durationTicks, visualOffsetX, visualOffsetZ, false);
         }
     }
 
@@ -3088,15 +3198,50 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             return false;
         }
 
-        // Determine starting Y: either right above the pad deck, or on top of any already-mounted rocket parts
+        // Determine starting coordinates: vertical (+Y) or horizontal (+Z) along the formed launch pad
         BlockPos padCenter = this.getPadCenterPos();
         Direction facing = this.getFacing();
-        int currentY = padCenter.getY() + 1;
+        boolean horizontal = this.platformType == PlatformType.HORIZONTAL;
+        PlatformBlueprint blueprint = this.getActiveBlueprint();
         RocketPadSummary existing = this.scanRocketOnPad();
-        for (MountedRocketPart mounted : existing.parts()) {
-            int topY = mounted.pos().getY() + Math.max(1, mounted.heightBlocks());
-            if (topY > currentY) {
-                currentY = topY;
+
+        int currentY = padCenter.getY() + 1;
+        int currentLocalZ = 0;
+        int centerLocalY = 1;
+        if (horizontal) {
+            int maxDiam = 1;
+            int totalNewLength = 0;
+            for (int i = 0; i < ROCKET_SLOT_COUNT; i++) {
+                ItemStack st = this.rocketSlots.getItem(i);
+                if (!st.isEmpty() && st.getItem() instanceof ModularRocketPartBlockItem partItem) {
+                    RocketPartConfig cfg = partItem.getConfig(st);
+                    maxDiam = Math.max(maxDiam, Math.max(cfg.diameter(), cfg.topDiameter()));
+                    totalNewLength += Math.max(1, cfg.heightBlocks());
+                }
+            }
+            for (MountedRocketPart mounted : existing.parts()) {
+                maxDiam = Math.max(maxDiam, mounted.diameter());
+            }
+            centerLocalY = Math.min(blueprint.clearanceMax().getY(), 1 + (maxDiam / 2));
+            if (existing.parts().isEmpty()) {
+                currentLocalZ = Math.max(blueprint.clearanceMin().getZ(), -(totalNewLength / 2));
+            } else {
+                int maxEndZ = blueprint.clearanceMin().getZ();
+                for (MountedRocketPart mounted : existing.parts()) {
+                    BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, mounted.pos());
+                    int endZ = local.getZ() + Math.max(1, mounted.heightBlocks());
+                    if (endZ > maxEndZ) {
+                        maxEndZ = endZ;
+                    }
+                }
+                currentLocalZ = maxEndZ;
+            }
+        } else {
+            for (MountedRocketPart mounted : existing.parts()) {
+                int topY = mounted.pos().getY() + Math.max(1, mounted.heightBlocks());
+                if (topY > currentY) {
+                    currentY = topY;
+                }
             }
         }
 
@@ -3107,16 +3252,23 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 continue;
             }
             RocketPartConfig cfg = partItem.getConfig(stack);
-            BlockPos origin = new BlockPos(padCenter.getX(), currentY, padCenter.getZ());
-
-            // Check build height and footprint clearance (allow air/replaceable)
-            if (origin.getY() + Math.max(1, cfg.heightBlocks()) > this.level.getMaxBuildHeight()) {
-                break;
+            int partLen = Math.max(1, cfg.heightBlocks());
+            BlockPos origin;
+            if (horizontal) {
+                if (currentLocalZ + partLen - 1 > blueprint.clearanceMax().getZ()) {
+                    break;
+                }
+                origin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(0, centerLocalY, currentLocalZ));
+            } else {
+                origin = new BlockPos(padCenter.getX(), currentY, padCenter.getZ());
+                if (origin.getY() + partLen > this.level.getMaxBuildHeight()) {
+                    break;
+                }
             }
             Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> localFootprint = FootprintMode.computeLocalFootprint(cfg, false);
             boolean clear = true;
             for (BlockPos localPos : localFootprint.keySet()) {
-                BlockPos wp = FootprintMode.toWorldPos(origin, facing, localPos);
+                BlockPos wp = FootprintMode.toWorldPos(origin, facing, localPos, horizontal);
                 BlockState st = this.level.getBlockState(wp);
                 if (!st.isAir() && !st.canBeReplaced()) {
                     clear = false;
@@ -3130,19 +3282,24 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             Block partBlock = ModularRocketPartBlock.getBlockForCategory(cfg.category());
             BlockState masterState = partBlock.defaultBlockState()
                     .setValue(ModularRocketPartBlock.FACING, facing)
-                    .setValue(ModularRocketPartBlock.HATCH_OPEN, false);
+                    .setValue(ModularRocketPartBlock.HATCH_OPEN, false)
+                    .setValue(ModularRocketPartBlock.HORIZONTAL, horizontal);
             this.level.setBlock(origin, masterState, Block.UPDATE_ALL);
 
             if (this.level.getBlockEntity(origin) instanceof ModularRocketPartBlockEntity partBe) {
                 PartIntegrity integrity = stack.get(GCDataComponents.PART_INTEGRITY);
                 var composition = stack.get(GCDataComponents.ROCKET_PART_COMPOSITION);
                 RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, composition).stats();
-                partBe.initializePart(cfg, stats, integrity, composition, facing);
+                partBe.initializePart(cfg, stats, integrity, composition, facing, horizontal);
             }
 
             this.rocketSlots.setItem(i, ItemStack.EMPTY);
             builtPositions.add(origin);
-            currentY += Math.max(1, cfg.heightBlocks());
+            if (horizontal) {
+                currentLocalZ += partLen;
+            } else {
+                currentY += partLen;
+            }
         }
 
         if (!builtPositions.isEmpty()) {
@@ -3152,6 +3309,260 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             return true;
         }
         return false;
+    }
+
+    /**
+     * Atomically snapshots and detaches the assembled rocket on this platform for transport by a
+     * {@code rocket_transporter_chassis} crawler, preserving all parts, fuels, energy, oxygen, and cargo.
+     */
+    public @Nullable CompoundTag detachRocketForTransporter(HolderLookup.Provider registries) {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown || this.tearingDownRocket
+                || !this.isRocketAssembled() || this.isAssemblyInProgress() || this.launchPhase != LaunchSequencePhase.IDLE) {
+            return null;
+        }
+        List<ModularRocketPartBlockEntity> entities = this.collectPadPartEntities();
+        if (entities.isEmpty()) {
+            return null;
+        }
+
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getFacing();
+        boolean horizontal = this.platformType == PlatformType.HORIZONTAL;
+
+        int minAxis = Integer.MAX_VALUE;
+        int centerLocalY = Integer.MAX_VALUE;
+        for (ModularRocketPartBlockEntity be : entities) {
+            BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, be.getBlockPos());
+            int axisVal = horizontal ? local.getZ() : local.getY();
+            if (axisVal < minAxis) {
+                minAxis = axisVal;
+            }
+            if (horizontal && local.getX() == 0 && !be.getConfig().radial() && local.getY() < centerLocalY) {
+                centerLocalY = local.getY();
+            }
+        }
+        if (minAxis == Integer.MAX_VALUE) {
+            minAxis = 0;
+        }
+        if (centerLocalY == Integer.MAX_VALUE) {
+            centerLocalY = 1;
+        }
+
+        CompoundTag root = new CompoundTag();
+        root.putBoolean("Horizontal", horizontal);
+
+        ListTag partsList = new ListTag();
+        for (ModularRocketPartBlockEntity be : entities) {
+            BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, be.getBlockPos());
+            int rx = local.getX();
+            int ry = (horizontal ? local.getZ() : local.getY()) - minAxis;
+            int rz = horizontal ? (local.getY() - centerLocalY) : local.getZ();
+
+            CompoundTag pt = new CompoundTag();
+            pt.put("Item", be.createConfiguredStack().save(registries));
+            pt.putInt("RelX", rx);
+            pt.putInt("RelY", ry);
+            pt.putInt("RelZ", rz);
+            if (Math.abs(be.getRadialVisualOffsetX()) > 1.0e-4F) {
+                pt.putFloat("VisOffX", be.getRadialVisualOffsetX());
+            }
+            if (Math.abs(be.getRadialVisualOffsetZ()) > 1.0e-4F) {
+                pt.putFloat("VisOffZ", be.getRadialVisualOffsetZ());
+            }
+            if (!be.getScienceDrive().isEmpty()) {
+                pt.put("ScienceDrive", be.getScienceDrive().save(registries));
+            }
+            partsList.add(pt);
+        }
+        root.put("Parts", partsList);
+
+        ListTag stageList = new ListTag();
+        for (Map.Entry<Integer, Long> e : this.stageFuelDroplets.entrySet()) {
+            CompoundTag st = new CompoundTag();
+            st.putInt("Stage", e.getKey());
+            st.putLong("Droplets", e.getValue());
+            stageList.add(st);
+        }
+        root.put("StageFuels", stageList);
+
+        ListTag boosterList = new ListTag();
+        for (Map.Entry<String, Long> e : this.boosterFuelDroplets.entrySet()) {
+            CompoundTag bt = new CompoundTag();
+            bt.putString("Group", e.getKey());
+            bt.putLong("Droplets", e.getValue());
+            boosterList.add(bt);
+        }
+        root.put("BoosterFuels", boosterList);
+
+        root.putLong("RocketEnergy", this.rocketEnergy);
+        root.putLong("RocketOxygen", this.rocketOxygenDroplets);
+
+        ListTag cargoList = new ListTag();
+        for (int i = 0; i < this.rocketCargo.getContainerSize(); i++) {
+            ItemStack st = this.rocketCargo.getItem(i);
+            if (!st.isEmpty()) {
+                CompoundTag ct = new CompoundTag();
+                ct.putInt("Slot", i);
+                cargoList.add(st.save(registries, ct));
+            }
+        }
+        root.put("RocketCargo", cargoList);
+
+        this.tearingDownRocket = true;
+        try {
+            for (ModularRocketPartBlockEntity be : entities) {
+                be.clearAssembledTerminalPosQuiet();
+                be.tearDown(this.level, null, null, false);
+            }
+            this.assembledRocketParts.clear();
+            this.assemblyGraph = RocketAssemblyGraph.EMPTY;
+            this.stageFuelDroplets.clear();
+            this.stageFuelVariants.clear();
+            this.boosterFuelDroplets.clear();
+            this.boosterFuelVariants.clear();
+            this.rocketAssembled = false;
+            this.rocketFuelDroplets = 0L;
+            this.rocketEnergy = 0L;
+            this.rocketOxygenDroplets = 0L;
+            this.rocketCargo.clearContent();
+            this.rebuildFluidStorage();
+        } finally {
+            this.tearingDownRocket = false;
+        }
+        this.level.playSound(null, padCenter.above(), SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 1.0F, 0.85F);
+        this.sync();
+        return root;
+    }
+
+    /**
+     * Atomically deploys a rocket carried by a {@code rocket_transporter_chassis} onto this formed
+     * platform (erecting vertically on {@link PlatformType#VERTICAL} or placing horizontally on
+     * {@link PlatformType#HORIZONTAL}).
+     */
+    public boolean deployRocketFromTransporter(CompoundTag rocketTag, HolderLookup.Provider registries) {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown || this.tearingDownRocket
+                || this.isRocketAssembled() || this.isAssemblyInProgress() || rocketTag == null
+                || !rocketTag.contains("Parts", Tag.TAG_LIST)) {
+            return false;
+        }
+
+        ListTag partsList = rocketTag.getList("Parts", Tag.TAG_COMPOUND);
+        if (partsList.isEmpty()) {
+            return false;
+        }
+
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getFacing();
+        boolean horizontal = this.platformType == PlatformType.HORIZONTAL;
+        PlatformBlueprint blueprint = this.getActiveBlueprint();
+
+        record ParsedPart(ItemStack stack, RocketPartConfig cfg, int rx, int ry, int rz, float visX, float visZ, ItemStack drive) {
+        }
+        List<ParsedPart> parsed = new ArrayList<>(partsList.size());
+        int maxDiam = 1;
+        int totalLen = 0;
+        for (int i = 0; i < partsList.size(); i++) {
+            CompoundTag pt = partsList.getCompound(i);
+            ItemStack stack = ItemStack.parseOptional(registries, pt.getCompound("Item"));
+            if (stack.isEmpty() || !(stack.getItem() instanceof ModularRocketPartBlockItem partItem)) {
+                return false;
+            }
+            RocketPartConfig cfg = partItem.getConfig(stack);
+            int rx = pt.getInt("RelX");
+            int ry = pt.getInt("RelY");
+            int rz = pt.getInt("RelZ");
+            maxDiam = Math.max(maxDiam, Math.max(cfg.diameter(), cfg.topDiameter()));
+            totalLen = Math.max(totalLen, ry + Math.max(1, cfg.heightBlocks()));
+            ItemStack drive = pt.contains("ScienceDrive", Tag.TAG_COMPOUND)
+                    ? ItemStack.parseOptional(registries, pt.getCompound("ScienceDrive"))
+                    : ItemStack.EMPTY;
+            parsed.add(new ParsedPart(stack, cfg, rx, ry, rz, pt.getFloat("VisOffX"), pt.getFloat("VisOffZ"), drive));
+        }
+
+        int centerLocalY = horizontal ? Math.min(blueprint.clearanceMax().getY(), 1 + (maxDiam / 2)) : 1;
+        int baseLocalZ = horizontal ? Math.max(blueprint.clearanceMin().getZ(), -(totalLen / 2)) : 0;
+
+        // Validate every part footprint before placing any block
+        Set<Long> reservedVoxels = new HashSet<>();
+        List<BlockPos> origins = new ArrayList<>(parsed.size());
+        for (ParsedPart p : parsed) {
+            BlockPos origin;
+            if (horizontal) {
+                int lz = baseLocalZ + p.ry();
+                if (lz + Math.max(1, p.cfg().heightBlocks()) - 1 > blueprint.clearanceMax().getZ()) {
+                    return false;
+                }
+                origin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(p.rx(), centerLocalY + p.rz(), lz));
+            } else {
+                origin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(p.rx(), 1 + p.ry(), p.rz()));
+                if (origin.getY() + Math.max(1, p.cfg().heightBlocks()) > this.level.getMaxBuildHeight()) {
+                    return false;
+                }
+            }
+            Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> fp = FootprintMode.computeLocalFootprint(p.cfg(), false);
+            for (BlockPos local : fp.keySet()) {
+                BlockPos wp = FootprintMode.toWorldPos(origin, facing, local, horizontal);
+                if (!reservedVoxels.add(wp.asLong())) {
+                    return false;
+                }
+                BlockState existingState = this.level.getBlockState(wp);
+                if (!existingState.isAir() && !existingState.canBeReplaced()) {
+                    return false;
+                }
+            }
+            origins.add(origin);
+        }
+
+        List<BlockPos> placedPositions = new ArrayList<>(parsed.size());
+        for (int i = 0; i < parsed.size(); i++) {
+            ParsedPart p = parsed.get(i);
+            BlockPos origin = origins.get(i);
+            BlockPos placed = this.placePartStackAt(origin, facing, p.stack(), p.visX(), p.visZ(), horizontal);
+            if (placed != null) {
+                placedPositions.add(placed);
+                if (!p.drive().isEmpty() && this.level.getBlockEntity(placed) instanceof ModularRocketPartBlockEntity be) {
+                    be.setScienceDrive(p.drive());
+                }
+            }
+        }
+        if (placedPositions.isEmpty()) {
+            return false;
+        }
+
+        this.stageFuelDroplets.clear();
+        if (rocketTag.contains("StageFuels", Tag.TAG_LIST)) {
+            ListTag stageList = rocketTag.getList("StageFuels", Tag.TAG_COMPOUND);
+            for (int i = 0; i < stageList.size(); i++) {
+                CompoundTag st = stageList.getCompound(i);
+                this.stageFuelDroplets.put(st.getInt("Stage"), st.getLong("Droplets"));
+            }
+        }
+        this.boosterFuelDroplets.clear();
+        if (rocketTag.contains("BoosterFuels", Tag.TAG_LIST)) {
+            ListTag boosterList = rocketTag.getList("BoosterFuels", Tag.TAG_COMPOUND);
+            for (int i = 0; i < boosterList.size(); i++) {
+                CompoundTag bt = boosterList.getCompound(i);
+                this.boosterFuelDroplets.put(bt.getString("Group"), bt.getLong("Droplets"));
+            }
+        }
+        this.rocketEnergy = Math.max(0L, rocketTag.getLong("RocketEnergy"));
+        this.rocketOxygenDroplets = Math.max(0L, rocketTag.getLong("RocketOxygen"));
+        this.rocketCargo.clearContent();
+        if (rocketTag.contains("RocketCargo", Tag.TAG_LIST)) {
+            ListTag cargoList = rocketTag.getList("RocketCargo", Tag.TAG_COMPOUND);
+            for (int i = 0; i < cargoList.size(); i++) {
+                CompoundTag ct = cargoList.getCompound(i);
+                int slot = ct.getInt("Slot");
+                if (slot >= 0 && slot < this.rocketCargo.getContainerSize()) {
+                    ItemStack.parse(registries, ct).ifPresent(st -> this.rocketCargo.setItem(slot, st));
+                }
+            }
+        }
+
+        this.registerAssembledRocketParts(placedPositions);
+        this.level.playSound(null, padCenter.above(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 0.95F);
+        this.sync();
+        return true;
     }
 
     /**
@@ -3809,6 +4220,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 if (Math.abs(step.visualOffsetZ()) > 1.0e-4F) {
                     pt.putFloat("VisOffZ", step.visualOffsetZ());
                 }
+                if (step.horizontal()) {
+                    pt.putBoolean("Horizontal", true);
+                }
                 pendingList.add(pt);
             }
             tag.put(TAG_PENDING_ASSEMBLY, pendingList);
@@ -3987,8 +4401,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 int duration = Math.max(1, pt.getInt("Duration"));
                 float visOffX = pt.getFloat("VisOffX");
                 float visOffZ = pt.getFloat("VisOffZ");
+                boolean horizontal = pt.getBoolean("Horizontal");
                 if (!stack.isEmpty()) {
-                    this.pendingAssemblySteps.add(new PendingAssemblyStep(pos, dir, stack, duration, visOffX, visOffZ));
+                    this.pendingAssemblySteps.add(new PendingAssemblyStep(pos, dir, stack, duration, visOffX, visOffZ, horizontal));
                 }
             }
         }

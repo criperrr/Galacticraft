@@ -1015,24 +1015,36 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
 
     private List<HangarTerminalBlockEntity.MountedRocketPart> collectMountedCoreParts(HangarTerminalBlockEntity be) {
         net.minecraft.core.BlockPos padCenter = be.getPadCenterPos();
+        net.minecraft.core.Direction facing = be.getFacing();
+        boolean horizontal = be.getPlatformType() == PlatformType.HORIZONTAL;
         List<HangarTerminalBlockEntity.MountedRocketPart> core = new ArrayList<>();
         for (HangarTerminalBlockEntity.MountedRocketPart part : this.cachedMountedSummary.parts()) {
-            net.minecraft.core.BlockPos rel = part.pos().subtract(padCenter);
+            net.minecraft.core.BlockPos local = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toLocalPos(
+                    padCenter, facing, part.pos());
             boolean radial = part.config() != null && part.config().radial();
-            if (rel.getX() == 0 && rel.getZ() == 0 && !radial) {
+            boolean isCore = !radial && (horizontal ? (local.getX() == 0) : (local.getX() == 0 && local.getZ() == 0));
+            if (isCore) {
                 core.add(part);
             }
         }
-        core.sort(java.util.Comparator.comparingInt(HangarTerminalBlockEntity.MountedRocketPart::relativeY));
+        core.sort(java.util.Comparator.comparingInt(part -> {
+            net.minecraft.core.BlockPos local = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toLocalPos(
+                    padCenter, facing, part.pos());
+            return horizontal ? local.getZ() : local.getY();
+        }));
         return core;
     }
 
     private boolean hasMountedRadialBoosters(HangarTerminalBlockEntity be) {
         net.minecraft.core.BlockPos padCenter = be.getPadCenterPos();
+        net.minecraft.core.Direction facing = be.getFacing();
+        boolean horizontal = be.getPlatformType() == PlatformType.HORIZONTAL;
         for (HangarTerminalBlockEntity.MountedRocketPart part : this.cachedMountedSummary.parts()) {
-            net.minecraft.core.BlockPos rel = part.pos().subtract(padCenter);
+            net.minecraft.core.BlockPos local = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toLocalPos(
+                    padCenter, facing, part.pos());
             boolean radial = part.config() != null && part.config().radial();
-            if (rel.getX() != 0 || rel.getZ() != 0 || radial) {
+            boolean isCore = !radial && (horizontal ? (local.getX() == 0) : (local.getX() == 0 && local.getZ() == 0));
+            if (!isCore) {
                 return true;
             }
         }
@@ -1374,7 +1386,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         // Left-click: if holding a selected inventory part, snap/insert it at the hovered slot!
         if (button == 0) {
             if (this.selectedInventorySlot >= 0) {
-                int insertIdx = this.computeHoverInsertIndex(mouseY);
+                int insertIdx = this.computeHoverInsertIndex(mouseX, mouseY);
                 this.attachInventoryPart(this.selectedInventorySlot, insertIdx);
                 return;
             }
@@ -1424,18 +1436,46 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private int computeHoverInsertIndex(double mouseY) {
+    private int computeHoverInsertIndex(double mouseX, double mouseY) {
         List<ProjectedBand> refBands = !this.lastBaseBands.isEmpty() ? this.lastBaseBands : this.lastCanvasBands;
         if (this.vabDraft.isEmpty() || refBands.isEmpty()) {
             return 0;
         }
-        // Parts are ordered bottom-to-top: index 0 is at the bottom (highest Y), last index is at top (lowest Y)
+        List<ProjectedBand> solid = new ArrayList<>(refBands.size());
         for (ProjectedBand band : refBands) {
-            if (band.ghost() || band.sourceIndex() < 0) {
-                continue;
+            if (!band.ghost() && band.sourceIndex() >= 0) {
+                solid.add(band);
             }
-            double midY = (band.y0() + band.y1()) * 0.5;
-            if (mouseY > midY) {
+        }
+        if (solid.isEmpty()) {
+            return 0;
+        }
+        if (solid.size() == 1) {
+            ProjectedBand only = solid.get(0);
+            HangarTerminalBlockEntity be = this.menu.blockEntity;
+            boolean horizontal = be != null && be.getPlatformType() == PlatformType.HORIZONTAL;
+            if (horizontal) {
+                return mouseX < (only.x0() + only.x1()) * 0.5 ? only.sourceIndex() : this.vabDraft.size();
+            }
+            return mouseY > (only.y0() + only.y1()) * 0.5 ? only.sourceIndex() : this.vabDraft.size();
+        }
+        ProjectedBand first = solid.get(0);
+        ProjectedBand last = solid.get(solid.size() - 1);
+        double fx = (first.x0() + first.x1()) * 0.5;
+        double fy = (first.y0() + first.y1()) * 0.5;
+        double lx = (last.x0() + last.x1()) * 0.5;
+        double ly = (last.y0() + last.y1()) * 0.5;
+        double dx = lx - fx;
+        double dy = ly - fy;
+        double len = Math.hypot(dx, dy);
+        double ux = len > 1.0 ? dx / len : 0.0;
+        double uy = len > 1.0 ? dy / len : -1.0;
+
+        for (ProjectedBand band : solid) {
+            double bx = (band.x0() + band.x1()) * 0.5;
+            double by = (band.y0() + band.y1()) * 0.5;
+            double proj = (mouseX - bx) * ux + (mouseY - by) * uy;
+            if (proj < 0.0) {
                 return band.sourceIndex();
             }
         }
@@ -3073,21 +3113,30 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             HangarTerminalBlockEntity be
     ) {
         boolean showGhost = selectedInvEntry != null && canvasHovered;
-        int insertIdx = showGhost ? this.computeHoverInsertIndex(mouseY) : -1;
+        int insertIdx = showGhost ? this.computeHoverInsertIndex(mouseX, mouseY) : -1;
         float anim = this.vabAnimEnabled ? this.vabAnimTime : 0.0F;
 
+        boolean horizontal = be.getPlatformType() == PlatformType.HORIZONTAL;
         List<StackPart> stackParts = new ArrayList<>(this.vabDraft.size() + (showGhost ? 1 : 0));
-        float curY = 0.0F;
+        float curAxis = 0.0F;
         for (int i = 0; i <= this.vabDraft.size(); i++) {
             if (showGhost && i == insertIdx) {
                 RocketPartConfig ghostCfg = selectedInvEntry.config;
-                stackParts.add(new StackPart(-1, ghostCfg, curY, anim, false, true));
-                curY += Math.max(1, ghostCfg.heightBlocks());
+                stackParts.add(new StackPart(
+                        -1, ghostCfg,
+                        0.0F, horizontal ? 0.0F : curAxis, horizontal ? curAxis : 0.0F,
+                        anim, false, true, false, horizontal
+                ));
+                curAxis += Math.max(1, ghostCfg.heightBlocks());
             }
             if (i < this.vabDraft.size()) {
                 VabEntry entry = this.vabDraft.get(i);
-                stackParts.add(new StackPart(i, entry.config, curY, anim, i == this.selectedVabIndex, false));
-                curY += Math.max(1, entry.config.heightBlocks());
+                stackParts.add(new StackPart(
+                        i, entry.config,
+                        0.0F, horizontal ? 0.0F : curAxis, horizontal ? curAxis : 0.0F,
+                        anim, i == this.selectedVabIndex, false, false, horizontal
+                ));
+                curAxis += Math.max(1, entry.config.heightBlocks());
             }
         }
 
@@ -3104,13 +3153,15 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                 minRelY = 1;
             }
             for (HangarTerminalBlockEntity.MountedRocketPart part : this.cachedMountedSummary.parts()) {
-                net.minecraft.core.BlockPos rel = part.pos().subtract(padCenter);
+                net.minecraft.core.BlockPos local = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toLocalPos(
+                        padCenter, facing, part.pos());
                 boolean radial = part.config() != null && part.config().radial();
-                if (rel.getX() != 0 || rel.getZ() != 0 || radial) {
+                boolean isCore = !radial && (horizontal ? (local.getX() == 0) : (local.getX() == 0 && local.getZ() == 0));
+                if (!isCore) {
                     RocketPartConfig cfg = part.config() != null ? part.config() : catalog.defaultConfigFor(part.category());
                     float[] visXz = resolveLocalVisualXz(be, padCenter, facing, part.pos());
                     float baseY = Math.max(0, part.relativeY() - minRelY);
-                    stackParts.add(new StackPart(-1, cfg, visXz[0], baseY, visXz[1], anim, false, false, false));
+                    stackParts.add(new StackPart(-1, cfg, visXz[0], baseY, visXz[1], anim, false, false, false, horizontal));
                 }
             }
         }
@@ -3303,6 +3354,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         net.minecraft.core.BlockPos padCenter = be.getPadCenterPos();
         net.minecraft.core.Direction facing = be.getFacing();
         RocketPartCatalog catalog = RocketPartCatalog.getInstance();
+        boolean horizontal = be.getPlatformType() == PlatformType.HORIZONTAL;
         List<StackPart> stackParts = new ArrayList<>(parts.size());
         for (int i = 0; i < parts.size(); i++) {
             HangarTerminalBlockEntity.MountedRocketPart part = parts.get(i);
@@ -3310,7 +3362,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             float anim = (this.vabAnimEnabled || part.animationActive()) ? this.vabAnimTime : 0.0F;
             float[] visXz = resolveLocalVisualXz(be, padCenter, facing, part.pos());
             float baseY = Math.max(0, part.relativeY() - minRelY);
-            stackParts.add(new StackPart(i, cfg, visXz[0], baseY, visXz[1], anim, i == this.selectedMountedIndex, false, false));
+            stackParts.add(new StackPart(i, cfg, visXz[0], baseY, visXz[1], anim, i == this.selectedMountedIndex, false, false, horizontal));
         }
 
         RocketPartGuiPreviewRenderer.renderRocketStack(
