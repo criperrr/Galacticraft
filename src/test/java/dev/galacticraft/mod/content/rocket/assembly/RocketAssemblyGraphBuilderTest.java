@@ -400,4 +400,37 @@ class RocketAssemblyGraphBuilderTest {
                 "2-stage + 4x SRB must have enough delta-V for Moon transfer, got dV="
                         + moonMission.summary().maxDeltaV() + " vs req=" + moonMission.summary().requiredDeltaV());
     }
+
+    @Test
+    void horizontalPlatformValidatesLengthAlongBayAndRotatesFootprintHorizontally() {
+        RocketPartConfig engine = part("engine_falcon1d_3x3_2b");
+        RocketPartConfig tank = part("tank_fuel_rp1_3x3_2b");
+        RocketPartConfig cap = part("capsule_gemini_3x3_2b");
+        var blueprint = dev.galacticraft.mod.content.block.platform.PlatformBlueprintRegistry.get(
+                dev.galacticraft.api.platform.PlatformType.HORIZONTAL,
+                PlatformSize.SIZE_3X3
+        );
+
+        BuildResult fit = RocketAssemblyGraphBuilder.build(
+                List.of(
+                        PartInput.fromConfig(new BlockPos(0, 1, 0), engine),
+                        PartInput.fromConfig(new BlockPos(0, 3, 0), tank),
+                        PartInput.fromConfig(new BlockPos(0, 5, 0), cap)
+                ),
+                PlatformSize.SIZE_3X3,
+                blueprint,
+                Map.of(),
+                Map.of(),
+                CrossfeedMode.ISOLATED
+        );
+        assertFalse(fit.hasIssue(IssueCode.CLEARANCE_OBSTRUCTED),
+                "6-block 3x3 rocket must fit inside 13-block horizontal 3x3 bay: " + fit.issues());
+
+        BlockPos origin = new BlockPos(10, 65, 20);
+        BlockPos horizTop = dev.galacticraft.api.rocket.part.modular.FootprintMode.toWorldPos(
+                origin, net.minecraft.core.Direction.NORTH, new BlockPos(0, 2, 0), true
+        );
+        assertEquals(new BlockPos(10, 65, 22), horizTop,
+                "Horizontal NORTH footprint must extend +Y rocket height along +Z");
+    }
 }

@@ -209,4 +209,24 @@ class AutonomousVehicleAiTest {
         assertTrue(heli.hasAiCore() && heli.isRotorcraft() && heli.isDrivable());
         assertTrue(plane.hasAiCore() && plane.isFixedWing() && plane.isDrivable());
     }
+
+    @Test
+    void groundNavigatorHandlesOutOfBoundsGoalProjectionAndBlockedStartEscape() {
+        int sx = 20;
+        int sz = 16;
+        short[] y = new short[sx * sz];
+        byte[] raw = new byte[sx * sz];
+        Arrays.fill(y, (short) 64);
+        Arrays.fill(raw, Costmap25D.BASE_FLAT);
+        // Simulate vehicle start cell (2, 8) temporarily unpassable (e.g. parked on edge/overhang)
+        raw[2 * sz + 8] = Costmap25D.IMPASSABLE;
+
+        Costmap25D map = Costmap25D.fromSyntheticGrid(0, 0, sx, sz, y, raw, 1);
+
+        // Goal far outside costmap bounds (x = 120) must project onto boundary and produce a valid leg
+        List<Vec3> path = GroundNavigator25D.planOnCostmap(map, new BlockPos(2, 64, 8), new BlockPos(120, 64, 8), 250, 20);
+        assertFalse(path.isEmpty(), "Long-range goal outside local costmap must project onto boundary instead of failing");
+        Vec3 last = path.get(path.size() - 1);
+        assertTrue(last.x > 10.0, "Projected path must advance toward long-range goal, got last=" + last);
+    }
 }
