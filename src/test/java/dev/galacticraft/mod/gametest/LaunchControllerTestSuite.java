@@ -896,4 +896,100 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
             helper.setBlock(farCtrlRel, Blocks.AIR.defaultBlockState());
         });
     }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "launchController", timeoutTicks = 360)
+    public void testStandaloneLandingPadWithoutControllerAutoRegistersAndReceivesFlight(GameTestHelper helper) {
+        BlockPos termARel = new BlockPos(8, 1, 13);
+        BlockPos ctrlARel = termARel.east();
+
+        ServerLevel remoteLevel = resolveRemoteDimension(helper);
+        BlockPos originAbs = helper.absolutePos(termARel);
+        BlockPos landPadAbs = new BlockPos(originAbs.getX() + 96, 120, originAbs.getZ() + 96);
+
+        HangarTerminalBlockEntity hangarA = createFormed3x3Terminal(helper, termARel);
+        assemble3x3CargoRocket(helper, hangarA);
+        helper.assertTrue(hangarA.creativeToggleFillRocket(), "Expected origin rocket fueled");
+        hangarA.getRocketCargo().setItem(0, new ItemStack(Items.DIAMOND, 10));
+
+        // Build a standalone LandingPadTerminal on the remote world with ZERO LaunchController attached!
+        remoteLevel.getChunk(landPadAbs.getX() >> 4, landPadAbs.getZ() >> 4);
+        var cleanupBox = new AABB(
+                landPadAbs.getX() - 12.0, landPadAbs.getY() - 4.0, landPadAbs.getZ() - 16.0,
+                landPadAbs.getX() + 12.0, landPadAbs.getY() + 900.0, landPadAbs.getZ() + 12.0
+        );
+        for (ModularRocketFlightEntity stale : remoteLevel.getEntitiesOfClass(ModularRocketFlightEntity.class, cleanupBox)) {
+            stale.getCargoInventory().clearContent();
+            stale.discard();
+        }
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -10; dz <= 4; dz++) {
+                remoteLevel.setBlockAndUpdate(landPadAbs.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 16; dy++) {
+                    remoteLevel.setBlockAndUpdate(landPadAbs.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        remoteLevel.setBlockAndUpdate(landPadAbs, GCBlocks.LANDING_PAD_TERMINAL.defaultBlockState()
+                .setValue(LandingPadTerminalBlock.FACING, Direction.SOUTH));
+        LandingPadTerminalBlockEntity landingPadB = (LandingPadTerminalBlockEntity) remoteLevel.getBlockEntity(landPadAbs);
+        helper.assertTrue(landingPadB != null, "Expected standalone LandingPadTerminalBlockEntity");
+        landingPadB.setPadSize(PlatformSize.SIZE_3X3);
+        landingPadB.setPadName("Pouso Sem Controlador");
+        helper.assertTrue(landingPadB.formLandingPad(null, true), "Expected standalone landing pad formed");
+
+        // Must auto-register in LaunchFrequencySavedData even with NO LaunchController at the destination!
+        int autoFreqB = landingPadB.getPadFrequency();
+        helper.assertTrue(autoFreqB >= LaunchFrequencySavedData.AUTO_ALLOCATE_START,
+                "Expected formed LandingPadTerminal to auto-register frequency >= 100, got " + autoFreqB);
+        LaunchFrequencySavedData data = LaunchFrequencySavedData.get(helper.getLevel().getServer());
+        LaunchFrequencySavedData.PadRegistration regB = data.resolveRegistration(autoFreqB);
+        helper.assertTrue(regB != null && "Pouso Sem Controlador".equals(regB.name()) && regB.landingPadOnly(),
+                "Expected LandingPadTerminal directly registered in SavedData without any LaunchController, got " + regB);
+
+        helper.setBlock(ctrlARel, GCBlocks.LAUNCH_CONTROLLER.defaultBlockState());
+        LaunchControllerBlockEntity ctrlA = helper.getBlockEntity(ctrlARel);
+        helper.assertTrue(ctrlA != null, "Expected origin LaunchControllerBlockEntity");
+
+        List<BlockPos> partSnapshot = new ArrayList<>(hangarA.getAssembledRocketPartPositions());
+        RocketAssemblyGraph graph = hangarA.getAssemblyGraph();
+        ModularRocketFlightEntity departing = RocketStateConverter.convertToFlightEntity(
+                helper.getLevel(),
+                hangarA.getPadCenterPos(),
+                hangarA.getFacing(),
+                hangarA.getBlockPos(),
+                graph,
+                hangarA.getRocketEnergy(),
+                hangarA.getRocketOxygenDroplets(),
+                partSnapshot,
+                List.of(),
+                hangarA.copyRocketCargoStacks()
+        );
+        helper.assertTrue(departing != null && departing.isAlive(), "Expected departing rocket");
+        hangarA.tearDownAssembledRocket(helper.getLevel(), null, null, false);
+        departing.configureAutonomousRoute(
+                hangarA.getPadFrequency(),
+                autoFreqB,
+                helper.getLevel().dimension(),
+                hangarA.getBlockPos(),
+                hangarA.getPadCenterPos(),
+                ctrlA.getBlockPos()
+        );
+
+        ModularRocketFlightEntity arriving = departing.handleAutonomousOrbitalTransfer(helper.getLevel());
+        helper.assertTrue(arriving != null && arriving.isAlive() && !arriving.isAutonomousReturningToOrigin(),
+                "Expected autonomous flight to resolve standalone LandingPadTerminal directly without a destination controller");
+        BlockPos padBCenter = landingPadB.getPadCenterPos();
+        arriving.setPos(padBCenter.getX() + 0.5, padBCenter.getY() + 2.5, padBCenter.getZ() + 0.5);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!arriving.isAlive(), "Expected arriving rocket landed on controller-less LandingPadTerminal");
+            helper.assertTrue(landingPadB.isRocketDocked(), "Expected LandingPadTerminal to dock arrived rocket");
+            helper.assertTrue(countItem(landingPadB.getRocketCargo(), Items.DIAMOND) == 10,
+                    "Expected all 10 diamonds intact on LandingPadTerminal");
+            landingPadB.tearDownDockedRocket(remoteLevel, null, null, false);
+            helper.assertTrue(landingPadB.disassembleLandingPad(), "Expected LandingPadTerminal disassembled");
+            helper.assertTrue(data.resolve(autoFreqB) == null, "Expected global registration removed when pad disassembles");
+            helper.setBlock(ctrlARel, Blocks.AIR.defaultBlockState());
+        });
+    }
 }
