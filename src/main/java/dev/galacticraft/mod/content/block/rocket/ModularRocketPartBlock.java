@@ -77,6 +77,7 @@ public class ModularRocketPartBlock extends BaseEntityBlock {
 
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty HATCH_OPEN = BooleanProperty.create("hatch_open");
+    public static final BooleanProperty HORIZONTAL = BooleanProperty.create("horizontal");
 
     private final RocketPartCategory category;
 
@@ -85,7 +86,8 @@ public class ModularRocketPartBlock extends BaseEntityBlock {
         this.category = Objects.requireNonNull(category, "category");
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
-                .setValue(HATCH_OPEN, false));
+                .setValue(HATCH_OPEN, false)
+                .setValue(HORIZONTAL, false));
     }
 
     public @NotNull RocketPartCategory getCategory() {
@@ -114,7 +116,7 @@ public class ModularRocketPartBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, HATCH_OPEN);
+        builder.add(FACING, HATCH_OPEN, HORIZONTAL);
     }
 
     @Override

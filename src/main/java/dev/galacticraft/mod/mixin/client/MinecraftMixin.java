@@ -26,12 +26,15 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.GalacticraftClient;
 import dev.galacticraft.mod.client.GCKeyBinds;
+import dev.galacticraft.mod.client.gui.screen.ingame.VehicleClientBridge;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.network.c2s.OpenRocketPayload;
+import dev.galacticraft.mod.network.c2s.VehicleControlActionPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -89,6 +92,52 @@ public class MinecraftMixin {
                 ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
             }
         }
+        // Intercept P (keySocialInteractions) and L (keyAdvancements) before vanilla consumes them when riding a
+        // modular vehicle, so [P] opens the cockpit panel in Singleplayer & Multiplayer and [L] toggles headlights
+        if (this.screen == null && this.player != null
+                && this.player.getVehicle() instanceof ModularVehicleEntity vehicle) {
+            if (gc$consumeConflictingVanillaKey(GCKeyBinds.OPEN_VEHICLE_PANEL, this.options.keySocialInteractions, this.options.keyAdvancements)) {
+                VehicleClientBridge.openControlPanel(vehicle);
+            }
+            if (vehicle.getControllingPassenger() == this.player) {
+                if (gc$consumeConflictingVanillaKey(GCKeyBinds.VEHICLE_HEADLIGHTS_TOGGLE, this.options.keyAdvancements, this.options.keySocialInteractions)) {
+                    ClientPlayNetworking.send(new VehicleControlActionPayload(vehicle.getId(), "toggle_headlights", "", ""));
+                }
+                if (gc$consumeConflictingVanillaKey(GCKeyBinds.VEHICLE_ENGINE_TOGGLE, this.options.keyAdvancements, this.options.keySocialInteractions)) {
+                    ClientPlayNetworking.send(new VehicleControlActionPayload(vehicle.getId(), "toggle_ignition", "", ""));
+                }
+                if (gc$consumeConflictingVanillaKey(GCKeyBinds.VEHICLE_BRAKE_TOGGLE, this.options.keyAdvancements, this.options.keySocialInteractions)) {
+                    ClientPlayNetworking.send(new VehicleControlActionPayload(vehicle.getId(), "toggle_brake", "", ""));
+                }
+                if (vehicle.isRocketTransporter()
+                        && gc$consumeConflictingVanillaKey(GCKeyBinds.TRANSPORTER_DOCK_ACTION, this.options.keyAdvancements, this.options.keySocialInteractions)) {
+                    ClientPlayNetworking.send(new VehicleControlActionPayload(vehicle.getId(), "rocket_dock_action", "", ""));
+                }
+                if (vehicle.isRocketTransporter()
+                        && gc$consumeConflictingVanillaKey(GCKeyBinds.TRANSPORTER_TILT_ACTION, this.options.keyAdvancements, this.options.keySocialInteractions)) {
+                    ClientPlayNetworking.send(new VehicleControlActionPayload(vehicle.getId(), "rocket_tilt_toggle", "", ""));
+                }
+            }
+        }
+    }
+
+    private static boolean gc$consumeConflictingVanillaKey(KeyMapping modKey, KeyMapping vanillaA, KeyMapping vanillaB) {
+        boolean triggered = false;
+        if (modKey.same(vanillaA)) {
+            while (vanillaA.consumeClick()) {
+                triggered = true;
+            }
+        }
+        if (modKey.same(vanillaB)) {
+            while (vanillaB.consumeClick()) {
+                triggered = true;
+            }
+        }
+        if (triggered) {
+            while (modKey.consumeClick()) {
+            }
+        }
+        return triggered;
     }
 
     @Inject(method = "pauseGame", at = @At("HEAD"), cancellable = true)

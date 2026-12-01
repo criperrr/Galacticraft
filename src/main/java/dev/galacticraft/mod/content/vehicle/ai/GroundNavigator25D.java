@@ -234,19 +234,27 @@ public final class GroundNavigator25D implements VehicleNavigator {
     private static @Nullable ActiveSearch startBudgetedSearch(@NotNull Costmap25D costmap, @NotNull BlockPos start, @NotNull BlockPos goal) {
         int sx = costmap.toGridX(start.getX());
         int sz = costmap.toGridZ(start.getZ());
-        int gx = costmap.toGridX(goal.getX());
-        int gz = costmap.toGridZ(goal.getZ());
-        if (!costmap.inBounds(sx, sz) || !costmap.inBounds(gx, gz)) {
+        if (!costmap.inBounds(sx, sz)) {
             return null;
         }
 
-        // If goal sits right next to a charger/structure wall, snap to closest inflated-passable cell within 1 block
+        int gx = costmap.toGridX(goal.getX());
+        int gz = costmap.toGridZ(goal.getZ());
+        if (!costmap.inBounds(gx, gz)) {
+            // Project long-range goal onto the costmap boundary in the direction of travel
+            int margin = Math.min(costmap.inflationRadius() + 1, Math.min(costmap.sizeX(), costmap.sizeZ()) / 4);
+            gx = Mth.clamp(gx, margin, Math.max(margin, costmap.sizeX() - 1 - margin));
+            gz = Mth.clamp(gz, margin, Math.max(margin, costmap.sizeZ() - 1 - margin));
+        }
+
+        // If goal sits right next to a charger/structure wall or boundary, snap to closest inflated-passable cell
         if (!costmap.isInflatedPassable(gx, gz)) {
+            int snapRadius = Math.max(2, costmap.inflationRadius() + 1);
             int bestGx = -1;
             int bestGz = -1;
             double bestDist = Double.MAX_VALUE;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -snapRadius; dx <= snapRadius; dx++) {
+                for (int dz = -snapRadius; dz <= snapRadius; dz++) {
                     int cx = gx + dx;
                     int cz = gz + dz;
                     if (costmap.isInflatedPassable(cx, cz)) {
@@ -267,7 +275,28 @@ public final class GroundNavigator25D implements VehicleNavigator {
         }
 
         if (!costmap.isRawPassable(sx, sz)) {
-            return null;
+            int bestSx = -1;
+            int bestSz = -1;
+            double bestDist = Double.MAX_VALUE;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int cx = sx + dx;
+                    int cz = sz + dz;
+                    if (costmap.isRawPassable(cx, cz)) {
+                        double d = dx * dx + dz * dz;
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestSx = cx;
+                            bestSz = cz;
+                        }
+                    }
+                }
+            }
+            if (bestSx < 0) {
+                return null;
+            }
+            sx = bestSx;
+            sz = bestSz;
         }
         return new ActiveSearch(costmap, sx, sz, gx, gz);
     }
@@ -297,6 +326,15 @@ public final class GroundNavigator25D implements VehicleNavigator {
                 this.currentSegment++;
             } else {
                 break;
+            }
+        }
+        // If we reached the end of a long-range projected segment while still far from the true goal, replan next leg
+        if (this.currentSegment >= this.prunedPath.size() - 1 && distToGoal > ARRIVAL_TOLERANCE + 2.5) {
+            Vec3 finalWp = this.prunedPath.get(this.prunedPath.size() - 1);
+            if (horizontalDist(pos, finalWp) < 2.0) {
+                this.activeSearch = null;
+                this.status = NavStatus.PLANNING;
+                return ControlCommand.stop();
             }
         }
 

@@ -254,9 +254,23 @@ public class ModularRocketPartBlockItem extends BlockItem {
             @NotNull RocketPartConfig config,
             @NotNull Direction facing
     ) {
+        return canPlaceFootprint(level, origin, config, facing, false);
+    }
+
+    /**
+     * Validates that every cell in the rotated multi-voxel footprint of {@code config} anchored at
+     * {@code origin} is within world build bounds and replaceable.
+     */
+    public static boolean canPlaceFootprint(
+            @NotNull LevelReader level,
+            @NotNull BlockPos origin,
+            @NotNull RocketPartConfig config,
+            @NotNull Direction facing,
+            boolean horizontal
+    ) {
         Map<BlockPos, BoundsShape> localFootprint = FootprintMode.computeLocalFootprint(config, false);
         for (BlockPos localPos : localFootprint.keySet()) {
-            BlockPos worldPos = FootprintMode.toWorldPos(origin, facing, localPos);
+            BlockPos worldPos = FootprintMode.toWorldPos(origin, facing, localPos, horizontal);
             if (worldPos.getY() < level.getMinBuildHeight() || worldPos.getY() >= level.getMaxBuildHeight()
                     || !level.getWorldBorder().isWithinBounds(worldPos)) {
                 return false;

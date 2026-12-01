@@ -22,10 +22,18 @@
 
 package dev.galacticraft.mod.content.block.entity;
 
+import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.api.multiblock.BoundsShape;
 import dev.galacticraft.api.platform.PlatformSize;
+import dev.galacticraft.api.rocket.assembly.AttachmentNode.CrossfeedMode;
 import dev.galacticraft.api.rocket.assembly.RadialBoosterGroup;
 import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.api.rocket.assembly.RocketStageNode;
+import dev.galacticraft.api.rocket.part.data.PartIntegrity;
+import dev.galacticraft.api.rocket.part.data.RocketPartComposition;
+import dev.galacticraft.api.rocket.part.data.RocketPartStats;
+import dev.galacticraft.api.rocket.part.modular.FootprintMode;
+import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.GCBlocks;
@@ -33,11 +41,16 @@ import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity;
 import dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock;
+import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformPadDetector;
 import dev.galacticraft.mod.content.block.platform.ReinforcedLaunchPadBlock;
+import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
+import dev.galacticraft.mod.content.rocket.assembly.RocketAssemblyGraphBuilder;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.content.rocket.launch.RocketStateConverter;
+import dev.galacticraft.mod.content.rocket.part.RocketPartCostCalculator;
 import dev.galacticraft.mod.content.rocket.physics.ModularFlightPhysics;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.content.rocket.physics.PropellantType;
@@ -61,6 +74,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -85,7 +99,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -797,6 +815,246 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         this.assemblyGraph = updated;
         this.setChanged();
         this.sync();
+        return true;
+    }
+
+    @Override
+    public @Nullable CompoundTag detachRocketForTransporter(@NotNull HolderLookup.Provider registries) {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDownRocket
+                || !this.isRocketDocked() || this.isLaunchSequenceActive()) {
+            return null;
+        }
+        List<ModularRocketPartBlockEntity> entities = new ArrayList<>(this.dockedRocketParts.size());
+        for (BlockPos pos : this.dockedRocketParts) {
+            if (this.level.isLoaded(pos)
+                    && this.level.getBlockEntity(pos) instanceof ModularRocketPartBlockEntity partBe
+                    && !partBe.isRemoved()) {
+                entities.add(partBe);
+            }
+        }
+        if (entities.isEmpty()) {
+            return null;
+        }
+
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        int minY = Integer.MAX_VALUE;
+        for (ModularRocketPartBlockEntity be : entities) {
+            BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, be.getBlockPos());
+            if (local.getY() < minY) {
+                minY = local.getY();
+            }
+        }
+        if (minY == Integer.MAX_VALUE) {
+            minY = 1;
+        }
+
+        CompoundTag root = new CompoundTag();
+        root.putBoolean("Horizontal", false);
+
+        ListTag partsList = new ListTag();
+        for (ModularRocketPartBlockEntity be : entities) {
+            BlockPos local = PlatformBlueprint.toLocalPos(padCenter, facing, be.getBlockPos());
+            CompoundTag pt = new CompoundTag();
+            pt.put("Item", be.createConfiguredStack().save(registries));
+            pt.putInt("RelX", local.getX());
+            pt.putInt("RelY", local.getY() - minY);
+            pt.putInt("RelZ", local.getZ());
+            if (Math.abs(be.getRadialVisualOffsetX()) > 1.0e-4F) {
+                pt.putFloat("VisOffX", be.getRadialVisualOffsetX());
+            }
+            if (Math.abs(be.getRadialVisualOffsetZ()) > 1.0e-4F) {
+                pt.putFloat("VisOffZ", be.getRadialVisualOffsetZ());
+            }
+            if (!be.getScienceDrive().isEmpty()) {
+                pt.put("ScienceDrive", be.getScienceDrive().save(registries));
+            }
+            partsList.add(pt);
+        }
+        root.put("Parts", partsList);
+
+        ListTag stageList = new ListTag();
+        ListTag boosterList = new ListTag();
+        CrossfeedMode preservedCrossfeed = CrossfeedMode.ISOLATED;
+        for (RocketStageNode stage : this.assemblyGraph.stages()) {
+            if (!stage.decoupled()) {
+                CompoundTag st = new CompoundTag();
+                st.putInt("Stage", stage.stageIndex());
+                st.putLong("Droplets", stage.currentFuelDroplets());
+                stageList.add(st);
+                for (RadialBoosterGroup group : stage.radialGroups()) {
+                    if (!group.decoupled()) {
+                        preservedCrossfeed = group.crossfeedMode();
+                        CompoundTag bt = new CompoundTag();
+                        bt.putString("Group", group.groupId());
+                        bt.putLong("Droplets", group.currentFuelDroplets());
+                        boosterList.add(bt);
+                    }
+                }
+            }
+        }
+        root.putString("CrossfeedMode", preservedCrossfeed.name());
+        root.put("StageFuels", stageList);
+        root.put("BoosterFuels", boosterList);
+        root.putLong("RocketEnergy", this.rocketEnergyGj);
+        root.putLong("RocketOxygen", this.rocketOxygenDroplets);
+
+        ListTag cargoList = new ListTag();
+        for (int i = 0; i < this.rocketCargo.getContainerSize(); i++) {
+            ItemStack st = this.rocketCargo.getItem(i);
+            if (!st.isEmpty()) {
+                CompoundTag ct = new CompoundTag();
+                ct.putInt("Slot", i);
+                cargoList.add(st.save(registries, ct));
+            }
+        }
+        root.put("RocketCargo", cargoList);
+
+        this.tearDownDockedRocket(this.level, null, null, false);
+        this.level.playSound(null, padCenter.above(), SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 1.0F, 0.85F);
+        return root;
+    }
+
+    @Override
+    public boolean deployRocketFromTransporter(@NotNull CompoundTag rocketTag, @NotNull HolderLookup.Provider registries) {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDownRocket
+                || this.isRocketDocked() || this.isLaunchSequenceActive() || !rocketTag.contains("Parts", Tag.TAG_LIST)) {
+            return false;
+        }
+        ListTag partsList = rocketTag.getList("Parts", Tag.TAG_COMPOUND);
+        if (partsList.isEmpty()) {
+            return false;
+        }
+
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+
+        record ParsedPart(ItemStack stack, RocketPartConfig cfg, int rx, int ry, int rz, float visX, float visZ, ItemStack drive) {
+        }
+        List<ParsedPart> parsed = new ArrayList<>(partsList.size());
+        int maxDiam = 1;
+        for (int i = 0; i < partsList.size(); i++) {
+            CompoundTag pt = partsList.getCompound(i);
+            ItemStack stack = ItemStack.parseOptional(registries, pt.getCompound("Item"));
+            if (stack.isEmpty() || !(stack.getItem() instanceof ModularRocketPartBlockItem partItem)) {
+                return false;
+            }
+            RocketPartConfig cfg = partItem.getConfig(stack);
+            maxDiam = Math.max(maxDiam, Math.max(cfg.diameter(), cfg.topDiameter()));
+            ItemStack drive = pt.contains("ScienceDrive", Tag.TAG_COMPOUND)
+                    ? ItemStack.parseOptional(registries, pt.getCompound("ScienceDrive"))
+                    : ItemStack.EMPTY;
+            parsed.add(new ParsedPart(
+                    stack, cfg, pt.getInt("RelX"), pt.getInt("RelY"), pt.getInt("RelZ"),
+                    pt.getFloat("VisOffX"), pt.getFloat("VisOffZ"), drive
+            ));
+        }
+
+        if (maxDiam > this.getMaxRocketDiameter()) {
+            return false;
+        }
+
+        Set<Long> reservedVoxels = new HashSet<>();
+        List<BlockPos> origins = new ArrayList<>(parsed.size());
+        for (ParsedPart p : parsed) {
+            BlockPos origin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(p.rx(), 1 + p.ry(), p.rz()));
+            if (origin.getY() + Math.max(1, p.cfg().heightBlocks()) > this.level.getMaxBuildHeight()) {
+                return false;
+            }
+            Map<BlockPos, BoundsShape> fp = FootprintMode.computeLocalFootprint(p.cfg(), false);
+            for (BlockPos local : fp.keySet()) {
+                BlockPos wp = FootprintMode.toWorldPos(origin, facing, local, false);
+                if (!reservedVoxels.add(wp.asLong())) {
+                    return false;
+                }
+                BlockState existingState = this.level.getBlockState(wp);
+                if (!existingState.isAir() && !existingState.canBeReplaced()) {
+                    return false;
+                }
+            }
+            origins.add(origin);
+        }
+
+        List<BlockPos> placedPositions = new ArrayList<>(parsed.size());
+        List<ModularRocketPartBlockEntity> placedEntities = new ArrayList<>(parsed.size());
+        for (int i = 0; i < parsed.size(); i++) {
+            ParsedPart p = parsed.get(i);
+            BlockPos origin = origins.get(i);
+            Block partBlock = ModularRocketPartBlock.getBlockForCategory(p.cfg().category());
+            BlockState masterState = partBlock.defaultBlockState()
+                    .setValue(ModularRocketPartBlock.FACING, facing)
+                    .setValue(ModularRocketPartBlock.HATCH_OPEN, false)
+                    .setValue(ModularRocketPartBlock.HORIZONTAL, false);
+            this.level.setBlock(origin, masterState, Block.UPDATE_ALL);
+            if (this.level.getBlockEntity(origin) instanceof ModularRocketPartBlockEntity partBe) {
+                PartIntegrity integrity = p.stack().get(GCDataComponents.PART_INTEGRITY);
+                RocketPartComposition composition = p.stack().get(GCDataComponents.ROCKET_PART_COMPOSITION);
+                RocketPartStats stats = RocketPartCostCalculator.calculate(p.cfg(), composition).stats();
+                partBe.initializePart(p.cfg(), stats, integrity, composition, facing, false);
+                if (Math.abs(p.visX()) > 1.0e-4F || Math.abs(p.visZ()) > 1.0e-4F) {
+                    partBe.setRadialVisualOffset(p.visX(), p.visZ());
+                }
+                if (!p.drive().isEmpty()) {
+                    partBe.setScienceDrive(p.drive());
+                }
+                placedPositions.add(origin.immutable());
+                placedEntities.add(partBe);
+            }
+        }
+        if (placedPositions.isEmpty()) {
+            return false;
+        }
+
+        Map<Integer, Long> stageFuels = new HashMap<>();
+        if (rocketTag.contains("StageFuels", Tag.TAG_LIST)) {
+            ListTag stageList = rocketTag.getList("StageFuels", Tag.TAG_COMPOUND);
+            for (int i = 0; i < stageList.size(); i++) {
+                CompoundTag st = stageList.getCompound(i);
+                stageFuels.put(st.getInt("Stage"), st.getLong("Droplets"));
+            }
+        }
+        Map<String, Long> boosterFuels = new HashMap<>();
+        if (rocketTag.contains("BoosterFuels", Tag.TAG_LIST)) {
+            ListTag boosterList = rocketTag.getList("BoosterFuels", Tag.TAG_COMPOUND);
+            for (int i = 0; i < boosterList.size(); i++) {
+                CompoundTag bt = boosterList.getCompound(i);
+                boosterFuels.put(bt.getString("Group"), bt.getLong("Droplets"));
+            }
+        }
+
+        CrossfeedMode crossfeed = CrossfeedMode.ISOLATED;
+        if (rocketTag.contains("CrossfeedMode", Tag.TAG_STRING)) {
+            String rawCf = rocketTag.getString("CrossfeedMode");
+            for (CrossfeedMode mode : CrossfeedMode.values()) {
+                if (mode.name().equalsIgnoreCase(rawCf)) {
+                    crossfeed = mode;
+                    break;
+                }
+            }
+        }
+        RocketAssemblyGraphBuilder.BuildResult built = RocketAssemblyGraphBuilder.buildFromPad(
+                padCenter, placedEntities, this.padSize, null, stageFuels, boosterFuels, crossfeed
+        );
+        NonNullList<ItemStack> cargo = NonNullList.withSize(this.rocketCargo.getContainerSize(), ItemStack.EMPTY);
+        if (rocketTag.contains("RocketCargo", Tag.TAG_LIST)) {
+            ListTag cargoList = rocketTag.getList("RocketCargo", Tag.TAG_COMPOUND);
+            for (int i = 0; i < cargoList.size(); i++) {
+                CompoundTag ct = cargoList.getCompound(i);
+                int slot = ct.getInt("Slot");
+                if (slot >= 0 && slot < cargo.size()) {
+                    ItemStack.parse(registries, ct).ifPresent(st -> cargo.set(slot, st));
+                }
+            }
+        }
+
+        this.adoptLandedModularRocket(
+                placedPositions,
+                built.graph(),
+                Math.max(0L, rocketTag.getLong("RocketEnergy")),
+                Math.max(0L, rocketTag.getLong("RocketOxygen")),
+                cargo
+        );
+        this.level.playSound(null, padCenter.above(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 0.95F);
         return true;
     }
 

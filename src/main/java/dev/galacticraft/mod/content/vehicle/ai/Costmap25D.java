@@ -56,7 +56,7 @@ public final class Costmap25D {
     public static final double SLOPE_DOWN_PENALTY = 0.50;
     public static final int DEFAULT_PADDING = 16;
     public static final int MAX_SEARCH_RADIUS = 96;
-    public static final int VERTICAL_SCAN_RANGE = 12;
+    public static final int VERTICAL_SCAN_RANGE = 24;
 
     private final int minX;
     private final int minZ;
@@ -117,12 +117,40 @@ public final class Costmap25D {
             @NotNull Map<BlockPos, Long> tempBlacklist,
             long gameTime
     ) {
-        int midX = (start.getX() + goal.getX()) >> 1;
-        int midZ = (start.getZ() + goal.getZ()) >> 1;
-        int minX = Math.max(midX - MAX_SEARCH_RADIUS, Math.min(start.getX(), goal.getX()) - DEFAULT_PADDING);
-        int maxX = Math.min(midX + MAX_SEARCH_RADIUS, Math.max(start.getX(), goal.getX()) + DEFAULT_PADDING);
-        int minZ = Math.max(midZ - MAX_SEARCH_RADIUS, Math.min(start.getZ(), goal.getZ()) - DEFAULT_PADDING);
-        int maxZ = Math.min(midZ + MAX_SEARCH_RADIUS, Math.max(start.getZ(), goal.getZ()) + DEFAULT_PADDING);
+        int maxSpan = MAX_SEARCH_RADIUS * 2;
+        int minX;
+        int maxX;
+        if (Math.abs(goal.getX() - start.getX()) + DEFAULT_PADDING * 2 > maxSpan) {
+            int dirX = Integer.compare(goal.getX(), start.getX());
+            if (dirX >= 0) {
+                minX = start.getX() - DEFAULT_PADDING;
+                maxX = minX + maxSpan;
+            } else {
+                maxX = start.getX() + DEFAULT_PADDING;
+                minX = maxX - maxSpan;
+            }
+        } else {
+            int midX = (start.getX() + goal.getX()) >> 1;
+            minX = Math.max(midX - MAX_SEARCH_RADIUS, Math.min(start.getX(), goal.getX()) - DEFAULT_PADDING);
+            maxX = Math.min(midX + MAX_SEARCH_RADIUS, Math.max(start.getX(), goal.getX()) + DEFAULT_PADDING);
+        }
+
+        int minZ;
+        int maxZ;
+        if (Math.abs(goal.getZ() - start.getZ()) + DEFAULT_PADDING * 2 > maxSpan) {
+            int dirZ = Integer.compare(goal.getZ(), start.getZ());
+            if (dirZ >= 0) {
+                minZ = start.getZ() - DEFAULT_PADDING;
+                maxZ = minZ + maxSpan;
+            } else {
+                maxZ = start.getZ() + DEFAULT_PADDING;
+                minZ = maxZ - maxSpan;
+            }
+        } else {
+            int midZ = (start.getZ() + goal.getZ()) >> 1;
+            minZ = Math.max(midZ - MAX_SEARCH_RADIUS, Math.min(start.getZ(), goal.getZ()) - DEFAULT_PADDING);
+            maxZ = Math.min(midZ + MAX_SEARCH_RADIUS, Math.max(start.getZ(), goal.getZ()) + DEFAULT_PADDING);
+        }
 
         int sizeX = Math.max(1, maxX - minX + 1);
         int sizeZ = Math.max(1, maxZ - minZ + 1);

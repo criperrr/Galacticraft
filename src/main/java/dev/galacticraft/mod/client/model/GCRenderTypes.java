@@ -34,6 +34,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.BiFunction;
+import java.util.function.Function;
 
 public class GCRenderTypes {
     public static final ResourceLocation OBJ_ATLAS = Constant.id("textures/atlas/obj.png");
@@ -77,6 +78,29 @@ public class GCRenderTypes {
             })
     );
 
+    private static final Function<ResourceLocation, RenderType> ENTITY_TRANSLUCENT_NO_DEPTH_WRITE = Util.memoize(
+            texture -> {
+                RenderType.CompositeState compositeState = RenderType.CompositeState.builder()
+                        .setShaderState(RenderType.RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTransparencyState(RenderType.TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(RenderType.NO_CULL)
+                        .setLightmapState(RenderType.LIGHTMAP)
+                        .setOverlayState(RenderType.OVERLAY)
+                        .setWriteMaskState(RenderType.COLOR_WRITE)
+                        .createCompositeState(false);
+                return RenderType.create(
+                        "gc_entity_translucent_no_depth_write",
+                        DefaultVertexFormat.NEW_ENTITY,
+                        VertexFormat.Mode.QUADS,
+                        RenderType.TRANSIENT_BUFFER_SIZE,
+                        true,
+                        true,
+                        compositeState
+                );
+            }
+    );
+
     public static RenderType obj(ResourceLocation texture) {
         return obj(texture, true);
     }
@@ -91,6 +115,15 @@ public class GCRenderTypes {
 
     public static RenderType bubble(ResourceLocation texture) {
         return bubble(texture, true);
+    }
+
+    /**
+     * Translucent entity quad RenderType with depth-test enabled and depth-write disabled ({@link RenderType#COLOR_WRITE}),
+     * preventing vehicle windshields, blur discs, and scan beams from occluding BlockEntities (launch platforms, docked rockets)
+     * or water rendered behind them.
+     */
+    public static RenderType entityTranslucentNoDepthWrite(ResourceLocation texture) {
+        return ENTITY_TRANSLUCENT_NO_DEPTH_WRITE.apply(texture);
     }
 
     public static void init() {

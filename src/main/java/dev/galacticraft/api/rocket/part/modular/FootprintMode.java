@@ -184,9 +184,18 @@ public enum FootprintMode {
      * {@code NORTH = 0 deg}, {@code EAST = 90 deg}, {@code SOUTH = 180 deg}, {@code WEST = 270 deg}.
      */
     public static @NotNull BlockPos rotateLocalPos(@NotNull BlockPos local, @NotNull Direction facing) {
-        int lx = local.getX();
-        int ly = local.getY();
-        int lz = local.getZ();
+        return rotateLocalPos(local, facing, false);
+    }
+
+    /**
+     * Rotates a local offset into world-relative orientation. When {@code horizontal} is {@code true},
+     * the part's longitudinal {@code +Y} axis is tilted forward along {@code +Z} (and {@code +Z} hatch
+     * becomes {@code +Y} top) before applying the horizontal {@code facing} rotation.
+     */
+    public static @NotNull BlockPos rotateLocalPos(@NotNull BlockPos local, @NotNull Direction facing, boolean horizontal) {
+        int lx = horizontal ? -local.getX() : local.getX();
+        int ly = horizontal ? local.getZ() : local.getY();
+        int lz = horizontal ? local.getY() : local.getZ();
         return switch (facing) {
             case EAST -> new BlockPos(-lz, ly, lx);
             case SOUTH -> new BlockPos(-lx, ly, -lz);
@@ -199,7 +208,15 @@ public enum FootprintMode {
      * Rotates a local offset by {@code facing} and translates it relative to the world-space {@code origin}.
      */
     public static @NotNull BlockPos toWorldPos(@NotNull BlockPos origin, @NotNull Direction facing, @NotNull BlockPos local) {
-        BlockPos rotated = rotateLocalPos(local, facing);
+        return toWorldPos(origin, facing, local, false);
+    }
+
+    /**
+     * Rotates a local offset by {@code facing} (and optional horizontal tilt) and translates it
+     * relative to the world-space {@code origin}.
+     */
+    public static @NotNull BlockPos toWorldPos(@NotNull BlockPos origin, @NotNull Direction facing, @NotNull BlockPos local, boolean horizontal) {
+        BlockPos rotated = rotateLocalPos(local, facing, horizontal);
         return origin.offset(rotated.getX(), rotated.getY(), rotated.getZ());
     }
 

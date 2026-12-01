@@ -22,7 +22,9 @@
 
 package dev.galacticraft.mod.mixin.client;
 
+import dev.galacticraft.mod.client.render.vehicle.VehicleDrivingHud;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.entity.vehicle.GCVehicle;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -99,6 +101,20 @@ public abstract class ModularRocketCameraMixin {
                 float shakeYaw = Mth.sin(t * 11.3F) * amp;
                 float shakePitch = Mth.cos(t * 13.7F) * amp;
                 this.setRotation(this.getYRot() + shakeYaw, Mth.clamp(this.getXRot() + shakePitch, -90.0F, 90.0F));
+            }
+            return;
+        }
+
+        if (detached && entity.isPassenger() && entity.getVehicle() instanceof GCVehicle) {
+            float extra = VehicleDrivingHud.getThirdPersonExtraDistance();
+            if (Math.abs(extra) > 0.01F) {
+                if (extra > 0.0F) {
+                    float desiredTotal = BASE_THIRD_PERSON_DISTANCE + extra;
+                    float safeExtra = Math.max(0.0F, this.getMaxZoom(desiredTotal) - BASE_THIRD_PERSON_DISTANCE);
+                    this.move(-Math.min(extra, safeExtra), 0.0F, 0.0F);
+                } else {
+                    this.move(-extra, 0.0F, 0.0F);
+                }
             }
             return;
         }

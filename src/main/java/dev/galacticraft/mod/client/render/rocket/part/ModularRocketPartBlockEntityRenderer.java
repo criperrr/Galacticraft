@@ -122,14 +122,29 @@ public class ModularRocketPartBlockEntityRenderer implements BlockEntityRenderer
         }
 
         poseStack.pushPose();
-        poseStack.translate(
-                0.5F + blockEntity.getRadialVisualOffsetX(),
-                0.0F,
-                0.5F + blockEntity.getRadialVisualOffsetZ()
-        );
+        boolean horizontal = blockEntity.isHorizontal();
         float yRotDeg = RocketPartMeshRenderer.facingToYRotDegrees(blockEntity.getFacing());
-        if (yRotDeg != 0.0F) {
-            poseStack.mulPose(Axis.YP.rotationDegrees(yRotDeg));
+        if (horizontal) {
+            poseStack.translate(
+                    0.5F + blockEntity.getRadialVisualOffsetX(),
+                    0.5F,
+                    0.5F + blockEntity.getRadialVisualOffsetZ()
+            );
+            if (yRotDeg != 0.0F) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(yRotDeg));
+            }
+            poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.translate(0.0F, -0.5F, 0.0F);
+        } else {
+            poseStack.translate(
+                    0.5F + blockEntity.getRadialVisualOffsetX(),
+                    0.0F,
+                    0.5F + blockEntity.getRadialVisualOffsetZ()
+            );
+            if (yRotDeg != 0.0F) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(yRotDeg));
+            }
         }
 
         RocketPartConfig engineAbove = resolveEngineAboveForShroud(level, pos, config);

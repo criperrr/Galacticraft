@@ -239,18 +239,37 @@ public final class RocketPartMeshRenderer {
      * {@code FootprintMode.rotateLocalPos}.
      */
     public static AABB rotateLocalBounds(AABB localBounds, @Nullable Direction facing) {
-        if (facing == null || facing == Direction.NORTH || facing == Direction.UP || facing == Direction.DOWN) {
-            return localBounds;
+        return rotateLocalBounds(localBounds, facing, false);
+    }
+
+    /**
+     * Rotates a local-space bounding box (relative to master block {@code (0, 0, 0)} with pivot at
+     * block center {@code (0.5, y, 0.5)}) according to {@code facing} and optional horizontal tilt,
+     * matching {@code FootprintMode.rotateLocalPos}.
+     */
+    public static AABB rotateLocalBounds(AABB localBounds, @Nullable Direction facing, boolean horizontal) {
+        AABB tilted = localBounds;
+        if (horizontal) {
+            double hx0 = 1.0 - localBounds.maxX;
+            double hx1 = 1.0 - localBounds.minX;
+            double hy0 = localBounds.minZ;
+            double hy1 = localBounds.maxZ;
+            double hz0 = localBounds.minY;
+            double hz1 = localBounds.maxY;
+            tilted = new AABB(hx0, hy0, hz0, hx1, hy1, hz1);
         }
-        double x0 = localBounds.minX - 0.5;
-        double x1 = localBounds.maxX - 0.5;
-        double z0 = localBounds.minZ - 0.5;
-        double z1 = localBounds.maxZ - 0.5;
+        if (facing == null || facing == Direction.NORTH || facing == Direction.UP || facing == Direction.DOWN) {
+            return tilted;
+        }
+        double x0 = tilted.minX - 0.5;
+        double x1 = tilted.maxX - 0.5;
+        double z0 = tilted.minZ - 0.5;
+        double z1 = tilted.maxZ - 0.5;
         return switch (facing) {
-            case EAST -> new AABB(0.5 - z1, localBounds.minY, 0.5 + x0, 0.5 - z0, localBounds.maxY, 0.5 + x1);
-            case SOUTH -> new AABB(0.5 - x1, localBounds.minY, 0.5 - z1, 0.5 - x0, localBounds.maxY, 0.5 - z0);
-            case WEST -> new AABB(0.5 + z0, localBounds.minY, 0.5 - x1, 0.5 + z1, localBounds.maxY, 0.5 - x0);
-            default -> localBounds;
+            case EAST -> new AABB(0.5 - z1, tilted.minY, 0.5 + x0, 0.5 - z0, tilted.maxY, 0.5 + x1);
+            case SOUTH -> new AABB(0.5 - x1, tilted.minY, 0.5 - z1, 0.5 - x0, tilted.maxY, 0.5 - z0);
+            case WEST -> new AABB(0.5 + z0, tilted.minY, 0.5 - x1, 0.5 + z1, tilted.maxY, 0.5 - x0);
+            default -> tilted;
         };
     }
 

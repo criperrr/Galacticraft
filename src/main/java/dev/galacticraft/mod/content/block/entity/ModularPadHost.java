@@ -28,7 +28,9 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -145,6 +147,25 @@ public interface ModularPadHost {
             int destinationFrequency,
             @Nullable BlockPos controllerPos
     );
+
+    /**
+     * @return {@code true} for horizontal integration hangars where rockets are assembled lying flat.
+     */
+    default boolean isHorizontalAssemblyPad() {
+        return false;
+    }
+
+    /**
+     * Atomically snapshots and detaches the docked/assembled rocket for transport by a
+     * {@code rocket_transporter_chassis} crawler, or {@code null} if unavailable.
+     */
+    @Nullable CompoundTag detachRocketForTransporter(@NotNull HolderLookup.Provider registries);
+
+    /**
+     * Atomically deploys a transported rocket onto this formed pad, restoring parts, fuels,
+     * energy, oxygen, and cargo.
+     */
+    boolean deployRocketFromTransporter(@NotNull CompoundTag rocketTag, @NotNull HolderLookup.Provider registries);
 
     void adoptLandedModularRocket(
             @NotNull List<BlockPos> masterPartPositions,

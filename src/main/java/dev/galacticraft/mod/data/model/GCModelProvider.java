@@ -1008,6 +1008,7 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.SCOUT_ROVER_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.UTILITY_BUGGY_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.HEAVY_HAULER_CHASSIS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ROCKET_TRANSPORTER_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.STANDARD_WHEEL_SET, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.HEAVY_TRACKS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ROCKER_BOGIE_6X6, ModelTemplates.FLAT_ITEM);

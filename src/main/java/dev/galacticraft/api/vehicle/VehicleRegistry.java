@@ -46,6 +46,7 @@ public final class VehicleRegistry {
     public static final ResourceLocation CHASSIS_SCOUT_ROVER = APIConstants.id("scout_rover_chassis");
     public static final ResourceLocation CHASSIS_UTILITY_BUGGY = APIConstants.id("utility_buggy_chassis");
     public static final ResourceLocation CHASSIS_HEAVY_HAULER = APIConstants.id("heavy_hauler_chassis");
+    public static final ResourceLocation CHASSIS_ROCKET_TRANSPORTER = APIConstants.id("rocket_transporter_chassis");
 
     // Phase 2 Rotorcraft & VTOL Chassis IDs (100% Electric)
     public static final ResourceLocation CHASSIS_MICRO_DRONE = APIConstants.id("micro_drone_chassis");
@@ -232,26 +233,30 @@ public final class VehicleRegistry {
             parts.put("dash_right", PART_GAUGE_POWER);
             return new VehicleConfiguration(CHASSIS_HEAVY_VTOL, parts, 0xD98B2B, 80_000L, 0L);
         }
-        if (CHASSIS_HEAVY_HAULER.equals(chassisId)) {
+        if (CHASSIS_HEAVY_HAULER.equals(chassisId) || CHASSIS_ROCKET_TRANSPORTER.equals(chassisId)) {
+            boolean transporter = CHASSIS_ROCKET_TRANSPORTER.equals(chassisId);
+            ResourceLocation locomotion = transporter ? PART_HEAVY_TRACKS : PART_ROCKER_BOGIE_6X6;
             Map<String, ResourceLocation> parts = new LinkedHashMap<>();
-            parts.put("wheel_fl", PART_ROCKER_BOGIE_6X6);
-            parts.put("wheel_fr", PART_ROCKER_BOGIE_6X6);
-            parts.put("wheel_ml", PART_ROCKER_BOGIE_6X6);
-            parts.put("wheel_mr", PART_ROCKER_BOGIE_6X6);
-            parts.put("wheel_rl", PART_ROCKER_BOGIE_6X6);
-            parts.put("wheel_rr", PART_ROCKER_BOGIE_6X6);
+            parts.put("wheel_fl", locomotion);
+            parts.put("wheel_fr", locomotion);
+            parts.put("wheel_ml", locomotion);
+            parts.put("wheel_mr", locomotion);
+            parts.put("wheel_rl", locomotion);
+            parts.put("wheel_rr", locomotion);
             parts.put("motor_main", PART_LOX_ENGINE);
             parts.put("powerplant_main", PART_RTG_CORE);
             parts.put("powerplant_aux", PART_BATTERY_BANK);
             parts.put("seat_pilot", PART_PILOT_SEAT);
             parts.put("seat_passenger_left", PART_PASSENGER_SEAT);
-            parts.put("seat_passenger_right", PART_CREW_BENCH);
-            parts.put("cargo_rear", PART_HEAVY_CARGO_BAY);
-            parts.put("instrument_front", PART_DRILL_ARM);
+            if (!transporter) {
+                parts.put("seat_passenger_right", PART_CREW_BENCH);
+                parts.put("cargo_rear", PART_HEAVY_CARGO_BAY);
+                parts.put("instrument_front", PART_DRILL_ARM);
+            }
             parts.put("dash_left", PART_GAUGE_SPEEDOMETER);
             parts.put("dash_center", PART_GAUGE_COMPASS);
             parts.put("dash_right", PART_GAUGE_ATMOSPHERE);
-            return new VehicleConfiguration(CHASSIS_HEAVY_HAULER, parts, 0xD98B2B, 80_000L, 0L);
+            return new VehicleConfiguration(chassisId, parts, transporter ? 0x3A434D : 0xD98B2B, 80_000L, 0L);
         }
         if (CHASSIS_UTILITY_BUGGY.equals(chassisId)) {
             Map<String, ResourceLocation> parts = new LinkedHashMap<>();
@@ -414,6 +419,35 @@ public final class VehicleRegistry {
                         new VehicleHardpoint("dash_center", HardpointType.DASHBOARD, 0.0, 2.24, 3.04, VehicleSizeClass.SMALL, false),
                         new VehicleHardpoint("dash_right", HardpointType.DASHBOARD, 0.78, 2.24, 3.04, VehicleSizeClass.SMALL, false),
                         new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 0.0, 3.64, 0.72, VehicleSizeClass.SMALL, false)
+                )
+        ));
+
+        // 3b. LARGE TRANSPORTER-ERECTOR: 6x6 Rocket Transporter-Erector Crawler with hydraulic strongback cradle
+        registerChassis(new VehicleChassisDefinition(
+                CHASSIS_ROCKET_TRANSPORTER,
+                "vehicle.galacticraft.chassis.rocket_transporter",
+                VehicleSizeClass.LARGE,
+                VehicleDomain.GROUND,
+                1850.0,
+                5.70,
+                true,
+                true,
+                List.of(
+                        new VehicleHardpoint("wheel_fl", HardpointType.LOCOMOTION, -1.74, 0.82, 2.85, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("wheel_fr", HardpointType.LOCOMOTION, 1.74, 0.82, 2.85, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("wheel_ml", HardpointType.LOCOMOTION, -1.74, 0.82, 0.0, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("wheel_mr", HardpointType.LOCOMOTION, 1.74, 0.82, 0.0, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("wheel_rl", HardpointType.LOCOMOTION, -1.74, 0.82, -2.85, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("wheel_rr", HardpointType.LOCOMOTION, 1.74, 0.82, -2.85, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("motor_main", HardpointType.MOTOR, 0.98, 1.18, 3.28, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("powerplant_main", HardpointType.POWERPLANT, 0.98, 1.18, 2.46, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("powerplant_aux", HardpointType.POWERPLANT, -0.98, 1.38, 1.48, VehicleSizeClass.MEDIUM, false),
+                        new VehicleHardpoint("seat_pilot", HardpointType.SEAT, -0.98, 0.86, 3.18, VehicleSizeClass.LARGE, true),
+                        new VehicleHardpoint("seat_passenger_left", HardpointType.SEAT, -0.98, 0.86, 2.48, VehicleSizeClass.LARGE, false),
+                        new VehicleHardpoint("dash_left", HardpointType.DASHBOARD, -1.29, 1.38, 3.95, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("dash_center", HardpointType.DASHBOARD, -0.98, 1.38, 3.95, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("dash_right", HardpointType.DASHBOARD, -0.67, 1.38, 3.95, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 1.18, 1.72, 3.85, VehicleSizeClass.SMALL, false)
                 )
         ));
 

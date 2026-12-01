@@ -37,6 +37,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 import java.util.List;
 
@@ -297,12 +298,21 @@ public final class RocketPartGuiPreviewRenderer {
             float ox = part.offsetXBlocks();
             float by = part.baseYBlocks();
             float oz = part.offsetZBlocks();
-            minX = Math.min(minX, ox + m.minX());
-            maxX = Math.max(maxX, ox + m.maxX());
-            minZ = Math.min(minZ, oz + m.minZ());
-            maxZ = Math.max(maxZ, oz + m.maxZ());
-            minY = Math.min(minY, by + m.minY());
-            maxY = Math.max(maxY, by + m.maxY());
+            if (part.horizontal()) {
+                minX = Math.min(minX, ox - m.maxX());
+                maxX = Math.max(maxX, ox - m.minX());
+                minY = Math.min(minY, by + m.minZ() + 0.5F);
+                maxY = Math.max(maxY, by + m.maxZ() + 0.5F);
+                minZ = Math.min(minZ, oz + m.minY() - 0.5F);
+                maxZ = Math.max(maxZ, oz + m.maxY() - 0.5F);
+            } else {
+                minX = Math.min(minX, ox + m.minX());
+                maxX = Math.max(maxX, ox + m.maxX());
+                minZ = Math.min(minZ, oz + m.minZ());
+                maxZ = Math.max(maxZ, oz + m.maxZ());
+                minY = Math.min(minY, by + m.minY());
+                maxY = Math.max(maxY, by + m.maxY());
+            }
         }
 
         if (!anyValid) {
@@ -343,6 +353,7 @@ public final class RocketPartGuiPreviewRenderer {
         pose.mulPose(Axis.XP.rotationDegrees(clampedPitch));
         pose.mulPose(Axis.YP.rotationDegrees(yawDeg));
         pose.translate(-centerX, -centerY, -centerZ);
+        Matrix4f bandProjectionMatrix = new Matrix4f(pose.last().pose());
 
         // Pass 1: Solid rocket parts first, then translucent ghost parts on top for clean depth blending
         for (int pass = 0; pass < 2; pass++) {
@@ -367,6 +378,12 @@ public final class RocketPartGuiPreviewRenderer {
                 pose.pushPose();
                 if (part.offsetXBlocks() != 0.0F || part.baseYBlocks() != 0.0F || part.offsetZBlocks() != 0.0F) {
                     pose.translate(part.offsetXBlocks(), part.baseYBlocks(), part.offsetZBlocks());
+                }
+                if (part.horizontal()) {
+                    pose.translate(0.0F, 0.5F, 0.0F);
+                    pose.mulPose(Axis.ZP.rotationDegrees(180.0F));
+                    pose.mulPose(Axis.XP.rotationDegrees(90.0F));
+                    pose.translate(0.0F, -0.5F, 0.0F);
                 }
                 RocketPartMeshRenderer.render(
                         rm.model(),
@@ -413,22 +430,88 @@ public final class RocketPartGuiPreviewRenderer {
         Lighting.setupFor3DItems();
 
         if (outBands != null) {
-            float cosPitch = Mth.cos(clampedPitch * Mth.DEG_TO_RAD);
+            org.joml.Vector3f corner = new org.joml.Vector3f();
             for (int i = 0; i < count; i++) {
                 StackPart part = parts.get(i);
+                ResolvedModel rm = resolvedModels[i];
                 float partH = Math.max(1, part.config().heightBlocks());
-                float yBotScreen = vpCenterY - (part.baseYBlocks() - centerY) * cosPitch * scale;
-                float yTopScreen = vpCenterY - (part.baseYBlocks() + partH - centerY) * cosPitch * scale;
-                int y0 = Mth.clamp(Math.round(Math.min(yTopScreen, yBotScreen)), y + 2, y + height - 2);
-                int y1 = Mth.clamp(Math.round(Math.max(yTopScreen, yBotScreen)), y + 2, y + height - 2);
-                if (y1 - y0 < 6) {
-                    int mid = (y0 + y1) / 2;
-                    y0 = Mth.clamp(mid - 3, y + 2, y + height - 8);
-                    y1 = y0 + 6;
+                float halfR = 0.5F * Math.max(1, part.config().diameter());
+                float ox = part.offsetXBlocks();
+                float by = part.baseYBlocks();
+                float oz = part.offsetZBlocks();
+
+                float bx0;
+                float bx1;
+                float by0;
+                float by1;
+                float bz0;
+                float bz1;
+                if (rm != null) {
+                    RocketPartRuntimeModel m = rm.model();
+                    if (part.horizontal()) {
+                        bx0 = ox - m.maxX();
+                        bx1 = ox - m.minX();
+                        by0 = by + m.minZ() + 0.5F;
+                        by1 = by + m.maxZ() + 0.5F;
+                        bz0 = oz + m.minY() - 0.5F;
+                        bz1 = oz + m.maxY() - 0.5F;
+                    } else {
+                        bx0 = ox + m.minX();
+                        bx1 = ox + m.maxX();
+                        by0 = by + m.minY();
+                        by1 = by + m.maxY();
+                        bz0 = oz + m.minZ();
+                        bz1 = oz + m.maxZ();
+                    }
+                } else if (part.horizontal()) {
+                    bx0 = ox - halfR;
+                    bx1 = ox + halfR;
+                    by0 = by + 0.5F - halfR;
+                    by1 = by + 0.5F + halfR;
+                    bz0 = oz;
+                    bz1 = oz + partH;
+                } else {
+                    bx0 = ox - halfR;
+                    bx1 = ox + halfR;
+                    by0 = by;
+                    by1 = by + partH;
+                    bz0 = oz - halfR;
+                    bz1 = oz + halfR;
                 }
-                int halfW = Math.max(18, Math.round(0.55F * Math.max(1, part.config().diameter()) * scale));
-                int x0 = Mth.clamp(Math.round(vpCenterX - halfW), x + 4, x + width - 4);
-                int x1 = Mth.clamp(Math.round(vpCenterX + halfW), x + 4, x + width - 4);
+
+                float sMinX = Float.POSITIVE_INFINITY;
+                float sMaxX = Float.NEGATIVE_INFINITY;
+                float sMinY = Float.POSITIVE_INFINITY;
+                float sMaxY = Float.NEGATIVE_INFINITY;
+                for (int cx = 0; cx < 2; cx++) {
+                    float px = cx == 0 ? bx0 : bx1;
+                    for (int cy = 0; cy < 2; cy++) {
+                        float py = cy == 0 ? by0 : by1;
+                        for (int cz = 0; cz < 2; cz++) {
+                            float pz = cz == 0 ? bz0 : bz1;
+                            corner.set(px, py, pz).mulPosition(bandProjectionMatrix);
+                            sMinX = Math.min(sMinX, corner.x);
+                            sMaxX = Math.max(sMaxX, corner.x);
+                            sMinY = Math.min(sMinY, corner.y);
+                            sMaxY = Math.max(sMaxY, corner.y);
+                        }
+                    }
+                }
+
+                int x0 = Mth.clamp(Math.round(sMinX), x + 2, x + width - 2);
+                int x1 = Mth.clamp(Math.round(sMaxX), x + 2, x + width - 2);
+                int y0 = Mth.clamp(Math.round(sMinY), y + 2, y + height - 2);
+                int y1 = Mth.clamp(Math.round(sMaxY), y + 2, y + height - 2);
+                if (x1 - x0 < 8) {
+                    int midX = (x0 + x1) / 2;
+                    x0 = Mth.clamp(midX - 4, x + 2, x + width - 10);
+                    x1 = x0 + 8;
+                }
+                if (y1 - y0 < 8) {
+                    int midY = (y0 + y1) / 2;
+                    y0 = Mth.clamp(midY - 4, y + 2, y + height - 10);
+                    y1 = y0 + 8;
+                }
                 outBands.add(new ProjectedBand(part.sourceIndex(), x0, y0, x1, y1, part.selected(), part.ghost()));
             }
         }
@@ -472,8 +555,14 @@ public final class RocketPartGuiPreviewRenderer {
         }
         if (index + 1 < parts.size()) {
             StackPart next = parts.get(index + 1);
-            if (Math.abs(next.offsetXBlocks() - cur.offsetXBlocks()) < 0.01F
-                    && Math.abs(next.offsetZBlocks() - cur.offsetZBlocks()) < 0.01F) {
+            boolean aligned = cur.horizontal()
+                    ? (next.horizontal()
+                    && Math.abs(next.offsetXBlocks() - cur.offsetXBlocks()) < 0.01F
+                    && Math.abs(next.baseYBlocks() - cur.baseYBlocks()) < 0.01F
+                    && next.offsetZBlocks() > cur.offsetZBlocks())
+                    : (Math.abs(next.offsetXBlocks() - cur.offsetXBlocks()) < 0.01F
+                    && Math.abs(next.offsetZBlocks() - cur.offsetZBlocks()) < 0.01F);
+            if (aligned) {
                 RocketPartConfig above = next.config();
                 if (RocketPartShroudRenderer.needsEngineShroud(above)) {
                     return above;
@@ -499,7 +588,8 @@ public final class RocketPartGuiPreviewRenderer {
             float animTimeSeconds,
             boolean selected,
             boolean ghost,
-            boolean invalidGhost
+            boolean invalidGhost,
+            boolean horizontal
     ) {
         public StackPart(
                 int sourceIndex,
@@ -509,7 +599,21 @@ public final class RocketPartGuiPreviewRenderer {
                 boolean selected,
                 boolean ghost
         ) {
-            this(sourceIndex, config, 0.0F, baseYBlocks, 0.0F, animTimeSeconds, selected, ghost, false);
+            this(sourceIndex, config, 0.0F, baseYBlocks, 0.0F, animTimeSeconds, selected, ghost, false, false);
+        }
+
+        public StackPart(
+                int sourceIndex,
+                RocketPartConfig config,
+                float offsetXBlocks,
+                float baseYBlocks,
+                float offsetZBlocks,
+                float animTimeSeconds,
+                boolean selected,
+                boolean ghost,
+                boolean invalidGhost
+        ) {
+            this(sourceIndex, config, offsetXBlocks, baseYBlocks, offsetZBlocks, animTimeSeconds, selected, ghost, invalidGhost, false);
         }
     }
 

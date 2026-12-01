@@ -106,6 +106,7 @@ public final class VehicleMissionController {
     private int stuckCounter = 0;
     private int stuckTurnDirection = 1;
     private int escortReplanTicks = 0;
+    private int planFailCooldownTicks = 0;
     private int collectedDataCount = 0;
     private boolean returningToBase = false;
     private boolean pendingMissionAfterCharge = false;
@@ -149,6 +150,7 @@ public final class VehicleMissionController {
         this.idleTransferTicks = 0;
         this.stuckRecoveryTicks = 0;
         this.stuckCounter = 0;
+        this.planFailCooldownTicks = 0;
         this.returningToBase = false;
         this.pendingMissionAfterCharge = false;
         this.transferredAnyAtStop = false;
@@ -307,6 +309,10 @@ public final class VehicleMissionController {
     }
 
     private @NotNull ControlCommand tickIdle(@NotNull ServerLevel level, @NotNull ModularVehicleEntity vehicle, @NotNull VehicleMissionConfig cfg) {
+        if (this.planFailCooldownTicks > 0) {
+            this.planFailCooldownTicks--;
+            return ControlCommand.stop();
+        }
         if (cfg.role() == VehicleMissionRole.ESCORT_PATROL) {
             if (this.escortReplanTicks > 0) {
                 this.escortReplanTicks--;
@@ -364,6 +370,8 @@ public final class VehicleMissionController {
                 this.escortReplanTicks = ESCORT_REPLAN_INTERVAL_TICKS;
                 this.state = VehicleAiState.IDLE;
             } else {
+                this.waypointIndex++;
+                this.planFailCooldownTicks = 30;
                 this.enterIdle(level, vehicle);
             }
         }

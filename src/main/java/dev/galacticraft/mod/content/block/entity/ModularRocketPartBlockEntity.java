@@ -206,6 +206,11 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
         }
     }
 
+    public boolean isHorizontal() {
+        BlockState state = this.getBlockState();
+        return state.hasProperty(ModularRocketPartBlock.HORIZONTAL) && state.getValue(ModularRocketPartBlock.HORIZONTAL);
+    }
+
     public boolean isHatchOpen() {
         return this.hatchOpen;
     }
@@ -421,6 +426,17 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
             @Nullable RocketPartComposition composition,
             @NotNull Direction facing
     ) {
+        this.initializePart(config, stats, integrity, composition, facing, false);
+    }
+
+    public void initializePart(
+            @NotNull RocketPartConfig config,
+            @Nullable RocketPartStats stats,
+            @Nullable PartIntegrity integrity,
+            @Nullable RocketPartComposition composition,
+            @NotNull Direction facing,
+            boolean horizontal
+    ) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(facing, "facing");
 
@@ -439,7 +455,8 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
         if (masterState.getBlock() instanceof ModularRocketPartBlock) {
             BlockState updatedMaster = masterState
                     .setValue(ModularRocketPartBlock.FACING, facing)
-                    .setValue(ModularRocketPartBlock.HATCH_OPEN, false);
+                    .setValue(ModularRocketPartBlock.HATCH_OPEN, false)
+                    .setValue(ModularRocketPartBlock.HORIZONTAL, horizontal);
             if (updatedMaster != masterState) {
                 this.level.setBlock(this.worldPosition, updatedMaster, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
@@ -454,7 +471,7 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
             if (localPos.equals(BlockPos.ZERO)) {
                 continue;
             }
-            BlockPos worldPos = FootprintMode.toWorldPos(this.worldPosition, facing, localPos).immutable();
+            BlockPos worldPos = FootprintMode.toWorldPos(this.worldPosition, facing, localPos, horizontal).immutable();
             BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue());
             this.level.setBlock(worldPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             this.occupiedProxies.add(worldPos);
@@ -495,8 +512,9 @@ public class ModularRocketPartBlockEntity extends BlockEntity implements MultiVo
         }
 
         BoundsShape targetShape = this.hatchOpen ? BoundsShape.OPEN_HATCH : BoundsShape.FULL;
+        boolean horizontal = this.isHorizontal();
         for (BlockPos localHatch : FootprintMode.computeLocalHatchPositions(this.config)) {
-            BlockPos worldHatch = FootprintMode.toWorldPos(this.worldPosition, facing, localHatch);
+            BlockPos worldHatch = FootprintMode.toWorldPos(this.worldPosition, facing, localHatch, horizontal);
             BlockState existing = this.level.getBlockState(worldHatch);
             if (existing.getBlock() instanceof RocketPartBoundsBlock
                     && existing.hasProperty(AbstractBoundsProxyBlock.SHAPE)) {

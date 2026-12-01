@@ -35,6 +35,7 @@ import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.api.vehicle.VehicleSizeClass;
 import dev.galacticraft.api.vehicle.ai.VehicleAiState;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.model.GCRenderTypes;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ObjMeshModel;
 import dev.galacticraft.mod.client.render.vehicle.ObjModelLoader;
@@ -43,6 +44,8 @@ import dev.galacticraft.mod.client.render.vehicle.VehicleInstrumentRenderer;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.content.item.VehiclePartItem;
 import dev.galacticraft.mod.content.item.VehicleWrenchItem;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -55,9 +58,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -76,7 +82,9 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
     private static final ResourceLocation MODEL_APOLLO_LRV = Constant.id("models/vehicle/apollo_lrv.obj");
     private static final ResourceLocation MODEL_NASA_SEV = Constant.id("models/vehicle/nasa_sev.obj");
     private static final ResourceLocation MODEL_MARS_HABITAT = Constant.id("models/vehicle/mars_habitat_6x6.obj");
+    private static final ResourceLocation MODEL_ROCKET_TRANSPORTER = Constant.id("models/vehicle/rocket_transporter.obj");
     private static final ResourceLocation MODEL_LUNAR_WHEEL = Constant.id("models/vehicle/lunar_wheel.obj");
+    private static final ResourceLocation MODEL_HEAVY_TRACKS = Constant.id("models/vehicle/heavy_tracks.obj");
     private static final ResourceLocation MODEL_MICRO_DRONE = Constant.id("models/vehicle/micro_drone.obj");
     private static final ResourceLocation MODEL_LIGHT_HELICOPTER = Constant.id("models/vehicle/light_helicopter.obj");
     private static final ResourceLocation MODEL_HEAVY_VTOL = Constant.id("models/vehicle/heavy_vtol.obj");
@@ -92,9 +100,11 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
     private static final VehicleAnimationBinding STEER_LRV = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, 0.0F, 1.06F, 0.36F, 0.0F, 0.0F, 1.0F, 3.2F);
     private static final VehicleAnimationBinding STEER_SEV = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, -0.52F, 1.42F, 1.12F, 0.0F, 0.0F, 1.0F, 3.2F);
     private static final VehicleAnimationBinding STEER_MARS = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, -0.76F, 2.28F, 2.86F, 0.0F, 0.0F, 1.0F, 3.2F);
+    private static final VehicleAnimationBinding STEER_TEL = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, -0.98F, 1.32F, 3.72F, 0.0F, 0.0F, 1.0F, 3.2F);
     private static final VehicleAnimationBinding STEER_LIGHT_PLANE = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, -0.40F, 1.40F, 1.24F, 0.0F, 0.0F, 1.0F, 1.4F);
     private static final VehicleAnimationBinding STEER_CARGO_PLANE = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, -0.66F, 1.96F, 4.20F, 0.0F, 0.0F, 1.0F, 1.4F);
     private static final VehicleAnimationBinding DOOR_LEFT_SEV = new VehicleAnimationBinding("door_left", VehicleAnimationBinding.Type.ROTATION, -1.18F, 1.42F, 1.16F, 0.0F, 1.0F, 0.0F, 55.0F);
+    private static final VehicleAnimationBinding DOOR_LEFT_TEL = new VehicleAnimationBinding("door_left", VehicleAnimationBinding.Type.ROTATION, -1.50F, 1.48F, 3.66F, 0.0F, 1.0F, 0.0F, 55.0F);
     private static final VehicleAnimationBinding DOOR_RIGHT_SEV = new VehicleAnimationBinding("door_right", VehicleAnimationBinding.Type.ROTATION, 1.18F, 1.42F, 1.16F, 0.0F, 1.0F, 0.0F, -55.0F);
     private static final VehicleAnimationBinding DOOR_LEFT_HELI = new VehicleAnimationBinding("door_left", VehicleAnimationBinding.Type.ROTATION, -1.02F, 1.15F, 1.16F, 0.0F, 1.0F, 0.0F, 55.0F);
     private static final VehicleAnimationBinding DOOR_RIGHT_HELI = new VehicleAnimationBinding("door_right", VehicleAnimationBinding.Type.ROTATION, 1.02F, 1.15F, 1.16F, 0.0F, 1.0F, 0.0F, -55.0F);
@@ -107,6 +117,159 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
     private static final VehicleAnimationBinding ELEVATOR_CARGO_PLANE = new VehicleAnimationBinding("elevator", VehicleAnimationBinding.Type.ROTATION, 0.0F, 3.65F, -8.85F, 1.0F, 0.0F, 0.0F, 24.0F);
     private static final VehicleAnimationBinding RUDDER_LIGHT_PLANE = new VehicleAnimationBinding("rudder", VehicleAnimationBinding.Type.ROTATION, 0.0F, 2.60F, -5.18F, 0.0F, 1.0F, 0.0F, 26.0F);
     private static final VehicleAnimationBinding RUDDER_CARGO_PLANE = new VehicleAnimationBinding("rudder", VehicleAnimationBinding.Type.ROTATION, 0.0F, 4.95F, -8.98F, 0.0F, 1.0F, 0.0F, 26.0F);
+
+    private static final class DeferredGlassSlot {
+        ModularVehicleEntity entity;
+        float partialTick;
+        int packedLight;
+    }
+
+    private static final List<DeferredGlassSlot> DEFERRED_GLASS_POOL = new ArrayList<>(16);
+    private static int deferredGlassCount = 0;
+    private static boolean worldEventsRegistered = false;
+
+    /**
+     * Hooks translucent vehicle glass &amp; rotor blur rendering into {@link WorldRenderEvents#AFTER_TRANSLUCENT}
+     * with depth-write disabled ({@link GCRenderTypes#entityTranslucentNoDepthWrite}), so launch platforms,
+     * docked rockets, BlockEntities, and water behind any vehicle windshield remain 100% visible and tinted.
+     */
+    public static void registerWorldEvents() {
+        if (worldEventsRegistered) {
+            return;
+        }
+        worldEventsRegistered = true;
+        WorldRenderEvents.START.register(ctx -> clearDeferredVehicleGlass());
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(ModularVehicleRenderer::renderDeferredVehicleGlass);
+    }
+
+    private static void clearDeferredVehicleGlass() {
+        for (int i = 0; i < deferredGlassCount; i++) {
+            DEFERRED_GLASS_POOL.get(i).entity = null;
+        }
+        deferredGlassCount = 0;
+    }
+
+    private static void queueDeferredGlass(ModularVehicleEntity entity, float partialTick, int packedLight) {
+        if (deferredGlassCount >= DEFERRED_GLASS_POOL.size()) {
+            DEFERRED_GLASS_POOL.add(new DeferredGlassSlot());
+        }
+        DeferredGlassSlot slot = DEFERRED_GLASS_POOL.get(deferredGlassCount++);
+        slot.entity = entity;
+        slot.partialTick = partialTick;
+        slot.packedLight = packedLight;
+    }
+
+    private static void renderDeferredVehicleGlass(WorldRenderContext context) {
+        if (deferredGlassCount <= 0) {
+            return;
+        }
+        PoseStack poseStack = context.matrixStack();
+        MultiBufferSource consumers = context.consumers();
+        if (poseStack == null || consumers == null) {
+            clearDeferredVehicleGlass();
+            return;
+        }
+        Vec3 cam = context.camera().getPosition();
+        double camX = cam.x;
+        double camY = cam.y;
+        double camZ = cam.z;
+
+        RenderType glassType = GCRenderTypes.entityTranslucentNoDepthWrite(ATLAS_TEX);
+        RenderType blurType = GCRenderTypes.entityTranslucentNoDepthWrite(ROTOR_BLUR_TEX);
+        VertexConsumer glassConsumer = consumers.getBuffer(glassType);
+        boolean drewBlur = false;
+
+        for (int i = 0; i < deferredGlassCount; i++) {
+            DeferredGlassSlot slot = DEFERRED_GLASS_POOL.get(i);
+            ModularVehicleEntity entity = slot.entity;
+            if (entity == null || entity.isRemoved()) {
+                continue;
+            }
+            float pt = slot.partialTick;
+            int packedLight = slot.packedLight;
+            VehicleConfiguration cfg = entity.getConfiguration();
+            VehicleChassisDefinition chassis = entity.getChassisDefinition();
+            VehicleSizeClass size = chassis.sizeClass();
+            ResourceLocation chassisId = chassis.id();
+            ObjMeshModel chassisModel = ObjModelLoader.getOrLoad(resolveChassisModel(chassisId, size));
+
+            boolean isTransporter = entity.isRocketTransporter();
+            boolean isLightHeli = VehicleRegistry.CHASSIS_LIGHT_HELICOPTER.equals(chassisId);
+            boolean isLightPlane = VehicleRegistry.CHASSIS_LIGHT_AIRPLANE.equals(chassisId);
+            boolean isRotorcraft = entity.isRotorcraft();
+            boolean isFixedWing = entity.isFixedWing();
+            float doorOpen = entity.clientDoorProgress;
+
+            double ex = Mth.lerp(pt, entity.xOld, entity.getX()) - camX;
+            double ey = Mth.lerp(pt, entity.yOld, entity.getY()) - camY;
+            double ez = Mth.lerp(pt, entity.zOld, entity.getZ()) - camZ;
+
+            poseStack.pushPose();
+            poseStack.translate(ex, ey, ez);
+            float yaw = Mth.rotLerp(pt, entity.yRotO, entity.getYRot());
+            poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
+            if (isRotorcraft || isFixedWing) {
+                float pivotY = size == VehicleSizeClass.LARGE ? 1.55F : (size == VehicleSizeClass.MEDIUM ? 1.25F : 0.45F);
+                poseStack.translate(0.0F, pivotY, 0.0F);
+                poseStack.mulPose(Axis.XP.rotationDegrees(entity.clientPitch));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(isFixedWing ? entity.clientRoll : -entity.clientRoll));
+                poseStack.translate(0.0F, -pivotY, 0.0F);
+            } else if (Math.abs(entity.clientPitch) > 0.25F || Math.abs(entity.clientRoll) > 0.25F) {
+                poseStack.translate(0.0F, 0.45F, 0.0F);
+                poseStack.mulPose(Axis.XP.rotationDegrees(entity.clientPitch));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(entity.clientRoll));
+                poseStack.translate(0.0F, -0.45F, 0.0F);
+            }
+
+            ObjMeshModel.Group glassGroup = chassisModel.getGroup("glass");
+            if (glassGroup != null) {
+                glassGroup.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+            }
+            ObjMeshModel.Group doorLeftGlass = chassisModel.getGroup("door_left_glass");
+            if (doorLeftGlass != null) {
+                poseStack.pushPose();
+                (isTransporter ? DOOR_LEFT_TEL : (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV))).apply(poseStack, doorOpen);
+                doorLeftGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+            ObjMeshModel.Group doorRightGlass = chassisModel.getGroup("door_right_glass");
+            if (doorRightGlass != null) {
+                poseStack.pushPose();
+                (isLightPlane ? DOOR_RIGHT_PLANE : (isLightHeli ? DOOR_RIGHT_HELI : DOOR_RIGHT_SEV)).apply(poseStack, doorOpen);
+                doorRightGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+
+            float rotorRpm = entity.getRotorRpm();
+            if ((isRotorcraft || isFixedWing) && rotorRpm >= ModularVehicleEntity.BLUR_DISC_RPM_THRESHOLD) {
+                float blurAlpha = Mth.clamp((rotorRpm - ModularVehicleEntity.BLUR_DISC_RPM_THRESHOLD) / 360.0F, 0.15F, 0.85F);
+                float rotorAngle = entity.clientRotorAngle + (float) (rotorRpm * (Math.PI / 600.0)) * pt;
+                VertexConsumer blurConsumer = consumers.getBuffer(blurType);
+                drewBlur = true;
+                for (VehicleHardpoint hp : chassis.hardpoints()) {
+                    ResourceLocation partId = cfg.getPart(hp.id());
+                    if (partId == null) {
+                        continue;
+                    }
+                    if (hp.type() == HardpointType.ROTOR && !VehicleRegistry.PART_VTOL_THRUSTER.equals(partId)) {
+                        renderRotorBlurDiscStatic(poseStack, blurConsumer, hp, chassisId, partId, rotorAngle, blurAlpha, packedLight);
+                    } else if (hp.type() == HardpointType.PROPELLER) {
+                        renderPropellerBlurDiscStatic(poseStack, blurConsumer, hp, chassisId, partId, rotorAngle, blurAlpha, packedLight);
+                    }
+                }
+            }
+
+            poseStack.popPose();
+        }
+
+        if (consumers instanceof MultiBufferSource.BufferSource bs) {
+            bs.endBatch(glassType);
+            if (drewBlur) {
+                bs.endBatch(blurType);
+            }
+        }
+        clearDeferredVehicleGlass();
+    }
 
     public ModularVehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -125,7 +288,8 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         VehicleSizeClass size = chassis.sizeClass();
         this.shadowRadius = entity.isFixedWing()
                 ? (size == VehicleSizeClass.LARGE ? 5.2F : 3.2F)
-                : (VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(chassis.id()) ? 3.8F
+                : ((VehicleRegistry.CHASSIS_HEAVY_HAULER.equals(chassis.id())
+                || VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(chassis.id())) ? 3.8F
                 : (size == VehicleSizeClass.LARGE ? 2.8F : (size == VehicleSizeClass.MEDIUM ? 1.9F : 1.40F)));
 
         poseStack.pushPose();
@@ -149,6 +313,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         }
 
         ResourceLocation chassisId = chassis.id();
+        boolean isTransporter = entity.isRocketTransporter();
         ResourceLocation modelLoc = resolveChassisModel(chassisId, size);
         ObjMeshModel chassisModel = ObjModelLoader.getOrLoad(modelLoc);
         VertexConsumer opaque = bufferSource.getBuffer(RenderType.entityCutoutNoCull(ATLAS_TEX));
@@ -165,13 +330,16 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         // 1. Render all opaque Wavefront .obj groups with live MTS animation bindings
         for (Map.Entry<String, ObjMeshModel.Group> entry : chassisModel.groups().entrySet()) {
             String name = entry.getKey();
-            if ("glass".equals(name) || "door_left_glass".equals(name) || "door_right_glass".equals(name)) {
-                continue; // Drawn in translucent pass after interior & instruments
+            if ("glass".equals(name) || "door_left_glass".equals(name) || "door_right_glass".equals(name)
+                    || (isTransporter && ("strongback_boom".equals(name) || "clamp_arm_left".equals(name) || "clamp_arm_right".equals(name)))) {
+                continue; // Drawn in translucent or articulated strongback pass
             }
             poseStack.pushPose();
             if ("steering_wheel".equals(name)) {
                 VehicleAnimationBinding bind;
-                if (isLightPlane) {
+                if (isTransporter) {
+                    bind = STEER_TEL;
+                } else if (isLightPlane) {
                     bind = STEER_LIGHT_PLANE;
                 } else if (isCargoPlane) {
                     bind = STEER_CARGO_PLANE;
@@ -184,7 +352,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
                 }
                 bind.apply(poseStack, steer);
             } else if ("door_left".equals(name)) {
-                (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV)).apply(poseStack, doorOpen);
+                (isTransporter ? DOOR_LEFT_TEL : (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV))).apply(poseStack, doorOpen);
             } else if ("door_right".equals(name)) {
                 (isLightPlane ? DOOR_RIGHT_PLANE : (isLightHeli ? DOOR_RIGHT_HELI : DOOR_RIGHT_SEV)).apply(poseStack, doorOpen);
             } else if ("rear_ramp".equals(name)) {
@@ -211,7 +379,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
             poseStack.popPose();
         }
 
-        // 2. Render installed modular parts (wheels, rotors, wings, propellers, landing gear, VTOL thrusters, motor, batteries, seats, cargo, instruments)
+        // 2. Render installed modular parts (wheels, tracks, rotors, wings, propellers, landing gear, VTOL thrusters, motor, batteries, seats, cargo, instruments)
         float halfW = size == VehicleSizeClass.LARGE ? 1.62F : (size == VehicleSizeClass.MEDIUM ? 1.12F : 0.86F);
         float halfL = size == VehicleSizeClass.LARGE ? 4.20F : (size == VehicleSizeClass.MEDIUM ? 2.15F : 1.54F);
         float rotorRpm = entity.getRotorRpm();
@@ -255,40 +423,48 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         // 3. Render MTS-style 128x128 layered analog/digital dial gauges + rotating needles
         VehicleInstrumentRenderer.renderAll(poseStack, bufferSource, entity, chassis, cfg);
 
-        // 4. Render translucent .obj glass groups (windshield + animated door glass swinging with doors!)
-        VertexConsumer glassConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(ATLAS_TEX));
-        ObjMeshModel.Group glassGroup = chassisModel.getGroup("glass");
-        if (glassGroup != null) {
-            glassGroup.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
-        }
-        ObjMeshModel.Group doorLeftGlass = chassisModel.getGroup("door_left_glass");
-        if (doorLeftGlass != null) {
-            poseStack.pushPose();
-            (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV)).apply(poseStack, doorOpen);
-            doorLeftGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
-            poseStack.popPose();
-        }
-        ObjMeshModel.Group doorRightGlass = chassisModel.getGroup("door_right_glass");
-        if (doorRightGlass != null) {
-            poseStack.pushPose();
-            (isLightPlane ? DOOR_RIGHT_PLANE : (isLightHeli ? DOOR_RIGHT_HELI : DOOR_RIGHT_SEV)).apply(poseStack, doorOpen);
-            doorRightGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
-            poseStack.popPose();
+        // 3b. Rocket Transporter-Erector hydraulic strongback cradle & carried rocket
+        if (entity.isRocketTransporter()) {
+            renderRocketTransporterStrongback(entity, chassisModel, poseStack, bufferSource, packedLight);
         }
 
-        // 4b. Render translucent radial Rotor / Propeller Blur Discs above 600 RPM (Sodium/Iris safe!)
-        if ((isRotorcraft || isFixedWing) && rotorRpm >= ModularVehicleEntity.BLUR_DISC_RPM_THRESHOLD) {
-            float blurAlpha = Mth.clamp((rotorRpm - ModularVehicleEntity.BLUR_DISC_RPM_THRESHOLD) / 360.0F, 0.15F, 0.85F);
-            VertexConsumer blurConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(ROTOR_BLUR_TEX));
-            for (VehicleHardpoint hp : chassis.hardpoints()) {
-                ResourceLocation partId = cfg.getPart(hp.id());
-                if (partId == null) {
-                    continue;
-                }
-                if (hp.type() == HardpointType.ROTOR && !VehicleRegistry.PART_VTOL_THRUSTER.equals(partId)) {
-                    renderRotorBlurDisc(poseStack, blurConsumer, hp, chassisId, partId, rotorAngle, blurAlpha, packedLight);
-                } else if (hp.type() == HardpointType.PROPELLER) {
-                    renderPropellerBlurDisc(poseStack, blurConsumer, hp, chassisId, partId, rotorAngle, blurAlpha, packedLight);
+        // 4. Defer translucent glass & rotor blur discs to WorldRenderEvents.AFTER_TRANSLUCENT (depth-write OFF)
+        //    so launch platforms, docked rockets, BlockEntities, and water behind glass NEVER get Z-culled!
+        if (worldEventsRegistered) {
+            queueDeferredGlass(entity, partialTick, packedLight);
+        } else {
+            VertexConsumer glassConsumer = bufferSource.getBuffer(GCRenderTypes.entityTranslucentNoDepthWrite(ATLAS_TEX));
+            ObjMeshModel.Group glassGroup = chassisModel.getGroup("glass");
+            if (glassGroup != null) {
+                glassGroup.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+            }
+            ObjMeshModel.Group doorLeftGlass = chassisModel.getGroup("door_left_glass");
+            if (doorLeftGlass != null) {
+                poseStack.pushPose();
+                (isTransporter ? DOOR_LEFT_TEL : (isLightPlane ? DOOR_LEFT_PLANE : (isLightHeli ? DOOR_LEFT_HELI : DOOR_LEFT_SEV))).apply(poseStack, doorOpen);
+                doorLeftGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+            ObjMeshModel.Group doorRightGlass = chassisModel.getGroup("door_right_glass");
+            if (doorRightGlass != null) {
+                poseStack.pushPose();
+                (isLightPlane ? DOOR_RIGHT_PLANE : (isLightHeli ? DOOR_RIGHT_HELI : DOOR_RIGHT_SEV)).apply(poseStack, doorOpen);
+                doorRightGlass.render(poseStack, glassConsumer, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+            if ((isRotorcraft || isFixedWing) && rotorRpm >= ModularVehicleEntity.BLUR_DISC_RPM_THRESHOLD) {
+                float blurAlpha = Mth.clamp((rotorRpm - ModularVehicleEntity.BLUR_DISC_RPM_THRESHOLD) / 360.0F, 0.15F, 0.85F);
+                VertexConsumer blurConsumer = bufferSource.getBuffer(GCRenderTypes.entityTranslucentNoDepthWrite(ROTOR_BLUR_TEX));
+                for (VehicleHardpoint hp : chassis.hardpoints()) {
+                    ResourceLocation partId = cfg.getPart(hp.id());
+                    if (partId == null) {
+                        continue;
+                    }
+                    if (hp.type() == HardpointType.ROTOR && !VehicleRegistry.PART_VTOL_THRUSTER.equals(partId)) {
+                        renderRotorBlurDiscStatic(poseStack, blurConsumer, hp, chassisId, partId, rotorAngle, blurAlpha, packedLight);
+                    } else if (hp.type() == HardpointType.PROPELLER) {
+                        renderPropellerBlurDiscStatic(poseStack, blurConsumer, hp, chassisId, partId, rotorAngle, blurAlpha, packedLight);
+                    }
                 }
             }
         }
@@ -465,8 +641,180 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         ps.popPose();
     }
 
+    private record CarriedRocketPartVisual(
+            dev.galacticraft.mod.client.render.rocket.part.RocketPartRuntimeModel model,
+            ResourceLocation texture,
+            float rx,
+            float ry,
+            float rz,
+            float shroudScaleY
+    ) {
+    }
+
+    private record CarriedRocketRenderCache(
+            net.minecraft.nbt.CompoundTag sourceTag,
+            int maxDiam,
+            float totalLength,
+            float cradleCenterZ,
+            java.util.List<CarriedRocketPartVisual> parts
+    ) {
+    }
+
+    private static final java.util.Map<Integer, CarriedRocketRenderCache> CARRIED_ROCKET_CACHE = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+
+    private static CarriedRocketRenderCache resolveCarriedRocketVisuals(ModularVehicleEntity entity, net.minecraft.nbt.CompoundTag rocketTag) {
+        CarriedRocketRenderCache existing = CARRIED_ROCKET_CACHE.get(entity.getId());
+        if (existing != null && existing.sourceTag == rocketTag) {
+            return existing;
+        }
+        net.minecraft.nbt.ListTag partsList = rocketTag.getList("Parts", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        int maxDiam = 1;
+        float totalLength = 3.0F;
+        java.util.List<CarriedRocketPartVisual> visuals = new java.util.ArrayList<>(partsList.size());
+        for (int i = 0; i < partsList.size(); i++) {
+            net.minecraft.nbt.CompoundTag pt = partsList.getCompound(i);
+            net.minecraft.world.item.ItemStack stack = net.minecraft.world.item.ItemStack.parseOptional(entity.registryAccess(), pt.getCompound("Item"));
+            if (stack.isEmpty() || !(stack.getItem() instanceof dev.galacticraft.mod.content.item.ModularRocketPartBlockItem partItem)) {
+                continue;
+            }
+            dev.galacticraft.api.rocket.part.modular.RocketPartConfig partCfg = partItem.getConfig(stack);
+            maxDiam = Math.max(maxDiam, Math.max(partCfg.diameter(), partCfg.topDiameter()));
+            float rx = pt.getInt("RelX") + pt.getFloat("VisOffX");
+            float ry = pt.getInt("RelY");
+            float rz = pt.getInt("RelZ") + pt.getFloat("VisOffZ");
+            totalLength = Math.max(totalLength, ry + Math.max(1.0F, (float) partCfg.heightBlocks()));
+            var rm = dev.galacticraft.mod.client.render.rocket.part.RocketPartGuiPreviewRenderer.resolve(partCfg);
+            if (rm == null) {
+                continue;
+            }
+            float shroudScale = "interstage_engine_shroud".equals(partCfg.familyId()) ? 0.0F : 1.0F;
+            visuals.add(new CarriedRocketPartVisual(rm.model(), rm.texture(), rx, ry, rz, shroudScale));
+        }
+        float cradleCenterZ = -(maxDiam * 0.5F + 0.44F);
+        CarriedRocketRenderCache built = new CarriedRocketRenderCache(rocketTag, maxDiam, totalLength, cradleCenterZ, java.util.List.copyOf(visuals));
+        if (CARRIED_ROCKET_CACHE.size() > 64) {
+            CARRIED_ROCKET_CACHE.clear();
+        }
+        CARRIED_ROCKET_CACHE.put(entity.getId(), built);
+        return built;
+    }
+
+    private static void renderRocketTransporterStrongback(
+            ModularVehicleEntity entity,
+            ObjMeshModel chassisModel,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int packedLight
+    ) {
+        VertexConsumer atlas = bufferSource.getBuffer(RenderType.entityCutoutNoCull(ATLAS_TEX));
+        float erect = entity.getErectProgress();
+        float tiltDeg = (1.0F - erect) * 90.0F;
+        float tiltRad = (float) Math.toRadians(tiltDeg);
+
+        // 1. Twin telescoping hydraulic lift cylinders connecting deck anchors (+-0.85, 1.42, 0.15)
+        //    to boom lugs at distance L = 3.20 along the strongback (+Y in boom frame)
+        float pivotY = 2.08F;
+        float pivotZ = -3.85F;
+        float lugDist = 3.20F;
+        float lugWorldY = pivotY + lugDist * Mth.cos(tiltRad);
+        float lugWorldZ = pivotZ + lugDist * Mth.sin(tiltRad);
+        float baseY = 1.42F;
+        float baseZ = 0.15F;
+        float dy = lugWorldY - baseY;
+        float dz = lugWorldZ - baseZ;
+        float cylLen = (float) Math.hypot(dy, dz);
+        float cylPitchDeg = (float) Math.toDegrees(Math.atan2(dz, dy));
+        for (float side : new float[]{-0.85F, 0.85F}) {
+            poseStack.pushPose();
+            poseStack.translate(side, baseY, baseZ);
+            poseStack.mulPose(Axis.XP.rotationDegrees(cylPitchDeg));
+            // Outer gunmetal hydraulic barrel + extending gold piston rod
+            drawAtlasBox(poseStack, atlas, 1, 0, -0.14F, 0.0F, -0.14F, 0.14F, cylLen * 0.56F, 0.14F, packedLight);
+            drawAtlasBox(poseStack, atlas, 3, 0, -0.09F, cylLen * 0.45F, -0.09F, 0.09F, cylLen, 0.09F, packedLight);
+            poseStack.popPose();
+        }
+
+        // 2. Articulated Wavefront OBJ strongback truss boom, adaptive hydraulic clamp arms, and carried rocket
+        poseStack.pushPose();
+        poseStack.translate(0.0F, pivotY, pivotZ);
+        poseStack.mulPose(Axis.XP.rotationDegrees(tiltDeg));
+
+        ObjMeshModel.Group strongbackGroup = chassisModel.getGroup("strongback_boom");
+        if (strongbackGroup != null) {
+            strongbackGroup.render(poseStack, atlas, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+        }
+
+        CarriedRocketRenderCache cached = null;
+        if (entity.hasCarriedRocket()) {
+            net.minecraft.nbt.CompoundTag rocketTag = entity.getCarriedRocketTag();
+            if (rocketTag.contains("Parts", net.minecraft.nbt.Tag.TAG_LIST)) {
+                cached = resolveCarriedRocketVisuals(entity, rocketTag);
+            }
+        }
+
+        // 2b. Adaptive telescoping cross-beams + curved hydraulic clamp jaws closing/opening smoothly for 1x1..11x11 rockets!
+        float clampRadius = Math.max(0.50F, entity.clientClampRadius);
+        float openDeg = Mth.clamp(entity.clientClampOpenDeg, 0.0F, 35.0F);
+        float armBaseX = Math.max(0.58F, clampRadius + 0.10F);
+        float armScale = Mth.clamp(clampRadius * 0.92F, 0.52F, 4.80F);
+        float armYScale = Mth.clamp(0.70F + clampRadius * 0.25F, 0.72F, 1.85F);
+        float topStation = cached != null ? Mth.clamp(cached.totalLength - 0.85F, 2.80F, 6.45F) : 6.15F;
+        float midStation = Mth.clamp((1.15F + topStation) * 0.5F, 1.95F, 3.85F);
+        float botStation = Math.min(1.20F, midStation - 0.75F);
+
+        ObjMeshModel.Group clampLeft = chassisModel.getGroup("clamp_arm_left");
+        ObjMeshModel.Group clampRight = chassisModel.getGroup("clamp_arm_right");
+        for (float stationY : new float[]{botStation, midStation, topStation}) {
+            // Telescoping dark-steel saddle cross-beam extending from spine to +-armBaseX
+            drawAtlasBox(poseStack, atlas, 1, 0, -armBaseX, stationY - 0.14F, -0.26F, armBaseX, stationY + 0.14F, 0.10F, packedLight);
+            if (clampLeft != null) {
+                poseStack.pushPose();
+                poseStack.translate(-armBaseX, stationY, -0.18F);
+                poseStack.mulPose(Axis.YP.rotationDegrees(openDeg));
+                poseStack.scale(armScale, armYScale, armScale);
+                clampLeft.render(poseStack, atlas, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+            if (clampRight != null) {
+                poseStack.pushPose();
+                poseStack.translate(armBaseX, stationY, -0.18F);
+                poseStack.mulPose(Axis.YP.rotationDegrees(-openDeg));
+                poseStack.scale(armScale, armYScale, armScale);
+                clampRight.render(poseStack, atlas, 1.0F, 1.0F, 1.0F, 1.0F, packedLight);
+                poseStack.popPose();
+            }
+        }
+
+        if (cached != null) {
+            float cradleCenterZ = cached.cradleCenterZ;
+            for (CarriedRocketPartVisual part : cached.parts) {
+                poseStack.pushPose();
+                // -Z in boom frame is UP (+Y) when horizontal (tiltDeg = 90) and AFT (-Z) when upright (tiltDeg = 0)
+                poseStack.translate(part.rx, part.ry + 0.22F, cradleCenterZ - part.rz);
+                dev.galacticraft.mod.client.render.rocket.part.RocketPartMeshRenderer.render(
+                        part.model,
+                        part.texture,
+                        poseStack,
+                        bufferSource,
+                        packedLight,
+                        OverlayTexture.NO_OVERLAY,
+                        0.0F,
+                        false,
+                        1.0F,
+                        1.0F,
+                        1.0F,
+                        1.0F,
+                        part.shroudScaleY
+                );
+                poseStack.popPose();
+            }
+        }
+
+        poseStack.popPose();
+    }
+
     private static void renderScanLaserBeam(PoseStack ps, MultiBufferSource bufferSource) {
-        VertexConsumer beam = bufferSource.getBuffer(RenderType.entityTranslucent(ROTOR_BLUR_TEX));
+        VertexConsumer beam = bufferSource.getBuffer(GCRenderTypes.entityTranslucentNoDepthWrite(ROTOR_BLUR_TEX));
         Matrix4f m = ps.last().pose();
         PoseStack.Pose pose = ps.last();
         float x0 = -0.04F;
@@ -502,6 +850,9 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         }
         if (VehicleRegistry.CHASSIS_CARGO_AIRPLANE.equals(chassisId)) {
             return MODEL_CARGO_AIRPLANE;
+        }
+        if (VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(chassisId)) {
+            return MODEL_ROCKET_TRANSPORTER;
         }
         return switch (size) {
             case SMALL -> MODEL_APOLLO_LRV;
@@ -616,7 +967,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         ps.popPose();
     }
 
-    private void renderPropellerBlurDisc(
+    private static void renderPropellerBlurDiscStatic(
             PoseStack ps, VertexConsumer c,
             VehicleHardpoint hp, ResourceLocation chassisId, ResourceLocation partId,
             float propAngle, float alpha, int light
@@ -751,7 +1102,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         ps.popPose();
     }
 
-    private void renderRotorBlurDisc(
+    private static void renderRotorBlurDiscStatic(
             PoseStack ps, VertexConsumer c,
             VehicleHardpoint hp, ResourceLocation chassisId, ResourceLocation partId,
             float rotorAngle, float alpha, int light
@@ -818,10 +1169,15 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         drawAtlasBox(ps, c, 2, 0, strutX0, hubY - 0.05F, hubZ - 0.07F, strutX1, hubY + 0.07F, hubZ + 0.07F, light);
 
         if (VehicleRegistry.PART_HEAVY_TRACKS.equals(part.id())) {
-            float trackW = size == VehicleSizeClass.LARGE ? 0.72F : (size == VehicleSizeClass.MEDIUM ? 0.46F : 0.36F);
-            float trackH = size == VehicleSizeClass.LARGE ? 1.18F : (size == VehicleSizeClass.MEDIUM ? 0.78F : 0.62F);
-            float trackL = size == VehicleSizeClass.LARGE ? 1.05F : (size == VehicleSizeClass.MEDIUM ? 0.68F : 0.58F);
-            drawAtlasBox(ps, c, 0, 1, hubX - trackW * 0.5F, 0.02F, hubZ - trackL, hubX + trackW * 0.5F, trackH, hubZ + trackL, light);
+            ObjMeshModel trackObj = ObjModelLoader.getOrLoad(MODEL_HEAVY_TRACKS);
+            float trackScale = size == VehicleSizeClass.LARGE ? 1.0F : (size == VehicleSizeClass.MEDIUM ? 0.68F : 0.54F);
+            ps.pushPose();
+            ps.translate(hubX, hubY, hubZ);
+            ps.scale(trackScale, trackScale, trackScale);
+            for (ObjMeshModel.Group g : trackObj.groups().values()) {
+                g.render(ps, c, 1.0F, 1.0F, 1.0F, 1.0F, light);
+            }
+            ps.popPose();
             return;
         }
 
