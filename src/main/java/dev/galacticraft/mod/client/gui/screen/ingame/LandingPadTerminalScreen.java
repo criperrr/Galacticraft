@@ -194,10 +194,6 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
                         this.sendAction(LandingPadTerminalActionPayload.ACTION_INSPECT_CARGO, 0, "");
                         return true;
                     }
-                    if (this.mouseIn(mouseX, mouseY, x + 154, y + 134, 68, 16)) {
-                        this.sendAction(LandingPadTerminalActionPayload.ACTION_MANUAL_LAUNCH, 0, "");
-                        return true;
-                    }
                 }
             }
         }
@@ -298,8 +294,6 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
         this.drawBtn(graphics, x + 83, y + 134, 66, 16, "CARGA", mouseX, mouseY, docked && !launching, 0xFF1E3A5F, 0xFF60A5FA);
         if (launching) {
             this.drawBtn(graphics, x + 154, y + 134, 68, 16, "ABORTAR", mouseX, mouseY, true, 0xFF7F1D1D, 0xFFF87171);
-        } else {
-            this.drawBtn(graphics, x + 154, y + 134, 68, 16, "DECOLAR", mouseX, mouseY, docked, 0xFF9A3412, 0xFFF97316);
         }
 
         this.renderControlTooltips(mouseX, mouseY, size);
