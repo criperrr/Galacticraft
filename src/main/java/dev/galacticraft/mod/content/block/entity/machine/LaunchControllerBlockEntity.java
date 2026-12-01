@@ -61,7 +61,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Automates unmanned pad-to-pad launches on an adjacent {@link ModularPadHost} (either a full VAB
@@ -428,15 +429,11 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
     }
 
     private void autoRegisterWithHost(@NotNull ServerLevel level, @NotNull ModularPadHost host) {
+        host.ensurePadRegistered(level);
         String hostName = host.getPadName();
         if (this.padName.isEmpty() && !hostName.isEmpty()) {
             this.padName = hostName;
             this.lastSyncedHostName = hostName;
-        }
-        if (this.localFrequency == LaunchFrequencySavedData.UNSET_FREQUENCY) {
-            this.localFrequency = LaunchFrequencySavedData.get(level.getServer()).allocateFreeFrequency();
-            this.frequencyDirty = true;
-            this.syncFrequencyRegistration(level);
             this.setChanged();
         }
     }
@@ -576,9 +573,7 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
             GlobalPos existingOwner = data.resolve(this.localFrequency);
             if (existingOwner != null && !existingOwner.equals(selfPos)) {
                 ServerLevel ownerLevel = level.getServer().getLevel(existingOwner.dimension());
-                if (ownerLevel == null
-                        || (ownerLevel.isLoaded(existingOwner.pos())
-                        && !(ownerLevel.getBlockEntity(existingOwner.pos()) instanceof LaunchControllerBlockEntity))) {
+                if (ownerLevel == null || (ownerLevel.isLoaded(existingOwner.pos()) && !isValidRegistrationOwner(ownerLevel, existingOwner.pos()))) {
                     data.unregisterFrequencyIfMatches(this.localFrequency, existingOwner);
                     claimed = data.registerFrequency(this.localFrequency, selfPos, effectiveName, landingOnly);
                 }
@@ -627,25 +622,78 @@ public class LaunchControllerBlockEntity extends MachineBlockEntity {
         this.chunkTicketActive = false;
     }
 
+    private static boolean isValidRegistrationOwner(@NotNull ServerLevel level, @NotNull BlockPos pos) {
+        var be = level.getBlockEntity(pos);
+        if (be instanceof LaunchControllerBlockEntity ctrl && !ctrl.isRemoved()) {
+            return true;
+        }
+        return be instanceof ModularPadHost host && !host.isHostRemoved() && host.isPadFormed();
+    }
+
     public void sendDestinationsSync(@NotNull ServerPlayer player, @NotNull ServerLevel level) {
         LaunchFrequencySavedData data = LaunchFrequencySavedData.get(level.getServer());
-        List<SyncLaunchDestinationsPayload.DestinationEntry> entries = new ArrayList<>();
+        ModularPadHost selfHost = PadLinkHelper.findAdjacentPadHost(level, this.worldPosition);
+        GlobalPos selfHostGlobal = (selfHost != null && selfHost.isPadFormed())
+                ? GlobalPos.of(level.dimension(), selfHost.getHostBlockPos().immutable())
+                : null;
+        GlobalPos selfCtrlGlobal = GlobalPos.of(level.dimension(), this.worldPosition.immutable());
+
+        Map<GlobalPos, SyncLaunchDestinationsPayload.DestinationEntry> dedupByHost = new LinkedHashMap<>();
         for (LaunchFrequencySavedData.PadRegistration reg : data.allRegistrations()) {
             ServerLevel ownerLevel = level.getServer().getLevel(reg.pos().dimension());
-            if (ownerLevel == null
-                    || (ownerLevel.isLoaded(reg.pos().pos())
-                    && !(ownerLevel.getBlockEntity(reg.pos().pos()) instanceof LaunchControllerBlockEntity))) {
+            if (ownerLevel == null) {
                 data.unregisterFrequencyIfMatches(reg.frequency(), reg.pos());
                 continue;
             }
-            entries.add(new SyncLaunchDestinationsPayload.DestinationEntry(
+            GlobalPos canonicalKey = reg.pos();
+            String resolvedName = reg.name();
+            boolean landingOnly = reg.landingPadOnly();
+
+            if (ownerLevel.isLoaded(reg.pos().pos())) {
+                var be = ownerLevel.getBlockEntity(reg.pos().pos());
+                if (be instanceof ModularPadHost host && !host.isHostRemoved() && host.isPadFormed()) {
+                    canonicalKey = GlobalPos.of(reg.pos().dimension(), host.getHostBlockPos().immutable());
+                    if (!host.getPadName().isEmpty()) {
+                        resolvedName = host.getPadName();
+                    }
+                    landingOnly = host.isLandingPadOnly();
+                } else if (be instanceof LaunchControllerBlockEntity ctrl && !ctrl.isRemoved()) {
+                    ModularPadHost linked = PadLinkHelper.findAdjacentPadHost(ownerLevel, reg.pos().pos());
+                    if (linked != null && linked.isPadFormed()) {
+                        canonicalKey = GlobalPos.of(reg.pos().dimension(), linked.getHostBlockPos().immutable());
+                        if (resolvedName.isEmpty() && !linked.getPadName().isEmpty()) {
+                            resolvedName = linked.getPadName();
+                        }
+                        landingOnly = linked.isLandingPadOnly();
+                    }
+                } else {
+                    data.unregisterFrequencyIfMatches(reg.frequency(), reg.pos());
+                    continue;
+                }
+            }
+
+            // Never list this controller or its own attached pad as a destination for itself
+            if (reg.pos().equals(selfCtrlGlobal)
+                    || (this.localFrequency > LaunchFrequencySavedData.UNSET_FREQUENCY && reg.frequency() == this.localFrequency)
+                    || (selfHostGlobal != null && canonicalKey.equals(selfHostGlobal))) {
+                continue;
+            }
+
+            SyncLaunchDestinationsPayload.DestinationEntry candidate = new SyncLaunchDestinationsPayload.DestinationEntry(
                     reg.frequency(),
-                    reg.name(),
+                    resolvedName,
                     reg.pos().dimension().location(),
-                    reg.landingPadOnly()
-            ));
+                    landingOnly
+            );
+            SyncLaunchDestinationsPayload.DestinationEntry existing = dedupByHost.get(canonicalKey);
+            if (existing == null || (existing.name().isBlank() && !candidate.name().isBlank())) {
+                dedupByHost.put(canonicalKey, candidate);
+            }
         }
-        ServerPlayNetworking.send(player, new SyncLaunchDestinationsPayload(this.padName, entries));
+        String effectiveLocalName = !this.padName.isEmpty()
+                ? this.padName
+                : (selfHost != null ? selfHost.getPadName() : "");
+        ServerPlayNetworking.send(player, new SyncLaunchDestinationsPayload(effectiveLocalName, new ArrayList<>(dedupByHost.values())));
     }
 
     @Override

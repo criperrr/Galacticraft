@@ -140,6 +140,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     public static final int ROCKET_SLOT_COUNT = 8;
 
     private static final String TAG_PAD_NAME = "PadName";
+    private static final String TAG_PAD_FREQUENCY = "PadFrequency";
     private static final String TAG_PLATFORM_TYPE = "PlatformType";
     private static final String TAG_PLATFORM_SIZE = "PlatformSize";
     private static final String TAG_PREVIEW_ENABLED = "PreviewEnabled";
@@ -196,6 +197,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final Set<HangarTerminalBlockEntity> CLIENT_TERMINALS_VIEW = Collections.unmodifiableSet(CLIENT_TERMINALS);
 
     private String padName = "";
+    private int padFrequency = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY;
     private PlatformType platformType = PlatformType.VERTICAL;
     private PlatformSize platformSize = PlatformSize.SIZE_1X1;
     private boolean previewEnabled = true;
@@ -424,11 +426,46 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     }
 
     @Override
+    public int getPadFrequency() {
+        return this.padFrequency;
+    }
+
+    @Override
+    public void ensurePadRegistered(@NotNull ServerLevel serverLevel) {
+        if (!this.formed || this.isRemoved() || this.tearingDown) {
+            return;
+        }
+        var data = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.get(serverLevel.getServer());
+        net.minecraft.core.GlobalPos selfPos = net.minecraft.core.GlobalPos.of(serverLevel.dimension(), this.worldPosition);
+        if (this.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            int existing = data.getFrequencyAt(selfPos);
+            this.padFrequency = existing > dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
+                    ? existing
+                    : data.allocateFreeFrequency();
+            this.setChanged();
+        }
+        if (!data.registerFrequency(this.padFrequency, selfPos, this.padName, false)) {
+            this.padFrequency = data.allocateFreeFrequency();
+            data.registerFrequency(this.padFrequency, selfPos, this.padName, false);
+            this.setChanged();
+        }
+    }
+
+    private void unregisterFromGlobalIndex(@NotNull ServerLevel serverLevel) {
+        dev.galacticraft.mod.world.data.LaunchFrequencySavedData.get(serverLevel.getServer())
+                .unregisterAt(net.minecraft.core.GlobalPos.of(serverLevel.dimension(), this.worldPosition));
+        this.padFrequency = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY;
+    }
+
+    @Override
     public void setPadName(@Nullable String name) {
         String clean = ModularPadHost.sanitizePadName(name);
         if (!clean.equals(this.padName)) {
             this.padName = clean;
             if (this.level instanceof ServerLevel serverLevel) {
+                if (this.formed) {
+                    this.ensurePadRegistered(serverLevel);
+                }
                 for (Direction dir : Direction.values()) {
                     BlockPos adj = this.worldPosition.relative(dir);
                     if (serverLevel.isLoaded(adj)
@@ -1742,6 +1779,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     public static void serverTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
         if (level.isClientSide || !terminal.formed || terminal.tearingDown) {
             return;
+        }
+        if (level instanceof ServerLevel serverLevel
+                && (terminal.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
+                || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L)) {
+            terminal.ensurePadRegistered(serverLevel);
         }
         terminal.tickProgressiveAssembly(level);
         terminal.tickLaunchSequence(level);
@@ -3692,6 +3734,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
 
             this.formed = true;
+            if (this.level instanceof ServerLevel serverLevel) {
+                this.ensurePadRegistered(serverLevel);
+            }
             BlockState currentState = this.getBlockState();
             if (currentState.hasProperty(HangarTerminalBlock.ACTIVE) && !currentState.getValue(HangarTerminalBlock.ACTIVE)) {
                 this.level.setBlock(this.worldPosition, currentState.setValue(HangarTerminalBlock.ACTIVE, true), Block.UPDATE_ALL);
@@ -3719,6 +3764,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.activeProxies.clear();
             this.savedBlocks.clear();
             this.formed = false;
+            if (this.level instanceof ServerLevel serverLevel) {
+                this.unregisterFromGlobalIndex(serverLevel);
+            }
             this.sync();
             return false;
         }
@@ -3781,6 +3829,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.lastElevatorWorldY = Double.NaN;
             this.savedBlocks.clear();
             this.formed = false;
+            if (this.level instanceof ServerLevel serverLevel) {
+                this.unregisterFromGlobalIndex(serverLevel);
+            }
 
             BlockState currentTerminalState = this.level.getBlockState(this.worldPosition);
             if (currentTerminalState.getBlock() instanceof HangarTerminalBlock
@@ -3996,6 +4047,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         if (!this.padName.isEmpty()) {
             tag.putString(TAG_PAD_NAME, this.padName);
         }
+        if (this.padFrequency > dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            tag.putInt(TAG_PAD_FREQUENCY, this.padFrequency);
+        }
         tag.putString(TAG_LAUNCH_PHASE, this.launchPhase.name());
         tag.putInt(TAG_LAUNCH_COUNTDOWN_TICKS, this.launchCountdownTicks);
         if (!this.lastLaunchAbortReason.isEmpty()) {
@@ -4195,6 +4249,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.padName = tag.contains(TAG_PAD_NAME, Tag.TAG_STRING)
                 ? ModularPadHost.sanitizePadName(tag.getString(TAG_PAD_NAME))
                 : "";
+        this.padFrequency = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.clampFrequency(tag.getInt(TAG_PAD_FREQUENCY));
         this.launchCountdownTicks = Math.max(0, tag.getInt(TAG_LAUNCH_COUNTDOWN_TICKS));
         this.lastLaunchAbortReason = tag.contains(TAG_LAST_ABORT_REASON, Tag.TAG_STRING)
                 ? tag.getString(TAG_LAST_ABORT_REASON)

@@ -2124,18 +2124,23 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return null;
         }
 
-        BlockPos ctrlPos = controllerGlobalPos.pos();
-        ChunkPos ctrlChunk = new ChunkPos(ctrlPos);
-        destLevel.getChunk(ctrlChunk.x, ctrlChunk.z);
+        BlockPos targetPos = controllerGlobalPos.pos();
+        ChunkPos targetChunk = new ChunkPos(targetPos);
+        destLevel.getChunk(targetChunk.x, targetChunk.z);
 
-        if (!(destLevel.getBlockEntity(ctrlPos) instanceof LaunchControllerBlockEntity destCtrl)
-                || destCtrl.isRemoved()
-                || destCtrl.getLocalFrequency() != frequency) {
+        var targetBe = destLevel.getBlockEntity(targetPos);
+        ModularPadHost destHost;
+        if (targetBe instanceof ModularPadHost directHost && !directHost.isHostRemoved()) {
+            destHost = directHost;
+        } else if (targetBe instanceof LaunchControllerBlockEntity destCtrl
+                && !destCtrl.isRemoved()
+                && destCtrl.getLocalFrequency() == frequency) {
+            destHost = PadLinkHelper.findAdjacentPadHost(destLevel, targetPos);
+        } else {
             data.unregisterFrequencyIfMatches(frequency, controllerGlobalPos);
             return null;
         }
 
-        ModularPadHost destHost = PadLinkHelper.findAdjacentPadHost(destLevel, ctrlPos);
         if (destHost == null
                 || !destHost.isPadFormed()
                 || destHost.isRocketDocked()

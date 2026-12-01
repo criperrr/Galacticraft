@@ -29,6 +29,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
@@ -111,6 +112,17 @@ public interface ModularPadHost {
     @NotNull String getPadName();
 
     void setPadName(@Nullable String name);
+
+    /**
+     * @return Global destination frequency automatically assigned to this formed pad ({@code 0} when unformed).
+     */
+    int getPadFrequency();
+
+    /**
+     * Ensures this formed pad is registered in {@code LaunchFrequencySavedData} so any
+     * {@code LaunchController} across all dimensions can target it even without a controller at the destination.
+     */
+    void ensurePadRegistered(@NotNull ServerLevel level);
 
     @NotNull SimpleContainer getRocketCargo();
 

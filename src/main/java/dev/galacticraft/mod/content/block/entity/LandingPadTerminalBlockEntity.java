@@ -44,6 +44,7 @@ import dev.galacticraft.mod.content.rocket.physics.PropellantType;
 import dev.galacticraft.mod.particle.EntityParticleOption;
 import dev.galacticraft.mod.particle.GCParticleTypes;
 import dev.galacticraft.mod.screen.LandingPadTerminalMenu;
+import dev.galacticraft.mod.world.data.LaunchFrequencySavedData;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -55,6 +56,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
@@ -98,6 +100,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     public static final int THRUST_BUILDUP_START_TICKS = HangarTerminalBlockEntity.THRUST_BUILDUP_START_TICKS;
 
     private static final String TAG_PAD_NAME = "PadName";
+    private static final String TAG_PAD_FREQUENCY = "PadFrequency";
     private static final String TAG_PAD_SIZE = "PadSize";
     private static final String TAG_FORMED = "Formed";
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
@@ -117,6 +120,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     private static final String TAG_AUTONOMOUS_CTRL_POS = "AutonomousCtrlPos";
 
     private String padName = "";
+    private int padFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
     private PlatformSize padSize = PlatformSize.SIZE_3X3;
     private boolean formed = false;
     private BlockPos padCenterOffset = new BlockPos(0, 0, -3);
@@ -269,10 +273,43 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     }
 
     @Override
+    public int getPadFrequency() {
+        return this.padFrequency;
+    }
+
+    @Override
+    public void ensurePadRegistered(@NotNull ServerLevel serverLevel) {
+        if (!this.formed || this.isRemoved()) {
+            return;
+        }
+        LaunchFrequencySavedData data = LaunchFrequencySavedData.get(serverLevel.getServer());
+        GlobalPos selfPos = GlobalPos.of(serverLevel.dimension(), this.worldPosition);
+        if (this.padFrequency <= LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            int existing = data.getFrequencyAt(selfPos);
+            this.padFrequency = existing > LaunchFrequencySavedData.UNSET_FREQUENCY ? existing : data.allocateFreeFrequency();
+            this.setChanged();
+        }
+        if (!data.registerFrequency(this.padFrequency, selfPos, this.padName, true)) {
+            this.padFrequency = data.allocateFreeFrequency();
+            data.registerFrequency(this.padFrequency, selfPos, this.padName, true);
+            this.setChanged();
+        }
+    }
+
+    private void unregisterFromGlobalIndex(@NotNull ServerLevel serverLevel) {
+        LaunchFrequencySavedData.get(serverLevel.getServer())
+                .unregisterAt(GlobalPos.of(serverLevel.dimension(), this.worldPosition));
+        this.padFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
+    }
+
+    @Override
     public void setPadName(@Nullable String name) {
         String clean = ModularPadHost.sanitizePadName(name);
         if (!clean.equals(this.padName)) {
             this.padName = clean;
+            if (this.level instanceof ServerLevel serverLevel && this.formed) {
+                this.ensurePadRegistered(serverLevel);
+            }
             this.propagateNameToAdjacentControllers();
             this.setChanged();
             this.sync();
@@ -440,6 +477,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         this.linkedPadTiles.addAll(padTiles);
         MultiblockLinkManager.linkAll(serverLevel, this.linkedPadTiles, this.worldPosition);
         this.formed = true;
+        this.ensurePadRegistered(serverLevel);
         this.setPadTilesFormedVisual(serverLevel, this.linkedPadTiles, true);
         this.updateActiveBlockState(true);
         serverLevel.playSound(null, padCenter, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -490,6 +528,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
             this.setPadTilesFormedVisual(serverLevel, tilesToRevert, false);
         }
         this.formed = false;
+        this.unregisterFromGlobalIndex(serverLevel);
         this.updateActiveBlockState(false);
         this.setChanged();
         this.sync();
@@ -499,6 +538,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     public void onTerminalBroken() {
         if (this.level instanceof ServerLevel serverLevel) {
             this.unbindDockedRocket(serverLevel, true);
+            this.unregisterFromGlobalIndex(serverLevel);
             if (!this.linkedPadTiles.isEmpty()) {
                 List<BlockPos> tilesToRevert = new ArrayList<>(this.linkedPadTiles);
                 MultiblockLinkManager.unlinkAll(serverLevel, this.linkedPadTiles);
@@ -533,6 +573,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         this.linkedPadTiles.clear();
         this.setPadTilesFormedVisual(serverLevel, tilesToRevert, false);
         this.formed = false;
+        this.unregisterFromGlobalIndex(serverLevel);
         this.launchCountdownTicks = 0;
         this.autonomousLaunchPending = false;
         this.updateActiveBlockState(false);
@@ -910,6 +951,9 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
+        if (be.formed && (be.padFrequency <= LaunchFrequencySavedData.UNSET_FREQUENCY || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L)) {
+            be.ensurePadRegistered(serverLevel);
+        }
         if (be.launchCountdownTicks <= 0) {
             return;
         }
@@ -1025,6 +1069,9 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
         if (!this.padName.isEmpty()) {
             tag.putString(TAG_PAD_NAME, this.padName);
         }
+        if (this.padFrequency > LaunchFrequencySavedData.UNSET_FREQUENCY) {
+            tag.putInt(TAG_PAD_FREQUENCY, this.padFrequency);
+        }
         tag.putString(TAG_PAD_SIZE, this.padSize.getSerializedName());
         tag.putBoolean(TAG_FORMED, this.formed);
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
@@ -1074,6 +1121,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity implements Modula
     protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         this.padName = tag.contains(TAG_PAD_NAME, Tag.TAG_STRING) ? ModularPadHost.sanitizePadName(tag.getString(TAG_PAD_NAME)) : "";
+        this.padFrequency = LaunchFrequencySavedData.clampFrequency(tag.getInt(TAG_PAD_FREQUENCY));
         this.padSize = PlatformSize.byName(tag.getString(TAG_PAD_SIZE), PlatformSize.SIZE_3X3);
         this.formed = tag.getBoolean(TAG_FORMED);
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {
