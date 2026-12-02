@@ -286,4 +286,31 @@ class SpaceStationRefactorTest {
     void machineSoundStatusHandlerSafelyIgnoresNullClientOrLevel() {
         dev.galacticraft.mod.client.sounds.GCSoundManager.onStatusChanged(null, null, net.minecraft.core.BlockPos.ZERO, null, null);
     }
+
+    @Test
+    void destroyStationHoldConfirmRequiresFullFiveSeconds() {
+        assertEquals(5000L, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.HOLD_CONFIRM_DURATION_MS);
+        assertEquals(0.0F, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.computeHoldProgress(-100L), 1.0E-5F);
+        assertEquals(0.0F, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.computeHoldProgress(0L), 1.0E-5F);
+        assertEquals(0.5F, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.computeHoldProgress(2500L), 1.0E-5F);
+        assertEquals(0.99F, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.computeHoldProgress(4950L), 1.0E-5F);
+        assertEquals(1.0F, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.computeHoldProgress(5000L), 1.0E-5F);
+        assertEquals(1.0F, dev.galacticraft.mod.client.gui.screen.ingame.StationControllerScreen.computeHoldProgress(9000L), 1.0E-5F);
+        assertEquals(5, dev.galacticraft.mod.network.c2s.StationControllerActionPayload.ACTION_DESTROY_STATION);
+        assertFalse(dev.galacticraft.mod.network.c2s.StationControllerActionPayload.CONFIRM_DESTROY_TOKEN.isBlank());
+    }
+
+    @Test
+    void satelliteOrbitalSlotsAreDistinctAndClearOfParentPlanet() {
+        java.util.Set<Double> distances = new java.util.HashSet<>();
+        java.util.Set<Double> phases = new java.util.HashSet<>();
+        for (int slot = 0; slot < dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.MAX_STATIONS_PER_BODY; slot++) {
+            var pos = dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.createOrbitalPosition(slot);
+            assertTrue(pos.config() instanceof dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig);
+            var cfg = (dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig) pos.config();
+            assertTrue(cfg.distance() >= 12.5D && cfg.distance() < 20.0D, "Orbit distance out of band: " + cfg.distance());
+            assertTrue(distances.add(cfg.distance()), "Duplicate orbital distance at slot " + slot);
+            assertTrue(phases.add(cfg.phaseShift()), "Duplicate orbital phase at slot " + slot);
+        }
+    }
 }
