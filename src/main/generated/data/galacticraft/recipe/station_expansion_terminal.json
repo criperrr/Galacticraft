@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "G": {
+      "item": "galacticraft:vacuum_glass"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "AGA",
+    "SWS",
+    "ASA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:station_expansion_terminal"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_docking_port": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:docking_port"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:station_dock_module"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_docking_port"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:station_dock_module"
+    ]
+  }
+}

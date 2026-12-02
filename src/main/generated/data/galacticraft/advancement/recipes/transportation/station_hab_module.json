@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_station_expansion_terminal": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:station_expansion_terminal"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:station_hab_module"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_station_expansion_terminal"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:station_hab_module"
+    ]
+  }
+}
