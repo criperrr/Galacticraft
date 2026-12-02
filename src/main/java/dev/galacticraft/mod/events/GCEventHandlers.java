@@ -86,6 +86,17 @@ public class GCEventHandlers {
             CapeSelectionPayload.sendCapeSnapshot(handler.player);
             dev.galacticraft.mod.research.ResearchManager.syncToPlayer(handler.player);
             dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(handler.player);
+            ServerLevel joinLevel = handler.player.serverLevel();
+            Holder<CelestialBody<?, ?>> joinBody = joinLevel.galacticraft$getCelestialBody();
+            if (joinBody != null && joinBody.value().isSatellite()) {
+                joinLevel.getChunk(0, 0);
+                joinLevel.getChunk(0, -1);
+                joinLevel.getChunk(0, 1);
+                dev.galacticraft.mod.content.station.StationStructureBuilder.refreshStarterCoreConnections(
+                        joinLevel,
+                        dev.galacticraft.mod.content.station.StationStructureBuilder.DEFAULT_ORIGIN
+                );
+            }
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -170,6 +181,16 @@ public class GCEventHandlers {
         GearInvPayload packet = new GearInvPayload(player.getId(), stacks);
         ServerPlayNetworking.send(player, packet);
         dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(player);
+        Holder<CelestialBody<?, ?>> destBody = destination.galacticraft$getCelestialBody();
+        if (destBody != null && destBody.value().isSatellite()) {
+            destination.getChunk(0, 0);
+            destination.getChunk(0, -1);
+            destination.getChunk(0, 1);
+            dev.galacticraft.mod.content.station.StationStructureBuilder.refreshStarterCoreConnections(
+                    destination,
+                    dev.galacticraft.mod.content.station.StationStructureBuilder.DEFAULT_ORIGIN
+            );
+        }
     }
 
     public static void onWorldTick(ServerLevel level) {

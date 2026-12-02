@@ -480,7 +480,6 @@ public interface Constant {
         String OXYGEN_SEALER = "oxygen_sealer";
         String GRAVITY_NORMALIZER = "gravity_normalizer";
         String DOCKING_PORT = "docking_port";
-        String STATION_EXPANSION_TERMINAL = "station_expansion_terminal";
         String FLUID_PIPE = "fluid_pipe";
         String REFINERY = "refinery";
         String TERRAFORMER = "terraformer";
@@ -850,9 +849,6 @@ public interface Constant {
         String HEAVY_ROCKET_ENGINE = "heavy_rocket_engine";
         String ROCKET_BOOSTER = "rocket_booster";
         String STATION_CORE_MODULE = "station_core_module";
-        String STATION_HAB_MODULE = "station_hab_module";
-        String STATION_DOCK_MODULE = "station_dock_module";
-        String STATION_SOLAR_MODULE = "station_solar_module";
         String BUGGY_WHEEL = "buggy_wheel";
         String BUGGY_SEAT = "buggy_seat";
         String BUGGY_STORAGE = "buggy_storage";

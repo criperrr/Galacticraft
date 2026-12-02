@@ -903,6 +903,35 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     @Override
+    public @NotNull Vec3 getDismountLocationForPassenger(@NotNull LivingEntity passenger) {
+        if (this.getFlightPhase() == FlightPhase.DOCKED) {
+            BlockPos portPos = this.getDockingTargetPos();
+            if (!portPos.equals(BlockPos.ZERO)) {
+                Direction inward = this.getDockingPortFacing().getOpposite();
+                Level level = this.level();
+                // Search inside the pressurized station cabin directly behind the docking collar.
+                for (int dist = 2; dist <= 5; dist++) {
+                    for (int dy : new int[]{-1, 0}) {
+                        BlockPos candidate = portPos.relative(inward, dist).offset(0, dy, 0);
+                        BlockPos headPos = candidate.above();
+                        if (level.getBlockState(candidate).getCollisionShape(level, candidate).isEmpty()
+                                && level.getBlockState(headPos).getCollisionShape(level, headPos).isEmpty()) {
+                            passenger.setDeltaMovement(Vec3.ZERO);
+                            passenger.resetFallDistance();
+                            return new Vec3(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
+                        }
+                    }
+                }
+                BlockPos fallback = portPos.relative(inward, 3).below();
+                passenger.setDeltaMovement(Vec3.ZERO);
+                passenger.resetFallDistance();
+                return new Vec3(fallback.getX() + 0.5D, fallback.getY(), fallback.getZ() + 0.5D);
+            }
+        }
+        return super.getDismountLocationForPassenger(passenger);
+    }
+
+    @Override
     protected boolean canAddPassenger(@NotNull Entity passenger) {
         int maxSeats = this.getAssemblyGraph().crewSeats().size();
         return maxSeats > 0 && this.getPassengers().size() < maxSeats;

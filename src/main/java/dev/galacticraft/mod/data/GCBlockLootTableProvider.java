@@ -527,7 +527,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.OXYGEN_SEALER);
         this.dropSelf(GCBlocks.GRAVITY_NORMALIZER);
         this.dropSelf(GCBlocks.DOCKING_PORT);
-        this.dropSelf(GCBlocks.STATION_EXPANSION_TERMINAL);
         this.dropSelf(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR);
         this.dropSelf(GCBlocks.OXYGEN_DECOMPRESSOR);
         this.dropSelf(GCBlocks.OXYGEN_COMPRESSOR);

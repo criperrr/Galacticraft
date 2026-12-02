@@ -58,9 +58,12 @@ public final class OrbitalArrivalHandler {
             return false;
         }
 
-        // Ensure starter station chunks are loaded before searching for DockingPortBlockEntities.
+        // Ensure starter station chunks are loaded and all solar/machine wires are connected.
         level.getChunk(0, 0);
         level.getChunk(1, 0);
+        level.getChunk(0, -1);
+        level.getChunk(0, 1);
+        StationStructureBuilder.refreshStarterCoreConnections(level, StationStructureBuilder.DEFAULT_ORIGIN);
 
         DockingPortBlockEntity port = DockingPortBlockEntity.findAvailableDockingPort(
                 level,

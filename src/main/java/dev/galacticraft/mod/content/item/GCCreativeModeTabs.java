@@ -470,7 +470,6 @@ public class GCCreativeModeTabs {
                 output.accept(OXYGEN_SEALER);
                 output.accept(GRAVITY_NORMALIZER);
                 output.accept(DOCKING_PORT);
-                output.accept(STATION_EXPANSION_TERMINAL);
                 output.accept(OXYGEN_BUBBLE_DISTRIBUTOR);
                 output.accept(OXYGEN_DECOMPRESSOR);
                 output.accept(OXYGEN_COMPRESSOR);
@@ -602,9 +601,6 @@ public class GCCreativeModeTabs {
                 output.accept(TIER_2_HEAVY_DUTY_PLATE);
                 output.accept(TIER_3_HEAVY_DUTY_PLATE);
                 output.accept(STATION_CORE_MODULE);
-                output.accept(STATION_HAB_MODULE);
-                output.accept(STATION_DOCK_MODULE);
-                output.accept(STATION_SOLAR_MODULE);
 
                 output.accept(COPPER_CANISTER);
                 output.accept(TIN_CANISTER);

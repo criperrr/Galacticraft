@@ -74,7 +74,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 72)
+                            .pos(8, 62)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
@@ -116,11 +116,13 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         long energyCost = this.computeEnergyCost();
-        if (!this.energyStorage().canExtract(energyCost)) {
-            this.deactivateField(level, pos);
-            return MachineStatuses.NOT_ENOUGH_ENERGY;
+        if (energyCost > 0L) {
+            if (!this.energyStorage().canExtract(energyCost)) {
+                this.deactivateField(level, pos);
+                return MachineStatuses.NOT_ENOUGH_ENERGY;
+            }
+            this.energyStorage().extract(energyCost);
         }
-        this.energyStorage().extract(energyCost);
 
         if (this.mode == GravityMode.SEALED_FLOOD_FILL && GravityFieldManager.consumeDirty(level, pos)) {
             this.fieldDirty = true;
@@ -133,7 +135,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         if (this.mode == GravityMode.SEALED_FLOOD_FILL && !this.floodFillSealed) {
             return GCMachineStatuses.AREA_TOO_LARGE;
         }
-        return MachineStatuses.ACTIVE;
+        return energyCost == 0L ? MachineStatuses.IDLE : MachineStatuses.ACTIVE;
     }
 
     @Override
@@ -281,13 +283,34 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         this.setChanged();
     }
 
+    public float getBaseGravity() {
+        return dev.galacticraft.api.gravity.GravityFieldLookup.getBaseGravity(this.level);
+    }
+
+    public double getBaseGravityDouble() {
+        return this.getBaseGravity();
+    }
+
     public long computeEnergyCost() {
-        float radius = this.getActiveRadius();
-        if (this.mode == GravityMode.APPROXIMATE_RADIUS) {
-            return Math.max(12L, Math.round(this.targetGravity * radius * 2.5F));
+        return computeEnergyCost(this.targetGravity, this.getBaseGravity(), this.mode, this.getActiveRadius(), this.activeVolume);
+    }
+
+    /**
+     * Energy consumption scales with the gravity differential {@code |targetG - baseG|} rather than
+     * raw gravity: matching the planet's natural gravity costs {@code 0 gJ/t}, while counteracting
+     * gravity below the planet's natural level (anti-gravity) incurs a {@code 2.5x} multiplier.
+     */
+    public static long computeEnergyCost(float targetGravity, float baseGravity, GravityMode mode, float activeRadius, int activeVolume) {
+        float diff = targetGravity - baseGravity;
+        if (Math.abs(diff) < 0.015F) {
+            return 0L;
         }
-        float volumeFactor = Math.max(12.0F, this.activeVolume / 24.0F);
-        return Math.max(12L, Math.round(this.targetGravity * volumeFactor));
+        float workFactor = diff < 0.0F ? (-diff) * 2.5F : diff;
+        if (mode == GravityMode.APPROXIMATE_RADIUS) {
+            return Math.max(8L, Math.round(workFactor * activeRadius * 2.5F));
+        }
+        float volumeFactor = Math.max(10.0F, activeVolume / 24.0F);
+        return Math.max(8L, Math.round(workFactor * volumeFactor));
     }
 
     public byte getModeId() {

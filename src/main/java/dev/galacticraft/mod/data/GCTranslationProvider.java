@@ -694,7 +694,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.OXYGEN_SEALER, "Oxygen Sealer");
         this.block(GCBlocks.GRAVITY_NORMALIZER, "Gravity Normalizer");
         this.block(GCBlocks.DOCKING_PORT, "Orbital Docking Port");
-        this.block(GCBlocks.STATION_EXPANSION_TERMINAL, "Station Expansion Terminal");
         this.block(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR, "Bubble Distributor");
         this.block(GCBlocks.OXYGEN_DECOMPRESSOR, "Oxygen Decompressor");
         this.block(GCBlocks.OXYGEN_COMPRESSOR, "Oxygen Compressor");
@@ -714,9 +713,6 @@ public class GCTranslationProvider extends TranslationProvider {
         // MATERIALS
         this.item(GCItems.SILICON, "Silicon");
         this.item(GCItems.STATION_CORE_MODULE, "Space Station Core Module");
-        this.item(GCItems.STATION_HAB_MODULE, "Station Habitat Module");
-        this.item(GCItems.STATION_DOCK_MODULE, "Station Docking Node Module");
-        this.item(GCItems.STATION_SOLAR_MODULE, "Station Solar Array Module");
 
         this.item(GCItems.RAW_METEORIC_IRON, "Raw Meteoric Iron");
         this.item(GCItems.METEORIC_IRON_INGOT, "Meteoric Iron Ingot");
@@ -1597,7 +1593,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.OXYGEN_SEALER, "Fills an airtight room with oxygen to make it breathable.");
         this.blockDesc(GCBlocks.GRAVITY_NORMALIZER, "Generates an adjustable artificial gravity field (0.16g-2.00g) in Approximate Radius or Sealed Room mode with radius inversely proportional to gravity strength.");
         this.blockDesc(GCBlocks.DOCKING_PORT, "Horizontal orbital docking collar for modular rockets with alignment beacons and corridor validation.");
-        this.blockDesc(GCBlocks.STATION_EXPANSION_TERMINAL, "Attaches prefabricated orbital expansion modules directly onto a deployed space station.");
         this.blockDesc(GCBlocks.OXYGEN_STORAGE_MODULE, "Stores a large amount of oxygen.");
         this.blockDesc(GCBlocks.PARACHEST, "Falls from the sky when you travel to certain planets, carrying your rocket, fuel, and cargo.");
         this.blockDesc(GCBlocks.REFINERY, "Refines crude oil into fuel used by rockets and vehicles.");
@@ -1930,11 +1925,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.gravity_normalizer.preview_on", "Grid: ON");
         this.add("ui.galacticraft.gravity_normalizer.preview_off", "Grid: OFF");
         this.add("ui.galacticraft.station_core_required", "Launch a Space Station Core Module in your rocket cargo bay to deploy a station!");
-        this.add("ui.galacticraft.station_terminal.orbit_only", "Expansion modules can only be attached on an orbital space station.");
-        this.add("ui.galacticraft.station_terminal.core_already_deployed", "Station Core is already deployed — use Habitat, Docking, or Solar modules.");
-        this.add("ui.galacticraft.station_terminal.no_clearance", "No unobstructed corridor found around the terminal for this module.");
-        this.add("ui.galacticraft.station_terminal.module_attached", "Attached %s at (%s, %s, %s)");
-        this.add("ui.galacticraft.station_terminal.status", "Orbital Station Online — Active Docking Ports: %s (Use expansion modules or build freely)");
         this.add("ui.galacticraft.docking_port.ready", "Docking Port (%s): Ready — Approach corridor clear");
         this.add("ui.galacticraft.docking_port.approaching", "Docking Port (%s): Spacecraft on approach");
         this.add("ui.galacticraft.docking_port.docked", "Docking Port (%s): Hard capture confirmed");
@@ -1947,9 +1937,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.docking.no_port_hover", "[ORBITAL HOLD] No free docking port found — holding safely 32m off station");
         this.add("tooltip.galacticraft.station_module.footprint", "Rocket Cargo Footprint: %sx%s slots");
         this.add("tooltip.galacticraft.station_module.core", "Launch in a rocket cargo bay to deploy a new 0g orbital space station core.");
-        this.add("tooltip.galacticraft.station_module.habitat", "Use on a Station Expansion Terminal to attach a pressurized habitat wing.");
-        this.add("tooltip.galacticraft.station_module.docking_node", "Use on a Station Expansion Terminal to attach an additional horizontal docking port.");
-        this.add("tooltip.galacticraft.station_module.solar_array", "Use on a Station Expansion Terminal to attach a twin solar truss wing.");
         this.add(Ui.OXYGEN_SETUP_INVALID, "Oxygen Setup is Invalid!");
         this.add(Ui.ROCKET_FUEL, "Fuel:");
         this.add(Ui.ROCKET_FULL, "% full");

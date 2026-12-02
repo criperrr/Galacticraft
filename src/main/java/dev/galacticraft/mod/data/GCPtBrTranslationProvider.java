@@ -384,14 +384,9 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         // Space Station Refactor (Phases 1-4)
         builder.add("block.galacticraft.gravity_normalizer", "Normalizador de Gravidade");
         builder.add("block.galacticraft.docking_port", "Porta de Acoplamento Orbital");
-        builder.add("block.galacticraft.station_expansion_terminal", "Terminal de Expansão da Estação");
         builder.add("item.galacticraft.station_core_module", "Módulo Núcleo de Estação Espacial");
-        builder.add("item.galacticraft.station_hab_module", "Módulo de Habitat Orbital");
-        builder.add("item.galacticraft.station_dock_module", "Módulo de Acoplamento Orbital");
-        builder.add("item.galacticraft.station_solar_module", "Módulo de Painel Solar Orbital");
         builder.add("tooltip.galacticraft.gravity_normalizer.description", "Gera campo de gravidade artificial ajustável (0,16g-2,00g) em modo Raio Aproximado ou Sala Selada com raio inversamente proporcional à força.");
         builder.add("tooltip.galacticraft.docking_port.description", "Colar horizontal de acoplamento para foguetes modulares com sinalizadores de alinhamento e validação de corredor.");
-        builder.add("tooltip.galacticraft.station_expansion_terminal.description", "Acopla módulos orbitais pré-fabricados diretamente na estação espacial.");
         builder.add("ui.galacticraft.orbital_boundary_warning", "Aproximando-se do perímetro orbital — permaneça até 160m do núcleo");
         builder.add("ui.galacticraft.orbital_boundary_return", "Contenção orbital ativa — retornando suavemente ao núcleo da estação");
         builder.add("ui.galacticraft.gravity_normalizer.mode.approximate_radius", "Raio Aproximado");
@@ -399,11 +394,6 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.gravity_normalizer.preview_on", "Grade: ON");
         builder.add("ui.galacticraft.gravity_normalizer.preview_off", "Grade: OFF");
         builder.add("ui.galacticraft.station_core_required", "Lance um Módulo Núcleo de Estação Espacial no porão do foguete para fundar a estação!");
-        builder.add("ui.galacticraft.station_terminal.orbit_only", "Módulos de expansão só podem ser acoplados em uma estação espacial orbital.");
-        builder.add("ui.galacticraft.station_terminal.core_already_deployed", "Núcleo já implantado — use módulos de Habitat, Acoplamento ou Solar.");
-        builder.add("ui.galacticraft.station_terminal.no_clearance", "Sem espaço livre ao redor do terminal para acoplar este módulo.");
-        builder.add("ui.galacticraft.station_terminal.module_attached", "%s acoplado em (%s, %s, %s)");
-        builder.add("ui.galacticraft.station_terminal.status", "Estação Orbital Online — Portas de Acoplamento: %s (Use módulos ou construa livremente)");
         builder.add("ui.galacticraft.docking_port.ready", "Porta de Acoplamento (%s): Pronta — Corredor livre");
         builder.add("ui.galacticraft.docking_port.approaching", "Porta de Acoplamento (%s): Nave em aproximação");
         builder.add("ui.galacticraft.docking_port.docked", "Porta de Acoplamento (%s): Acoplamento confirmado");
@@ -416,9 +406,6 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.docking.no_port_hover", "[ESPERA ORBITAL] Nenhuma porta livre — estacionando com segurança a 32m");
         builder.add("tooltip.galacticraft.station_module.footprint", "Espaço no Foguete: %sx%s slots");
         builder.add("tooltip.galacticraft.station_module.core", "Lance no porão de um foguete para implantar o núcleo da estação orbital em 0g.");
-        builder.add("tooltip.galacticraft.station_module.habitat", "Use no Terminal de Expansão da Estação para acoplar um módulo de habitat pressurizado.");
-        builder.add("tooltip.galacticraft.station_module.docking_node", "Use no Terminal de Expansão da Estação para acoplar uma porta de acoplamento extra.");
-        builder.add("tooltip.galacticraft.station_module.solar_array", "Use no Terminal de Expansão da Estação para acoplar uma asa solar dupla.");
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

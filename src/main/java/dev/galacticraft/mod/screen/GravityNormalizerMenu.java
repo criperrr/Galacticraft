@@ -34,6 +34,7 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
     public final BlockPos blockPos;
     public byte modeId;
     public double targetGravity;
+    public double baseGravity;
     public double requestedRadius;
     public double activeRadius;
     public int activeVolume;
@@ -46,6 +47,7 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
         this.blockPos = machine.getBlockPos();
         this.modeId = machine.getModeId();
         this.targetGravity = machine.getTargetGravityDouble();
+        this.baseGravity = machine.getBaseGravityDouble();
         this.requestedRadius = machine.getRequestedRadiusDouble();
         this.activeRadius = machine.getActiveRadiusDouble();
         this.activeVolume = machine.getActiveVolume();
@@ -55,7 +57,7 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
     }
 
     public GravityNormalizerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, inv, pos, 8, 94);
+        super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, inv, pos, 8, 84);
         this.blockPos = pos;
     }
 
@@ -64,6 +66,7 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
         super.registerData(data);
         data.registerByte(this.be::getModeId, b -> this.modeId = (byte) b);
         data.registerDouble(this.be::getTargetGravityDouble, d -> this.targetGravity = d);
+        data.registerDouble(this.be::getBaseGravityDouble, d -> this.baseGravity = d);
         data.registerDouble(this.be::getRequestedRadiusDouble, d -> this.requestedRadius = d);
         data.registerDouble(this.be::getActiveRadiusDouble, d -> this.activeRadius = d);
         data.registerInt(this.be::getActiveVolume, v -> this.activeVolume = v);

@@ -518,7 +518,6 @@ public class GCModelProvider extends FabricModelProvider {
                 .front("block/gravity_normalizer_front")
                 .build()
         );
-        this.createStationExpansionTerminal(generator);
         this.createDockingPort(generator);
 
         createOxygenCompressor(generator, GCBlocks.OXYGEN_COMPRESSOR);
@@ -1311,9 +1310,6 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.HEAVY_ROCKET_ENGINE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ROCKET_BOOSTER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.STATION_CORE_MODULE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.STATION_HAB_MODULE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.STATION_DOCK_MODULE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.STATION_SOLAR_MODULE, ModelTemplates.FLAT_ITEM);
 
         // BUGGY PARTS
         generator.generateFlatItem(GCItems.BUGGY_WHEEL, ModelTemplates.FLAT_ITEM);
@@ -1769,22 +1765,6 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, leftModel);
-    }
-
-    private void createStationExpansionTerminal(BlockModelGenerators generator) {
-        TextureMapping mapping = new TextureMapping()
-                .put(TextureSlot.PARTICLE, Constant.id("block/machine_side"))
-                .put(TextureSlot.TOP, Constant.id("block/machine"))
-                .put(TextureSlot.BOTTOM, Constant.id("block/machine"))
-                .put(TextureSlot.SIDE, Constant.id("block/machine_side"))
-                .put(TextureSlot.FRONT, Constant.id("block/station_expansion_terminal_front"));
-        ResourceLocation model = ModelTemplates.CUBE_ORIENTABLE.create(GCBlocks.STATION_EXPANSION_TERMINAL, mapping, generator.modelOutput);
-        PropertyDispatch.C1<Direction> dispatch = PropertyDispatch.property(dev.galacticraft.mod.content.block.station.StationExpansionTerminalBlock.FACING);
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            dispatch.select(direction, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, getRotationFromDirection(direction)));
-        }
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.STATION_EXPANSION_TERMINAL).with(dispatch));
-        generator.delegateItemModel(GCBlocks.STATION_EXPANSION_TERMINAL, model);
     }
 
     private void createDockingPort(BlockModelGenerators generator) {

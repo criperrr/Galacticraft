@@ -26,10 +26,7 @@ package dev.galacticraft.mod.content.station;
  * Prefabricated orbital space station modules carried inside rocket spatial cargo grids.
  */
 public enum StationModuleType {
-    CORE(3, 3, "tooltip.galacticraft.station_module.core"),
-    HABITAT(2, 2, "tooltip.galacticraft.station_module.habitat"),
-    DOCKING_NODE(2, 2, "tooltip.galacticraft.station_module.docking_node"),
-    SOLAR_ARRAY(2, 2, "tooltip.galacticraft.station_module.solar_array");
+    CORE(3, 3, "tooltip.galacticraft.station_module.core");
 
     private final int cargoWidth;
     private final int cargoHeight;
@@ -51,9 +48,5 @@ public enum StationModuleType {
 
     public String descriptionKey() {
         return this.descriptionKey;
-    }
-
-    public boolean isExpansionModule() {
-        return this != CORE;
     }
 }
