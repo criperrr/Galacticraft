@@ -1,7 +1,20 @@
 {
   "variants": {
-    "": {
-      "model": "galacticraft:block/astro_miner_base"
+    "facing=east": {
+      "model": "galacticraft:block/astro_miner_base_bl_bot",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "galacticraft:block/astro_miner_base_fl_bot",
+      "y": 0
+    },
+    "facing=south": {
+      "model": "galacticraft:block/astro_miner_base_br_bot",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "galacticraft:block/astro_miner_base_fr_bot",
+      "y": 270
     }
   }
 }
