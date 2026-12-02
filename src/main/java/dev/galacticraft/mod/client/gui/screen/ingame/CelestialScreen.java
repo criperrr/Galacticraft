@@ -429,7 +429,7 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
         double closestDistSqr = Double.MAX_VALUE;
         for (Map.Entry<CelestialBody<?, ?>, Vec3> entry : this.planetPositions.entrySet()) {
             CelestialBody<?, ?> candidate = entry.getKey();
-            if (this.selectedBody == null && this.isGrandchildBody(candidate) && !this.isSatellite(candidate)) {
+            if (this.selectedBody == null && this.isGrandchildBody(candidate)) {
                 continue;
             }
 
@@ -627,7 +627,7 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
             if (alpha > 0.0F) {
                 matrices.pushPose();
                 float bodyScale = this.isSatellite(body)
-                        ? (this.isZoomed() ? 0.26F : 0.60F)
+                        ? 0.26F
                         : (this.isGrandchildBody(body) ? 0.25F : 1.0F);
                 this.setupMatrix(body, matrices, bodyScale, delta);
 
@@ -917,9 +917,6 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
         int count = 0;
 
         for (CelestialBody<?, ?> body : this.bodiesToRender) {
-            if (this.isSatellite(body) && this.selectedBody == null) {
-                continue;
-            }
             Vector3f systemOffset = new Vector3f();
             if (body.parent().isPresent()) {
                 systemOffset = this.getCelestialBodyPosition(body.parentValue(this.celestialBodies), delta);
@@ -943,14 +940,6 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
             if (!isPossible) {
                 return 0.0F;
             }
-            if (this.selectedBody == null) {
-                return 0.95F;
-            }
-            boolean selected = this.isSameCelestialBody(body, this.selectedBody)
-                    || this.isSameCelestialBody(body.parentValue(this.celestialBodies), this.selectedBody);
-            boolean isSibling = this.selectedBody.parent().isPresent()
-                    && body.parent().equals(this.selectedBody.parent());
-            return (selected || isSibling) ? 1.0F : 0.0F;
         }
 
         if (this.isGrandchildBody(body)) {
