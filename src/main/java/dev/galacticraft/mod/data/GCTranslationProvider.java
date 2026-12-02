@@ -1954,6 +1954,13 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.station_controller.player_hint", "Player name...");
         this.add("ui.galacticraft.station_controller.no_team", "No trusted players");
         this.add("ui.galacticraft.station_controller.team_count", "Team members: %s");
+        this.add("ui.galacticraft.station_controller.destroy", "Destroy Station");
+        this.add("ui.galacticraft.station_controller.destroy_title", "DESTROY STATION?");
+        this.add("ui.galacticraft.station_controller.destroy_warning", "Permanent! Cannot be undone.");
+        this.add("ui.galacticraft.station_controller.destroy_hold", "Hold 5s to Confirm");
+        this.add("ui.galacticraft.station_controller.destroy_holding", "Confirming... %ss");
+        this.add("ui.galacticraft.station_controller.cancel", "Cancel");
+        this.add("ui.galacticraft.station_controller.destroyed_evacuated", "Space station decommissioned. Evacuated to safety.");
         this.add("ui.galacticraft.docking.auto_enabled", "[AUTO-DOCK] Guidance engaged — aligning with docking collar");
         this.add("ui.galacticraft.docking.manual_enabled", "[MANUAL RCS] Pilot control active — WASD / Space-Shift / Q-E");
         this.add("ui.galacticraft.docking.captured", "[HARD CAPTURE] Docked to station — press Shift to disembark or U to undock");

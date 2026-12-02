@@ -52,6 +52,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
     private static final int TAB_INFO = 0;
     private static final int TAB_CONFIG = 1;
     private static final int TAB_TEAM = 2;
+    public static final long HOLD_CONFIRM_DURATION_MS = 5000L;
 
     private int activeTab = TAB_INFO;
     private boolean nameInputFocused = false;
@@ -61,6 +62,10 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
     private boolean initializedDraft = false;
     private boolean wasPowered = false;
     private int teamScrollOffset = 0;
+    private boolean destroyArmed = false;
+    private boolean destroyHolding = false;
+    private long destroyHoldStartMs = 0L;
+    private boolean destroySent = false;
 
     public StationControllerScreen(StationControllerMenu handler, Inventory inv, Component title) {
         super(handler, title, Constant.ScreenTexture.OXYGEN_SEALER_SCREEN);
@@ -92,6 +97,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
             this.wasPowered = false;
             this.nameInputFocused = false;
             this.teamInputFocused = false;
+            this.resetDestroyConfirm();
             graphics.drawCenteredString(
                     this.font,
                     Component.translatable("ui.galacticraft.station_controller.locked"),
@@ -187,20 +193,25 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
     }
 
     private void renderConfigTab(GuiGraphics graphics, int px, int py, int mouseX, int mouseY) {
-        String ownerLine = Component.translatable("ui.galacticraft.station_controller.owner", this.menu.ownerName.isEmpty() ? "-" : this.menu.ownerName).getString();
-        graphics.drawString(this.font, trimToWidth(ownerLine, PANEL_W - 8), px + 4, py + 15, 0xFFAEC7DB, false);
+        if (this.destroyArmed) {
+            renderDestroyConfirmView(graphics, px, py, mouseX, mouseY);
+            return;
+        }
 
-        // Station name input field (y+25..36)
+        String ownerLine = Component.translatable("ui.galacticraft.station_controller.owner", this.menu.ownerName.isEmpty() ? "-" : this.menu.ownerName).getString();
+        graphics.drawString(this.font, trimToWidth(ownerLine, PANEL_W - 8), px + 4, py + 14, 0xFFAEC7DB, false);
+
+        // Station name input field (y+23..34)
         int inputW = 98;
-        graphics.fill(px + 4, py + 25, px + 4 + inputW, py + 36, 0xFF0A1018);
-        graphics.renderOutline(px + 4, py + 25, inputW, 11, this.nameInputFocused ? 0xFF7BE8FF : 0xFF426485);
+        graphics.fill(px + 4, py + 23, px + 4 + inputW, py + 34, 0xFF0A1018);
+        graphics.renderOutline(px + 4, py + 23, inputW, 11, this.nameInputFocused ? 0xFF7BE8FF : 0xFF426485);
         String shown = this.nameDraft + (this.nameInputFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L) ? "_" : "");
-        graphics.drawString(this.font, trimTailToWidth(shown, inputW - 6), px + 7, py + 27, 0xFFFFFFFF, false);
+        graphics.drawString(this.font, trimTailToWidth(shown, inputW - 6), px + 7, py + 25, 0xFFFFFFFF, false);
 
         drawButton(
                 graphics,
                 px + 105,
-                py + 25,
+                py + 23,
                 29,
                 11,
                 Component.translatable("ui.galacticraft.station_controller.save"),
@@ -209,7 +220,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
                 this.menu.canManage ? 0xFF1B5E3C : 0xFF2A2E35
         );
 
-        // Visibility toggle button (y+40..52)
+        // Visibility toggle button (y+36..47)
         Component visLabel = Component.translatable(
                 this.menu.stationPublic
                         ? "ui.galacticraft.station_controller.visibility_public"
@@ -218,24 +229,143 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
         drawButton(
                 graphics,
                 px + 4,
-                py + 40,
+                py + 36,
                 130,
-                12,
+                11,
                 visLabel,
                 mouseX,
                 mouseY,
                 this.menu.canManage ? (this.menu.stationPublic ? 0xFF1B5E3C : 0xFF1B3A57) : 0xFF2A2E35
         );
 
-        if (!this.menu.canManage) {
+        if (this.menu.canManage) {
+            // Destroy Station step-1 trigger button (y+49..61)
+            drawDangerButton(
+                    graphics,
+                    px + 4,
+                    py + 49,
+                    130,
+                    12,
+                    Component.translatable("ui.galacticraft.station_controller.destroy"),
+                    mouseX,
+                    mouseY,
+                    0.0F
+            );
+        } else {
             graphics.drawCenteredString(
                     this.font,
                     Component.translatable("ui.galacticraft.station_controller.read_only"),
                     px + PANEL_W / 2,
-                    py + 54,
+                    py + 52,
                     0xFFFF9E5E
             );
         }
+    }
+
+    private void renderDestroyConfirmView(GuiGraphics graphics, int px, int py, int mouseX, int mouseY) {
+        if (!this.menu.canManage) {
+            this.resetDestroyConfirm();
+            return;
+        }
+
+        int confirmX = px + 4;
+        int confirmY = py + 37;
+        int confirmW = 130;
+        int confirmH = 12;
+
+        float progress = 0.0F;
+        if (this.destroyHolding) {
+            boolean mouseStillDown = this.minecraft != null
+                    && GLFW.glfwGetMouseButton(this.minecraft.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            if (!mouseStillDown || !inBox(mouseX, mouseY, confirmX, confirmY, confirmW, confirmH)) {
+                this.destroyHolding = false;
+                this.destroyHoldStartMs = 0L;
+            } else {
+                long elapsedMs = System.currentTimeMillis() - this.destroyHoldStartMs;
+                progress = computeHoldProgress(elapsedMs);
+                if (elapsedMs >= HOLD_CONFIRM_DURATION_MS && !this.destroySent) {
+                    this.destroySent = true;
+                    this.resetDestroyConfirm();
+                    sendAction(
+                            StationControllerActionPayload.ACTION_DESTROY_STATION,
+                            StationControllerActionPayload.CONFIRM_DESTROY_TOKEN
+                    );
+                    if (this.minecraft != null) {
+                        this.minecraft.setScreen(null);
+                    }
+                    return;
+                }
+            }
+        }
+
+        graphics.drawCenteredString(
+                this.font,
+                Component.translatable("ui.galacticraft.station_controller.destroy_title"),
+                px + PANEL_W / 2,
+                py + 16,
+                0xFFFF5555
+        );
+        graphics.drawCenteredString(
+                this.font,
+                Component.translatable("ui.galacticraft.station_controller.destroy_warning"),
+                px + PANEL_W / 2,
+                py + 26,
+                0xFFFFB84D
+        );
+
+        Component holdLabel;
+        if (this.destroyHolding) {
+            double remainingSec = Math.max(0.0D, (HOLD_CONFIRM_DURATION_MS - (System.currentTimeMillis() - this.destroyHoldStartMs)) / 1000.0D);
+            holdLabel = Component.translatable(
+                    "ui.galacticraft.station_controller.destroy_holding",
+                    String.format(Locale.ROOT, "%.1f", remainingSec)
+            );
+        } else {
+            holdLabel = Component.translatable("ui.galacticraft.station_controller.destroy_hold");
+        }
+
+        drawDangerButton(graphics, confirmX, confirmY, confirmW, confirmH, holdLabel, mouseX, mouseY, progress);
+
+        drawButton(
+                graphics,
+                px + 34,
+                py + 52,
+                70,
+                10,
+                Component.translatable("ui.galacticraft.station_controller.cancel"),
+                mouseX,
+                mouseY,
+                0xFF233042
+        );
+    }
+
+    private void drawDangerButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, int mouseX, int mouseY, float fillProgress) {
+        boolean hovered = inBox(mouseX, mouseY, x, y, w, h);
+        int bg = hovered ? 0xFF7B222A : 0xFF5A181E;
+        graphics.fill(x, y, x + w, y + h, bg);
+        if (fillProgress > 0.0F) {
+            int barW = Math.max(1, Math.min(w - 2, Math.round((w - 2) * fillProgress)));
+            graphics.fill(x + 1, y + 1, x + 1 + barW, y + h - 1, 0xFFE53935);
+        }
+        int outline = fillProgress > 0.0F ? 0xFFFFD54F : (hovered ? 0xFFFF7A7A : 0xFFAA3B44);
+        graphics.renderOutline(x, y, w, h, outline);
+        graphics.drawCenteredString(this.font, label, x + w / 2, y + (h - 7) / 2, 0xFFFFF0F0);
+    }
+
+    private void resetDestroyConfirm() {
+        this.destroyArmed = false;
+        this.destroyHolding = false;
+        this.destroyHoldStartMs = 0L;
+    }
+
+    public static float computeHoldProgress(long elapsedMs) {
+        if (elapsedMs <= 0L) {
+            return 0.0F;
+        }
+        if (elapsedMs >= HOLD_CONFIRM_DURATION_MS) {
+            return 1.0F;
+        }
+        return (float) elapsedMs / (float) HOLD_CONFIRM_DURATION_MS;
     }
 
     private void renderTeamTab(GuiGraphics graphics, int px, int py, int mouseX, int mouseY) {
@@ -317,6 +447,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
                 this.activeTab = TAB_INFO;
                 this.nameInputFocused = false;
                 this.teamInputFocused = false;
+                this.resetDestroyConfirm();
                 return true;
             }
             if (inBox(mouseX, mouseY, px + 47, py + 2, 44, 10)) {
@@ -327,21 +458,42 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
             if (inBox(mouseX, mouseY, px + 93, py + 2, 43, 10)) {
                 this.activeTab = TAB_TEAM;
                 this.nameInputFocused = false;
+                this.resetDestroyConfirm();
                 return true;
             }
 
             if (this.activeTab == TAB_CONFIG) {
-                this.nameInputFocused = inBox(mouseX, mouseY, px + 4, py + 25, 98, 11) && this.menu.canManage;
+                if (this.destroyArmed) {
+                    if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 37, 130, 12)) {
+                        this.destroyHolding = true;
+                        this.destroyHoldStartMs = System.currentTimeMillis();
+                        return true;
+                    }
+                    if (inBox(mouseX, mouseY, px + 34, py + 52, 70, 10)) {
+                        this.resetDestroyConfirm();
+                        return true;
+                    }
+                    return true;
+                }
+
+                this.nameInputFocused = inBox(mouseX, mouseY, px + 4, py + 23, 98, 11) && this.menu.canManage;
                 if (this.nameInputFocused) {
                     return true;
                 }
-                if (this.menu.canManage && inBox(mouseX, mouseY, px + 105, py + 25, 29, 11)) {
+                if (this.menu.canManage && inBox(mouseX, mouseY, px + 105, py + 23, 29, 11)) {
                     sendAction(StationControllerActionPayload.ACTION_RENAME, this.nameDraft);
                     this.nameInputFocused = false;
                     return true;
                 }
-                if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 40, 130, 12)) {
+                if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 36, 130, 11)) {
                     sendAction(StationControllerActionPayload.ACTION_TOGGLE_VISIBILITY, "");
+                    return true;
+                }
+                if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 49, 130, 12)) {
+                    this.nameInputFocused = false;
+                    this.destroyArmed = true;
+                    this.destroyHolding = false;
+                    this.destroyHoldStartMs = 0L;
                     return true;
                 }
             } else if (this.activeTab == TAB_TEAM) {
@@ -384,7 +536,20 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
     }
 
     @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.destroyHolding) {
+            this.destroyHolding = false;
+            this.destroyHoldStartMs = 0L;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.destroyArmed && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            this.resetDestroyConfirm();
+            return true;
+        }
         if (this.nameInputFocused || this.teamInputFocused) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 this.nameInputFocused = false;

@@ -175,6 +175,13 @@ public abstract class MinecraftServerMixin implements SatelliteAccessor {
                     Constant.LOGGER.info("Migrating legacy space station '{}' gravity from {}g to 0.0g.", id, config.getGravity());
                     config.setGravity(0.0f);
                 }
+                if (config.getParent().isPresent()
+                        && config.getPosition().config() instanceof dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig orbital
+                        && orbital.distance() <= 10.05D
+                        && Math.abs(orbital.phaseShift()) < 1.0E-4D) {
+                    int slotIndex = SatelliteType.countStationsForParent(this.satellites, config.getParent().get());
+                    config.setPosition(SatelliteType.createOrbitalPosition(slotIndex));
+                }
 
                 CelestialBody<SatelliteConfig, SatelliteType> satellite = new CelestialBody<>(SatelliteType.INSTANCE, config);
 

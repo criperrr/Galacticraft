@@ -50,6 +50,8 @@ public record StationControllerActionPayload(
     public static final byte ACTION_TRUST_PLAYER = 2;
     public static final byte ACTION_DISTRUST_PLAYER = 3;
     public static final byte ACTION_REQUEST_SYNC = 4;
+    public static final byte ACTION_DESTROY_STATION = 5;
+    public static final String CONFIRM_DESTROY_TOKEN = "CONFIRM_DESTROY_5S";
 
     public static final ResourceLocation ID = Constant.id("station_controller_action");
     public static final Type<StationControllerActionPayload> TYPE = new Type<>(ID);

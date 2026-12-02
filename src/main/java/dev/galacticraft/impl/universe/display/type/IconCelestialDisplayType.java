@@ -52,6 +52,12 @@ public class IconCelestialDisplayType extends CelestialDisplayType<IconCelestial
         texture.bind();
         int width = GlStateManager._getTexLevelParameter(GL32C.GL_TEXTURE_2D, 0, GL32C.GL_TEXTURE_WIDTH);
         int height = GlStateManager._getTexLevelParameter(GL32C.GL_TEXTURE_2D, 0, GL32C.GL_TEXTURE_HEIGHT);
+        if (width <= 0) {
+            width = Math.max(1, config.width());
+        }
+        if (height <= 0) {
+            height = Math.max(1, config.height());
+        }
         int uWidth = config.width();
         int vHeight = config.height();
         if (config.u() == 0 && config.v() == 0 && width > 0 && height > 0) {

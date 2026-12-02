@@ -373,6 +373,14 @@ public class StationControllerBlockEntity extends MachineBlockEntity {
                     changed = true;
                 }
             }
+            case StationControllerActionPayload.ACTION_DESTROY_STATION -> {
+                if (StationControllerActionPayload.CONFIRM_DESTROY_TOKEN.equals(value)) {
+                    net.minecraft.resources.ResourceLocation satelliteId = satellite.config().getId();
+                    player.closeContainer();
+                    server.execute(() -> SatelliteType.destroySatellite(server, satelliteId));
+                    return;
+                }
+            }
             default -> {
             }
         }
