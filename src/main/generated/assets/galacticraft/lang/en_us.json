@@ -2039,7 +2039,7 @@
   "ui.galacticraft.astro_miner_base.deploy": "Deploy",
   "ui.galacticraft.astro_miner_base.pause": "Pause",
   "ui.galacticraft.astro_miner_base.recall": "Recall",
-  "ui.galacticraft.astro_miner_base.unlinked": "Insert Astro Miner Crate (Right-Click Base)",
+  "ui.galacticraft.astro_miner_base.unlinked": "Right-Click w/ Miner Crate",
   "ui.galacticraft.body": "Body",
   "ui.galacticraft.booster": "Booster",
   "ui.galacticraft.bubble_distributor.current_size": "Current Size: %s",
