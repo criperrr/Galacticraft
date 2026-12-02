@@ -366,6 +366,10 @@ public final class VehicleMissionController {
             if (!this.acquireNextAsteroidTarget(level, vehicle, basePos)) {
                 vehicle.setMiningTargetPos(null);
                 vehicle.setAnimState(VehicleAnimState.NONE);
+                if (vehicle.hasAnyCargo() && vehicle.getLinkedMinerBasePos() != null) {
+                    this.returningToBase = true;
+                    return this.tickPhysicalDockingSequence(level, vehicle, basePos, stats, spaceNav, energyCap);
+                }
                 this.state = VehicleAiState.IDLE;
                 return ControlCommand.stop();
             }
@@ -398,9 +402,9 @@ public final class VehicleMissionController {
         AstroMinerRecord record = data.getMiner(vehicle.getUUID());
 
         for (int b = 0; b < budget; b++) {
-            BlockPos nextBlock = this.findNextMinableAsteroidBlock(level);
-            if (nextBlock == null) {
-                // Entire asteroid depleted! Return to base to deliver mined ores if carrying cargo.
+            MinedBlockLookup lookup = this.findNextMinableAsteroidBlock(level, vehicle);
+            if (lookup == null) {
+                // Entire asteroid depleted! Move straight to the next asteroid unless cargo is full.
                 if (this.activeAsteroidCellKey != AsteroidMiningSavedData.NO_TARGET_CELL) {
                     data.markCellDepleted(this.activeAsteroidCellKey);
                 }
@@ -413,9 +417,15 @@ public final class VehicleMissionController {
                 this.activeAsteroidCellKey = AsteroidMiningSavedData.NO_TARGET_CELL;
                 vehicle.setMiningTargetPos(null);
                 vehicle.setAnimState(VehicleAnimState.NONE);
-                if (!vehicle.snapshotCargoInventory().isEmpty() && vehicle.getLinkedMinerBasePos() != null) {
+                if (vehicle.isCargoFull()) {
                     this.returningToBase = true;
                 }
+                break;
+            }
+            if (lookup.pos() == null) {
+                // Only unfittable 5th+ ore types remain on this asteroid — return to base to unload, then come back for them!
+                this.asteroidScanCursorY = this.activeAsteroidMaxY;
+                this.returningToBase = true;
                 break;
             }
 
@@ -425,9 +435,8 @@ public final class VehicleMissionController {
                 break;
             }
 
-            BlockState blockState = level.getBlockState(nextBlock);
-            ItemStack drop = AsteroidChunkGenerator.resolveMinedBlockDrop(blockState, level.random);
-            boolean stored = vehicle.insertIntoCargo(drop);
+            BlockPos nextBlock = lookup.pos();
+            vehicle.insertIntoCargo(lookup.drop());
             level.setBlock(nextBlock, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 
             this.miningBlockBudget -= 1.0;
@@ -436,7 +445,8 @@ public final class VehicleMissionController {
             if (record != null) {
                 record.totalBlocksMined++;
             }
-            if (!stored || vehicle.isCargoFull()) {
+            if (vehicle.isCargoFull()) {
+                this.asteroidScanCursorY = this.activeAsteroidMaxY;
                 this.returningToBase = true;
                 break;
             }
@@ -517,7 +527,22 @@ public final class VehicleMissionController {
         return false;
     }
 
-    private @Nullable BlockPos findNextMinableAsteroidBlock(@NotNull ServerLevel level) {
+    private record MinedBlockLookup(@Nullable BlockPos pos, @NotNull ItemStack drop) {
+        static final MinedBlockLookup NEED_UNLOAD = new MinedBlockLookup(null, ItemStack.EMPTY);
+    }
+
+    /**
+     * Scans the active asteroid for the next natural block whose drop fits into the miner's
+     * current cargo slots — allowing a 4-slot Astro Miner to fill its 4 active stacks completely
+     * instead of returning early the moment it touches a 5th distinct ore type.
+     *
+     * @return a block+drop pair to mine, {@link MinedBlockLookup#NEED_UNLOAD} if blocks remain but
+     *         none fit in current cargo slots, or {@code null} if the entire asteroid is depleted.
+     */
+    private @Nullable MinedBlockLookup findNextMinableAsteroidBlock(
+            @NotNull ServerLevel level,
+            @NotNull ModularVehicleEntity vehicle
+    ) {
         if (this.activeAsteroidCenter == null) {
             return null;
         }
@@ -527,6 +552,9 @@ public final class VehicleMissionController {
         int minY = Math.max(level.getMinBuildHeight() + 1, this.activeAsteroidMinY);
         int startY = Math.min(level.getMaxBuildHeight() - 2, this.asteroidScanCursorY);
 
+        boolean sawUnfittableBlock = false;
+        int firstUnfittableY = Integer.MIN_VALUE;
+
         for (int y = startY; y >= minY; y--) {
             for (int x = cx - r; x <= cx + r; x++) {
                 for (int z = cz - r; z <= cz + r; z++) {
@@ -534,12 +562,24 @@ public final class VehicleMissionController {
                     if (!level.isLoaded(this.asteroidScanPos)) {
                         continue;
                     }
-                    if (level.getBlockState(this.asteroidScanPos).is(GCBlockTags.ASTEROID_MINABLE_NATURAL)) {
-                        this.asteroidScanCursorY = y;
-                        return this.asteroidScanPos.immutable();
+                    BlockState state = level.getBlockState(this.asteroidScanPos);
+                    if (!state.is(GCBlockTags.ASTEROID_MINABLE_NATURAL)) {
+                        continue;
+                    }
+                    ItemStack drop = AsteroidChunkGenerator.resolveMinedBlockDrop(state, level.random);
+                    if (vehicle.canFitIntoCargo(drop)) {
+                        this.asteroidScanCursorY = sawUnfittableBlock ? firstUnfittableY : y;
+                        return new MinedBlockLookup(this.asteroidScanPos.immutable(), drop);
+                    }
+                    if (!sawUnfittableBlock) {
+                        sawUnfittableBlock = true;
+                        firstUnfittableY = y;
                     }
                 }
             }
+        }
+        if (sawUnfittableBlock) {
+            return MinedBlockLookup.NEED_UNLOAD;
         }
         this.asteroidScanCursorY = minY - 1;
         return null;

@@ -68,7 +68,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -78,8 +77,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -328,6 +325,23 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
 
     public void clearCargoInventory() {
         this.cargoInventory.clearContent();
+    }
+
+    public boolean canFitIntoCargo(@NotNull ItemStack stack) {
+        if (stack.isEmpty()) {
+            return true;
+        }
+        int remaining = stack.getCount();
+        int size = this.cargoInventory.getContainerSize();
+        for (int i = 0; i < size && remaining > 0; i++) {
+            ItemStack slot = this.cargoInventory.getItem(i);
+            if (slot.isEmpty()) {
+                remaining -= stack.getMaxStackSize();
+            } else if (ItemStack.isSameItemSameComponents(slot, stack)) {
+                remaining -= Math.max(0, slot.getMaxStackSize() - slot.getCount());
+            }
+        }
+        return remaining <= 0;
     }
 
     public boolean insertIntoCargo(@NotNull ItemStack stack) {
@@ -2765,93 +2779,26 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (actualSize <= 0) {
             return;
         }
-        if (actualSize <= 5) {
-            net.minecraft.world.Container bounded = createBoundedCargoView(this.cargoInventory, 5, player);
-            player.openMenu(new SimpleMenuProvider(
-                    (syncId, inv, p) -> new net.minecraft.world.inventory.HopperMenu(syncId, inv, bounded),
-                    Component.translatable("container.galacticraft.vehicle_cargo")
-            ));
-            return;
-        }
-        int rows = Math.max(1, Math.min(6, (actualSize + 8) / 9));
-        int paddedSize = rows * 9;
-        net.minecraft.world.Container view = actualSize == paddedSize
-                ? this.cargoInventory
-                : createBoundedCargoView(this.cargoInventory, paddedSize, player);
-        MenuType<ChestMenu> menuType = switch (rows) {
-            case 1 -> MenuType.GENERIC_9x1;
-            case 2 -> MenuType.GENERIC_9x2;
-            case 3 -> MenuType.GENERIC_9x3;
-            case 4 -> MenuType.GENERIC_9x4;
-            case 5 -> MenuType.GENERIC_9x5;
-            default -> MenuType.GENERIC_9x6;
-        };
-        player.openMenu(new SimpleMenuProvider(
-                (syncId, inv, p) -> new ChestMenu(menuType, syncId, inv, view, rows),
-                Component.translatable("container.galacticraft.vehicle_cargo")
-        ));
-    }
-
-    private static net.minecraft.world.Container createBoundedCargoView(
-            @NotNull SimpleContainer backing,
-            int viewSize,
-            @NotNull Player player
-    ) {
-        return new net.minecraft.world.Container() {
+        player.openMenu(new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<Integer>() {
             @Override
-            public int getContainerSize() {
-                return viewSize;
+            public @NotNull Integer getScreenOpeningData(@NotNull net.minecraft.server.level.ServerPlayer p) {
+                return actualSize;
             }
 
             @Override
-            public boolean isEmpty() {
-                return backing.isEmpty();
+            public @NotNull Component getDisplayName() {
+                return Component.translatable("container.galacticraft.vehicle_cargo");
             }
 
             @Override
-            public @NotNull ItemStack getItem(int slot) {
-                return slot >= 0 && slot < backing.getContainerSize() ? backing.getItem(slot) : ItemStack.EMPTY;
+            public @NotNull net.minecraft.world.inventory.AbstractContainerMenu createMenu(
+                    int syncId,
+                    @NotNull net.minecraft.world.entity.player.Inventory inv,
+                    @NotNull Player p
+            ) {
+                return new dev.galacticraft.mod.screen.VehicleCargoMenu(syncId, inv, ModularVehicleEntity.this.cargoInventory, actualSize);
             }
-
-            @Override
-            public @NotNull ItemStack removeItem(int slot, int amount) {
-                return slot >= 0 && slot < backing.getContainerSize() ? backing.removeItem(slot, amount) : ItemStack.EMPTY;
-            }
-
-            @Override
-            public @NotNull ItemStack removeItemNoUpdate(int slot) {
-                return slot >= 0 && slot < backing.getContainerSize() ? backing.removeItemNoUpdate(slot) : ItemStack.EMPTY;
-            }
-
-            @Override
-            public void setItem(int slot, @NotNull ItemStack stack) {
-                if (slot >= 0 && slot < backing.getContainerSize()) {
-                    backing.setItem(slot, stack);
-                } else if (!stack.isEmpty() && !player.level().isClientSide) {
-                    player.getInventory().placeItemBackInInventory(stack);
-                }
-            }
-
-            @Override
-            public void setChanged() {
-                backing.setChanged();
-            }
-
-            @Override
-            public boolean stillValid(@NotNull Player p) {
-                return backing.stillValid(p);
-            }
-
-            @Override
-            public boolean canPlaceItem(int slot, @NotNull ItemStack stack) {
-                return slot >= 0 && slot < backing.getContainerSize() && backing.canPlaceItem(slot, stack);
-            }
-
-            @Override
-            public void clearContent() {
-                backing.clearContent();
-            }
-        };
+        });
     }
 
     @Override
