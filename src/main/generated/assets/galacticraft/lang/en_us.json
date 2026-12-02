@@ -2043,6 +2043,8 @@
   "ui.galacticraft.celestialselection.rename": "Rename",
   "ui.galacticraft.celestialselection.select_ss": "Select Space Station",
   "ui.galacticraft.celestialselection.ss_owner": "Space Station Owner",
+  "ui.galacticraft.celestialselection.station_limit_max": "Limit: %s/%s",
+  "ui.galacticraft.celestialselection.station_limit_reached": "Orbital limit reached (%s/%s)",
   "ui.galacticraft.celestialselection.surface_composition": "Surface Composition",
   "ui.galacticraft.celestialselection.surface_gravity": "Surface Gravity",
   "ui.galacticraft.celestialselection.tier": "Tier %s",
