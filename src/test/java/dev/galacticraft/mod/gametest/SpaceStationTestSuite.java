@@ -171,6 +171,37 @@ public class SpaceStationTestSuite implements GalacticraftGameTest {
             if (controller.energyStorage().getAmount() <= 0L) {
                 throw new GameTestAssertException("Starter StationController did not draw initial power from its pre-loaded full battery!");
             }
+
+            // Verify Fabric EnergyStorage.SIDED is registered for GravityNormalizer, StationController, and Solar Panels
+            BlockPos gravPos = origin.offset(3, 2, 3);
+            BlockPos ctrlPos = origin.offset(5, 2, 2);
+            BlockPos northSolarPos = origin.offset(3, 3, -5);
+            if (team.reborn.energy.api.EnergyStorage.SIDED.find(level, gravPos, Direction.NORTH) == null) {
+                throw new GameTestAssertException("GravityNormalizer did not expose EnergyStorage.SIDED on non-front face!");
+            }
+            if (team.reborn.energy.api.EnergyStorage.SIDED.find(level, ctrlPos, Direction.NORTH) == null) {
+                throw new GameTestAssertException("StationController did not expose EnergyStorage.SIDED on non-front face!");
+            }
+            if (team.reborn.energy.api.EnergyStorage.SIDED.find(level, northSolarPos, Direction.EAST) == null) {
+                throw new GameTestAssertException("Starter BasicSolarPanel did not expose EnergyStorage.SIDED toward truss wire!");
+            }
+
+            // Verify solar panel multiblock rod was created and wires physically connect to solar panel, GravityNormalizer, and StationController
+            if (!level.getBlockState(northSolarPos.above()).is(GCBlocks.SOLAR_PANEL_PART)) {
+                throw new GameTestAssertException("Starter BasicSolarPanel multiblock parts were not placed!");
+            }
+            if (!(level.getBlockEntity(origin.offset(4, 3, -5)) instanceof dev.galacticraft.mod.content.block.entity.networked.WireBlockEntity solarWire)
+                    || !solarWire.getConnections()[Direction.WEST.get3DDataValue()]) {
+                throw new GameTestAssertException("Solar truss wire at (4,3,-5) did not connect WEST to BasicSolarPanel!");
+            }
+            if (!(level.getBlockEntity(origin.offset(5, 2, 1)) instanceof dev.galacticraft.mod.content.block.entity.networked.WireBlockEntity ctrlWire)
+                    || !ctrlWire.getConnections()[Direction.SOUTH.get3DDataValue()]) {
+                throw new GameTestAssertException("Interior wire at (5,2,1) did not connect SOUTH to StationController!");
+            }
+            if (!(level.getBlockEntity(origin.offset(3, 2, 2)) instanceof dev.galacticraft.mod.content.block.entity.networked.WireBlockEntity gravWire)
+                    || !gravWire.getConnections()[Direction.SOUTH.get3DDataValue()]) {
+                throw new GameTestAssertException("Interior wire at (3,2,2) did not connect SOUTH to GravityNormalizer!");
+            }
             helper.succeed();
         } finally {
             BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
