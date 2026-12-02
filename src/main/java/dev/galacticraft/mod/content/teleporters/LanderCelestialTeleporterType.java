@@ -32,7 +32,11 @@ import dev.galacticraft.mod.attachments.GCServerPlayer;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.vehicle.LanderEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.world.gen.custom.AsteroidChunkGenerator;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -49,6 +53,12 @@ public class LanderCelestialTeleporterType<Config extends CelestialTeleporterCon
 
     @Override
     public void onEnterAtmosphere(ServerLevel level, Entity entity, CelestialBody<?, ?> body, CelestialBody<?, ?> fromBody, Config config) {
+        // Zero-G Asteroids belt: spawn directly hovering in 0g beside a nearby asteroid — no landing minigame or lander drop.
+        if (level.getChunkSource().getGenerator() instanceof AsteroidChunkGenerator asteroidGenerator) {
+            handleZeroGAsteroidArrival(level, entity, asteroidGenerator);
+            return;
+        }
+
         double reentryY = Constant.REENTRY_HEIGHT;
         if (entity instanceof ServerPlayer player) {
             GCServerPlayer gcPlayer = GCServerPlayer.get(player);
@@ -83,6 +93,50 @@ public class LanderCelestialTeleporterType<Config extends CelestialTeleporterCon
             level.addFreshEntity(lander);
             lander.setPos(player.getX(), reentryY, player.getZ());
             player.startRiding(lander, true);
+        }
+    }
+
+    private static void handleZeroGAsteroidArrival(
+            ServerLevel level,
+            Entity entity,
+            AsteroidChunkGenerator generator
+    ) {
+        BlockPos origin = BlockPos.containing(entity.getX(), 128.0, entity.getZ());
+        AsteroidChunkGenerator.AsteroidDescriptor nearest = generator.findNearestAsteroid(origin, 8, null);
+        double spawnX = nearest != null ? nearest.centerX() + 0.5 : entity.getX();
+        double spawnY = nearest != null
+                ? Math.min(level.getMaxBuildHeight() - 24.0, nearest.maxY() + 8.0)
+                : 136.0;
+        double spawnZ = nearest != null ? nearest.centerZ() + 0.5 : entity.getZ();
+
+        entity.teleportTo(level, spawnX, spawnY, spawnZ, NO_RELATIVE_MOVEMENT, 0.0F, 0.0F);
+        entity.setDeltaMovement(0.0, 0.0, 0.0);
+
+        if (entity instanceof ServerPlayer player) {
+            GCServerPlayer gcPlayer = GCServerPlayer.get(player);
+            if (gcPlayer.hasModularRocketGraph()) {
+                ModularRocketFlightEntity rocket = new ModularRocketFlightEntity(GCEntityTypes.MODULAR_ROCKET_FLIGHT, level);
+                rocket.initializeAsteroidZeroGArrival(
+                        spawnX,
+                        spawnY,
+                        spawnZ,
+                        gcPlayer.getModularRocketGraph(),
+                        gcPlayer.getModularRocketEnergy(),
+                        gcPlayer.getModularRocketOxygen(),
+                        List.of(player.getUUID()),
+                        Map.of()
+                );
+                rocket.loadCargoStacks(gcPlayer.getRocketStacks());
+                gcPlayer.getRocketStacks().clear();
+                gcPlayer.clearModularRocketState();
+                if (level.addFreshEntity(rocket)) {
+                    player.startRiding(rocket, true);
+                    player.displayClientMessage(
+                            Component.translatable("message.galacticraft.asteroids.zero_g_arrival").withStyle(ChatFormatting.AQUA),
+                            true
+                    );
+                }
+            }
         }
     }
 }

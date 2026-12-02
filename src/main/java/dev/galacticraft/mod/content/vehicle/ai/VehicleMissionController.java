@@ -284,6 +284,14 @@ public final class VehicleMissionController {
     private double miningBlockBudget;
     private final BlockPos.MutableBlockPos asteroidScanPos = new BlockPos.MutableBlockPos();
 
+    public void forceReturnToBase() {
+        this.returningToBase = true;
+    }
+
+    public void ensureNavigatorForDomainPublic(@NotNull VehicleDomain domain) {
+        this.ensureNavigatorForDomain(domain);
+    }
+
     private @NotNull ControlCommand tickAsteroidMinerMission(
             @NotNull ServerLevel level,
             @NotNull ModularVehicleEntity vehicle,

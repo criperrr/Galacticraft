@@ -429,6 +429,44 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     /**
+     * Initializes a stationary zero-gravity arrival in the Asteroids belt directly in
+     * {@link FlightPhase#ORBITAL_HOVER} (no propulsive landing minigame or gravity drop).
+     */
+    public void initializeAsteroidZeroGArrival(
+            double spawnX,
+            double spawnY,
+            double spawnZ,
+            @NotNull RocketAssemblyGraph graph,
+            long energyGj,
+            long oxygenDroplets,
+            @NotNull List<UUID> crewUuids,
+            @NotNull Map<BlockPos, ItemStack> scienceDrives
+    ) {
+        this.initializeFlightState(
+                graph,
+                energyGj,
+                oxygenDroplets,
+                Direction.NORTH,
+                null,
+                spawnY,
+                FlightPhase.ORBITAL_HOVER,
+                crewUuids,
+                scienceDrives
+        );
+        this.setPos(spawnX, spawnY, spawnZ);
+        this.targetThrottle = 0.0F;
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(AUTOPILOT_ENABLED, false);
+        this.entityData.set(DOCKING_AUTO_ENABLED, false);
+        this.entityData.set(PITCH_DEG, 0.0F);
+        this.entityData.set(YAW_DEG, 0.0F);
+        this.entityData.set(ROLL_DEG, 0.0F);
+        this.entityData.set(DOCKING_TARGET_POS, BlockPos.ZERO);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.refreshDimensions();
+    }
+
+    /**
      * Computes live docking alignment errors ({@code ΔX, ΔY, ΔZ, ΔRoll, v_rel}) in the port reference frame.
      */
     public @NotNull DockingTelemetry computeDockingTelemetry() {
@@ -3082,10 +3120,17 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     private void tickUndocking(ServerLevel serverLevel) {
-        Direction outward = this.getDockingPortFacing();
-        double backSpeed = 0.025D; // 0.50 m/s
-        this.setDeltaMovement(outward.getStepX() * backSpeed, 0.0D, outward.getStepZ() * backSpeed);
-        this.setPos(this.getX() + outward.getStepX() * backSpeed, this.getY(), this.getZ() + outward.getStepZ() * backSpeed);
+        if (this.getDockingTargetPos().equals(BlockPos.ZERO)) {
+            // Free 0g departure (e.g., Asteroids belt hover) — ascend cleanly to orbital escape
+            double upSpeed = 0.08D;
+            this.setDeltaMovement(0.0D, upSpeed, 0.0D);
+            this.setPos(this.getX(), this.getY() + upSpeed, this.getZ());
+        } else {
+            Direction outward = this.getDockingPortFacing();
+            double backSpeed = 0.025D; // 0.50 m/s
+            this.setDeltaMovement(outward.getStepX() * backSpeed, 0.0D, outward.getStepZ() * backSpeed);
+            this.setPos(this.getX() + outward.getStepX() * backSpeed, this.getY(), this.getZ() + outward.getStepZ() * backSpeed);
+        }
         if (this.flightTicks % 3 == 0) {
             serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(), 2, 0.25D, 0.25D, 0.25D, 0.02D);
         }

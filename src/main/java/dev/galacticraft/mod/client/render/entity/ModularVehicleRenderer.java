@@ -527,10 +527,10 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
         double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
         float yawRad = (float) Math.toRadians(Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot()));
-        // Front laser emitter offset (0, 0.92, 1.85) rotated by vehicle yaw
-        float startX = -Mth.sin(yawRad) * 1.85F;
-        float startY = 0.92F;
-        float startZ = Mth.cos(yawRad) * 1.85F;
+        // Front laser emitter offset (0, 0.85, 2.32) rotated by vehicle yaw
+        float startX = -Mth.sin(yawRad) * 2.32F;
+        float startY = 0.85F;
+        float startZ = Mth.cos(yawRad) * 2.32F;
 
         float endX = (float) (targetPos.getX() + 0.5 - ex);
         float endY = (float) (targetPos.getY() + 0.5 - ey);
@@ -615,12 +615,23 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
                 drawAtlasBox(ps, c, 2, 0, -0.20F, 0.34F, -0.20F, 0.20F, 0.44F, 0.20F, light);
             }
             case MINING_TOOL -> {
-                // Front industrial mining laser emitter housing + focusing barrel + emissive lens
+                // Multi-stage NASA industrial asteroid mining laser turret + gold MLI coils + glowing aperture
                 boolean firing = animState == VehicleAnimState.MINING_LASER;
+                boolean plasma = VehicleRegistry.PART_PLASMA_MINING_LASER.equals(part.id());
                 int lensLight = firing ? LightTexture.FULL_BRIGHT : light;
-                drawAtlasBox(ps, c, 2, 0, -0.24F, -0.18F, -0.20F, 0.24F, 0.22F, 0.20F, light);
-                drawAtlasBox(ps, c, 1, 0, -0.14F, -0.10F, 0.20F, 0.14F, 0.14F, 0.56F, light);
-                drawAtlasBox(ps, c, 3, 2, -0.09F, -0.06F, 0.54F, 0.09F, 0.10F, 0.62F, lensLight);
+                // Rear gimbal flange & power bus
+                drawAtlasBox(ps, c, 2, 0, -0.22F, -0.20F, -0.10F, 0.22F, 0.20F, 0.14F, light);
+                // Main stepped titanium shroud + gold MLI coil collar
+                drawAtlasBox(ps, c, 1, 0, -0.15F, -0.14F, 0.14F, 0.15F, 0.14F, 0.44F, light);
+                drawAtlasBox(ps, c, 3, 0, -0.18F, -0.17F, 0.20F, 0.18F, 0.17F, 0.30F, light);
+                if (plasma) {
+                    // Plasma dual focusing capacitor rails
+                    drawAtlasBox(ps, c, 0, 2, -0.21F, -0.05F, 0.16F, -0.15F, 0.05F, 0.52F, lensLight);
+                    drawAtlasBox(ps, c, 0, 2,  0.15F, -0.05F, 0.16F,  0.21F, 0.05F, 0.52F, lensLight);
+                }
+                // Focusing muzzle & emissive cyan lens
+                drawAtlasBox(ps, c, 2, 0, -0.11F, -0.11F, 0.44F, 0.11F, 0.11F, 0.56F, light);
+                drawAtlasBox(ps, c, 0, 2, -0.08F, -0.08F, 0.55F, 0.08F, 0.08F, 0.60F, lensLight);
             }
             case POWERPLANT -> {
                 if (part.solarRecharging()) {
@@ -643,11 +654,19 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
                 drawAtlasBox(ps, c, 2, 0, 0.26F, 0.24F, -0.18F, 0.32F, 0.32F, 0.18F, light);
             }
             case CARGO -> {
-                float cw = part.sizeClass() == VehicleSizeClass.LARGE ? 1.04F : 0.60F;
-                float ch = part.sizeClass() == VehicleSizeClass.LARGE ? 0.70F : 0.44F;
-                float cd = cw * 0.62F;
-                drawAtlasBox(ps, c, 3, 1, -cw, 0.02F, -cd, cw, ch, cd, light);
-                drawAtlasBox(ps, c, 2, 0, -cw - 0.03F, 0.0F, -cd - 0.03F, cw + 0.03F, 0.08F, cd + 0.03F, light);
+                if (VehicleRegistry.PART_ORE_HOPPER_BAY.equals(part.id())) {
+                    // Slim longitudinal vacuum ore hopper fitted cleanly inside the Astro Miner side cradle
+                    drawAtlasBox(ps, c, 2, 0, -0.16F, 0.02F, -0.44F, 0.16F, 0.58F, 0.44F, light);
+                    drawAtlasBox(ps, c, 3, 0, -0.18F, 0.56F, -0.46F, 0.18F, 0.64F, 0.46F, light);
+                    drawAtlasBox(ps, c, 1, 0, -0.18F, 0.00F, -0.46F, 0.18F, 0.08F, 0.46F, light);
+                    drawAtlasBox(ps, c, 0, 2, -0.17F, 0.24F, -0.22F, 0.17F, 0.42F, 0.22F, light);
+                } else {
+                    float cw = part.sizeClass() == VehicleSizeClass.LARGE ? 1.04F : 0.60F;
+                    float ch = part.sizeClass() == VehicleSizeClass.LARGE ? 0.70F : 0.44F;
+                    float cd = cw * 0.62F;
+                    drawAtlasBox(ps, c, 3, 1, -cw, 0.02F, -cd, cw, ch, cd, light);
+                    drawAtlasBox(ps, c, 2, 0, -cw - 0.03F, 0.0F, -cd - 0.03F, cw + 0.03F, 0.08F, cd + 0.03F, light);
+                }
             }
             case INSTRUMENT -> {
                 if (VehicleRegistry.PART_DRILL_ARM.equals(part.id())) {

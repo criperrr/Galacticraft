@@ -380,6 +380,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("message.galacticraft.astro_miner_base.linked_success", "Astro Miner linked to Docking Base! Open console to deploy.");
         this.add("vehicle.galacticraft.chassis.astro_miner", "Autonomous Astro Miner Chassis");
         this.add("vehicle.galacticraft.role.asteroid_miner", "Asteroid Miner (0g)");
+        this.add("message.galacticraft.asteroids.zero_g_arrival", "Zero-G Asteroid Belt arrival — Shift to EVA, Space to depart.");
         this.add("gui.galacticraft.vehicle_bench.category.chassis", "CHASSIS");
         this.add("gui.galacticraft.vehicle_bench.category.powerplant", "ELECTRIC");
         this.add("gui.galacticraft.vehicle_bench.category.locomotion", "WHEELS");

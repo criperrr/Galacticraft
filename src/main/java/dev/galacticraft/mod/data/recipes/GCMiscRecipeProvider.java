@@ -142,6 +142,30 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .unlockedBy(getHasName(GCItems.COMPRESSED_TITANIUM), has(GCItems.COMPRESSED_TITANIUM))
                 .emiDefaultRecipe(true)
                 .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.AI_CORE_MODULE)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('F', GCItems.FREQUENCY_MODULE)
+                .define('G', Items.DIAMOND)
+                .pattern("DWD")
+                .pattern("GFG")
+                .pattern("DWD")
+                .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCBlocks.ASTRO_MINER_BASE)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('C', Items.CHEST)
+                .pattern("TWT")
+                .pattern("SCS")
+                .pattern("TWT")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_TITANIUM), has(GCItems.COMPRESSED_TITANIUM))
+                .emiDefaultRecipe(true)
+                .save(output);
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.OXYGEN_MASK)
                 .define('G', ConventionalItemTags.GLASS_PANES_COLORLESS)
                 .define('H', Items.IRON_HELMET)

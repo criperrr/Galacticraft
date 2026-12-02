@@ -640,15 +640,15 @@ public final class VehicleRegistry {
                         new VehicleHardpoint("thruster_fr", HardpointType.ROTOR, 1.25, 0.72, 1.15, VehicleSizeClass.MEDIUM, true),
                         new VehicleHardpoint("thruster_rl", HardpointType.ROTOR, -1.25, 0.72, -1.25, VehicleSizeClass.MEDIUM, true),
                         new VehicleHardpoint("thruster_rr", HardpointType.ROTOR, 1.25, 0.72, -1.25, VehicleSizeClass.MEDIUM, true),
-                        new VehicleHardpoint("motor_main", HardpointType.MOTOR, 0.0, 0.70, -0.45, VehicleSizeClass.MEDIUM, true),
-                        new VehicleHardpoint("powerplant_main", HardpointType.POWERPLANT, 0.0, 0.75, -1.15, VehicleSizeClass.MEDIUM, true),
-                        new VehicleHardpoint("powerplant_aux", HardpointType.POWERPLANT, 0.0, 1.48, -0.90, VehicleSizeClass.SMALL, false),
-                        new VehicleHardpoint("mining_laser", HardpointType.MINING_TOOL, 0.0, 0.85, 1.65, VehicleSizeClass.MEDIUM, true),
-                        new VehicleHardpoint("cargo_left", HardpointType.CARGO, -0.95, 0.82, -0.15, VehicleSizeClass.MEDIUM, true),
-                        new VehicleHardpoint("cargo_right", HardpointType.CARGO, 0.95, 0.82, -0.15, VehicleSizeClass.MEDIUM, false),
-                        new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 0.0, 1.45, 0.45, VehicleSizeClass.SMALL, true),
-                        new VehicleHardpoint("seat_pilot", HardpointType.SEAT, 0.0, 0.86, 0.32, VehicleSizeClass.SMALL, false),
-                        new VehicleHardpoint("instrument_sensor", HardpointType.INSTRUMENT, 0.0, 1.62, 1.10, VehicleSizeClass.SMALL, false)
+                        new VehicleHardpoint("motor_main", HardpointType.MOTOR, 0.0, 0.56, -0.55, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("powerplant_main", HardpointType.POWERPLANT, 0.0, 0.58, -1.18, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("powerplant_aux", HardpointType.POWERPLANT, 0.0, 1.66, -0.92, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("mining_laser", HardpointType.MINING_TOOL, 0.0, 0.85, 1.76, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("cargo_left", HardpointType.CARGO, -0.96, 0.54, -0.15, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("cargo_right", HardpointType.CARGO, 0.96, 0.54, -0.15, VehicleSizeClass.MEDIUM, false),
+                        new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 0.0, 1.66, -0.05, VehicleSizeClass.SMALL, true),
+                        new VehicleHardpoint("seat_pilot", HardpointType.SEAT, 0.0, 0.72, 0.58, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("instrument_sensor", HardpointType.INSTRUMENT, 0.0, 1.76, 0.52, VehicleSizeClass.SMALL, false)
                 )
         ));
 

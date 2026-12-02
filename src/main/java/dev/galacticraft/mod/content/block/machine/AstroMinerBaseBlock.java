@@ -135,6 +135,29 @@ public class AstroMinerBaseBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock())) {
             if (level.getBlockEntity(pos) instanceof AstroMinerBaseBlockEntity baseBe) {
                 Containers.dropContents(level, pos, baseBe.getInventory());
+                if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                    var data = dev.galacticraft.mod.content.vehicle.mining.AsteroidMiningSavedData.get(serverLevel);
+                    for (ItemStack pending : data.drainPendingBaseDeposits(pos)) {
+                        Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, pending);
+                    }
+                    var linkedId = baseBe.getLinkedMinerId();
+                    if (linkedId != null) {
+                        var rec = data.getMiner(linkedId);
+                        if (rec != null) {
+                            if (rec.materialized) {
+                                dev.galacticraft.mod.content.vehicle.mining.AstroMinerSimulationManager.dematerializeMiner(serverLevel, data, rec);
+                            }
+                            for (ItemStack cargo : rec.onboardCargo) {
+                                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, cargo);
+                            }
+                            ItemStack crate = dev.galacticraft.mod.content.item.VehicleCrateItem.createCrate(
+                                    rec.configuration.withStoredEnergy(rec.energyStored)
+                            );
+                            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, crate);
+                            data.removeMiner(linkedId);
+                        }
+                    }
+                }
             }
             if (!level.isClientSide) {
                 for (int dx = 0; dx <= 1; dx++) {

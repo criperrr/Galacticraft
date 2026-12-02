@@ -265,6 +265,7 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
                     Entity e = serverLevel.getEntity(record.minerId);
                     if (e instanceof ModularVehicleEntity vehicle) {
                         vehicle.setMissionConfig(vehicle.getMissionConfig().withEnabled(true));
+                        vehicle.recallToBase();
                     }
                 }
             }

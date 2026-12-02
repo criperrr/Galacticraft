@@ -317,6 +317,10 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         this.entityData.set(DATA_AI_STATE, state);
     }
 
+    public void recallToBase() {
+        this.missionController.forceReturnToBase();
+    }
+
     public void clearCargoInventory() {
         this.cargoInventory.clearContent();
     }
@@ -1053,6 +1057,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
                 } else {
                     this.tickDrivePhysics();
                 }
+            } else if (!this.level().isClientSide && this.isSpaceMiner()) {
+                Vec3 v = this.getDeltaMovement().scale(0.82);
+                this.setDeltaMovement(v.lengthSqr() < 1.0E-5 ? Vec3.ZERO : v);
             } else if (!this.level().isClientSide && this.isRotorcraft()) {
                 this.tickServerSeatedRotorcraftSync();
             } else if (!this.level().isClientSide && this.isFixedWing()) {

@@ -1034,10 +1034,10 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
             return new ItemStack(Items.RAW_COPPER, 1 + random.nextInt(3));
         }
         if (state.is(GCBlocks.ASTEROID_SILICON_ORE)) {
-            return new ItemStack(GCItems.SILICON, 1 + random.nextInt(2));
+            return new ItemStack(GCItems.SILICON, 3 + random.nextInt(3));
         }
         if (state.is(GCBlocks.ASTEROID_GRAPHITE_ORE)) {
-            return new ItemStack(Items.COAL, 1 + random.nextInt(2));
+            return new ItemStack(GCItems.CARBON_FRAGMENTS, 2 + random.nextInt(3));
         }
         if (state.is(GCBlocks.ASTEROID_REDSTONE_ORE)) {
             return new ItemStack(Items.REDSTONE, 2 + random.nextInt(3));
