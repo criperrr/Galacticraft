@@ -369,24 +369,21 @@ public final class AstroMinerSimulationManager {
                     record.onboardCargo.clear();
                     data.addPendingBaseDeposit(record.basePos, toDeposit);
                 }
-                // Gradually recharge offline from the base (or depot solar trickle if unloaded) at 10,000 E/s
+                // Only recharge when the Docking Base actually has stored energy — never generate free power!
                 long needed = Math.max(0L, energyCap - record.energyStored);
-                if (needed > 0L) {
+                long pulled = 0L;
+                if (needed > 0L && level.isLoaded(record.basePos)
+                        && level.getBlockEntity(record.basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
                     long step = Math.min(10_000L, needed);
-                    if (level.isLoaded(record.basePos)
-                            && level.getBlockEntity(record.basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
-                        long pulled = baseBe.extractEnergyForMiner(step);
-                        record.energyStored += pulled;
-                        if (pulled == 0L && record.energyStored < (long) (energyCap * 0.40)) {
-                            record.phase = SimPhase.LOW_POWER;
-                            data.setDirty();
-                            return;
-                        }
-                    } else {
-                        record.energyStored += step;
-                    }
+                    pulled = baseBe.extractEnergyForMiner(step);
+                    record.energyStored += pulled;
                 }
                 if (record.energyStored >= (long) (energyCap * 0.95)) {
+                    record.phase = SimPhase.TRANSIT_TO_ASTEROID;
+                } else if (pulled == 0L && record.energyStored < (long) (energyCap * 0.40)) {
+                    record.phase = SimPhase.LOW_POWER;
+                } else if (pulled == 0L) {
+                    // Base has no energy to top up, but miner still has enough onboard charge for another trip
                     record.phase = SimPhase.TRANSIT_TO_ASTEROID;
                 }
                 data.setDirty();

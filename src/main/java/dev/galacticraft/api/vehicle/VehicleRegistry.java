@@ -163,15 +163,15 @@ public final class VehicleRegistry {
             parts.put("thruster_rl", PART_ION_THRUSTER);
             parts.put("thruster_rr", PART_ION_THRUSTER);
             parts.put("motor_main", PART_LOX_ENGINE);
-            parts.put("powerplant_main", PART_RTG_CORE);
-            parts.put("powerplant_aux", PART_BATTERY_BANK);
+            parts.put("powerplant_main", PART_BATTERY_BANK);
+            parts.put("powerplant_aux", PART_SOLAR_ARRAY);
             parts.put("mining_laser", PART_MINING_LASER_MK1);
             parts.put("cargo_left", PART_ORE_HOPPER_BAY);
             parts.put("cargo_right", PART_ORE_HOPPER_BAY);
             parts.put("ai_core_slot", PART_AI_CORE);
             parts.put("seat_pilot", PART_PILOT_SEAT);
             parts.put("instrument_sensor", PART_CAMERA_MAST);
-            return new VehicleConfiguration(CHASSIS_ASTRO_MINER, parts, 0xD99A2B, 80_000L, 0L);
+            return new VehicleConfiguration(CHASSIS_ASTRO_MINER, parts, 0xD99A2B, 55_000L, 0L);
         }
         if (CHASSIS_LIGHT_AIRPLANE.equals(chassisId)) {
             Map<String, ResourceLocation> parts = new LinkedHashMap<>();

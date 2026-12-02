@@ -2309,7 +2309,25 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         }
         if (this.derivedStats.hasSolarRecharge() && this.level().isDay() && this.level().canSeeSky(this.blockPosition().above())) {
             PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(this.level());
-            gain += Math.round(60.0 * env.solarIrradianceFactor());
+            if (this.isSpaceMiner()) {
+                // Auxiliary solar panels on Astro Miners only offset ~15-20% of active mining/flight draw
+                // to extend range — never recharge a docked/idle miner inside an unpowered bay!
+                VehicleAiState aiState = this.getAiState();
+                boolean activelyOperating = aiState == VehicleAiState.WORKING
+                        || aiState == VehicleAiState.TRANSIT
+                        || aiState == VehicleAiState.RETURN_TO_BASE
+                        || this.getControllingPassenger() != null;
+                if (activelyOperating && !this.missionController.isGuidedDockingActive()) {
+                    long activeDrawPerSec = Math.max(80L, Math.round(
+                            this.derivedStats.miningBlocksPerSecond() * this.derivedStats.miningEnergyPerBlock()
+                    ));
+                    long maxSolarOffset = Math.max(10L, Math.round(activeDrawPerSec * 0.20));
+                    long solarGain = Math.round(Math.max(15.0, 55.0 * env.solarIrradianceFactor()));
+                    gain += Math.min(maxSolarOffset, solarGain);
+                }
+            } else {
+                gain += Math.round(60.0 * env.solarIrradianceFactor());
+            }
         }
         if (gain > 0L) {
             long nextEnergy = Math.min(cap, cfg.storedEnergy() + gain);
