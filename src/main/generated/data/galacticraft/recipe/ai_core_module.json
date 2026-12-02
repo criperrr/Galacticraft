@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "F": {
+      "item": "galacticraft:frequency_module"
+    },
+    "G": {
+      "item": "minecraft:diamond"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "DWD",
+    "GFG",
+    "DWD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:ai_core_module"
+  }
+}

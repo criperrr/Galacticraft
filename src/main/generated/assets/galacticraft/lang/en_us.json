@@ -1717,6 +1717,7 @@
   "manual.galacticraft.title": "Aerospace Engineering Manual",
   "manual.galacticraft.toast.open_hint": "Press [%s] to inspect",
   "manual.galacticraft.toast.unlocked_header": "New Compendium Entry",
+  "message.galacticraft.asteroids.zero_g_arrival": "Zero-G Asteroid Belt arrival — Shift to EVA, Space to depart.",
   "message.galacticraft.astro_miner_base.already_linked": "This Docking Base already has a linked Astro Miner.",
   "message.galacticraft.astro_miner_base.incomplete_miner": "Astro Miner is missing required parts or AI Core!",
   "message.galacticraft.astro_miner_base.linked_success": "Astro Miner linked to Docking Base! Open console to deploy.",
