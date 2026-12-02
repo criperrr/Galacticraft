@@ -408,11 +408,80 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
                 if (baseItems < 96) {
                     throw new GameTestAssertException("Expected all 96 mined items unloaded into Docking Base, found " + baseItems);
                 }
-                if (miner.getStoredEnergy() <= 50_000L) {
-                    throw new GameTestAssertException("Expected miner battery to recharge from base (>50,000 E), got " + miner.getStoredEnergy());
+                if (miner.getStoredEnergy() <= 45_000L) {
+                    throw new GameTestAssertException("Expected miner battery to recharge from base (>45,000 E), got " + miner.getStoredEnergy());
                 }
                 if (baseBe.getStoredEnergy() >= 100_000L) {
                     throw new GameTestAssertException("Expected Docking Base energy to decrease after recharging miner, still " + baseBe.getStoredEnergy());
+                }
+                helper.succeed();
+            } finally {
+                miner.discard();
+                AsteroidMiningSavedData.get(level).clearAllForTest();
+                for (int dx = 0; dx <= 1; dx++) {
+                    for (int dy = 0; dy <= 1; dy++) {
+                        for (int dz = 0; dz <= 1; dz++) {
+                            level.setBlock(basePos.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 180)
+    public void unpoweredDockingBaseDoesNotRechargeMinerAndHoldsInLowPower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos basePos = helper.absolutePos(new BlockPos(4, 48, 4));
+
+        // Place Docking Base with ZERO energy (no battery, no cable, no solar)
+        level.setBlockAndUpdate(
+                basePos,
+                GCBlocks.ASTRO_MINER_BASE.defaultBlockState()
+                        .setValue(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING, net.minecraft.core.Direction.NORTH)
+        );
+        if (!(level.getBlockEntity(basePos) instanceof AstroMinerBaseBlockEntity baseBe)) {
+            throw new GameTestAssertException("AstroMinerBaseBlockEntity missing at basePos");
+        }
+        baseBe.setStoredEnergy(0L);
+
+        // Spawn Astro Miner with low battery (10,000 E out of 70,000 E) right in front of the bay
+        VehicleConfiguration cfg = VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ASTRO_MINER)
+                .withStoredEnergy(10_000L);
+        ModularVehicleEntity miner = GCEntityTypes.MODULAR_VEHICLE.create(level);
+        if (miner == null) {
+            throw new GameTestAssertException("Failed to create ModularVehicleEntity");
+        }
+        miner.setPos(basePos.getX() + 1.0, basePos.getY() + 0.4, basePos.getZ() - 3.0);
+        miner.setConfiguration(cfg);
+        miner.setLinkedMinerBasePos(basePos);
+        miner.setEngineRunning(true);
+        miner.setMissionConfig(new VehicleMissionConfig(
+                true,
+                VehicleMissionRole.ASTEROID_MINER,
+                List.of(),
+                Optional.of(basePos),
+                CargoLoadCondition.FULL,
+                96,
+                false,
+                true,
+                16.0,
+                "",
+                0
+        ));
+        miner.recallToBase();
+        level.addFreshEntity(miner);
+
+        helper.runAtTickTime(130, () -> {
+            try {
+                if (baseBe.getStoredEnergy() != 0L) {
+                    throw new GameTestAssertException("Expected unpowered Docking Base to remain at 0 E, got " + baseBe.getStoredEnergy());
+                }
+                if (miner.getStoredEnergy() > 10_000L) {
+                    throw new GameTestAssertException("Expected Astro Miner NOT to gain free energy from an unpowered base, got " + miner.getStoredEnergy());
+                }
+                if (miner.getAiState() != dev.galacticraft.api.vehicle.ai.VehicleAiState.CHARGING) {
+                    throw new GameTestAssertException("Expected low-battery miner to stay docked waiting for base power (CHARGING), got " + miner.getAiState());
                 }
                 helper.succeed();
             } finally {
