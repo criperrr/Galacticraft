@@ -35,7 +35,10 @@ import dev.galacticraft.mod.content.vehicle.mining.AsteroidMiningSavedData.SimPh
 import dev.galacticraft.mod.content.vehicle.mining.AstroMinerSimulationManager;
 import dev.galacticraft.mod.screen.AstroMinerBaseMenu;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -59,6 +62,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
+import team.reborn.energy.api.EnergyStorageUtil;
 import team.reborn.energy.api.base.SimpleEnergyStorage;
 
 import java.util.ArrayList;
@@ -82,6 +86,14 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
     public static final int ACTION_RECALL = 2;
 
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SLOTS) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            AstroMinerBaseBlockEntity.this.setChanged();
+        }
+    };
+
+    private final SimpleContainer batteryInventory = new SimpleContainer(1) {
         @Override
         public void setChanged() {
             super.setChanged();
@@ -146,6 +158,10 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
         return this.inventory;
     }
 
+    public @NotNull SimpleContainer getBatteryInventory() {
+        return this.batteryInventory;
+    }
+
     public @NotNull InventoryStorage getItemStorage(@Nullable Direction side) {
         return InventoryStorage.of(this.inventory, side);
     }
@@ -169,6 +185,20 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
     public void setStoredEnergy(long amount) {
         this.energyStorage.amount = Math.clamp(amount, 0L, ENERGY_CAPACITY);
         this.setChanged();
+    }
+
+    /**
+     * Transfers up to {@code maxAmount} energy from this Docking Base's internal power buffer
+     * to a docked Astro Miner. Returns the actual energy extracted.
+     */
+    public long extractEnergyForMiner(long maxAmount) {
+        if (maxAmount <= 0L || this.energyStorage.amount <= 0L) {
+            return 0L;
+        }
+        long extracted = Math.min(maxAmount, this.energyStorage.amount);
+        this.energyStorage.amount -= extracted;
+        this.setChanged();
+        return extracted;
     }
 
     /**
@@ -275,14 +305,27 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
     }
 
     public static void serverTick(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull AstroMinerBaseBlockEntity be) {
-        if (!(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % 20L != 0L) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+
+        // Fast per-tick battery slot discharge so inserted Galacticraft batteries smoothly charge the base
+        if (!be.batteryInventory.getItem(0).isEmpty() && be.energyStorage.amount < ENERGY_CAPACITY) {
+            SingleSlotStorage<ItemVariant> slot = InventoryStorage.of(be.batteryInventory, null).getSlot(0);
+            EnergyStorage itemEnergy = ContainerItemContext.ofSingleSlot(slot).find(EnergyStorage.ITEM);
+            if (itemEnergy != null) {
+                EnergyStorageUtil.move(itemEnergy, be.energyStorage, ENERGY_IO_RATE, null);
+            }
+        }
+
+        if (serverLevel.getGameTime() % 20L != 0L) {
             return;
         }
         AsteroidMiningSavedData data = AsteroidMiningSavedData.get(serverLevel);
 
         // 0. Passive vacuum solar recharge when exposed to sky (keeps orbital mini-stations self-powered!)
         if (serverLevel.canSeeSky(pos.above(2)) && be.energyStorage.amount < ENERGY_CAPACITY) {
-            be.energyStorage.amount = Math.min(ENERGY_CAPACITY, be.energyStorage.amount + 300L);
+            be.energyStorage.amount = Math.min(ENERGY_CAPACITY, be.energyStorage.amount + 400L);
             be.setChanged();
         }
 
@@ -301,16 +344,21 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
             }
         }
 
-        // 2. Refresh telemetry counters for open menus
+        // 2. Refresh telemetry counters for open menus (also sync live entity energy when materialized)
         be.syncedPendingDeposits = data.getPendingDepositCount(pos);
         if (be.linkedMinerId != null) {
             AstroMinerRecord rec = data.getMiner(be.linkedMinerId);
             if (rec != null) {
+                long liveEnergy = rec.energyStored;
+                if (rec.materialized && serverLevel.getEntity(rec.minerId) instanceof ModularVehicleEntity liveVehicle) {
+                    liveEnergy = liveVehicle.getStoredEnergy();
+                    rec.energyStored = liveEnergy;
+                }
                 be.syncedPhaseOrdinal = rec.phase.ordinal();
                 be.syncedAsteroidsCompleted = rec.asteroidsCompleted;
                 be.syncedBlocksMined = (int) Math.min(Integer.MAX_VALUE, rec.totalBlocksMined);
                 long cap = Math.max(1L, VehicleRegistry.computeStats(rec.configuration).energyCapacity());
-                be.syncedMinerEnergyPct = (int) Math.clamp((rec.energyStored * 100L) / cap, 0L, 100L);
+                be.syncedMinerEnergyPct = (int) Math.clamp((liveEnergy * 100L) / cap, 0L, 100L);
             } else {
                 be.syncedPhaseOrdinal = SimPhase.DOCKED_IDLE.ordinal();
             }
@@ -360,6 +408,10 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
             }
         }
         tag.put("Items", items);
+        ItemStack battery = this.batteryInventory.getItem(0);
+        if (!battery.isEmpty()) {
+            tag.put("Battery", battery.save(registries));
+        }
     }
 
     @Override
@@ -375,6 +427,11 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
             if (slot >= 0 && slot < INVENTORY_SLOTS) {
                 ItemStack.parse(registries, itemTag).ifPresent(stack -> this.inventory.setItem(slot, stack));
             }
+        }
+        this.batteryInventory.clearContent();
+        if (tag.contains("Battery", Tag.TAG_COMPOUND)) {
+            ItemStack.parse(registries, tag.getCompound("Battery"))
+                    .ifPresent(stack -> this.batteryInventory.setItem(0, stack));
         }
     }
 

@@ -24,6 +24,7 @@ package dev.galacticraft.mod.screen;
 
 import dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity;
 import dev.galacticraft.mod.content.vehicle.mining.AsteroidMiningSavedData.SimPhase;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -36,14 +37,19 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import team.reborn.energy.api.EnergyStorage;
 
 /**
- * Container menu for the {@code 2x2x2} Astro Miner Docking Base: 54 ore output slots (6x9)
- * plus live synced telemetry counters and player inventory.
+ * Container menu for the {@code 2x2x2} Astro Miner Docking Base: 54 ore output slots (6x9),
+ * 1 dedicated battery charging slot, live synced telemetry counters, and player inventory.
  */
 public class AstroMinerBaseMenu extends AbstractContainerMenu {
+    public static final int BATTERY_SLOT_INDEX = AstroMinerBaseBlockEntity.INVENTORY_SLOTS;
+    private static final int PLAYER_INV_START = BATTERY_SLOT_INDEX + 1;
+
     public final BlockPos blockPos;
     private final Container container;
+    private final Container batteryContainer;
     private final ContainerData data;
 
     public AstroMinerBaseMenu(int syncId, Inventory playerInventory, BlockPos pos) {
@@ -59,6 +65,7 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
         super(GCMenuTypes.ASTRO_MINER_BASE, syncId);
         this.blockPos = pos;
         this.container = blockEntity != null ? blockEntity.getInventory() : new SimpleContainer(AstroMinerBaseBlockEntity.INVENTORY_SLOTS);
+        this.batteryContainer = blockEntity != null ? blockEntity.getBatteryInventory() : new SimpleContainer(1);
         this.data = blockEntity != null ? blockEntity.getContainerData() : new SimpleContainerData(8);
         this.addDataSlots(this.data);
 
@@ -68,6 +75,19 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
                 this.addSlot(new Slot(this.container, col + row * 9, 8 + col * 18, 52 + row * 18));
             }
         }
+
+        // Dedicated battery charging slot at (150, 29) — drains Galacticraft/Fabric batteries into the base buffer
+        this.addSlot(new Slot(this.batteryContainer, 0, 150, 29) {
+            @Override
+            public boolean mayPlace(@NotNull ItemStack stack) {
+                return isBatteryItem(stack);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+        });
 
         // Player inventory (3 rows x 9 cols) starting at (8, 174)
         for (int row = 0; row < 3; row++) {
@@ -80,6 +100,14 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 232));
         }
+    }
+
+    public static boolean isBatteryItem(@NotNull ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        EnergyStorage storage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        return storage != null && storage.supportsExtraction();
     }
 
     public long getBaseEnergy() {
@@ -121,10 +149,12 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
         if (slot.hasItem()) {
             ItemStack stack = slot.getItem();
             copy = stack.copy();
-            if (index < AstroMinerBaseBlockEntity.INVENTORY_SLOTS) {
-                if (!this.moveItemStackTo(stack, AstroMinerBaseBlockEntity.INVENTORY_SLOTS, this.slots.size(), true)) {
+            if (index < PLAYER_INV_START) {
+                if (!this.moveItemStackTo(stack, PLAYER_INV_START, this.slots.size(), true)) {
                     return ItemStack.EMPTY;
                 }
+            } else if (isBatteryItem(stack) && this.moveItemStackTo(stack, BATTERY_SLOT_INDEX, BATTERY_SLOT_INDEX + 1, false)) {
+                // Moved battery directly into the charging slot
             } else if (!this.moveItemStackTo(stack, 0, AstroMinerBaseBlockEntity.INVENTORY_SLOTS, false)) {
                 return ItemStack.EMPTY;
             }

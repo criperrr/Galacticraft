@@ -108,13 +108,15 @@ public final class AstroMinerOutpostBuilder {
             }
         }
 
-        // 3. Place the 2x2x2 Astro Miner Docking Base master + 7 proxy blocks
+        // 3. Place the 2x2x2 Astro Miner Docking Base master + 7 proxy blocks (open bay facing NORTH)
+        Direction bayFacing = Direction.NORTH;
         level.setBlock(
                 basePos,
-                GCBlocks.ASTRO_MINER_BASE.defaultBlockState().setValue(AstroMinerBaseBlock.FACING, Direction.NORTH),
+                GCBlocks.ASTRO_MINER_BASE.defaultBlockState().setValue(AstroMinerBaseBlock.FACING, bayFacing),
                 Block.UPDATE_ALL
         );
-        BlockState partBase = GCBlocks.ASTRO_MINER_BASE_PART.defaultBlockState();
+        BlockState partBase = GCBlocks.ASTRO_MINER_BASE_PART.defaultBlockState()
+                .setValue(AstroMinerBasePartBlock.FACING, bayFacing);
         for (int dx = 0; dx <= 1; dx++) {
             for (int dy = 0; dy <= 1; dy++) {
                 for (int dz = 0; dz <= 1; dz++) {
@@ -138,16 +140,16 @@ public final class AstroMinerOutpostBuilder {
         }
         baseBe.setStoredEnergy(INITIAL_DEPOT_ENERGY);
 
-        // 4. Link miner configuration, persist record, and materialize live Astro Miner above the depot
+        // 4. Link miner configuration, persist record, and materialize live Astro Miner emerging from bay mouth
         UUID minerId = baseBe.linkMinerConfiguration(level, minerConfig, SimPhase.TRANSIT_TO_ASTEROID);
         AsteroidMiningSavedData data = AsteroidMiningSavedData.get(level);
         AstroMinerRecord record = data.getMiner(minerId);
         if (record == null) {
             return null;
         }
-        record.currentX = basePos.getX() + 1.0;
-        record.currentY = basePos.getY() + 3.2;
-        record.currentZ = basePos.getZ() + 1.0;
+        record.currentX = basePos.getX() + 1.0 + bayFacing.getStepX() * 2.8;
+        record.currentY = basePos.getY() + 0.55;
+        record.currentZ = basePos.getZ() + 1.0 + bayFacing.getStepZ() * 2.8;
 
         ModularVehicleEntity miner = AstroMinerSimulationManager.materializeMiner(level, data, record);
         if (miner == null) {

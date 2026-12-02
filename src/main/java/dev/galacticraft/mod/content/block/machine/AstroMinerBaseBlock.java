@@ -36,6 +36,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -49,6 +50,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -81,6 +84,11 @@ public class AstroMinerBaseBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
+        return AstroMinerBasePartBlock.getBayCellShape(0, 0, 0, state.getValue(FACING));
+    }
+
+    @Override
     public @Nullable BlockState getStateForPlacement(@NotNull BlockPlaceContext ctx) {
         Level level = ctx.getLevel();
         BlockPos origin = ctx.getClickedPos();
@@ -109,7 +117,9 @@ public class AstroMinerBaseBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return;
         }
-        BlockState partBase = GCBlocks.ASTRO_MINER_BASE_PART.defaultBlockState();
+        Direction facing = state.getValue(FACING);
+        BlockState partBase = GCBlocks.ASTRO_MINER_BASE_PART.defaultBlockState()
+                .setValue(AstroMinerBasePartBlock.FACING, facing);
         for (int dx = 0; dx <= 1; dx++) {
             for (int dy = 0; dy <= 1; dy++) {
                 for (int dz = 0; dz <= 1; dz++) {
@@ -135,6 +145,7 @@ public class AstroMinerBaseBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock())) {
             if (level.getBlockEntity(pos) instanceof AstroMinerBaseBlockEntity baseBe) {
                 Containers.dropContents(level, pos, baseBe.getInventory());
+                Containers.dropContents(level, pos, baseBe.getBatteryInventory());
                 if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                     var data = dev.galacticraft.mod.content.vehicle.mining.AsteroidMiningSavedData.get(serverLevel);
                     for (ItemStack pending : data.drainPendingBaseDeposits(pos)) {

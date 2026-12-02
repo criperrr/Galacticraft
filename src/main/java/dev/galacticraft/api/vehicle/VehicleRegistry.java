@@ -786,7 +786,7 @@ public final class VehicleRegistry {
         registerPart(new VehiclePartDefinition(
                 PART_ORE_HOPPER_BAY, "item.galacticraft.ore_hopper_bay",
                 HardpointType.CARGO, VehicleSizeClass.MEDIUM,
-                75.0, 0.0, 0.0, 0.0, 0L, 0L, 27, null, 0.0, false, false, false
+                75.0, 0.0, 0.0, 0.0, 0L, 0L, 2, null, 0.0, false, false, false
         ));
 
         // Phase 5 Space Miner Thrusters & Mining Lasers

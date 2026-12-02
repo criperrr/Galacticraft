@@ -369,10 +369,35 @@ public final class AstroMinerSimulationManager {
                     record.onboardCargo.clear();
                     data.addPendingBaseDeposit(record.basePos, toDeposit);
                 }
-                // Recharge from base buffer (if base chunk is loaded, AstroMinerBaseBlockEntity also syncs)
-                record.energyStored = energyCap;
-                record.phase = SimPhase.TRANSIT_TO_ASTEROID;
+                // Gradually recharge offline from the base (or depot solar trickle if unloaded) at 10,000 E/s
+                long needed = Math.max(0L, energyCap - record.energyStored);
+                if (needed > 0L) {
+                    long step = Math.min(10_000L, needed);
+                    if (level.isLoaded(record.basePos)
+                            && level.getBlockEntity(record.basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
+                        long pulled = baseBe.extractEnergyForMiner(step);
+                        record.energyStored += pulled;
+                        if (pulled == 0L && record.energyStored < (long) (energyCap * 0.40)) {
+                            record.phase = SimPhase.LOW_POWER;
+                            data.setDirty();
+                            return;
+                        }
+                    } else {
+                        record.energyStored += step;
+                    }
+                }
+                if (record.energyStored >= (long) (energyCap * 0.95)) {
+                    record.phase = SimPhase.TRANSIT_TO_ASTEROID;
+                }
                 data.setDirty();
+            }
+            case LOW_POWER -> {
+                if (level.isLoaded(record.basePos)
+                        && level.getBlockEntity(record.basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe
+                        && baseBe.getStoredEnergy() > 0L) {
+                    record.phase = SimPhase.UNLOADING;
+                    data.setDirty();
+                }
             }
             default -> {
                 // DOCKED_IDLE, PAUSED, LOW_POWER

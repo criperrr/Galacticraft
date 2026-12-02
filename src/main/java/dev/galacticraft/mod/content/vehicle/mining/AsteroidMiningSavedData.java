@@ -115,7 +115,7 @@ public final class AsteroidMiningSavedData extends SavedData {
         }
 
         public int maxCargoStacks() {
-            return Math.max(9, VehicleRegistry.computeStats(this.configuration).totalCargoSlots());
+            return Math.max(1, VehicleRegistry.computeStats(this.configuration).totalCargoSlots());
         }
 
         public boolean isCargoFull() {

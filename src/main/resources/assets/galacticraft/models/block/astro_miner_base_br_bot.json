@@ -1,0 +1,355 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "galacticraft:block/astro_miner_base_hull",
+    "hull": "galacticraft:block/astro_miner_base_hull",
+    "top": "galacticraft:block/astro_miner_base_top",
+    "pad": "galacticraft:block/astro_miner_base_pad",
+    "core": "galacticraft:block/astro_miner_base_bay_core",
+    "port": "galacticraft:block/astro_miner_base_port",
+    "hazard": "galacticraft:block/astro_miner_base_hazard"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        4,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#pad",
+          "uv": [
+            0,
+            0,
+            16,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            16,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#pad",
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#port",
+          "uv": [
+            0,
+            12,
+            10,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#pad",
+          "uv": [
+            0,
+            12,
+            10,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        10
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#core",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#port",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#port",
+          "uv": [
+            10,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#hull",
+          "uv": [
+            10,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        4,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#hull",
+          "uv": [
+            12,
+            0,
+            16,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#hull",
+          "uv": [
+            12,
+            0,
+            16,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#hull",
+          "uv": [
+            12,
+            0,
+            16,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#hull",
+          "uv": [
+            12,
+            0,
+            16,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#port",
+          "uv": [
+            0,
+            0,
+            10,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            10,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        4,
+        0
+      ],
+      "to": [
+        11,
+        5,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#core",
+          "uv": [
+            8,
+            0,
+            11,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#pad",
+          "uv": [
+            8,
+            0,
+            11,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#core",
+          "uv": [
+            8,
+            11,
+            11,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#core",
+          "uv": [
+            8,
+            11,
+            11,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#hazard",
+          "uv": [
+            0,
+            11,
+            10,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#hazard",
+          "uv": [
+            0,
+            11,
+            10,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        6,
+        9
+      ],
+      "to": [
+        10,
+        15,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#hazard",
+          "uv": [
+            1,
+            9,
+            10,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#hazard",
+          "uv": [
+            1,
+            9,
+            10,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#core",
+          "uv": [
+            1,
+            1,
+            10,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#core",
+          "uv": [
+            1,
+            1,
+            10,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#hazard",
+          "uv": [
+            9,
+            1,
+            10,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#core",
+          "uv": [
+            9,
+            1,
+            10,
+            10
+          ]
+        }
+      }
+    }
+  ]
+}
