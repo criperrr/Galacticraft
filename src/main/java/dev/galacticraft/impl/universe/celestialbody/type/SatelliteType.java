@@ -126,6 +126,49 @@ public class SatelliteType extends CelestialBodyType<SatelliteConfig> implements
         return count;
     }
 
+    /**
+     * Grants trusted access to {@code playerUuid} when running in a non-LAN singleplayer world so
+     * offline/dev UUID changes never lock the sole local player out of existing stations.
+     *
+     * @return {@code true} if {@code ownership} was modified
+     */
+    public static boolean grantSingleplayerAccess(
+            boolean singleplayer,
+            boolean published,
+            @NotNull java.util.UUID playerUuid,
+            @NotNull SatelliteOwnershipData ownership
+    ) {
+        if (!singleplayer || published) {
+            return false;
+        }
+        if (ownership.owner().equals(playerUuid) || ownership.trusted().contains(playerUuid)) {
+            return false;
+        }
+        ownership.trust(playerUuid);
+        return true;
+    }
+
+    /**
+     * In singleplayer worlds not published to LAN, grants access and management permission to the
+     * local player for any existing satellites in the save whose owner UUID differs (for example
+     * across development sessions with randomized offline UUIDs or migrated singleplayer saves),
+     * while leaving multiplayer and LAN server privacy rules untouched.
+     */
+    public static int syncSingleplayerOwnership(@NotNull MinecraftServer server, @NotNull ServerPlayer player) {
+        if (!server.isSingleplayer() || server.isPublished()) {
+            return 0;
+        }
+        int updated = 0;
+        SatelliteAccessor accessor = (SatelliteAccessor) server;
+        for (CelestialBody<SatelliteConfig, SatelliteType> satellite : accessor.galacticraft$getSatellites().values()) {
+            if (grantSingleplayerAccess(true, false, player.getUUID(), satellite.config().getOwnershipData())) {
+                accessor.galacticraft$updateSatellite(satellite);
+                updated++;
+            }
+        }
+        return updated;
+    }
+
     public static ResourceLocation allocateSatelliteId(
             ResourceKey<CelestialBody<?, ?>> parent,
             String playerName,

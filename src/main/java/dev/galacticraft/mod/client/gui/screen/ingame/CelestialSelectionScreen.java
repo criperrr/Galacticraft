@@ -301,7 +301,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
         return children;
     }
 
-    protected boolean canCreateSpaceStation(CelestialBody<?, ?> body) {
+    protected boolean isSpaceStationOrbitEligible(CelestialBody<?, ?> body) {
         if (body == null || this.mapMode || !this.canCreateStations || !body.isOrbitable()) {
             return false;
         }
@@ -319,11 +319,12 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return false;
         }
 
-        if (this.data != null && !this.data.canTravel(this.manager, this.fromBody, body)) {
-            return false;
-        }
+        return this.data == null || this.data.canTravel(this.manager, this.fromBody, body);
+    }
 
-        return this.countStationsAt(body) < SatelliteType.MAX_STATIONS_PER_BODY;
+    protected boolean canCreateSpaceStation(CelestialBody<?, ?> body) {
+        return this.isSpaceStationOrbitEligible(body)
+                && this.countStationsAt(body) < SatelliteType.MAX_STATIONS_PER_BODY;
     }
 
     private int countStationsAt(CelestialBody<?, ?> body) {
@@ -1057,25 +1058,33 @@ public class CelestialSelectionScreen extends CelestialScreen {
     }
 
     private void drawSpaceStationCreationPrompt(GuiGraphics gui, Graphics graphics, int mouseX, int mouseY) {
-        if (!this.canCreateSpaceStation(this.selectedBody) || this.isSatellite(this.selectedBody)) {
+        if (!this.isSpaceStationOrbitEligible(this.selectedBody) || this.isSatellite(this.selectedBody)) {
             return;
         }
+
+        int existingStations = this.countStationsAt(this.selectedBody);
+        boolean limitReached = existingStations >= SatelliteType.MAX_STATIONS_PER_BODY;
 
         SatelliteRecipe recipe = ((Orbitable) this.selectedBody.type()).satelliteRecipe(this.selectedBody.config());
         List<Boolean> hasIngredients = recipe == null ? List.of() : recipe.ingredients().stream()
                 .map(pair -> this.hasStationCreationIngredient(pair.getFirst(), pair.getSecond()))
                 .toList();
 
-        boolean validInputMaterials = this.minecraft.player.hasInfiniteMaterials() || !hasIngredients.contains(false);
+        boolean validInputMaterials = !limitReached && (this.minecraft.player.hasInfiniteMaterials() || !hasIngredients.contains(false));
 
-        final int rows = (int) Math.ceil(Math.max(hasIngredients.size(), 1) / 4.0);
+        final int rows = limitReached ? 1 : (int) Math.ceil(Math.max(hasIngredients.size(), 1) / 4.0);
         final int rowHeight = 25;
         final int x = RHS - CREATE_SS_PANEL_WIDTH - 2;
         final int centerX = x + (int) Math.ceil(CREATE_SS_PANEL_WIDTH / 2.0);
         final int y = LHS + 134;
 
+        Component headerText = limitReached
+                ? Component.translatable(Translations.CelestialSelection.SPACE_STATION_LIMIT_REACHED, existingStations, SatelliteType.MAX_STATIONS_PER_BODY)
+                : Component.translatable(Translations.CelestialSelection.CAN_CREATE_SPACE_STATION)
+                        .append(Component.literal(" (" + existingStations + "/" + SatelliteType.MAX_STATIONS_PER_BODY + ")"));
+
         try (Graphics.TextureColor texture = graphics.textureColor(CELESTIAL_SELECTION)) {
-            int canCreateLength = Math.max(0, texture.getSplitStringLines(Component.translatable(Translations.CelestialSelection.CAN_CREATE_SPACE_STATION), 91) - 2);
+            int canCreateLength = Math.max(0, texture.getSplitStringLines(headerText, 91) - 2);
 
             texture.blit(RHS - 79, y - CREATE_SS_PANEL_CAP_HEIGHT - 1, CREATE_SS_PANEL_CAP_WIDTH, CREATE_SS_PANEL_CAP_HEIGHT, CREATE_SS_PANEL_CAP_U, CREATE_SS_PANEL_CAP_V, CREATE_SS_PANEL_CAP_WIDTH, CREATE_SS_PANEL_CAP_HEIGHT, BLUE);
             texture.blit(x, y, CREATE_SS_PANEL_WIDTH, 4, CREATE_SS_PANEL_U, CREATE_SS_PANEL_V, CREATE_SS_PANEL_WIDTH, 4, BLUE);
@@ -1105,15 +1114,20 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
             texture.blit(x, createSpaceStationButtonY, CREATE_SS_PANEL_BUTTON_WIDTH, CREATE_SS_PANEL_BUTTON_HEIGHT, CREATE_SS_PANEL_BUTTON_U, CREATE_SS_PANEL_BUTTON_V, buttonColor);
 
-            int pulse = (int) ((Math.sin(this.ticksSinceMenuOpenF / 5.0) * 0.5 + 0.5) * 255);
-            texture.drawSplitText(Component.translatable(Translations.CelestialSelection.CAN_CREATE_SPACE_STATION), centerX, y + 3, CREATE_SS_PANEL_WIDTH - 2, FastColor.ARGB32.color(255, pulse, 255, pulse));
+            int headerColor = limitReached
+                    ? FastColor.ARGB32.color(255, 255, 110, 110)
+                    : FastColor.ARGB32.color(255, (int) ((Math.sin(this.ticksSinceMenuOpenF / 5.0) * 0.5 + 0.5) * 255), 255, (int) ((Math.sin(this.ticksSinceMenuOpenF / 5.0) * 0.5 + 0.5) * 255));
+            texture.drawSplitText(headerText, centerX, y + 3, CREATE_SS_PANEL_WIDTH - 2, headerColor);
 
             if (!this.mapMode) {
-                texture.drawSplitText(Component.translatable(Translations.CelestialSelection.CREATE_SPACE_STATION), centerX, createSpaceStationButtonY + 2, CREATE_SS_PANEL_WIDTH - 2, WHITE);
+                Component buttonLabel = limitReached
+                        ? Component.translatable(Translations.CelestialSelection.SPACE_STATION_LIMIT_MAX, existingStations, SatelliteType.MAX_STATIONS_PER_BODY)
+                        : Component.translatable(Translations.CelestialSelection.CREATE_SPACE_STATION);
+                texture.drawSplitText(buttonLabel, centerX, createSpaceStationButtonY + 2, CREATE_SS_PANEL_WIDTH - 2, WHITE);
             }
         }
 
-        if (recipe != null) {
+        if (recipe != null && !limitReached) {
             this.drawSpaceStationRecipeItems(gui, graphics, mouseX, mouseY, recipe, hasIngredients, validInputMaterials, x, createSpaceStationButtonY, rowHeight, rows);
         }
     }

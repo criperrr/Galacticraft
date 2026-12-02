@@ -25,6 +25,7 @@ package dev.galacticraft.impl.internal.mixin.gear;
 import dev.galacticraft.api.accessor.SatelliteAccessor;
 import dev.galacticraft.impl.network.s2c.AddSatellitePayload;
 import dev.galacticraft.impl.network.s2c.GearInvPayload;
+import dev.galacticraft.impl.universe.celestialbody.type.SatelliteType;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.Connection;
@@ -58,6 +59,9 @@ public abstract class PlayerListMixin {
         for (ServerPlayer remote : tracking) {
             ServerPlayNetworking.send(remote, gearInvPayload);
         }
+
+        // Ensure singleplayer local player retains access across offline/dev UUID changes before syncing
+        SatelliteType.syncSingleplayerOwnership(player.server, player);
 
         // Sync the list of satellites with new players
         ((SatelliteAccessor) player.server).galacticraft$getSatellites().forEach((id, satellite) -> {

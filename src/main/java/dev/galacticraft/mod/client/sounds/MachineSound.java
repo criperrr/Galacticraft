@@ -87,6 +87,9 @@ public class MachineSound extends AbstractTickableSoundInstance {
     }
 
     protected void setPosition() {
+        if (this.machine == null) {
+            return;
+        }
         this.x = machine.getBlockPos().getX();
         this.y = machine.getBlockPos().getY();
         this.z = machine.getBlockPos().getZ();

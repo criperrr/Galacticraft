@@ -1852,6 +1852,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(CelestialSelection.CAN_CREATE_SPACE_STATION, "A Space Station can be created here!");
         this.add(CelestialSelection.CANNOT_CREATE_SPACE_STATION, "Cannot Create Space Station");
         this.add(CelestialSelection.CREATE_SPACE_STATION, "Create");
+        this.add(CelestialSelection.SPACE_STATION_LIMIT_REACHED, "Orbital limit reached (%s/%s)");
+        this.add(CelestialSelection.SPACE_STATION_LIMIT_MAX, "Limit: %s/%s");
         this.add(CelestialSelection.DAY_NIGHT_CYCLE, "Day/Night Cycle");
         this.add(CelestialSelection.SURFACE_GRAVITY, "Surface Gravity");
         this.add(CelestialSelection.SURFACE_COMPOSITION, "Surface Composition");
