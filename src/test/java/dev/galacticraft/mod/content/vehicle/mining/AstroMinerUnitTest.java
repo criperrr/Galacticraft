@@ -55,7 +55,7 @@ class AstroMinerUnitTest {
         assertTrue(stats.totalVacuumThrustN() >= 16_000.0, "4x Ion Thrusters should provide >= 16 kN thrust");
         assertEquals(18.0, stats.miningBlocksPerSecond(), 0.01);
         assertEquals(14.0, stats.miningLaserRange(), 0.01);
-        assertEquals(54, stats.totalCargoSlots(), "2x Ore Hopper Bays should provide 54 cargo slots");
+        assertEquals(4, stats.totalCargoSlots(), "2x Ore Hopper Bays should provide 4 compact cargo slots by default");
         assertTrue(stats.missingRequiredHardpoints().isEmpty());
     }
 

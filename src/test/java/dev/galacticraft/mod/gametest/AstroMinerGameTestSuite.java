@@ -351,4 +351,81 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             rocket.discard();
         }
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+    public void dockingBaseTransfersRealEnergyAndDwellsDuringGradualUnload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos basePos = helper.absolutePos(new BlockPos(4, 46, 4));
+
+        // Place Docking Base facing NORTH with 100,000 E stored energy
+        level.setBlockAndUpdate(
+                basePos,
+                GCBlocks.ASTRO_MINER_BASE.defaultBlockState()
+                        .setValue(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING, net.minecraft.core.Direction.NORTH)
+        );
+        if (!(level.getBlockEntity(basePos) instanceof AstroMinerBaseBlockEntity baseBe)) {
+            throw new GameTestAssertException("AstroMinerBaseBlockEntity missing at basePos");
+        }
+        baseBe.setStoredEnergy(100_000L);
+
+        // Spawn Astro Miner right in front of the open NORTH bay mouth with low battery & 2 stacks of ore
+        VehicleConfiguration cfg = VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ASTRO_MINER)
+                .withStoredEnergy(15_000L);
+        ModularVehicleEntity miner = GCEntityTypes.MODULAR_VEHICLE.create(level);
+        if (miner == null) {
+            throw new GameTestAssertException("Failed to create ModularVehicleEntity");
+        }
+        miner.setPos(basePos.getX() + 1.0, basePos.getY() + 0.4, basePos.getZ() - 3.2);
+        miner.setConfiguration(cfg);
+        miner.setLinkedMinerBasePos(basePos);
+        miner.setEngineRunning(true);
+        miner.insertIntoCargo(new ItemStack(GCBlocks.ASTEROID_ROCK, 64));
+        miner.insertIntoCargo(new ItemStack(GCBlocks.ILMENITE_ORE, 32));
+        miner.setMissionConfig(new VehicleMissionConfig(
+                true,
+                VehicleMissionRole.ASTEROID_MINER,
+                List.of(),
+                Optional.of(basePos),
+                CargoLoadCondition.FULL,
+                96,
+                false,
+                true,
+                16.0,
+                "",
+                0
+        ));
+        miner.recallToBase();
+        level.addFreshEntity(miner);
+
+        // After 160 ticks, miner should have glided into the bay, dwelled >=60 ticks, deposited 96 items,
+        // and drained real energy from baseBe into its onboard battery.
+        helper.runAtTickTime(160, () -> {
+            try {
+                int baseItems = 0;
+                for (int i = 0; i < AstroMinerBaseBlockEntity.INVENTORY_SLOTS; i++) {
+                    baseItems += baseBe.getInventory().getItem(i).getCount();
+                }
+                if (baseItems < 96) {
+                    throw new GameTestAssertException("Expected all 96 mined items unloaded into Docking Base, found " + baseItems);
+                }
+                if (miner.getStoredEnergy() <= 50_000L) {
+                    throw new GameTestAssertException("Expected miner battery to recharge from base (>50,000 E), got " + miner.getStoredEnergy());
+                }
+                if (baseBe.getStoredEnergy() >= 100_000L) {
+                    throw new GameTestAssertException("Expected Docking Base energy to decrease after recharging miner, still " + baseBe.getStoredEnergy());
+                }
+                helper.succeed();
+            } finally {
+                miner.discard();
+                AsteroidMiningSavedData.get(level).clearAllForTest();
+                for (int dx = 0; dx <= 1; dx++) {
+                    for (int dy = 0; dy <= 1; dy++) {
+                        for (int dz = 0; dz <= 1; dz++) {
+                            level.setBlock(basePos.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+            }
+        });
+    }
 }
