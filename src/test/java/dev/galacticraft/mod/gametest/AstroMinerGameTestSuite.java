@@ -203,4 +203,33 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             level.setBlockAndUpdate(basePos, Blocks.AIR.defaultBlockState());
         }
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+    public void asteroidRocketArrivalSpawnsHoveringWithoutLandingMinigame(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 50, 2));
+        var rocket = new dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity(
+                GCEntityTypes.MODULAR_ROCKET_FLIGHT, level
+        );
+        try {
+            var graph = dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph.EMPTY;
+            rocket.initializeAsteroidZeroGArrival(
+                    origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5,
+                    graph, 50_000L, 10_000L, List.of(), java.util.Map.of()
+            );
+            level.addFreshEntity(rocket);
+            if (rocket.getFlightPhase() != dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity.FlightPhase.ORBITAL_HOVER) {
+                throw new GameTestAssertException("Expected ORBITAL_HOVER phase on Asteroid arrival, got " + rocket.getFlightPhase());
+            }
+            if (rocket.getDeltaMovement().lengthSqr() > 1.0E-6) {
+                throw new GameTestAssertException("Expected zero velocity on Asteroid 0g arrival");
+            }
+            if (Math.abs(rocket.getPitchDeg()) > 0.01F) {
+                throw new GameTestAssertException("Expected upright 0 deg pitch on Asteroid 0g arrival");
+            }
+            helper.succeed();
+        } finally {
+            rocket.discard();
+        }
+    }
 }

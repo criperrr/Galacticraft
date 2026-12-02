@@ -109,4 +109,20 @@ class AstroMinerUnitTest {
         }
         assertEquals("asteroid_miner", VehicleMissionRole.ASTEROID_MINER.getSerializedName());
     }
+
+    @Test
+    void allVehicleBenchRecipesFitInFourInputSlotsAndAiCoreIsVisibleFirst() {
+        var all = dev.galacticraft.mod.content.vehicle.VehicleFabricatorRecipes.ALL;
+        assertFalse(all.isEmpty());
+        for (var bp : all) {
+            assertTrue(bp.costs().size() <= 4,
+                    "Blueprint " + bp.id() + " has " + bp.costs().size() + " ingredients, exceeding 4 input slots");
+        }
+        var accessories = dev.galacticraft.mod.content.vehicle.VehicleFabricatorRecipes.forCategory(
+                dev.galacticraft.api.vehicle.VehicleBenchCategory.ACCESSORIES
+        );
+        assertFalse(accessories.isEmpty());
+        assertEquals(VehicleRegistry.PART_AI_CORE, accessories.getFirst().id(),
+                "AI Core Module must be immediately visible at top of Avionics & Accessories bench");
+    }
 }
