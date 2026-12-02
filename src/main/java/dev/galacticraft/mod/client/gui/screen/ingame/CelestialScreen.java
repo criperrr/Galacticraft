@@ -159,21 +159,14 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     public CelestialScreen(Component title) {
         super(title);
 
-        this.bodiesToRender.addAll(this.celestialBodies.stream().toList());
-
-        ClientSatelliteAccessor accessor = (ClientSatelliteAccessor) Objects.requireNonNull(Minecraft.getInstance().getConnection());
-        for (CelestialBody<SatelliteConfig, SatelliteType> sat : ((SatelliteAccessor) accessor).galacticraft$getSatellites().values()) {
-            boolean present = false;
-            for (CelestialBody<?, ?> existing : this.bodiesToRender) {
-                if (existing.isSatellite() && ((SatelliteConfig) existing.config()).getId().equals(sat.config().getId())) {
-                    present = true;
-                    break;
-                }
-            }
-            if (!present) {
-                this.bodiesToRender.add(sat);
+        for (CelestialBody<?, ?> body : this.celestialBodies) {
+            if (!body.isSatellite()) {
+                this.bodiesToRender.add(body);
             }
         }
+
+        ClientSatelliteAccessor accessor = (ClientSatelliteAccessor) Objects.requireNonNull(Minecraft.getInstance().getConnection());
+        this.bodiesToRender.addAll(((SatelliteAccessor) accessor).galacticraft$getSatellites().values());
         this.sortBodiesToRender();
 
         accessor.addListener(this);
@@ -640,11 +633,15 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
 
                 if (this.isStar(body)) {
                     this.drawSolarCorona(matrices, this.getWidthForCelestialBody(body), alpha);
+                } else if (this.isSatellite(body)) {
+                    this.drawStationBeaconHalo(matrices, body, this.getWidthForCelestialBody(body), alpha);
                 }
 
                 float pulseScale = this.isSameCelestialBody(body, this.selectedBody)
-                        ? 1.0F + 0.05F * Mth.sin(this.ticksSinceSelectionF * 0.22F)
-                        : 1.0F;
+                        ? 1.0F + 0.06F * Mth.sin(this.ticksSinceSelectionF * 0.22F)
+                        : (this.isSatellite(body)
+                                ? 1.0F + 0.04F * Mth.sin(this.ticksTotalF * 0.14F + ((SatelliteConfig) body.config()).getId().hashCode())
+                                : 1.0F);
                 if (pulseScale != 1.0F) {
                     matrices.scale(pulseScale, pulseScale, 1.0F);
                 }
@@ -820,6 +817,65 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
         Graphics.blitCentered(matrices.last().pose(), 0.0F, 0.0F, coronaSize, coronaSize, 0.0F, 0, 0, 32, 32, 32, 32, CELESTIAL_SOLAR_CORONA, color);
         RenderSystem.disableBlend();
         matrices.popPose();
+    }
+
+    /**
+     * Draws an animated pulsing orbital radar/transponder halo behind each accessible space station
+     * icon so stations read clearly against the starfield and animate smoothly while orbiting.
+     */
+    protected void drawStationBeaconHalo(PoseStack matrices, CelestialBody<?, ?> station, int iconWidth, float alpha) {
+        SatelliteConfig cfg = (SatelliteConfig) station.config();
+        boolean isSelected = this.isSameCelestialBody(station, this.selectedBody);
+        boolean isPublic = cfg.getOwnershipData().open();
+        float phase = (Math.abs(cfg.getId().hashCode()) % 360) * Mth.DEG_TO_RAD;
+        float cycle = (this.ticksTotalF * 0.045F + phase) % 1.0F;
+
+        float baseRadius = iconWidth * 0.62F;
+        float pulseRadius = baseRadius * (0.95F + cycle * 0.85F);
+        float ringAlpha = alpha * (1.0F - cycle) * (isSelected ? 0.85F : 0.60F);
+
+        int r = isSelected ? 120 : (isPublic ? 90 : 80);
+        int g = isSelected ? 245 : (isPublic ? 235 : 210);
+        int b = isSelected ? 255 : (isPublic ? 155 : 255);
+
+        Matrix4f model = matrices.last().pose();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+
+        // Soft glowing transponder diamond backdrop
+        float glowHalf = iconWidth * (0.58F + 0.08F * Mth.sin(this.ticksTotalF * 0.16F + phase));
+        int glowA = (int) (alpha * (isSelected ? 110.0F : 72.0F));
+        BufferBuilder glow = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        glow.addVertex(model, 0.0F, -glowHalf, 0.0F).setColor(r, g, b, glowA)
+                .addVertex(model, -glowHalf, 0.0F, 0.0F).setColor(r, g, b, glowA)
+                .addVertex(model, 0.0F, glowHalf, 0.0F).setColor(r, g, b, glowA)
+                .addVertex(model, glowHalf, 0.0F, 0.0F).setColor(r, g, b, glowA);
+        BufferUploader.drawWithShader(glow.buildOrThrow());
+
+        // Expanding animated radar ping ring (24-segment quad annulus for consistent GPU/Sodium rendering)
+        if (ringAlpha > 0.02F) {
+            int segs = 24;
+            int a = (int) (255.0F * ringAlpha);
+            float innerR = Math.max(0.5F, pulseRadius - 0.45F);
+            float outerR = pulseRadius + 0.45F;
+            BufferBuilder ring = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            for (int i = 0; i < segs; i++) {
+                float t0 = (float) (i * (Math.PI * 2.0D / segs));
+                float t1 = (float) ((i + 1) * (Math.PI * 2.0D / segs));
+                float c0 = Mth.cos(t0);
+                float s0 = Mth.sin(t0);
+                float c1 = Mth.cos(t1);
+                float s1 = Mth.sin(t1);
+                ring.addVertex(model, c0 * innerR, s0 * innerR, 0.0F).setColor(r, g, b, a)
+                        .addVertex(model, c0 * outerR, s0 * outerR, 0.0F).setColor(r, g, b, a)
+                        .addVertex(model, c1 * outerR, s1 * outerR, 0.0F).setColor(r, g, b, a)
+                        .addVertex(model, c1 * innerR, s1 * innerR, 0.0F).setColor(r, g, b, a);
+            }
+            BufferUploader.drawWithShader(ring.buildOrThrow());
+        }
+
+        RenderSystem.disableBlend();
     }
 
     /**

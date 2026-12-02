@@ -60,9 +60,11 @@ public abstract class ClientPlayNetworkHandlerMixin implements ClientSatelliteAc
     public void galacticraft$addSatellite(CelestialBody<SatelliteConfig, SatelliteType> satellite, boolean newlyCreated) {
         ResourceLocation id = satellite.config().getId();
         this.satellites.put(id, satellite);
-        if (newlyCreated) {
-            RegistryUtil.registerUnfreeze(this.registryAccess().registryOrThrow(AddonRegistries.CELESTIAL_BODY), id, satellite);
+        var registry = this.registryAccess().registryOrThrow(AddonRegistries.CELESTIAL_BODY);
+        if (registry.containsKey(id)) {
+            RegistryUtil.unregister(registry, id);
         }
+        RegistryUtil.registerUnfreeze(registry, id, satellite);
         for (SatelliteListener listener : this.listeners) {
             listener.onSatelliteUpdated(satellite, true);
         }

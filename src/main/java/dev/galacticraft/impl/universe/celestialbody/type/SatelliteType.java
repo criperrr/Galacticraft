@@ -203,11 +203,12 @@ public class SatelliteType extends CelestialBodyType<SatelliteConfig> implements
      */
     public static CelestialPosition<?, ?> createOrbitalPosition(int slotIndex) {
         int clampedSlot = Math.floorMod(slotIndex, MAX_STATIONS_PER_BODY);
+        double orbitTime = 18.0D + clampedSlot * 4.5D;
         float orbitalDistance = 12.5F + clampedSlot * 1.4F;
         float orbitalPhase = (float) (clampedSlot * (Math.PI * 2.0D / MAX_STATIONS_PER_BODY));
         return new CelestialPosition<>(
                 OrbitalCelestialPositionType.INSTANCE,
-                new OrbitalCelestialPositionConfig(1550 + clampedSlot * 180, orbitalDistance, orbitalPhase, false)
+                new OrbitalCelestialPositionConfig(orbitTime, orbitalDistance, orbitalPhase, false)
         );
     }
 

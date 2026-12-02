@@ -109,6 +109,7 @@ public class IconCelestialDisplayType extends CelestialDisplayType<IconCelestial
 
     private static float getProportionalSpinSpeed(String texturePath) {
         // Real-life inspired relative rotation rates (Earth = 0.22 deg/tick; moons tidally locked proportional to orbit)
+        if (texturePath.endsWith("/space_station.png")) return 0.35F;
         if (texturePath.endsWith("/sol.png") || texturePath.endsWith("/sun.png")) return 0.08F;
         if (texturePath.endsWith("/jupiter.png")) return 0.36F;
         if (texturePath.endsWith("/neptune.png")) return 0.28F;

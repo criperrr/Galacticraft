@@ -177,8 +177,7 @@ public abstract class MinecraftServerMixin implements SatelliteAccessor {
                 }
                 if (config.getParent().isPresent()
                         && config.getPosition().config() instanceof dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig orbital
-                        && orbital.distance() <= 10.05D
-                        && Math.abs(orbital.phaseShift()) < 1.0E-4D) {
+                        && (orbital.orbitTime() >= 500.0D || (orbital.distance() <= 10.05D && Math.abs(orbital.phaseShift()) < 1.0E-4D))) {
                     int slotIndex = SatelliteType.countStationsForParent(this.satellites, config.getParent().get());
                     config.setPosition(SatelliteType.createOrbitalPosition(slotIndex));
                 }
