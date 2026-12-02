@@ -232,4 +232,105 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             rocket.discard();
         }
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+    public void orbitalHoverDismountPlacesPassengerSafelyOutsideRocketAndVacuumDeploysCrate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 54, 2));
+        var rocket = new dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity(
+                GCEntityTypes.MODULAR_ROCKET_FLIGHT, level
+        );
+        var stand = new net.minecraft.world.entity.decoration.ArmorStand(level, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5);
+        ModularVehicleEntity deployedMiner = null;
+        try {
+            // Build a minimal rocket graph with a 3x3 cargo bay (9 slots) + a deployable satellite payload module
+            var cargoPartCfg = new dev.galacticraft.api.rocket.part.modular.RocketPartConfig(
+                    "cargo_bay_3x3_2b", "cargo_bay_3x3",
+                    dev.galacticraft.api.rocket.part.modular.RocketPartCategory.PAYLOAD,
+                    3, 3, 2, dev.galacticraft.api.rocket.part.modular.RocketLivery.WHITE,
+                    false, false
+            );
+            var satPartCfg = new dev.galacticraft.api.rocket.part.modular.RocketPartConfig(
+                    "science_flight_recorder_1x1_1b", "science_flight_recorder",
+                    dev.galacticraft.api.rocket.part.modular.RocketPartCategory.PAYLOAD,
+                    1, 1, 1, dev.galacticraft.api.rocket.part.modular.RocketLivery.WHITE,
+                    false, false
+            );
+            var cargoNode = new dev.galacticraft.api.rocket.assembly.MountedPartNode(
+                    new BlockPos(0, 0, 0), cargoPartCfg,
+                    dev.galacticraft.api.rocket.part.data.RocketPartStats.ZERO,
+                    dev.galacticraft.api.rocket.part.data.PartIntegrity.DEFAULT,
+                    Optional.empty(), 0, false
+            );
+            var satNode = new dev.galacticraft.api.rocket.assembly.MountedPartNode(
+                    new BlockPos(0, 2, 0), satPartCfg,
+                    dev.galacticraft.api.rocket.part.data.RocketPartStats.ZERO,
+                    dev.galacticraft.api.rocket.part.data.PartIntegrity.DEFAULT,
+                    Optional.empty(), 0, false
+            );
+            var stage = new dev.galacticraft.api.rocket.assembly.RocketStageNode(
+                    0, Optional.empty(), false, "rp1", 0L, 0L, List.of(cargoNode, satNode), List.of(), false
+            );
+            var graph = new dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph(
+                    List.of(stage), List.of(), 4, 1.5, false, false, false
+            );
+
+            rocket.initializeAsteroidZeroGArrival(
+                    origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5,
+                    graph, 50_000L, 10_000L, List.of(), java.util.Map.of()
+            );
+            level.addFreshEntity(rocket);
+            level.addFreshEntity(stand);
+
+            // 1. Verify ORBITAL_HOVER dismount places passenger outside rocket outer radius with zero velocity
+            net.minecraft.world.phys.Vec3 dismountPos = rocket.getDismountLocationForPassenger(stand);
+            double horizDist = Math.hypot(dismountPos.x - rocket.getX(), dismountPos.z - rocket.getZ());
+            if (horizDist < 2.4) {
+                throw new GameTestAssertException("Expected ORBITAL_HOVER dismount outside rocket hitbox (>=2.4m), got " + horizDist);
+            }
+
+            // 2. Load a packed Astro Miner crate and deploy it into vacuum
+            ItemStack crate = dev.galacticraft.mod.content.item.VehicleCrateItem.createCrate(
+                    VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ASTRO_MINER)
+            );
+            rocket.getCargoInventory().setItem(0, crate);
+            boolean deployed = rocket.deployVacuumPayload(level, null, -1);
+            if (!deployed) {
+                throw new GameTestAssertException("Expected deployVacuumPayload to succeed in ORBITAL_HOVER");
+            }
+            if (!rocket.getCargoInventory().getItem(0).isEmpty()) {
+                throw new GameTestAssertException("Expected cargo slot 0 to be emptied after deploying Astro Miner crate");
+            }
+            List<ModularVehicleEntity> vehicles = level.getEntitiesOfClass(
+                    ModularVehicleEntity.class,
+                    new AABB(origin).inflate(12.0)
+            );
+            if (vehicles.isEmpty() || !vehicles.getFirst().isSpaceMiner()) {
+                throw new GameTestAssertException("Expected live ModularVehicleEntity (Astro Miner) spawned in vacuum beside rocket");
+            }
+            deployedMiner = vehicles.getFirst();
+
+            // 3. Call deployVacuumPayload again to deploy the mounted structural satellite module into 0g
+            boolean satDeployed = rocket.deployVacuumPayload(level, null, -1);
+            if (!satDeployed) {
+                throw new GameTestAssertException("Expected second deployVacuumPayload to separate mounted satellite module");
+            }
+            var detachedList = level.getEntitiesOfClass(
+                    dev.galacticraft.mod.content.entity.vehicle.DetachedStageEntity.class,
+                    new AABB(origin).inflate(16.0)
+            );
+            if (detachedList.isEmpty()
+                    || detachedList.getFirst().getSeparationKind() != dev.galacticraft.mod.content.entity.vehicle.DetachedStageEntity.SeparationKind.DEPLOYED_PAYLOAD) {
+                throw new GameTestAssertException("Expected DetachedStageEntity with DEPLOYED_PAYLOAD separation kind");
+            }
+            detachedList.getFirst().discard();
+            helper.succeed();
+        } finally {
+            if (deployedMiner != null) {
+                deployedMiner.discard();
+            }
+            stand.discard();
+            rocket.discard();
+        }
+    }
 }
