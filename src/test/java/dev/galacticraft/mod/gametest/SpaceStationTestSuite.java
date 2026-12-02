@@ -158,6 +158,19 @@ public class SpaceStationTestSuite implements GalacticraftGameTest {
             if (!level.getBlockState(origin.offset(11, 3, 5)).is(GCBlocks.DOCKING_PORT)) {
                 throw new GameTestAssertException("Starter station core missing horizontal DockingPort!");
             }
+            if (!level.getBlockState(origin.offset(5, 2, 2)).is(GCBlocks.STATION_CONTROLLER)) {
+                throw new GameTestAssertException("Starter station core missing StationController!");
+            }
+            if (!(level.getBlockEntity(origin.offset(5, 2, 2)) instanceof dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity controller)) {
+                throw new GameTestAssertException("StationControllerBlockEntity missing in starter core!");
+            }
+            var batterySlot = controller.itemStorage().slot(dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity.CHARGE_SLOT);
+            if (batterySlot.isEmpty() || batterySlot.getResource() != dev.galacticraft.mod.content.item.GCItems.BATTERY) {
+                throw new GameTestAssertException("Starter StationController must be pre-loaded with a full battery!");
+            }
+            if (controller.energyStorage().getAmount() <= 0L) {
+                throw new GameTestAssertException("Starter StationController did not draw initial power from its pre-loaded full battery!");
+            }
             helper.succeed();
         } finally {
             BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -172,5 +185,34 @@ public class SpaceStationTestSuite implements GalacticraftGameTest {
                 }
             }
         }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void stationControllerPowerGatingTest(GameTestHelper helper) {
+        BlockPos relPos = new BlockPos(3, 2, 3);
+        BlockPos absPos = helper.absolutePos(relPos);
+        ServerLevel level = helper.getLevel();
+
+        helper.setBlock(relPos, GCBlocks.STATION_CONTROLLER);
+        if (!(level.getBlockEntity(absPos) instanceof dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity controller)) {
+            throw new GameTestAssertException("StationControllerBlockEntity was not created!");
+        }
+
+        // Unpowered controller must stay locked
+        controller.energyStorage().setEnergy(0L);
+        helper.runAfterDelay(2, () -> {
+            if (controller.isPowered()) {
+                throw new GameTestAssertException("StationController should remain locked (unpowered) with 0 energy!");
+            }
+            // Supply default full battery and verify it powers on
+            controller.ensureDefaultFullBattery();
+        });
+
+        helper.runAfterDelay(5, () -> {
+            if (!controller.isPowered()) {
+                throw new GameTestAssertException("StationController did not power on after pre-loading full battery!");
+            }
+            helper.succeed();
+        });
     }
 }

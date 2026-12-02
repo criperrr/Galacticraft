@@ -203,4 +203,60 @@ class SpaceStationRefactorTest {
             seen |= flag;
         }
     }
+
+    @Test
+    void autoParachuteDeploysOnlyAtOrBelow300BlocksAglWhileDescending() {
+        assertEquals(300.0D, ModularRocketFlightEntity.AUTO_PARACHUTE_DEPLOY_AGL, 0.01D);
+        // High-altitude descent above 300m AGL must NOT deploy parachutes prematurely
+        assertFalse(ModularRocketFlightEntity.shouldAutoDeployParachute(950.0D, -0.80D));
+        assertFalse(ModularRocketFlightEntity.shouldAutoDeployParachute(300.1D, -0.50D));
+        // Ascending below 300m AGL must NOT deploy parachutes
+        assertFalse(ModularRocketFlightEntity.shouldAutoDeployParachute(150.0D, 0.40D));
+        assertFalse(ModularRocketFlightEntity.shouldAutoDeployParachute(150.0D, -0.02D));
+        // Descending at or below 300m AGL MUST deploy parachutes
+        assertTrue(ModularRocketFlightEntity.shouldAutoDeployParachute(300.0D, -0.10D));
+        assertTrue(ModularRocketFlightEntity.shouldAutoDeployParachute(120.0D, -1.20D));
+    }
+
+    @Test
+    void stationLimitIsFivePerBodyAndAllocatesUniqueIds() {
+        assertEquals(5, dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.MAX_STATIONS_PER_BODY);
+        var earthKey = net.minecraft.resources.ResourceKey.create(
+                dev.galacticraft.api.registry.AddonRegistries.CELESTIAL_BODY,
+                net.minecraft.resources.ResourceLocation.parse("galacticraft:earth")
+        );
+        java.util.Set<net.minecraft.resources.ResourceLocation> used = new java.util.HashSet<>();
+        for (int i = 0; i < 5; i++) {
+            var allocated = dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.allocateSatelliteId(earthKey, "Criper", used);
+            assertTrue(used.add(allocated), "Expected unique satellite ID at slot " + i);
+        }
+        assertEquals(5, used.size());
+        assertTrue(used.contains(net.minecraft.resources.ResourceLocation.parse("galacticraft:earth_criper")));
+        assertTrue(used.contains(net.minecraft.resources.ResourceLocation.parse("galacticraft:earth_criper_5")));
+    }
+
+    @Test
+    void satelliteOwnershipPublicAndTeamVisibilityFlagsWorkCorrectly() {
+        java.util.UUID owner = java.util.UUID.randomUUID();
+        java.util.UUID teammate = java.util.UUID.randomUUID();
+        var data = new dev.galacticraft.impl.satellite.SatelliteOwnershipDataImpl(owner, "Owner", java.util.List.of(), false);
+        assertFalse(data.open());
+        data.trust(teammate);
+        data.trust(teammate); // idempotent
+        data.trust(owner); // owner not duplicated in trusted list
+        assertEquals(1, data.trusted().size());
+        assertTrue(data.trusted().contains(teammate));
+
+        data.open(true);
+        assertTrue(data.open());
+        data.distrust(teammate);
+        assertTrue(data.trusted().isEmpty());
+    }
+
+    @Test
+    void stationControllerNameSanitizerTrimsAndCapsLength() {
+        assertEquals("ISS Alpha-1", dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity.sanitizeStationName("  ISS Alpha-1  "));
+        String longName = "A".repeat(48);
+        assertEquals(32, dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity.sanitizeStationName(longName).length());
+    }
 }
