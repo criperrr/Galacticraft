@@ -309,6 +309,7 @@ class SpaceStationRefactorTest {
             assertTrue(pos.config() instanceof dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig);
             var cfg = (dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig) pos.config();
             assertTrue(cfg.distance() >= 12.5D && cfg.distance() < 20.0D, "Orbit distance out of band: " + cfg.distance());
+            assertTrue(cfg.orbitTime() >= 15.0D && cfg.orbitTime() <= 60.0D, "Orbit period should animate visibly: " + cfg.orbitTime());
             assertTrue(distances.add(cfg.distance()), "Duplicate orbital distance at slot " + slot);
             assertTrue(phases.add(cfg.phaseShift()), "Duplicate orbital phase at slot " + slot);
         }
