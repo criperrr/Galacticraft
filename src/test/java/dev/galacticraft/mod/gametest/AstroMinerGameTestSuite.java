@@ -289,7 +289,7 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
                 throw new GameTestAssertException("Expected ORBITAL_HOVER dismount outside rocket hitbox (>=2.4m), got " + horizDist);
             }
 
-            // 2. Load a packed Astro Miner crate and deploy it into vacuum
+            // 2. Load a packed Astro Miner crate and deploy it into vacuum — must build the orbital depot mini-station + launch linked miner!
             ItemStack crate = dev.galacticraft.mod.content.item.VehicleCrateItem.createCrate(
                     VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ASTRO_MINER)
             );
@@ -303,12 +303,19 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             }
             List<ModularVehicleEntity> vehicles = level.getEntitiesOfClass(
                     ModularVehicleEntity.class,
-                    new AABB(origin).inflate(12.0)
+                    new AABB(origin).inflate(16.0)
             );
             if (vehicles.isEmpty() || !vehicles.getFirst().isSpaceMiner()) {
                 throw new GameTestAssertException("Expected live ModularVehicleEntity (Astro Miner) spawned in vacuum beside rocket");
             }
             deployedMiner = vehicles.getFirst();
+            BlockPos linkedBase = deployedMiner.getLinkedMinerBasePos();
+            if (linkedBase == null || !(level.getBlockEntity(linkedBase) instanceof AstroMinerBaseBlockEntity depotBe)) {
+                throw new GameTestAssertException("Expected automatic orbital depot AstroMinerBaseBlockEntity built & linked to deployed Astro Miner");
+            }
+            if (depotBe.getStoredEnergy() <= 0L) {
+                throw new GameTestAssertException("Expected orbital depot to start with positive energy buffer");
+            }
 
             // 3. Call deployVacuumPayload again to deploy the mounted structural satellite module into 0g
             boolean satDeployed = rocket.deployVacuumPayload(level, null, -1);
@@ -327,7 +334,18 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             helper.succeed();
         } finally {
             if (deployedMiner != null) {
+                BlockPos linkedBase = deployedMiner.getLinkedMinerBasePos();
                 deployedMiner.discard();
+                if (linkedBase != null) {
+                    AsteroidMiningSavedData.get(level).clearAllForTest();
+                    for (int dx = -2; dx <= 3; dx++) {
+                        for (int dy = -1; dy <= 2; dy++) {
+                            for (int dz = -2; dz <= 3; dz++) {
+                                level.setBlock(linkedBase.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                            }
+                        }
+                    }
+                }
             }
             stand.discard();
             rocket.discard();
