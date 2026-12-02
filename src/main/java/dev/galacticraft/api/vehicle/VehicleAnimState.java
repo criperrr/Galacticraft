@@ -34,7 +34,8 @@ public enum VehicleAnimState implements StringRepresentable {
     SCANNING_TERRAIN("scanning_terrain"),
     DRILLING_SAMPLE("drilling_sample"),
     BOARDING_RAMP("boarding_ramp"),
-    GEAR_TRANSIT("gear_transit");
+    GEAR_TRANSIT("gear_transit"),
+    MINING_LASER("mining_laser");
 
     public static final Codec<VehicleAnimState> CODEC = StringRepresentable.fromEnum(VehicleAnimState::values);
     public static final StreamCodec<ByteBuf, VehicleAnimState> STREAM_CODEC = ByteBufCodecs.idMapper(

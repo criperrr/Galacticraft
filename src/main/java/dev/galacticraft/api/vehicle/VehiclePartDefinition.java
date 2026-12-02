@@ -53,7 +53,10 @@ public record VehiclePartDefinition(
         double vacuumThrustN,
         double wingAreaM2,
         double wingMaxCl,
-        double propThrustN
+        double propThrustN,
+        double miningBlocksPerSecond,
+        double miningLaserRange,
+        double miningEnergyPerBlock
 ) {
     public VehiclePartDefinition(
             @NotNull ResourceLocation id,
@@ -76,7 +79,7 @@ public record VehiclePartDefinition(
         this(
                 id, translationKey, type, sizeClass, massKg, driveForceN, maxSpeedBlocksPerTick,
                 powerOutputW, energyCapacity, fuelCapacity, cargoSlots, seatRole, exitSideOffset,
-                skidSteerCapable, solarRecharging, rtgTrickle, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+                skidSteerCapable, solarRecharging, rtgTrickle, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
         );
     }
 
@@ -105,7 +108,39 @@ public record VehiclePartDefinition(
                 id, translationKey, type, sizeClass, massKg, driveForceN, maxSpeedBlocksPerTick,
                 powerOutputW, energyCapacity, fuelCapacity, cargoSlots, seatRole, exitSideOffset,
                 skidSteerCapable, solarRecharging, rtgTrickle, rotorSweptAreaM2, rotorLiftFactor, vacuumThrustN,
-                0.0, 0.0, 0.0
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+        );
+    }
+
+    public VehiclePartDefinition(
+            @NotNull ResourceLocation id,
+            @NotNull String translationKey,
+            @NotNull HardpointType type,
+            @NotNull VehicleSizeClass sizeClass,
+            double massKg,
+            double driveForceN,
+            double maxSpeedBlocksPerTick,
+            double powerOutputW,
+            long energyCapacity,
+            long fuelCapacity,
+            int cargoSlots,
+            @Nullable SeatRole seatRole,
+            double exitSideOffset,
+            boolean skidSteerCapable,
+            boolean solarRecharging,
+            boolean rtgTrickle,
+            double rotorSweptAreaM2,
+            double rotorLiftFactor,
+            double vacuumThrustN,
+            double wingAreaM2,
+            double wingMaxCl,
+            double propThrustN
+    ) {
+        this(
+                id, translationKey, type, sizeClass, massKg, driveForceN, maxSpeedBlocksPerTick,
+                powerOutputW, energyCapacity, fuelCapacity, cargoSlots, seatRole, exitSideOffset,
+                skidSteerCapable, solarRecharging, rtgTrickle, rotorSweptAreaM2, rotorLiftFactor, vacuumThrustN,
+                wingAreaM2, wingMaxCl, propThrustN, 0.0, 0.0, 0.0
         );
     }
 

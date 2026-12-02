@@ -1,0 +1,132 @@
+{
+  "variants": {
+    "facing=east,ox=0,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_bl_bot",
+      "y": 90
+    },
+    "facing=east,ox=0,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_br_bot",
+      "y": 90
+    },
+    "facing=east,ox=0,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_bl_top",
+      "y": 90
+    },
+    "facing=east,ox=0,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_br_top",
+      "y": 90
+    },
+    "facing=east,ox=1,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fl_bot",
+      "y": 90
+    },
+    "facing=east,ox=1,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fr_bot",
+      "y": 90
+    },
+    "facing=east,ox=1,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fl_top",
+      "y": 90
+    },
+    "facing=east,ox=1,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fr_top",
+      "y": 90
+    },
+    "facing=north,ox=0,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fl_bot",
+      "y": 0
+    },
+    "facing=north,ox=0,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_bl_bot",
+      "y": 0
+    },
+    "facing=north,ox=0,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fl_top",
+      "y": 0
+    },
+    "facing=north,ox=0,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_bl_top",
+      "y": 0
+    },
+    "facing=north,ox=1,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fr_bot",
+      "y": 0
+    },
+    "facing=north,ox=1,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_br_bot",
+      "y": 0
+    },
+    "facing=north,ox=1,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fr_top",
+      "y": 0
+    },
+    "facing=north,ox=1,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_br_top",
+      "y": 0
+    },
+    "facing=south,ox=0,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_br_bot",
+      "y": 180
+    },
+    "facing=south,ox=0,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fr_bot",
+      "y": 180
+    },
+    "facing=south,ox=0,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_br_top",
+      "y": 180
+    },
+    "facing=south,ox=0,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fr_top",
+      "y": 180
+    },
+    "facing=south,ox=1,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_bl_bot",
+      "y": 180
+    },
+    "facing=south,ox=1,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fl_bot",
+      "y": 180
+    },
+    "facing=south,ox=1,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_bl_top",
+      "y": 180
+    },
+    "facing=south,ox=1,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fl_top",
+      "y": 180
+    },
+    "facing=west,ox=0,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fr_bot",
+      "y": 270
+    },
+    "facing=west,ox=0,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fl_bot",
+      "y": 270
+    },
+    "facing=west,ox=0,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_fr_top",
+      "y": 270
+    },
+    "facing=west,ox=0,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_fl_top",
+      "y": 270
+    },
+    "facing=west,ox=1,oy=0,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_br_bot",
+      "y": 270
+    },
+    "facing=west,ox=1,oy=0,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_bl_bot",
+      "y": 270
+    },
+    "facing=west,ox=1,oy=1,oz=0": {
+      "model": "galacticraft:block/astro_miner_base_br_top",
+      "y": 270
+    },
+    "facing=west,ox=1,oy=1,oz=1": {
+      "model": "galacticraft:block/astro_miner_base_bl_top",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "values": [
+    "galacticraft:asteroid_rock",
+    "galacticraft:asteroid_rock_block_1",
+    "galacticraft:asteroid_rock_block_2",
+    "galacticraft:dense_ice",
+    "galacticraft:asteroid_graphite_ore",
+    "galacticraft:asteroid_silicon_ore",
+    "galacticraft:asteroid_redstone_ore",
+    "galacticraft:asteroid_iron_ore",
+    "galacticraft:asteroid_aluminum_ore",
+    "galacticraft:asteroid_copper_ore",
+    "galacticraft:ilmenite_ore",
+    "galacticraft:asteroid_niobium_ore",
+    "galacticraft:asteroid_gold_ore",
+    "minecraft:deepslate_diamond_ore",
+    "galacticraft:jupiter_palladium_ore"
+  ]
+}

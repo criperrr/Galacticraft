@@ -70,7 +70,7 @@ public final class VehicleFabricatorRecipes {
                     List.of(new IngredientCost(GCItems.COMPRESSED_DESH, 12), new IngredientCost(GCItems.COMPRESSED_STEEL, 12), new IngredientCost(GCItems.ADVANCED_WAFER, 4), new IngredientCost(Items.GLASS, 6))),
             new Blueprint(VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER, VehicleBenchCategory.CHASSIS, "item.galacticraft.rocket_transporter_chassis",
                     () -> new ItemStack(GCItems.ROCKET_TRANSPORTER_CHASSIS),
-                    List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 12), new IngredientCost(GCItems.COMPRESSED_DESH, 12), new IngredientCost(GCItems.COMPRESSED_STEEL, 16), new IngredientCost(GCItems.ADVANCED_WAFER, 4), new IngredientCost(Items.PISTON, 4), new IngredientCost(Items.GLASS, 4))),
+                    List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 12), new IngredientCost(GCItems.COMPRESSED_DESH, 12), new IngredientCost(GCItems.ADVANCED_WAFER, 4), new IngredientCost(Items.PISTON, 4))),
             new Blueprint(VehicleRegistry.CHASSIS_MICRO_DRONE, VehicleBenchCategory.CHASSIS, "item.galacticraft.micro_drone_chassis",
                     () -> new ItemStack(GCItems.MICRO_DRONE_CHASSIS),
                     List.of(new IngredientCost(GCItems.COMPRESSED_ALUMINUM, 6), new IngredientCost(GCItems.BASIC_WAFER, 2), new IngredientCost(GCItems.SINGLE_SOLAR_MODULE, 1))),
@@ -86,6 +86,12 @@ public final class VehicleFabricatorRecipes {
             new Blueprint(VehicleRegistry.CHASSIS_CARGO_AIRPLANE, VehicleBenchCategory.CHASSIS, "item.galacticraft.cargo_airplane_chassis",
                     () -> new ItemStack(GCItems.CARGO_AIRPLANE_CHASSIS),
                     List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 12), new IngredientCost(GCItems.COMPRESSED_DESH, 10), new IngredientCost(GCItems.ADVANCED_WAFER, 4), new IngredientCost(Items.GLASS, 8))),
+            new Blueprint(VehicleRegistry.CHASSIS_ASTRO_MINER, VehicleBenchCategory.CHASSIS, "item.galacticraft.astro_miner_chassis",
+                    () -> new ItemStack(GCItems.ASTRO_MINER_CHASSIS),
+                    List.of(new IngredientCost(GCItems.ASTRO_MINER_SCHEMATIC, 1), new IngredientCost(GCItems.COMPRESSED_TITANIUM, 12), new IngredientCost(GCItems.COMPRESSED_METEORIC_IRON, 8), new IngredientCost(GCItems.ADVANCED_WAFER, 4))),
+            new Blueprint(Constant.id("astro_miner_base"), VehicleBenchCategory.CHASSIS, "block.galacticraft.astro_miner_base",
+                    () -> new ItemStack(dev.galacticraft.mod.content.GCBlocks.ASTRO_MINER_BASE),
+                    List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 8), new IngredientCost(GCItems.COMPRESSED_STEEL, 8), new IngredientCost(GCItems.ADVANCED_WAFER, 2), new IngredientCost(Items.CHEST, 4))),
 
             // Wheel, Suspension, Rotor Blades, Wings & Landing Gear Bench
             new Blueprint(VehicleRegistry.PART_STANDARD_WHEELS, VehicleBenchCategory.LOCOMOTION, "item.galacticraft.standard_wheel_set",
@@ -138,8 +144,23 @@ public final class VehicleFabricatorRecipes {
             new Blueprint(VehicleRegistry.PART_HIGH_SPEED_DUCTED_FAN, VehicleBenchCategory.POWERPLANT, "item.galacticraft.high_speed_ducted_fan",
                     () -> new ItemStack(GCItems.HIGH_SPEED_DUCTED_FAN),
                     List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 6), new IngredientCost(GCItems.COMPRESSED_COPPER, 6), new IngredientCost(GCItems.ADVANCED_WAFER, 2))),
+            new Blueprint(VehicleRegistry.PART_ION_THRUSTER, VehicleBenchCategory.POWERPLANT, "item.galacticraft.ion_thruster_pod",
+                    () -> new ItemStack(GCItems.ION_THRUSTER_POD),
+                    List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 4), new IngredientCost(GCItems.COMPRESSED_METEORIC_IRON, 4), new IngredientCost(GCItems.ADVANCED_WAFER, 2), new IngredientCost(Items.REDSTONE, 6))),
 
-            // Avionics, Seats & Accessories Bench
+            // Avionics, Seats & Accessories Bench (AI Core & Mining hardware promoted to top for instant visibility)
+            new Blueprint(VehicleRegistry.PART_AI_CORE, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.ai_core_module",
+                    () -> new ItemStack(GCItems.AI_CORE_MODULE),
+                    List.of(new IngredientCost(GCItems.ADVANCED_WAFER, 4), new IngredientCost(GCItems.COMPRESSED_DESH, 4), new IngredientCost(GCItems.FREQUENCY_MODULE, 1), new IngredientCost(Items.DIAMOND, 2))),
+            new Blueprint(VehicleRegistry.PART_MINING_LASER_MK1, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.mining_laser_mk1",
+                    () -> new ItemStack(GCItems.MINING_LASER_MK1),
+                    List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 6), new IngredientCost(Items.DIAMOND, 3), new IngredientCost(GCItems.ADVANCED_WAFER, 2), new IngredientCost(Items.GLASS, 4))),
+            new Blueprint(VehicleRegistry.PART_PLASMA_MINING_LASER, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.plasma_mining_laser",
+                    () -> new ItemStack(GCItems.PLASMA_MINING_LASER),
+                    List.of(new IngredientCost(GCItems.MINING_LASER_MK1, 1), new IngredientCost(GCItems.COMPRESSED_TITANIUM, 8), new IngredientCost(GCItems.ATOMIC_BATTERY, 1), new IngredientCost(Items.NETHER_STAR, 1))),
+            new Blueprint(VehicleRegistry.PART_ORE_HOPPER_BAY, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.ore_hopper_bay",
+                    () -> new ItemStack(GCItems.ORE_HOPPER_BAY),
+                    List.of(new IngredientCost(GCItems.COMPRESSED_TITANIUM, 4), new IngredientCost(Items.HOPPER, 2), new IngredientCost(Items.CHEST, 3))),
             new Blueprint(TOOL_VEHICLE_WRENCH, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.vehicle_wrench",
                     () -> new ItemStack(GCItems.VEHICLE_WRENCH),
                     List.of(new IngredientCost(GCItems.COMPRESSED_STEEL, 3), new IngredientCost(GCItems.COMPRESSED_ALUMINUM, 2))),
@@ -167,9 +188,6 @@ public final class VehicleFabricatorRecipes {
             new Blueprint(VehicleRegistry.PART_DRILL_ARM, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.geological_drill_arm",
                     () -> new ItemStack(GCItems.GEOLOGICAL_DRILL_ARM),
                     List.of(new IngredientCost(GCItems.COMPRESSED_DESH, 4), new IngredientCost(Items.DIAMOND, 2), new IngredientCost(GCItems.ADVANCED_WAFER, 1))),
-            new Blueprint(VehicleRegistry.PART_AI_CORE, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.ai_core_module",
-                    () -> new ItemStack(GCItems.AI_CORE_MODULE),
-                    List.of(new IngredientCost(GCItems.ADVANCED_WAFER, 4), new IngredientCost(GCItems.COMPRESSED_DESH, 4), new IngredientCost(GCItems.FREQUENCY_MODULE, 1), new IngredientCost(Items.DIAMOND, 2))),
 
             // Customizable Dashboard Gauges / Screens (Avionics & Accessories Bench)
             new Blueprint(VehicleRegistry.PART_GAUGE_SPEEDOMETER, VehicleBenchCategory.ACCESSORIES, "item.galacticraft.gauge_speedometer",

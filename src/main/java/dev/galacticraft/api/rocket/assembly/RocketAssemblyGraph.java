@@ -242,6 +242,58 @@ public record RocketAssemblyGraph(
         return id.contains("fairing_nose_cone") || id.contains("fairing_barrel") || id.contains("fairing_");
     }
 
+    /**
+     * Returns {@code true} if {@code part} is a deployable orbital satellite, probe, or scientific
+     * payload module (excluding structural {@code cargo_bay_*} bays and aerodynamic fairings).
+     */
+    public static boolean isDeployablePayloadPart(@NotNull MountedPartNode part) {
+        if (isFairingPart(part)) {
+            return false;
+        }
+        String id = (part.config().familyId() + "_" + part.config().modelId()).toLowerCase(java.util.Locale.ROOT);
+        if (id.contains("cargo_bay")) {
+            return false;
+        }
+        if (part.config().category() == dev.galacticraft.api.rocket.part.modular.RocketPartCategory.PAYLOAD) {
+            return true;
+        }
+        return id.contains("satellite") || id.contains("probe_");
+    }
+
+    public @NotNull List<MountedPartNode> collectDeployablePayloadParts() {
+        List<MountedPartNode> found = new ArrayList<>();
+        for (MountedPartNode part : this.allActiveParts()) {
+            if (isDeployablePayloadPart(part)) {
+                found.add(part);
+            }
+        }
+        return found;
+    }
+
+    public @NotNull RocketAssemblyGraph withoutDeployablePayloads() {
+        List<RocketStageNode> updated = new ArrayList<>(this.stages.size());
+        boolean changed = false;
+        for (RocketStageNode stage : this.stages) {
+            if (stage.decoupled()) {
+                updated.add(stage);
+                continue;
+            }
+            List<MountedPartNode> keptCore = new ArrayList<>(stage.coreParts().size());
+            for (MountedPartNode part : stage.coreParts()) {
+                if (isDeployablePayloadPart(part)) {
+                    changed = true;
+                } else {
+                    keptCore.add(part);
+                }
+            }
+            updated.add(stage.withCoreParts(keptCore));
+        }
+        if (!changed) {
+            return this;
+        }
+        return recomputeEnvelope(updated, this.crewSeats, this.hasLandingGear, this.hasLesAbort, this.hasFairing);
+    }
+
     private static @NotNull RocketAssemblyGraph recomputeEnvelope(
             List<RocketStageNode> stages,
             List<LocalSeatOffset> crewSeats,

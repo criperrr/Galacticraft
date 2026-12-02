@@ -1060,6 +1060,13 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.HIGH_SPEED_DUCTED_FAN, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RETRACTABLE_LANDING_GEAR, ModelTemplates.FLAT_ITEM);
 
+        // MODULAR VEHICLES (PHASE 5 ASTRO MINER) — bespoke 16x16 Jappa-style textures
+        generator.generateFlatItem(GCItems.ASTRO_MINER_CHASSIS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ION_THRUSTER_POD, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.MINING_LASER_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PLASMA_MINING_LASER, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ORE_HOPPER_BAY, ModelTemplates.FLAT_ITEM);
+
         // MATERIALS
         generator.generateFlatItem(GCItems.SILICON, ModelTemplates.FLAT_ITEM);
 
@@ -1752,6 +1759,72 @@ public class GCModelProvider extends FabricModelProvider {
         this.createVehicleBench(generator, GCBlocks.ELECTRIC_MOTOR_BENCH, "block/electric_motor_bench");
         this.createVehicleBench(generator, GCBlocks.WHEEL_LOCOMOTION_BENCH, "block/wheel_locomotion_bench");
         this.createVehicleBench(generator, GCBlocks.VEHICLE_ACCESSORIES_BENCH, "block/vehicle_accessories_bench");
+
+        // 2x2x2 Astro Miner Docking Base — recessed 3D orbital hangar bay (directional master + 7 proxy parts)
+        this.createAstroMinerDockingBase(generator);
+    }
+
+    private void createAstroMinerDockingBase(BlockModelGenerators generator) {
+        PropertyDispatch.C1<Direction> masterDispatch = PropertyDispatch.property(
+                dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING
+        );
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            masterDispatch.select(facing, astroMinerCellVariant(0, 0, 0, facing));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.ASTRO_MINER_BASE).with(masterDispatch));
+
+        PropertyDispatch.C4<Integer, Integer, Integer, Direction> partDispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.machine.AstroMinerBasePartBlock.OFFSET_X,
+                dev.galacticraft.mod.content.block.machine.AstroMinerBasePartBlock.OFFSET_Y,
+                dev.galacticraft.mod.content.block.machine.AstroMinerBasePartBlock.OFFSET_Z,
+                dev.galacticraft.mod.content.block.machine.AstroMinerBasePartBlock.FACING
+        );
+        for (int ox = 0; ox <= 1; ox++) {
+            for (int oy = 0; oy <= 1; oy++) {
+                for (int oz = 0; oz <= 1; oz++) {
+                    for (Direction facing : Direction.Plane.HORIZONTAL) {
+                        partDispatch.select(ox, oy, oz, facing, astroMinerCellVariant(ox, oy, oz, facing));
+                    }
+                }
+            }
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.ASTRO_MINER_BASE_PART).with(partDispatch));
+        generator.delegateItemModel(GCBlocks.ASTRO_MINER_BASE, Constant.id("block/astro_miner_base_item"));
+    }
+
+    private static Variant astroMinerCellVariant(int ox, int oy, int oz, Direction facing) {
+        boolean isFront;
+        boolean isRight;
+        VariantProperties.Rotation yRot;
+        switch (facing) {
+            case EAST -> {
+                isFront = ox == 1;
+                isRight = oz == 1;
+                yRot = VariantProperties.Rotation.R90;
+            }
+            case SOUTH -> {
+                isFront = oz == 1;
+                isRight = ox == 0;
+                yRot = VariantProperties.Rotation.R180;
+            }
+            case WEST -> {
+                isFront = ox == 0;
+                isRight = oz == 0;
+                yRot = VariantProperties.Rotation.R270;
+            }
+            default -> {
+                isFront = oz == 0;
+                isRight = ox == 1;
+                yRot = VariantProperties.Rotation.R0;
+            }
+        }
+        String fb = isFront ? "f" : "b";
+        String lr = isRight ? "r" : "l";
+        String tb = oy == 1 ? "top" : "bot";
+        ResourceLocation modelId = Constant.id("block/astro_miner_base_" + fb + lr + "_" + tb);
+        return Variant.variant()
+                .with(VariantProperties.MODEL, modelId)
+                .with(VariantProperties.Y_ROT, yRot);
     }
 
     private void createVehicleBench(BlockModelGenerators generator, Block block, String basePath) {

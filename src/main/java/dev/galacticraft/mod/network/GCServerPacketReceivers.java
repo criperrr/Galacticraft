@@ -62,6 +62,8 @@ public class GCServerPacketReceivers {
         registerPacket(ObservatoryCapturePayload.TYPE);
         registerPacket(UpdateManualStatePayload.TYPE);
         registerPacket(CraftVehiclePartPayload.TYPE);
+        registerPacket(dev.galacticraft.mod.network.c2s.AstroMinerBaseActionPayload.TYPE);
+        registerPacket(dev.galacticraft.mod.network.c2s.DeployRocketPayloadPayload.TYPE);
         registerPacket(VehicleControlActionPayload.TYPE);
         registerPacket(DroneRemoteControlPayload.TYPE);
         registerPacket(VehicleAiConfigPayload.TYPE);

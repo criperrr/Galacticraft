@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:chest"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TWT",
+    "SCS",
+    "TWT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:astro_miner_base"
+  }
+}

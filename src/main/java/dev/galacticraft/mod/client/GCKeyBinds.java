@@ -58,6 +58,7 @@ public class GCKeyBinds {
     public static final KeyMapping ROCKET_LES_ABORT = new KeyMapping("key.galacticraft.rocket_les_abort", GLFW.GLFW_KEY_BACKSPACE, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_LANDING_GEAR = new KeyMapping("key.galacticraft.rocket_landing_gear", GLFW.GLFW_KEY_V, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_ENGINE_CUTOFF = new KeyMapping("key.galacticraft.rocket_engine_cutoff", GLFW.GLFW_KEY_X, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping ROCKET_DEPLOY_PAYLOAD = new KeyMapping("key.galacticraft.rocket_deploy_payload", GLFW.GLFW_KEY_J, CATEGORY_GALACTICRAFT);
     public static final KeyMapping OPEN_VEHICLE_PANEL = new KeyMapping("key.galacticraft.vehicle_panel", GLFW.GLFW_KEY_P, CATEGORY_GALACTICRAFT);
     public static final KeyMapping AIRCRAFT_THROTTLE_UP = new KeyMapping("key.galacticraft.aircraft_throttle_up", GLFW.GLFW_KEY_R, CATEGORY_GALACTICRAFT);
     public static final KeyMapping AIRCRAFT_THROTTLE_DOWN = new KeyMapping("key.galacticraft.aircraft_throttle_down", GLFW.GLFW_KEY_C, CATEGORY_GALACTICRAFT);
@@ -78,6 +79,7 @@ public class GCKeyBinds {
         KeyBindingHelper.registerKeyBinding(ROCKET_LES_ABORT);
         KeyBindingHelper.registerKeyBinding(ROCKET_LANDING_GEAR);
         KeyBindingHelper.registerKeyBinding(ROCKET_ENGINE_CUTOFF);
+        KeyBindingHelper.registerKeyBinding(ROCKET_DEPLOY_PAYLOAD);
         KeyBindingHelper.registerKeyBinding(OPEN_VEHICLE_PANEL);
         KeyBindingHelper.registerKeyBinding(AIRCRAFT_THROTTLE_UP);
         KeyBindingHelper.registerKeyBinding(AIRCRAFT_THROTTLE_DOWN);
@@ -143,6 +145,10 @@ public class GCKeyBinds {
                         ClientPlayNetworking.send(new ModularRocketControlPayload(
                                 modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_ENGINE_CUTOFF));
                     }
+                    while (ROCKET_DEPLOY_PAYLOAD.consumeClick()) {
+                        ClientPlayNetworking.send(new ModularRocketControlPayload(
+                                modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_DEPLOY_PAYLOAD));
+                    }
                     while (TRANSPORTER_DOCK_ACTION.consumeClick()) {
                         if (modularRocket.isOrbitalDockingPhase()) {
                             ClientPlayNetworking.send(new ModularRocketControlPayload(
@@ -163,6 +169,8 @@ public class GCKeyBinds {
                     while (ROCKET_LANDING_GEAR.consumeClick()) {
                     }
                     while (ROCKET_ENGINE_CUTOFF.consumeClick()) {
+                    }
+                    while (ROCKET_DEPLOY_PAYLOAD.consumeClick()) {
                     }
                 }
                 while (OPEN_VEHICLE_PANEL.consumeClick()) {

@@ -56,6 +56,7 @@ public record ModularRocketControlPayload(
     public static final int FLAG_ROLL_LEFT = 1 << 6;
     public static final int FLAG_ROLL_RIGHT = 1 << 7;
     public static final int FLAG_UNDOCK = 1 << 8;
+    public static final int FLAG_DEPLOY_PAYLOAD = 1 << 9;
 
     public static final ResourceLocation ID = Constant.id("modular_rocket_control");
     public static final CustomPacketPayload.Type<ModularRocketControlPayload> TYPE = new CustomPacketPayload.Type<>(ID);
@@ -118,6 +119,10 @@ public record ModularRocketControlPayload(
                     rollInput,
                     (this.actionFlags & FLAG_UNDOCK) != 0
             );
+            if ((this.actionFlags & FLAG_DEPLOY_PAYLOAD) != 0
+                    && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                rocket.deployVacuumPayload(serverLevel, player, -1);
+            }
         }
         if (lesAbort) {
             rocket.triggerLesAbort(player);

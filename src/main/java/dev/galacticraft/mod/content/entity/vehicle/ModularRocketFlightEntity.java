@@ -429,6 +429,44 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     /**
+     * Initializes a stationary zero-gravity arrival in the Asteroids belt directly in
+     * {@link FlightPhase#ORBITAL_HOVER} (no propulsive landing minigame or gravity drop).
+     */
+    public void initializeAsteroidZeroGArrival(
+            double spawnX,
+            double spawnY,
+            double spawnZ,
+            @NotNull RocketAssemblyGraph graph,
+            long energyGj,
+            long oxygenDroplets,
+            @NotNull List<UUID> crewUuids,
+            @NotNull Map<BlockPos, ItemStack> scienceDrives
+    ) {
+        this.initializeFlightState(
+                graph,
+                energyGj,
+                oxygenDroplets,
+                Direction.NORTH,
+                null,
+                spawnY,
+                FlightPhase.ORBITAL_HOVER,
+                crewUuids,
+                scienceDrives
+        );
+        this.setPos(spawnX, spawnY, spawnZ);
+        this.targetThrottle = 0.0F;
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(AUTOPILOT_ENABLED, false);
+        this.entityData.set(DOCKING_AUTO_ENABLED, false);
+        this.entityData.set(PITCH_DEG, 0.0F);
+        this.entityData.set(YAW_DEG, 0.0F);
+        this.entityData.set(ROLL_DEG, 0.0F);
+        this.entityData.set(DOCKING_TARGET_POS, BlockPos.ZERO);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.refreshDimensions();
+    }
+
+    /**
      * Computes live docking alignment errors ({@code ΔX, ΔY, ΔZ, ΔRoll, v_rel}) in the port reference frame.
      */
     public @NotNull DockingTelemetry computeDockingTelemetry() {
@@ -904,11 +942,12 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     @Override
     public @NotNull Vec3 getDismountLocationForPassenger(@NotNull LivingEntity passenger) {
-        if (this.getFlightPhase() == FlightPhase.DOCKED) {
+        FlightPhase phase = this.getFlightPhase();
+        Level level = this.level();
+        if (phase == FlightPhase.DOCKED) {
             BlockPos portPos = this.getDockingTargetPos();
             if (!portPos.equals(BlockPos.ZERO)) {
                 Direction inward = this.getDockingPortFacing().getOpposite();
-                Level level = this.level();
                 // Search inside the pressurized station cabin directly behind the docking collar.
                 for (int dist = 2; dist <= 5; dist++) {
                     for (int dy : new int[]{-1, 0}) {
@@ -928,6 +967,48 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 return new Vec3(fallback.getX() + 0.5D, fallback.getY(), fallback.getZ() + 0.5D);
             }
         }
+
+        // Zero-G ORBITAL_HOVER (Asteroids belt / open orbit): exit cleanly beside the crew capsule in open space
+        if (phase == FlightPhase.ORBITAL_HOVER) {
+            double exitDist = Math.max(2.6D, this.getAssemblyGraph().maxRadiusBlocks() + 1.5D);
+            double exitY = this.getY() + Math.max(1.0D, this.getTotalHeightBlocks() - 2.0D);
+            double[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0, 0}};
+            for (double[] d : dirs) {
+                double tx = this.getX() + d[0] * exitDist;
+                double ty = (d[0] == 0 && d[1] == 0) ? (this.getY() + this.getTotalHeightBlocks() + 1.5D) : exitY;
+                double tz = this.getZ() + d[1] * exitDist;
+                BlockPos feet = BlockPos.containing(tx, ty, tz);
+                BlockPos head = feet.above();
+                if (level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                        && level.getBlockState(head).getCollisionShape(level, head).isEmpty()) {
+                    passenger.setDeltaMovement(Vec3.ZERO);
+                    passenger.resetFallDistance();
+                    return new Vec3(tx, ty, tz);
+                }
+            }
+            passenger.setDeltaMovement(Vec3.ZERO);
+            passenger.resetFallDistance();
+            return new Vec3(this.getX() + exitDist, exitY, this.getZ());
+        }
+
+        // LANDED on planetary surface: place passenger safely outside the rocket's outer radius on solid ground
+        if (phase == FlightPhase.LANDED) {
+            double exitDist = Math.max(2.5D, this.getAssemblyGraph().maxRadiusBlocks() + 1.4D);
+            double[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (double[] d : dirs) {
+                BlockPos probe = BlockPos.containing(this.getX() + d[0] * exitDist, this.getY() + 0.5D, this.getZ() + d[1] * exitDist);
+                Vec3 safe = net.minecraft.world.entity.vehicle.DismountHelper.findSafeDismountLocation(passenger.getType(), level, probe, true);
+                if (safe != null) {
+                    passenger.setDeltaMovement(Vec3.ZERO);
+                    passenger.resetFallDistance();
+                    return safe;
+                }
+            }
+            passenger.setDeltaMovement(Vec3.ZERO);
+            passenger.resetFallDistance();
+            return new Vec3(this.getX() + exitDist, this.getY() + 0.5D, this.getZ());
+        }
+
         return super.getDismountLocationForPassenger(passenger);
     }
 
@@ -985,15 +1066,16 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             );
             return;
         }
+        boolean vacuumDeployable = this.canDeployPayloadInVacuum();
         player.openMenu(new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData>() {
             @Override
             public dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData getScreenOpeningData(ServerPlayer serverPlayer) {
-                return new dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData(false, activeSlots);
+                return new dev.galacticraft.mod.screen.RocketCargoMenu.OpeningData(false, activeSlots, ModularRocketFlightEntity.this.getId(), vacuumDeployable);
             }
 
             @Override
             public @NotNull Component getDisplayName() {
-                return Component.literal("Inventário do Foguete Modular");
+                return Component.literal("Inventário do Foguete");
             }
 
             @Override
@@ -1004,9 +1086,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                         ModularRocketFlightEntity.this.cargoInventory,
                         false,
                         activeSlots,
+                        ModularRocketFlightEntity.this.getId(),
+                        vacuumDeployable,
                         checkPlayer -> ModularRocketFlightEntity.this.isAlive()
                                 && (checkPlayer.getVehicle() == ModularRocketFlightEntity.this
-                                        || checkPlayer.distanceToSqr(ModularRocketFlightEntity.this) <= 64.0)
+                                        || checkPlayer.distanceToSqr(ModularRocketFlightEntity.this) <= 100.0)
                 );
             }
         });
@@ -2371,6 +2455,191 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         );
     }
 
+    /**
+     * Returns {@code true} when this rocket is operating in vacuum / near-vacuum conditions
+     * (Asteroids belt, space station orbit, airless moons, or upper atmosphere above 0.05 atm)
+     * where zero-g payload and satellite deployment is permitted.
+     */
+    public boolean canDeployPayloadInVacuum() {
+        FlightPhase phase = this.getFlightPhase();
+        if (phase == FlightPhase.ORBITAL_HOVER || phase == FlightPhase.DOCKED || phase == FlightPhase.COASTING) {
+            return true;
+        }
+        PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(this.level());
+        return env.pressureAtm() < 0.05D || this.getAmbientPressureAtm() < 0.05F;
+    }
+
+    /**
+     * Deploys cargo, a packed modular vehicle (such as an Astro Miner), or a mounted structural
+     * satellite/probe directly into vacuum around the rocket.
+     *
+     * @param specificSlot exact cargo inventory slot to release, or {@code -1} to auto-select priority payload
+     * @return {@code true} if a payload or fairing was deployed
+     */
+    public boolean deployVacuumPayload(
+            @NotNull ServerLevel serverLevel,
+            @Nullable ServerPlayer operator,
+            int specificSlot
+    ) {
+        if (!this.canDeployPayloadInVacuum()) {
+            if (operator != null) {
+                operator.displayClientMessage(
+                        Component.translatable("message.galacticraft.payload.vacuum_only").withStyle(ChatFormatting.RED),
+                        true
+                );
+            }
+            return false;
+        }
+
+        // 1. Open aerodynamic fairings first if still enclosed
+        if (this.getAssemblyGraph().hasFairing()) {
+            this.jettisonFairings(serverLevel);
+        }
+
+        int activeSlots = this.getCargoSlotCapacity();
+        double offsetDist = Math.max(3.2D, this.getAssemblyGraph().maxRadiusBlocks() + 2.2D);
+        double midY = this.getY() + Math.max(1.5D, this.getTotalHeightBlocks() * 0.55D);
+        Vec3 releasePos = new Vec3(this.getX() + offsetDist, midY, this.getZ());
+
+        // 2. If a specific cargo slot was requested, release that slot
+        if (specificSlot >= 0 && specificSlot < activeSlots) {
+            ItemStack stack = this.cargoInventory.getItem(specificSlot);
+            if (!stack.isEmpty()) {
+                return this.releaseCargoStackIntoVacuum(serverLevel, operator, specificSlot, stack, releasePos);
+            }
+        }
+
+        // 3. Priority A: Deploy any packed VehicleCrateItem (e.g., Astro Miner / Rover / Drone) directly as a live entity in 0g!
+        for (int i = 0; i < activeSlots; i++) {
+            ItemStack stack = this.cargoInventory.getItem(i);
+            if (!stack.isEmpty() && stack.getItem() instanceof dev.galacticraft.mod.content.item.VehicleCrateItem) {
+                return this.releaseCargoStackIntoVacuum(serverLevel, operator, i, stack, releasePos);
+            }
+        }
+
+        // 4. Priority B: Separate mounted structural Satellite / Probe / Payload modules from the rocket graph into 0g orbit!
+        RocketAssemblyGraph graph = this.getAssemblyGraph();
+        List<MountedPartNode> payloadParts = graph.collectDeployablePayloadParts();
+        if (!payloadParts.isEmpty()) {
+            Vec3 satPos = new Vec3(this.getX(), this.getY() + this.getTotalHeightBlocks() + 1.8D, this.getZ());
+            Vec3 satVel = this.getDeltaMovement().add(0.0D, 0.14D, 0.0D);
+            DetachedStageEntity satellite = DetachedStageEntity.create(
+                    serverLevel,
+                    satPos,
+                    satVel,
+                    payloadParts,
+                    DetachedStageEntity.SeparationKind.DEPLOYED_PAYLOAD,
+                    this.getPitchDeg(),
+                    this.getYawDeg(),
+                    this.getRollDeg(),
+                    0.0F,
+                    0.35F,
+                    0.0F,
+                    0.0D,
+                    null
+            );
+            serverLevel.addFreshEntity(satellite);
+            this.setAssemblyGraph(graph.withoutDeployablePayloads());
+            this.refreshDimensions();
+            serverLevel.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 1.2F, 0.9F);
+            serverLevel.sendParticles(ParticleTypes.CLOUD, satPos.x, satPos.y, satPos.z, 12, 0.4D, 0.3D, 0.4D, 0.04D);
+            this.broadcastCrewMessage(
+                    Component.translatable("message.galacticraft.payload.satellite_deployed", payloadParts.size()).withStyle(ChatFormatting.AQUA)
+            );
+            return true;
+        }
+
+        // 5. Priority C: Release first non-empty cargo stack into 0g beside the rocket (noGravity ItemEntity)
+        for (int i = 0; i < activeSlots; i++) {
+            ItemStack stack = this.cargoInventory.getItem(i);
+            if (!stack.isEmpty()) {
+                return this.releaseCargoStackIntoVacuum(serverLevel, operator, i, stack, releasePos);
+            }
+        }
+
+        if (operator != null) {
+            operator.displayClientMessage(
+                    Component.translatable("message.galacticraft.payload.none").withStyle(ChatFormatting.YELLOW),
+                    true
+            );
+        }
+        return false;
+    }
+
+    private boolean releaseCargoStackIntoVacuum(
+            @NotNull ServerLevel serverLevel,
+            @Nullable ServerPlayer operator,
+            int slotIndex,
+            @NotNull ItemStack stack,
+            @NotNull Vec3 releasePos
+    ) {
+        if (stack.getItem() instanceof dev.galacticraft.mod.content.item.VehicleCrateItem) {
+            var cfg = stack.get(dev.galacticraft.api.component.GCDataComponents.VEHICLE_CONFIGURATION);
+            if (cfg != null) {
+                // When deploying an Astro Miner from a rocket in vacuum, automatically construct
+                // a self-powered 5x5 orbital depot mini-station with a linked 2x2x2 Docking Base!
+                if (dev.galacticraft.api.vehicle.VehicleRegistry.CHASSIS_ASTRO_MINER.equals(cfg.chassisId())) {
+                    BlockPos depotAnchor = BlockPos.containing(releasePos.x + 3.0D, releasePos.y - 1.0D, releasePos.z);
+                    var deployed = dev.galacticraft.mod.content.vehicle.mining.AstroMinerOutpostBuilder.buildOutpostAndLaunchMiner(
+                            serverLevel, depotAnchor, cfg
+                    );
+                    if (deployed != null) {
+                        this.cargoInventory.setItem(slotIndex, ItemStack.EMPTY);
+                        this.cargoInventory.setChanged();
+                        BlockPos bp = deployed.basePos();
+                        this.broadcastCrewMessage(
+                                Component.translatable(
+                                        "message.galacticraft.payload.astro_miner_outpost_deployed",
+                                        bp.getX(), bp.getY(), bp.getZ()
+                                ).withStyle(ChatFormatting.GREEN)
+                        );
+                        return true;
+                    }
+                }
+
+                ModularVehicleEntity vehicle = dev.galacticraft.mod.content.GCEntityTypes.MODULAR_VEHICLE.create(serverLevel);
+                if (vehicle != null) {
+                    vehicle.setPos(releasePos.x, releasePos.y, releasePos.z);
+                    vehicle.setYRot(this.getYawDeg());
+                    vehicle.setConfiguration(cfg);
+                    var savedMission = stack.get(dev.galacticraft.api.component.GCDataComponents.VEHICLE_MISSION_CONFIG);
+                    if (savedMission != null) {
+                        vehicle.setMissionConfig(savedMission);
+                    }
+                    vehicle.setDeltaMovement(0.06D, 0.01D, 0.0D);
+                    if (serverLevel.addFreshEntity(vehicle)) {
+                        this.cargoInventory.setItem(slotIndex, ItemStack.EMPTY);
+                        this.cargoInventory.setChanged();
+                        serverLevel.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 1.2F, 0.85F);
+                        serverLevel.sendParticles(ParticleTypes.CLOUD, releasePos.x, releasePos.y, releasePos.z, 14, 0.45D, 0.35D, 0.45D, 0.04D);
+                        this.broadcastCrewMessage(
+                                Component.translatable("message.galacticraft.payload.vehicle_deployed", stack.getHoverName()).withStyle(ChatFormatting.GREEN)
+                        );
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // Standard cargo item: release as floating zero-gravity ItemEntity beside the rocket
+        ItemStack released = stack.copy();
+        this.cargoInventory.setItem(slotIndex, ItemStack.EMPTY);
+        this.cargoInventory.setChanged();
+        net.minecraft.world.entity.item.ItemEntity itemEntity = new net.minecraft.world.entity.item.ItemEntity(
+                serverLevel, releasePos.x, releasePos.y, releasePos.z, released
+        );
+        itemEntity.setNoGravity(true);
+        itemEntity.setDeltaMovement(0.04D, 0.0D, 0.0D);
+        itemEntity.setPickUpDelay(20);
+        serverLevel.addFreshEntity(itemEntity);
+        serverLevel.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_LAUNCH, SoundSource.NEUTRAL, 0.9F, 1.1F);
+        serverLevel.sendParticles(ParticleTypes.CLOUD, releasePos.x, releasePos.y, releasePos.z, 6, 0.25D, 0.25D, 0.25D, 0.02D);
+        this.broadcastCrewMessage(
+                Component.translatable("message.galacticraft.payload.cargo_released", released.getCount(), released.getHoverName()).withStyle(ChatFormatting.AQUA)
+        );
+        return true;
+    }
+
     public void prepareAutonomousSafeDescent() {
         this.setFlightPhase(FlightPhase.RETRO_DESCENT);
         this.targetThrottle = 0.0F;
@@ -3082,10 +3351,17 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     private void tickUndocking(ServerLevel serverLevel) {
-        Direction outward = this.getDockingPortFacing();
-        double backSpeed = 0.025D; // 0.50 m/s
-        this.setDeltaMovement(outward.getStepX() * backSpeed, 0.0D, outward.getStepZ() * backSpeed);
-        this.setPos(this.getX() + outward.getStepX() * backSpeed, this.getY(), this.getZ() + outward.getStepZ() * backSpeed);
+        if (this.getDockingTargetPos().equals(BlockPos.ZERO)) {
+            // Free 0g departure (e.g., Asteroids belt hover) — ascend cleanly to orbital escape
+            double upSpeed = 0.08D;
+            this.setDeltaMovement(0.0D, upSpeed, 0.0D);
+            this.setPos(this.getX(), this.getY() + upSpeed, this.getZ());
+        } else {
+            Direction outward = this.getDockingPortFacing();
+            double backSpeed = 0.025D; // 0.50 m/s
+            this.setDeltaMovement(outward.getStepX() * backSpeed, 0.0D, outward.getStepZ() * backSpeed);
+            this.setPos(this.getX() + outward.getStepX() * backSpeed, this.getY(), this.getZ() + outward.getStepZ() * backSpeed);
+        }
         if (this.flightTicks % 3 == 0) {
             serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(), 2, 0.25D, 0.25D, 0.25D, 0.02D);
         }

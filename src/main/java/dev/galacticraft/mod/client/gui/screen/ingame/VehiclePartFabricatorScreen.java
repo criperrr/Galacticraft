@@ -77,7 +77,21 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
                 VehicleFabricatorRecipes.Blueprint bp = this.blueprints.get(this.selectedIndex);
                 ClientPlayNetworking.send(new CraftVehiclePartPayload(this.menu.blockPos, bp.id()));
             }
-        }).bounds(x + 114, y + 78, 112, 18).build());
+        }).bounds(x + 114, y + 81, 112, 16).build());
+
+        // Explicit clickable scroll buttons so players never miss items further down the catalog
+        this.addRenderableWidget(Button.builder(Component.literal("^"), btn -> {
+            if (this.scrollOffset > 0) {
+                this.scrollOffset--;
+            }
+        }).bounds(x + LIST_X, y + LIST_Y + VISIBLE_ROWS * ROW_HEIGHT + 2, 16, 12).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("v"), btn -> {
+            int maxScroll = Math.max(0, this.blueprints.size() - VISIBLE_ROWS);
+            if (this.scrollOffset < maxScroll) {
+                this.scrollOffset++;
+            }
+        }).bounds(x + LIST_X + 18, y + LIST_Y + VISIBLE_ROWS * ROW_HEIGHT + 2, 16, 12).build());
     }
 
     @Override
@@ -164,11 +178,11 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
             graphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, accent);
         }
 
-        // Right CAD Schematic & Ingredients bay
+        // Right CAD Schematic & Ingredients bay (sized cleanly for up to 4 ingredients without clipping)
         int cadX = x + 112;
-        int cadY = y + 22;
+        int cadY = y + 18;
         int cadW = 116;
-        int cadH = 53;
+        int cadH = 60;
         graphics.fill(cadX, cadY, cadX + cadW, cadY + cadH, 0xFF121822);
         // Subtle blueprint grid lines
         for (int gx = cadX + 12; gx < cadX + cadW; gx += 16) {
@@ -181,10 +195,10 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
 
         if (!this.blueprints.isEmpty()) {
             VehicleFabricatorRecipes.Blueprint bp = this.blueprints.get(this.selectedIndex);
-            graphics.renderItem(bp.resultSupplier().get(), cadX + 4, cadY + 4);
+            graphics.renderItem(bp.resultSupplier().get(), cadX + 4, cadY + 2);
 
             boolean creative = this.minecraft != null && this.minecraft.player != null && this.minecraft.player.getAbilities().instabuild;
-            int costY = cadY + 23;
+            int costY = cadY + 21;
             for (VehicleFabricatorRecipes.IngredientCost cost : bp.costs()) {
                 int have = VehicleFabricatorRecipes.countIngredient(this.menu.getFabricatorContainer(), VehiclePartFabricatorBlockEntity.INPUT_SLOTS, cost.item());
                 boolean enough = creative || have >= cost.count();
@@ -194,7 +208,7 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
                     itemName = itemName.substring(0, 13) + ".";
                 }
                 graphics.drawString(this.font, cost.count() + "x " + itemName, cadX + 6, costY, color, false);
-                costY += 10;
+                costY += 9;
             }
         }
 
@@ -240,7 +254,9 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
             if (label.length() > 15) {
                 label = label.substring(0, 14) + "..";
             }
-            graphics.drawString(this.font, label, 134, 30, 0xFFFFDF8A, false);
+            graphics.drawString(this.font, label, 134, 24, 0xFFFFDF8A, false);
+            String pageText = (this.selectedIndex + 1) + "/" + this.blueprints.size();
+            graphics.drawString(this.font, pageText, LIST_X + 38, LIST_Y + VISIBLE_ROWS * ROW_HEIGHT + 4, 0xFF9FB2C8, false);
         }
         graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0xFFB8C4D4, false);
     }

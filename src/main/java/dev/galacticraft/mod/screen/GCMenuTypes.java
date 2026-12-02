@@ -102,6 +102,8 @@ public class GCMenuTypes {
     public static final MenuType<RocketMenu> ROCKET = new ExtendedScreenHandlerType<>(RocketMenu::new, ByteBufCodecs.INT);
     public static final MenuType<ParachestMenu> PARACHEST = new ExtendedScreenHandlerType<>(ParachestMenu::new, ParachestMenu.OpeningData.STREAM_CODEC);
     public static final MenuType<VehiclePartFabricatorMenu> VEHICLE_PART_FABRICATOR = new ExtendedScreenHandlerType<>(VehiclePartFabricatorMenu::new, BlockPos.STREAM_CODEC);
+    public static final MenuType<AstroMinerBaseMenu> ASTRO_MINER_BASE = new ExtendedScreenHandlerType<>(AstroMinerBaseMenu::new, BlockPos.STREAM_CODEC);
+    public static final MenuType<VehicleCargoMenu> VEHICLE_CARGO = new ExtendedScreenHandlerType<>(VehicleCargoMenu::new, ByteBufCodecs.INT);
 
     public static void register() {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.PLAYER_INVENTORY_MENU), PLAYER_INV_GC);
@@ -165,5 +167,7 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET), ROCKET);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.PARACHEST), PARACHEST);
         Registry.register(BuiltInRegistries.MENU, Constant.id("vehicle_part_fabricator_menu"), VEHICLE_PART_FABRICATOR);
+        Registry.register(BuiltInRegistries.MENU, Constant.id("astro_miner_base_menu"), ASTRO_MINER_BASE);
+        Registry.register(BuiltInRegistries.MENU, Constant.id("vehicle_cargo_menu"), VEHICLE_CARGO);
     }
 }

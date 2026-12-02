@@ -24,10 +24,13 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.api.vehicle.SpatialCargoItem;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
+import dev.galacticraft.mod.network.c2s.DeployRocketPayloadPayload;
 import dev.galacticraft.mod.screen.RocketCargoMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -54,6 +57,38 @@ public class RocketCargoScreen extends AbstractContainerScreen<RocketCargoMenu> 
         this.containerRows = menu.getRows();
         this.imageHeight = 114 + this.containerRows * 18;
         this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        if (!this.menu.isReadOnly() && this.menu.canDeployInVacuum() && this.menu.getRocketEntityId() >= 0) {
+            int btnW = 76;
+            int btnH = 14;
+            int bx = this.leftPos + this.imageWidth - btnW - 6;
+            int by = this.topPos + 3;
+            this.addRenderableWidget(Button.builder(
+                    Component.translatable("ui.galacticraft.rocket_cargo.deploy_payload"),
+                    btn -> ClientPlayNetworking.send(new DeployRocketPayloadPayload(this.menu.getRocketEntityId(), -1))
+            ).bounds(bx, by, btnW, btnH).build());
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!this.menu.isReadOnly()
+                && this.menu.canDeployInVacuum()
+                && this.menu.getRocketEntityId() >= 0
+                && dev.galacticraft.mod.client.GCKeyBinds.ROCKET_DEPLOY_PAYLOAD.matches(keyCode, scanCode)) {
+            int slotIdx = -1;
+            if (this.hoveredSlot != null && this.hoveredSlot.index >= 0 && this.hoveredSlot.index < this.menu.getCargoSlotCount()) {
+                int anchor = SpatialRocketCargoHelper.getAnchorSlotForCell(this.menu.getCargo(), this.hoveredSlot.index, this.menu.getCargoSlotCount());
+                slotIdx = anchor != -1 ? anchor : this.hoveredSlot.index;
+            }
+            ClientPlayNetworking.send(new DeployRocketPayloadPayload(this.menu.getRocketEntityId(), slotIdx));
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

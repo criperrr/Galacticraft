@@ -33,7 +33,8 @@ public enum VehicleDomain implements StringRepresentable {
     GROUND("ground"),
     ROTORCRAFT("rotorcraft"),
     FIXED_WING("fixed_wing"),
-    HYBRID_VTOL("hybrid_vtol");
+    HYBRID_VTOL("hybrid_vtol"),
+    SPACE_MINER("space_miner");
 
     public static final Codec<VehicleDomain> CODEC = StringRepresentable.fromEnum(VehicleDomain::values);
     public static final StreamCodec<ByteBuf, VehicleDomain> STREAM_CODEC = ByteBufCodecs.idMapper(

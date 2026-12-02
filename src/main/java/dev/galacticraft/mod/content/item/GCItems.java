@@ -427,6 +427,7 @@ public class GCItems {
     public static final Item HEAVY_VTOL_CHASSIS = ITEMS.register("heavy_vtol_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_HEAVY_VTOL, new Item.Properties()));
     public static final Item LIGHT_AIRPLANE_CHASSIS = ITEMS.register("light_airplane_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_LIGHT_AIRPLANE, new Item.Properties()));
     public static final Item CARGO_AIRPLANE_CHASSIS = ITEMS.register("cargo_airplane_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_CARGO_AIRPLANE, new Item.Properties()));
+    public static final Item ASTRO_MINER_CHASSIS = ITEMS.register("astro_miner_chassis", new VehicleChassisItem(VehicleRegistry.CHASSIS_ASTRO_MINER, new Item.Properties()));
 
     public static final Item STANDARD_WHEEL_SET = ITEMS.register("standard_wheel_set", new VehiclePartItem(VehicleRegistry.PART_STANDARD_WHEELS, new Item.Properties()));
     public static final Item HEAVY_TRACKS = ITEMS.register("heavy_tracks", new VehiclePartItem(VehicleRegistry.PART_HEAVY_TRACKS, new Item.Properties()));
@@ -449,6 +450,10 @@ public class GCItems {
     public static final Item CREW_BENCH_SEAT = ITEMS.register("crew_bench_seat", new VehiclePartItem(VehicleRegistry.PART_CREW_BENCH, new Item.Properties()));
     public static final Item CARGO_RACK_BAY = ITEMS.register("cargo_rack_bay", new VehiclePartItem(VehicleRegistry.PART_CARGO_RACK, new Item.Properties()));
     public static final Item HEAVY_CARGO_CONTAINER = ITEMS.register("heavy_cargo_container", new VehiclePartItem(VehicleRegistry.PART_HEAVY_CARGO_BAY, new Item.Properties()));
+    public static final Item ORE_HOPPER_BAY = ITEMS.register("ore_hopper_bay", new VehiclePartItem(VehicleRegistry.PART_ORE_HOPPER_BAY, new Item.Properties()));
+    public static final Item ION_THRUSTER_POD = ITEMS.register("ion_thruster_pod", new VehiclePartItem(VehicleRegistry.PART_ION_THRUSTER, new Item.Properties()));
+    public static final Item MINING_LASER_MK1 = ITEMS.register("mining_laser_mk1", new VehiclePartItem(VehicleRegistry.PART_MINING_LASER_MK1, new Item.Properties()));
+    public static final Item PLASMA_MINING_LASER = ITEMS.register("plasma_mining_laser", new VehiclePartItem(VehicleRegistry.PART_PLASMA_MINING_LASER, new Item.Properties()));
     public static final Item CAMERA_MAST_360 = ITEMS.register("camera_mast_360", new VehiclePartItem(VehicleRegistry.PART_CAMERA_MAST, new Item.Properties()));
     public static final Item GEOLOGICAL_DRILL_ARM = ITEMS.register("geological_drill_arm", new VehiclePartItem(VehicleRegistry.PART_DRILL_ARM, new Item.Properties()));
     public static final Item AI_CORE_MODULE = ITEMS.register("ai_core_module", new VehiclePartItem(VehicleRegistry.PART_AI_CORE, new Item.Properties()));
@@ -480,6 +485,10 @@ public class GCItems {
         if (VehicleRegistry.PART_CREW_BENCH.equals(partId)) return new ItemStack(CREW_BENCH_SEAT);
         if (VehicleRegistry.PART_CARGO_RACK.equals(partId)) return new ItemStack(CARGO_RACK_BAY);
         if (VehicleRegistry.PART_HEAVY_CARGO_BAY.equals(partId)) return new ItemStack(HEAVY_CARGO_CONTAINER);
+        if (VehicleRegistry.PART_ORE_HOPPER_BAY.equals(partId)) return new ItemStack(ORE_HOPPER_BAY);
+        if (VehicleRegistry.PART_ION_THRUSTER.equals(partId)) return new ItemStack(ION_THRUSTER_POD);
+        if (VehicleRegistry.PART_MINING_LASER_MK1.equals(partId)) return new ItemStack(MINING_LASER_MK1);
+        if (VehicleRegistry.PART_PLASMA_MINING_LASER.equals(partId)) return new ItemStack(PLASMA_MINING_LASER);
         if (VehicleRegistry.PART_CAMERA_MAST.equals(partId)) return new ItemStack(CAMERA_MAST_360);
         if (VehicleRegistry.PART_DRILL_ARM.equals(partId)) return new ItemStack(GEOLOGICAL_DRILL_ARM);
         if (VehicleRegistry.PART_AI_CORE.equals(partId)) return new ItemStack(AI_CORE_MODULE);

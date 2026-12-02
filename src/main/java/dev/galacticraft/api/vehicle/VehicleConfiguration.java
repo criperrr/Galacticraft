@@ -89,6 +89,10 @@ public record VehicleConfiguration(
         return new VehicleConfiguration(this.chassisId, this.installedParts, this.paintColor, energy, fuel);
     }
 
+    public @NotNull VehicleConfiguration withStoredEnergy(long energy) {
+        return this.withResources(energy, this.storedFuel);
+    }
+
     public @NotNull VehicleConfiguration withPaintColor(int color) {
         return new VehicleConfiguration(this.chassisId, this.installedParts, color, this.storedEnergy, this.storedFuel);
     }

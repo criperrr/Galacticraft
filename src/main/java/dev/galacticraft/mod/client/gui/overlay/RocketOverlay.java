@@ -200,8 +200,10 @@ public class RocketOverlay {
             return;
         }
         if (phase == ModularRocketFlightEntity.FlightPhase.ORBITAL_HOVER) {
-            graphics.drawCenteredString(font, "ORBITAL HOLD - NO FREE DOCKING PORT", cx, topY + 8, 0xFFFFC14D);
-            graphics.drawCenteredString(font, "Shift: EVA Disembark  |  U / Space: Orbital Departure", cx, topY + 24, 0xFFBBDDF8);
+            boolean freeZeroG = rocket.getDockingTargetPos().equals(net.minecraft.core.BlockPos.ZERO);
+            String title = freeZeroG ? "ZERO-G ORBITAL HOLD" : "ORBITAL HOLD - NO FREE DOCKING PORT";
+            graphics.drawCenteredString(font, title, cx, topY + 7, freeZeroG ? 0xFF7BE8FF : 0xFFFFC14D);
+            graphics.drawCenteredString(font, "Shift: EVA | F: Cargo | J: Deploy Payload | Space: Depart", cx, topY + 23, 0xFFBBDDF8);
             return;
         }
         if (phase == ModularRocketFlightEntity.FlightPhase.UNDOCKING) {

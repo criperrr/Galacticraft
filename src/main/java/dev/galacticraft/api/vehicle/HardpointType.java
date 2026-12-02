@@ -41,7 +41,8 @@ public enum HardpointType implements StringRepresentable {
     CARGO("cargo"),
     INSTRUMENT("instrument"),
     DASHBOARD("dashboard"),
-    AI_CORE("ai_core");
+    AI_CORE("ai_core"),
+    MINING_TOOL("mining_tool");
 
     public static final Codec<HardpointType> CODEC = StringRepresentable.fromEnum(HardpointType::values);
     public static final StreamCodec<ByteBuf, HardpointType> STREAM_CODEC = ByteBufCodecs.idMapper(

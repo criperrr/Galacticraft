@@ -1,0 +1,287 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "galacticraft:block/astro_miner_base_hull",
+    "hull": "galacticraft:block/astro_miner_base_hull",
+    "top": "galacticraft:block/astro_miner_base_top",
+    "pad": "galacticraft:block/astro_miner_base_pad",
+    "core": "galacticraft:block/astro_miner_base_bay_core",
+    "port": "galacticraft:block/astro_miner_base_port",
+    "hazard": "galacticraft:block/astro_miner_base_hazard"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#top",
+          "uv": [
+            0,
+            0,
+            16,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#pad",
+          "uv": [
+            0,
+            0,
+            16,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            10,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            10,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        10
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#top",
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#core",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#port",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#hull",
+          "uv": [
+            10,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#hull",
+          "uv": [
+            10,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        4,
+        12,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            4,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            0,
+            4,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            4,
+            4,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            4,
+            4,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            4,
+            10,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#hull",
+          "uv": [
+            0,
+            4,
+            10,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        1,
+        9
+      ],
+      "to": [
+        15,
+        10,
+        10
+      ],
+      "faces": {
+        "up": {
+          "texture": "#hazard",
+          "uv": [
+            6,
+            9,
+            15,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#hazard",
+          "uv": [
+            6,
+            9,
+            15,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#core",
+          "uv": [
+            6,
+            6,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#core",
+          "uv": [
+            6,
+            6,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#hazard",
+          "uv": [
+            9,
+            6,
+            10,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#core",
+          "uv": [
+            9,
+            6,
+            10,
+            15
+          ]
+        }
+      }
+    }
+  ]
+}

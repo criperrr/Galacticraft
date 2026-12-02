@@ -68,7 +68,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -78,8 +77,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -157,6 +154,12 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     );
     private static final EntityDataAccessor<VehicleAiState> DATA_AI_STATE = SynchedEntityData.defineId(
             ModularVehicleEntity.class, GCEntityDataSerializers.VEHICLE_AI_STATE
+    );
+    private static final EntityDataAccessor<java.util.Optional<BlockPos>> DATA_MINING_TARGET = SynchedEntityData.defineId(
+            ModularVehicleEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS
+    );
+    private static final EntityDataAccessor<java.util.Optional<BlockPos>> DATA_MINER_BASE = SynchedEntityData.defineId(
+            ModularVehicleEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS
     );
     private static final EntityDataAccessor<VehicleMissionConfig> DATA_MISSION_CONFIG = SynchedEntityData.defineId(
             ModularVehicleEntity.class, GCEntityDataSerializers.VEHICLE_MISSION_CONFIG
@@ -263,13 +266,192 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         builder.define(DATA_CARRIED_ROCKET, new CompoundTag());
         builder.define(DATA_ERECT_PROGRESS, 0.0F);
         builder.define(DATA_ERECTING_MODE, 0);
+        builder.define(DATA_MINING_TARGET, java.util.Optional.empty());
+        builder.define(DATA_MINER_BASE, java.util.Optional.empty());
+    }
+
+    public boolean isSpaceMiner() {
+        return this.derivedStats.isSpaceMiner();
+    }
+
+    public @Nullable BlockPos getMiningTargetPos() {
+        return this.entityData.get(DATA_MINING_TARGET).orElse(null);
+    }
+
+    public void setMiningTargetPos(@Nullable BlockPos pos) {
+        this.entityData.set(DATA_MINING_TARGET, java.util.Optional.ofNullable(pos).map(BlockPos::immutable));
+    }
+
+    public @Nullable BlockPos getLinkedMinerBasePos() {
+        return this.entityData.get(DATA_MINER_BASE).orElse(null);
+    }
+
+    public void setLinkedMinerBasePos(@Nullable BlockPos pos) {
+        this.entityData.set(DATA_MINER_BASE, java.util.Optional.ofNullable(pos).map(BlockPos::immutable));
+    }
+
+    public long getStoredEnergy() {
+        return this.getConfiguration().storedEnergy();
+    }
+
+    public boolean consumeEnergy(long amount) {
+        if (amount <= 0L) {
+            return true;
+        }
+        VehicleConfiguration cfg = this.getConfiguration();
+        if (cfg.storedEnergy() < amount) {
+            return false;
+        }
+        this.entityData.set(DATA_CONFIG, cfg.withStoredEnergy(cfg.storedEnergy() - amount));
+        return true;
+    }
+
+    public void setStoredEnergyDirect(long energy) {
+        VehicleConfiguration cfg = this.getConfiguration();
+        this.entityData.set(DATA_CONFIG, cfg.withStoredEnergy(Math.max(0L, energy)));
+    }
+
+    public void setEngineRunning(boolean running) {
+        this.entityData.set(DATA_ENGINE_ON, running);
+    }
+
+    public void setAiState(@NotNull VehicleAiState state) {
+        this.entityData.set(DATA_AI_STATE, state);
+    }
+
+    public void recallToBase() {
+        this.missionController.forceReturnToBase();
+    }
+
+    public void clearCargoInventory() {
+        this.cargoInventory.clearContent();
+    }
+
+    public boolean canFitIntoCargo(@NotNull ItemStack stack) {
+        if (stack.isEmpty()) {
+            return true;
+        }
+        int remaining = stack.getCount();
+        int size = this.cargoInventory.getContainerSize();
+        for (int i = 0; i < size && remaining > 0; i++) {
+            ItemStack slot = this.cargoInventory.getItem(i);
+            if (slot.isEmpty()) {
+                remaining -= stack.getMaxStackSize();
+            } else if (ItemStack.isSameItemSameComponents(slot, stack)) {
+                remaining -= Math.max(0, slot.getMaxStackSize() - slot.getCount());
+            }
+        }
+        return remaining <= 0;
+    }
+
+    public boolean insertIntoCargo(@NotNull ItemStack stack) {
+        if (stack.isEmpty()) {
+            return true;
+        }
+        ItemStack remaining = stack.copy();
+        int size = this.cargoInventory.getContainerSize();
+        for (int i = 0; i < size && !remaining.isEmpty(); i++) {
+            ItemStack slot = this.cargoInventory.getItem(i);
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, remaining)) {
+                int space = slot.getMaxStackSize() - slot.getCount();
+                if (space > 0) {
+                    int move = Math.min(space, remaining.getCount());
+                    slot.grow(move);
+                    remaining.shrink(move);
+                }
+            }
+        }
+        for (int i = 0; i < size && !remaining.isEmpty(); i++) {
+            if (this.cargoInventory.getItem(i).isEmpty()) {
+                int move = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+                this.cargoInventory.setItem(i, remaining.split(move));
+            }
+        }
+        this.cargoInventory.setChanged();
+        return remaining.isEmpty();
+    }
+
+    public @NotNull List<ItemStack> snapshotCargoInventory() {
+        List<ItemStack> items = new ArrayList<>();
+        for (int i = 0; i < this.cargoInventory.getContainerSize(); i++) {
+            ItemStack stack = this.cargoInventory.getItem(i);
+            if (!stack.isEmpty()) {
+                items.add(stack.copy());
+            }
+        }
+        return items;
+    }
+
+    public boolean hasAnyCargo() {
+        for (int i = 0; i < this.cargoInventory.getContainerSize(); i++) {
+            if (!this.cargoInventory.getItem(i).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Gradually transfers up to {@code maxItems} items from onboard cargo to {@code consumer},
+     * returning any unaccepted remainder back into the original slot without data loss.
+     */
+    public int transferCargoBatchTo(
+            @NotNull java.util.function.Function<ItemStack, ItemStack> consumer,
+            int maxItems
+    ) {
+        if (maxItems <= 0) {
+            return 0;
+        }
+        int moved = 0;
+        int remainingBudget = maxItems;
+        for (int i = 0; i < this.cargoInventory.getContainerSize() && remainingBudget > 0; i++) {
+            ItemStack slot = this.cargoInventory.getItem(i);
+            if (slot.isEmpty()) {
+                continue;
+            }
+            int take = Math.min(remainingBudget, slot.getCount());
+            ItemStack chunk = slot.split(take);
+            ItemStack leftover = consumer.apply(chunk);
+            int accepted = take - leftover.getCount();
+            if (!leftover.isEmpty()) {
+                if (slot.isEmpty()) {
+                    this.cargoInventory.setItem(i, leftover);
+                } else {
+                    slot.grow(leftover.getCount());
+                }
+            }
+            if (accepted > 0) {
+                moved += accepted;
+                remainingBudget -= accepted;
+            }
+        }
+        if (moved > 0) {
+            this.cargoInventory.setChanged();
+        }
+        return moved;
+    }
+
+    public boolean isCargoFull() {
+        int size = this.cargoInventory.getContainerSize();
+        if (size <= 0) {
+            return true;
+        }
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = this.cargoInventory.getItem(i);
+            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (DATA_CONFIG.equals(key)) {
-            this.recomputeDerivedState(false);
+            VehicleConfiguration cfg = this.getConfiguration();
+            this.derivedStats = VehicleRegistry.computeStats(cfg);
+            this.refreshDimensions();
         }
     }
 
@@ -936,13 +1118,18 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
                 }
             }
             if (this.isControlledByLocalInstance() || (!this.level().isClientSide && this.environmentOverrideForTest != null)) {
-                if (this.isRotorcraft()) {
+                if (this.isSpaceMiner()) {
+                    this.tickSpaceMinerManualPhysics();
+                } else if (this.isRotorcraft()) {
                     this.tickRotorcraftPhysics();
                 } else if (this.isFixedWing()) {
                     this.tickFixedWingPhysics();
                 } else {
                     this.tickDrivePhysics();
                 }
+            } else if (!this.level().isClientSide && this.isSpaceMiner()) {
+                Vec3 v = this.getDeltaMovement().scale(0.82);
+                this.setDeltaMovement(v.lengthSqr() < 1.0E-5 ? Vec3.ZERO : v);
             } else if (!this.level().isClientSide && this.isRotorcraft()) {
                 this.tickServerSeatedRotorcraftSync();
             } else if (!this.level().isClientSide && this.isFixedWing()) {
@@ -1003,7 +1190,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
      */
     private void tickAutonomousServer(@NotNull ServerLevel level) {
         ControlCommand cmd = this.missionController.tickServer(level, this);
-        if (this.isRotorcraft()) {
+        if (this.isSpaceMiner()) {
+            this.applyAutonomousSpaceMinerControl(cmd);
+        } else if (this.isRotorcraft()) {
             this.applyAutonomousRotorcraftControl(cmd);
         } else if (this.isFixedWing()) {
             this.applyAutonomousFixedWingControl(cmd);
@@ -1014,6 +1203,106 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         this.entityData.set(DATA_AI_STATE, this.missionController.getState());
         this.entityData.set(DATA_AI_DATA_COUNT, this.missionController.getCollectedDataCount());
         this.entityData.set(DATA_CHUNK_TICKET_ACTIVE, this.missionController.getChunkTickets().hasActiveTicket());
+    }
+
+    private void applyAutonomousSpaceMinerControl(@NotNull ControlCommand cmd) {
+        if (this.missionController.isGuidedDockingActive()) {
+            this.forwardSpeed = this.getDeltaMovement().length();
+            this.entityData.set(DATA_SPEED, (float) this.forwardSpeed);
+            this.entityData.set(DATA_ROTOR_RPM, this.missionController.getState() == VehicleAiState.CHARGING ? 220.0F : 650.0F);
+            return;
+        }
+        boolean canThrust = this.isEngineRunning() && !this.isParkingBrakeOn()
+                && this.derivedStats.isDrivable() && this.hasAvailablePower();
+
+        if (canThrust && Math.abs(cmd.yawRateDegPerTick()) > 0.01F) {
+            this.setYRot(this.getYRot() + Mth.clamp(cmd.yawRateDegPerTick(), -8.0F, 8.0F));
+        }
+
+        double maxSpeed = Math.max(0.32, this.derivedStats.maxSpeedBlocksPerTick());
+        double yawRad = Math.toRadians(this.getYRot());
+        double fwdX = -Math.sin(yawRad);
+        double fwdZ = Math.cos(yawRad);
+        double rightX = Math.cos(yawRad);
+        double rightZ = Math.sin(yawRad);
+
+        Vec3 vel = this.getDeltaMovement();
+        if (canThrust && !cmd.brake()) {
+            double fwdFrac = Mth.clamp(cmd.cyclicPitchDeg() / 22.0, -1.0, 1.0);
+            double rightFrac = Mth.clamp(cmd.cyclicRollDeg() / 22.0, -1.0, 1.0);
+            double upFrac = Mth.clamp(cmd.collective(), -1.0, 1.0);
+
+            double targetVx = (fwdX * fwdFrac + rightX * rightFrac) * maxSpeed;
+            double targetVy = upFrac * maxSpeed;
+            double targetVz = (fwdZ * fwdFrac + rightZ * rightFrac) * maxSpeed;
+
+            vel = new Vec3(
+                    Mth.lerp(0.24, vel.x, targetVx),
+                    Mth.lerp(0.24, vel.y, targetVy),
+                    Mth.lerp(0.24, vel.z, targetVz)
+            );
+            if (vel.lengthSqr() > 0.0004) {
+                this.consumeDrivePower();
+            }
+        } else {
+            vel = vel.scale(0.80);
+            if (vel.lengthSqr() < 1.0E-5) {
+                vel = Vec3.ZERO;
+            }
+        }
+
+        this.setDeltaMovement(vel);
+        this.move(MoverType.SELF, vel);
+        this.forwardSpeed = vel.length();
+        this.entityData.set(DATA_SPEED, (float) this.forwardSpeed);
+        this.entityData.set(DATA_ROTOR_RPM, canThrust ? 900.0F : 0.0F);
+    }
+
+    private void tickSpaceMinerManualPhysics() {
+        boolean hasPilot = this.getControllingPassenger() instanceof Player;
+        boolean canThrust = hasPilot && this.isEngineRunning() && !this.isParkingBrakeOn()
+                && this.derivedStats.isDrivable() && this.hasAvailablePower();
+
+        if (canThrust) {
+            if (this.inputLeft) {
+                this.setYRot(this.getYRot() - 4.5F);
+            }
+            if (this.inputRight) {
+                this.setYRot(this.getYRot() + 4.5F);
+            }
+        }
+
+        double maxSpeed = Math.max(0.35, this.derivedStats.maxSpeedBlocksPerTick());
+        double yawRad = Math.toRadians(this.getYRot());
+        double fwdX = -Math.sin(yawRad);
+        double fwdZ = Math.cos(yawRad);
+
+        Vec3 vel = this.getDeltaMovement();
+        if (canThrust) {
+            double fwd = (this.inputForward ? 1.0 : 0.0) - (this.inputBackward ? 1.0 : 0.0);
+            double up = (this.inputBrake ? 1.0 : 0.0) - (this.inputDescend ? 1.0 : 0.0);
+            double accel = 0.055;
+            vel = vel.add(fwdX * fwd * accel, up * accel, fwdZ * fwd * accel);
+            double len = vel.length();
+            if (len > maxSpeed) {
+                vel = vel.scale(maxSpeed / len);
+            }
+            vel = vel.scale(0.92);
+            if (Math.abs(fwd) > 0.01 || Math.abs(up) > 0.01) {
+                this.consumeDrivePower();
+            }
+        } else {
+            vel = vel.scale(0.88);
+            if (vel.lengthSqr() < 1.0E-5) {
+                vel = Vec3.ZERO;
+            }
+        }
+
+        this.setDeltaMovement(vel);
+        this.move(MoverType.SELF, vel);
+        this.forwardSpeed = vel.length();
+        this.entityData.set(DATA_SPEED, (float) this.forwardSpeed);
+        this.entityData.set(DATA_ROTOR_RPM, canThrust ? 850.0F : 0.0F);
     }
 
     private void applyAutonomousGroundControl(@NotNull ControlCommand cmd) {
@@ -2034,7 +2323,25 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         }
         if (this.derivedStats.hasSolarRecharge() && this.level().isDay() && this.level().canSeeSky(this.blockPosition().above())) {
             PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(this.level());
-            gain += Math.round(60.0 * env.solarIrradianceFactor());
+            if (this.isSpaceMiner()) {
+                // Auxiliary solar panels on Astro Miners only offset ~15-20% of active mining/flight draw
+                // to extend range — never recharge a docked/idle miner inside an unpowered bay!
+                VehicleAiState aiState = this.getAiState();
+                boolean activelyOperating = aiState == VehicleAiState.WORKING
+                        || aiState == VehicleAiState.TRANSIT
+                        || aiState == VehicleAiState.RETURN_TO_BASE
+                        || this.getControllingPassenger() != null;
+                if (activelyOperating && !this.missionController.isGuidedDockingActive()) {
+                    long activeDrawPerSec = Math.max(80L, Math.round(
+                            this.derivedStats.miningBlocksPerSecond() * this.derivedStats.miningEnergyPerBlock()
+                    ));
+                    long maxSolarOffset = Math.max(10L, Math.round(activeDrawPerSec * 0.20));
+                    long solarGain = Math.round(Math.max(15.0, 55.0 * env.solarIrradianceFactor()));
+                    gain += Math.min(maxSolarOffset, solarGain);
+                }
+            } else {
+                gain += Math.round(60.0 * env.solarIrradianceFactor());
+            }
         }
         if (gain > 0L) {
             long nextEnergy = Math.min(cap, cfg.storedEnergy() + gain);
@@ -2056,7 +2363,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         VehicleConfiguration cfg = this.getConfiguration();
         long energy = cfg.storedEnergy();
         if (energy > 0L) {
-            this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - 8L), 0L));
+            long drain = this.isSpaceMiner() ? 45L : 8L;
+            this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - drain), 0L));
         }
     }
 
@@ -2467,19 +2775,30 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     }
 
     private void openCargoMenu(@NotNull Player player) {
-        int rows = Math.max(1, Math.min(6, (this.cargoInventory.getContainerSize() + 8) / 9));
-        MenuType<ChestMenu> menuType = switch (rows) {
-            case 1 -> MenuType.GENERIC_9x1;
-            case 2 -> MenuType.GENERIC_9x2;
-            case 3 -> MenuType.GENERIC_9x3;
-            case 4 -> MenuType.GENERIC_9x4;
-            case 5 -> MenuType.GENERIC_9x5;
-            default -> MenuType.GENERIC_9x6;
-        };
-        player.openMenu(new SimpleMenuProvider(
-                (syncId, inv, p) -> new ChestMenu(menuType, syncId, inv, this.cargoInventory, rows),
-                Component.translatable("container.galacticraft.vehicle_cargo")
-        ));
+        int actualSize = this.cargoInventory.getContainerSize();
+        if (actualSize <= 0) {
+            return;
+        }
+        player.openMenu(new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<Integer>() {
+            @Override
+            public @NotNull Integer getScreenOpeningData(@NotNull net.minecraft.server.level.ServerPlayer p) {
+                return actualSize;
+            }
+
+            @Override
+            public @NotNull Component getDisplayName() {
+                return Component.translatable("container.galacticraft.vehicle_cargo");
+            }
+
+            @Override
+            public @NotNull net.minecraft.world.inventory.AbstractContainerMenu createMenu(
+                    int syncId,
+                    @NotNull net.minecraft.world.entity.player.Inventory inv,
+                    @NotNull Player p
+            ) {
+                return new dev.galacticraft.mod.screen.VehicleCargoMenu(syncId, inv, ModularVehicleEntity.this.cargoInventory, actualSize);
+            }
+        });
     }
 
     @Override
@@ -2594,6 +2913,26 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         Vec3 safe = DismountHelper.findSafeDismountLocation(passenger.getType(), this.level(), candidate, true);
         if (safe != null) {
             return safe;
+        }
+        // Zero-G fallback (Asteroids / vacuum): exit cleanly into unobstructed open space beside the vehicle
+        if (this.isSpaceMiner() || this.resolveEnvironment().gravityG() <= 0.02) {
+            double clearDist = Math.max(2.2, this.getBbWidth() * 0.5 + 1.1);
+            double[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (double[] d : dirs) {
+                double tx = this.getX() + d[0] * clearDist;
+                double ty = this.getY() + 0.6;
+                double tz = this.getZ() + d[1] * clearDist;
+                BlockPos feet = BlockPos.containing(tx, ty, tz);
+                if (this.level().getBlockState(feet).getCollisionShape(this.level(), feet).isEmpty()
+                        && this.level().getBlockState(feet.above()).getCollisionShape(this.level(), feet.above()).isEmpty()) {
+                    passenger.setDeltaMovement(Vec3.ZERO);
+                    passenger.resetFallDistance();
+                    return new Vec3(tx, ty, tz);
+                }
+            }
+            passenger.setDeltaMovement(Vec3.ZERO);
+            passenger.resetFallDistance();
+            return new Vec3(this.getX(), this.getY() + this.getBbHeight() + 0.8, this.getZ());
         }
         return super.getDismountLocationForPassenger(passenger);
     }
@@ -2892,6 +3231,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             this.entityData.set(DATA_CARRIED_ROCKET, tag.getCompound("CarriedRocket").copy());
             this.entityData.set(DATA_ERECT_PROGRESS, Mth.clamp(tag.getFloat("ErectProgress"), 0.0F, 1.0F));
         }
+        if (tag.contains("LinkedMinerBasePos", Tag.TAG_LONG)) {
+            this.setLinkedMinerBasePos(BlockPos.of(tag.getLong("LinkedMinerBasePos")));
+        }
         if (tag.contains("CargoItems", Tag.TAG_LIST)) {
             ListTag list = tag.getList("CargoItems", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -2926,6 +3268,10 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (this.hasCarriedRocket()) {
             tag.put("CarriedRocket", this.getCarriedRocketTag().copy());
             tag.putFloat("ErectProgress", this.getErectProgress());
+        }
+        BlockPos linkedBase = this.getLinkedMinerBasePos();
+        if (linkedBase != null) {
+            tag.putLong("LinkedMinerBasePos", linkedBase.asLong());
         }
     }
 }
