@@ -33,6 +33,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
+import dev.galacticraft.api.accessor.SatelliteAccessor;
 import dev.galacticraft.api.client.accessor.ClientSatelliteAccessor;
 import dev.galacticraft.api.registry.AddonRegistries;
 import dev.galacticraft.api.satellite.Satellite;
@@ -159,9 +160,22 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
         super(title);
 
         this.bodiesToRender.addAll(this.celestialBodies.stream().toList());
-        this.bodiesToRender.sort((o1, o2) -> Float.compare(o1.position().lineScale(), o2.position().lineScale()));
 
         ClientSatelliteAccessor accessor = (ClientSatelliteAccessor) Objects.requireNonNull(Minecraft.getInstance().getConnection());
+        for (CelestialBody<SatelliteConfig, SatelliteType> sat : ((SatelliteAccessor) accessor).galacticraft$getSatellites().values()) {
+            boolean present = false;
+            for (CelestialBody<?, ?> existing : this.bodiesToRender) {
+                if (existing.isSatellite() && ((SatelliteConfig) existing.config()).getId().equals(sat.config().getId())) {
+                    present = true;
+                    break;
+                }
+            }
+            if (!present) {
+                this.bodiesToRender.add(sat);
+            }
+        }
+        this.bodiesToRender.sort((o1, o2) -> Float.compare(o1.position().lineScale(), o2.position().lineScale()));
+
         accessor.addListener(this);
     }
 
@@ -860,9 +874,12 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
 
     @Override
     public void onSatelliteUpdated(CelestialBody<SatelliteConfig, SatelliteType> satellite, boolean added) {
-        if (!added) {
-            this.bodiesToRender.remove(satellite);
-        } else {
+        if (satellite == null) {
+            return;
+        }
+        net.minecraft.resources.ResourceLocation id = satellite.config().getId();
+        this.bodiesToRender.removeIf(b -> b.isSatellite() && ((SatelliteConfig) b.config()).getId().equals(id));
+        if (added) {
             this.bodiesToRender.add(satellite);
         }
 

@@ -89,6 +89,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
     protected int createSpaceStationButtonY;
     protected int zoomTooltipPos = 0;
     protected String selectedStationOwner = "";
+    protected @Nullable ResourceLocation selectedStationId = null;
     protected int spaceStationListOffset = 0;
     protected boolean renamingSpaceStation;
     protected String renamingString = "";
@@ -149,6 +150,18 @@ public class CelestialSelectionScreen extends CelestialScreen {
     protected void unselectCelestialBody() {
         super.unselectCelestialBody();
         this.selectedStationOwner = "";
+        this.selectedStationId = null;
+    }
+
+    private void syncSelectedSatelliteMetadata() {
+        if (this.isSatellite(this.selectedBody)) {
+            SatelliteConfig cfg = (SatelliteConfig) this.selectedBody.config();
+            this.selectedStationId = cfg.getId();
+            this.selectedStationOwner = cfg.getOwnershipData().username();
+        } else {
+            this.selectedStationId = null;
+            this.selectedStationOwner = "";
+        }
     }
 
     @Override
@@ -290,22 +303,21 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return false;
         }
 
-        return !this.playerAlreadyOwnsStationAt(body);
+        return this.countStationsAt(body) < SatelliteType.MAX_STATIONS_PER_BODY;
     }
 
-    private boolean playerAlreadyOwnsStationAt(CelestialBody<?, ?> body) {
+    private int countStationsAt(CelestialBody<?, ?> body) {
         if (this.minecraft == null || this.minecraft.player == null || this.minecraft.getConnection() == null) {
-            return true;
+            return SatelliteType.MAX_STATIONS_PER_BODY;
         }
 
+        int count = 0;
         for (CelestialBody<SatelliteConfig, SatelliteType> satellite : this.satellites().values()) {
-            if (satellite.parentValue(this.celestialBodies) == body
-                    && satellite.type().ownershipData(satellite.config()).owner().equals(this.minecraft.player.getUUID())) {
-                return true;
+            if (satellite.parentValue(this.celestialBodies) == body) {
+                count++;
             }
         }
-
-        return false;
+        return count;
     }
 
     protected void teleportToSelectedBody() {
@@ -518,11 +530,11 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return false;
         }
 
-        if (this.selectedStationOwner.isEmpty() || this.minecraft.player == null) {
+        if (!this.isSatellite(this.selectedBody) || this.minecraft.player == null) {
             return false;
         }
 
-        if (this.selectedStationOwner.equalsIgnoreCase(this.minecraft.player.getName().getString())) {
+        if (this.selectedSatellite().config().getOwnershipData().canManage(this.minecraft.player)) {
             this.renamingSpaceStation = true;
             this.renamingString = null;
             return true;
@@ -568,10 +580,14 @@ public class CelestialSelectionScreen extends CelestialScreen {
                 continue;
             }
 
-            String username = satellite.type().ownershipData(satellite.config()).username();
-            int xOffset = username.equalsIgnoreCase(this.selectedStationOwner) ? -5 : 0;
+            SatelliteConfig config = satellite.config();
+            String username = config.getOwnershipData().username();
+            boolean isSelectedStation = config.getId().equals(this.selectedStationId);
+            int xOffset = isSelectedStation ? -5 : 0;
 
             if (DrawableUtil.mouseIn(x, y, RHS - 95 + xOffset, LHS + 50 + rendered * 14, 93, 12)) {
+                this.selectedBody = satellite;
+                this.selectedStationId = config.getId();
                 this.selectedStationOwner = username;
                 return true;
             }
@@ -680,6 +696,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
         }
 
         this.selectedBody = body;
+        this.syncSelectedSatelliteMetadata();
         this.ticksSinceSelectionF = 0;
         this.selectionState = EnumSelection.values()[this.selectionState.ordinal() + 1];
 
@@ -724,6 +741,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
         }
 
         this.selectedBody = body;
+        this.syncSelectedSatelliteMetadata();
         this.ticksSinceSelectionF = 0;
 
         if (grandchild) {
@@ -876,8 +894,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return RED;
         }
 
-        return !this.selectedStationOwner.isEmpty()
-                && this.selectedStationOwner.equalsIgnoreCase(this.minecraft.player.getName().getString())
+        return this.selectedSatellite().config().getOwnershipData().canManage(this.minecraft.player)
                 ? GREEN
                 : RED;
     }
@@ -946,12 +963,13 @@ public class CelestialSelectionScreen extends CelestialScreen {
     }
 
     private void drawSpaceStationDetails(Graphics graphics) {
+        this.syncSelectedSatelliteMetadata();
         List<CelestialBody<SatelliteConfig, SatelliteType>> visibleSatellites = visibleSatellitesForSelectedSatelliteParent();
         int stationListSize = visibleSatellites.size();
         int max = Math.min((this.height / 2) / 14, stationListSize);
 
         try (Graphics.TextureColor texture = graphics.textureColor(CELESTIAL_SELECTION_1, 512)) {
-            texture.blit(RHS - 95, LHS, 95, 53, this.selectedStationOwner.isEmpty() ? 95 : 0, 186, 95, 53, BLUE);
+            texture.blit(RHS - 95, LHS, 95, 53, this.selectedStationId == null ? 95 : 0, 186, 95, 53, BLUE);
             texture.blit(RHS - 85, LHS + 45, 61, 4, 0, 239, 61, 4, this.spaceStationListOffset <= 0 ? GREY6 : BLUE);
             texture.blit(RHS - 85, LHS + 49 + max * 14, 61, 4, 0, 239 + 4, 61, -4, max + this.spaceStationListOffset >= stationListSize ? GREY6 : BLUE);
 
@@ -959,7 +977,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
                 texture.drawSplitText(Component.translatable(Translations.CelestialSelection.SELECT_SS), RHS - 47, LHS + 20, 91, WHITE);
             } else {
                 texture.drawText(Component.translatable(Translations.CelestialSelection.SS_OWNER), RHS - 85, LHS + 18, WHITE, false);
-                texture.drawCenteredText(Component.literal(this.selectedStationOwner), RHS - 47, LHS + 30, WHITE, false);
+                texture.drawCenteredText(Component.literal(this.selectedStationOwner + " (" + stationListSize + "/" + SatelliteType.MAX_STATIONS_PER_BODY + ")"), RHS - 47, LHS + 30, WHITE, false);
             }
         }
 
@@ -978,15 +996,19 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
                 SatelliteConfig config = body.config();
                 String username = config.getOwnershipData().username();
-                int xOffset = username.equalsIgnoreCase(this.selectedStationOwner) ? -5 : 0;
+                boolean isSelectedStation = config.getId().equals(this.selectedStationId);
+                int xOffset = isSelectedStation ? -5 : 0;
 
                 texture.blit(RHS - 95 + xOffset, LHS + 50 + rendered * 14, 93, 12, SIDE_BUTTON_U + SIDE_BUTTON_WIDTH, SIDE_BUTTON_V, -SIDE_BUTTON_WIDTH, SIDE_BUTTON_HEIGHT, BLUE);
 
-                Component name = config.getCustomName().isEmpty()
-                        ? Component.translatable(Translations.Ui.SPACE_STATION_NAME, username)
-                        : Component.literal(config.getCustomName());
+                String rawName = config.getCustomName().isEmpty()
+                        ? Component.translatable(Translations.Ui.SPACE_STATION_NAME, username).getString()
+                        : config.getCustomName();
+                if (config.getOwnershipData().open()) {
+                    rawName = "[PUB] " + rawName;
+                }
 
-                texture.drawText(Component.literal(trimToWidth(name.getString(), 80)), RHS - 88 + xOffset, LHS + 52 + rendered * 14, WHITE, false);
+                texture.drawText(Component.literal(trimToWidth(rawName, 80)), RHS - 88 + xOffset, LHS + 52 + rendered * 14, WHITE, false);
                 rendered++;
             }
         }

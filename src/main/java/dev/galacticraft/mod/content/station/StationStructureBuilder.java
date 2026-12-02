@@ -100,9 +100,14 @@ public final class StationStructureBuilder {
             }
         }
 
-        // 2. Interior utilities: Gravity Normalizer, Oxygen Sealer, Lights
+        // 2. Interior utilities: Gravity Normalizer, Oxygen Sealer, Station Controller, Lights
         level.setBlock(origin.offset(3, 2, 3), GCBlocks.GRAVITY_NORMALIZER.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(origin.offset(3, 2, 7), GCBlocks.OXYGEN_SEALER.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(
+                origin.offset(5, 2, 2),
+                GCBlocks.STATION_CONTROLLER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH),
+                Block.UPDATE_CLIENTS
+        );
         level.setBlock(origin.offset(2, 4, 2), light, Block.UPDATE_CLIENTS);
         level.setBlock(origin.offset(8, 4, 2), light, Block.UPDATE_CLIENTS);
         level.setBlock(origin.offset(2, 4, 8), light, Block.UPDATE_CLIENTS);
@@ -188,12 +193,13 @@ public final class StationStructureBuilder {
     }
 
     /**
-     * Refreshes all wire/conduit connections inside the starter core on a live {@link ServerLevel}
-     * so solar wings, wall feedthroughs, and interior machines are visually and electrically linked.
+     * Refreshes all wire/conduit connections inside the starter core on a live {@link ServerLevel},
+     * promotes chunkgen-pending station block entities (including the docking port), and ensures the
+     * starter {@code StationController} starts with its pre-loaded full battery.
      */
     public static void refreshStarterCoreConnections(ServerLevel level, BlockPos origin) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dx = 0; dx <= 10; dx++) {
+        for (int dx = 0; dx <= 11; dx++) {
             for (int dy = 2; dy <= 4; dy++) {
                 for (int dz = -5; dz <= 15; dz++) {
                     cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
@@ -203,6 +209,11 @@ public final class StationStructureBuilder {
                     BlockState state = level.getBlockState(cursor);
                     if (state.getBlock() instanceof PipeShapedBlock<?> pipe) {
                         pipe.refreshConnections(level, cursor.immutable(), state);
+                    } else if (state.hasBlockEntity()) {
+                        var be = level.getBlockEntity(cursor);
+                        if (be instanceof dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity controller) {
+                            controller.ensureDefaultFullBattery();
+                        }
                     }
                 }
             }

@@ -77,10 +77,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedList;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 
 public class SatelliteType extends CelestialBodyType<SatelliteConfig> implements Satellite<SatelliteConfig>, Tiered<SatelliteConfig> {
+    public static final int MAX_STATIONS_PER_BODY = 5;
     public static final SatelliteType INSTANCE = new SatelliteType(SatelliteConfig.CODEC);
     public static final ChunkProgressListener EMPTY_PROGRESS_LISTENER = new ChunkProgressListener() {
         @Override
@@ -110,9 +113,62 @@ public class SatelliteType extends CelestialBodyType<SatelliteConfig> implements
         super(codec);
     }
 
+    public static int countStationsForParent(
+            Map<ResourceLocation, CelestialBody<SatelliteConfig, SatelliteType>> satellites,
+            ResourceKey<CelestialBody<?, ?>> parent
+    ) {
+        int count = 0;
+        for (CelestialBody<SatelliteConfig, SatelliteType> sat : satellites.values()) {
+            if (sat.config().getParent().filter(parent::equals).isPresent()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public static ResourceLocation allocateSatelliteId(
+            ResourceKey<CelestialBody<?, ?>> parent,
+            String playerName,
+            Set<ResourceLocation> existingIds
+    ) {
+        String sanitized = playerName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_");
+        if (sanitized.isEmpty()) {
+            sanitized = "station";
+        }
+        ResourceLocation base = ResourceLocation.parse(parent.location() + "_" + sanitized);
+        if (!existingIds.contains(base)) {
+            return base;
+        }
+        for (int index = 2; index <= 99; index++) {
+            ResourceLocation candidate = ResourceLocation.parse(parent.location() + "_" + sanitized + "_" + index);
+            if (!existingIds.contains(candidate)) {
+                return candidate;
+            }
+        }
+        return ResourceLocation.parse(parent.location() + "_" + sanitized + "_" + System.currentTimeMillis());
+    }
+
     @ApiStatus.Internal
     public static CelestialBody<SatelliteConfig, SatelliteType> registerSatellite(@NotNull MinecraftServer server, @NotNull ServerPlayer player, ResourceKey<CelestialBody<?, ?>> parent, StructureTemplate structure, Registry<CelestialBody<?, ?>> celestialBodyRegistry) {
-        ResourceLocation id = ResourceLocation.parse(parent.location() + "_" + player.getScoreboardName().toLowerCase(Locale.ROOT));
+        Map<ResourceLocation, CelestialBody<SatelliteConfig, SatelliteType>> existing = ((SatelliteAccessor) server).galacticraft$getSatellites();
+        int slotIndex = countStationsForParent(existing, parent);
+        int ownerCountAtParent = 0;
+        for (CelestialBody<SatelliteConfig, SatelliteType> sat : existing.values()) {
+            if (sat.config().getParent().filter(parent::equals).isPresent()
+                    && sat.config().getOwnershipData().owner().equals(player.getUUID())) {
+                ownerCountAtParent++;
+            }
+        }
+
+        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        ResourceLocation id = allocateSatelliteId(parent, player.getScoreboardName(), existing.keySet());
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
+        int safety = 2;
+        while ((server.getLevel(key) != null || registry.anyDimensionExists(id)) && safety <= 99) {
+            id = ResourceLocation.parse(parent.location() + "_" + player.getScoreboardName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_") + "_" + safety++);
+            key = ResourceKey.create(Registries.DIMENSION, id);
+        }
+
         DimensionType type = new DimensionType(
                 OptionalLong.empty(), // fixedTime
                 true, // hasSkyLight
@@ -132,14 +188,15 @@ public class SatelliteType extends CelestialBodyType<SatelliteConfig> implements
         );
         SatelliteChunkGenerator chunkGenerator = new SatelliteChunkGenerator(server.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(GCBiomes.SPACE), structure);
         SatelliteOwnershipData ownershipData = SatelliteOwnershipData.create(player.getUUID(), player.getScoreboardName(), new LinkedList<>(), false);
-        CelestialPosition<?, ?> position = new CelestialPosition<>(OrbitalCelestialPositionType.INSTANCE, new OrbitalCelestialPositionConfig(1550, 10.0f, 0.0F, false));
+        float orbitalDistance = 10.0F + slotIndex * 1.15F;
+        float orbitalPhase = (float) (slotIndex * (Math.PI * 2.0D / MAX_STATIONS_PER_BODY));
+        CelestialPosition<?, ?> position = new CelestialPosition<>(OrbitalCelestialPositionType.INSTANCE, new OrbitalCelestialPositionConfig(1550 + slotIndex * 180, orbitalDistance, orbitalPhase, false));
         CelestialDisplay<?, ?> display = new CelestialDisplay<>(IconCelestialDisplayType.INSTANCE, new IconCelestialDisplayConfig(Constant.CelestialBody.SPACE_STATION, 0, 0, 16, 16));
         CelestialRingDisplay<?, ?> ring = new CelestialRingDisplay<>(DefaultCelestialRingDisplayType.INSTANCE, new DefaultCelestialRingDisplayConfig());
-        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
-        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
-        assert server.getLevel(key) == null : "World already registered?!";
-        assert registry.anyDimensionExists(id) : "Dimension Type already registered?!";
-        return create(id, server, parent, position, display, ring, chunkGenerator, type, ownershipData, "", celestialBodyRegistry, key);
+        String initialName = ownerCountAtParent > 0
+                ? player.getScoreboardName() + " #" + (ownerCountAtParent + 1)
+                : "";
+        return create(id, server, parent, position, display, ring, chunkGenerator, type, ownershipData, initialName, celestialBodyRegistry, key);
     }
 
     @ApiStatus.Internal
@@ -152,7 +209,8 @@ public class SatelliteType extends CelestialBodyType<SatelliteConfig> implements
         CelestialBody<?, ?> parent = celestialBodyRegistry.get(parentResourceKey);
 
         assert parent != null;
-        SatelliteConfig config = new SatelliteConfig(id, name, Optional.of(parentResourceKey), position, display, ring, ownershipData, ResourceKey.create(Registries.DIMENSION, id), direct, EMPTY_GAS_COMPOSITION, 0.0f, parent.type() instanceof Tiered<?> ? ((Tiered) parent.type()).accessWeight(parent.config()) : 1, new LevelStem(Holder.direct(type), generator));
+        long createdTime = server.overworld() != null ? server.overworld().getGameTime() : 0L;
+        SatelliteConfig config = new SatelliteConfig(id, name, Optional.of(parentResourceKey), position, display, ring, ownershipData, ResourceKey.create(Registries.DIMENSION, id), direct, EMPTY_GAS_COMPOSITION, 0.0f, parent.type() instanceof Tiered<?> ? ((Tiered) parent.type()).accessWeight(parent.config()) : 1, new LevelStem(Holder.direct(type), generator), createdTime);
         CelestialBody<SatelliteConfig, SatelliteType> satellite = INSTANCE.configure(config);
 
         ((SatelliteAccessor) server).galacticraft$addSatellite(satellite, true);

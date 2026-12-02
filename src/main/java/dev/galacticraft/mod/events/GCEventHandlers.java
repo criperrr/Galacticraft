@@ -90,6 +90,7 @@ public class GCEventHandlers {
             Holder<CelestialBody<?, ?>> joinBody = joinLevel.galacticraft$getCelestialBody();
             if (joinBody != null && joinBody.value().isSatellite()) {
                 joinLevel.getChunk(0, 0);
+                joinLevel.getChunk(1, 0);
                 joinLevel.getChunk(0, -1);
                 joinLevel.getChunk(0, 1);
                 dev.galacticraft.mod.content.station.StationStructureBuilder.refreshStarterCoreConnections(
@@ -184,6 +185,7 @@ public class GCEventHandlers {
         Holder<CelestialBody<?, ?>> destBody = destination.galacticraft$getCelestialBody();
         if (destBody != null && destBody.value().isSatellite()) {
             destination.getChunk(0, 0);
+            destination.getChunk(1, 0);
             destination.getChunk(0, -1);
             destination.getChunk(0, 1);
             dev.galacticraft.mod.content.station.StationStructureBuilder.refreshStarterCoreConnections(

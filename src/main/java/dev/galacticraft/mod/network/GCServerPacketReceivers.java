@@ -66,6 +66,7 @@ public class GCServerPacketReceivers {
         registerPacket(DroneRemoteControlPayload.TYPE);
         registerPacket(VehicleAiConfigPayload.TYPE);
         registerPacket(GravityNormalizerConfigPayload.TYPE);
+        registerPacket(StationControllerActionPayload.TYPE);
     }
 
     public static <P extends C2SPayload> void registerPacket(CustomPacketPayload.Type<P> type) {

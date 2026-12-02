@@ -57,6 +57,7 @@ public class SatelliteConfig implements CelestialBodyConfig {
     private float gravity;
     private int accessWeight;
     private LevelStem options;
+    private long createdGameTime;
 
     public static final Codec<SatelliteConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ResourceLocation.CODEC.fieldOf("id").forGetter(SatelliteConfig::getId),
@@ -71,7 +72,8 @@ public class SatelliteConfig implements CelestialBodyConfig {
             GasComposition.CODEC.fieldOf("atmosphere").forGetter(SatelliteConfig::getAtmosphere),
             Codec.FLOAT.fieldOf("gravity").forGetter(SatelliteConfig::getGravity),
             Codec.INT.fieldOf("access_weight").forGetter(SatelliteConfig::getAccessWeight),
-            LevelStem.CODEC.fieldOf("options").forGetter(SatelliteConfig::getOptions)
+            LevelStem.CODEC.fieldOf("options").forGetter(SatelliteConfig::getOptions),
+            Codec.LONG.optionalFieldOf("created_game_time", 0L).forGetter(SatelliteConfig::getCreatedGameTime)
     ).apply(instance, SatelliteConfig::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, SatelliteConfig> STREAM_CODEC = StreamCodecs.wrapCodec(CODEC);
 
@@ -89,6 +91,24 @@ public class SatelliteConfig implements CelestialBodyConfig {
             float gravity,
             int accessWeight,
             LevelStem options) {
+        this(id, customName, parent, position, display, ring, ownershipData, world, teleporter, atmosphere, gravity, accessWeight, options, 0L);
+    }
+
+    public SatelliteConfig(
+            ResourceLocation id,
+            String customName,
+            Optional<ResourceKey<CelestialBody<?, ?>>> parent,
+            CelestialPosition<?, ?> position,
+            CelestialDisplay<?, ?> display,
+            CelestialRingDisplay<?, ?> ring,
+            SatelliteOwnershipData ownershipData,
+            ResourceKey<Level> world,
+            Holder<CelestialTeleporter<?, ?>> teleporter,
+            GasComposition atmosphere,
+            float gravity,
+            int accessWeight,
+            LevelStem options,
+            long createdGameTime) {
         this.id = id;
         this.customName = customName;
         this.parent = parent;
@@ -102,6 +122,7 @@ public class SatelliteConfig implements CelestialBodyConfig {
         this.gravity = gravity;
         this.accessWeight = accessWeight;
         this.options = options;
+        this.createdGameTime = Math.max(0L, createdGameTime);
     }
 
     // Getters
@@ -118,6 +139,7 @@ public class SatelliteConfig implements CelestialBodyConfig {
     public float getGravity() { return gravity; }
     public int getAccessWeight() { return accessWeight; }
     public LevelStem getOptions() { return options; }
+    public long getCreatedGameTime() { return createdGameTime; }
 
     // Setters (optional, use as needed)
     public void setId(ResourceLocation id) { this.id = id; }
@@ -133,4 +155,5 @@ public class SatelliteConfig implements CelestialBodyConfig {
     public void setGravity(float gravity) { this.gravity = gravity; }
     public void setAccessWeight(int accessWeight) { this.accessWeight = accessWeight; }
     public void setOptions(LevelStem options) { this.options = options; }
+    public void setCreatedGameTime(long createdGameTime) { this.createdGameTime = Math.max(0L, createdGameTime); }
 }

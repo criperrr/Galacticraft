@@ -162,6 +162,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.OXYGEN_STORAGE_MODULE, OxygenStorageModuleScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_SEALER, OxygenSealerScreen::new);
         MenuScreens.register(GCMenuTypes.GRAVITY_NORMALIZER, GravityNormalizerScreen::new);
+        MenuScreens.register(GCMenuTypes.STATION_CONTROLLER, StationControllerScreen::new);
         MenuScreens.register(GCMenuTypes.FUEL_LOADER, FuelLoaderScreen::new);
         MenuScreens.register(GCMenuTypes.CARGO_LOADER, CargoLoaderScreen::new);
         MenuScreens.register(GCMenuTypes.CARGO_UNLOADER, CargoUnloaderScreen::new);
@@ -173,6 +174,19 @@ public class GalacticraftClient implements ClientModInitializer {
                 payload.dimensionId(),
                 payload.entries()
         );
+        dev.galacticraft.mod.network.s2c.StationControllerSyncPayload.CLIENT_HANDLER = payload -> {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player != null && mc.player.containerMenu instanceof dev.galacticraft.mod.screen.StationControllerMenu menu
+                    && menu.blockPos.equals(payload.pos())) {
+                menu.applyMetadata(
+                        payload.stationName(),
+                        payload.ownerName(),
+                        payload.stationPublic(),
+                        payload.canManage(),
+                        payload.trustedNames()
+                );
+            }
+        };
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);
         MenuScreens.register(GCMenuTypes.HANGAR_TERMINAL, HangarTerminalScreen::new);

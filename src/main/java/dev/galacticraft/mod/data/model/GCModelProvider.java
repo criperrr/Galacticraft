@@ -518,6 +518,11 @@ public class GCModelProvider extends FabricModelProvider {
                 .front("block/gravity_normalizer_front")
                 .build()
         );
+        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.STATION_CONTROLLER, TextureProvider.builder(Constant.MOD_ID)
+                .sides("block/machine_side")
+                .front("block/station_controller_front")
+                .build()
+        );
         this.createDockingPort(generator);
 
         createOxygenCompressor(generator, GCBlocks.OXYGEN_COMPRESSOR);

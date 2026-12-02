@@ -479,6 +479,7 @@ public interface Constant {
         String OXYGEN_DETECTOR = "oxygen_detector";
         String OXYGEN_SEALER = "oxygen_sealer";
         String GRAVITY_NORMALIZER = "gravity_normalizer";
+        String STATION_CONTROLLER = "station_controller";
         String DOCKING_PORT = "docking_port";
         String FLUID_PIPE = "fluid_pipe";
         String REFINERY = "refinery";
@@ -1603,6 +1604,7 @@ public interface Constant {
         String OXYGEN_STORAGE_MODULE_MENU = "oxygen_storage_module_menu";
         String OXYGEN_SEALER_MENU = "oxygen_sealer_menu";
         String GRAVITY_NORMALIZER_MENU = "gravity_normalizer_menu";
+        String STATION_CONTROLLER_MENU = "station_controller_menu";
         String FUEL_LOADER_MENU = "fuel_loader_menu";
         String CARGO_LOADER_MENU = "cargo_loader_menu";
         String CARGO_UNLOADER_MENU = "cargo_unloader_menu";

@@ -23,7 +23,10 @@
 package dev.galacticraft.mod.content.block.entity.station;
 
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
+import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.station.DockingPortBlock;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.station.StationStructureBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -66,6 +69,26 @@ public class DockingPortBlockEntity extends BlockEntity {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Returns the currently docked {@link ModularRocketFlightEntity} attached to this collar,
+     * or {@code null} if no rocket is hard-docked here.
+     */
+    public @Nullable ModularRocketFlightEntity getDockedRocket(ServerLevel level) {
+        if (this.reservedRocketUuid == null) {
+            return null;
+        }
+        Entity entity = level.getEntity(this.reservedRocketUuid);
+        if (entity == null || !entity.isAlive()) {
+            this.clearReservation(level);
+            return null;
+        }
+        if (entity instanceof ModularRocketFlightEntity rocket
+                && rocket.getFlightPhase() == ModularRocketFlightEntity.FlightPhase.DOCKED) {
+            return rocket;
+        }
+        return null;
     }
 
     public void setApproaching(ServerLevel level, UUID rocketUuid) {
@@ -134,7 +157,7 @@ public class DockingPortBlockEntity extends BlockEntity {
 
     /**
      * Locates the nearest unoccupied {@link DockingPortBlockEntity} with a clear approach corridor
-     * by inspecting loaded chunks' block-entity maps directly (O(blockEntities), zero full-volume scans).
+     * by inspecting loaded chunks' block-entity maps (including pending chunkgen BEs) directly.
      */
     public static @Nullable DockingPortBlockEntity findAvailableDockingPort(ServerLevel level, BlockPos center, int chunkRadius) {
         int centerChunkX = center.getX() >> 4;
@@ -145,7 +168,9 @@ public class DockingPortBlockEntity extends BlockEntity {
         for (int cx = centerChunkX - chunkRadius; cx <= centerChunkX + chunkRadius; cx++) {
             for (int cz = centerChunkZ - chunkRadius; cz <= centerChunkZ + chunkRadius; cz++) {
                 LevelChunk chunk = level.getChunk(cx, cz);
-                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                // Use getBlockEntitiesPos() + IMMEDIATE so freshly generated chunks promote pending BEs on 1st visit!
+                for (BlockPos bePos : chunk.getBlockEntitiesPos()) {
+                    BlockEntity be = chunk.getBlockEntity(bePos, LevelChunk.EntityCreationType.IMMEDIATE);
                     if (be instanceof DockingPortBlockEntity port
                             && !port.isOccupied(level)
                             && port.isApproachCorridorClear(level, 3, 12)) {
@@ -158,6 +183,17 @@ public class DockingPortBlockEntity extends BlockEntity {
                 }
             }
         }
+
+        // Fallback: explicitly instantiate the starter core docking port BE if chunkgen left it unpromoted.
+        if (best == null && level.isLoaded(StationStructureBuilder.DEFAULT_DOCKING_PORT)
+                && level.getBlockState(StationStructureBuilder.DEFAULT_DOCKING_PORT).is(GCBlocks.DOCKING_PORT)) {
+            BlockEntity be = level.getBlockEntity(StationStructureBuilder.DEFAULT_DOCKING_PORT);
+            if (be instanceof DockingPortBlockEntity port
+                    && !port.isOccupied(level)
+                    && port.isApproachCorridorClear(level, 3, 12)) {
+                return port;
+            }
+        }
         return best;
     }
 
@@ -168,8 +204,8 @@ public class DockingPortBlockEntity extends BlockEntity {
         for (int cx = centerChunkX - chunkRadius; cx <= centerChunkX + chunkRadius; cx++) {
             for (int cz = centerChunkZ - chunkRadius; cz <= centerChunkZ + chunkRadius; cz++) {
                 LevelChunk chunk = level.getChunk(cx, cz);
-                for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (be instanceof DockingPortBlockEntity) {
+                for (BlockPos bePos : chunk.getBlockEntitiesPos()) {
+                    if (chunk.getBlockEntity(bePos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof DockingPortBlockEntity) {
                         count++;
                     }
                 }

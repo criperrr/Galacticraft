@@ -24,11 +24,13 @@ package dev.galacticraft.mod.content.block.station;
 
 import com.mojang.serialization.MapCodec;
 import dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -121,6 +123,15 @@ public class DockingPortBlock extends BaseEntityBlock {
     protected @NotNull InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide() && level instanceof ServerLevel serverLevel
                 && level.getBlockEntity(pos) instanceof DockingPortBlockEntity port) {
+            ModularRocketFlightEntity dockedRocket = port.getDockedRocket(serverLevel);
+            if (dockedRocket != null && !player.isShiftKeyDown()) {
+                if (player instanceof ServerPlayer serverPlayer && dockedRocket.boardFromDockingPort(serverPlayer)) {
+                    return InteractionResult.CONSUME;
+                }
+                player.displayClientMessage(Component.translatable("ui.galacticraft.docking_port.rocket_full").withStyle(ChatFormatting.YELLOW), true);
+                return InteractionResult.CONSUME;
+            }
+
             boolean corridorClear = port.isApproachCorridorClear(serverLevel, 3, 12);
             DockingStatus status = state.getValue(STATUS);
             ChatFormatting color = !corridorClear ? ChatFormatting.RED

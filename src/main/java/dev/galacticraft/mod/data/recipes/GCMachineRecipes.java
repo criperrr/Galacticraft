@@ -77,6 +77,19 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.STATION_CONTROLLER)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('B', GCItems.BATTERY)
+                .define('G', net.minecraft.world.level.block.Blocks.GLASS_PANE)
+                .pattern("SGS")
+                .pattern("AWA")
+                .pattern("SBS")
+                .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.DOCKING_PORT)
                 .define('S', GCItems.COMPRESSED_STEEL)
                 .define('A', GCBlocks.AIR_LOCK_FRAME)

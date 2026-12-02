@@ -469,6 +469,7 @@ public class GCCreativeModeTabs {
                 output.accept(OXYGEN_COLLECTOR);
                 output.accept(OXYGEN_SEALER);
                 output.accept(GRAVITY_NORMALIZER);
+                output.accept(STATION_CONTROLLER);
                 output.accept(DOCKING_PORT);
                 output.accept(OXYGEN_BUBBLE_DISTRIBUTOR);
                 output.accept(OXYGEN_DECOMPRESSOR);

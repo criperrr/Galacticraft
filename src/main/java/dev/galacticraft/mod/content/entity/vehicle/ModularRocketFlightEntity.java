@@ -1012,6 +1012,42 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         });
     }
 
+    /**
+     * Maximum height above ground level (AGL, in blocks) at which emergency/suborbital parachutes
+     * automatically deploy during descent.
+     */
+    public static final double AUTO_PARACHUTE_DEPLOY_AGL = 300.0D;
+
+    public static boolean shouldAutoDeployParachute(double aglBlocks, double verticalSpeedBlocksPerTick) {
+        return aglBlocks <= AUTO_PARACHUTE_DEPLOY_AGL && verticalSpeedBlocksPerTick < -0.05D;
+    }
+
+    /**
+     * Boards a player directly into this docked rocket when interacting with its {@code DockingPortBlockEntity}.
+     */
+    public boolean boardFromDockingPort(@NotNull ServerPlayer player) {
+        if (this.getFlightPhase() != FlightPhase.DOCKED || !this.isAlive()) {
+            return false;
+        }
+        if (this.isUnmanned()) {
+            this.setRemoteOperator(player.getUUID());
+            ServerPlayNetworking.send(player, new dev.galacticraft.mod.network.s2c.StartRocketRemotePayload(this.getId()));
+            return true;
+        }
+        if (!player.isPassenger() && this.canAddPassenger(player)) {
+            player.startRiding(this, true);
+            if (!this.crewUuids.contains(player.getUUID())) {
+                this.crewUuids.add(player.getUUID());
+            }
+            player.displayClientMessage(
+                    Component.translatable("ui.galacticraft.docking_port.boarded").withStyle(ChatFormatting.GREEN),
+                    true
+            );
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public @NotNull InteractionResult interact(@NotNull Player player, @NotNull InteractionHand hand) {
         if (this.level().isClientSide) {
@@ -1535,7 +1571,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         if (this.emptyWatchdogTicks >= PASSENGER_WATCHDOG_TICKS && phase != FlightPhase.RETRO_DESCENT && phase != FlightPhase.LES_ABORT) {
             this.entityData.set(THROTTLE, 0.0F);
             this.targetThrottle = 0.0F;
-            this.entityData.set(PARACHUTES_DEPLOYED, true);
+            double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
+            double agl = Math.max(0.0, this.getY() - groundY);
+            if (agl <= AUTO_PARACHUTE_DEPLOY_AGL) {
+                this.entityData.set(PARACHUTES_DEPLOYED, true);
+            }
             this.entityData.set(LANDING_GEAR_DEPLOYED, this.getAssemblyGraph().hasLandingGear());
             this.setFlightPhase(FlightPhase.RETRO_DESCENT);
             if (!this.watchdogBeaconSent) {
@@ -1780,18 +1820,23 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.entityData.set(THROTTLE, 1.0F);
             return;
         }
-        // Escape burn finished: coast over apogee then auto-deploy drogues + main parachutes
+        // Escape burn finished: coast over apogee then auto-deploy parachutes only within 300 blocks AGL
         this.entityData.set(THROTTLE, 0.0F);
         this.entityData.set(CAMERA_SHAKE, 0.05F);
+        double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
+        double agl = Math.max(0.0, this.getY() - groundY);
+        this.entityData.set(AGL_BLOCKS, (float) agl);
         double gravityStep = env.gravityG() * 0.032;
-        if (vel.y < -0.05) {
+        if (!this.isParachutesDeployed() && shouldAutoDeployParachute(agl, vel.y)) {
             this.entityData.set(PARACHUTES_DEPLOYED, true);
+        }
+        if (this.isParachutesDeployed()) {
             this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.88F);
             this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.88F);
             // Safe parachute terminal speed <= 3.6 m/s (0.18 blocks/tick, safely under 5.0 m/s touchdown limit)
             this.setDeltaMovement(vel.x * 0.90, Math.max(vel.y - gravityStep, -0.18), vel.z * 0.90);
         } else {
-            this.setDeltaMovement(vel.x * 0.97, vel.y - gravityStep, vel.z * 0.97);
+            this.setDeltaMovement(vel.x * 0.97, Math.max(vel.y - gravityStep, -1.85), vel.z * 0.97);
         }
     }
 
@@ -1811,7 +1856,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         double nextVy = vel.y - gravityStep;
 
         boolean hasParachutes = this.isParachutesDeployed() || hasParachutePart(graph);
-        if (hasParachutes && env.pressureAtm() >= 0.05 && agl <= 180.0 && vel.y < -0.10) {
+        if (hasParachutes && env.pressureAtm() >= 0.05 && shouldAutoDeployParachute(agl, vel.y)) {
             this.entityData.set(PARACHUTES_DEPLOYED, true);
         }
 
@@ -1983,27 +2028,37 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private void tickCoasting(ServerLevel serverLevel, PlanetaryEnvironment env, double ambientPa) {
         this.entityData.set(THROTTLE, 0.0F);
         this.entityData.set(CAMERA_SHAKE, 0.0F);
+        double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
+        double agl = Math.max(0.0, this.getY() - groundY);
+        this.entityData.set(AGL_BLOCKS, (float) agl);
+
         double gravityStep = env.gravityG() * 0.032;
         Vec3 vel = this.getDeltaMovement();
         double nextVx = vel.x * 0.995;
-        double nextVy = vel.y - gravityStep;
+        double nextVy = Math.max(vel.y - gravityStep, -1.85);
         double nextVz = vel.z * 0.995;
 
         if (this.suborbitalAscentAttempt && vel.y < -0.05) {
-            if (!this.isParachutesDeployed()) {
+            if (!this.isParachutesDeployed() && shouldAutoDeployParachute(agl, vel.y)) {
                 this.entityData.set(PARACHUTES_DEPLOYED, true);
                 this.broadcastCrewMessage(
-                        Component.literal("[RECUPERAÇÃO SUBORBITAL] Paraquedas de emergência acionados no apogeu — descida controlada sem explosão.").withStyle(ChatFormatting.GREEN)
+                        Component.literal(String.format(
+                                Locale.ROOT,
+                                "[RECUPERAÇÃO SUBORBITAL] Paraquedas acionados a %.0fm do solo — descida controlada sem explosão.",
+                                agl
+                        )).withStyle(ChatFormatting.GREEN)
                 );
             }
-            if (this.getAssemblyGraph().hasLandingGear()) {
-                this.entityData.set(LANDING_GEAR_DEPLOYED, true);
+            if (this.isParachutesDeployed()) {
+                if (this.getAssemblyGraph().hasLandingGear() && agl <= 120.0) {
+                    this.entityData.set(LANDING_GEAR_DEPLOYED, true);
+                }
+                nextVx *= 0.92;
+                nextVz *= 0.92;
+                nextVy = Math.max(nextVy, -0.18);
+                this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.85F);
+                this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.85F);
             }
-            nextVx *= 0.92;
-            nextVz *= 0.92;
-            nextVy = Math.max(nextVy, -0.18);
-            this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.85F);
-            this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.85F);
         }
 
         this.setDeltaMovement(nextVx, nextVy, nextVz);

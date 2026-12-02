@@ -64,6 +64,8 @@ public interface SatelliteOwnershipData {
 
     boolean open();
 
+    void open(boolean open);
+
     @NotNull
     @Unmodifiable
     List<UUID> trusted();
@@ -73,6 +75,10 @@ public interface SatelliteOwnershipData {
     void distrust(UUID uuid);
 
     boolean canAccess(@NotNull Player player);
+
+    default boolean canManage(@NotNull Player player) {
+        return player.getUUID().equals(this.owner()) || this.trusted().contains(player.getUUID());
+    }
 
     void writePacket(@NotNull FriendlyByteBuf buf);
 

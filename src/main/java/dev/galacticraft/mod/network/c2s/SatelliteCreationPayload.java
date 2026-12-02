@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.network.c2s;
 
+import dev.galacticraft.api.accessor.SatelliteAccessor;
 import dev.galacticraft.api.registry.AddonRegistries;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.universe.celestialbody.satellite.Orbitable;
@@ -50,7 +51,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Locale;
 
 public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) implements C2SPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, SatelliteCreationPayload> STREAM_CODEC =
@@ -86,7 +86,28 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
                 return;
             }
 
-            ResourceLocation satelliteId = ResourceLocation.parse(this.body.location() + "_" + context.player().getScoreboardName().toLowerCase(Locale.ROOT));
+            var existingSatellites = ((SatelliteAccessor) context.server()).galacticraft$getSatellites();
+            int existingAtBody = SatelliteType.countStationsForParent(existingSatellites, this.body);
+            if (existingAtBody >= SatelliteType.MAX_STATIONS_PER_BODY) {
+                context.player().displayClientMessage(
+                        Component.translatable("ui.galacticraft.station_limit_reached", SatelliteType.MAX_STATIONS_PER_BODY)
+                                .withStyle(ChatFormatting.RED),
+                        true
+                );
+                Constant.LOGGER.info(
+                        "Blocked space station creation for {} around {} because limit of {} stations was reached.",
+                        context.player().getScoreboardName(),
+                        this.body.location(),
+                        SatelliteType.MAX_STATIONS_PER_BODY
+                );
+                return;
+            }
+
+            ResourceLocation satelliteId = SatelliteType.allocateSatelliteId(
+                    this.body,
+                    context.player().getScoreboardName(),
+                    existingSatellites.keySet()
+            );
 
             if (GCConfigUtil.isDimensionDisabled(
                     context.server(),

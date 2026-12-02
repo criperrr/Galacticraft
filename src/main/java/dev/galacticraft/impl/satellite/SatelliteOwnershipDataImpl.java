@@ -38,13 +38,13 @@ public class SatelliteOwnershipDataImpl implements SatelliteOwnershipData {
     private final UUID owner;
     private final List<UUID> trusted;
     private String username;
-    private final boolean open;
+    private boolean open;
 
     public SatelliteOwnershipDataImpl(@NotNull UUID owner, String username, List<UUID> trusted, boolean open) {
         this.owner = owner;
         this.username = username;
         this.open = open;
-        this.trusted = trusted;
+        this.trusted = new ArrayList<>(trusted);
     }
 
     public static @NotNull SatelliteOwnershipDataImpl fromNbt(@NotNull CompoundTag nbt) {
@@ -86,13 +86,20 @@ public class SatelliteOwnershipDataImpl implements SatelliteOwnershipData {
     }
 
     @Override
+    public void open(boolean open) {
+        this.open = open;
+    }
+
+    @Override
     public @NotNull @Unmodifiable List<UUID> trusted() {
         return ImmutableList.copyOf(trusted);
     }
 
     @Override
     public void trust(UUID uuid) {
-        this.trusted.add(uuid);
+        if (uuid != null && !uuid.equals(this.owner) && !this.trusted.contains(uuid)) {
+            this.trusted.add(uuid);
+        }
     }
 
     @Override
@@ -102,7 +109,7 @@ public class SatelliteOwnershipDataImpl implements SatelliteOwnershipData {
 
     @Override
     public boolean canAccess(@NotNull Player player) {
-        return player.getUUID().equals(this.owner()) || trusted.contains(player.getUUID());
+        return this.open() || player.getUUID().equals(this.owner()) || this.trusted.contains(player.getUUID());
     }
 
     @Override
