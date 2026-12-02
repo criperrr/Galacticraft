@@ -80,7 +80,11 @@ public class RocketOverlay {
             return;
         }
         if (mc.player.getVehicle() instanceof ModularRocketFlightEntity modularRocket) {
-            renderModularRocketHud(graphics, mc, modularRocket);
+            if (modularRocket.isOrbitalDockingPhase()) {
+                renderOrbitalDockingHud(graphics, mc, modularRocket);
+            } else {
+                renderModularRocketHud(graphics, mc, modularRocket);
+            }
             return;
         }
         if (mc.player.getVehicle() instanceof RocketEntity rocketEntity) {
@@ -172,6 +176,71 @@ public class RocketOverlay {
             RenderSystem.disableBlend();
             graphics.pose().popPose();
         }
+    }
+
+    private static void renderOrbitalDockingHud(GuiGraphics graphics, Minecraft mc, ModularRocketFlightEntity rocket) {
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        var font = mc.font;
+        ModularRocketFlightEntity.FlightPhase phase = rocket.getFlightPhase();
+
+        int cx = screenW / 2;
+        int topY = 14;
+
+        // Top-center minimalist SpaceX/ISS docking telemetry bar (zero background blur)
+        int boxW = 266;
+        int boxH = 44;
+        int boxX = cx - boxW / 2;
+        graphics.fill(boxX, topY, boxX + boxW, topY + boxH, 0xB80B131E);
+        graphics.renderOutline(boxX, topY, boxW, boxH, 0xFF3E688F);
+
+        if (phase == ModularRocketFlightEntity.FlightPhase.DOCKED) {
+            graphics.drawCenteredString(font, "HARD CAPTURE CONFIRMED - DOCKED", cx, topY + 8, 0xFF5CFF9D);
+            graphics.drawCenteredString(font, "Shift: Disembark to Station  |  U / Space: Undock", cx, topY + 24, 0xFFBBDDF8);
+            return;
+        }
+        if (phase == ModularRocketFlightEntity.FlightPhase.ORBITAL_HOVER) {
+            graphics.drawCenteredString(font, "ORBITAL HOLD - NO FREE DOCKING PORT", cx, topY + 8, 0xFFFFC14D);
+            graphics.drawCenteredString(font, "Shift: EVA Disembark  |  U / Space: Orbital Departure", cx, topY + 24, 0xFFBBDDF8);
+            return;
+        }
+        if (phase == ModularRocketFlightEntity.FlightPhase.UNDOCKING) {
+            graphics.drawCenteredString(font, "RCS SEPARATION IN PROGRESS (0.50 m/s)", cx, topY + 16, 0xFF7BE8FF);
+            return;
+        }
+
+        ModularRocketFlightEntity.DockingTelemetry t = rocket.computeDockingTelemetry();
+        boolean xyOk = Math.abs(t.deltaX()) <= 0.35D && Math.abs(t.deltaY()) <= 0.35D;
+        boolean rollOk = Math.abs(t.deltaRollDeg()) <= 5.0F;
+        boolean velOk = t.closingSpeedMs() >= -0.20D && t.closingSpeedMs() <= 0.65D;
+
+        String modeText = rocket.isDockingAutoEnabled() ? "[AUTO-DOCK ACTIVE]" : "[MANUAL RCS]";
+        int modeColor = rocket.isDockingAutoEnabled() ? 0xFF5CFF9D : 0xFF7BE8FF;
+        graphics.drawString(font, modeText, boxX + 8, topY + 6, modeColor, false);
+
+        String rangeText = String.format(Locale.ROOT, "RNG: %.1fm", Math.max(0.0D, t.deltaZ()));
+        graphics.drawString(font, rangeText, boxX + boxW - font.width(rangeText) - 8, topY + 6, 0xFFE2F1FF, false);
+
+        String errLine = String.format(
+                Locale.ROOT,
+                "dX:%+.2f  dY:%+.2f  Roll:%+.1f  V:%.2fm/s",
+                t.deltaX(), t.deltaY(), t.deltaRollDeg(), t.closingSpeedMs()
+        );
+        graphics.drawCenteredString(font, errLine, cx, topY + 19, (xyOk && rollOk && velOk) ? 0xFF5CFF9D : 0xFFFFD166);
+        graphics.drawCenteredString(font, "WASD: RCS  Space/Shift: Fore/Aft  Q/E: Roll  G: Auto-Dock", cx, topY + 32, 0xFF8EB2D1);
+
+        // Center optical alignment reticle (green when inside +-0.35m capture corridor)
+        int cy = screenH / 2;
+        int retHalf = 28;
+        int frameColor = t.alignedForCapture() ? 0xCC5CFF9D : 0xAA4D8AB8;
+        graphics.renderOutline(cx - retHalf, cy - retHalf, retHalf * 2, retHalf * 2, frameColor);
+        graphics.fill(cx - 8, cy, cx + 9, cy + 1, 0xAAFFFFFF);
+        graphics.fill(cx, cy - 8, cx + 1, cy + 9, 0xAAFFFFFF);
+
+        int pipX = cx + Mth.clamp((int) Math.round(t.deltaX() * 8.0D), -retHalf + 3, retHalf - 3);
+        int pipY = cy - Mth.clamp((int) Math.round(t.deltaY() * 8.0D), -retHalf + 3, retHalf - 3);
+        int pipColor = xyOk ? 0xFF5CFF9D : 0xFFFF6B6B;
+        graphics.fill(pipX - 2, pipY - 2, pipX + 3, pipY + 3, pipColor);
     }
 
     private static void renderModularRocketHud(GuiGraphics graphics, Minecraft mc, ModularRocketFlightEntity rocket) {

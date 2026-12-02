@@ -23,8 +23,7 @@
 package dev.galacticraft.impl.internal.mixin.gravity;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import dev.galacticraft.api.universe.celestialbody.CelestialBody;
-import net.minecraft.core.Holder;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,19 +36,24 @@ public abstract class EntityGravityMixin {
     protected abstract double getDefaultGravity();
 
     @Shadow
+    public abstract double getX();
+
+    @Shadow
+    public abstract double getY();
+
+    @Shadow
+    public abstract double getZ();
+
+    @Shadow
     private Level level;
 
     @ModifyExpressionValue(method = "getGravity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getDefaultGravity()D"))
     private double replaceGravity(double original) {
-        Holder<CelestialBody<?, ?>> holder = this.level.galacticraft$getCelestialBody();
-        if (holder != null) {
-            double g = holder.value().gravity();
-            if (g <= 0.0D) {
-                return 0.0D;
-            }
-            // LivingEntity.aiStep() clamps |vy| < 0.003 to 0 every tick; clamp non-zero microgravity above deadzone
-            return Math.max(g, 0.08D) * original;
+        double g = GravityFieldLookup.getEffectiveGravity(this.level, this.getX(), this.getY(), this.getZ());
+        if (g <= 0.0D) {
+            return 0.0D;
         }
-        return original;
+        // LivingEntity.aiStep() clamps |vy| < 0.003 to 0 every tick; clamp non-zero microgravity above deadzone
+        return Math.max(g, 0.08D) * original;
     }
 }

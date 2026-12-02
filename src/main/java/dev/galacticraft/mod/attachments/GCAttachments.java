@@ -55,6 +55,11 @@ public final class GCAttachments {
                     .syncWith(ManualReaderAttachment.STREAM_CODEC, AttachmentSyncPredicate.targetOnly())
     );
 
+    public static final AttachmentType<dev.galacticraft.mod.gravity.GravityFieldStorage> GRAVITY_FIELDS = AttachmentRegistry.create(
+            Constant.id(Attachments.GRAVITY_FIELDS),
+            builder -> builder.initializer(dev.galacticraft.mod.gravity.GravityFieldStorage::new)
+    );
+
     public static void init() {
     }
 }

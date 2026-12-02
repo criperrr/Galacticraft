@@ -23,7 +23,6 @@
 package dev.galacticraft.mod.network.c2s;
 
 import dev.galacticraft.api.registry.AddonRegistries;
-import dev.galacticraft.api.satellite.SatelliteRecipe;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.universe.celestialbody.satellite.Orbitable;
 import dev.galacticraft.api.util.StreamCodecs;
@@ -31,15 +30,24 @@ import dev.galacticraft.impl.network.c2s.C2SPayload;
 import dev.galacticraft.impl.universe.celestialbody.type.SatelliteType;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
+import dev.galacticraft.mod.attachments.GCServerPlayer;
 import dev.galacticraft.mod.config.GCConfigUtil;
 import dev.galacticraft.mod.content.advancements.GCTriggers;
+import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -94,20 +102,13 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
             }
 
             if (!context.player().hasInfiniteMaterials()) {
-                SatelliteRecipe recipe = orbitable.satelliteRecipe(parentBody.config());
-
-                if (recipe == null) {
-                    Constant.LOGGER.warn(
-                            "Blocked satellite creation request from {} because {} has no satellite recipe.",
-                            context.player().getScoreboardName(),
-                            body.location()
+                if (!consumeStationCoreModule(context.server(), context.player())) {
+                    context.player().displayClientMessage(
+                            Component.translatable("ui.galacticraft.station_core_required").withStyle(ChatFormatting.RED),
+                            true
                     );
-                    return;
-                }
-
-                if (!recipe.handle(context.player().getInventory())) {
-                    Constant.LOGGER.error(
-                            "Unable to remove the required ingredients for the satellite recipe from player {}.",
+                    Constant.LOGGER.info(
+                            "Blocked space station creation for {} because no Station Core Module was found in rocket cargo or inventory.",
                             context.player().getScoreboardName()
                     );
                     return;
@@ -130,6 +131,39 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
                     e
             );
         }
+    }
+
+    /**
+     * Option A station deployment: consumes one {@code station_core_module} from the launched rocket's
+     * cargo bay (manned or orbiting unmanned rocket) or, as a fallback, from the player's inventory.
+     */
+    public static boolean consumeStationCoreModule(@NotNull MinecraftServer server, @NotNull ServerPlayer player) {
+        GCServerPlayer gcPlayer = GCServerPlayer.get(player);
+        NonNullList<ItemStack> rocketStacks = gcPlayer.getRocketStacks();
+        for (int i = 0; i < rocketStacks.size(); i++) {
+            ItemStack stack = rocketStacks.get(i);
+            if (!stack.isEmpty() && stack.is(GCItems.STATION_CORE_MODULE)) {
+                stack.shrink(1);
+                if (stack.isEmpty()) {
+                    rocketStacks.set(i, ItemStack.EMPTY);
+                }
+                return true;
+            }
+        }
+
+        if (UnmannedOrbitalDispatchManager.consumeCargoItemForOwner(server, player.getUUID(), GCItems.STATION_CORE_MODULE)) {
+            return true;
+        }
+
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && stack.is(GCItems.STATION_CORE_MODULE)) {
+                stack.shrink(1);
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

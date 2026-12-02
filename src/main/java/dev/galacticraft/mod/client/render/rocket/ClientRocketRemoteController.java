@@ -341,6 +341,11 @@ public final class ClientRocketRemoteController {
             case LES_ABORT -> "ABORTAGEM";
             case RETRO_DESCENT -> "DESCIDA RETRO";
             case LANDED -> "POUSADO";
+            case ORBITAL_APPROACH -> "APROX. ORBITAL";
+            case DOCKING -> "DOCKAGEM";
+            case DOCKED -> "ACOPLADO";
+            case UNDOCKING -> "DESACOPLANDO";
+            case ORBITAL_HOVER -> "ESPERA ORBITAL";
         };
         double horizDist = Math.sqrt(RequestActiveUnmannedRocketsPayload.horizontalDistanceSqr(rocket, mc.player));
         String camMode = onboardCamera ? "CAM: BORDO" : "CAM: ÓRBITA";

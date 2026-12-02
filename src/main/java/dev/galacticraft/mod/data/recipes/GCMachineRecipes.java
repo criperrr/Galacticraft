@@ -64,6 +64,90 @@ public class GCMachineRecipes extends FabricRecipeProvider {
 
     @Override
     public void buildRecipes(RecipeOutput output) {
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.GRAVITY_NORMALIZER)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('C', GCItems.SUPERCONDUCTING_COIL)
+                .define('A', GCBlocks.HEAVY_SEALABLE_ALUMINUM_WIRE)
+                .pattern("TST")
+                .pattern("CWC")
+                .pattern("TAT")
+                .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.DOCKING_PORT)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('A', GCBlocks.AIR_LOCK_FRAME)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("SAS")
+                .pattern("AWA")
+                .pattern("SAS")
+                .unlockedBy(getHasName(GCBlocks.AIR_LOCK_FRAME), has(GCBlocks.AIR_LOCK_FRAME))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.STATION_EXPANSION_TERMINAL)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('G', GCBlocks.VACUUM_GLASS)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .pattern("AGA")
+                .pattern("SWS")
+                .pattern("ASA")
+                .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.STATION_CORE_MODULE)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('S', GCBlocks.OXYGEN_SEALER)
+                .define('G', GCBlocks.GRAVITY_NORMALIZER)
+                .define('D', GCBlocks.DOCKING_PORT)
+                .define('P', GCBlocks.BASIC_SOLAR_PANEL)
+                .define('T', GCBlocks.STATION_EXPANSION_TERMINAL)
+                .pattern("APA")
+                .pattern("SGT")
+                .pattern("ADA")
+                .unlockedBy(getHasName(GCBlocks.GRAVITY_NORMALIZER), has(GCBlocks.GRAVITY_NORMALIZER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.STATION_HAB_MODULE)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('T', GCBlocks.TIN_DECORATION.block())
+                .define('G', GCBlocks.VACUUM_GLASS)
+                .define('L', GCBlocks.GLOWSTONE_LANTERN)
+                .pattern("ATA")
+                .pattern("GLG")
+                .pattern("ATA")
+                .unlockedBy(getHasName(GCBlocks.STATION_EXPANSION_TERMINAL), has(GCBlocks.STATION_EXPANSION_TERMINAL))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.STATION_DOCK_MODULE)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('T', GCBlocks.TIN_DECORATION.block())
+                .define('D', GCBlocks.DOCKING_PORT)
+                .pattern("STS")
+                .pattern("TDT")
+                .pattern("STS")
+                .unlockedBy(getHasName(GCBlocks.DOCKING_PORT), has(GCBlocks.DOCKING_PORT))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.STATION_SOLAR_MODULE)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCBlocks.ALUMINUM_WIRE)
+                .define('P', GCBlocks.BASIC_SOLAR_PANEL)
+                .pattern("PWP")
+                .pattern("SWS")
+                .pattern("PWP")
+                .unlockedBy(getHasName(GCBlocks.BASIC_SOLAR_PANEL), has(GCBlocks.BASIC_SOLAR_PANEL))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         // Machine Blocks
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.ADVANCED_SOLAR_PANEL)
                 .define('S', GCItems.COMPRESSED_STEEL)

@@ -26,10 +26,12 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.authlib.GameProfile;
 import dev.galacticraft.api.entity.ControllableEntity;
 import dev.galacticraft.api.entity.IgnoreShift;
-import dev.galacticraft.api.universe.celestialbody.CelestialBody;
+import dev.galacticraft.api.entity.orbital.ZeroGPropulsionProvider;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
+import dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper;
 import dev.galacticraft.mod.content.entity.vehicle.AbstractLanderEntity;
 import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
@@ -46,7 +48,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.Holder;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -96,8 +97,7 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
             this.setDeltaMovement(0.0, Math.min(0.0, dm.y), 0.0);
             return;
         }
-        Holder<CelestialBody<?, ?>> holder = this.level().galacticraft$getCelestialBody();
-        boolean isZeroG = holder != null && holder.value().gravity() == 0.0F;
+        boolean isZeroG = GravityFieldLookup.isZeroGravity(this.level(), this.getX(), this.getY() + 0.5D, this.getZ());
         boolean isFlying = this.getAbilities().flying;
         if (isZeroG) {
             if (this.gc$wasFlying && !isFlying) {
@@ -110,17 +110,42 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
             if (!this.input.jumping) {
                 this.gc$ignoreJumpUntilRelease = false;
             }
-            if (!isFlying && !this.onGround() && !this.isPassenger()) {
-                Vec3 dm = this.getDeltaMovement();
-                double dy = 0.0D;
-                if (this.input.jumping && !this.gc$ignoreJumpUntilRelease) {
-                    dy += 0.008D;
-                }
-                if (this.input.shiftKeyDown) {
-                    dy -= 0.008D;
-                }
-                if (dy != 0.0D) {
-                    this.setDeltaMovement(dm.x, Mth.clamp(dm.y + dy, -0.7D, 0.7D), dm.z);
+            if (!isFlying && !this.onGround() && !this.isPassenger() && !ZeroGPropulsionProvider.isAnyMagneticallyAnchored(this)) {
+                if (OrbitalZeroGMovementHelper.canPropelInZeroG(this.level(), this)) {
+                    double forward = this.input.forwardImpulse;
+                    double strafe = this.input.leftImpulse;
+                    double vertical = ((this.input.jumping && !this.gc$ignoreJumpUntilRelease) ? 1.0D : 0.0D)
+                            - (this.input.shiftKeyDown ? 1.0D : 0.0D);
+                    if (forward != 0.0D || strafe != 0.0D || vertical != 0.0D) {
+                        float yawRad = this.getYRot() * Mth.DEG_TO_RAD;
+                        float pitchRad = this.getXRot() * Mth.DEG_TO_RAD;
+                        float cosPitch = Mth.cos(pitchRad);
+                        double fx = -Mth.sin(yawRad) * cosPitch;
+                        double fy = -Mth.sin(pitchRad);
+                        double fz = Mth.cos(yawRad) * cosPitch;
+                        double lx = Mth.cos(yawRad);
+                        double lz = Mth.sin(yawRad);
+
+                        double thrust = 0.022D;
+                        double verticalThrust = 0.016D;
+                        double ax = (fx * forward + lx * strafe) * thrust;
+                        double ay = (fy * forward) * thrust + vertical * verticalThrust;
+                        double az = (fz * forward + lz * strafe) * thrust;
+
+                        Vec3 dm = this.getDeltaMovement();
+                        this.setDeltaMovement(
+                                Mth.clamp(dm.x + ax, -0.7D, 0.7D),
+                                Mth.clamp(dm.y + ay, -0.7D, 0.7D),
+                                Mth.clamp(dm.z + az, -0.7D, 0.7D)
+                        );
+                    }
+                    // Zero vanilla horizontal impulses so LivingEntity#travel does not double-accelerate.
+                    this.input.forwardImpulse = 0.0F;
+                    this.input.leftImpulse = 0.0F;
+                } else {
+                    // Open vacuum outside station without active EVA propulsion: keep swimming pose, block propulsion.
+                    this.input.forwardImpulse = 0.0F;
+                    this.input.leftImpulse = 0.0F;
                 }
             }
         } else {
@@ -140,6 +165,15 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
             float yawInput = (this.input.right ? 1.0F : 0.0F) - (this.input.left ? 1.0F : 0.0F);
             float throttleDelta = (this.input.jumping ? 1.0F : 0.0F) - (this.input.shiftKeyDown ? 1.0F : 0.0F);
             int flags = this.input.jumping ? ModularRocketControlPayload.FLAG_RETRO_BURN : 0;
+            if (modularRocket.isOrbitalDockingPhase()) {
+                long window = this.minecraft.getWindow().getWindow();
+                if (org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_Q) == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+                    flags |= ModularRocketControlPayload.FLAG_ROLL_LEFT;
+                }
+                if (org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_E) == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+                    flags |= ModularRocketControlPayload.FLAG_ROLL_RIGHT;
+                }
+            }
             boolean hasActiveInput = Math.abs(pitchInput) > 0.01F || Math.abs(yawInput) > 0.01F || Math.abs(throttleDelta) > 0.01F || flags != 0;
             if (hasActiveInput || this.gc$wasSendingModularInput) {
                 ClientPlayNetworking.send(new ModularRocketControlPayload(modularRocket.getId(), pitchInput, yawInput, throttleDelta, flags));

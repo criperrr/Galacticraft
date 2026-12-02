@@ -332,6 +332,12 @@ public class GCItems {
     public static final Item HEAVY_ROCKET_ENGINE = registerGeneric(Constant.Item.HEAVY_ROCKET_ENGINE);
     public static final Item ROCKET_BOOSTER = registerGeneric(Constant.Item.ROCKET_BOOSTER);
 
+    // ORBITAL SPACE STATION MODULES (SPATIAL CARGO)
+    public static final Item STATION_CORE_MODULE = ITEMS.register(Constant.Item.STATION_CORE_MODULE, new StationModuleItem(dev.galacticraft.mod.content.station.StationModuleType.CORE, new Item.Properties().rarity(Rarity.RARE)));
+    public static final Item STATION_HAB_MODULE = ITEMS.register(Constant.Item.STATION_HAB_MODULE, new StationModuleItem(dev.galacticraft.mod.content.station.StationModuleType.HABITAT, new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final Item STATION_DOCK_MODULE = ITEMS.register(Constant.Item.STATION_DOCK_MODULE, new StationModuleItem(dev.galacticraft.mod.content.station.StationModuleType.DOCKING_NODE, new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final Item STATION_SOLAR_MODULE = ITEMS.register(Constant.Item.STATION_SOLAR_MODULE, new StationModuleItem(dev.galacticraft.mod.content.station.StationModuleType.SOLAR_ARRAY, new Item.Properties().rarity(Rarity.UNCOMMON)));
+
     // BUGGY PARTS
     public static final Item BUGGY_WHEEL = registerGeneric(Constant.Item.BUGGY_WHEEL);
     public static final Item BUGGY_SEAT = registerGeneric(Constant.Item.BUGGY_SEAT);

@@ -68,6 +68,9 @@ public record PlanetTeleportPayload(ResourceLocation id) implements C2SPayload {
         Registry<CelestialBody<?, ?>> celestialBodies = context.server().registryAccess().registryOrThrow(AddonRegistries.CELESTIAL_BODY);
 
         CelestialBody<?, ?> destination = celestialBodies.get(this.id);
+        if (destination == null) {
+            destination = ((dev.galacticraft.api.accessor.SatelliteAccessor) context.server()).galacticraft$getSatellites().get(this.id);
+        }
 
         if (destination == null) {
             Constant.LOGGER.warn(

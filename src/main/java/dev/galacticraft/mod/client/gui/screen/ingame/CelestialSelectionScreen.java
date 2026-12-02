@@ -433,7 +433,9 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return false;
         }
 
-        if (!this.minecraft.player.hasInfiniteMaterials() && !recipe.test(this.minecraft.player.getInventory())) {
+        if (!this.minecraft.player.hasInfiniteMaterials()
+                && this.mapMode
+                && !this.minecraft.player.getInventory().hasAnyMatching(stack -> stack.is(dev.galacticraft.mod.content.item.GCItems.STATION_CORE_MODULE))) {
             return true;
         }
 

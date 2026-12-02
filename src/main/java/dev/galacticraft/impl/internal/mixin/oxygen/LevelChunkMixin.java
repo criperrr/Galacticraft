@@ -120,6 +120,7 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
         if (blockState.isSolidRender(this.level, pos)) {
             this.galacticraft$setInverted(pos.getX() & 15, pos.getY(), pos.getZ() & 15, false);
         }
+        dev.galacticraft.api.gravity.GravityFieldLookup.onBlockChanged(this.level, pos);
     }
 
     @WrapOperation(method = "setBlockState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;onPlace(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V", ordinal = 0))

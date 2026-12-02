@@ -85,6 +85,7 @@ public class GCEventHandlers {
             recoverPlayerFromUnavailableDimension(server, handler.player);
             CapeSelectionPayload.sendCapeSnapshot(handler.player);
             dev.galacticraft.mod.research.ResearchManager.syncToPlayer(handler.player);
+            dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(handler.player);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -168,6 +169,7 @@ public class GCEventHandlers {
 
         GearInvPayload packet = new GearInvPayload(player.getId(), stacks);
         ServerPlayNetworking.send(player, packet);
+        dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(player);
     }
 
     public static void onWorldTick(ServerLevel level) {
@@ -185,6 +187,7 @@ public class GCEventHandlers {
             footprintManager.footprintBlockChanges.clear();
         }
         level.galacticraft$getSealerManager().tick();
+        dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper.tickOrbitalSafetyEnvelope(level);
         GCVenusAtmosphereHandler.onWorldTick(level);
         GCGasGiantAtmosphereHandler.onWorldTick(level);
         ReactiveSampleContainmentHandler.tickWorld(level);

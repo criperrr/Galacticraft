@@ -26,6 +26,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.accessor.CryogenicAccessor;
@@ -150,10 +151,9 @@ public abstract class LivingEntityMixin extends Entity implements CryogenicAcces
     @ModifyReturnValue(method = "getAttributeValue", at = @At(value = "RETURN"))
     private double gc$adjustSafeFallDistance(double original, Holder<Attribute> attribute) {
         if (attribute == Attributes.SAFE_FALL_DISTANCE) {
-            Holder<CelestialBody<?, ?>> holder = this.level().galacticraft$getCelestialBody();
-            if (holder != null) {
-                double gravity = holder.value().gravity();
-                return gravity > 0 ? original / gravity : original;
+            double gravity = GravityFieldLookup.getEffectiveGravity(this.level(), this.getX(), this.getY(), this.getZ());
+            if (gravity > 0.0D && gravity != 1.0D) {
+                return original / gravity;
             }
         }
         return original;
@@ -161,8 +161,8 @@ public abstract class LivingEntityMixin extends Entity implements CryogenicAcces
 
     @ModifyArg(method = "calculateFallDamage", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;ceil(D)I"), index = 0)
     protected double gc$adjustFallDamage(double original) {
-        Holder<CelestialBody<?, ?>> holder = this.level().galacticraft$getCelestialBody();
-        return holder != null ? original * holder.value().gravity() : original;
+        double gravity = GravityFieldLookup.getEffectiveGravity(this.level(), this.getX(), this.getY(), this.getZ());
+        return original * gravity;
     }
 
     @ModifyExpressionValue(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;isFallFlying()Z"))
@@ -172,19 +172,20 @@ public abstract class LivingEntityMixin extends Entity implements CryogenicAcces
 
     @ModifyArg(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V", ordinal = 6), index = 0)
     private Vec3 gc$adjustAtmosphericDrag(Vec3 original) {
+        float effectiveG = GravityFieldLookup.getEffectiveGravity(this.level(), this.getX(), this.getY(), this.getZ());
+        if (effectiveG <= 0.0F && !this.onGround() && !(((Object) this) instanceof Player player && player.getAbilities().flying)) {
+            double vx = original.x * (0.996D / 0.91D);
+            double vy = original.y * (0.996D / 0.9800000190734863D);
+            double vz = original.z * (0.996D / 0.91D);
+            double maxSpeed = 0.7D;
+            return new Vec3(
+                    Mth.clamp(vx, -maxSpeed, maxSpeed),
+                    Mth.clamp(vy, -maxSpeed, maxSpeed),
+                    Mth.clamp(vz, -maxSpeed, maxSpeed)
+            );
+        }
         Holder<CelestialBody<?, ?>> holder = this.level().galacticraft$getCelestialBody();
         if (holder != null) {
-            if (holder.value().gravity() == 0.0F && !this.onGround() && !(((Object) this) instanceof Player player && player.getAbilities().flying)) {
-                double vx = original.x * (0.996D / 0.91D);
-                double vy = original.y * (0.996D / 0.9800000190734863D);
-                double vz = original.z * (0.996D / 0.91D);
-                double maxSpeed = 0.7D;
-                return new Vec3(
-                        Mth.clamp(vx, -maxSpeed, maxSpeed),
-                        Mth.clamp(vy, -maxSpeed, maxSpeed),
-                        Mth.clamp(vz, -maxSpeed, maxSpeed)
-                );
-            }
             float drag = holder.value().atmosphere().pressure() / 2000.0F;
             return original.multiply(1.0F - drag, 1.0F - drag * 2.0F, 1.0F - drag);
         }

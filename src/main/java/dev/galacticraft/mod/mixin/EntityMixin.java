@@ -24,24 +24,16 @@ package dev.galacticraft.mod.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.galacticraft.api.registry.AddonRegistries;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
-import dev.galacticraft.api.universe.celestialbody.landable.Landable;
-import dev.galacticraft.api.universe.celestialbody.landable.teleporter.CelestialTeleporter;
-import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.accessor.EntityAccessor;
-import dev.galacticraft.mod.config.GCConfigUtil;
 import dev.galacticraft.mod.content.entity.damage.GCDamageTypes;
 import dev.galacticraft.mod.events.GCEventHandlers;
 import dev.galacticraft.mod.misc.footprint.Footprint;
 import dev.galacticraft.mod.tag.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -313,42 +305,18 @@ public abstract class EntityMixin implements EntityAccessor {
 
         CelestialBody<?, ?> fromBody = holder != null ? holder.value() : null;
 
-        if (fromBody == null || !fromBody.isSatellite() || fromBody.parent().isEmpty()) {
+        if (fromBody == null || !fromBody.isSatellite()) {
             original.call(entity);
             return;
         }
 
-        Registry<CelestialBody<?, ?>> celestialBodies = currentLevel.registryAccess().registryOrThrow(AddonRegistries.CELESTIAL_BODY);
-
-        CelestialBody<?, ?> body = fromBody.parentValue(celestialBodies);
-
-        if (!(body.type() instanceof Landable landable)) {
-            original.call(entity);
+        // Orbital space stations operate in zero-g vacuum: players never drop back to the parent planet
+        // or take void damage; the orbital safety envelope gently returns them toward the station core.
+        if (entity instanceof Player) {
+            entity.resetFallDistance();
             return;
         }
 
-        ResourceKey<Level> destinationKey = landable.world(body.config());
-
-        MinecraftServer server = currentLevel.getServer();
-
-        ServerLevel destination = GCConfigUtil.getEnabledLevel(server, destinationKey);
-
-        if (destination == null) {
-            Constant.LOGGER.warn(
-                    "Unable to re-enter atmosphere from {} because destination " +
-                            "dimension {} is disabled or unavailable.",
-                    currentLevel.dimension().location(),
-                    destinationKey.location()
-            );
-
-            /*
-             * Fall back to vanilla below-world handling rather than feeding null
-             * into a CelestialTeleporter.
-             */
-            original.call(entity);
-            return;
-        }
-
-        ((CelestialTeleporter<?, ?>) landable.teleporter(body.config()).value()).onEnterAtmosphere(destination, entity, body, fromBody);
+        original.call(entity);
     }
 }
