@@ -72,6 +72,7 @@ public final class ClientRocketRemoteController {
     private static boolean gKeyWasDown = false;
     private static boolean lKeyWasDown = false;
     private static boolean xKeyWasDown = false;
+    private static boolean jKeyWasDown = false;
 
     private ClientRocketRemoteController() {
     }
@@ -302,6 +303,12 @@ public final class ClientRocketRemoteController {
             flags |= ModularRocketControlPayload.FLAG_ENGINE_CUTOFF;
         }
         xKeyWasDown = xDown;
+
+        boolean jDown = isKeyDown(window, GLFW.GLFW_KEY_J);
+        if (jDown && !jKeyWasDown) {
+            flags |= ModularRocketControlPayload.FLAG_DEPLOY_PAYLOAD;
+        }
+        jKeyWasDown = jDown;
 
         ClientPlayNetworking.send(new ModularRocketControlPayload(
                 rocket.getId(),

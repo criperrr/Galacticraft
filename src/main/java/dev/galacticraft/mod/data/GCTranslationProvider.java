@@ -393,6 +393,15 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("key.galacticraft.rocket_les_abort", "Rocket LES Emergency Abort");
         this.add("key.galacticraft.rocket_landing_gear", "Toggle Rocket Landing Gear");
         this.add("key.galacticraft.rocket_engine_cutoff", "Rocket Engine Cutoff (MECO)");
+        this.add("key.galacticraft.rocket_deploy_payload", "Deploy Rocket Payload / Satellite (Vacuum)");
+        this.add("ui.galacticraft.rocket_cargo.deploy_payload", "Deploy Payload");
+        this.add("message.galacticraft.payload.vacuum_only", "Payload deployment requires vacuum or orbital conditions (< 0.05 atm).");
+        this.add("message.galacticraft.payload.satellite_deployed", "Orbital payload deployed (%s modules) into 0g!");
+        this.add("message.galacticraft.payload.vehicle_deployed", "Vehicle deployed into vacuum: %s");
+        this.add("message.galacticraft.payload.cargo_released", "Released %sx %s into zero-g space.");
+        this.add("message.galacticraft.payload.none", "No deployable cargo or satellite found on this rocket.");
+        this.add("message.galacticraft.payload.orbit_status", "Deployed Orbital Satellite (%s modules) — Shift+Right-Click to recover.");
+        this.add("message.galacticraft.payload.recovered", "Orbital payload recovered to inventory.");
         this.add("key.galacticraft.vehicle_panel", "Vehicle Cockpit Panel");
         this.add("key.galacticraft.aircraft_throttle_up", "Aircraft Throttle Up");
         this.add("key.galacticraft.aircraft_throttle_down", "Aircraft Throttle Down");

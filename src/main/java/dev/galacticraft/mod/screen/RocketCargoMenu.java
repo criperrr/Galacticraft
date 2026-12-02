@@ -45,10 +45,16 @@ import java.util.function.Predicate;
  * strictly enforcing {@link SpatialCargoItem} 2D footprints even across partial rows.
  */
 public class RocketCargoMenu extends AbstractContainerMenu {
-    public record OpeningData(boolean readOnly, int activeSlots) {
+    public record OpeningData(boolean readOnly, int activeSlots, int rocketEntityId, boolean canDeployInVacuum) {
+        public OpeningData(boolean readOnly, int activeSlots) {
+            this(readOnly, activeSlots, -1, false);
+        }
+
         public static final StreamCodec<ByteBuf, OpeningData> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, OpeningData::readOnly,
                 ByteBufCodecs.VAR_INT, OpeningData::activeSlots,
+                ByteBufCodecs.VAR_INT, OpeningData::rocketEntityId,
+                ByteBufCodecs.BOOL, OpeningData::canDeployInVacuum,
                 OpeningData::new
         );
     }
@@ -57,18 +63,26 @@ public class RocketCargoMenu extends AbstractContainerMenu {
     private final boolean readOnly;
     private final int cargoSlotCount;
     private final int rows;
+    private final int rocketEntityId;
+    private final boolean canDeployInVacuum;
     private final Predicate<Player> validCheck;
 
     public RocketCargoMenu(int syncId, Inventory playerInv, OpeningData data) {
-        this(syncId, playerInv, new SimpleContainer(SpatialRocketCargoHelper.MAX_SLOTS), data.readOnly(), data.activeSlots(), player -> true);
+        this(syncId, playerInv, new SimpleContainer(SpatialRocketCargoHelper.MAX_SLOTS), data.readOnly(), data.activeSlots(), data.rocketEntityId(), data.canDeployInVacuum(), player -> true);
     }
 
     public RocketCargoMenu(int syncId, Inventory playerInv, Container cargo, boolean readOnly, int activeSlots, Predicate<Player> validCheck) {
+        this(syncId, playerInv, cargo, readOnly, activeSlots, -1, false, validCheck);
+    }
+
+    public RocketCargoMenu(int syncId, Inventory playerInv, Container cargo, boolean readOnly, int activeSlots, int rocketEntityId, boolean canDeployInVacuum, Predicate<Player> validCheck) {
         super(GCMenuTypes.ROCKET_CARGO, syncId);
         this.cargo = cargo;
         this.readOnly = readOnly;
         this.cargoSlotCount = Math.clamp(activeSlots, 1, SpatialRocketCargoHelper.MAX_SLOTS);
         this.rows = SpatialRocketCargoHelper.rowsForSlots(this.cargoSlotCount);
+        this.rocketEntityId = rocketEntityId;
+        this.canDeployInVacuum = canDeployInVacuum;
         this.validCheck = validCheck;
 
         for (int index = 0; index < this.cargoSlotCount; index++) {
@@ -103,6 +117,14 @@ public class RocketCargoMenu extends AbstractContainerMenu {
 
     public int getCargoSlotCount() {
         return this.cargoSlotCount;
+    }
+
+    public int getRocketEntityId() {
+        return this.rocketEntityId;
+    }
+
+    public boolean canDeployInVacuum() {
+        return this.canDeployInVacuum;
     }
 
     @Override

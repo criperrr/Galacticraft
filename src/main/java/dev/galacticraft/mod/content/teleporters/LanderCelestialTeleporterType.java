@@ -109,6 +109,9 @@ public class LanderCelestialTeleporterType<Config extends CelestialTeleporterCon
                 : 136.0;
         double spawnZ = nearest != null ? nearest.centerZ() + 0.5 : entity.getZ();
 
+        // Ensure arrival chunk is loaded before spawning rocket and mounting rider
+        level.getChunk(net.minecraft.core.SectionPos.blockToSectionCoord(spawnX), net.minecraft.core.SectionPos.blockToSectionCoord(spawnZ));
+
         entity.teleportTo(level, spawnX, spawnY, spawnZ, NO_RELATIVE_MOVEMENT, 0.0F, 0.0F);
         entity.setDeltaMovement(0.0, 0.0, 0.0);
 

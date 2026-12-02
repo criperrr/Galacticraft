@@ -2808,6 +2808,26 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (safe != null) {
             return safe;
         }
+        // Zero-G fallback (Asteroids / vacuum): exit cleanly into unobstructed open space beside the vehicle
+        if (this.isSpaceMiner() || this.resolveEnvironment().gravityG() <= 0.02) {
+            double clearDist = Math.max(2.2, this.getBbWidth() * 0.5 + 1.1);
+            double[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (double[] d : dirs) {
+                double tx = this.getX() + d[0] * clearDist;
+                double ty = this.getY() + 0.6;
+                double tz = this.getZ() + d[1] * clearDist;
+                BlockPos feet = BlockPos.containing(tx, ty, tz);
+                if (this.level().getBlockState(feet).getCollisionShape(this.level(), feet).isEmpty()
+                        && this.level().getBlockState(feet.above()).getCollisionShape(this.level(), feet.above()).isEmpty()) {
+                    passenger.setDeltaMovement(Vec3.ZERO);
+                    passenger.resetFallDistance();
+                    return new Vec3(tx, ty, tz);
+                }
+            }
+            passenger.setDeltaMovement(Vec3.ZERO);
+            passenger.resetFallDistance();
+            return new Vec3(this.getX(), this.getY() + this.getBbHeight() + 0.8, this.getZ());
+        }
         return super.getDismountLocationForPassenger(passenger);
     }
 

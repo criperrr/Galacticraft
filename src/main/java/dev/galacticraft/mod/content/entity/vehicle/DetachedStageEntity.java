@@ -89,7 +89,8 @@ public class DetachedStageEntity extends Entity {
         RADIAL_BOOSTER,
         INLINE_STAGE,
         FAIRING_HALF,
-        LES_JETTISONED_BOOSTER
+        LES_JETTISONED_BOOSTER,
+        DEPLOYED_PAYLOAD
     }
 
     private static final EntityDataAccessor<RocketAssemblyGraph> STAGE_GRAPH = SynchedEntityData.defineId(
@@ -280,23 +281,33 @@ public class DetachedStageEntity extends Entity {
         boolean chuteActive = false;
         boolean retroActive = false;
 
-        if (descending && this.ageTicks >= 20) {
-            if (this.hasParachutes && env.pressureAtm() >= 0.01) {
-                chuteActive = true;
-                vel = new Vec3(vel.x * 0.90, Math.max(vel.y * 0.85, -0.22), vel.z * 0.90);
-                // Parachute stabilizes tumbling back upright
-                this.angVelPitchDegPerTick *= 0.88F;
-                this.angVelRollDegPerTick *= 0.88F;
-            } else if (this.hasLandingGear && this.residualFuelFraction >= 0.10 && vel.y < -0.20) {
-                retroActive = true;
-                vel = new Vec3(vel.x * 0.92, Math.min(-0.18, vel.y + gravityPerTick * 1.45 + 0.025), vel.z * 0.92);
-                this.residualFuelFraction = Math.max(0.0, this.residualFuelFraction - 0.0005);
-            }
-        }
+        boolean isDeployedPayload = this.getSeparationKind() == SeparationKind.DEPLOYED_PAYLOAD;
 
-        if (!chuteActive && !retroActive) {
-            double drag = env.pressureAtm() > 0.01 ? 0.992 : 0.9995;
-            vel = new Vec3(vel.x * drag, vel.y - gravityPerTick, vel.z * drag);
+        if (isDeployedPayload && env.gravityG() <= 0.05) {
+            // Deployed satellites/probes smoothly damp separation velocity and remain persistently in 0g orbit
+            vel = vel.scale(0.95);
+            if (vel.lengthSqr() < 4.0E-6) {
+                vel = Vec3.ZERO;
+            }
+        } else {
+            if (descending && this.ageTicks >= 20) {
+                if (this.hasParachutes && env.pressureAtm() >= 0.01) {
+                    chuteActive = true;
+                    vel = new Vec3(vel.x * 0.90, Math.max(vel.y * 0.85, -0.22), vel.z * 0.90);
+                    // Parachute stabilizes tumbling back upright
+                    this.angVelPitchDegPerTick *= 0.88F;
+                    this.angVelRollDegPerTick *= 0.88F;
+                } else if (this.hasLandingGear && this.residualFuelFraction >= 0.10 && vel.y < -0.20) {
+                    retroActive = true;
+                    vel = new Vec3(vel.x * 0.92, Math.min(-0.18, vel.y + gravityPerTick * 1.45 + 0.025), vel.z * 0.92);
+                    this.residualFuelFraction = Math.max(0.0, this.residualFuelFraction - 0.0005);
+                }
+            }
+
+            if (!chuteActive && !retroActive) {
+                double drag = env.pressureAtm() > 0.01 ? 0.992 : 0.9995;
+                vel = new Vec3(vel.x * drag, vel.y - gravityPerTick, vel.z * drag);
+            }
         }
 
         this.setDeltaMovement(vel);
@@ -317,7 +328,7 @@ public class DetachedStageEntity extends Entity {
                 serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, this.getX(), this.getY() - 1.0, this.getZ(), 2, 0.3, 0.2, 0.3, 0.02);
             }
 
-            if ((this.onGround() && this.ageTicks >= 10) || this.ageTicks >= MAX_LIFETIME_TICKS) {
+            if (!isDeployedPayload && ((this.onGround() && this.ageTicks >= 10) || this.ageTicks >= MAX_LIFETIME_TICKS)) {
                 if (this.isRecoverable() && !this.recovered && this.level() instanceof ServerLevel serverLevel) {
                     this.completeStageRecovery(serverLevel);
                 } else if (this.onGround() && this.level() instanceof ServerLevel serverLevel) {
@@ -327,6 +338,52 @@ public class DetachedStageEntity extends Entity {
                 this.discard();
             }
         }
+    }
+
+    @Override
+    public boolean isPickable() {
+        return this.getSeparationKind() == SeparationKind.DEPLOYED_PAYLOAD;
+    }
+
+    @Override
+    public @NotNull net.minecraft.world.InteractionResult interact(@NotNull net.minecraft.world.entity.player.Player player, @NotNull net.minecraft.world.InteractionHand hand) {
+        if (this.getSeparationKind() != SeparationKind.DEPLOYED_PAYLOAD) {
+            return super.interact(player, hand);
+        }
+        if (this.level().isClientSide) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                for (MountedPartNode part : this.getStageGraph().allActiveParts()) {
+                    ItemStack stack = new ItemStack(ModularRocketPartBlock.getBlockForCategory(part.config().category()));
+                    stack.set(GCDataComponents.ROCKET_PART_CONFIG, part.config());
+                    stack.set(GCDataComponents.ROCKET_PART_STATS, part.stats());
+                    stack.set(GCDataComponents.PART_INTEGRITY, part.integrity());
+                    part.composition().ifPresent(comp -> {
+                        if (!comp.isEmpty()) {
+                            stack.set(GCDataComponents.ROCKET_PART_COMPOSITION, comp);
+                        }
+                    });
+                    if (!player.getInventory().add(stack)) {
+                        player.drop(stack, false);
+                    }
+                }
+                this.level().playSound(null, this.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.8F, 1.1F);
+                serverPlayer.displayClientMessage(
+                        Component.translatable("message.galacticraft.payload.recovered").withStyle(ChatFormatting.GREEN),
+                        true
+                );
+                this.discard();
+            } else {
+                int partCount = this.getStageGraph().allActiveParts().size();
+                serverPlayer.displayClientMessage(
+                        Component.translatable("message.galacticraft.payload.orbit_status", partCount).withStyle(ChatFormatting.AQUA),
+                        true
+                );
+            }
+        }
+        return net.minecraft.world.InteractionResult.CONSUME;
     }
 
     private void completeStageRecovery(ServerLevel serverLevel) {
