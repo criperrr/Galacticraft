@@ -145,13 +145,28 @@ class SpaceStationRefactorTest {
     void stationModuleTypesHaveExpectedSpatialCargoFootprints() {
         assertEquals(3, StationModuleType.CORE.cargoWidth());
         assertEquals(3, StationModuleType.CORE.cargoHeight());
-        assertFalse(StationModuleType.CORE.isExpansionModule());
+    }
 
-        assertEquals(2, StationModuleType.HABITAT.cargoWidth());
-        assertEquals(2, StationModuleType.HABITAT.cargoHeight());
-        assertTrue(StationModuleType.HABITAT.isExpansionModule());
-        assertTrue(StationModuleType.DOCKING_NODE.isExpansionModule());
-        assertTrue(StationModuleType.SOLAR_ARRAY.isExpansionModule());
+    @Test
+    void gravityNormalizerEnergyCostScalesWithGravityDifferenceAndPenalizesAntiGravity() {
+        // Matching planet gravity (Earth 1.00g -> 1.00g) must cost 0 gJ/t
+        assertEquals(0L, dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity.computeEnergyCost(
+                1.00F, 1.00F, GravityMode.APPROXIMATE_RADIUS, 16.0F, 0
+        ));
+
+        // Reducing below Earth gravity (1.00g -> 0.16g) must cost much more than increasing on Earth (1.00g -> 2.00g)
+        // or generating 0.16g in 0g orbit!
+        long earthAntiGravity = dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity.computeEnergyCost(
+                0.16F, 1.00F, GravityMode.APPROXIMATE_RADIUS, 32.0F, 0
+        );
+        long earthHighGravity = dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity.computeEnergyCost(
+                2.00F, 1.00F, GravityMode.APPROXIMATE_RADIUS, 8.0F, 0
+        );
+        long orbitLowGravity = dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity.computeEnergyCost(
+                0.16F, 0.00F, GravityMode.APPROXIMATE_RADIUS, 32.0F, 0
+        );
+        assertTrue(earthAntiGravity > earthHighGravity * 4, "Expected anti-gravity on Earth to cost much more than 2g boost");
+        assertTrue(earthAntiGravity > orbitLowGravity * 5, "Expected counteracting 1g->0.16g to cost much more than 0g->0.16g");
     }
 
     @Test

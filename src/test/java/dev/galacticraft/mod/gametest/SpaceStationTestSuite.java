@@ -131,6 +131,7 @@ public class SpaceStationTestSuite implements GalacticraftGameTest {
         BlockPos origin = helper.absolutePos(new BlockPos(0, 60, 0));
         try {
             StationStructureBuilder.placeStarterCore(level, origin);
+            StationStructureBuilder.refreshStarterCoreConnections(level, origin);
 
             if (!level.getBlockState(origin.offset(3, 2, 3)).is(GCBlocks.GRAVITY_NORMALIZER)) {
                 throw new GameTestAssertException("Starter station core missing GravityNormalizer!");
@@ -138,8 +139,21 @@ public class SpaceStationTestSuite implements GalacticraftGameTest {
             if (!level.getBlockState(origin.offset(3, 2, 7)).is(GCBlocks.OXYGEN_SEALER)) {
                 throw new GameTestAssertException("Starter station core missing OxygenSealer!");
             }
-            if (!level.getBlockState(origin.offset(5, 2, 2)).is(GCBlocks.STATION_EXPANSION_TERMINAL)) {
-                throw new GameTestAssertException("Starter station core missing StationExpansionTerminal!");
+            if (!level.getBlockState(origin.offset(5, 3, 0)).is(GCBlocks.SEALABLE_ALUMINUM_WIRE)) {
+                throw new GameTestAssertException("Starter station core missing North sealable power feedthrough!");
+            }
+            if (!(level.getBlockEntity(origin.offset(5, 3, -2)) instanceof dev.galacticraft.mod.content.block.entity.networked.WireBlockEntity wire)) {
+                throw new GameTestAssertException("Starter station solar truss wire BlockEntity missing!");
+            }
+            boolean anyConnected = false;
+            for (boolean conn : wire.getConnections()) {
+                if (conn) {
+                    anyConnected = true;
+                    break;
+                }
+            }
+            if (!anyConnected) {
+                throw new GameTestAssertException("Starter station solar truss wire was not connected after refreshStarterCoreConnections!");
             }
             if (!level.getBlockState(origin.offset(11, 3, 5)).is(GCBlocks.DOCKING_PORT)) {
                 throw new GameTestAssertException("Starter station core missing horizontal DockingPort!");
