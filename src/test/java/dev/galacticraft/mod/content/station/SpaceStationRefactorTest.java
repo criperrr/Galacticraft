@@ -259,4 +259,31 @@ class SpaceStationRefactorTest {
         String longName = "A".repeat(48);
         assertEquals(32, dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity.sanitizeStationName(longName).length());
     }
+
+    @Test
+    void singleplayerOwnershipSyncGrantsLocalAccessWithoutWeakeningMultiplayerOrLan() {
+        java.util.UUID oldOwner = java.util.UUID.randomUUID();
+        java.util.UUID newLocalUuid = java.util.UUID.randomUUID();
+        var data = new dev.galacticraft.impl.satellite.SatelliteOwnershipDataImpl(oldOwner, "Player207", java.util.List.of(), false);
+
+        // Multiplayer and LAN must never auto-trust another UUID
+        assertFalse(dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.grantSingleplayerAccess(false, false, newLocalUuid, data));
+        assertFalse(dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.grantSingleplayerAccess(true, true, newLocalUuid, data));
+        assertTrue(data.trusted().isEmpty());
+
+        // Singleplayer non-LAN grants trusted access while keeping station private
+        assertTrue(dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.grantSingleplayerAccess(true, false, newLocalUuid, data));
+        assertTrue(data.trusted().contains(newLocalUuid));
+        assertFalse(data.open());
+
+        // Idempotent on subsequent logins and for existing owner
+        assertFalse(dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.grantSingleplayerAccess(true, false, newLocalUuid, data));
+        assertFalse(dev.galacticraft.impl.universe.celestialbody.type.SatelliteType.grantSingleplayerAccess(true, false, oldOwner, data));
+        assertEquals(1, data.trusted().size());
+    }
+
+    @Test
+    void machineSoundStatusHandlerSafelyIgnoresNullClientOrLevel() {
+        dev.galacticraft.mod.client.sounds.GCSoundManager.onStatusChanged(null, null, net.minecraft.core.BlockPos.ZERO, null, null);
+    }
 }
