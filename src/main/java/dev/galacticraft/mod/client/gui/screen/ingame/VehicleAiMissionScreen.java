@@ -149,12 +149,14 @@ public class VehicleAiMissionScreen extends Screen {
             return true;
         }
 
-        // 2. Four mission role selector switches
+        // 2. Mission role selector switches (dynamically spaced for all enum roles)
         int roleY = y + 52;
         VehicleMissionRole[] roles = VehicleMissionRole.values();
+        int roleGap = 4;
+        int roleW = (PANEL_W - 20 - roleGap * (roles.length - 1)) / roles.length;
         for (int i = 0; i < roles.length; i++) {
-            int rx = x + 10 + i * 90;
-            if (hit(mouseX, mouseY, rx, roleY, 86, 20)) {
+            int rx = x + 10 + i * (roleW + roleGap);
+            if (hit(mouseX, mouseY, rx, roleY, roleW, 20)) {
                 this.draft = this.draft.withRole(roles[i]);
                 if (roles[i] == VehicleMissionRole.ESCORT_PATROL && this.draft.ownerUuid().isEmpty() && player != null) {
                     this.draft = this.draft.withOwnerUuid(player.getUUID());
@@ -316,7 +318,9 @@ public class VehicleAiMissionScreen extends Screen {
         g.renderOutline(x, y, PANEL_W, PANEL_H, 0xFF566B85);
 
         // Header: AI Core title + Navigator Domain + Live FSM State Badge
-        String navTag = this.vehicle.isFixedWing() ? "FIXED-WING 3D" : (this.vehicle.isRotorcraft() ? "ROTOR 3D" : "GROUND 2.5D");
+        String navTag = this.vehicle.isSpaceMiner() ? "SPACE MINER 0G"
+                : (this.vehicle.isFixedWing() ? "FIXED-WING 3D"
+                : (this.vehicle.isRotorcraft() ? "ROTOR 3D" : "GROUND 2.5D"));
         VehicleAiState aiState = this.vehicle.getAiState();
         g.drawString(this.font, "AI CORE // " + navTag, x + 10, y + 8, 0xFFEAF6FF, false);
 
@@ -336,14 +340,15 @@ public class VehicleAiMissionScreen extends Screen {
         drawSwitch(g, x + 132, topRowY, 120, 22, this.draft.chunkLoadingEnabled() ? "CHUNK LOAD: ON" : "CHUNK LOAD: OFF", this.draft.chunkLoadingEnabled(), 0xFFFFC14D, mouseX, mouseY);
         drawSwitch(g, x + 258, topRowY, 108, 22, "COCKPIT [P]", false, 0xFF7CE8FF, mouseX, mouseY);
 
-        // Row 2: 4 Mission Role switches
+        // Row 2: Mission Role switches (exhaustive switch lookup — never relies on parallel array length)
         int roleY = y + 52;
         VehicleMissionRole[] roles = VehicleMissionRole.values();
-        String[] roleLabels = {"CIÊNCIA", "CARGA", "TÁXI", "ESCOLTA"};
-        int[] roleColors = {0xFF2ED1FF, 0xFFFFC14D, 0xFF5BF5A0, 0xFFFF6E9C};
+        int roleGap = 4;
+        int roleW = (PANEL_W - 20 - roleGap * (roles.length - 1)) / roles.length;
         for (int i = 0; i < roles.length; i++) {
-            int rx = x + 10 + i * 90;
-            drawSwitch(g, rx, roleY, 86, 20, roleLabels[i], this.draft.role() == roles[i], roleColors[i], mouseX, mouseY);
+            int rx = x + 10 + i * (roleW + roleGap);
+            VehicleMissionRole role = roles[i];
+            drawSwitch(g, rx, roleY, roleW, 20, roleShortLabel(role), this.draft.role() == role, roleAccentColor(role), mouseX, mouseY);
         }
 
         // Row 3: Home Charger Pad
@@ -376,11 +381,12 @@ public class VehicleAiMissionScreen extends Screen {
 
         List<BlockPos> wps = this.draft.waypoints();
         if (wps.isEmpty()) {
-            String emptyHint = this.draft.role() == VehicleMissionRole.SCIENCE_EXPLORER
-                    ? "Sem pontos manuais: patrulha espiral automática (" + this.draft.patrolRadius() + "m)"
-                    : (this.draft.role() == VehicleMissionRole.ESCORT_PATROL
-                    ? "Segue o dono vinculado mantendo distância segura"
-                    : "Adicione 2+ pontos (Origem -> Destino) via botão ou XYZ");
+            String emptyHint = switch (this.draft.role()) {
+                case SCIENCE_EXPLORER -> "Sem pontos manuais: patrulha espiral automática (" + this.draft.patrolRadius() + "m)";
+                case ESCORT_PATROL -> "Segue o dono vinculado mantendo distância segura";
+                case ASTEROID_MINER -> "Minera asteroides 1 por 1 automaticamente em 0g";
+                case CARGO_SHUTTLE, PASSENGER_TAXI -> "Adicione 2+ pontos (Origem -> Destino) via botão ou XYZ";
+            };
             g.drawString(this.font, emptyHint, x + 16, listBoxY + 28, 0xFF70859E, false);
         } else {
             int visible = Math.min(MAX_VISIBLE_WAYPOINTS, wps.size());
@@ -450,6 +456,26 @@ public class VehicleAiMissionScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // Deliberately empty: zero vanilla dark blur so players keep full visibility of the vehicle
+    }
+
+    private static String roleShortLabel(VehicleMissionRole role) {
+        return switch (role) {
+            case SCIENCE_EXPLORER -> "CIÊNCIA";
+            case CARGO_SHUTTLE -> "CARGA";
+            case PASSENGER_TAXI -> "TÁXI";
+            case ESCORT_PATROL -> "ESCOLTA";
+            case ASTEROID_MINER -> "MINERAR";
+        };
+    }
+
+    private static int roleAccentColor(VehicleMissionRole role) {
+        return switch (role) {
+            case SCIENCE_EXPLORER -> 0xFF2ED1FF;
+            case CARGO_SHUTTLE -> 0xFFFFC14D;
+            case PASSENGER_TAXI -> 0xFF5BF5A0;
+            case ESCORT_PATROL -> 0xFFFF6E9C;
+            case ASTEROID_MINER -> 0xFFFFAA33;
+        };
     }
 
     private static String waypointLabel(VehicleMissionRole role, int index) {
