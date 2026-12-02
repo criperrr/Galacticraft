@@ -109,6 +109,7 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
     };
 
     private @Nullable UUID linkedMinerId;
+    private boolean syncedHasLinkedMiner;
     private int syncedPhaseOrdinal;
     private int syncedAsteroidsCompleted;
     private int syncedBlocksMined;
@@ -121,7 +122,7 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
             return switch (index) {
                 case 0 -> (int) (energyStorage.amount & 0xFFFFL);
                 case 1 -> (int) ((energyStorage.amount >>> 16) & 0xFFFFL);
-                case 2 -> linkedMinerId != null ? 1 : 0;
+                case 2 -> (linkedMinerId != null || syncedHasLinkedMiner) ? 1 : 0;
                 case 3 -> syncedPhaseOrdinal;
                 case 4 -> syncedAsteroidsCompleted;
                 case 5 -> syncedBlocksMined;
@@ -134,6 +135,9 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
         @Override
         public void set(int index, int value) {
             switch (index) {
+                case 0 -> energyStorage.amount = (energyStorage.amount & ~0xFFFFL) | (value & 0xFFFFL);
+                case 1 -> energyStorage.amount = (energyStorage.amount & 0xFFFFL) | ((value & 0xFFFFL) << 16);
+                case 2 -> syncedHasLinkedMiner = value != 0;
                 case 3 -> syncedPhaseOrdinal = value;
                 case 4 -> syncedAsteroidsCompleted = value;
                 case 5 -> syncedBlocksMined = value;

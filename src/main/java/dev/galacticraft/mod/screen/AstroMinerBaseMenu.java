@@ -53,8 +53,7 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
     private final ContainerData data;
 
     public AstroMinerBaseMenu(int syncId, Inventory playerInventory, BlockPos pos) {
-        this(syncId, playerInventory, pos,
-                playerInventory.player.level().getBlockEntity(pos) instanceof AstroMinerBaseBlockEntity be ? be : null);
+        this(syncId, playerInventory, pos, null);
     }
 
     public AstroMinerBaseMenu(int syncId, Inventory playerInventory, AstroMinerBaseBlockEntity blockEntity) {

@@ -802,7 +802,7 @@ public final class VehicleRegistry {
                 55.0, 0.0, 0.0, 0.0, 0L, 0L, 0, null, 0.0, false, false, false,
                 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0,
-                18.0, 14.0, 16.0
+                18.0, 14.0, 85.0
         ));
         registerPart(new VehiclePartDefinition(
                 PART_PLASMA_MINING_LASER, "item.galacticraft.plasma_mining_laser",
@@ -810,7 +810,7 @@ public final class VehicleRegistry {
                 88.0, 0.0, 0.0, 0.0, 0L, 0L, 0, null, 0.0, false, false, false,
                 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0,
-                38.0, 18.0, 26.0
+                38.0, 18.0, 135.0
         ));
 
         // Instruments & AI Core (AI logic arrives in Phase 4)

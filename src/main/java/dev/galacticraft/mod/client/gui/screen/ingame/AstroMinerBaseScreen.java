@@ -144,7 +144,8 @@ public class AstroMinerBaseScreen extends AbstractContainerScreen<AstroMinerBase
                     + " | Ast:" + this.menu.getAsteroidsCompleted()
                     + " | Bat:" + this.menu.getMinerEnergyPct() + "%";
         }
-        graphics.drawString(this.font, statusLine, 8, 25, statusColor, false);
+        String clippedStatus = this.font.plainSubstrByWidth(statusLine, 136);
+        graphics.drawString(this.font, clippedStatus, 8, 25, statusColor, false);
         graphics.drawString(this.font, this.playerInventoryTitle, 8, this.inventoryLabelY, 0xFFB8C4D4, false);
     }
 

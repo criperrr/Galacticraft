@@ -2349,7 +2349,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         VehicleConfiguration cfg = this.getConfiguration();
         long energy = cfg.storedEnergy();
         if (energy > 0L) {
-            this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - 8L), 0L));
+            long drain = this.isSpaceMiner() ? 45L : 8L;
+            this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - drain), 0L));
         }
     }
 

@@ -374,7 +374,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.astro_miner_base.deploy", "Deploy");
         this.add("ui.galacticraft.astro_miner_base.pause", "Pause");
         this.add("ui.galacticraft.astro_miner_base.recall", "Recall");
-        this.add("ui.galacticraft.astro_miner_base.unlinked", "Insert Astro Miner Crate (Right-Click Base)");
+        this.add("ui.galacticraft.astro_miner_base.unlinked", "Right-Click w/ Miner Crate");
         this.add("message.galacticraft.astro_miner_base.incomplete_miner", "Astro Miner is missing required parts or AI Core!");
         this.add("message.galacticraft.astro_miner_base.already_linked", "This Docking Base already has a linked Astro Miner.");
         this.add("message.galacticraft.astro_miner_base.linked_success", "Astro Miner linked to Docking Base! Open console to deploy.");

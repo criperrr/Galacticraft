@@ -565,11 +565,11 @@ public final class VehicleMissionController {
             bayFacing = baseState.getValue(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING);
         }
         // Center of the 2x2x2 hangar bay pocket
-        Vec3 bayCenter = new Vec3(basePos.getX() + 1.0, basePos.getY() + 0.38, basePos.getZ() + 1.0);
+        Vec3 bayCenter = new Vec3(basePos.getX() + 1.0, basePos.getY() + 0.45, basePos.getZ() + 1.0);
         Vec3 outDir = new Vec3(bayFacing.getStepX(), 0.0, bayFacing.getStepZ());
-        Vec3 stagingPoint = bayCenter.add(outDir.scale(4.2));
-        // Docked pocket: nose & hull nestled inside the open 2x2x2 hangar cradle facing the glowing induction core
-        Vec3 dockPocket = bayCenter.add(outDir.scale(1.05));
+        Vec3 stagingPoint = bayCenter.add(outDir.scale(4.6));
+        // Docked pocket: nose & laser snout plug cleanly into the open 2x2 bay mouth without lateral thrusters clipping side walls
+        Vec3 dockPocket = bayCenter.add(outDir.scale(1.85));
         float intoBayYaw = bayFacing.getOpposite().toYRot();
 
         AsteroidMiningSavedData data = AsteroidMiningSavedData.get(level);
