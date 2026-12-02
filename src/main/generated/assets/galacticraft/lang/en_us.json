@@ -1726,6 +1726,7 @@
   "message.galacticraft.drone_remote.not_linked": "Right-click a Micro-Drone first to pair this controller",
   "message.galacticraft.drone_remote.only_small_drone": "Remote Controller can only pair with Small unmanned Micro-Drones",
   "message.galacticraft.drone_remote.out_of_range": "Paired Micro-Drone is out of radio range (128m max) or unloaded",
+  "message.galacticraft.payload.astro_miner_outpost_deployed": "Orbital Mining Depot built at (%s, %s, %s) — Astro Miner linked & launched!",
   "message.galacticraft.payload.cargo_released": "Released %sx %s into zero-g space.",
   "message.galacticraft.payload.none": "No deployable cargo or satellite found on this rocket.",
   "message.galacticraft.payload.orbit_status": "Deployed Orbital Satellite (%s modules) — Shift+Right-Click to recover.",
