@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "galacticraft:block/station_expansion_terminal_front",
-    "side": "galacticraft:block/machine_side",
-    "top": "galacticraft:block/machine"
-  }
-}

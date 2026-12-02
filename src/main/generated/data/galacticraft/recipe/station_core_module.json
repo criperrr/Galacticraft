@@ -5,6 +5,9 @@
     "A": {
       "item": "galacticraft:compressed_aluminum"
     },
+    "C": {
+      "item": "galacticraft:air_lock_controller"
+    },
     "D": {
       "item": "galacticraft:docking_port"
     },
@@ -16,14 +19,11 @@
     },
     "S": {
       "item": "galacticraft:oxygen_sealer"
-    },
-    "T": {
-      "item": "galacticraft:station_expansion_terminal"
     }
   },
   "pattern": [
     "APA",
-    "SGT",
+    "SGC",
     "ADA"
   ],
   "result": {
