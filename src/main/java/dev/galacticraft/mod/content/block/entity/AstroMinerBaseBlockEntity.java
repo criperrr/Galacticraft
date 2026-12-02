@@ -280,6 +280,12 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
         }
         AsteroidMiningSavedData data = AsteroidMiningSavedData.get(serverLevel);
 
+        // 0. Passive vacuum solar recharge when exposed to sky (keeps orbital mini-stations self-powered!)
+        if (serverLevel.canSeeSky(pos.above(2)) && be.energyStorage.amount < ENERGY_CAPACITY) {
+            be.energyStorage.amount = Math.min(ENERGY_CAPACITY, be.energyStorage.amount + 300L);
+            be.setChanged();
+        }
+
         // 1. Flush any offline-mined pending ore deposits into our 54-slot inventory
         List<ItemStack> pending = data.drainPendingBaseDeposits(pos);
         if (!pending.isEmpty()) {

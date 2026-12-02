@@ -2576,6 +2576,27 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         if (stack.getItem() instanceof dev.galacticraft.mod.content.item.VehicleCrateItem) {
             var cfg = stack.get(dev.galacticraft.api.component.GCDataComponents.VEHICLE_CONFIGURATION);
             if (cfg != null) {
+                // When deploying an Astro Miner from a rocket in vacuum, automatically construct
+                // a self-powered 5x5 orbital depot mini-station with a linked 2x2x2 Docking Base!
+                if (dev.galacticraft.api.vehicle.VehicleRegistry.CHASSIS_ASTRO_MINER.equals(cfg.chassisId())) {
+                    BlockPos depotAnchor = BlockPos.containing(releasePos.x + 3.0D, releasePos.y - 1.0D, releasePos.z);
+                    var deployed = dev.galacticraft.mod.content.vehicle.mining.AstroMinerOutpostBuilder.buildOutpostAndLaunchMiner(
+                            serverLevel, depotAnchor, cfg
+                    );
+                    if (deployed != null) {
+                        this.cargoInventory.setItem(slotIndex, ItemStack.EMPTY);
+                        this.cargoInventory.setChanged();
+                        BlockPos bp = deployed.basePos();
+                        this.broadcastCrewMessage(
+                                Component.translatable(
+                                        "message.galacticraft.payload.astro_miner_outpost_deployed",
+                                        bp.getX(), bp.getY(), bp.getZ()
+                                ).withStyle(ChatFormatting.GREEN)
+                        );
+                        return true;
+                    }
+                }
+
                 ModularVehicleEntity vehicle = dev.galacticraft.mod.content.GCEntityTypes.MODULAR_VEHICLE.create(serverLevel);
                 if (vehicle != null) {
                     vehicle.setPos(releasePos.x, releasePos.y, releasePos.z);

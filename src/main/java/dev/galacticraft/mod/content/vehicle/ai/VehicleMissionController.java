@@ -333,7 +333,7 @@ public final class VehicleMissionController {
             }
             BlockPos dockPos = basePos.above(2);
             double distSq = vehicle.position().distanceToSqr(Vec3.atCenterOf(dockPos));
-            if (distSq <= 12.25) { // within 3.5 blocks
+            if (distSq <= 16.0) { // within 4.0 blocks of docking hub
                 this.state = VehicleAiState.CHARGING;
                 this.unloadAndRechargeAtBase(level, vehicle, basePos, stats);
                 this.returningToBase = false;
@@ -341,7 +341,7 @@ public final class VehicleMissionController {
                 return ControlCommand.stop();
             }
             this.state = VehicleAiState.RETURN_TO_BASE;
-            spaceNav.setArrivalTolerance(2.4);
+            spaceNav.setArrivalTolerance(2.6);
             spaceNav.setTarget(dockPos);
             return spaceNav.computeControl(level, vehicle);
         }
@@ -385,7 +385,7 @@ public final class VehicleMissionController {
         for (int b = 0; b < budget; b++) {
             BlockPos nextBlock = this.findNextMinableAsteroidBlock(level);
             if (nextBlock == null) {
-                // Entire asteroid depleted!
+                // Entire asteroid depleted! Return to base to deliver mined ores if carrying cargo.
                 if (this.activeAsteroidCellKey != AsteroidMiningSavedData.NO_TARGET_CELL) {
                     data.markCellDepleted(this.activeAsteroidCellKey);
                 }
@@ -398,6 +398,9 @@ public final class VehicleMissionController {
                 this.activeAsteroidCellKey = AsteroidMiningSavedData.NO_TARGET_CELL;
                 vehicle.setMiningTargetPos(null);
                 vehicle.setAnimState(VehicleAnimState.NONE);
+                if (!vehicle.snapshotCargoInventory().isEmpty() && vehicle.getLinkedMinerBasePos() != null) {
+                    this.returningToBase = true;
+                }
                 break;
             }
 
@@ -533,32 +536,49 @@ public final class VehicleMissionController {
             @NotNull BlockPos basePos,
             @NotNull VehicleDerivedStats stats
     ) {
-        // 1. Deposit cargo into AstroMinerBaseBlockEntity (via Fabric Transfer API) or pending buffer
+        // 1. Deposit cargo directly into AstroMinerBaseBlockEntity (or Fabric Transfer API container).
+        // Never discard cargo if no physical storage block exists at basePos!
         List<ItemStack> cargo = vehicle.snapshotCargoInventory();
         if (!cargo.isEmpty()) {
-            Storage<ItemVariant> targetStorage = ItemStorage.SIDED.find(level, basePos, Direction.UP);
-            List<ItemStack> leftovers = new ArrayList<>();
-            if (targetStorage != null) {
-                try (Transaction tx = Transaction.openOuter()) {
-                    for (ItemStack stack : cargo) {
-                        if (stack.isEmpty()) {
-                            continue;
-                        }
-                        long inserted = targetStorage.insert(ItemVariant.of(stack), stack.getCount(), tx);
-                        if (inserted < stack.getCount()) {
-                            ItemStack rem = stack.copy();
-                            rem.setCount((int) (stack.getCount() - inserted));
-                            leftovers.add(rem);
-                        }
+            if (level.getBlockEntity(basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
+                List<ItemStack> leftovers = new ArrayList<>();
+                for (ItemStack stack : cargo) {
+                    if (stack.isEmpty()) {
+                        continue;
                     }
-                    tx.commit();
+                    ItemStack rem = baseBe.insertIntoInventory(stack);
+                    if (!rem.isEmpty()) {
+                        leftovers.add(rem);
+                    }
                 }
+                vehicle.clearCargoInventory();
+                for (ItemStack rem : leftovers) {
+                    vehicle.insertIntoCargo(rem);
+                }
+                baseBe.setChanged();
             } else {
-                leftovers.addAll(cargo);
-            }
-            vehicle.clearCargoInventory();
-            if (!leftovers.isEmpty()) {
-                AsteroidMiningSavedData.get(level).addPendingBaseDeposit(basePos, leftovers);
+                Storage<ItemVariant> targetStorage = ItemStorage.SIDED.find(level, basePos, Direction.UP);
+                if (targetStorage != null) {
+                    List<ItemStack> leftovers = new ArrayList<>();
+                    try (Transaction tx = Transaction.openOuter()) {
+                        for (ItemStack stack : cargo) {
+                            if (stack.isEmpty()) {
+                                continue;
+                            }
+                            long inserted = targetStorage.insert(ItemVariant.of(stack), stack.getCount(), tx);
+                            if (inserted < stack.getCount()) {
+                                ItemStack rem = stack.copy();
+                                rem.setCount((int) (stack.getCount() - inserted));
+                                leftovers.add(rem);
+                            }
+                        }
+                        tx.commit();
+                    }
+                    vehicle.clearCargoInventory();
+                    for (ItemStack rem : leftovers) {
+                        vehicle.insertIntoCargo(rem);
+                    }
+                }
             }
         }
 
@@ -572,7 +592,7 @@ public final class VehicleMissionController {
                     long pulled = baseEnergy.extract(needed, tx);
                     if (pulled > 0L) {
                         tx.commit();
-                        vehicle.setConfiguration(vehicle.getConfiguration().withStoredEnergy(vehicle.getStoredEnergy() + pulled));
+                        vehicle.setStoredEnergyDirect(vehicle.getStoredEnergy() + pulled);
                     }
                 }
             }

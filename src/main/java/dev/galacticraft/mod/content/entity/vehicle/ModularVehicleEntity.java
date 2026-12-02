@@ -305,8 +305,13 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (cfg.storedEnergy() < amount) {
             return false;
         }
-        this.setConfiguration(cfg.withStoredEnergy(cfg.storedEnergy() - amount));
+        this.entityData.set(DATA_CONFIG, cfg.withStoredEnergy(cfg.storedEnergy() - amount));
         return true;
+    }
+
+    public void setStoredEnergyDirect(long energy) {
+        VehicleConfiguration cfg = this.getConfiguration();
+        this.entityData.set(DATA_CONFIG, cfg.withStoredEnergy(Math.max(0L, energy)));
     }
 
     public void setEngineRunning(boolean running) {
@@ -381,7 +386,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (DATA_CONFIG.equals(key)) {
-            this.recomputeDerivedState(false);
+            VehicleConfiguration cfg = this.getConfiguration();
+            this.derivedStats = VehicleRegistry.computeStats(cfg);
+            this.refreshDimensions();
         }
     }
 

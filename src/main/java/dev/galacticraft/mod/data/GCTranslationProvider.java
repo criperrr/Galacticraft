@@ -398,6 +398,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("message.galacticraft.payload.vacuum_only", "Payload deployment requires vacuum or orbital conditions (< 0.05 atm).");
         this.add("message.galacticraft.payload.satellite_deployed", "Orbital payload deployed (%s modules) into 0g!");
         this.add("message.galacticraft.payload.vehicle_deployed", "Vehicle deployed into vacuum: %s");
+        this.add("message.galacticraft.payload.astro_miner_outpost_deployed", "Orbital Mining Depot built at (%s, %s, %s) — Astro Miner linked & launched!");
         this.add("message.galacticraft.payload.cargo_released", "Released %sx %s into zero-g space.");
         this.add("message.galacticraft.payload.none", "No deployable cargo or satellite found on this rocket.");
         this.add("message.galacticraft.payload.orbit_status", "Deployed Orbital Satellite (%s modules) — Shift+Right-Click to recover.");
