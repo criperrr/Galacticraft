@@ -27,7 +27,9 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.galacticraft.api.vector.BlockVec3;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.world.biome.GCBiomes;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -37,6 +39,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
@@ -58,7 +64,10 @@ import net.minecraft.world.level.levelgen.blending.Blender;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 
@@ -802,6 +811,309 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
         int cellY = Math.floorDiv(blockPos.getY(), CELL_SIZE);
         int cellZ = Math.floorDiv(blockPos.getZ(), CELL_SIZE);
         list.add("Asteroid Belt: " + type.name() + " | Cell [" + cellX + ", " + cellY + ", " + cellZ + "]");
+    }
+
+    /**
+     * Public spatial cell constants for deterministic asteroid queries and deferred carving.
+     */
+    public static final int ASTEROID_CELL_SIZE = CELL_SIZE;
+    public static final int ASTEROID_MAX_SEARCH_REACH = MAX_SEARCH_REACH;
+    public static final int ASTEROID_MIN_Y = MIN_ASTEROID_Y;
+    public static final int ASTEROID_MAX_Y = MAX_ASTEROID_Y;
+
+    /**
+     * Immutable public descriptor for a deterministic procedural asteroid inside a 3D cell.
+     */
+    public record AsteroidDescriptor(
+            long cellKey,
+            int cellX,
+            int cellY,
+            int cellZ,
+            int centerX,
+            int centerY,
+            int centerZ,
+            int radius,
+            int halfExtentX,
+            int halfExtentY,
+            int halfExtentZ,
+            int estimatedVolume,
+            @NotNull SpectralType spectralType,
+            @NotNull Morphology morphology,
+            long bodySeed
+    ) {
+        public @NotNull BlockPos centerPos() {
+            return new BlockPos(this.centerX, this.centerY, this.centerZ);
+        }
+
+        public int minY() {
+            return Math.max(MIN_Y + 1, this.centerY - this.halfExtentY);
+        }
+
+        public int maxY() {
+            return Math.min(MIN_Y + GEN_DEPTH - 2, this.centerY + this.halfExtentY);
+        }
+    }
+
+    /**
+     * Packs 3D asteroid cell coordinates (24-bit signed X, 16-bit signed Y, 24-bit signed Z) into a unique long key.
+     */
+    public static long packCellKey(int cx, int cy, int cz) {
+        return (((long) cx & 0xFF_FFFFL) << 40)
+                | (((long) cy & 0xFFFFL) << 24)
+                | ((long) cz & 0xFF_FFFFL);
+    }
+
+    public static int unpackCellX(long key) {
+        return (int) (key >> 40);
+    }
+
+    public static int unpackCellY(long key) {
+        return (int) ((short) ((key >> 24) & 0xFFFFL));
+    }
+
+    public static int unpackCellZ(long key) {
+        int raw = (int) (key & 0xFF_FFFFL);
+        return (raw << 8) >> 8;
+    }
+
+    /**
+     * Returns the deterministic asteroid descriptor for the given 3D cell, or {@code null} if empty.
+     * Pure and thread-safe; performs zero chunk loads or disk I/O.
+     */
+    public @Nullable AsteroidDescriptor getAsteroidInCell(int cx, int cy, int cz) {
+        AsteroidBody body = getCellAsteroid(cx, cy, cz);
+        if (body == null) {
+            return null;
+        }
+        return toDescriptor(cx, cy, cz, body);
+    }
+
+    /**
+     * Deterministically locates the nearest non-excluded asteroid to {@code origin} within {@code maxCellRadius} cells.
+     * Performs zero chunk loads.
+     */
+    public @Nullable AsteroidDescriptor findNearestAsteroid(
+            @NotNull BlockPos origin,
+            int maxCellRadius,
+            @Nullable LongSet excludedCells
+    ) {
+        int baseCellX = Math.floorDiv(origin.getX(), CELL_SIZE);
+        int baseCellZ = Math.floorDiv(origin.getZ(), CELL_SIZE);
+        int minCellY = Math.floorDiv(MIN_ASTEROID_Y, CELL_SIZE);
+        int maxCellY = Math.floorDiv(MAX_ASTEROID_Y, CELL_SIZE);
+
+        AsteroidDescriptor best = null;
+        double bestDistSq = Double.MAX_VALUE;
+
+        for (int ring = 0; ring <= maxCellRadius; ring++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                for (int dz = -ring; dz <= ring; dz++) {
+                    if (ring > 0 && Math.abs(dx) != ring && Math.abs(dz) != ring) {
+                        continue;
+                    }
+                    int cx = baseCellX + dx;
+                    int cz = baseCellZ + dz;
+                    for (int cy = minCellY; cy <= maxCellY; cy++) {
+                        long key = packCellKey(cx, cy, cz);
+                        if (excludedCells != null && excludedCells.contains(key)) {
+                            continue;
+                        }
+                        AsteroidBody body = getCellAsteroid(cx, cy, cz);
+                        if (body == null) {
+                            continue;
+                        }
+                        double ddx = body.centerX - origin.getX();
+                        double ddy = body.centerY - origin.getY();
+                        double ddz = body.centerZ - origin.getZ();
+                        double distSq = ddx * ddx + ddy * ddy + ddz * ddz;
+                        if (distSq < bestDistSq) {
+                            bestDistSq = distSq;
+                            best = toDescriptor(cx, cy, cz, body);
+                        }
+                    }
+                }
+            }
+            if (best != null && bestDistSq <= (double) (ring + 1) * CELL_SIZE * (ring + 1) * CELL_SIZE) {
+                break;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Tests whether world voxel {@code (wx, wy, wz)} lies inside the deterministic asteroid of cell {@code (cx, cy, cz)}.
+     */
+    public boolean isPointInsideAsteroid(int cx, int cy, int cz, int wx, int wy, int wz) {
+        AsteroidBody body = getCellAsteroid(cx, cy, cz);
+        return body != null && isVoxelInsideBody(body, wx, wy, wz);
+    }
+
+    private static boolean isVoxelInsideBody(AsteroidBody body, int wx, int wy, int wz) {
+        if (Math.abs(wx - body.centerX) > body.halfExtentX
+                || Math.abs(wy - body.centerY) > body.halfExtentY
+                || Math.abs(wz - body.centerZ) > body.halfExtentZ) {
+            return false;
+        }
+        long warpSaltX = body.bodySeed ^ 0x243F_6A88_85A3_08D3L;
+        long warpSaltY = body.bodySeed ^ 0x1319_8A2E_0370_7344L;
+        long warpSaltZ = body.bodySeed ^ 0xA409_3822_299F_31D0L;
+        long detailSalt = body.bodySeed ^ 0x082E_FA98_EC4E_6C89L;
+
+        double warpFreq = 0.085;
+        double warpAmp = Math.min(3.2, body.radius * 0.22);
+        double wpx = wx * warpFreq;
+        double wpy = wy * warpFreq;
+        double wpz = wz * warpFreq;
+        double dx = (wx - body.centerX) + valueNoise3D(wpx, wpy, wpz, warpSaltX) * warpAmp;
+        double dy = (wy - body.centerY) + valueNoise3D(wpx + 13.7, wpy - 9.3, wpz + 5.1, warpSaltY) * warpAmp;
+        double dz = (wz - body.centerZ) + valueNoise3D(wpx - 7.9, wpy + 19.1, wpz - 11.3, warpSaltZ) * warpAmp;
+
+        double lx = dx * body.axX + dy * body.axY + dz * body.axZ;
+        double ly = dx * body.ayX + dy * body.ayY + dz * body.ayZ;
+        double lz = dx * body.azX + dy * body.azY + dz * body.azZ;
+
+        double field;
+        if (body.morphology == Morphology.CONTACT_BINARY) {
+            double lx1 = lx - body.lobe1Offset;
+            double d1 = (lx1 * lx1 + ly * ly + lz * lz) * body.lobe1InvRSq;
+            double lx2 = lx - body.lobe2Offset;
+            double d2 = (lx2 * lx2 + ly * ly + lz * lz) * body.lobe2InvRSq;
+            field = smoothMin(d1, d2, 0.28);
+        } else {
+            field = lx * lx * body.invRxSq + ly * ly * body.invRySq + lz * lz * body.invRzSq;
+        }
+        double roughness = valueNoise3D(wx * 0.21, wy * 0.21, wz * 0.21, detailSalt) * 0.16;
+        if (field + roughness > 1.0) {
+            return false;
+        }
+        return body.craters.length == 0 || !isInsideAnyCrater(wx, wy, wz, body.craters);
+    }
+
+    private static AsteroidDescriptor toDescriptor(int cx, int cy, int cz, AsteroidBody body) {
+        double r = body.radius;
+        double morphFactor = switch (body.morphology) {
+            case RUBBLE_PILE -> 0.85;
+            case CONTACT_BINARY -> 0.92;
+            case COMETARY_FRAGMENT -> 0.55;
+        };
+        int estimatedVolume = Math.max(250, (int) Math.round((4.0 / 3.0) * Math.PI * r * r * r * morphFactor));
+        return new AsteroidDescriptor(
+                packCellKey(cx, cy, cz),
+                cx,
+                cy,
+                cz,
+                body.centerX,
+                body.centerY,
+                body.centerZ,
+                body.radius,
+                body.halfExtentX,
+                body.halfExtentY,
+                body.halfExtentZ,
+                estimatedVolume,
+                body.spectralType,
+                body.morphology,
+                body.bodySeed
+        );
+    }
+
+    /**
+     * Resolves a mined natural asteroid block into its harvested item stack (used by both online laser
+     * extraction and offline simulation so yields stay identical without spawning world ItemEntities).
+     */
+    public static @NotNull ItemStack resolveMinedBlockDrop(@NotNull BlockState state, @NotNull RandomSource random) {
+        if (state.is(GCBlocks.ILMENITE_ORE)) {
+            return new ItemStack(GCItems.RAW_TITANIUM, 1 + (random.nextInt(4) == 0 ? 1 : 0));
+        }
+        if (state.is(GCBlocks.ASTEROID_IRON_ORE)) {
+            return new ItemStack(Items.RAW_IRON, 1);
+        }
+        if (state.is(GCBlocks.ASTEROID_ALUMINUM_ORE)) {
+            return new ItemStack(GCItems.RAW_ALUMINUM, 1);
+        }
+        if (state.is(GCBlocks.ASTEROID_COPPER_ORE)) {
+            return new ItemStack(Items.RAW_COPPER, 1 + random.nextInt(3));
+        }
+        if (state.is(GCBlocks.ASTEROID_SILICON_ORE)) {
+            return new ItemStack(GCItems.SILICON, 1 + random.nextInt(2));
+        }
+        if (state.is(GCBlocks.ASTEROID_GRAPHITE_ORE)) {
+            return new ItemStack(Items.COAL, 1 + random.nextInt(2));
+        }
+        if (state.is(GCBlocks.ASTEROID_REDSTONE_ORE)) {
+            return new ItemStack(Items.REDSTONE, 2 + random.nextInt(3));
+        }
+        if (state.is(GCBlocks.ASTEROID_NIOBIUM_ORE)) {
+            return new ItemStack(GCItems.RAW_NIOBIUM, 1);
+        }
+        if (state.is(GCBlocks.ASTEROID_GOLD_ORE)) {
+            return new ItemStack(Items.RAW_GOLD, 1);
+        }
+        if (state.is(Blocks.DEEPSLATE_DIAMOND_ORE)) {
+            return new ItemStack(Items.DIAMOND, 1);
+        }
+        if (state.is(GCBlocks.JUPITER_PALLADIUM_ORE)) {
+            return new ItemStack(GCItems.RAW_PALLADIUM, 1);
+        }
+        if (state.is(GCBlocks.DENSE_ICE)) {
+            return new ItemStack(GCBlocks.DENSE_ICE, 1);
+        }
+        if (state.is(GCBlocks.ASTEROID_ROCK_1)) {
+            return new ItemStack(GCBlocks.ASTEROID_ROCK_1, 1);
+        }
+        if (state.is(GCBlocks.ASTEROID_ROCK_2)) {
+            return new ItemStack(GCBlocks.ASTEROID_ROCK_2, 1);
+        }
+        if (state.is(GCBlocks.ASTEROID_ROCK)) {
+            return new ItemStack(GCBlocks.ASTEROID_ROCK, 1);
+        }
+        Item item = state.getBlock().asItem();
+        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item, 1);
+    }
+
+    /**
+     * Analytically simulates harvested resource stacks for {@code blocksMined} blocks of an asteroid
+     * matching {@link #selectAsteroidBlock} spectral distributions. Used in 0-player Offline Simulation.
+     */
+    public static @NotNull List<ItemStack> simulateAsteroidYield(
+            @NotNull AsteroidDescriptor desc,
+            @NotNull RandomSource random,
+            int blocksMined
+    ) {
+        if (blocksMined <= 0) {
+            return List.of();
+        }
+        Map<Item, Integer> counts = new LinkedHashMap<>();
+        for (int i = 0; i < blocksMined; i++) {
+            double radialDensity = Math.cbrt(random.nextDouble());
+            double veinNoise = random.nextDouble() * 2.0 - 1.0;
+            int roll = random.nextInt(1000);
+            BlockState simulated;
+            if (desc.morphology() == Morphology.COMETARY_FRAGMENT && radialDensity > 0.35 && random.nextDouble() < 0.18) {
+                simulated = GCBlocks.DENSE_ICE.defaultBlockState();
+            } else {
+                simulated = switch (desc.spectralType()) {
+                    case CARBONACEOUS, KIRKWOOD_GAP -> selectCarbonaceousBlock(radialDensity, veinNoise, roll);
+                    case SILICATE -> selectSilicateBlock(radialDensity, veinNoise, roll);
+                    case METALLIC -> selectMetallicBlock(radialDensity, veinNoise, roll);
+                };
+            }
+            ItemStack drop = resolveMinedBlockDrop(simulated, random);
+            if (!drop.isEmpty()) {
+                counts.merge(drop.getItem(), drop.getCount(), Integer::sum);
+            }
+        }
+        List<ItemStack> stacks = new ArrayList<>();
+        for (Map.Entry<Item, Integer> entry : counts.entrySet()) {
+            int remaining = entry.getValue();
+            Item item = entry.getKey();
+            int maxStack = item.getDefaultMaxStackSize();
+            while (remaining > 0) {
+                int take = Math.min(remaining, maxStack);
+                stacks.add(new ItemStack(item, take));
+                remaining -= take;
+            }
+        }
+        return stacks;
     }
 
     /**

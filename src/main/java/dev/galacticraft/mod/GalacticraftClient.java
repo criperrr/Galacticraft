@@ -195,6 +195,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.ROCKET, RocketInventoryScreen::new);
         MenuScreens.register(GCMenuTypes.PARACHEST, ParachestScreen::new);
         MenuScreens.register(GCMenuTypes.VEHICLE_PART_FABRICATOR, VehiclePartFabricatorScreen::new);
+        MenuScreens.register(GCMenuTypes.ASTRO_MINER_BASE, dev.galacticraft.mod.client.gui.screen.ingame.AstroMinerBaseScreen::new);
 
         EntityRendererRegistry.register(GCEntityTypes.MOON_VILLAGER, MoonVillagerRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.EVOLVED_ZOMBIE, EvolvedZombieEntityRenderer::new);

@@ -336,6 +336,22 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 .add(GCBlocks.ASTEROID_ROCK)
                 .add(GCBlocks.ASTEROID_ROCK_1)
                 .add(GCBlocks.ASTEROID_ROCK_2);
+        this.tag(GCBlockTags.ASTEROID_MINABLE_NATURAL)
+                .add(GCBlocks.ASTEROID_ROCK)
+                .add(GCBlocks.ASTEROID_ROCK_1)
+                .add(GCBlocks.ASTEROID_ROCK_2)
+                .add(GCBlocks.DENSE_ICE)
+                .add(GCBlocks.ASTEROID_GRAPHITE_ORE)
+                .add(GCBlocks.ASTEROID_SILICON_ORE)
+                .add(GCBlocks.ASTEROID_REDSTONE_ORE)
+                .add(GCBlocks.ASTEROID_IRON_ORE)
+                .add(GCBlocks.ASTEROID_ALUMINUM_ORE)
+                .add(GCBlocks.ASTEROID_COPPER_ORE)
+                .add(GCBlocks.ILMENITE_ORE)
+                .add(GCBlocks.ASTEROID_NIOBIUM_ORE)
+                .add(GCBlocks.ASTEROID_GOLD_ORE)
+                .add(Blocks.DEEPSLATE_DIAMOND_ORE)
+                .add(GCBlocks.JUPITER_PALLADIUM_ORE);
         this.tag(GCBlockTags.SOFT_VENUS_ROCK_ORE_REPLACEABLES)
                 .add(GCBlocks.SOFT_VENUS_ROCK);
         this.tag(GCBlockTags.HARD_VENUS_ROCK_ORE_REPLACEABLES)

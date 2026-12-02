@@ -73,6 +73,7 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(ObservatoryCapturePayload.TYPE, ObservatoryCapturePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(UpdateManualStatePayload.TYPE, UpdateManualStatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(CraftVehiclePartPayload.TYPE, CraftVehiclePartPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(dev.galacticraft.mod.network.c2s.AstroMinerBaseActionPayload.TYPE, dev.galacticraft.mod.network.c2s.AstroMinerBaseActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(VehicleControlActionPayload.TYPE, VehicleControlActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(DroneRemoteControlPayload.TYPE, DroneRemoteControlPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(VehicleAiConfigPayload.TYPE, VehicleAiConfigPayload.STREAM_CODEC);

@@ -60,6 +60,9 @@ public record VehicleDerivedStats(
         int wingCount,
         int propellerCount,
         int landingGearCount,
+        double miningBlocksPerSecond,
+        double miningLaserRange,
+        double miningEnergyPerBlock,
         @NotNull List<SeatSpec> seats,
         @NotNull List<String> missingRequiredHardpoints
 ) {
@@ -77,6 +80,10 @@ public record VehicleDerivedStats(
         return this.domain == VehicleDomain.FIXED_WING;
     }
 
+    public boolean isSpaceMiner() {
+        return this.domain == VehicleDomain.SPACE_MINER;
+    }
+
     public boolean isHybridVtolFixedWing() {
         return this.isFixedWing() && this.totalVacuumThrustN > 0.0;
     }
@@ -89,6 +96,10 @@ public record VehicleDerivedStats(
         return this.totalVacuumThrustN > 0.0;
     }
 
+    public boolean hasMiningTool() {
+        return this.miningBlocksPerSecond > 0.0 && this.miningLaserRange > 0.0;
+    }
+
     public boolean hasScienceInstrument() {
         return this.hasCameraMast || this.hasDrillArm;
     }
@@ -96,6 +107,9 @@ public record VehicleDerivedStats(
     public boolean isDrivable() {
         if (!this.missingRequiredHardpoints.isEmpty() || this.totalPowerW <= 0.0) {
             return false;
+        }
+        if (this.isSpaceMiner()) {
+            return this.totalVacuumThrustN > 0.0 && this.hasMiningTool();
         }
         if (this.isRotorcraft()) {
             return this.totalRotorAreaM2 > 0.0 || this.totalVacuumThrustN > 0.0;
@@ -297,6 +311,9 @@ public record VehicleDerivedStats(
         int wingCount = 0;
         int propCount = 0;
         int gearCount = 0;
+        double miningBps = 0.0;
+        double miningRange = 0.0;
+        double miningEnergy = 0.0;
         List<SeatSpec> seats = new ArrayList<>();
         List<String> missing = new ArrayList<>();
 
@@ -345,6 +362,15 @@ public record VehicleDerivedStats(
             }
             if (part.type() == HardpointType.LANDING_GEAR) {
                 gearCount++;
+            }
+            if (part.type() == HardpointType.MINING_TOOL) {
+                miningBps += part.miningBlocksPerSecond();
+                if (part.miningLaserRange() > miningRange) {
+                    miningRange = part.miningLaserRange();
+                }
+                if (part.miningEnergyPerBlock() > miningEnergy) {
+                    miningEnergy = part.miningEnergyPerBlock();
+                }
             }
             if (part.type() == HardpointType.AI_CORE) {
                 hasAi = true;
@@ -399,6 +425,9 @@ public record VehicleDerivedStats(
                 wingCount,
                 propCount,
                 gearCount,
+                miningBps,
+                miningRange,
+                miningEnergy,
                 List.copyOf(seats),
                 List.copyOf(missing)
         );

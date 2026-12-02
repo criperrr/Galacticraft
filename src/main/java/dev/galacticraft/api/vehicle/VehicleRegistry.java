@@ -57,6 +57,9 @@ public final class VehicleRegistry {
     public static final ResourceLocation CHASSIS_LIGHT_AIRPLANE = APIConstants.id("light_airplane_chassis");
     public static final ResourceLocation CHASSIS_CARGO_AIRPLANE = APIConstants.id("cargo_airplane_chassis");
 
+    // Phase 5 Space Miner Chassis ID (100% Electric, 0g 6-DOF Autonomous Asteroid Miner)
+    public static final ResourceLocation CHASSIS_ASTRO_MINER = APIConstants.id("astro_miner_chassis");
+
     // Phase 1 Part IDs (individual wheels, electric traction motor, electric energy sources, seats, cargo, gauges)
     public static final ResourceLocation PART_STANDARD_WHEELS = APIConstants.id("standard_wheel_set");
     public static final ResourceLocation PART_HEAVY_TRACKS = APIConstants.id("heavy_tracks");
@@ -86,6 +89,12 @@ public final class VehicleRegistry {
 
     public static final ResourceLocation PART_CARGO_RACK = APIConstants.id("cargo_rack_bay");
     public static final ResourceLocation PART_HEAVY_CARGO_BAY = APIConstants.id("heavy_cargo_container");
+    public static final ResourceLocation PART_ORE_HOPPER_BAY = APIConstants.id("ore_hopper_bay");
+
+    // Phase 5 Space Miner Thrusters & Mining Lasers
+    public static final ResourceLocation PART_ION_THRUSTER = APIConstants.id("ion_thruster_pod");
+    public static final ResourceLocation PART_MINING_LASER_MK1 = APIConstants.id("mining_laser_mk1");
+    public static final ResourceLocation PART_PLASMA_MINING_LASER = APIConstants.id("plasma_mining_laser");
 
     public static final ResourceLocation PART_CAMERA_MAST = APIConstants.id("camera_mast_360");
     public static final ResourceLocation PART_DRILL_ARM = APIConstants.id("geological_drill_arm");
@@ -147,6 +156,23 @@ public final class VehicleRegistry {
      * Builds a ready-to-drive/fly starter configuration for a given chassis (creative crates, commands, tests).
      */
     public static @NotNull VehicleConfiguration createCompletePreset(@NotNull ResourceLocation chassisId) {
+        if (CHASSIS_ASTRO_MINER.equals(chassisId)) {
+            Map<String, ResourceLocation> parts = new LinkedHashMap<>();
+            parts.put("thruster_fl", PART_ION_THRUSTER);
+            parts.put("thruster_fr", PART_ION_THRUSTER);
+            parts.put("thruster_rl", PART_ION_THRUSTER);
+            parts.put("thruster_rr", PART_ION_THRUSTER);
+            parts.put("motor_main", PART_LOX_ENGINE);
+            parts.put("powerplant_main", PART_RTG_CORE);
+            parts.put("powerplant_aux", PART_BATTERY_BANK);
+            parts.put("mining_laser", PART_MINING_LASER_MK1);
+            parts.put("cargo_left", PART_ORE_HOPPER_BAY);
+            parts.put("cargo_right", PART_ORE_HOPPER_BAY);
+            parts.put("ai_core_slot", PART_AI_CORE);
+            parts.put("seat_pilot", PART_PILOT_SEAT);
+            parts.put("instrument_sensor", PART_CAMERA_MAST);
+            return new VehicleConfiguration(CHASSIS_ASTRO_MINER, parts, 0xD99A2B, 80_000L, 0L);
+        }
         if (CHASSIS_LIGHT_AIRPLANE.equals(chassisId)) {
             Map<String, ResourceLocation> parts = new LinkedHashMap<>();
             parts.put("wing_left", PART_STANDARD_WING);
@@ -599,6 +625,33 @@ public final class VehicleRegistry {
                 )
         ));
 
+        // 9. MEDIUM SPACE MINER: Autonomous 0g Asteroid Miner (required AI Core + Mining Laser, optional pilot seat)
+        registerChassis(new VehicleChassisDefinition(
+                CHASSIS_ASTRO_MINER,
+                "vehicle.galacticraft.chassis.astro_miner",
+                VehicleSizeClass.MEDIUM,
+                VehicleDomain.SPACE_MINER,
+                640.0,
+                2.50,
+                true,
+                true,
+                List.of(
+                        new VehicleHardpoint("thruster_fl", HardpointType.ROTOR, -1.25, 0.72, 1.15, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("thruster_fr", HardpointType.ROTOR, 1.25, 0.72, 1.15, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("thruster_rl", HardpointType.ROTOR, -1.25, 0.72, -1.25, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("thruster_rr", HardpointType.ROTOR, 1.25, 0.72, -1.25, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("motor_main", HardpointType.MOTOR, 0.0, 0.70, -0.45, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("powerplant_main", HardpointType.POWERPLANT, 0.0, 0.75, -1.15, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("powerplant_aux", HardpointType.POWERPLANT, 0.0, 1.48, -0.90, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("mining_laser", HardpointType.MINING_TOOL, 0.0, 0.85, 1.65, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("cargo_left", HardpointType.CARGO, -0.95, 0.82, -0.15, VehicleSizeClass.MEDIUM, true),
+                        new VehicleHardpoint("cargo_right", HardpointType.CARGO, 0.95, 0.82, -0.15, VehicleSizeClass.MEDIUM, false),
+                        new VehicleHardpoint("ai_core_slot", HardpointType.AI_CORE, 0.0, 1.45, 0.45, VehicleSizeClass.SMALL, true),
+                        new VehicleHardpoint("seat_pilot", HardpointType.SEAT, 0.0, 0.86, 0.32, VehicleSizeClass.SMALL, false),
+                        new VehicleHardpoint("instrument_sensor", HardpointType.INSTRUMENT, 0.0, 1.62, 1.10, VehicleSizeClass.SMALL, false)
+                )
+        ));
+
         // Individual Wheel / Locomotion Units (installed wheel-by-wheel onto each hub!)
         registerPart(new VehiclePartDefinition(
                 PART_STANDARD_WHEELS, "item.galacticraft.standard_wheel_set",
@@ -729,6 +782,35 @@ public final class VehicleRegistry {
                 PART_HEAVY_CARGO_BAY, "item.galacticraft.heavy_cargo_container",
                 HardpointType.CARGO, VehicleSizeClass.LARGE,
                 135.0, 0.0, 0.0, 0.0, 0L, 0L, 36, null, 0.0, false, false, false
+        ));
+        registerPart(new VehiclePartDefinition(
+                PART_ORE_HOPPER_BAY, "item.galacticraft.ore_hopper_bay",
+                HardpointType.CARGO, VehicleSizeClass.MEDIUM,
+                75.0, 0.0, 0.0, 0.0, 0L, 0L, 27, null, 0.0, false, false, false
+        ));
+
+        // Phase 5 Space Miner Thrusters & Mining Lasers
+        registerPart(new VehiclePartDefinition(
+                PART_ION_THRUSTER, "item.galacticraft.ion_thruster_pod",
+                HardpointType.ROTOR, VehicleSizeClass.SMALL,
+                28.0, 0.0, 0.68, 0.0, 0L, 0L, 0, null, 0.0, false, false, false,
+                0.0, 0.0, 4200.0
+        ));
+        registerPart(new VehiclePartDefinition(
+                PART_MINING_LASER_MK1, "item.galacticraft.mining_laser_mk1",
+                HardpointType.MINING_TOOL, VehicleSizeClass.SMALL,
+                55.0, 0.0, 0.0, 0.0, 0L, 0L, 0, null, 0.0, false, false, false,
+                0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0,
+                18.0, 14.0, 16.0
+        ));
+        registerPart(new VehiclePartDefinition(
+                PART_PLASMA_MINING_LASER, "item.galacticraft.plasma_mining_laser",
+                HardpointType.MINING_TOOL, VehicleSizeClass.MEDIUM,
+                88.0, 0.0, 0.0, 0.0, 0L, 0L, 0, null, 0.0, false, false, false,
+                0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0,
+                38.0, 18.0, 26.0
         ));
 
         // Instruments & AI Core (AI logic arrives in Phase 4)

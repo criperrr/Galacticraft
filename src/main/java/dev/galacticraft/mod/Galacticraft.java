@@ -156,6 +156,8 @@ public class Galacticraft implements ModInitializer {
         CapeRegistry.bootstrap();
         CapesLoader.loadAsync();
         GCEventHandlers.init();
+        dev.galacticraft.mod.content.vehicle.mining.AsteroidDepletionCarver.register();
+        dev.galacticraft.mod.content.vehicle.mining.AstroMinerSimulationManager.register();
         GCCauldronInteraction.init();
         GCExtinguishable.register();
         GCSulfuricAcidHandlers.register();

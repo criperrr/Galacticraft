@@ -162,5 +162,25 @@ public class GCApiLookupProviders {
                 (terminal, direction) -> terminal.getRocketEnergyStorage(),
                 GCBlockEntityTypes.HANGAR_TERMINAL
         );
+
+        // Astro Miner 2x2x2 Docking Base (master + all 7 proxy blocks expose item & energy storage)
+        ItemStorage.SIDED.registerForBlockEntity(
+                (base, direction) -> base.getItemStorage(direction),
+                GCBlockEntityTypes.ASTRO_MINER_BASE
+        );
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (base, direction) -> base.getEnergyStorage(direction),
+                GCBlockEntityTypes.ASTRO_MINER_BASE
+        );
+        ItemStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var masterPos = dev.galacticraft.mod.content.block.machine.AstroMinerBasePartBlock.getMasterPos(pos, state);
+            return world.getBlockEntity(masterPos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity base
+                    ? base.getItemStorage(direction) : null;
+        }, GCBlocks.ASTRO_MINER_BASE_PART);
+        EnergyStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var masterPos = dev.galacticraft.mod.content.block.machine.AstroMinerBasePartBlock.getMasterPos(pos, state);
+            return world.getBlockEntity(masterPos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity base
+                    ? base.getEnergyStorage(direction) : null;
+        }, GCBlocks.ASTRO_MINER_BASE_PART);
     }
 }

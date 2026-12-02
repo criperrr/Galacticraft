@@ -37,7 +37,8 @@ public enum VehicleMissionRole implements StringRepresentable {
     SCIENCE_EXPLORER("science_explorer"),
     CARGO_SHUTTLE("cargo_shuttle"),
     PASSENGER_TAXI("passenger_taxi"),
-    ESCORT_PATROL("escort_patrol");
+    ESCORT_PATROL("escort_patrol"),
+    ASTEROID_MINER("asteroid_miner");
 
     public static final Codec<VehicleMissionRole> CODEC = StringRepresentable.fromEnum(VehicleMissionRole::values);
     public static final StreamCodec<ByteBuf, VehicleMissionRole> STREAM_CODEC = ByteBufCodecs.idMapper(

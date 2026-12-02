@@ -123,6 +123,11 @@ public class GCBlockEntityTypes {
             GCBlocks.WHEEL_LOCOMOTION_BENCH,
             GCBlocks.VEHICLE_ACCESSORIES_BENCH
     );
+    public static final BlockEntityType<AstroMinerBaseBlockEntity> ASTRO_MINER_BASE = register(
+            "astro_miner_base",
+            AstroMinerBaseBlockEntity::new,
+            GCBlocks.ASTRO_MINER_BASE
+    );
     public static final BlockEntityType<ModularRocketPartBlockEntity> MODULAR_ROCKET_PART = register(
             "modular_rocket_part",
             ModularRocketPartBlockEntity::new,

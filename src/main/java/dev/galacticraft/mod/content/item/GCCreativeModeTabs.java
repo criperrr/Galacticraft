@@ -811,6 +811,13 @@ public class GCCreativeModeTabs {
                 output.accept(ELECTRIC_PROPELLER);
                 output.accept(HIGH_SPEED_DUCTED_FAN);
                 output.accept(RETRACTABLE_LANDING_GEAR);
+                output.accept(ASTRO_MINER_BASE);
+                output.accept(ASTRO_MINER_CHASSIS);
+                output.accept(ION_THRUSTER_POD);
+                output.accept(MINING_LASER_MK1);
+                output.accept(PLASMA_MINING_LASER);
+                output.accept(ORE_HOPPER_BAY);
+                output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ASTRO_MINER)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_SCOUT_ROVER)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_UTILITY_BUGGY)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_HEAVY_HAULER)));

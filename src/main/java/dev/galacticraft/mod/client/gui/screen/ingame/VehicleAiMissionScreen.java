@@ -363,6 +363,7 @@ public class VehicleAiMissionScreen extends Screen {
             case PASSENGER_TAXI -> "ESTAÇÕES TÁXI (" + this.draft.waypoints().size() + ")";
             case SCIENCE_EXPLORER -> "ALVOS CIÊNCIA (" + this.draft.waypoints().size() + ")";
             case ESCORT_PATROL -> "ESCOLTA ATIVA";
+            case ASTEROID_MINER -> "MINERAÇÃO DE ASTEROIDES 0g";
         };
         g.drawString(this.font, wpTitle, x + 10, wpHeaderY + 4, 0xFF7CE8FF, false);
         drawMiniButton(g, x + 166, wpHeaderY, 68, 16, "+ POS JOG", mouseX, mouseY);
@@ -457,6 +458,7 @@ public class VehicleAiMissionScreen extends Screen {
             case PASSENGER_TAXI -> "Estação " + (index + 1);
             case SCIENCE_EXPLORER -> "Alvo #" + (index + 1);
             case ESCORT_PATROL -> "Ponto #" + (index + 1);
+            case ASTEROID_MINER -> "Setor #" + (index + 1);
         };
     }
 

@@ -34,9 +34,15 @@ import dev.galacticraft.api.vehicle.ai.VehicleAiState;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionConfig;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionRole;
 import dev.galacticraft.api.vehicle.ai.VehicleNavigator;
+import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
+import dev.galacticraft.mod.content.vehicle.mining.AsteroidMiningSavedData;
+import dev.galacticraft.mod.content.vehicle.mining.AsteroidMiningSavedData.AstroMinerRecord;
+import dev.galacticraft.mod.tag.GCBlockTags;
+import dev.galacticraft.mod.world.gen.custom.AsteroidChunkGenerator;
+import dev.galacticraft.mod.world.gen.custom.AsteroidChunkGenerator.AsteroidDescriptor;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -60,6 +66,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -183,6 +191,7 @@ public final class VehicleMissionController {
 
         // 1. Guard: AI_CORE installed, autopilot enabled, drivable, engine running, brake released
         if (!stats.hasAiCore() || !cfg.enabled() || !stats.isDrivable() || !vehicle.isEngineRunning() || vehicle.isParkingBrakeOn()) {
+            vehicle.setMiningTargetPos(null);
             this.enterIdle(level, vehicle);
             return ControlCommand.stop();
         }
@@ -191,6 +200,11 @@ public final class VehicleMissionController {
         this.ensureNavigatorForDomain(stats.domain());
         if (this.navigator instanceof RotorcraftNavigator3D rotorNav) {
             rotorNav.setHoverAtTarget(!this.returningToBase && cfg.role() == VehicleMissionRole.ESCORT_PATROL);
+        }
+
+        // Dedicated 0g 1-by-1 Asteroid Miner mission loop
+        if (cfg.role() == VehicleMissionRole.ASTEROID_MINER) {
+            return this.tickAsteroidMinerMission(level, vehicle, cfg, stats);
         }
 
         // 2. Battery health checks (0% immediate stop + ticket release; <20% RETURN_TO_BASE)
@@ -255,8 +269,306 @@ public final class VehicleMissionController {
         this.navigator = switch (domain) {
             case ROTORCRAFT, HYBRID_VTOL -> new RotorcraftNavigator3D();
             case FIXED_WING -> new FixedWingNavigator3D();
+            case SPACE_MINER -> new SpaceMinerNavigator3D();
             case GROUND -> new GroundNavigator25D();
         };
+    }
+
+    // ---- Phase 5: Online 1-by-1 Asteroid Miner Mission Loop ----
+    private long activeAsteroidCellKey = AsteroidMiningSavedData.NO_TARGET_CELL;
+    private @Nullable BlockPos activeAsteroidCenter;
+    private int activeAsteroidRadius = 8;
+    private int activeAsteroidMinY;
+    private int activeAsteroidMaxY;
+    private int asteroidScanCursorY = Integer.MAX_VALUE;
+    private double miningBlockBudget;
+    private final BlockPos.MutableBlockPos asteroidScanPos = new BlockPos.MutableBlockPos();
+
+    private @NotNull ControlCommand tickAsteroidMinerMission(
+            @NotNull ServerLevel level,
+            @NotNull ModularVehicleEntity vehicle,
+            @NotNull VehicleMissionConfig cfg,
+            @NotNull VehicleDerivedStats stats
+    ) {
+        SpaceMinerNavigator3D spaceNav = (this.navigator instanceof SpaceMinerNavigator3D s)
+                ? s : new SpaceMinerNavigator3D();
+        this.navigator = spaceNav;
+
+        long energyCap = Math.max(10_000L, stats.energyCapacity());
+        long storedEnergy = vehicle.getStoredEnergy();
+        double batteryRatio = (double) storedEnergy / (double) energyCap;
+
+        BlockPos basePos = vehicle.getLinkedMinerBasePos() != null
+                ? vehicle.getLinkedMinerBasePos()
+                : cfg.homeChargerPos().orElse(vehicle.blockPosition());
+
+        // Safe finite-TTL chunk ticket (radius 1, 40t) while actively flying/mining in observed mode
+        boolean shouldForceLoad = cfg.chunkLoadingEnabled() && storedEnergy > 0L;
+        this.chunkTickets.update(level, vehicle.getUUID(), vehicle.chunkPosition(), vehicle.tickCount, shouldForceLoad);
+
+        if (storedEnergy <= 0L) {
+            vehicle.setMiningTargetPos(null);
+            vehicle.setAnimState(VehicleAnimState.NONE);
+            this.state = VehicleAiState.IDLE;
+            return ControlCommand.stop();
+        }
+
+        if (vehicle.isCargoFull() || batteryRatio < LOW_BATTERY_THRESHOLD) {
+            this.returningToBase = true;
+        }
+
+        // 1. Return to Docking Base & unload/recharge
+        if (this.returningToBase) {
+            vehicle.setMiningTargetPos(null);
+            if (vehicle.getAnimState() == VehicleAnimState.MINING_LASER) {
+                vehicle.setAnimState(VehicleAnimState.NONE);
+            }
+            BlockPos dockPos = basePos.above(2);
+            double distSq = vehicle.position().distanceToSqr(Vec3.atCenterOf(dockPos));
+            if (distSq <= 12.25) { // within 3.5 blocks
+                this.state = VehicleAiState.CHARGING;
+                this.unloadAndRechargeAtBase(level, vehicle, basePos, stats);
+                this.returningToBase = false;
+                this.state = VehicleAiState.TRANSIT;
+                return ControlCommand.stop();
+            }
+            this.state = VehicleAiState.RETURN_TO_BASE;
+            spaceNav.setArrivalTolerance(2.4);
+            spaceNav.setTarget(dockPos);
+            return spaceNav.computeControl(level, vehicle);
+        }
+
+        // 2. Acquire next asteroid target if none active
+        if (this.activeAsteroidCenter == null) {
+            if (!this.acquireNextAsteroidTarget(level, vehicle, basePos)) {
+                vehicle.setMiningTargetPos(null);
+                vehicle.setAnimState(VehicleAnimState.NONE);
+                this.state = VehicleAiState.IDLE;
+                return ControlCommand.stop();
+            }
+        }
+
+        double laserRange = Math.max(12.0, stats.miningLaserRange());
+        Vec3 asteroidCenterVec = Vec3.atCenterOf(this.activeAsteroidCenter);
+        double distToCenter = vehicle.position().distanceTo(asteroidCenterVec);
+
+        // 3. Fly to asteroid standoff position
+        if (distToCenter > laserRange + this.activeAsteroidRadius * 0.55) {
+            vehicle.setMiningTargetPos(null);
+            if (vehicle.getAnimState() == VehicleAnimState.MINING_LASER) {
+                vehicle.setAnimState(VehicleAnimState.NONE);
+            }
+            this.state = VehicleAiState.TRANSIT;
+            BlockPos standoff = this.activeAsteroidCenter.offset(0, this.activeAsteroidRadius + 3, 0);
+            spaceNav.setArrivalTolerance(Math.max(3.5, this.activeAsteroidRadius * 0.45));
+            spaceNav.setTarget(standoff);
+            return spaceNav.computeControl(level, vehicle);
+        }
+
+        // 4. Online 1-by-1 budgeted laser mining (1-3 blocks/tick, zero ItemEntity drops)
+        this.state = VehicleAiState.WORKING;
+        this.miningBlockBudget = Math.min(3.0, this.miningBlockBudget + Math.max(0.5, stats.miningBlocksPerSecond() / 20.0));
+        int budget = (int) Math.floor(this.miningBlockBudget);
+        BlockPos lastMinedPos = null;
+
+        AsteroidMiningSavedData data = AsteroidMiningSavedData.get(level);
+        AstroMinerRecord record = data.getMiner(vehicle.getUUID());
+
+        for (int b = 0; b < budget; b++) {
+            BlockPos nextBlock = this.findNextMinableAsteroidBlock(level);
+            if (nextBlock == null) {
+                // Entire asteroid depleted!
+                if (this.activeAsteroidCellKey != AsteroidMiningSavedData.NO_TARGET_CELL) {
+                    data.markCellDepleted(this.activeAsteroidCellKey);
+                }
+                if (record != null) {
+                    record.asteroidsCompleted++;
+                    record.targetCellKey = AsteroidMiningSavedData.NO_TARGET_CELL;
+                    data.setDirty();
+                }
+                this.activeAsteroidCenter = null;
+                this.activeAsteroidCellKey = AsteroidMiningSavedData.NO_TARGET_CELL;
+                vehicle.setMiningTargetPos(null);
+                vehicle.setAnimState(VehicleAnimState.NONE);
+                break;
+            }
+
+            long blockEnergyCost = Math.max(4L, Math.round(stats.miningEnergyPerBlock()));
+            if (!vehicle.consumeEnergy(blockEnergyCost)) {
+                this.returningToBase = true;
+                break;
+            }
+
+            BlockState blockState = level.getBlockState(nextBlock);
+            ItemStack drop = AsteroidChunkGenerator.resolveMinedBlockDrop(blockState, level.random);
+            boolean stored = vehicle.insertIntoCargo(drop);
+            level.setBlock(nextBlock, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+
+            this.miningBlockBudget -= 1.0;
+            lastMinedPos = nextBlock;
+            this.collectedDataCount++;
+            if (record != null) {
+                record.totalBlocksMined++;
+            }
+            if (!stored || vehicle.isCargoFull()) {
+                this.returningToBase = true;
+                break;
+            }
+        }
+
+        if (lastMinedPos != null) {
+            vehicle.setMiningTargetPos(lastMinedPos);
+            vehicle.setAnimState(VehicleAnimState.MINING_LASER);
+            if (vehicle.tickCount % 20 == 0) {
+                level.playSound(null, vehicle.blockPosition(), GCSounds.ASTROMINER, SoundSource.NEUTRAL, 0.55F, 1.0F);
+            }
+            // Gently face the mined block while holding position
+            spaceNav.setArrivalTolerance(Math.max(4.0, laserRange * 0.55));
+            spaceNav.setTarget(lastMinedPos);
+            return spaceNav.computeControl(level, vehicle);
+        }
+
+        return ControlCommand.stop();
+    }
+
+    private boolean acquireNextAsteroidTarget(
+            @NotNull ServerLevel level,
+            @NotNull ModularVehicleEntity vehicle,
+            @NotNull BlockPos basePos
+    ) {
+        if (level.getChunkSource().getGenerator() instanceof AsteroidChunkGenerator generator) {
+            AsteroidMiningSavedData data = AsteroidMiningSavedData.get(level);
+            AsteroidDescriptor desc = generator.findNearestAsteroid(basePos, 10, data.depletedCells());
+            if (desc != null) {
+                this.activeAsteroidCellKey = desc.cellKey();
+                this.activeAsteroidCenter = desc.centerPos();
+                this.activeAsteroidRadius = Math.max(6, desc.radius());
+                this.activeAsteroidMinY = desc.minY();
+                this.activeAsteroidMaxY = desc.maxY();
+                this.asteroidScanCursorY = this.activeAsteroidMaxY;
+                AstroMinerRecord rec = data.getMiner(vehicle.getUUID());
+                if (rec != null) {
+                    rec.targetCellKey = desc.cellKey();
+                    rec.targetCenterX = desc.centerX();
+                    rec.targetCenterY = desc.centerY();
+                    rec.targetCenterZ = desc.centerZ();
+                    data.setDirty();
+                }
+                return true;
+            }
+        }
+
+        // Local scan fallback (for GameTests or custom asteroid clusters outside AsteroidChunkGenerator)
+        BlockPos origin = vehicle.blockPosition();
+        BlockPos best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (int dy = -12; dy <= 12; dy++) {
+            for (int dx = -16; dx <= 16; dx++) {
+                for (int dz = -16; dz <= 16; dz++) {
+                    this.asteroidScanPos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                    if (!level.isLoaded(this.asteroidScanPos)) {
+                        continue;
+                    }
+                    if (level.getBlockState(this.asteroidScanPos).is(GCBlockTags.ASTEROID_MINABLE_NATURAL)) {
+                        double dSq = dx * dx + dy * dy + dz * dz;
+                        if (dSq < bestDistSq) {
+                            bestDistSq = dSq;
+                            best = this.asteroidScanPos.immutable();
+                        }
+                    }
+                }
+            }
+        }
+        if (best != null) {
+            this.activeAsteroidCellKey = AsteroidMiningSavedData.NO_TARGET_CELL;
+            this.activeAsteroidCenter = best;
+            this.activeAsteroidRadius = 8;
+            this.activeAsteroidMinY = best.getY() - 8;
+            this.activeAsteroidMaxY = best.getY() + 8;
+            this.asteroidScanCursorY = this.activeAsteroidMaxY;
+            return true;
+        }
+        return false;
+    }
+
+    private @Nullable BlockPos findNextMinableAsteroidBlock(@NotNull ServerLevel level) {
+        if (this.activeAsteroidCenter == null) {
+            return null;
+        }
+        int cx = this.activeAsteroidCenter.getX();
+        int cz = this.activeAsteroidCenter.getZ();
+        int r = this.activeAsteroidRadius + 3;
+        int minY = Math.max(level.getMinBuildHeight() + 1, this.activeAsteroidMinY);
+        int startY = Math.min(level.getMaxBuildHeight() - 2, this.asteroidScanCursorY);
+
+        for (int y = startY; y >= minY; y--) {
+            for (int x = cx - r; x <= cx + r; x++) {
+                for (int z = cz - r; z <= cz + r; z++) {
+                    this.asteroidScanPos.set(x, y, z);
+                    if (!level.isLoaded(this.asteroidScanPos)) {
+                        continue;
+                    }
+                    if (level.getBlockState(this.asteroidScanPos).is(GCBlockTags.ASTEROID_MINABLE_NATURAL)) {
+                        this.asteroidScanCursorY = y;
+                        return this.asteroidScanPos.immutable();
+                    }
+                }
+            }
+        }
+        this.asteroidScanCursorY = minY - 1;
+        return null;
+    }
+
+    private void unloadAndRechargeAtBase(
+            @NotNull ServerLevel level,
+            @NotNull ModularVehicleEntity vehicle,
+            @NotNull BlockPos basePos,
+            @NotNull VehicleDerivedStats stats
+    ) {
+        // 1. Deposit cargo into AstroMinerBaseBlockEntity (via Fabric Transfer API) or pending buffer
+        List<ItemStack> cargo = vehicle.snapshotCargoInventory();
+        if (!cargo.isEmpty()) {
+            Storage<ItemVariant> targetStorage = ItemStorage.SIDED.find(level, basePos, Direction.UP);
+            List<ItemStack> leftovers = new ArrayList<>();
+            if (targetStorage != null) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    for (ItemStack stack : cargo) {
+                        if (stack.isEmpty()) {
+                            continue;
+                        }
+                        long inserted = targetStorage.insert(ItemVariant.of(stack), stack.getCount(), tx);
+                        if (inserted < stack.getCount()) {
+                            ItemStack rem = stack.copy();
+                            rem.setCount((int) (stack.getCount() - inserted));
+                            leftovers.add(rem);
+                        }
+                    }
+                    tx.commit();
+                }
+            } else {
+                leftovers.addAll(cargo);
+            }
+            vehicle.clearCargoInventory();
+            if (!leftovers.isEmpty()) {
+                AsteroidMiningSavedData.get(level).addPendingBaseDeposit(basePos, leftovers);
+            }
+        }
+
+        // 2. Recharge vehicle battery from base EnergyStorage
+        long energyCap = stats.energyCapacity();
+        long needed = Math.max(0L, energyCap - vehicle.getStoredEnergy());
+        if (needed > 0L) {
+            EnergyStorage baseEnergy = EnergyStorage.SIDED.find(level, basePos, Direction.UP);
+            if (baseEnergy != null) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    long pulled = baseEnergy.extract(needed, tx);
+                    if (pulled > 0L) {
+                        tx.commit();
+                        vehicle.setConfiguration(vehicle.getConfiguration().withStoredEnergy(vehicle.getStoredEnergy() + pulled));
+                    }
+                }
+            }
+        }
     }
 
     private void enterIdle(@NotNull ServerLevel level, @NotNull ModularVehicleEntity vehicle) {
@@ -991,6 +1303,7 @@ public final class VehicleMissionController {
                 yield wps.get(idx);
             }
             case ESCORT_PATROL -> this.computeEscortTarget(level, vehicle, cfg);
+            case ASTEROID_MINER -> this.activeAsteroidCenter;
         };
     }
 

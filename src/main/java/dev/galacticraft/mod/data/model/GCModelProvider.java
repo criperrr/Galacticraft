@@ -1060,6 +1060,13 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.HIGH_SPEED_DUCTED_FAN, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RETRACTABLE_LANDING_GEAR, ModelTemplates.FLAT_ITEM);
 
+        // MODULAR VEHICLES (PHASE 5 ASTRO MINER) — bespoke 16x16 Jappa-style textures
+        generator.generateFlatItem(GCItems.ASTRO_MINER_CHASSIS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ION_THRUSTER_POD, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.MINING_LASER_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PLASMA_MINING_LASER, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ORE_HOPPER_BAY, ModelTemplates.FLAT_ITEM);
+
         // MATERIALS
         generator.generateFlatItem(GCItems.SILICON, ModelTemplates.FLAT_ITEM);
 
@@ -1752,6 +1759,16 @@ public class GCModelProvider extends FabricModelProvider {
         this.createVehicleBench(generator, GCBlocks.ELECTRIC_MOTOR_BENCH, "block/electric_motor_bench");
         this.createVehicleBench(generator, GCBlocks.WHEEL_LOCOMOTION_BENCH, "block/wheel_locomotion_bench");
         this.createVehicleBench(generator, GCBlocks.VEHICLE_ACCESSORIES_BENCH, "block/vehicle_accessories_bench");
+
+        // 2x2x2 Astro Miner Docking Base (master + proxy parts)
+        var astroBaseMapping = new TextureMapping()
+                .put(TextureSlot.TOP, Constant.id("block/astro_miner_base_top"))
+                .put(TextureSlot.BOTTOM, Constant.id("block/astro_miner_base_side"))
+                .put(TextureSlot.SIDE, Constant.id("block/astro_miner_base_side"));
+        var astroBaseModel = ModelTemplates.CUBE_BOTTOM_TOP.create(GCBlocks.ASTRO_MINER_BASE, astroBaseMapping, generator.modelOutput);
+        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.ASTRO_MINER_BASE, astroBaseModel));
+        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.ASTRO_MINER_BASE_PART, astroBaseModel));
+        generator.delegateItemModel(GCBlocks.ASTRO_MINER_BASE, astroBaseModel);
     }
 
     private void createVehicleBench(BlockModelGenerators generator, Block block, String basePath) {

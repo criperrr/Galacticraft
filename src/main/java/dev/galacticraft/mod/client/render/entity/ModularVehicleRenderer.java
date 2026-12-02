@@ -95,6 +95,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
     private static final ResourceLocation MODEL_AIRPLANE_WING = Constant.id("models/vehicle/airplane_wing.obj");
     private static final ResourceLocation MODEL_ELECTRIC_PROPELLER = Constant.id("models/vehicle/electric_propeller.obj");
     private static final ResourceLocation MODEL_RETRACTABLE_GEAR = Constant.id("models/vehicle/retractable_landing_gear.obj");
+    private static final ResourceLocation MODEL_ASTRO_MINER = Constant.id("models/vehicle/astro_miner.obj");
 
     // MTS-style animation bindings per chassis
     private static final VehicleAnimationBinding STEER_LRV = new VehicleAnimationBinding("steering_wheel", VehicleAnimationBinding.Type.ROTATION, 0.0F, 1.06F, 0.36F, 0.0F, 0.0F, 1.0F, 3.2F);
@@ -508,6 +509,85 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         }
 
         poseStack.popPose();
+
+        // 6. Active Astro Miner volumetric mining laser beam (world-relative, Sodium/Iris safe)
+        if (entity.getAnimState() == VehicleAnimState.MINING_LASER && entity.getMiningTargetPos() != null) {
+            renderMiningLaserBeam(entity, partialTick, poseStack, bufferSource, entity.getMiningTargetPos());
+        }
+    }
+
+    private static void renderMiningLaserBeam(
+            ModularVehicleEntity entity,
+            float partialTick,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            net.minecraft.core.BlockPos targetPos
+    ) {
+        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
+        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
+        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
+        float yawRad = (float) Math.toRadians(Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot()));
+        // Front laser emitter offset (0, 0.92, 1.85) rotated by vehicle yaw
+        float startX = -Mth.sin(yawRad) * 1.85F;
+        float startY = 0.92F;
+        float startZ = Mth.cos(yawRad) * 1.85F;
+
+        float endX = (float) (targetPos.getX() + 0.5 - ex);
+        float endY = (float) (targetPos.getY() + 0.5 - ey);
+        float endZ = (float) (targetPos.getZ() + 0.5 - ez);
+
+        float dx = endX - startX;
+        float dy = endY - startY;
+        float dz = endZ - startZ;
+        float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 0.05F) {
+            return;
+        }
+
+        // Construct two perpendicular ribbon axes for volumetric cross-quad beam
+        float ux = dx / len;
+        float uy = dy / len;
+        float uz = dz / len;
+        float refX = Math.abs(uy) < 0.9F ? 0.0F : 1.0F;
+        float refY = Math.abs(uy) < 0.9F ? 1.0F : 0.0F;
+        float refZ = 0.0F;
+
+        float px = uy * refZ - uz * refY;
+        float py = uz * refX - ux * refZ;
+        float pz = ux * refY - uy * refX;
+        float pLen = Mth.sqrt(px * px + py * py + pz * pz);
+        if (pLen > 1.0E-4F) {
+            px /= pLen;
+            py /= pLen;
+            pz /= pLen;
+        }
+        float qx = uy * pz - uz * py;
+        float qy = uz * px - ux * pz;
+        float qz = ux * py - uy * px;
+
+        float pulse = 0.85F + 0.15F * Mth.sin((entity.tickCount + partialTick) * 0.9F);
+        VertexConsumer beam = bufferSource.getBuffer(RenderType.lightning());
+        Matrix4f mat = poseStack.last().pose();
+
+        // Outer cyan-blue energy sheath
+        emitBeamRibbon(beam, mat, startX, startY, startZ, endX, endY, endZ, px * 0.11F * pulse, py * 0.11F * pulse, pz * 0.11F * pulse, 0.18F, 0.82F, 1.0F, 0.55F);
+        emitBeamRibbon(beam, mat, startX, startY, startZ, endX, endY, endZ, qx * 0.11F * pulse, qy * 0.11F * pulse, qz * 0.11F * pulse, 0.18F, 0.82F, 1.0F, 0.55F);
+        // Inner white-gold core
+        emitBeamRibbon(beam, mat, startX, startY, startZ, endX, endY, endZ, px * 0.045F, py * 0.045F, pz * 0.045F, 1.0F, 0.95F, 0.70F, 0.95F);
+        emitBeamRibbon(beam, mat, startX, startY, startZ, endX, endY, endZ, qx * 0.045F, qy * 0.045F, qz * 0.045F, 1.0F, 0.95F, 0.70F, 0.95F);
+    }
+
+    private static void emitBeamRibbon(
+            VertexConsumer c, Matrix4f mat,
+            float sx, float sy, float sz,
+            float ex, float ey, float ez,
+            float ox, float oy, float oz,
+            float r, float g, float b, float a
+    ) {
+        c.addVertex(mat, sx - ox, sy - oy, sz - oz).setColor(r, g, b, a);
+        c.addVertex(mat, sx + ox, sy + oy, sz + oz).setColor(r, g, b, a);
+        c.addVertex(mat, ex + ox, ey + oy, ez + oz).setColor(r, g, b, a);
+        c.addVertex(mat, ex - ox, ey - oy, ez - oz).setColor(r, g, b, a);
     }
 
     private void renderInstalledPart(
@@ -533,6 +613,14 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
                 drawAtlasBox(ps, c, 1, 0, -0.34F, 0.0F, -0.30F, 0.34F, 0.34F, 0.30F, light);
                 drawAtlasBox(ps, c, 3, 0, -0.26F, 0.06F, -0.33F, 0.26F, 0.28F, 0.33F, light);
                 drawAtlasBox(ps, c, 2, 0, -0.20F, 0.34F, -0.20F, 0.20F, 0.44F, 0.20F, light);
+            }
+            case MINING_TOOL -> {
+                // Front industrial mining laser emitter housing + focusing barrel + emissive lens
+                boolean firing = animState == VehicleAnimState.MINING_LASER;
+                int lensLight = firing ? LightTexture.FULL_BRIGHT : light;
+                drawAtlasBox(ps, c, 2, 0, -0.24F, -0.18F, -0.20F, 0.24F, 0.22F, 0.20F, light);
+                drawAtlasBox(ps, c, 1, 0, -0.14F, -0.10F, 0.20F, 0.14F, 0.14F, 0.56F, light);
+                drawAtlasBox(ps, c, 3, 2, -0.09F, -0.06F, 0.54F, 0.09F, 0.10F, 0.62F, lensLight);
             }
             case POWERPLANT -> {
                 if (part.solarRecharging()) {
@@ -854,6 +942,9 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         if (VehicleRegistry.CHASSIS_ROCKET_TRANSPORTER.equals(chassisId)) {
             return MODEL_ROCKET_TRANSPORTER;
         }
+        if (VehicleRegistry.CHASSIS_ASTRO_MINER.equals(chassisId)) {
+            return MODEL_ASTRO_MINER;
+        }
         return switch (size) {
             case SMALL -> MODEL_APOLLO_LRV;
             case MEDIUM -> MODEL_NASA_SEV;
@@ -1038,7 +1129,7 @@ public class ModularVehicleRenderer extends EntityRenderer<ModularVehicleEntity>
         ps.translate(hp.localX(), hp.localY(), hp.localZ());
         boolean isTail = "rotor_tail".equals(hp.id());
 
-        if (VehicleRegistry.PART_VTOL_THRUSTER.equals(part.id())) {
+        if (VehicleRegistry.PART_VTOL_THRUSTER.equals(part.id()) || VehicleRegistry.PART_ION_THRUSTER.equals(part.id())) {
             ObjMeshModel thruster = ObjModelLoader.getOrLoad(MODEL_VTOL_THRUSTER);
             float tScale = VehicleRegistry.CHASSIS_HEAVY_VTOL.equals(chassisId) ? 1.32F
                     : (VehicleRegistry.CHASSIS_MICRO_DRONE.equals(chassisId) ? 0.72F : 1.02F);

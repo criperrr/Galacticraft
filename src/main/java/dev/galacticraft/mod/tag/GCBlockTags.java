@@ -85,6 +85,7 @@ public class GCBlockTags {
     public static final TagKey<Block> LUNASLATE_ORE_REPLACEABLES = galacticraftTag("lunaslate_ore_replaceables");
     public static final TagKey<Block> MARS_STONE_ORE_REPLACEABLES = galacticraftTag("mars_stone_ore_replaceables");
     public static final TagKey<Block> ASTEROID_ROCK_ORE_REPLACEABLES = galacticraftTag("asteroid_rock_ore_replaceables");
+    public static final TagKey<Block> ASTEROID_MINABLE_NATURAL = galacticraftTag("asteroid_minable_natural");
     public static final TagKey<Block> SOFT_VENUS_ROCK_ORE_REPLACEABLES = galacticraftTag("soft_venus_rock_ore_replaceables");
     public static final TagKey<Block> HARD_VENUS_ROCK_ORE_REPLACEABLES = galacticraftTag("hard_venus_rock_ore_replaceables");
     public static final TagKey<Block> JUPITER_ROCK_ORE_REPLACEABLES = galacticraftTag("jupiter_rock_ore_replaceables");
