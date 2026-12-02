@@ -34,12 +34,16 @@ import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.filter.ResourceFilters;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
 import dev.galacticraft.machinelib.api.machine.MachineStatuses;
+import dev.galacticraft.machinelib.api.machine.configuration.IOFace;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.storage.MachineEnergyStorage;
 import dev.galacticraft.machinelib.api.storage.MachineItemStorage;
 import dev.galacticraft.machinelib.api.storage.StorageSpec;
 import dev.galacticraft.machinelib.api.storage.slot.ItemResourceSlot;
+import dev.galacticraft.machinelib.api.transfer.ResourceFlow;
+import dev.galacticraft.machinelib.api.transfer.ResourceType;
 import dev.galacticraft.machinelib.api.transfer.TransferType;
+import dev.galacticraft.machinelib.api.util.BlockFace;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
@@ -115,6 +119,12 @@ public class StationControllerBlockEntity extends MachineBlockEntity {
 
     public StationControllerBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.STATION_CONTROLLER, pos, state, SPEC);
+        byte energyIn = IOFace.pack(ResourceType.ENERGY, ResourceFlow.INPUT);
+        for (BlockFace face : BlockFace.values()) {
+            if (face != BlockFace.FRONT) {
+                this.getIOConfig().get(face).readTag(net.minecraft.nbt.ByteTag.valueOf(energyIn));
+            }
+        }
     }
 
     /**

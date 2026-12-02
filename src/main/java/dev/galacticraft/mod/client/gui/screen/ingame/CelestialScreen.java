@@ -412,55 +412,81 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     }
 
     protected boolean tryClickCelestialBody(double mouseX, double mouseY) {
+        CelestialBody<?, ?> closestHit = null;
+        double closestDistSqr = Double.MAX_VALUE;
         for (Map.Entry<CelestialBody<?, ?>, Vec3> entry : this.planetPositions.entrySet()) {
-            CelestialBody<?, ?> bodyClicked = entry.getKey();
-            if (this.selectedBody == null && this.isGrandchildBody(bodyClicked)) {
+            CelestialBody<?, ?> candidate = entry.getKey();
+            if (this.selectedBody == null && this.isGrandchildBody(candidate)) {
                 continue;
             }
 
-            double halfIconSize = entry.getValue().z * 0.5D; // Z-value holds size on-screen
-            if (mouseX >= entry.getValue().x - halfIconSize && mouseX <= entry.getValue().x + halfIconSize && mouseY >= entry.getValue().y - halfIconSize && mouseY <= entry.getValue().y + halfIconSize) {
-                if (this.selectedBody != bodyClicked || !this.isZoomed()) {
-                    if (this.isSelected() && this.selectedBody != bodyClicked) {
-                        if (this.isZoomed()) {
-                            this.selectionState = EnumSelection.SELECTED;
-                        }
-                    }
-
-                    if (bodyClicked != this.selectedBody) {
-                        this.lastSelectedBody = this.selectedBody;
-                        this.animateGrandchildren = 0;
-                        if (!this.isGrandchildBody(this.selectedBody) || this.selectedBody.parentValue(this.celestialBodies) != bodyClicked) {
-                            // Only unzoom if the new selected body is not the child of the previously selected body
-                            this.selectionState = EnumSelection.UNSELECTED;
-                        }
-                    } else {
-                        this.doneZooming = false;
-                        this.planetZoom = 0.0F;
-                    }
-
-                    this.selectedBody = bodyClicked;
-                    this.ticksSinceSelectionF = 0.0F;
-                    this.selectionState = EnumSelection.values()[this.selectionState.ordinal() + 1];
-
-                    if (this.selectionState == EnumSelection.UNSELECTED) {
-                        this.preSelectZoom = this.zoom;
-                        this.preSelectPosition = this.position;
-                    }
-
-                    if (this.isGrandchildBody(bodyClicked)) {
-                        this.selectionState = EnumSelection.ZOOMED;
-                    }
-
-                    if (this.isZoomed()) {
-                        this.ticksSinceMenuOpenF = 0.0F;
-                    }
-
-                    return true;
+            double halfIconSize = Math.max(8.0D, entry.getValue().z * 0.5D); // Z-value holds GUI-scaled size on-screen
+            double dx = mouseX - entry.getValue().x;
+            double dy = mouseY - entry.getValue().y;
+            if (Math.abs(dx) <= halfIconSize && Math.abs(dy) <= halfIconSize) {
+                double distSqr = dx * dx + dy * dy;
+                if (distSqr < closestDistSqr) {
+                    closestDistSqr = distSqr;
+                    closestHit = candidate;
                 }
             }
         }
+
+        if (closestHit != null) {
+            CelestialBody<?, ?> bodyClicked = closestHit;
+            if (!this.isSameCelestialBody(this.selectedBody, bodyClicked) || !this.isZoomed()) {
+                if (this.isSelected() && !this.isSameCelestialBody(this.selectedBody, bodyClicked)) {
+                    if (this.isZoomed()) {
+                        this.selectionState = EnumSelection.SELECTED;
+                    }
+                }
+
+                if (!this.isSameCelestialBody(bodyClicked, this.selectedBody)) {
+                    this.lastSelectedBody = this.selectedBody;
+                    this.animateGrandchildren = 0;
+                    if (!this.isGrandchildBody(this.selectedBody) || !this.isSameCelestialBody(this.selectedBody.parentValue(this.celestialBodies), bodyClicked)) {
+                        // Only unzoom if the new selected body is not the child of the previously selected body
+                        this.selectionState = EnumSelection.UNSELECTED;
+                    }
+                } else {
+                    this.doneZooming = false;
+                    this.planetZoom = 0.0F;
+                }
+
+                this.selectedBody = bodyClicked;
+                this.ticksSinceSelectionF = 0.0F;
+                this.selectionState = EnumSelection.values()[this.selectionState.ordinal() + 1];
+
+                if (this.selectionState == EnumSelection.UNSELECTED) {
+                    this.preSelectZoom = this.zoom;
+                    this.preSelectPosition = this.position;
+                }
+
+                if (this.isGrandchildBody(bodyClicked)) {
+                    this.selectionState = EnumSelection.ZOOMED;
+                }
+
+                if (this.isZoomed()) {
+                    this.ticksSinceMenuOpenF = 0.0F;
+                }
+
+                return true;
+            }
+        }
         return false;
+    }
+
+    protected boolean isSameCelestialBody(@Nullable CelestialBody<?, ?> a, @Nullable CelestialBody<?, ?> b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.isSatellite() && b.isSatellite()) {
+            return ((SatelliteConfig) a.config()).getId().equals(((SatelliteConfig) b.config()).getId());
+        }
+        return a.equals(b);
     }
 
     @Override
@@ -606,8 +632,9 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
 
                 double planetX = 0.5D * (1.0D + projectionMatrix.m30()) * this.minecraft.getWindow().getGuiScaledWidth();
                 double planetY = 0.5D * (1.0D - projectionMatrix.m31()) * this.minecraft.getWindow().getGuiScaledHeight();
-                double iconSize = newVec.y * 0.5D * (double) this.minecraft.getWindow().getScreenHeight();
-                iconSize *= ((body.type() instanceof Star ? 2.6D : 1.8D) + (body == this.selectedBody ? 0.6D : 0.0D));
+                double iconSize = Math.abs(newVec.y) * 0.5D * (double) this.minecraft.getWindow().getGuiScaledHeight();
+                iconSize *= ((body.type() instanceof Star ? 2.2D : 1.5D) + (this.isSameCelestialBody(body, this.selectedBody) ? 0.35D : 0.0D));
+                iconSize = Mth.clamp(iconSize, 12.0D, 48.0D);
 
                 this.planetPositions.put(body, new Vec3(planetX, planetY, iconSize)); // Store size on-screen in Z-value for ease
                 matrices.popPose();
@@ -823,10 +850,13 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
         float alpha = 1.0F;
 
         if (this.isGrandchildBody(body)) {
-            boolean selected = body == this.selectedBody || (body.parentValue(this.celestialBodies) == this.selectedBody && this.selectionState != EnumSelection.SELECTED);
+            boolean selected = this.isSameCelestialBody(body, this.selectedBody)
+                    || (this.isSameCelestialBody(body.parentValue(this.celestialBodies), this.selectedBody) && this.selectionState != EnumSelection.SELECTED);
             boolean ready = this.lastSelectedBody != null || this.ticksSinceSelectionF > 35.0F;
-            boolean isSibling = this.getSiblings(this.selectedBody).contains(body);
-            boolean isPossible = (!this.isSatellite(body) || ((Satellite) body.type()).ownershipData(body.config()).canAccess(Objects.requireNonNull(this.minecraft).player))/* || (this.possibleBodies != null && this.possibleBodies.contains(body))*/;
+            boolean isSibling = this.selectedBody != null
+                    && this.selectedBody.parent().isPresent()
+                    && body.parent().equals(this.selectedBody.parent());
+            boolean isPossible = (!this.isSatellite(body) || ((Satellite) body.type()).ownershipData(body.config()).canAccess(Objects.requireNonNull(this.minecraft).player));
             if ((!selected && !isSibling) || !isPossible) {
                 alpha = 0.0F;
             } else if (this.isZoomed() && (!selected || !ready) && !isSibling) {

@@ -22,11 +22,23 @@
 
 package dev.galacticraft.mod.content.station;
 
+import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.machinelib.api.machine.configuration.IOFace;
+import dev.galacticraft.machinelib.api.transfer.ResourceFlow;
+import dev.galacticraft.machinelib.api.transfer.ResourceType;
+import dev.galacticraft.machinelib.api.util.BlockFace;
 import dev.galacticraft.mod.api.block.PipeShapedBlock;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.block.entity.machine.AbstractSolarPanelBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.OxygenSealerBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity;
+import dev.galacticraft.mod.content.block.entity.networked.WireBlockEntity;
+import dev.galacticraft.mod.content.block.machine.SimpleMultiBlockMachineBlock;
 import dev.galacticraft.mod.content.block.station.DockingPortBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelWriter;
 import net.minecraft.world.level.block.Block;
@@ -101,8 +113,16 @@ public final class StationStructureBuilder {
         }
 
         // 2. Interior utilities: Gravity Normalizer, Oxygen Sealer, Station Controller, Lights
-        level.setBlock(origin.offset(3, 2, 3), GCBlocks.GRAVITY_NORMALIZER.defaultBlockState(), Block.UPDATE_CLIENTS);
-        level.setBlock(origin.offset(3, 2, 7), GCBlocks.OXYGEN_SEALER.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(
+                origin.offset(3, 2, 3),
+                GCBlocks.GRAVITY_NORMALIZER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST),
+                Block.UPDATE_CLIENTS
+        );
+        level.setBlock(
+                origin.offset(3, 2, 7),
+                GCBlocks.OXYGEN_SEALER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST),
+                Block.UPDATE_CLIENTS
+        );
         level.setBlock(
                 origin.offset(5, 2, 2),
                 GCBlocks.STATION_CONTROLLER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH),
@@ -194,11 +214,46 @@ public final class StationStructureBuilder {
 
     /**
      * Refreshes all wire/conduit connections inside the starter core on a live {@link ServerLevel},
-     * promotes chunkgen-pending station block entities (including the docking port), and ensures the
-     * starter {@code StationController} starts with its pre-loaded full battery.
+     * promotes chunkgen-pending station block entities (including the docking port), builds solar
+     * panel multiblock parts, configures machine energy IO faces, ensures the starter
+     * {@code StationController} has its pre-loaded full battery, and rebuilds live wire networks.
      */
     public static void refreshStarterCoreConnections(ServerLevel level, BlockPos origin) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+        // Pass 1: promote block entities, finish solar multiblocks, and configure machine IO faces BEFORE wiring.
+        for (int dx = 0; dx <= 11; dx++) {
+            for (int dy = 2; dy <= 4; dy++) {
+                for (int dz = -5; dz <= 15; dz++) {
+                    cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                    if (!level.isLoaded(cursor)) {
+                        continue;
+                    }
+                    BlockState state = level.getBlockState(cursor);
+                    if (!state.hasBlockEntity() || state.getBlock() instanceof PipeShapedBlock<?>) {
+                        continue;
+                    }
+                    BlockPos pos = cursor.immutable();
+                    var be = level.getBlockEntity(pos);
+                    if (be instanceof AbstractSolarPanelBlockEntity solar) {
+                        if (state.getBlock() instanceof SimpleMultiBlockMachineBlock multi
+                                && level.getBlockState(pos.above()).isAir()) {
+                            multi.onMultiBlockPlaced(level, pos, state);
+                        }
+                        configureNonFrontFacesIfUnset(solar, ResourceType.ENERGY, ResourceFlow.OUTPUT, true);
+                    } else if (be instanceof OxygenSealerBlockEntity sealer) {
+                        configureNonFrontFacesIfUnset(sealer, ResourceType.ANY, ResourceFlow.INPUT, false);
+                    } else if (be instanceof GravityNormalizerBlockEntity grav) {
+                        configureNonFrontFacesIfUnset(grav, ResourceType.ENERGY, ResourceFlow.INPUT, false);
+                    } else if (be instanceof StationControllerBlockEntity controller) {
+                        configureNonFrontFacesIfUnset(controller, ResourceType.ENERGY, ResourceFlow.INPUT, false);
+                        controller.ensureDefaultFullBattery();
+                    }
+                }
+            }
+        }
+
+        // Pass 2: connect all aluminum & sealable wires and force live WireNetwork discovery.
         for (int dx = 0; dx <= 11; dx++) {
             for (int dy = 2; dy <= 4; dy++) {
                 for (int dz = -5; dz <= 15; dz++) {
@@ -208,15 +263,44 @@ public final class StationStructureBuilder {
                     }
                     BlockState state = level.getBlockState(cursor);
                     if (state.getBlock() instanceof PipeShapedBlock<?> pipe) {
-                        pipe.refreshConnections(level, cursor.immutable(), state);
-                    } else if (state.hasBlockEntity()) {
-                        var be = level.getBlockEntity(cursor);
-                        if (be instanceof dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity controller) {
-                            controller.ensureDefaultFullBattery();
+                        BlockPos pos = cursor.immutable();
+                        pipe.refreshConnections(level, pos, state);
+                        if (level.getBlockEntity(pos) instanceof WireBlockEntity wire && wire.getNetwork() == null) {
+                            wire.forceCreateNetwork();
                         }
                     }
                 }
             }
+        }
+    }
+
+    private static void configureNonFrontFacesIfUnset(
+            MachineBlockEntity machine,
+            ResourceType type,
+            ResourceFlow flow,
+            boolean skipTop
+    ) {
+        boolean anyConfigured = false;
+        for (BlockFace face : BlockFace.values()) {
+            if (machine.getIOConfig().get(face).getType() != ResourceType.NONE) {
+                anyConfigured = true;
+                break;
+            }
+        }
+        if (anyConfigured) {
+            return;
+        }
+        byte packed = IOFace.pack(type, flow);
+        for (BlockFace face : BlockFace.values()) {
+            if (face == BlockFace.FRONT || (skipTop && face == BlockFace.TOP)) {
+                continue;
+            }
+            machine.getIOConfig().get(face).readTag(ByteTag.valueOf(packed));
+        }
+        machine.setChanged();
+        if (machine.getLevel() != null) {
+            BlockState st = machine.getBlockState();
+            machine.getLevel().sendBlockUpdated(machine.getBlockPos(), st, st, Block.UPDATE_CLIENTS);
         }
     }
 }

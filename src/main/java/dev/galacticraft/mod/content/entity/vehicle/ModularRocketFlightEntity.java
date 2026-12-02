@@ -2611,11 +2611,19 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 gcPlayer.setRocketData(navData);
 
                 sp.galacticraft$openCelestialScreen(navData);
+                int stationCoresInRocket = dev.galacticraft.mod.network.c2s.SatelliteCreationPayload.countStationCoreModulesInRocket(sp);
+                net.minecraft.core.Holder<dev.galacticraft.api.universe.celestialbody.CelestialBody<?, ?>> currentBody = serverLevel.galacticraft$getCelestialBody();
+                if (currentBody == null) {
+                    currentBody = sp.registryAccess()
+                            .registryOrThrow(dev.galacticraft.api.registry.AddonRegistries.CELESTIAL_BODY)
+                            .getHolderOrThrow(dev.galacticraft.mod.content.GCCelestialBodies.EARTH);
+                }
                 ServerPlayNetworking.send(sp, new OpenCelestialScreenPayload(
                         navData,
-                        serverLevel.galacticraft$getCelestialBody(),
+                        currentBody,
                         Galacticraft.CONFIG.enableSpaceStationCreation(),
-                        GCConfigUtil.disabledCelestialScreenDestinations(sp.getServer())
+                        GCConfigUtil.disabledCelestialScreenDestinations(sp.getServer()),
+                        stationCoresInRocket
                 ));
             }
         }

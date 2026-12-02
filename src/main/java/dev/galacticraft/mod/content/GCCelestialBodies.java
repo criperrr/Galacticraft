@@ -46,10 +46,8 @@ import dev.galacticraft.impl.universe.position.type.OrbitalCelestialPositionType
 import dev.galacticraft.impl.universe.position.type.StaticCelestialPositionType;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.item.GCItems;
-import dev.galacticraft.mod.tag.GCItemTags;
 import dev.galacticraft.mod.util.Translations;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
-import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.worldgen.BootstrapContext;
@@ -65,11 +63,8 @@ import java.util.List;
 import java.util.Optional;
 
 public class GCCelestialBodies {
-    private static final List<Pair<Ingredient, Integer>> EARTH_SATELLITE_RECIPE = List.of(
-            new Pair(Ingredient.of(GCItemTags.ALUMINUM_INGOTS), 16),
-            new Pair(Ingredient.of(GCItemTags.TIN_INGOTS), 32),
-            new Pair(Ingredient.of(ConventionalItemTags.COPPER_INGOTS), 8),
-            new Pair(Ingredient.of(GCItems.ADVANCED_WAFER), 1)
+    private static final List<Pair<Ingredient, Integer>> STATION_CORE_RECIPE = List.of(
+            new Pair<>(Ingredient.of(GCItems.STATION_CORE_MODULE), 1)
     );
 
     public static final ResourceKey<CelestialBody<?, ?>> SOL = BuiltinObjects.SOL_KEY;
@@ -155,7 +150,7 @@ public class GCCelestialBodies {
                         21, //todo
                         15, //todo
                         24000,
-                        SatelliteRecipe.create(EARTH_SATELLITE_RECIPE)
+                        SatelliteRecipe.create(STATION_CORE_RECIPE)
                 )
         ));
 
@@ -178,7 +173,7 @@ public class GCCelestialBodies {
                 105,
                 -180,
                 192000L,
-                null
+                SatelliteRecipe.create(STATION_CORE_RECIPE)
         )));
 
         context.register(MERCURY, PlanetType.INSTANCE.configure(new PlanetConfig(
@@ -200,7 +195,7 @@ public class GCCelestialBodies {
                 430,
                 -180,
                 3504000L,
-                null
+                SatelliteRecipe.create(STATION_CORE_RECIPE)
         )));
 
         context.register(VENUS, PlanetType.INSTANCE.configure(new PlanetConfig(
@@ -224,7 +219,7 @@ public class GCCelestialBodies {
                 462,
                 462,
                 720000L, // 30 times longer than earth
-                null
+                SatelliteRecipe.create(STATION_CORE_RECIPE)
         )));
 
         context.register(MARS, PlanetType.INSTANCE.configure(new PlanetConfig(
@@ -252,7 +247,7 @@ public class GCCelestialBodies {
                 20,
                 -100,
                 24660L,
-                null
+                SatelliteRecipe.create(STATION_CORE_RECIPE)
         )));
 
         context.register(ASTEROID, PlanetType.INSTANCE.configure(new PlanetConfig(

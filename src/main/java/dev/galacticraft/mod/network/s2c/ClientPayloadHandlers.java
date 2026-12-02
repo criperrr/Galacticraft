@@ -32,10 +32,12 @@ public final class ClientPayloadHandlers {
     public static void openCelestialScreen(OpenCelestialScreenPayload payload) {
         Minecraft.getInstance().setScreen(new CelestialSelectionScreen(
                 false,
+                false,
                 payload.data(),
                 payload.canCreateStations(),
                 payload.celestialBody().value(),
-                payload.disabledDestinations()
+                payload.disabledDestinations(),
+                payload.rocketStationCoreCount()
         ));
     }
 

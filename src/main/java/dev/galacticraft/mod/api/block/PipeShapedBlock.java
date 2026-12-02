@@ -73,6 +73,9 @@ public abstract class PipeShapedBlock<BE extends BlockEntity & Connected> extend
 
             boolean currentlyConnected = pipe.getConnections()[side.get3DDataValue()];
             pipe.getConnections()[side.get3DDataValue()] = canConnect;
+            if (canConnect != currentlyConnected && pipe instanceof BlockEntity be) {
+                be.setChanged();
+            }
             level.sendBlockUpdated(pos, currentState, currentState, Block.UPDATE_IMMEDIATE);
             return canConnect != currentlyConnected;
         } else {

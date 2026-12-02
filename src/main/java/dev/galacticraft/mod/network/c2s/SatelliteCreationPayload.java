@@ -122,18 +122,17 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
                 return;
             }
 
-            if (!context.player().hasInfiniteMaterials()) {
-                if (!consumeStationCoreModule(context.server(), context.player())) {
-                    context.player().displayClientMessage(
-                            Component.translatable("ui.galacticraft.station_core_required").withStyle(ChatFormatting.RED),
-                            true
-                    );
-                    Constant.LOGGER.info(
-                            "Blocked space station creation for {} because no Station Core Module was found in rocket cargo or inventory.",
-                            context.player().getScoreboardName()
-                    );
-                    return;
-                }
+            boolean consumedFromRocket = consumeStationCoreModuleFromRocket(context.server(), context.player());
+            if (!consumedFromRocket && !context.player().hasInfiniteMaterials()) {
+                context.player().displayClientMessage(
+                        Component.translatable("ui.galacticraft.station_core_required").withStyle(ChatFormatting.RED),
+                        true
+                );
+                Constant.LOGGER.info(
+                        "Blocked space station creation for {} because no Station Core Module was found in rocket cargo bay.",
+                        context.player().getScoreboardName()
+                );
+                return;
             }
 
             SatelliteType.registerSatellite(
@@ -155,10 +154,10 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
     }
 
     /**
-     * Option A station deployment: consumes one {@code station_core_module} from the launched rocket's
-     * cargo bay (manned or orbiting unmanned rocket) or, as a fallback, from the player's inventory.
+     * Option A station deployment: consumes one {@code station_core_module} strictly from the
+     * launched rocket's cargo bay (manned rocket stacks or orbiting unmanned rocket).
      */
-    public static boolean consumeStationCoreModule(@NotNull MinecraftServer server, @NotNull ServerPlayer player) {
+    public static boolean consumeStationCoreModuleFromRocket(@NotNull MinecraftServer server, @NotNull ServerPlayer player) {
         GCServerPlayer gcPlayer = GCServerPlayer.get(player);
         NonNullList<ItemStack> rocketStacks = gcPlayer.getRocketStacks();
         for (int i = 0; i < rocketStacks.size(); i++) {
@@ -172,19 +171,23 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
             }
         }
 
-        if (UnmannedOrbitalDispatchManager.consumeCargoItemForOwner(server, player.getUUID(), GCItems.STATION_CORE_MODULE)) {
-            return true;
-        }
+        return UnmannedOrbitalDispatchManager.consumeCargoItemForOwner(server, player.getUUID(), GCItems.STATION_CORE_MODULE);
+    }
 
-        var inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack stack = inv.getItem(i);
+    /**
+     * Counts how many {@code station_core_module} items are currently loaded in the player's
+     * launched rocket cargo bay.
+     */
+    public static int countStationCoreModulesInRocket(@NotNull ServerPlayer player) {
+        int count = 0;
+        NonNullList<ItemStack> rocketStacks = GCServerPlayer.get(player).getRocketStacks();
+        for (int i = 0; i < rocketStacks.size(); i++) {
+            ItemStack stack = rocketStacks.get(i);
             if (!stack.isEmpty() && stack.is(GCItems.STATION_CORE_MODULE)) {
-                stack.shrink(1);
-                return true;
+                count += stack.getCount();
             }
         }
-        return false;
+        return count;
     }
 
     @Override

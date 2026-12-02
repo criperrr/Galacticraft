@@ -82,6 +82,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
     private final @Nullable RocketData data;
     private final Set<ResourceLocation> disabledDestinations;
+    private int rocketStationCoreCount;
     private boolean dispatchedUnmanned = false;
 
     protected final CelestialBody<?, ?> fromBody;
@@ -112,6 +113,18 @@ public class CelestialSelectionScreen extends CelestialScreen {
             CelestialBody<?, ?> fromBody,
             Collection<ResourceLocation> disabledDestinations
     ) {
+        this(mapMode, unmannedRemote, data, canCreateStations, fromBody, disabledDestinations, 0);
+    }
+
+    public CelestialSelectionScreen(
+            boolean mapMode,
+            boolean unmannedRemote,
+            @Nullable RocketData data,
+            boolean canCreateStations,
+            CelestialBody<?, ?> fromBody,
+            Collection<ResourceLocation> disabledDestinations,
+            int rocketStationCoreCount
+    ) {
         super(Component.empty());
         this.mapMode = mapMode;
         this.unmannedRemote = unmannedRemote;
@@ -121,6 +134,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
         this.disabledDestinations = new HashSet<>(
                 disabledDestinations == null ? Collections.emptySet() : disabledDestinations
         );
+        this.rocketStationCoreCount = Math.max(0, rocketStationCoreCount);
     }
 
     @Override
@@ -273,11 +287,17 @@ public class CelestialSelectionScreen extends CelestialScreen {
         }
 
         List<CelestialBody<SatelliteConfig, SatelliteType>> satellites = this.getVisibleSatellitesForCelestialBody(celestialBody);
-        if (!satellites.isEmpty()) {
-            children.add(satellites.get(0));
-        }
+        children.addAll(satellites);
 
-        children.sort((a, b) -> Float.compare(a.position().lineScale(), b.position().lineScale()));
+        children.sort((a, b) -> {
+            if (a.isSatellite() && b.isSatellite()) {
+                SatelliteConfig sa = (SatelliteConfig) a.config();
+                SatelliteConfig sb = (SatelliteConfig) b.config();
+                int cmp = Long.compare(sa.getCreatedGameTime(), sb.getCreatedGameTime());
+                return cmp != 0 ? cmp : sa.getId().compareTo(sb.getId());
+            }
+            return Float.compare(a.position().lineScale(), b.position().lineScale());
+        });
         return children;
     }
 
@@ -424,7 +444,12 @@ public class CelestialSelectionScreen extends CelestialScreen {
         handled |= this.handleSatellitePanelClick(x, y);
         handled |= this.handleLeftNavigationClick(x, y);
 
-        return handled || super.mouseClicked(x, y, button);
+        if (handled) {
+            return true;
+        }
+        boolean superHandled = super.mouseClicked(x, y, button);
+        this.syncSelectedSatelliteMetadata();
+        return superHandled;
     }
 
     private boolean handleCreateSpaceStationClick(double x, double y) {
@@ -445,12 +470,13 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return false;
         }
 
-        if (!this.minecraft.player.hasInfiniteMaterials()
-                && this.mapMode
-                && !this.minecraft.player.getInventory().hasAnyMatching(stack -> stack.is(dev.galacticraft.mod.content.item.GCItems.STATION_CORE_MODULE))) {
+        if (!this.minecraft.player.hasInfiniteMaterials() && this.rocketStationCoreCount <= 0) {
             return true;
         }
 
+        if (this.rocketStationCoreCount > 0) {
+            this.rocketStationCoreCount--;
+        }
         ClientPlayNetworking.send(new SatelliteCreationPayload(this.selectedBody.getKey(this.celestialBodies)));
         this.zoomAfterStationCreation();
         return true;
@@ -617,17 +643,20 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return true;
         }
 
-        List<CelestialBody<?, ?>> children = this.getChildren(this.isZoomed() && !this.isPlanet(this.selectedParent) ? this.selectedBody : this.selectedParent);
+        CelestialBody<?, ?> catalogRoot = this.isZoomed()
+                ? (this.isGrandchildBody(this.selectedBody) ? this.selectedBody.parentValue(this.celestialBodies) : this.selectedBody)
+                : this.celestialBodies.get(SOL);
+        List<CelestialBody<?, ?>> children = this.getChildren(catalogRoot);
 
         yPos = LHS + 50;
         for (CelestialBody<?, ?> child : children) {
-            if (this.testClicked(child, child.equals(this.selectedBody) ? 5 : 0, yPos, x, y, false)) {
+            if (this.testClicked(child, this.isSameCelestialBody(child, this.selectedBody) ? 5 : 0, yPos, x, y, this.isGrandchildBody(child))) {
                 return true;
             }
 
             yPos += 14;
 
-            if (!this.isZoomed() && child.equals(this.selectedBody)) {
+            if (!this.isZoomed() && this.isSameCelestialBody(child, this.selectedBody)) {
                 List<CelestialBody<?, ?>> grandchildren = this.getChildren(child);
                 int gOffset = 0;
 
@@ -716,7 +745,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
             return false;
         }
 
-        if (this.selectedBody == body && this.isZoomed()) {
+        if (this.isSameCelestialBody(this.selectedBody, body) && this.isZoomed()) {
             return false;
         }
 
@@ -733,7 +762,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
         this.doneZooming = false;
         this.planetZoom = 0.0F;
 
-        if (body != this.selectedBody) {
+        if (!this.isSameCelestialBody(body, this.selectedBody)) {
             this.lastSelectedBody = this.selectedBody;
             this.selectionState = EnumSelection.SELECTED;
         } else {
@@ -801,7 +830,10 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
             texture.drawText(text, LHS + 7 - 95 + scale, LHS + 16, GREY3, false);
 
-            List<CelestialBody<?, ?>> children = this.getChildren(this.isZoomed() ? this.selectedBody : this.celestialBodies.get(SOL));
+            CelestialBody<?, ?> catalogRoot = this.isZoomed()
+                    ? (this.isGrandchildBody(this.selectedBody) ? this.selectedBody.parentValue(this.celestialBodies) : this.selectedBody)
+                    : this.celestialBodies.get(SOL);
+            List<CelestialBody<?, ?>> children = this.getChildren(catalogRoot);
             this.drawChildButtons(texture, children, 0, 0, true);
 
             if (this.mapMode) {
@@ -999,7 +1031,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
                 boolean isSelectedStation = config.getId().equals(this.selectedStationId);
                 int xOffset = isSelectedStation ? -5 : 0;
 
-                texture.blit(RHS - 95 + xOffset, LHS + 50 + rendered * 14, 93, 12, SIDE_BUTTON_U + SIDE_BUTTON_WIDTH, SIDE_BUTTON_V, -SIDE_BUTTON_WIDTH, SIDE_BUTTON_HEIGHT, BLUE);
+                texture.blit(RHS - 95 + xOffset, LHS + 50 + rendered * 14, 93, 12, SIDE_BUTTON_U + SIDE_BUTTON_WIDTH, SIDE_BUTTON_V, -SIDE_BUTTON_WIDTH, SIDE_BUTTON_HEIGHT, isSelectedStation ? GREEN : BLUE);
 
                 String rawName = config.getCustomName().isEmpty()
                         ? Component.translatable(Translations.Ui.SPACE_STATION_NAME, username).getString()
@@ -1031,7 +1063,7 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
         SatelliteRecipe recipe = ((Orbitable) this.selectedBody.type()).satelliteRecipe(this.selectedBody.config());
         List<Boolean> hasIngredients = recipe == null ? List.of() : recipe.ingredients().stream()
-                .map(pair -> this.getAmountInInventory(pair.getFirst()) >= pair.getSecond())
+                .map(pair -> this.hasStationCreationIngredient(pair.getFirst(), pair.getSecond()))
                 .toList();
 
         boolean validInputMaterials = this.minecraft.player.hasInfiniteMaterials() || !hasIngredients.contains(false);
@@ -1148,7 +1180,24 @@ public class CelestialSelectionScreen extends CelestialScreen {
             }
         }
 
+        list.sort((a, b) -> {
+            int cmp = Long.compare(a.config().getCreatedGameTime(), b.config().getCreatedGameTime());
+            return cmp != 0 ? cmp : a.config().getId().compareTo(b.config().getId());
+        });
         return list;
+    }
+
+    @Override
+    public void onSatelliteUpdated(CelestialBody<SatelliteConfig, SatelliteType> satellite, boolean added) {
+        super.onSatelliteUpdated(satellite, added);
+        if (satellite != null && this.selectedStationId != null && satellite.config().getId().equals(this.selectedStationId)) {
+            if (added) {
+                this.selectedBody = satellite;
+                this.syncSelectedSatelliteMetadata();
+            } else {
+                this.unselectCelestialBody();
+            }
+        }
     }
 
     private Map<ResourceLocation, CelestialBody<SatelliteConfig, SatelliteType>> satellites() {
@@ -1172,9 +1221,10 @@ public class CelestialSelectionScreen extends CelestialScreen {
 
         for (int i = 0; i < children.size(); i++) {
             CelestialBody<?, ?> child = children.get(i);
-            int xOffset = xOffsetBase + (child.equals(this.selectedBody) ? 5 : 0);
+            boolean isSelectedChild = this.isSameCelestialBody(child, this.selectedBody);
+            int xOffset = xOffsetBase + (isSelectedChild ? 5 : 0);
             int scale = Mth.clamp((int) (this.ticksSinceMenuOpenF * 25.0F) - 95 * i, 0, 95);
-            float brightness = child.equals(this.selectedBody) ? 0.2F : 0.0F;
+            float brightness = isSelectedChild ? 0.2F : 0.0F;
 
             int gradientColor = this.childGradientColor(child, scale, brightness);
             int buttonColor = FastColor.ARGB32.color(
@@ -1188,7 +1238,20 @@ public class CelestialSelectionScreen extends CelestialScreen {
             texture.blit(2 + xOffset, yOffsetBase + yOffset, 93, 12, SIDE_BUTTON_U, SIDE_BUTTON_V, SIDE_BUTTON_WIDTH, SIDE_BUTTON_HEIGHT, buttonColor);
 
             if (scale > 0) {
-                texture.drawText(child.isSatellite() ? Component.translatable(Translations.CelestialBody.SATELLITES) : child.name(), 7 + xOffset, yOffsetBase + yOffset + 2, 0xe0e0e0, false);
+                Component label;
+                if (child.isSatellite()) {
+                    SatelliteConfig cfg = (SatelliteConfig) child.config();
+                    String raw = cfg.getCustomName().isEmpty()
+                            ? Component.translatable(Translations.Ui.SPACE_STATION_NAME, cfg.getOwnershipData().username()).getString()
+                            : cfg.getCustomName();
+                    if (cfg.getOwnershipData().open()) {
+                        raw = "[PUB] " + raw;
+                    }
+                    label = Component.literal(trimToWidth(raw, 80));
+                } else {
+                    label = child.name();
+                }
+                texture.drawText(label, 7 + xOffset, yOffsetBase + yOffset + 2, 0xe0e0e0, false);
             }
 
             yOffset += 14;
@@ -1266,6 +1329,13 @@ public class CelestialSelectionScreen extends CelestialScreen {
         graphics.cleanupState();
         gui.drawString(this.font, text, x1 + 4, y1 + 4, WHITE, false);
         gui.pose().popPose();
+    }
+
+    protected boolean hasStationCreationIngredient(Ingredient ingredient, int required) {
+        if (ingredient.test(new ItemStack(dev.galacticraft.mod.content.item.GCItems.STATION_CORE_MODULE))) {
+            return this.rocketStationCoreCount >= required;
+        }
+        return this.getAmountInInventory(ingredient) >= required;
     }
 
     protected int getAmountInInventory(Ingredient ingredient) {
