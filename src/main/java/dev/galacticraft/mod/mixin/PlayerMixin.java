@@ -22,9 +22,11 @@
 
 package dev.galacticraft.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.accessor.CryogenicAccessor;
 import dev.galacticraft.mod.accessor.PetInventoryOpener;
+import dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper;
 import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -57,5 +59,13 @@ public abstract class PlayerMixin extends LivingEntity implements CryogenicAcces
         if (this.getVehicle() instanceof AdvancedVehicle || this.getY() >= Constant.REENTRY_HEIGHT) {
             ci.cancel();
         }
+    }
+
+    @ModifyExpressionValue(
+            method = "updatePlayerPose",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isSwimming()Z")
+    )
+    private boolean gc$useZeroGSwimPose(boolean original) {
+        return original || OrbitalZeroGMovementHelper.shouldUseZeroGSwimPose((Player) (Object) this);
     }
 }

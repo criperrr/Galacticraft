@@ -143,6 +143,12 @@ public class GCKeyBinds {
                         ClientPlayNetworking.send(new ModularRocketControlPayload(
                                 modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_ENGINE_CUTOFF));
                     }
+                    while (TRANSPORTER_DOCK_ACTION.consumeClick()) {
+                        if (modularRocket.isOrbitalDockingPhase()) {
+                            ClientPlayNetworking.send(new ModularRocketControlPayload(
+                                    modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_UNDOCK));
+                        }
+                    }
                     while (OPEN_ROCKET_INVENTORY.consumeClick()) {
                         ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);
                     }
@@ -169,7 +175,7 @@ public class GCKeyBinds {
                 }
                 while (OPEN_AEROSPACE_MANUAL.consumeClick()) {
                     if (modularRocket != null) {
-                        int flag = Screen.hasShiftDown()
+                        int flag = (modularRocket.isOrbitalDockingPhase() || Screen.hasShiftDown())
                                 ? ModularRocketControlPayload.FLAG_TOGGLE_AUTOPILOT
                                 : ModularRocketControlPayload.FLAG_MANUAL_STAGE;
                         ClientPlayNetworking.send(new ModularRocketControlPayload(

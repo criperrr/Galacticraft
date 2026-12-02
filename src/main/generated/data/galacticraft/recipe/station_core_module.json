@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "C": {
+      "item": "galacticraft:air_lock_controller"
+    },
+    "D": {
+      "item": "galacticraft:docking_port"
+    },
+    "G": {
+      "item": "galacticraft:gravity_normalizer"
+    },
+    "P": {
+      "item": "galacticraft:basic_solar_panel"
+    },
+    "S": {
+      "item": "galacticraft:oxygen_sealer"
+    }
+  },
+  "pattern": [
+    "APA",
+    "SGC",
+    "ADA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:station_core_module"
+  }
+}

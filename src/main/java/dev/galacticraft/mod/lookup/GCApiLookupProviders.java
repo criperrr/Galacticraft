@@ -79,6 +79,8 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.OXYGEN_COMPRESSOR,
             GCBlockEntityTypes.OXYGEN_DECOMPRESSOR,
             GCBlockEntityTypes.OXYGEN_SEALER,
+            GCBlockEntityTypes.GRAVITY_NORMALIZER,
+            GCBlockEntityTypes.STATION_CONTROLLER,
             GCBlockEntityTypes.OXYGEN_BUBBLE_DISTRIBUTOR,
             GCBlockEntityTypes.ENERGY_STORAGE_MODULE,
             GCBlockEntityTypes.FOOD_CANNER,

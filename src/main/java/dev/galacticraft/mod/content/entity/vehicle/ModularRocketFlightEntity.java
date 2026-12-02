@@ -146,7 +146,25 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         COASTING,
         LES_ABORT,
         RETRO_DESCENT,
-        LANDED
+        LANDED,
+        ORBITAL_APPROACH,
+        DOCKING,
+        DOCKED,
+        UNDOCKING,
+        ORBITAL_HOVER
+    }
+
+    /**
+     * Snapshot of orbital docking alignment errors in the target docking port's reference frame.
+     */
+    public record DockingTelemetry(
+            double deltaX,
+            double deltaY,
+            double deltaZ,
+            float deltaRollDeg,
+            double closingSpeedMs,
+            boolean alignedForCapture
+    ) {
     }
 
     private static final EntityDataAccessor<RocketAssemblyGraph> ASSEMBLY_GRAPH = SynchedEntityData.defineId(
@@ -199,6 +217,12 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             ModularRocketFlightEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> HAS_CHILD_HITBOXES = SynchedEntityData.defineId(
             ModularRocketFlightEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<BlockPos> DOCKING_TARGET_POS = SynchedEntityData.defineId(
+            ModularRocketFlightEntity.class, EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Integer> DOCKING_PORT_FACING = SynchedEntityData.defineId(
+            ModularRocketFlightEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DOCKING_AUTO_ENABLED = SynchedEntityData.defineId(
+            ModularRocketFlightEntity.class, EntityDataSerializers.BOOLEAN);
 
     private float pitchDegO = 0.0F;
     private float yawDegO = 0.0F;
@@ -231,9 +255,13 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     // Control inputs & runtime counters
     private float pilotPitchInput = 0.0F;
     private float pilotYawInput = 0.0F;
+    private float pilotRollInput = 0.0F;
+    private float pilotThrottleDelta = 0.0F;
     private float targetThrottle = 1.0F;
     private boolean pilotRetroBurnHeld = false;
     private int manualOverrideHoldTicks = 0;
+    private int undockTicksRemaining = 0;
+    private int dockBounceCooldown = 0;
 
     private int flightTicks = 0;
     private int emptyWatchdogTicks = 0;
@@ -280,12 +308,18 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         builder.define(HOVER_THROTTLE, 0.5F);
         builder.define(SUICIDE_BURN_ALT, 40.0F);
         builder.define(HAS_CHILD_HITBOXES, false);
+        builder.define(DOCKING_TARGET_POS, BlockPos.ZERO);
+        builder.define(DOCKING_PORT_FACING, Direction.EAST.ordinal());
+        builder.define(DOCKING_AUTO_ENABLED, false);
     }
 
     @Override
     public void onSyncedDataUpdated(@NotNull EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (ASSEMBLY_GRAPH.equals(key) || TOTAL_HEIGHT_BLOCKS.equals(key) || MAX_RADIUS_BLOCKS.equals(key)) {
+        if (ASSEMBLY_GRAPH.equals(key)
+                || TOTAL_HEIGHT_BLOCKS.equals(key)
+                || MAX_RADIUS_BLOCKS.equals(key)
+                || FLIGHT_PHASE.equals(key)) {
             this.refreshDimensions();
         }
     }
@@ -293,8 +327,138 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     @Override
     public @NotNull EntityDimensions getDimensions(@NotNull Pose pose) {
         float w = Math.max(1.2F, this.getMaxRadiusBlocks() * 1.85F);
+        if (this.isOrbitalDockingPhase()) {
+            // MC 1.21.1 root AABBs do not rotate on pitch=90; keep root compact and use horizontal child hitboxes.
+            return EntityDimensions.scalable(w, w);
+        }
         float h = Math.max(2.0F, this.getTotalHeightBlocks());
         return EntityDimensions.scalable(w, h);
+    }
+
+    public boolean isOrbitalDockingPhase() {
+        FlightPhase phase = this.getFlightPhase();
+        return phase == FlightPhase.ORBITAL_APPROACH
+                || phase == FlightPhase.DOCKING
+                || phase == FlightPhase.DOCKED
+                || phase == FlightPhase.UNDOCKING
+                || phase == FlightPhase.ORBITAL_HOVER;
+    }
+
+    public boolean isDockingAutoEnabled() {
+        return this.entityData.get(DOCKING_AUTO_ENABLED);
+    }
+
+    public BlockPos getDockingTargetPos() {
+        return this.entityData.get(DOCKING_TARGET_POS);
+    }
+
+    public Direction getDockingPortFacing() {
+        int ordinal = this.entityData.get(DOCKING_PORT_FACING);
+        Direction[] dirs = Direction.values();
+        if (ordinal >= 0 && ordinal < dirs.length && dirs[ordinal].getAxis().isHorizontal()) {
+            return dirs[ordinal];
+        }
+        return Direction.EAST;
+    }
+
+    /**
+     * Initializes horizontal orbital arrival at a space station docking port, or enters safe
+     * {@link FlightPhase#ORBITAL_HOVER} fallback 32 blocks out when no free port exists.
+     */
+    public void initializeOrbitalArrival(
+            @NotNull ServerLevel level,
+            @NotNull RocketAssemblyGraph graph,
+            long energyGj,
+            long oxygenDroplets,
+            @Nullable dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity port,
+            @NotNull List<UUID> crewUuids,
+            @NotNull Map<BlockPos, ItemStack> scienceDrives
+    ) {
+        this.initializeFlightState(
+                graph,
+                energyGj,
+                oxygenDroplets,
+                Direction.NORTH,
+                null,
+                62.0D,
+                port != null ? FlightPhase.DOCKING : FlightPhase.ORBITAL_HOVER,
+                crewUuids,
+                scienceDrives
+        );
+        this.targetThrottle = 0.0F;
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(AUTOPILOT_ENABLED, false);
+        this.entityData.set(DOCKING_AUTO_ENABLED, false);
+
+        if (port != null) {
+            BlockPos portPos = port.getBlockPos();
+            Direction portFacing = port.getFacing();
+            float noseYaw = portFacing.getOpposite().toYRot();
+            Direction rightDir = portFacing.getClockWise();
+
+            double standoff = 56.0D;
+            double spawnX = portPos.getX() + 0.5D + portFacing.getStepX() * standoff + rightDir.getStepX() * 1.2D;
+            double spawnY = portPos.getY() + 0.5D + 0.8D;
+            double spawnZ = portPos.getZ() + 0.5D + portFacing.getStepZ() * standoff + rightDir.getStepZ() * 1.2D;
+
+            this.setPos(spawnX, spawnY, spawnZ);
+            this.entityData.set(PITCH_DEG, 90.0F);
+            this.entityData.set(YAW_DEG, noseYaw);
+            this.entityData.set(ROLL_DEG, 8.0F);
+            this.entityData.set(DOCKING_TARGET_POS, portPos);
+            this.entityData.set(DOCKING_PORT_FACING, portFacing.ordinal());
+            this.setDeltaMovement(
+                    -portFacing.getStepX() * 0.08D,
+                    0.0D,
+                    -portFacing.getStepZ() * 0.08D
+            );
+            port.setApproaching(level, this.getUUID());
+        } else {
+            this.setPos(
+                    dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper.STATION_CORE_X + 32.0D,
+                    dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper.STATION_CORE_Y + 4.0D,
+                    dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper.STATION_CORE_Z
+            );
+            this.entityData.set(PITCH_DEG, 90.0F);
+            this.entityData.set(YAW_DEG, 90.0F);
+            this.entityData.set(ROLL_DEG, 0.0F);
+            this.entityData.set(DOCKING_TARGET_POS, BlockPos.ZERO);
+            this.setDeltaMovement(Vec3.ZERO);
+        }
+        this.refreshDimensions();
+    }
+
+    /**
+     * Computes live docking alignment errors ({@code ΔX, ΔY, ΔZ, ΔRoll, v_rel}) in the port reference frame.
+     */
+    public @NotNull DockingTelemetry computeDockingTelemetry() {
+        BlockPos portPos = this.getDockingTargetPos();
+        Direction outward = this.getDockingPortFacing();
+        Direction right = outward.getClockWise();
+        double standoffLength = Math.max(2.0D, this.getTotalHeightBlocks()) + 0.65D;
+
+        double targetX = portPos.getX() + 0.5D + outward.getStepX() * standoffLength;
+        double targetY = portPos.getY() + 0.5D;
+        double targetZ = portPos.getZ() + 0.5D + outward.getStepZ() * standoffLength;
+
+        double rx = this.getX() - targetX;
+        double ry = this.getY() - targetY;
+        double rz = this.getZ() - targetZ;
+
+        double deltaZ = rx * outward.getStepX() + rz * outward.getStepZ();
+        double deltaX = rx * right.getStepX() + rz * right.getStepZ();
+        double deltaY = ry;
+        float deltaRoll = Mth.wrapDegrees(this.getRollDeg());
+
+        Vec3 vel = this.getDeltaMovement();
+        double closingSpeedMs = -(vel.x * outward.getStepX() + vel.z * outward.getStepZ()) * 20.0D;
+
+        boolean aligned = Math.abs(deltaX) <= 0.35D
+                && Math.abs(deltaY) <= 0.35D
+                && Math.abs(deltaRoll) <= 5.0F
+                && closingSpeedMs >= -0.20D
+                && closingSpeedMs <= 0.65D;
+        return new DockingTelemetry(deltaX, deltaY, deltaZ, deltaRoll, closingSpeedMs, aligned);
     }
 
     /**
@@ -683,7 +847,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.discardChildHitboxes();
             return;
         }
-        int sig = activeParts.size() * 31 + graph.totalHeightBlocks();
+        boolean horizontal = this.isOrbitalDockingPhase();
+        int sig = (activeParts.size() * 31 + graph.totalHeightBlocks()) * 2 + (horizontal ? 1 : 0);
         boolean needsRebuild = this.childHitboxSignature != sig
                 || this.childHitboxes.size() != activeParts.size()
                 || this.childHitboxes.stream().anyMatch(Entity::isRemoved);
@@ -701,7 +866,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 float width = part.config().category() == RocketPartCategory.ENGINE
                         ? Math.max(1.1F, part.config().diameter() * 0.62F)
                         : Math.max(0.95F, part.config().diameter() * 0.88F);
-                float height = Math.max(1.0F, (float) part.config().heightBlocks());
+                float height = horizontal
+                        ? Math.max(0.95F, Math.min(width, 1.5F))
+                        : Math.max(1.0F, (float) part.config().heightBlocks());
                 child.attachToRocket(this, part.config().category().name().toLowerCase(Locale.ROOT), new Vec3(px, py, pz), width, height);
                 if (serverLevel.addFreshEntity(child)) {
                     this.childHitboxes.add(child);
@@ -729,7 +896,39 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     @Override
     public boolean shouldIgnoreShiftExit() {
-        return this.getFlightPhase() != FlightPhase.LANDED;
+        FlightPhase phase = this.getFlightPhase();
+        return phase != FlightPhase.LANDED
+                && phase != FlightPhase.DOCKED
+                && phase != FlightPhase.ORBITAL_HOVER;
+    }
+
+    @Override
+    public @NotNull Vec3 getDismountLocationForPassenger(@NotNull LivingEntity passenger) {
+        if (this.getFlightPhase() == FlightPhase.DOCKED) {
+            BlockPos portPos = this.getDockingTargetPos();
+            if (!portPos.equals(BlockPos.ZERO)) {
+                Direction inward = this.getDockingPortFacing().getOpposite();
+                Level level = this.level();
+                // Search inside the pressurized station cabin directly behind the docking collar.
+                for (int dist = 2; dist <= 5; dist++) {
+                    for (int dy : new int[]{-1, 0}) {
+                        BlockPos candidate = portPos.relative(inward, dist).offset(0, dy, 0);
+                        BlockPos headPos = candidate.above();
+                        if (level.getBlockState(candidate).getCollisionShape(level, candidate).isEmpty()
+                                && level.getBlockState(headPos).getCollisionShape(level, headPos).isEmpty()) {
+                            passenger.setDeltaMovement(Vec3.ZERO);
+                            passenger.resetFallDistance();
+                            return new Vec3(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
+                        }
+                    }
+                }
+                BlockPos fallback = portPos.relative(inward, 3).below();
+                passenger.setDeltaMovement(Vec3.ZERO);
+                passenger.resetFallDistance();
+                return new Vec3(fallback.getX() + 0.5D, fallback.getY(), fallback.getZ() + 0.5D);
+            }
+        }
+        return super.getDismountLocationForPassenger(passenger);
     }
 
     @Override
@@ -811,6 +1010,42 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 );
             }
         });
+    }
+
+    /**
+     * Maximum height above ground level (AGL, in blocks) at which emergency/suborbital parachutes
+     * automatically deploy during descent.
+     */
+    public static final double AUTO_PARACHUTE_DEPLOY_AGL = 300.0D;
+
+    public static boolean shouldAutoDeployParachute(double aglBlocks, double verticalSpeedBlocksPerTick) {
+        return aglBlocks <= AUTO_PARACHUTE_DEPLOY_AGL && verticalSpeedBlocksPerTick < -0.05D;
+    }
+
+    /**
+     * Boards a player directly into this docked rocket when interacting with its {@code DockingPortBlockEntity}.
+     */
+    public boolean boardFromDockingPort(@NotNull ServerPlayer player) {
+        if (this.getFlightPhase() != FlightPhase.DOCKED || !this.isAlive()) {
+            return false;
+        }
+        if (this.isUnmanned()) {
+            this.setRemoteOperator(player.getUUID());
+            ServerPlayNetworking.send(player, new dev.galacticraft.mod.network.s2c.StartRocketRemotePayload(this.getId()));
+            return true;
+        }
+        if (!player.isPassenger() && this.canAddPassenger(player)) {
+            player.startRiding(this, true);
+            if (!this.crewUuids.contains(player.getUUID())) {
+                this.crewUuids.add(player.getUUID());
+            }
+            player.displayClientMessage(
+                    Component.translatable("ui.galacticraft.docking_port.boarded").withStyle(ChatFormatting.GREEN),
+                    true
+            );
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -913,9 +1148,53 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             boolean retroBurn,
             boolean engineCutoff
     ) {
+        this.applyPilotControl(pilot, pitchInput, yawInput, throttleDelta, manualStage, toggleAutopilot, toggleLandingGear, retroBurn, engineCutoff, 0.0F, false);
+    }
+
+    public void applyPilotControl(
+            @NotNull ServerPlayer pilot,
+            float pitchInput,
+            float yawInput,
+            float throttleDelta,
+            boolean manualStage,
+            boolean toggleAutopilot,
+            boolean toggleLandingGear,
+            boolean retroBurn,
+            boolean engineCutoff,
+            float rollInput,
+            boolean requestUndock
+    ) {
         this.pilotPitchInput = Math.clamp(pitchInput, -1.0F, 1.0F);
         this.pilotYawInput = Math.clamp(yawInput, -1.0F, 1.0F);
+        this.pilotRollInput = Math.clamp(rollInput, -1.0F, 1.0F);
+        this.pilotThrottleDelta = Math.clamp(throttleDelta, -1.0F, 1.0F);
         this.pilotRetroBurnHeld = retroBurn;
+
+        FlightPhase currentPhase = this.getFlightPhase();
+        if (currentPhase == FlightPhase.ORBITAL_APPROACH || currentPhase == FlightPhase.DOCKING) {
+            if (toggleAutopilot) {
+                boolean nextAuto = !this.isDockingAutoEnabled();
+                this.entityData.set(DOCKING_AUTO_ENABLED, nextAuto);
+                pilot.displayClientMessage(
+                        Component.translatable(nextAuto ? "ui.galacticraft.docking.auto_enabled" : "ui.galacticraft.docking.manual_enabled")
+                                .withStyle(nextAuto ? ChatFormatting.GREEN : ChatFormatting.AQUA),
+                        true
+                );
+            }
+            if (requestUndock) {
+                this.beginUndocking(pilot);
+            }
+            return;
+        }
+        if (currentPhase == FlightPhase.DOCKED || currentPhase == FlightPhase.ORBITAL_HOVER) {
+            if (requestUndock || throttleDelta > 0.5F) {
+                this.beginUndocking(pilot);
+            }
+            return;
+        }
+        if (currentPhase == FlightPhase.UNDOCKING) {
+            return;
+        }
 
         // Re-launch directly from a unified landed rocket when pilot holds Space!
         if (this.getFlightPhase() == FlightPhase.LANDED) {
@@ -1173,12 +1452,37 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             return;
         }
 
+        if (phase == FlightPhase.ORBITAL_APPROACH || phase == FlightPhase.DOCKING) {
+            this.tickOrbitalDocking(serverLevel);
+            this.syncChildHitboxes(serverLevel);
+            this.pilotPitchInput *= 0.5F;
+            this.pilotYawInput *= 0.5F;
+            this.pilotRollInput *= 0.5F;
+            this.pilotThrottleDelta *= 0.5F;
+            return;
+        }
+        if (phase == FlightPhase.DOCKED) {
+            this.tickDocked(serverLevel);
+            this.syncChildHitboxes(serverLevel);
+            return;
+        }
+        if (phase == FlightPhase.UNDOCKING) {
+            this.tickUndocking(serverLevel);
+            this.syncChildHitboxes(serverLevel);
+            return;
+        }
+        if (phase == FlightPhase.ORBITAL_HOVER) {
+            this.tickOrbitalHover(serverLevel);
+            this.syncChildHitboxes(serverLevel);
+            return;
+        }
+
         switch (phase) {
             case ASCENT, HOT_STAGING -> this.tickPoweredAscent(serverLevel, env, ambientPa, dynamicQ, phase == FlightPhase.HOT_STAGING);
             case LES_ABORT -> this.tickLesAbort(serverLevel, env, ambientPa);
             case RETRO_DESCENT -> this.tickRetroDescent(serverLevel, env, ambientPa);
             case COASTING -> this.tickCoasting(serverLevel, env, ambientPa);
-            case LANDED -> this.setDeltaMovement(Vec3.ZERO);
+            default -> this.setDeltaMovement(Vec3.ZERO);
         }
         this.syncChildHitboxes(serverLevel);
 
@@ -1233,7 +1537,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     private void tickPassengerWatchdog(ServerLevel serverLevel) {
         FlightPhase phase = this.getFlightPhase();
-        if (phase == FlightPhase.LANDED) {
+        if (phase == FlightPhase.LANDED || phase == FlightPhase.DOCKED || phase == FlightPhase.ORBITAL_HOVER) {
             return;
         }
         if (!this.getPassengers().isEmpty()) {
@@ -1267,7 +1571,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         if (this.emptyWatchdogTicks >= PASSENGER_WATCHDOG_TICKS && phase != FlightPhase.RETRO_DESCENT && phase != FlightPhase.LES_ABORT) {
             this.entityData.set(THROTTLE, 0.0F);
             this.targetThrottle = 0.0F;
-            this.entityData.set(PARACHUTES_DEPLOYED, true);
+            double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
+            double agl = Math.max(0.0, this.getY() - groundY);
+            if (agl <= AUTO_PARACHUTE_DEPLOY_AGL) {
+                this.entityData.set(PARACHUTES_DEPLOYED, true);
+            }
             this.entityData.set(LANDING_GEAR_DEPLOYED, this.getAssemblyGraph().hasLandingGear());
             this.setFlightPhase(FlightPhase.RETRO_DESCENT);
             if (!this.watchdogBeaconSent) {
@@ -1512,18 +1820,23 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.entityData.set(THROTTLE, 1.0F);
             return;
         }
-        // Escape burn finished: coast over apogee then auto-deploy drogues + main parachutes
+        // Escape burn finished: coast over apogee then auto-deploy parachutes only within 300 blocks AGL
         this.entityData.set(THROTTLE, 0.0F);
         this.entityData.set(CAMERA_SHAKE, 0.05F);
+        double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
+        double agl = Math.max(0.0, this.getY() - groundY);
+        this.entityData.set(AGL_BLOCKS, (float) agl);
         double gravityStep = env.gravityG() * 0.032;
-        if (vel.y < -0.05) {
+        if (!this.isParachutesDeployed() && shouldAutoDeployParachute(agl, vel.y)) {
             this.entityData.set(PARACHUTES_DEPLOYED, true);
+        }
+        if (this.isParachutesDeployed()) {
             this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.88F);
             this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.88F);
             // Safe parachute terminal speed <= 3.6 m/s (0.18 blocks/tick, safely under 5.0 m/s touchdown limit)
             this.setDeltaMovement(vel.x * 0.90, Math.max(vel.y - gravityStep, -0.18), vel.z * 0.90);
         } else {
-            this.setDeltaMovement(vel.x * 0.97, vel.y - gravityStep, vel.z * 0.97);
+            this.setDeltaMovement(vel.x * 0.97, Math.max(vel.y - gravityStep, -1.85), vel.z * 0.97);
         }
     }
 
@@ -1543,7 +1856,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         double nextVy = vel.y - gravityStep;
 
         boolean hasParachutes = this.isParachutesDeployed() || hasParachutePart(graph);
-        if (hasParachutes && env.pressureAtm() >= 0.05 && agl <= 180.0 && vel.y < -0.10) {
+        if (hasParachutes && env.pressureAtm() >= 0.05 && shouldAutoDeployParachute(agl, vel.y)) {
             this.entityData.set(PARACHUTES_DEPLOYED, true);
         }
 
@@ -1715,27 +2028,37 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private void tickCoasting(ServerLevel serverLevel, PlanetaryEnvironment env, double ambientPa) {
         this.entityData.set(THROTTLE, 0.0F);
         this.entityData.set(CAMERA_SHAKE, 0.0F);
+        double groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.blockPosition().getX(), this.blockPosition().getZ());
+        double agl = Math.max(0.0, this.getY() - groundY);
+        this.entityData.set(AGL_BLOCKS, (float) agl);
+
         double gravityStep = env.gravityG() * 0.032;
         Vec3 vel = this.getDeltaMovement();
         double nextVx = vel.x * 0.995;
-        double nextVy = vel.y - gravityStep;
+        double nextVy = Math.max(vel.y - gravityStep, -1.85);
         double nextVz = vel.z * 0.995;
 
         if (this.suborbitalAscentAttempt && vel.y < -0.05) {
-            if (!this.isParachutesDeployed()) {
+            if (!this.isParachutesDeployed() && shouldAutoDeployParachute(agl, vel.y)) {
                 this.entityData.set(PARACHUTES_DEPLOYED, true);
                 this.broadcastCrewMessage(
-                        Component.literal("[RECUPERAÇÃO SUBORBITAL] Paraquedas de emergência acionados no apogeu — descida controlada sem explosão.").withStyle(ChatFormatting.GREEN)
+                        Component.literal(String.format(
+                                Locale.ROOT,
+                                "[RECUPERAÇÃO SUBORBITAL] Paraquedas acionados a %.0fm do solo — descida controlada sem explosão.",
+                                agl
+                        )).withStyle(ChatFormatting.GREEN)
                 );
             }
-            if (this.getAssemblyGraph().hasLandingGear()) {
-                this.entityData.set(LANDING_GEAR_DEPLOYED, true);
+            if (this.isParachutesDeployed()) {
+                if (this.getAssemblyGraph().hasLandingGear() && agl <= 120.0) {
+                    this.entityData.set(LANDING_GEAR_DEPLOYED, true);
+                }
+                nextVx *= 0.92;
+                nextVz *= 0.92;
+                nextVy = Math.max(nextVy, -0.18);
+                this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.85F);
+                this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.85F);
             }
-            nextVx *= 0.92;
-            nextVz *= 0.92;
-            nextVy = Math.max(nextVy, -0.18);
-            this.entityData.set(PITCH_DEG, this.getPitchDeg() * 0.85F);
-            this.entityData.set(ROLL_DEG, this.getRollDeg() * 0.85F);
         }
 
         this.setDeltaMovement(nextVx, nextVy, nextVz);
@@ -2288,11 +2611,19 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 gcPlayer.setRocketData(navData);
 
                 sp.galacticraft$openCelestialScreen(navData);
+                int stationCoresInRocket = dev.galacticraft.mod.network.c2s.SatelliteCreationPayload.countStationCoreModulesInRocket(sp);
+                net.minecraft.core.Holder<dev.galacticraft.api.universe.celestialbody.CelestialBody<?, ?>> currentBody = serverLevel.galacticraft$getCelestialBody();
+                if (currentBody == null) {
+                    currentBody = sp.registryAccess()
+                            .registryOrThrow(dev.galacticraft.api.registry.AddonRegistries.CELESTIAL_BODY)
+                            .getHolderOrThrow(dev.galacticraft.mod.content.GCCelestialBodies.EARTH);
+                }
                 ServerPlayNetworking.send(sp, new OpenCelestialScreenPayload(
                         navData,
-                        serverLevel.galacticraft$getCelestialBody(),
+                        currentBody,
                         Galacticraft.CONFIG.enableSpaceStationCreation(),
-                        GCConfigUtil.disabledCelestialScreenDestinations(sp.getServer())
+                        GCConfigUtil.disabledCelestialScreenDestinations(sp.getServer()),
+                        stationCoresInRocket
                 ));
             }
         }
@@ -2587,6 +2918,196 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         }
     }
 
+    public void setDockingAutoEnabled(boolean enabled) {
+        this.entityData.set(DOCKING_AUTO_ENABLED, enabled);
+    }
+
+    public void beginUndocking(@Nullable ServerPlayer pilot) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            BlockPos portPos = this.getDockingTargetPos();
+            if (!portPos.equals(BlockPos.ZERO)
+                    && serverLevel.getBlockEntity(portPos) instanceof dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity port) {
+                port.clearReservation(serverLevel);
+            }
+            serverLevel.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 1.0F, 0.75F);
+        }
+        this.undockTicksRemaining = 60;
+        this.setFlightPhase(FlightPhase.UNDOCKING);
+        if (pilot != null) {
+            pilot.displayClientMessage(Component.translatable("ui.galacticraft.docking.undocking").withStyle(ChatFormatting.AQUA), true);
+        }
+    }
+
+    private void tickOrbitalDocking(ServerLevel serverLevel) {
+        if (this.dockBounceCooldown > 0) {
+            this.dockBounceCooldown--;
+        }
+
+        BlockPos portPos = this.getDockingTargetPos();
+        if (portPos.equals(BlockPos.ZERO)
+                || !(serverLevel.getBlockEntity(portPos) instanceof dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity port)) {
+            this.setFlightPhase(FlightPhase.ORBITAL_HOVER);
+            this.setDeltaMovement(Vec3.ZERO);
+            for (Entity passenger : this.getPassengers()) {
+                if (passenger instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.translatable("ui.galacticraft.docking.no_port_hover").withStyle(ChatFormatting.GOLD), true);
+                }
+            }
+            return;
+        }
+
+        Direction outward = this.getDockingPortFacing();
+        Direction right = outward.getClockWise();
+        float targetYaw = outward.getOpposite().toYRot();
+        this.entityData.set(PITCH_DEG, 90.0F);
+        this.entityData.set(YAW_DEG, targetYaw);
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(CURRENT_TWR, 0.0F);
+        this.entityData.set(CURRENT_G_LOAD, 0.0F);
+        this.entityData.set(CAMERA_SHAKE, 0.0F);
+
+        DockingTelemetry telemetry = this.computeDockingTelemetry();
+        Vec3 vel = this.getDeltaMovement();
+        double vx = vel.x;
+        double vy = vel.y;
+        double vz = vel.z;
+        boolean rcsFiring = false;
+
+        if (this.isDockingAutoEnabled()) {
+            // Smooth PD / Hermite docking controller (2.50 m/s -> 0.30 m/s soft-capture).
+            double desiredClosingMs = Mth.clamp(telemetry.deltaZ() * 0.22D, 0.30D, 2.50D);
+            double desiredLateralMs = Mth.clamp(-telemetry.deltaX() * 0.65D, -1.60D, 1.60D);
+            double desiredVerticalMs = Mth.clamp(-telemetry.deltaY() * 0.65D, -1.60D, 1.60D);
+
+            double targetVx = (-outward.getStepX() * desiredClosingMs + right.getStepX() * desiredLateralMs) / 20.0D;
+            double targetVy = desiredVerticalMs / 20.0D;
+            double targetVz = (-outward.getStepZ() * desiredClosingMs + right.getStepZ() * desiredLateralMs) / 20.0D;
+
+            double gain = 0.22D;
+            vx += (targetVx - vx) * gain;
+            vy += (targetVy - vy) * gain;
+            vz += (targetVz - vz) * gain;
+
+            float roll = Mth.wrapDegrees(this.getRollDeg());
+            if (Math.abs(roll) > 0.25F) {
+                float step = Math.min(Math.abs(roll), 1.4F);
+                this.entityData.set(ROLL_DEG, roll - Math.signum(roll) * step);
+                rcsFiring = true;
+            } else {
+                this.entityData.set(ROLL_DEG, 0.0F);
+            }
+            if (Math.abs(telemetry.deltaX()) > 0.08D || Math.abs(telemetry.deltaY()) > 0.08D) {
+                rcsFiring = true;
+            }
+        } else {
+            // Manual RCS minigame controls: WASD (vertical/lateral), Space/Shift (forward/brake), Q/E (roll).
+            double rcsAccel = 0.012D;
+            double axialAccel = 0.014D;
+            if (Math.abs(this.pilotPitchInput) > 0.01F) {
+                vy += this.pilotPitchInput * rcsAccel;
+                rcsFiring = true;
+            }
+            if (Math.abs(this.pilotYawInput) > 0.01F) {
+                vx += right.getStepX() * this.pilotYawInput * rcsAccel;
+                vz += right.getStepZ() * this.pilotYawInput * rcsAccel;
+                rcsFiring = true;
+            }
+            if (Math.abs(this.pilotThrottleDelta) > 0.01F) {
+                vx += -outward.getStepX() * this.pilotThrottleDelta * axialAccel;
+                vz += -outward.getStepZ() * this.pilotThrottleDelta * axialAccel;
+                rcsFiring = true;
+            }
+            if (Math.abs(this.pilotRollInput) > 0.01F) {
+                this.entityData.set(ROLL_DEG, Mth.wrapDegrees(this.getRollDeg() + this.pilotRollInput * 1.5F));
+                rcsFiring = true;
+            }
+            // Gentle orbital stabilization damping for responsive manual feel.
+            vx *= 0.985D;
+            vy *= 0.985D;
+            vz *= 0.985D;
+        }
+
+        double maxSpeedPerTick = 0.20D; // 4.0 m/s
+        vx = Mth.clamp(vx, -maxSpeedPerTick, maxSpeedPerTick);
+        vy = Mth.clamp(vy, -maxSpeedPerTick, maxSpeedPerTick);
+        vz = Mth.clamp(vz, -maxSpeedPerTick, maxSpeedPerTick);
+
+        this.setDeltaMovement(vx, vy, vz);
+        this.setPos(this.getX() + vx, this.getY() + vy, this.getZ() + vz);
+        this.setOnGround(false);
+
+        if (rcsFiring && this.flightTicks % 3 == 0) {
+            serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(), 2, 0.35D, 0.35D, 0.35D, 0.02D);
+        }
+
+        DockingTelemetry post = this.computeDockingTelemetry();
+        if (post.deltaZ() <= 0.25D) {
+            if (post.alignedForCapture()) {
+                double standoffLength = Math.max(2.0D, this.getTotalHeightBlocks()) + 0.65D;
+                this.setPos(
+                        portPos.getX() + 0.5D + outward.getStepX() * standoffLength,
+                        portPos.getY() + 0.5D,
+                        portPos.getZ() + 0.5D + outward.getStepZ() * standoffLength
+                );
+                this.entityData.set(ROLL_DEG, 0.0F);
+                this.setDeltaMovement(Vec3.ZERO);
+                this.setFlightPhase(FlightPhase.DOCKED);
+                port.setDocked(serverLevel, this.getUUID());
+                serverLevel.playSound(null, this.blockPosition(), SoundEvents.PISTON_CONTRACT, SoundSource.NEUTRAL, 1.1F, 0.85F);
+                for (Entity passenger : this.getPassengers()) {
+                    if (passenger instanceof ServerPlayer sp) {
+                        sp.displayClientMessage(Component.translatable("ui.galacticraft.docking.captured").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
+                    }
+                }
+            } else if (this.dockBounceCooldown == 0) {
+                // Soft non-destructive collar bounce when misaligned.
+                this.dockBounceCooldown = 20;
+                this.setDeltaMovement(outward.getStepX() * 0.12D, 0.0D, outward.getStepZ() * 0.12D);
+                serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.45F, 1.5F);
+                for (Entity passenger : this.getPassengers()) {
+                    if (passenger instanceof ServerPlayer sp) {
+                        sp.displayClientMessage(Component.translatable("ui.galacticraft.docking.misaligned_bounce").withStyle(ChatFormatting.GOLD), true);
+                    }
+                }
+            }
+        }
+    }
+
+    private void tickDocked(ServerLevel serverLevel) {
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(CURRENT_TWR, 0.0F);
+        this.entityData.set(CURRENT_G_LOAD, 0.0F);
+        this.entityData.set(CAMERA_SHAKE, 0.0F);
+        this.setDeltaMovement(Vec3.ZERO);
+    }
+
+    private void tickUndocking(ServerLevel serverLevel) {
+        Direction outward = this.getDockingPortFacing();
+        double backSpeed = 0.025D; // 0.50 m/s
+        this.setDeltaMovement(outward.getStepX() * backSpeed, 0.0D, outward.getStepZ() * backSpeed);
+        this.setPos(this.getX() + outward.getStepX() * backSpeed, this.getY(), this.getZ() + outward.getStepZ() * backSpeed);
+        if (this.flightTicks % 3 == 0) {
+            serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(), 2, 0.25D, 0.25D, 0.25D, 0.02D);
+        }
+        this.undockTicksRemaining--;
+        if (this.undockTicksRemaining <= 0) {
+            if (!this.getPassengers().isEmpty()) {
+                this.handleOrbitalEscape(serverLevel);
+            } else {
+                this.setDeltaMovement(Vec3.ZERO);
+                this.setFlightPhase(FlightPhase.ORBITAL_HOVER);
+            }
+        }
+    }
+
+    private void tickOrbitalHover(ServerLevel serverLevel) {
+        this.entityData.set(THROTTLE, 0.0F);
+        this.entityData.set(CURRENT_TWR, 0.0F);
+        this.entityData.set(CURRENT_G_LOAD, 0.0F);
+        this.entityData.set(CAMERA_SHAKE, 0.0F);
+        this.setDeltaMovement(Vec3.ZERO);
+    }
+
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.contains("AssemblyGraph")) {
@@ -2605,6 +3126,14 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.entityData.set(PARACHUTES_DEPLOYED, tag.getBoolean("ParachutesDeployed"));
         this.entityData.set(ACTIVE_FAILURE_MASK, tag.getInt("FailureMask"));
         this.entityData.set(HOT_STAGE_TICKS, tag.getInt("HotStageTicks"));
+        if (tag.contains("DockingTargetPos", Tag.TAG_LONG)) {
+            this.entityData.set(DOCKING_TARGET_POS, BlockPos.of(tag.getLong("DockingTargetPos")));
+        }
+        if (tag.contains("DockingPortFacing")) {
+            this.entityData.set(DOCKING_PORT_FACING, tag.getInt("DockingPortFacing"));
+        }
+        this.entityData.set(DOCKING_AUTO_ENABLED, tag.getBoolean("DockingAutoEnabled"));
+        this.undockTicksRemaining = tag.getInt("UndockTicks");
         this.launchSurfaceY = tag.contains("LaunchSurfaceY") ? tag.getDouble("LaunchSurfaceY") : 64.0;
         this.maxReachedAgl = Math.max(0.0, tag.getDouble("MaxReachedAgl"));
         this.storedEnergyGj = Math.max(0L, tag.getLong("StoredEnergyGj"));
@@ -2677,6 +3206,13 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         tag.putBoolean("ParachutesDeployed", this.isParachutesDeployed());
         tag.putInt("FailureMask", this.getActiveFailureMask());
         tag.putInt("HotStageTicks", this.getHotStageTicks());
+        BlockPos dockTarget = this.getDockingTargetPos();
+        if (!dockTarget.equals(BlockPos.ZERO)) {
+            tag.putLong("DockingTargetPos", dockTarget.asLong());
+        }
+        tag.putInt("DockingPortFacing", this.entityData.get(DOCKING_PORT_FACING));
+        tag.putBoolean("DockingAutoEnabled", this.isDockingAutoEnabled());
+        tag.putInt("UndockTicks", this.undockTicksRemaining);
         tag.putDouble("LaunchSurfaceY", this.launchSurfaceY);
         tag.putDouble("MaxReachedAgl", this.maxReachedAgl);
         tag.putLong("StoredEnergyGj", this.storedEnergyGj);

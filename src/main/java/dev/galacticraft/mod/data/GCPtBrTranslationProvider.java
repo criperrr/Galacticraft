@@ -380,6 +380,55 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("message.galacticraft.vehicle.packed_crate", "Veículo empacotado em Caixa %sx%s");
         builder.add("message.galacticraft.vehicle.no_seat_installed", "Instale um Assento de Piloto antes de dirigir");
         builder.add("message.galacticraft.vehicle.missing_parts", "Peças obrigatórias faltando: %s");
+
+        // Space Station Refactor (Phases 1-4)
+        builder.add("block.galacticraft.gravity_normalizer", "Normalizador de Gravidade");
+        builder.add("block.galacticraft.station_controller", "Controlador da Estação");
+        builder.add("block.galacticraft.docking_port", "Porta de Acoplamento Orbital");
+        builder.add("item.galacticraft.station_core_module", "Módulo Núcleo de Estação Espacial");
+        builder.add("tooltip.galacticraft.gravity_normalizer.description", "Gera campo de gravidade artificial ajustável (0,16g-2,00g) em modo Raio Aproximado ou Sala Selada com raio inversamente proporcional à força.");
+        builder.add("tooltip.galacticraft.station_controller.description", "Terminal de comando da estação orbital para telemetria (tempo em órbita, energia, oxigênio), nome, permissões da equipe e visibilidade pública/privada.");
+        builder.add("tooltip.galacticraft.docking_port.description", "Colar horizontal de acoplamento para foguetes modulares com sinalizadores de alinhamento e validação de corredor.");
+        builder.add("ui.galacticraft.orbital_boundary_warning", "Aproximando-se do perímetro orbital — permaneça até 160m do núcleo");
+        builder.add("ui.galacticraft.orbital_boundary_return", "Contenção orbital ativa — retornando suavemente ao núcleo da estação");
+        builder.add("ui.galacticraft.gravity_normalizer.mode.approximate_radius", "Raio Aproximado");
+        builder.add("ui.galacticraft.gravity_normalizer.mode.sealed_flood_fill", "Sala Selada");
+        builder.add("ui.galacticraft.gravity_normalizer.preview_on", "Grade: ON");
+        builder.add("ui.galacticraft.gravity_normalizer.preview_off", "Grade: OFF");
+        builder.add("ui.galacticraft.station_core_required", "Lance um Módulo Núcleo de Estação Espacial no porão do foguete para fundar a estação!");
+        builder.add("ui.galacticraft.station_limit_reached", "Limite orbital atingido: máximo de %s estações por corpo celeste!");
+        builder.add("ui.galacticraft.docking_port.ready", "Porta de Acoplamento (%s): Pronta — Corredor livre");
+        builder.add("ui.galacticraft.docking_port.approaching", "Porta de Acoplamento (%s): Nave em aproximação");
+        builder.add("ui.galacticraft.docking_port.docked", "Porta de Acoplamento (%s): Acoplamento confirmado");
+        builder.add("ui.galacticraft.docking_port.obstructed", "Porta de Acoplamento (%s): Corredor obstruído!");
+        builder.add("ui.galacticraft.docking_port.boarded", "[ACOPLADO] Embarcado na nave — U / Espaço para desacoplar ou Shift para desembarcar");
+        builder.add("ui.galacticraft.docking_port.rocket_full", "O foguete acoplado não possui assentos livres!");
+        builder.add("ui.galacticraft.station_controller.locked", "TERMINAL BLOQUEADO");
+        builder.add("ui.galacticraft.station_controller.no_power", "Sem Energia");
+        builder.add("ui.galacticraft.station_controller.insert_battery", "Insira Bateria ou Cabo");
+        builder.add("ui.galacticraft.station_controller.not_in_station", "Fora de Estação Orbital");
+        builder.add("ui.galacticraft.station_controller.no_permission", "Apenas o dono ou membros da equipe podem alterar configurações!");
+        builder.add("ui.galacticraft.station_controller.player_not_found", "Jogador '%s' não encontrado!");
+        builder.add("ui.galacticraft.station_controller.tab.info", "INFO");
+        builder.add("ui.galacticraft.station_controller.tab.config", "CONFIG");
+        builder.add("ui.galacticraft.station_controller.tab.team", "EQUIPE");
+        builder.add("ui.galacticraft.station_controller.orbit_time", "Órbita: %s");
+        builder.add("ui.galacticraft.station_controller.owner", "Dono: %s");
+        builder.add("ui.galacticraft.station_controller.save", "Salvar");
+        builder.add("ui.galacticraft.station_controller.visibility_public", "Visibilidade: PÚBLICA");
+        builder.add("ui.galacticraft.station_controller.visibility_private", "Visibilidade: PRIVADA");
+        builder.add("ui.galacticraft.station_controller.read_only", "Somente leitura");
+        builder.add("ui.galacticraft.station_controller.player_hint", "Nome do jogador...");
+        builder.add("ui.galacticraft.station_controller.no_team", "Nenhum jogador na equipe");
+        builder.add("ui.galacticraft.station_controller.team_count", "Equipe: %s membros");
+        builder.add("ui.galacticraft.docking.auto_enabled", "[AUTO-DOCK] Piloto automático ativado — alinhando ao colar");
+        builder.add("ui.galacticraft.docking.manual_enabled", "[RCS MANUAL] Controle manual ativo — WASD / Espaço-Shift / Q-E");
+        builder.add("ui.galacticraft.docking.captured", "[ACOPLADO] Captura confirmada — Shift para desembarcar ou U para desacoplar");
+        builder.add("ui.galacticraft.docking.misaligned_bounce", "[TOQUE DESALINHADO] Alinhe dX/dY <= 0,35m, Roll <= 5°, V <= 0,65m/s ou pressione G");
+        builder.add("ui.galacticraft.docking.undocking", "[DESACOPLANDO] Impulso RCS reverso iniciado (3,0s)");
+        builder.add("ui.galacticraft.docking.no_port_hover", "[ESPERA ORBITAL] Nenhuma porta livre — estacionando com segurança a 32m");
+        builder.add("tooltip.galacticraft.station_module.footprint", "Espaço no Foguete: %sx%s slots");
+        builder.add("tooltip.galacticraft.station_module.core", "Lance no porão de um foguete para implantar o núcleo da estação orbital em 0g.");
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

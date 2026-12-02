@@ -47,8 +47,15 @@ public record SatelliteUpdatePayload(SatelliteConfig config) implements C2SPaylo
 
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
-        ((SatelliteAccessor) context.server()).galacticraft$updateSatellite(new CelestialBody<>(SatelliteType.INSTANCE, this.config));
-        context.server().getPlayerList().broadcastAll(ServerPlayNetworking.createS2CPacket(new UpdateSatellitePayload(this.config)));
+        SatelliteAccessor accessor = (SatelliteAccessor) context.server();
+        CelestialBody<SatelliteConfig, SatelliteType> existing = accessor.galacticraft$getSatellites().get(this.config.getId());
+        if (existing == null || !existing.config().getOwnershipData().canManage(context.player())) {
+            return;
+        }
+        // Only allow renaming via the Celestial Screen rename dialog; preserve authoritative ownership & creation time.
+        existing.config().setCustomName(this.config.getCustomName());
+        accessor.galacticraft$updateSatellite(existing);
+        context.server().getPlayerList().broadcastAll(ServerPlayNetworking.createS2CPacket(new UpdateSatellitePayload(existing.config())));
     }
 
     @Override

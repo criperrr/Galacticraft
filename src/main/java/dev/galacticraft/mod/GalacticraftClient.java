@@ -161,12 +161,32 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.OXYGEN_BUBBLE_DISTRIBUTOR, OxygenBubbleDistributorScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_STORAGE_MODULE, OxygenStorageModuleScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_SEALER, OxygenSealerScreen::new);
+        MenuScreens.register(GCMenuTypes.GRAVITY_NORMALIZER, GravityNormalizerScreen::new);
+        MenuScreens.register(GCMenuTypes.STATION_CONTROLLER, StationControllerScreen::new);
         MenuScreens.register(GCMenuTypes.FUEL_LOADER, FuelLoaderScreen::new);
         MenuScreens.register(GCMenuTypes.CARGO_LOADER, CargoLoaderScreen::new);
         MenuScreens.register(GCMenuTypes.CARGO_UNLOADER, CargoUnloaderScreen::new);
         MenuScreens.register(GCMenuTypes.LAUNCH_CONTROLLER, LaunchControllerScreen::new);
         MenuScreens.register(GCMenuTypes.LANDING_PAD_TERMINAL, LandingPadTerminalScreen::new);
         dev.galacticraft.mod.network.s2c.SyncLaunchDestinationsPayload.CLIENT_HANDLER = LaunchControllerScreen::onDestinationsSynced;
+        dev.galacticraft.mod.network.s2c.GravityFieldsSyncPayload.CLIENT_HANDLER = payload -> dev.galacticraft.mod.gravity.GravityFieldManager.applyClientSync(
+                net.minecraft.client.Minecraft.getInstance().level,
+                payload.dimensionId(),
+                payload.entries()
+        );
+        dev.galacticraft.mod.network.s2c.StationControllerSyncPayload.CLIENT_HANDLER = payload -> {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player != null && mc.player.containerMenu instanceof dev.galacticraft.mod.screen.StationControllerMenu menu
+                    && menu.blockPos.equals(payload.pos())) {
+                menu.applyMetadata(
+                        payload.stationName(),
+                        payload.ownerName(),
+                        payload.stationPublic(),
+                        payload.canManage(),
+                        payload.trustedNames()
+                );
+            }
+        };
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);
         MenuScreens.register(GCMenuTypes.HANGAR_TERMINAL, HangarTerminalScreen::new);

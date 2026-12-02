@@ -194,6 +194,44 @@ public final class UnmannedOrbitalDispatchManager {
     }
 
     /**
+     * Searches orbiting unmanned rockets owned by {@code ownerUuid} (or active operator selection)
+     * and consumes one unit of {@code item} from their spatial cargo bay if present.
+     */
+    public static boolean consumeCargoItemForOwner(@NotNull MinecraftServer server, @NotNull UUID ownerUuid, @NotNull net.minecraft.world.item.Item item) {
+        OrbitStorage data = storage(server);
+        Integer selectedId = ACTIVE_OPERATOR_SELECTION.get(ownerUuid);
+        if (selectedId != null) {
+            OrbitingUnmannedRocket selected = data.get(selectedId);
+            if (selected != null && consumeFromStacks(selected.cargoStacks(), item)) {
+                data.setDirty();
+                return true;
+            }
+        }
+        for (OrbitingUnmannedRocket rocket : data.all()) {
+            if ((rocket.ownerUuid() == null || rocket.ownerUuid().equals(ownerUuid))
+                    && consumeFromStacks(rocket.cargoStacks(), item)) {
+                data.setDirty();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean consumeFromStacks(NonNullList<ItemStack> stacks, net.minecraft.world.item.Item item) {
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack stack = stacks.get(i);
+            if (!stack.isEmpty() && stack.is(item)) {
+                stack.shrink(1);
+                if (stack.isEmpty()) {
+                    stacks.set(i, ItemStack.EMPTY);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Re-opens the unmanned orbital dispatch map for an already-orbiting rocket selected from the
      * Hangar Terminal {@code Remoto} tab.
      */
@@ -268,6 +306,9 @@ public final class UnmannedOrbitalDispatchManager {
 
         Registry<CelestialBody<?, ?>> bodies = server.registryAccess().registryOrThrow(AddonRegistries.CELESTIAL_BODY);
         CelestialBody<?, ?> body = bodies.get(bodyId);
+        if (body == null) {
+            body = ((dev.galacticraft.api.accessor.SatelliteAccessor) server).galacticraft$getSatellites().get(bodyId);
+        }
         if (body == null || !(body.type() instanceof Landable landable)) {
             operator.displayClientMessage(
                     Component.literal("[ÓRBITA] Corpo celeste inválido para pouso — foguete mantido em órbita.").withStyle(ChatFormatting.RED),

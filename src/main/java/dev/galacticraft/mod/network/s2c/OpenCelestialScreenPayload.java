@@ -44,8 +44,18 @@ public record OpenCelestialScreenPayload(
         @Nullable RocketData data,
         Holder<CelestialBody<?, ?>> celestialBody,
         boolean canCreateStations,
-        List<ResourceLocation> disabledDestinations
+        List<ResourceLocation> disabledDestinations,
+        int rocketStationCoreCount
 ) implements S2CPayload {
+    public OpenCelestialScreenPayload(
+            @Nullable RocketData data,
+            Holder<CelestialBody<?, ?>> celestialBody,
+            boolean canCreateStations,
+            List<ResourceLocation> disabledDestinations
+    ) {
+        this(data, celestialBody, canCreateStations, disabledDestinations, 0);
+    }
+
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenCelestialScreenPayload> STREAM_CODEC = StreamCodec.composite(
             StreamCodecs.ofNullable(RocketData.STREAM_CODEC),
             OpenCelestialScreenPayload::data,
@@ -55,6 +65,8 @@ public record OpenCelestialScreenPayload(
             OpenCelestialScreenPayload::canCreateStations,
             ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list()),
             OpenCelestialScreenPayload::disabledDestinations,
+            ByteBufCodecs.VAR_INT,
+            OpenCelestialScreenPayload::rocketStationCoreCount,
             OpenCelestialScreenPayload::new
     );
 

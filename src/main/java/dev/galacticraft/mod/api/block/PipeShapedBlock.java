@@ -73,6 +73,9 @@ public abstract class PipeShapedBlock<BE extends BlockEntity & Connected> extend
 
             boolean currentlyConnected = pipe.getConnections()[side.get3DDataValue()];
             pipe.getConnections()[side.get3DDataValue()] = canConnect;
+            if (canConnect != currentlyConnected && pipe instanceof BlockEntity be) {
+                be.setChanged();
+            }
             level.sendBlockUpdated(pos, currentState, currentState, Block.UPDATE_IMMEDIATE);
             return canConnect != currentlyConnected;
         } else {
@@ -83,9 +86,19 @@ public abstract class PipeShapedBlock<BE extends BlockEntity & Connected> extend
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
         super.setPlacedBy(level, pos, state, placer, itemStack);
+        this.refreshConnections(level, pos, state);
+    }
 
+    /**
+     * Recomputes all 6 neighbor connections for this conduit on a live {@link Level}
+     * (used after structure/chunk generation where {@code setPlacedBy} does not execute).
+     */
+    public void refreshConnections(Level level, BlockPos pos, BlockState state) {
         for (Direction direction : Direction.values()) {
-            this.updateConnection(state, pos, direction, pos.relative(direction), level);
+            BlockPos neighborPos = pos.relative(direction);
+            if (this.updateConnection(state, pos, direction, neighborPos, level)) {
+                this.onConnectionChanged(level, pos, direction, neighborPos);
+            }
         }
     }
 

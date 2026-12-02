@@ -22,8 +22,8 @@
 
 package dev.galacticraft.mod.network.c2s;
 
+import dev.galacticraft.api.accessor.SatelliteAccessor;
 import dev.galacticraft.api.registry.AddonRegistries;
-import dev.galacticraft.api.satellite.SatelliteRecipe;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.universe.celestialbody.satellite.Orbitable;
 import dev.galacticraft.api.util.StreamCodecs;
@@ -31,18 +31,26 @@ import dev.galacticraft.impl.network.c2s.C2SPayload;
 import dev.galacticraft.impl.universe.celestialbody.type.SatelliteType;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
+import dev.galacticraft.mod.attachments.GCServerPlayer;
 import dev.galacticraft.mod.config.GCConfigUtil;
 import dev.galacticraft.mod.content.advancements.GCTriggers;
+import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.content.rocket.launch.UnmannedOrbitalDispatchManager;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Locale;
 
 public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) implements C2SPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, SatelliteCreationPayload> STREAM_CODEC =
@@ -78,7 +86,28 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
                 return;
             }
 
-            ResourceLocation satelliteId = ResourceLocation.parse(this.body.location() + "_" + context.player().getScoreboardName().toLowerCase(Locale.ROOT));
+            var existingSatellites = ((SatelliteAccessor) context.server()).galacticraft$getSatellites();
+            int existingAtBody = SatelliteType.countStationsForParent(existingSatellites, this.body);
+            if (existingAtBody >= SatelliteType.MAX_STATIONS_PER_BODY) {
+                context.player().displayClientMessage(
+                        Component.translatable("ui.galacticraft.station_limit_reached", SatelliteType.MAX_STATIONS_PER_BODY)
+                                .withStyle(ChatFormatting.RED),
+                        true
+                );
+                Constant.LOGGER.info(
+                        "Blocked space station creation for {} around {} because limit of {} stations was reached.",
+                        context.player().getScoreboardName(),
+                        this.body.location(),
+                        SatelliteType.MAX_STATIONS_PER_BODY
+                );
+                return;
+            }
+
+            ResourceLocation satelliteId = SatelliteType.allocateSatelliteId(
+                    this.body,
+                    context.player().getScoreboardName(),
+                    existingSatellites.keySet()
+            );
 
             if (GCConfigUtil.isDimensionDisabled(
                     context.server(),
@@ -93,25 +122,17 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
                 return;
             }
 
-            if (!context.player().hasInfiniteMaterials()) {
-                SatelliteRecipe recipe = orbitable.satelliteRecipe(parentBody.config());
-
-                if (recipe == null) {
-                    Constant.LOGGER.warn(
-                            "Blocked satellite creation request from {} because {} has no satellite recipe.",
-                            context.player().getScoreboardName(),
-                            body.location()
-                    );
-                    return;
-                }
-
-                if (!recipe.handle(context.player().getInventory())) {
-                    Constant.LOGGER.error(
-                            "Unable to remove the required ingredients for the satellite recipe from player {}.",
-                            context.player().getScoreboardName()
-                    );
-                    return;
-                }
+            boolean consumedFromRocket = consumeStationCoreModuleFromRocket(context.server(), context.player());
+            if (!consumedFromRocket && !context.player().hasInfiniteMaterials()) {
+                context.player().displayClientMessage(
+                        Component.translatable("ui.galacticraft.station_core_required").withStyle(ChatFormatting.RED),
+                        true
+                );
+                Constant.LOGGER.info(
+                        "Blocked space station creation for {} because no Station Core Module was found in rocket cargo bay.",
+                        context.player().getScoreboardName()
+                );
+                return;
             }
 
             SatelliteType.registerSatellite(
@@ -130,6 +151,43 @@ public record SatelliteCreationPayload(ResourceKey<CelestialBody<?, ?>> body) im
                     e
             );
         }
+    }
+
+    /**
+     * Option A station deployment: consumes one {@code station_core_module} strictly from the
+     * launched rocket's cargo bay (manned rocket stacks or orbiting unmanned rocket).
+     */
+    public static boolean consumeStationCoreModuleFromRocket(@NotNull MinecraftServer server, @NotNull ServerPlayer player) {
+        GCServerPlayer gcPlayer = GCServerPlayer.get(player);
+        NonNullList<ItemStack> rocketStacks = gcPlayer.getRocketStacks();
+        for (int i = 0; i < rocketStacks.size(); i++) {
+            ItemStack stack = rocketStacks.get(i);
+            if (!stack.isEmpty() && stack.is(GCItems.STATION_CORE_MODULE)) {
+                stack.shrink(1);
+                if (stack.isEmpty()) {
+                    rocketStacks.set(i, ItemStack.EMPTY);
+                }
+                return true;
+            }
+        }
+
+        return UnmannedOrbitalDispatchManager.consumeCargoItemForOwner(server, player.getUUID(), GCItems.STATION_CORE_MODULE);
+    }
+
+    /**
+     * Counts how many {@code station_core_module} items are currently loaded in the player's
+     * launched rocket cargo bay.
+     */
+    public static int countStationCoreModulesInRocket(@NotNull ServerPlayer player) {
+        int count = 0;
+        NonNullList<ItemStack> rocketStacks = GCServerPlayer.get(player).getRocketStacks();
+        for (int i = 0; i < rocketStacks.size(); i++) {
+            ItemStack stack = rocketStacks.get(i);
+            if (!stack.isEmpty() && stack.is(GCItems.STATION_CORE_MODULE)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
     }
 
     @Override

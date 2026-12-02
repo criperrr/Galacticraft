@@ -23,12 +23,11 @@
 package dev.galacticraft.mod.mixin.client;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import dev.galacticraft.api.universe.celestialbody.CelestialBody;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
 import dev.galacticraft.mod.tag.GCItemTags;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.layers.CapeLayer;
-import net.minecraft.core.Holder;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import org.spongepowered.asm.mixin.Mixin;
@@ -55,8 +54,7 @@ public class CapeLayerMixin {
 
     @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;sin(F)F", ordinal = 1))
     private float galacticraft$reduceFlappingFrequency(float angle, @Local AbstractClientPlayer player) {
-        Holder<CelestialBody<?, ?>> holder = player.level().galacticraft$getCelestialBody();
-        if (holder != null && holder.value().gravity() < 0.8) {
+        if (GravityFieldLookup.getEffectiveGravity(player.level(), player.getX(), player.getY(), player.getZ()) < 0.8F) {
             Container inv = player.galacticraft$getOxygenTanks();
             if (inv.getItem(0).is(GCItemTags.OXYGEN_TANKS) || inv.getItem(1).is(GCItemTags.OXYGEN_TANKS)) {
                 angle /= 6.0F;

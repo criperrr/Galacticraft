@@ -53,6 +53,9 @@ public record ModularRocketControlPayload(
     public static final int FLAG_TOGGLE_LANDING_GEAR = 1 << 3;
     public static final int FLAG_RETRO_BURN = 1 << 4;
     public static final int FLAG_ENGINE_CUTOFF = 1 << 5;
+    public static final int FLAG_ROLL_LEFT = 1 << 6;
+    public static final int FLAG_ROLL_RIGHT = 1 << 7;
+    public static final int FLAG_UNDOCK = 1 << 8;
 
     public static final ResourceLocation ID = Constant.id("modular_rocket_control");
     public static final CustomPacketPayload.Type<ModularRocketControlPayload> TYPE = new CustomPacketPayload.Type<>(ID);
@@ -100,6 +103,8 @@ public record ModularRocketControlPayload(
             float safePitch = Float.isFinite(this.pitchInput) ? Math.clamp(this.pitchInput, -1.0F, 1.0F) : 0.0F;
             float safeYaw = Float.isFinite(this.yawInput) ? Math.clamp(this.yawInput, -1.0F, 1.0F) : 0.0F;
             float safeThrottle = Float.isFinite(this.throttleDelta) ? Math.clamp(this.throttleDelta, -1.0F, 1.0F) : 0.0F;
+            float rollInput = ((this.actionFlags & FLAG_ROLL_RIGHT) != 0 ? 1.0F : 0.0F)
+                    - ((this.actionFlags & FLAG_ROLL_LEFT) != 0 ? 1.0F : 0.0F);
             rocket.applyPilotControl(
                     player,
                     safePitch,
@@ -109,7 +114,9 @@ public record ModularRocketControlPayload(
                     (this.actionFlags & FLAG_TOGGLE_AUTOPILOT) != 0,
                     (this.actionFlags & FLAG_TOGGLE_LANDING_GEAR) != 0,
                     (this.actionFlags & FLAG_RETRO_BURN) != 0,
-                    (this.actionFlags & FLAG_ENGINE_CUTOFF) != 0
+                    (this.actionFlags & FLAG_ENGINE_CUTOFF) != 0,
+                    rollInput,
+                    (this.actionFlags & FLAG_UNDOCK) != 0
             );
         }
         if (lesAbort) {

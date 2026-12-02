@@ -22,7 +22,7 @@
 
 package dev.galacticraft.mod.mixin.client;
 
-import dev.galacticraft.api.universe.celestialbody.CelestialBody;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
 import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.content.item.AerospaceManualItem;
@@ -31,11 +31,11 @@ import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.core.Holder;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -82,8 +82,10 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> extends EntityM
 
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getMainArm()Lnet/minecraft/world/entity/HumanoidArm;"))
     private void gc$modifyPlayerAnim(LivingEntity entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
-        Holder<CelestialBody<?, ?>> holder = entity.level().galacticraft$getCelestialBody();
-        if (holder != null && holder.value().gravity() < 0.8) {
+        if (entity.getPose() == Pose.SWIMMING || entity.getSwimAmount(1.0F) > 0.01F) {
+            return;
+        }
+        if (GravityFieldLookup.getEffectiveGravity(entity.level(), entity.getX(), entity.getY(), entity.getZ()) < 0.8F) {
             float angularSwingArm = Mth.cos(f * 0.1162F) * 2.0F * g;
             this.leftArm.xRot = angularSwingArm;
             this.rightArm.xRot = -angularSwingArm;
@@ -100,9 +102,8 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> extends EntityM
         boolean offHand = entity.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof RocketItem;
         if (mainHand || offHand) {
             if (entity.getVehicle() instanceof AdvancedVehicle) {
-                Holder<CelestialBody<?, ?>> holder = entity.level().galacticraft$getCelestialBody();
                 float angularSwingArm;
-                if (holder != null && holder.value().gravity() < 0.8) {
+                if (GravityFieldLookup.getEffectiveGravity(entity.level(), entity.getX(), entity.getY(), entity.getZ()) < 0.8F) {
                     angularSwingArm = Mth.cos(f * 0.1162F) * 2.0F * g;
                 } else {
                     angularSwingArm = Mth.cos(f * 0.6662F) * g;

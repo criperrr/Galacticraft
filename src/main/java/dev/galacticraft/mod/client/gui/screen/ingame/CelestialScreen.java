@@ -33,6 +33,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
+import dev.galacticraft.api.accessor.SatelliteAccessor;
 import dev.galacticraft.api.client.accessor.ClientSatelliteAccessor;
 import dev.galacticraft.api.registry.AddonRegistries;
 import dev.galacticraft.api.satellite.Satellite;
@@ -158,11 +159,37 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     public CelestialScreen(Component title) {
         super(title);
 
-        this.bodiesToRender.addAll(this.celestialBodies.stream().toList());
-        this.bodiesToRender.sort((o1, o2) -> Float.compare(o1.position().lineScale(), o2.position().lineScale()));
+        for (CelestialBody<?, ?> body : this.celestialBodies) {
+            if (!body.isSatellite()) {
+                this.bodiesToRender.add(body);
+            }
+        }
 
         ClientSatelliteAccessor accessor = (ClientSatelliteAccessor) Objects.requireNonNull(Minecraft.getInstance().getConnection());
+        this.bodiesToRender.addAll(((SatelliteAccessor) accessor).galacticraft$getSatellites().values());
+        this.sortBodiesToRender();
+
         accessor.addListener(this);
+    }
+
+    protected void sortBodiesToRender() {
+        this.bodiesToRender.sort((o1, o2) -> {
+            int layerCmp = Integer.compare(this.renderLayerOrder(o1), this.renderLayerOrder(o2));
+            return layerCmp != 0 ? layerCmp : Float.compare(o1.position().lineScale(), o2.position().lineScale());
+        });
+    }
+
+    private int renderLayerOrder(CelestialBody<?, ?> body) {
+        if (this.isStar(body)) {
+            return 0;
+        }
+        if (this.isPlanet(body)) {
+            return 1;
+        }
+        if (this.isSatellite(body)) {
+            return 3;
+        }
+        return 2;
     }
 
     @Override
@@ -398,55 +425,81 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     }
 
     protected boolean tryClickCelestialBody(double mouseX, double mouseY) {
+        CelestialBody<?, ?> closestHit = null;
+        double closestDistSqr = Double.MAX_VALUE;
         for (Map.Entry<CelestialBody<?, ?>, Vec3> entry : this.planetPositions.entrySet()) {
-            CelestialBody<?, ?> bodyClicked = entry.getKey();
-            if (this.selectedBody == null && this.isGrandchildBody(bodyClicked)) {
+            CelestialBody<?, ?> candidate = entry.getKey();
+            if (this.selectedBody == null && this.isGrandchildBody(candidate)) {
                 continue;
             }
 
-            double halfIconSize = entry.getValue().z * 0.5D; // Z-value holds size on-screen
-            if (mouseX >= entry.getValue().x - halfIconSize && mouseX <= entry.getValue().x + halfIconSize && mouseY >= entry.getValue().y - halfIconSize && mouseY <= entry.getValue().y + halfIconSize) {
-                if (this.selectedBody != bodyClicked || !this.isZoomed()) {
-                    if (this.isSelected() && this.selectedBody != bodyClicked) {
-                        if (this.isZoomed()) {
-                            this.selectionState = EnumSelection.SELECTED;
-                        }
-                    }
-
-                    if (bodyClicked != this.selectedBody) {
-                        this.lastSelectedBody = this.selectedBody;
-                        this.animateGrandchildren = 0;
-                        if (!this.isGrandchildBody(this.selectedBody) || this.selectedBody.parentValue(this.celestialBodies) != bodyClicked) {
-                            // Only unzoom if the new selected body is not the child of the previously selected body
-                            this.selectionState = EnumSelection.UNSELECTED;
-                        }
-                    } else {
-                        this.doneZooming = false;
-                        this.planetZoom = 0.0F;
-                    }
-
-                    this.selectedBody = bodyClicked;
-                    this.ticksSinceSelectionF = 0.0F;
-                    this.selectionState = EnumSelection.values()[this.selectionState.ordinal() + 1];
-
-                    if (this.selectionState == EnumSelection.UNSELECTED) {
-                        this.preSelectZoom = this.zoom;
-                        this.preSelectPosition = this.position;
-                    }
-
-                    if (this.isGrandchildBody(bodyClicked)) {
-                        this.selectionState = EnumSelection.ZOOMED;
-                    }
-
-                    if (this.isZoomed()) {
-                        this.ticksSinceMenuOpenF = 0.0F;
-                    }
-
-                    return true;
+            double halfIconSize = Math.max(8.0D, entry.getValue().z * 0.5D); // Z-value holds GUI-scaled size on-screen
+            double dx = mouseX - entry.getValue().x;
+            double dy = mouseY - entry.getValue().y;
+            if (Math.abs(dx) <= halfIconSize && Math.abs(dy) <= halfIconSize) {
+                double distSqr = dx * dx + dy * dy;
+                if (distSqr < closestDistSqr) {
+                    closestDistSqr = distSqr;
+                    closestHit = candidate;
                 }
             }
         }
+
+        if (closestHit != null) {
+            CelestialBody<?, ?> bodyClicked = closestHit;
+            if (!this.isSameCelestialBody(this.selectedBody, bodyClicked) || !this.isZoomed()) {
+                if (this.isSelected() && !this.isSameCelestialBody(this.selectedBody, bodyClicked)) {
+                    if (this.isZoomed()) {
+                        this.selectionState = EnumSelection.SELECTED;
+                    }
+                }
+
+                if (!this.isSameCelestialBody(bodyClicked, this.selectedBody)) {
+                    this.lastSelectedBody = this.selectedBody;
+                    this.animateGrandchildren = 0;
+                    if (!this.isGrandchildBody(this.selectedBody) || !this.isSameCelestialBody(this.selectedBody.parentValue(this.celestialBodies), bodyClicked)) {
+                        // Only unzoom if the new selected body is not the child of the previously selected body
+                        this.selectionState = EnumSelection.UNSELECTED;
+                    }
+                } else {
+                    this.doneZooming = false;
+                    this.planetZoom = 0.0F;
+                }
+
+                this.selectedBody = bodyClicked;
+                this.ticksSinceSelectionF = 0.0F;
+                this.selectionState = EnumSelection.values()[this.selectionState.ordinal() + 1];
+
+                if (this.selectionState == EnumSelection.UNSELECTED) {
+                    this.preSelectZoom = this.zoom;
+                    this.preSelectPosition = this.position;
+                }
+
+                if (this.isGrandchildBody(bodyClicked)) {
+                    this.selectionState = EnumSelection.ZOOMED;
+                }
+
+                if (this.isZoomed()) {
+                    this.ticksSinceMenuOpenF = 0.0F;
+                }
+
+                return true;
+            }
+        }
         return false;
+    }
+
+    protected boolean isSameCelestialBody(@Nullable CelestialBody<?, ?> a, @Nullable CelestialBody<?, ?> b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.isSatellite() && b.isSatellite()) {
+            return ((SatelliteConfig) a.config()).getId().equals(((SatelliteConfig) b.config()).getId());
+        }
+        return a.equals(b);
     }
 
     @Override
@@ -492,7 +545,9 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
         float gridSize = 7000.0F; // 194.4F;
         // TODO: Add dynamic map sizing, to allow the map to be small by default and expand when more distant solar systems are added.
         this.drawGrid(graphics, gridSize, this.height / 10.5F);
-        RenderSystem.depthMask(true);
+
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
 
         RenderSystem.enableBlend();
         this.drawOrbitRings(graphics, mouseX, mouseY, delta);
@@ -500,6 +555,9 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
 
         this.drawCelestialBodies(graphics, mouseX, mouseY, delta);
         this.drawSelectionCursor(matrices, delta);
+
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
 
         matrices.popPose();
         this.drawBorder(graphics);
@@ -549,9 +607,11 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     }
 
     public int getWidthForCelestialBody(CelestialBody<?, ?> celestialBody) {
-        boolean zoomed = celestialBody == this.selectedBody && this.selectionState == EnumSelection.SELECTED;
+        boolean zoomed = this.isSameCelestialBody(celestialBody, this.selectedBody) && this.selectionState == EnumSelection.SELECTED;
         if (this.isStar(celestialBody)) {
             return zoomed ? 16 : 12;
+        } else if (this.isSatellite(celestialBody)) {
+            return this.isSameCelestialBody(celestialBody, this.selectedBody) ? 14 : 11;
         } else if (this.isPlanet(celestialBody) || this.isGrandchildBody(celestialBody)) {
             return zoomed ? 11 : 8;
         }
@@ -566,15 +626,22 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
             float alpha = this.getAlpha(body);
             if (alpha > 0.0F) {
                 matrices.pushPose();
-                this.setupMatrix(body, matrices, this.isGrandchildBody(body) ? 0.25F : 1.0F, delta);
+                float bodyScale = this.isSatellite(body)
+                        ? 0.26F
+                        : (this.isGrandchildBody(body) ? 0.25F : 1.0F);
+                this.setupMatrix(body, matrices, bodyScale, delta);
 
                 if (this.isStar(body)) {
                     this.drawSolarCorona(matrices, this.getWidthForCelestialBody(body), alpha);
+                } else if (this.isSatellite(body)) {
+                    this.drawStationBeaconHalo(matrices, body, this.getWidthForCelestialBody(body), alpha);
                 }
 
-                float pulseScale = body == this.selectedBody
-                        ? 1.0F + 0.05F * Mth.sin(this.ticksSinceSelectionF * 0.22F)
-                        : 1.0F;
+                float pulseScale = this.isSameCelestialBody(body, this.selectedBody)
+                        ? 1.0F + 0.06F * Mth.sin(this.ticksSinceSelectionF * 0.22F)
+                        : (this.isSatellite(body)
+                                ? 1.0F + 0.04F * Mth.sin(this.ticksTotalF * 0.14F + ((SatelliteConfig) body.config()).getId().hashCode())
+                                : 1.0F);
                 if (pulseScale != 1.0F) {
                     matrices.scale(pulseScale, pulseScale, 1.0F);
                 }
@@ -592,8 +659,9 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
 
                 double planetX = 0.5D * (1.0D + projectionMatrix.m30()) * this.minecraft.getWindow().getGuiScaledWidth();
                 double planetY = 0.5D * (1.0D - projectionMatrix.m31()) * this.minecraft.getWindow().getGuiScaledHeight();
-                double iconSize = newVec.y * 0.5D * (double) this.minecraft.getWindow().getScreenHeight();
-                iconSize *= ((body.type() instanceof Star ? 2.6D : 1.8D) + (body == this.selectedBody ? 0.6D : 0.0D));
+                double iconSize = Math.abs(newVec.y) * 0.5D * (double) this.minecraft.getWindow().getGuiScaledHeight();
+                iconSize *= ((body.type() instanceof Star ? 2.2D : 1.5D) + (this.isSameCelestialBody(body, this.selectedBody) ? 0.35D : 0.0D));
+                iconSize = Mth.clamp(iconSize, 12.0D, 48.0D);
 
                 this.planetPositions.put(body, new Vec3(planetX, planetY, iconSize)); // Store size on-screen in Z-value for ease
                 matrices.popPose();
@@ -752,6 +820,65 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     }
 
     /**
+     * Draws an animated pulsing orbital radar/transponder halo behind each accessible space station
+     * icon so stations read clearly against the starfield and animate smoothly while orbiting.
+     */
+    protected void drawStationBeaconHalo(PoseStack matrices, CelestialBody<?, ?> station, int iconWidth, float alpha) {
+        SatelliteConfig cfg = (SatelliteConfig) station.config();
+        boolean isSelected = this.isSameCelestialBody(station, this.selectedBody);
+        boolean isPublic = cfg.getOwnershipData().open();
+        float phase = (Math.abs(cfg.getId().hashCode()) % 360) * Mth.DEG_TO_RAD;
+        float cycle = (this.ticksTotalF * 0.045F + phase) % 1.0F;
+
+        float baseRadius = iconWidth * 0.62F;
+        float pulseRadius = baseRadius * (0.95F + cycle * 0.85F);
+        float ringAlpha = alpha * (1.0F - cycle) * (isSelected ? 0.85F : 0.60F);
+
+        int r = isSelected ? 120 : (isPublic ? 90 : 80);
+        int g = isSelected ? 245 : (isPublic ? 235 : 210);
+        int b = isSelected ? 255 : (isPublic ? 155 : 255);
+
+        Matrix4f model = matrices.last().pose();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+
+        // Soft glowing transponder diamond backdrop
+        float glowHalf = iconWidth * (0.58F + 0.08F * Mth.sin(this.ticksTotalF * 0.16F + phase));
+        int glowA = (int) (alpha * (isSelected ? 110.0F : 72.0F));
+        BufferBuilder glow = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        glow.addVertex(model, 0.0F, -glowHalf, 0.0F).setColor(r, g, b, glowA)
+                .addVertex(model, -glowHalf, 0.0F, 0.0F).setColor(r, g, b, glowA)
+                .addVertex(model, 0.0F, glowHalf, 0.0F).setColor(r, g, b, glowA)
+                .addVertex(model, glowHalf, 0.0F, 0.0F).setColor(r, g, b, glowA);
+        BufferUploader.drawWithShader(glow.buildOrThrow());
+
+        // Expanding animated radar ping ring (24-segment quad annulus for consistent GPU/Sodium rendering)
+        if (ringAlpha > 0.02F) {
+            int segs = 24;
+            int a = (int) (255.0F * ringAlpha);
+            float innerR = Math.max(0.5F, pulseRadius - 0.45F);
+            float outerR = pulseRadius + 0.45F;
+            BufferBuilder ring = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            for (int i = 0; i < segs; i++) {
+                float t0 = (float) (i * (Math.PI * 2.0D / segs));
+                float t1 = (float) ((i + 1) * (Math.PI * 2.0D / segs));
+                float c0 = Mth.cos(t0);
+                float s0 = Mth.sin(t0);
+                float c1 = Mth.cos(t1);
+                float s1 = Mth.sin(t1);
+                ring.addVertex(model, c0 * innerR, s0 * innerR, 0.0F).setColor(r, g, b, a)
+                        .addVertex(model, c0 * outerR, s0 * outerR, 0.0F).setColor(r, g, b, a)
+                        .addVertex(model, c1 * outerR, s1 * outerR, 0.0F).setColor(r, g, b, a)
+                        .addVertex(model, c1 * innerR, s1 * innerR, 0.0F).setColor(r, g, b, a);
+            }
+            BufferUploader.drawWithShader(ring.buildOrThrow());
+        }
+
+        RenderSystem.disableBlend();
+    }
+
+    /**
      * Draw background grid
      */
     public void drawGrid(GuiGraphics graphics, float gridSize, float gridScale) {
@@ -808,12 +935,26 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
     public float getAlpha(CelestialBody<?, ?> body) {
         float alpha = 1.0F;
 
+        if (this.isSatellite(body)) {
+            boolean isPossible = ((Satellite) body.type()).ownershipData(body.config()).canAccess(Objects.requireNonNull(this.minecraft).player);
+            if (!isPossible) {
+                return 0.0F;
+            }
+        }
+
         if (this.isGrandchildBody(body)) {
-            boolean selected = body == this.selectedBody || (body.parentValue(this.celestialBodies) == this.selectedBody && this.selectionState != EnumSelection.SELECTED);
+            boolean isSelectedStationParent = this.selectedBody != null
+                    && this.isSatellite(this.selectedBody)
+                    && this.selectedBody.parent().isPresent()
+                    && this.isSameCelestialBody(body, this.selectedBody.parentValue(this.celestialBodies));
+            boolean selected = this.isSameCelestialBody(body, this.selectedBody)
+                    || isSelectedStationParent
+                    || (this.isSameCelestialBody(body.parentValue(this.celestialBodies), this.selectedBody) && this.selectionState != EnumSelection.SELECTED);
             boolean ready = this.lastSelectedBody != null || this.ticksSinceSelectionF > 35.0F;
-            boolean isSibling = this.getSiblings(this.selectedBody).contains(body);
-            boolean isPossible = (!this.isSatellite(body) || ((Satellite) body.type()).ownershipData(body.config()).canAccess(Objects.requireNonNull(this.minecraft).player))/* || (this.possibleBodies != null && this.possibleBodies.contains(body))*/;
-            if ((!selected && !isSibling) || !isPossible) {
+            boolean isSibling = this.selectedBody != null
+                    && this.selectedBody.parent().isPresent()
+                    && body.parent().equals(this.selectedBody.parent());
+            if (!selected && !isSibling) {
                 alpha = 0.0F;
             } else if (this.isZoomed() && (!selected || !ready) && !isSibling) {
                 alpha = Mth.clamp((this.ticksSinceSelectionF - 30.0F) / 15.0F, 0.0F, 1.0F);
@@ -860,13 +1001,16 @@ public class CelestialScreen extends Screen implements ClientSatelliteAccessor.S
 
     @Override
     public void onSatelliteUpdated(CelestialBody<SatelliteConfig, SatelliteType> satellite, boolean added) {
-        if (!added) {
-            this.bodiesToRender.remove(satellite);
-        } else {
+        if (satellite == null) {
+            return;
+        }
+        net.minecraft.resources.ResourceLocation id = satellite.config().getId();
+        this.bodiesToRender.removeIf(b -> b.isSatellite() && ((SatelliteConfig) b.config()).getId().equals(id));
+        if (added) {
             this.bodiesToRender.add(satellite);
         }
 
-        this.bodiesToRender.sort((o1, o2) -> Float.compare(o1.position().lineScale(), o2.position().lineScale()));
+        this.sortBodiesToRender();
     }
 
     protected enum EnumSelection {

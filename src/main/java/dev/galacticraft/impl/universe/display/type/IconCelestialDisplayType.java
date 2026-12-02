@@ -52,6 +52,12 @@ public class IconCelestialDisplayType extends CelestialDisplayType<IconCelestial
         texture.bind();
         int width = GlStateManager._getTexLevelParameter(GL32C.GL_TEXTURE_2D, 0, GL32C.GL_TEXTURE_WIDTH);
         int height = GlStateManager._getTexLevelParameter(GL32C.GL_TEXTURE_2D, 0, GL32C.GL_TEXTURE_HEIGHT);
+        if (width <= 0) {
+            width = Math.max(1, config.width());
+        }
+        if (height <= 0) {
+            height = Math.max(1, config.height());
+        }
         int uWidth = config.width();
         int vHeight = config.height();
         if (config.u() == 0 && config.v() == 0 && width > 0 && height > 0) {
@@ -103,6 +109,7 @@ public class IconCelestialDisplayType extends CelestialDisplayType<IconCelestial
 
     private static float getProportionalSpinSpeed(String texturePath) {
         // Real-life inspired relative rotation rates (Earth = 0.22 deg/tick; moons tidally locked proportional to orbit)
+        if (texturePath.endsWith("/space_station.png")) return 0.35F;
         if (texturePath.endsWith("/sol.png") || texturePath.endsWith("/sun.png")) return 0.08F;
         if (texturePath.endsWith("/jupiter.png")) return 0.36F;
         if (texturePath.endsWith("/neptune.png")) return 0.28F;

@@ -506,6 +506,8 @@ public interface Translations {
         String CAN_CREATE_SPACE_STATION = "ui.galacticraft.celestialselection.can_create_space_station";
         String CANNOT_CREATE_SPACE_STATION = "ui.galacticraft.celestialselection.cannot_create_space_station";
         String CREATE_SPACE_STATION = "ui.galacticraft.celestialselection.create_ss";
+        String SPACE_STATION_LIMIT_REACHED = "ui.galacticraft.celestialselection.station_limit_reached";
+        String SPACE_STATION_LIMIT_MAX = "ui.galacticraft.celestialselection.station_limit_max";
         String DAY_NIGHT_CYCLE = "ui.galacticraft.celestialselection.day_night_cycle";
         String SURFACE_GRAVITY = "ui.galacticraft.celestialselection.surface_gravity";
         String SURFACE_COMPOSITION = "ui.galacticraft.celestialselection.surface_composition";

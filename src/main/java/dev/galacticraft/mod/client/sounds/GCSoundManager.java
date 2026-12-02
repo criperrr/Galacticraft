@@ -60,7 +60,7 @@ public class GCSoundManager implements SoundCallback {
     public <T extends MachineSound> void play(T soundInstance) {
         if (this.activeSounds.contains(soundInstance)) return;
         BlockEntity entity = soundInstance.machine;
-        if (entity.getLevel().isClientSide) {
+        if (entity != null && entity.getLevel() != null && entity.getLevel().isClientSide) {
             client.getSoundManager().play(soundInstance);
             this.activeSounds.add(soundInstance);
         }
@@ -74,6 +74,9 @@ public class GCSoundManager implements SoundCallback {
     }
 
     public Optional<MachineSound> getSoundFromEntity(BlockEntity entity, MachineStatus status, boolean isActive) {
+        if (entity == null || status == null) {
+            return Optional.empty();
+        }
         for (var activeSound : this.activeSounds) {
             if (activeSound.machine == entity && Objects.equals(GCSoundMap.get(status, (MachineBlockEntity) entity), activeSound.event)) {
                 return Optional.of(activeSound);
@@ -83,7 +86,12 @@ public class GCSoundManager implements SoundCallback {
     }
 
     public static void onStatusChanged(Minecraft minecraft, LocalPlayer player, BlockPos pos, MachineStatus status, MachineStatus oldStatus) {
-        MachineBlockEntity machine = (MachineBlockEntity) minecraft.level.getBlockEntity(pos);
+        if (minecraft == null || minecraft.level == null || pos == null || status == null) {
+            return;
+        }
+        if (!(minecraft.level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
+            return;
+        }
         GCSoundManager manager = GCSoundManager.getInstance();
         boolean isActive = status.getType().isActive();
         float maxVolume = isActive ? 1.0F : 0.2F;
@@ -92,7 +100,7 @@ public class GCSoundManager implements SoundCallback {
         // Play new sound (if there is one)
         SoundEvent newSound = GCSoundMap.get(status, machine);
         if (newSound != null) {
-        manager.play(new MachineSound(machine, newSound, manager, maxVolume));
+            manager.play(new MachineSound(machine, newSound, manager, maxVolume));
         }
     }
 }

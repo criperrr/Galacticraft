@@ -30,16 +30,29 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 public class DirectCelestialTeleporterType extends CelestialTeleporterType<DefaultCelestialTeleporterConfig> {
+    @FunctionalInterface
+    public interface SatelliteArrivalHandler {
+        boolean onSatelliteArrival(ServerLevel level, Entity entity, CelestialBody<?, ?> body, CelestialBody<?, ?> fromBody);
+    }
+
     public static final DirectCelestialTeleporterType INSTANCE = new DirectCelestialTeleporterType();
+    private static volatile SatelliteArrivalHandler satelliteArrivalHandler = (level, entity, body, fromBody) -> false;
 
     private DirectCelestialTeleporterType() {
         super(DefaultCelestialTeleporterConfig.CODEC);
     }
 
+    public static void setSatelliteArrivalHandler(SatelliteArrivalHandler handler) {
+        satelliteArrivalHandler = handler != null ? handler : (level, entity, body, fromBody) -> false;
+    }
+
     @Override
     public void onEnterAtmosphere(ServerLevel level, Entity entity, CelestialBody<?, ?> body, CelestialBody<?, ?> fromBody, DefaultCelestialTeleporterConfig config) {
         if (body.isSatellite()) {
-            entity.teleportTo(level, 10.5F, 62.0F, 3.5F, NO_RELATIVE_MOVEMENT, 90.0F, 0.0F);
+            if (satelliteArrivalHandler.onSatelliteArrival(level, entity, body, fromBody)) {
+                return;
+            }
+            entity.teleportTo(level, 10.5F, 62.0F, 6.5F, NO_RELATIVE_MOVEMENT, 90.0F, 0.0F);
             return;
         }
 

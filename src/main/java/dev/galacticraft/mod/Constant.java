@@ -478,6 +478,9 @@ public interface Constant {
         String OXYGEN_DECOMPRESSOR = "oxygen_decompressor";
         String OXYGEN_DETECTOR = "oxygen_detector";
         String OXYGEN_SEALER = "oxygen_sealer";
+        String GRAVITY_NORMALIZER = "gravity_normalizer";
+        String STATION_CONTROLLER = "station_controller";
+        String DOCKING_PORT = "docking_port";
         String FLUID_PIPE = "fluid_pipe";
         String REFINERY = "refinery";
         String TERRAFORMER = "terraformer";
@@ -846,6 +849,7 @@ public interface Constant {
         String ROCKET_ENGINE = "rocket_engine";
         String HEAVY_ROCKET_ENGINE = "heavy_rocket_engine";
         String ROCKET_BOOSTER = "rocket_booster";
+        String STATION_CORE_MODULE = "station_core_module";
         String BUGGY_WHEEL = "buggy_wheel";
         String BUGGY_SEAT = "buggy_seat";
         String BUGGY_STORAGE = "buggy_storage";
@@ -1599,6 +1603,8 @@ public interface Constant {
         String OXYGEN_DECOMPRESSOR_MENU = "oxygen_decompressor_menu";
         String OXYGEN_STORAGE_MODULE_MENU = "oxygen_storage_module_menu";
         String OXYGEN_SEALER_MENU = "oxygen_sealer_menu";
+        String GRAVITY_NORMALIZER_MENU = "gravity_normalizer_menu";
+        String STATION_CONTROLLER_MENU = "station_controller_menu";
         String FUEL_LOADER_MENU = "fuel_loader_menu";
         String CARGO_LOADER_MENU = "cargo_loader_menu";
         String CARGO_UNLOADER_MENU = "cargo_unloader_menu";
@@ -1896,6 +1902,7 @@ public interface Constant {
         String CLIENT_PLAYER = "client_player";
         String MULTIBLOCK_LINKS = "multiblock_links";
         String MANUAL_READER = "manual_reader";
+        String GRAVITY_FIELDS = "gravity_fields";
     }
 
     interface Teleporters {

@@ -64,27 +64,9 @@
     "satellite_recipe": {
       "ingredients": [
         {
-          "count": 16,
-          "ingredient": {
-            "tag": "c:ingots/aluminum"
-          }
-        },
-        {
-          "count": 32,
-          "ingredient": {
-            "tag": "c:ingots/tin"
-          }
-        },
-        {
-          "count": 8,
-          "ingredient": {
-            "tag": "c:ingots/copper"
-          }
-        },
-        {
           "count": 1,
           "ingredient": {
-            "item": "galacticraft:advanced_wafer"
+            "item": "galacticraft:station_core_module"
           }
         }
       ]

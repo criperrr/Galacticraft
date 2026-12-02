@@ -44,6 +44,16 @@
       "type": "galacticraft:default",
       "config": {}
     },
+    "satellite_recipe": {
+      "ingredients": [
+        {
+          "count": 1,
+          "ingredient": {
+            "item": "galacticraft:station_core_module"
+          }
+        }
+      ]
+    },
     "teleporter": "galacticraft:lander",
     "world": "galacticraft:mercury"
   }
