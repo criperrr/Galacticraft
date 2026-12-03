@@ -43,7 +43,7 @@ public class CircuitFabricatorMenu extends RecipeMachineMenu<RecipeInput, Fabric
     }
 
     public CircuitFabricatorMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.CIRCUIT_FABRICATOR, syncId, inv, pos, 8, 94);
+        super(GCMenuTypes.CIRCUIT_FABRICATOR, syncId, inv, pos, 21, 110);
     }
 
     @Override

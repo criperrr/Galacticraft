@@ -1921,6 +1921,17 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.DETECTOR_MODE, "Current Mode: %s");
         this.add(Ui.DETECTOR_AND, "AND");
         this.add(Ui.DETECTOR_OR, "OR");
+        this.add(Ui.UPGRADE_PCB_TITLE, "Upgrades");
+        this.add(Ui.UPGRADE_BAY_SPEED, "Speed");
+        this.add(Ui.UPGRADE_BAY_EFFICIENCY, "Efficiency");
+        this.add(Ui.UPGRADE_BAY_CAPACITY, "Capacity");
+        this.add(Ui.UPGRADE_BAY_STABILIZER, "Stabilizer");
+        this.add(Ui.UPGRADE_BAY_EMPTY, "ZIF Expansion Socket (Empty)");
+        this.add(Ui.OUTPUT_LABEL, "OUT");
+        this.add(Ui.SOLAR_TRACKER_MPPT, "MPPT");
+        this.add(Ui.SOLAR_TRACKER_FIXED, "FIXED");
+        this.add(Ui.REFINERY_REFINING, "REFINING");
+        this.add(Ui.REFINERY_IDLE, "IDLE");
         this.add(Ui.LAUNCH_CONTROLLER_LOCAL_FREQ, "Loc:");
         this.add(Ui.LAUNCH_CONTROLLER_DEST_FREQ, "Dst:");
         this.add(Ui.LAUNCH_CONTROLLER_AUTO_LAUNCH, "Auto: %s");

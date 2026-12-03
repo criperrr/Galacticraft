@@ -50,7 +50,7 @@ public class GCMenuTypes {
     public static final MenuType<RecipeMachineMenu<SingleRecipeInput, SmeltingRecipe, ElectricFurnaceBlockEntity>> ELECTRIC_FURNACE = SynchronizedMenuType.createSimple(RecipeMachineMenu::new);
     public static final MenuType<RecipeMachineMenu<SingleRecipeInput, BlastingRecipe, ElectricArcFurnaceBlockEntity>> ELECTRIC_ARC_FURNACE = SynchronizedMenuType.createSimple(RecipeMachineMenu::new);
 
-    public static final MenuType<MachineMenu<RefineryBlockEntity>> REFINERY = SynchronizedMenuType.create(MachineMenu::new, 84);
+    public static final MenuType<MachineMenu<RefineryBlockEntity>> REFINERY = SynchronizedMenuType.create(MachineMenu::new, 8, 98);
     public static final MenuType<RegolithThermalDesorberMenu> REGOLITH_THERMAL_DESORBER = SynchronizedMenuType.create(RegolithThermalDesorberMenu::new);
     public static final MenuType<IsotopicCentrifugeMenu> ISOTOPIC_CENTRIFUGE = SynchronizedMenuType.create(IsotopicCentrifugeMenu::new);
     public static final MenuType<Helium3FusionReactorMenu> HELIUM3_FUSION_REACTOR = SynchronizedMenuType.create(Helium3FusionReactorMenu::new);

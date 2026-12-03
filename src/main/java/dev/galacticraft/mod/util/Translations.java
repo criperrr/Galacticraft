@@ -597,6 +597,18 @@ public interface Translations {
         String CAPES_TITLE = "ui.capes.title";
         String CAPES_STATE = "galacticraft.capes.state.";
         String CAPE = "cape.galacticraft.";
+
+        String UPGRADE_PCB_TITLE = "ui.galacticraft.machine.upgrade_pcb";
+        String UPGRADE_BAY_SPEED = "ui.galacticraft.machine.upgrade_bay.speed";
+        String UPGRADE_BAY_EFFICIENCY = "ui.galacticraft.machine.upgrade_bay.efficiency";
+        String UPGRADE_BAY_CAPACITY = "ui.galacticraft.machine.upgrade_bay.capacity";
+        String UPGRADE_BAY_STABILIZER = "ui.galacticraft.machine.upgrade_bay.stabilizer";
+        String UPGRADE_BAY_EMPTY = "ui.galacticraft.machine.upgrade_bay.empty";
+        String OUTPUT_LABEL = "ui.galacticraft.machine.output_short";
+        String SOLAR_TRACKER_MPPT = "ui.galacticraft.solar.mppt";
+        String SOLAR_TRACKER_FIXED = "ui.galacticraft.solar.fixed";
+        String REFINERY_REFINING = "ui.galacticraft.refinery.refining";
+        String REFINERY_IDLE = "ui.galacticraft.refinery.idle";
     }
 
     interface Boss {

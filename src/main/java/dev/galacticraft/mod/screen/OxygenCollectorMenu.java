@@ -38,7 +38,7 @@ public class OxygenCollectorMenu extends MachineMenu<OxygenCollectorBlockEntity>
     }
 
     public OxygenCollectorMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.OXYGEN_COLLECTOR, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.OXYGEN_COLLECTOR, syncId, inv, pos, 8, 98);
     }
 
     @Override

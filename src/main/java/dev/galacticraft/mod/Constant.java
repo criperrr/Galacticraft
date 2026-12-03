@@ -977,18 +977,18 @@ public interface Constant {
     interface CircuitFabricator {
         ResourceLocation SCREEN_TEXTURE = id("textures/gui/circuit_fabricator_screen.png");
 
-        int DIAMOND_X = 31;
-        int DIAMOND_Y = 17;
-        int SILICON_X_1 = 62;
-        int SILICON_Y_1 = 47;
-        int SILICON_X_2 = 62;
-        int SILICON_Y_2 = 65;
-        int REDSTONE_X = 107;
-        int REDSTONE_Y = 72;
-        int INGREDIENT_X = 134;
-        int INGREDIENT_Y = 17;
-        int OUTPUT_X = 152;
-        int OUTPUT_Y = 72;
+        int DIAMOND_X = 38;
+        int DIAMOND_Y = 29;
+        int SILICON_X_1 = 38;
+        int SILICON_Y_1 = 52;
+        int SILICON_X_2 = 91;
+        int SILICON_Y_2 = 27;
+        int REDSTONE_X = 38;
+        int REDSTONE_Y = 75;
+        int INGREDIENT_X = 142;
+        int INGREDIENT_Y = 29;
+        int OUTPUT_X = 178;
+        int OUTPUT_Y = 52;
 
         int PROGRESS_X = 48;
         int PROGRESS_Y = 23;
