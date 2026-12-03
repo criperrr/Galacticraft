@@ -43,7 +43,8 @@ public record GravityNormalizerConfigPayload(
         byte modeId,
         float targetGravity,
         float requestedRadius,
-        boolean previewVisible
+        boolean previewVisible,
+        boolean powerEnabled
 ) implements C2SPayload {
     public static final ResourceLocation ID = Constant.id("gravity_normalizer_config");
     public static final Type<GravityNormalizerConfigPayload> TYPE = new Type<>(ID);
@@ -54,6 +55,7 @@ public record GravityNormalizerConfigPayload(
             ByteBufCodecs.FLOAT, GravityNormalizerConfigPayload::targetGravity,
             ByteBufCodecs.FLOAT, GravityNormalizerConfigPayload::requestedRadius,
             ByteBufCodecs.BOOL, GravityNormalizerConfigPayload::previewVisible,
+            ByteBufCodecs.BOOL, GravityNormalizerConfigPayload::powerEnabled,
             GravityNormalizerConfigPayload::new
     );
 
@@ -64,7 +66,7 @@ public record GravityNormalizerConfigPayload(
             return;
         }
         if (player.serverLevel().getBlockEntity(this.pos) instanceof GravityNormalizerBlockEntity be) {
-            be.applyConfiguration(this.modeId, this.targetGravity, this.requestedRadius, this.previewVisible);
+            be.applyConfiguration(this.modeId, this.targetGravity, this.requestedRadius, this.previewVisible, this.powerEnabled);
         }
     }
 

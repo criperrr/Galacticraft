@@ -22,8 +22,8 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity;
 import dev.galacticraft.mod.gravity.GravityFieldEntry;
 import dev.galacticraft.mod.gravity.GravityMode;
@@ -37,38 +37,49 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
 import java.util.Locale;
 
 /**
- * Aerospace telemetry GUI for {@link GravityNormalizerBlockEntity}, aligned cleanly inside the
- * standard {@code 176x166} machine frame above the {@code y=84} player inventory.
+ * Modernized aerospace telemetry GUI for {@link GravityNormalizerBlockEntity} featuring the
+ * server-synced ON/OFF field power toggle, mode selector, grid preview switch, gravity presets,
+ * radius/volume steppers, and differential energy draw telemetry.
  */
 @Environment(EnvType.CLIENT)
-public class GravityNormalizerScreen extends MachineScreen<GravityNormalizerBlockEntity, GravityNormalizerMenu> {
+public class GravityNormalizerScreen extends GCMachineScreen<GravityNormalizerBlockEntity, GravityNormalizerMenu> {
     private static final int PANEL_X = 30;
-    private static final int PANEL_Y = 16;
+    private static final int PANEL_Y = 18;
     private static final int PANEL_W = 138;
-    private static final int PANEL_H = 64;
+    private static final int PANEL_H = 62;
 
     private static final float[] PRESETS = new float[]{0.16F, 0.38F, 1.00F, 2.00F};
     private static final String[] PRESET_LABELS = new String[]{"0.16g", "0.38g", "1.00g", "2.00g"};
 
     public GravityNormalizerScreen(GravityNormalizerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.OXYGEN_SEALER_SCREEN);
+        super(handler, title);
         this.imageWidth = 176;
         this.imageHeight = 166;
         this.capacitorX = 8;
-        this.capacitorY = 17;
+        this.capacitorY = 18;
+        this.capacitorHeight = 40;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return GCGuiTheme.SlotRole.ENERGY;
+    }
+
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        boolean powerOn = this.menu.powerEnabled;
         int px = this.leftPos + PANEL_X;
         int py = this.topPos + PANEL_Y;
 
-        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, 0xFF101822);
-        graphics.renderOutline(px, py, PANEL_W, PANEL_H, 0xFF3A5A78);
+        // Exact edge-to-edge energy conduit from capacitor (24) to Gravity OLED (30)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 24, this.topPos + 38, 6, GCGuiTheme.INDIGO, powerOn && this.isMachineActive(), animSeconds, false);
+
+        GCGuiTheme.drawOledPanel(graphics, px, py, PANEL_W, PANEL_H, powerOn ? GCGuiTheme.INDIGO : GCGuiTheme.CORAL, true);
 
         GravityMode mode = GravityMode.byId(this.menu.modeId);
         float targetG = GravityFieldEntry.clampGravity((float) this.menu.targetGravity);
@@ -77,62 +88,69 @@ public class GravityNormalizerScreen extends MachineScreen<GravityNormalizerBloc
         float maxRadius = GravityFieldEntry.computeMaxRadius(targetG);
         int maxVolume = GravityFieldEntry.computeMaxVolume(targetG);
 
-        // Row 1 (y+3..14): Mode toggle + Grid preview toggle
-        drawButton(graphics, px + 3, py + 3, 86, 11, Component.translatable(mode.translationKey()), mouseX, mouseY, 0xFF1B3A57);
-        drawButton(
+        // Row 1 (y+3..13): Power ON/OFF toggle + Mode toggle + Grid Preview toggle
+        drawControlBtn(graphics, px + 3, py + 3, 28, 11, Component.literal(powerOn ? "ON" : "OFF"), mouseX, mouseY, powerOn, powerOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        drawControlBtn(graphics, px + 33, py + 3, 62, 11, Component.translatable(mode.translationKey()), mouseX, mouseY, true, GCGuiTheme.CYAN);
+        drawControlBtn(
                 graphics,
-                px + 92,
+                px + 97,
                 py + 3,
-                43,
+                38,
                 11,
                 Component.translatable(this.menu.previewVisible ? "ui.galacticraft.gravity_normalizer.preview_on" : "ui.galacticraft.gravity_normalizer.preview_off"),
                 mouseX,
                 mouseY,
-                this.menu.previewVisible ? 0xFF1B5E3C : 0xFF3B2328
+                this.menu.previewVisible,
+                this.menu.previewVisible ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED
         );
 
-        // Row 2 (y+16..27): Target gravity stepper
-        drawButton(graphics, px + 3, py + 16, 14, 11, Component.literal("-"), mouseX, mouseY, 0xFF233042);
-        drawButton(graphics, px + 121, py + 16, 14, 11, Component.literal("+"), mouseX, mouseY, 0xFF233042);
-        String gLabel = String.format(Locale.ROOT, "Target: %.2fg", targetG);
-        graphics.drawCenteredString(this.font, gLabel, px + 69, py + 18, targetG > 1.05F ? 0xFFFFB84D : 0xFF7BE8FF);
+        // Row 2 (y+16..26): Target gravity stepper
+        drawControlBtn(graphics, px + 3, py + 16, 14, 11, Component.literal("-"), mouseX, mouseY, false, GCGuiTheme.CYAN);
+        drawControlBtn(graphics, px + 121, py + 16, 14, 11, Component.literal("+"), mouseX, mouseY, false, GCGuiTheme.CYAN);
+        String gLabel = powerOn ? String.format(Locale.ROOT, "Target: %.2fg", targetG) : "FIELD OFF";
+        int gCol = !powerOn ? GCGuiTheme.CORAL : (targetG > 1.05F ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(gLabel), px + 69, py + 19, gCol, 0.8F, 1, 98);
 
-        // Row 3 (y+29..39): Quick presets
+        // Row 3 (y+29..38): Quick planet gravity presets
         for (int i = 0; i < PRESETS.length; i++) {
             int bx = px + 3 + i * 33;
-            boolean active = Math.abs(targetG - PRESETS[i]) < 0.02F;
-            drawButton(graphics, bx, py + 29, 32, 10, Component.literal(PRESET_LABELS[i]), mouseX, mouseY, active ? 0xFF265C7A : 0xFF182433);
+            boolean activePreset = Math.abs(targetG - PRESETS[i]) < 0.02F;
+            drawControlBtn(graphics, bx, py + 29, 32, 10, Component.literal(PRESET_LABELS[i]), mouseX, mouseY, activePreset, GCGuiTheme.CYAN);
         }
 
-        // Row 4 (y+41..51): Inverse radius or sealed volume
+        // Row 4 (y+41..50): Inverse radius or sealed volume
         if (mode == GravityMode.APPROXIMATE_RADIUS) {
-            drawButton(graphics, px + 3, py + 41, 14, 10, Component.literal("-"), mouseX, mouseY, 0xFF233042);
-            drawButton(graphics, px + 121, py + 41, 14, 10, Component.literal("+"), mouseX, mouseY, 0xFF233042);
+            drawControlBtn(graphics, px + 3, py + 41, 14, 10, Component.literal("-"), mouseX, mouseY, false, GCGuiTheme.CYAN);
+            drawControlBtn(graphics, px + 121, py + 41, 14, 10, Component.literal("+"), mouseX, mouseY, false, GCGuiTheme.CYAN);
             String rLabel = String.format(Locale.ROOT, "R: %.1f / %.1fm", this.menu.activeRadius, maxRadius);
-            graphics.drawCenteredString(this.font, rLabel, px + 69, py + 42, 0xFFCFEAFF);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(rLabel), px + 69, py + 43, powerOn ? GCGuiTheme.TEXT_PRIMARY : GCGuiTheme.TEXT_MUTED, 0.76F, 1, 98);
         } else {
             String vLabel = this.menu.floodFillSealed
                     ? String.format(Locale.ROOT, "Room: %d / %d", this.menu.activeVolume, maxVolume)
                     : String.format(Locale.ROOT, "Open (max %d)", maxVolume);
-            graphics.drawCenteredString(this.font, vLabel, px + 69, py + 42, this.menu.floodFillSealed ? 0xFF7BFFB3 : 0xFFFF7A7A);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(vLabel), px + 69, py + 43, this.menu.floodFillSealed ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.76F, 1, 126);
         }
 
-        // Row 5 (y+53..62): Differential power draw (0 gJ/t when matching planet gravity; amber/red for anti-gravity)
-        String costLine = this.menu.energyCost == 0
-                ? String.format(Locale.ROOT, "0 gJ/t (Match %.2fg)", baseG)
-                : String.format(Locale.ROOT, "%d gJ/t (dG %+.2fg)", this.menu.energyCost, diffG);
-        int costColor = this.menu.energyCost == 0
-                ? 0xFF66E094
-                : (diffG < 0.0F ? 0xFFFF9E5E : 0xFF8FD0F0);
-        graphics.drawCenteredString(this.font, costLine, px + 69, py + 53, costColor);
+        // Row 5 (y+52..60): Differential power draw readout
+        String costLine;
+        int costColor;
+        if (!powerOn) {
+            costLine = "0 gJ/t (STANDBY)";
+            costColor = GCGuiTheme.CORAL;
+        } else if (this.menu.energyCost == 0) {
+            costLine = String.format(Locale.ROOT, "0 gJ/t (Match %.2fg)", baseG);
+            costColor = GCGuiTheme.EMERALD;
+        } else {
+            costLine = String.format(Locale.ROOT, "%d gJ/t (dG %+.2fg)", this.menu.energyCost, diffG);
+            costColor = diffG < 0.0F ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CYAN;
+        }
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(costLine), px + 69, py + 53, costColor, 0.74F, 1, 130);
     }
 
-    private void drawButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, int mouseX, int mouseY, int baseColor) {
-        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-        int fill = hovered ? (baseColor | 0x00181818) : baseColor;
-        graphics.fill(x, y, x + w, y + h, fill);
-        graphics.renderOutline(x, y, w, h, hovered ? 0xFF8CE6FF : 0xFF426485);
-        graphics.drawCenteredString(this.font, label, x + w / 2, y + (h - 7) / 2, 0xFFEBF7FF);
+    private void drawControlBtn(GuiGraphics graphics, int x, int y, int w, int h, Component label, int mouseX, int mouseY, boolean active, int accent) {
+        boolean hovered = inBox(mouseX, mouseY, x, y, w, h);
+        GCGuiTheme.drawAerospaceButton(graphics, x, y, w, h, hovered, active, accent);
+        GCGuiTheme.drawScaledText(graphics, this.font, label, x + w / 2, y + (h - 6) / 2, active ? accent : GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, w - 4);
     }
 
     @Override
@@ -144,31 +162,44 @@ public class GravityNormalizerScreen extends MachineScreen<GravityNormalizerBloc
             float targetG = GravityFieldEntry.clampGravity((float) this.menu.targetGravity);
             float reqRadius = (float) this.menu.requestedRadius;
             boolean preview = this.menu.previewVisible;
+            boolean powerOn = this.menu.powerEnabled;
 
-            if (inBox(mouseX, mouseY, px + 3, py + 3, 86, 11)) {
-                sendUpdate(mode.next().id(), targetG, reqRadius, preview);
+            // Power ON/OFF toggle button
+            if (inBox(mouseX, mouseY, px + 3, py + 3, 28, 11)) {
+                this.menu.powerEnabled = !powerOn;
+                this.sendUpdate(mode.id(), targetG, reqRadius, preview, !powerOn);
+                this.playButtonSound();
                 return true;
             }
-            if (inBox(mouseX, mouseY, px + 92, py + 3, 43, 11)) {
-                sendUpdate(mode.id(), targetG, reqRadius, !preview);
+            if (inBox(mouseX, mouseY, px + 33, py + 3, 62, 11)) {
+                this.sendUpdate(mode.next().id(), targetG, reqRadius, preview, powerOn);
+                this.playButtonSound();
+                return true;
+            }
+            if (inBox(mouseX, mouseY, px + 97, py + 3, 38, 11)) {
+                this.sendUpdate(mode.id(), targetG, reqRadius, !preview, powerOn);
+                this.playButtonSound();
                 return true;
             }
             float gStep = Screen.hasShiftDown() ? 0.02F : 0.10F;
             if (inBox(mouseX, mouseY, px + 3, py + 16, 14, 11)) {
                 float nextG = GravityFieldEntry.clampGravity(targetG - gStep);
-                sendUpdate(mode.id(), nextG, Math.min(reqRadius, GravityFieldEntry.computeMaxRadius(nextG)), preview);
+                this.sendUpdate(mode.id(), nextG, Math.min(reqRadius, GravityFieldEntry.computeMaxRadius(nextG)), preview, powerOn);
+                this.playButtonSound();
                 return true;
             }
             if (inBox(mouseX, mouseY, px + 121, py + 16, 14, 11)) {
                 float nextG = GravityFieldEntry.clampGravity(targetG + gStep);
-                sendUpdate(mode.id(), nextG, Math.min(reqRadius, GravityFieldEntry.computeMaxRadius(nextG)), preview);
+                this.sendUpdate(mode.id(), nextG, Math.min(reqRadius, GravityFieldEntry.computeMaxRadius(nextG)), preview, powerOn);
+                this.playButtonSound();
                 return true;
             }
             for (int i = 0; i < PRESETS.length; i++) {
                 int bx = px + 3 + i * 33;
                 if (inBox(mouseX, mouseY, bx, py + 29, 32, 10)) {
                     float nextG = PRESETS[i];
-                    sendUpdate(mode.id(), nextG, GravityFieldEntry.computeMaxRadius(nextG), preview);
+                    this.sendUpdate(mode.id(), nextG, GravityFieldEntry.computeMaxRadius(nextG), preview, powerOn);
+                    this.playButtonSound();
                     return true;
                 }
             }
@@ -176,11 +207,13 @@ public class GravityNormalizerScreen extends MachineScreen<GravityNormalizerBloc
                 float rStep = Screen.hasShiftDown() ? 1.0F : 2.0F;
                 float maxR = GravityFieldEntry.computeMaxRadius(targetG);
                 if (inBox(mouseX, mouseY, px + 3, py + 41, 14, 10)) {
-                    sendUpdate(mode.id(), targetG, Mth.clamp(reqRadius - rStep, GravityFieldEntry.MIN_RADIUS, maxR), preview);
+                    this.sendUpdate(mode.id(), targetG, Mth.clamp(reqRadius - rStep, GravityFieldEntry.MIN_RADIUS, maxR), preview, powerOn);
+                    this.playButtonSound();
                     return true;
                 }
                 if (inBox(mouseX, mouseY, px + 121, py + 41, 14, 10)) {
-                    sendUpdate(mode.id(), targetG, Mth.clamp(reqRadius + rStep, GravityFieldEntry.MIN_RADIUS, maxR), preview);
+                    this.sendUpdate(mode.id(), targetG, Mth.clamp(reqRadius + rStep, GravityFieldEntry.MIN_RADIUS, maxR), preview, powerOn);
+                    this.playButtonSound();
                     return true;
                 }
             }
@@ -188,8 +221,8 @@ public class GravityNormalizerScreen extends MachineScreen<GravityNormalizerBloc
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private void sendUpdate(byte modeId, float targetG, float requestedRadius, boolean previewVisible) {
-        ClientPlayNetworking.send(new GravityNormalizerConfigPayload(this.menu.blockPos, modeId, targetG, requestedRadius, previewVisible));
+    private void sendUpdate(byte modeId, float targetG, float requestedRadius, boolean previewVisible, boolean powerEnabled) {
+        ClientPlayNetworking.send(new GravityNormalizerConfigPayload(this.menu.blockPos, modeId, targetG, requestedRadius, previewVisible, powerEnabled));
     }
 
     private static boolean inBox(double mx, double my, int x, int y, int w, int h) {
