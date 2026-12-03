@@ -42,7 +42,7 @@ public class AtmosphericFractionatorMenu extends MachineMenu<AtmosphericFraction
     }
 
     public AtmosphericFractionatorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.ATMOSPHERIC_FRACTIONATOR, syncId, inventory, pos, 8, 122);
+        super(GCMenuTypes.ATMOSPHERIC_FRACTIONATOR, syncId, inventory, pos, 32, 122);
     }
 
     @Override

@@ -238,6 +238,17 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.landing_pad.disassemble", "Desvincular");
         builder.add("ui.galacticraft.landing_pad.waiting", "Pad de pouso pronto — aguardando foguete");
         builder.add("ui.galacticraft.landing_pad.unformed_hint", "Escolha o tamanho e clique em Formar Pad");
+        builder.add(Translations.Ui.UPGRADE_PCB_TITLE, "Upgrades");
+        builder.add(Translations.Ui.UPGRADE_BAY_SPEED, "Velocidade");
+        builder.add(Translations.Ui.UPGRADE_BAY_EFFICIENCY, "Eficiência");
+        builder.add(Translations.Ui.UPGRADE_BAY_CAPACITY, "Capacidade");
+        builder.add(Translations.Ui.UPGRADE_BAY_STABILIZER, "Estabilizador");
+        builder.add(Translations.Ui.UPGRADE_BAY_EMPTY, "Soquete ZIF de Expansão (Vazio)");
+        builder.add(Translations.Ui.OUTPUT_LABEL, "SAÍDA");
+        builder.add(Translations.Ui.SOLAR_TRACKER_MPPT, "MPPT");
+        builder.add(Translations.Ui.SOLAR_TRACKER_FIXED, "FIXO");
+        builder.add(Translations.Ui.REFINERY_REFINING, "REFINANDO");
+        builder.add(Translations.Ui.REFINERY_IDLE, "OCIOSO");
 
         builder.add("manual.galacticraft.entry.launch_logistics.title", "Logística Interplanetária e Lançamento Automático");
         builder.add("manual.galacticraft.entry.launch_logistics.h1", "Voos Autônomos Pad-a-Pad de Carga");

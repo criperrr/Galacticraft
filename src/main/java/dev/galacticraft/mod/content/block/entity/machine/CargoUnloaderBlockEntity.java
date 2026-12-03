@@ -77,7 +77,7 @@ public class CargoUnloaderBlockEntity extends MachineBlockEntity {
     private static StorageSpec createSpec() {
         ItemResourceSlot.Spec[] slots = new ItemResourceSlot.Spec[1 + BUFFER_COUNT];
         slots[CHARGE_SLOT] = ItemResourceSlot.builder(TransferType.TRANSFER)
-                .pos(8, 62)
+                .pos(8, 76)
                 .capacity(1)
                 .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                 .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY));
@@ -85,7 +85,7 @@ public class CargoUnloaderBlockEntity extends MachineBlockEntity {
             int col = i % 7;
             int row = i / 7;
             slots[BUFFER_START + i] = ItemResourceSlot.builder(TransferType.OUTPUT)
-                    .pos(44 + col * 18, 22 + row * 18);
+                    .pos(50 + col * 18, 100 + row * 18);
         }
         return StorageSpec.of(
                 MachineItemStorage.spec(slots),

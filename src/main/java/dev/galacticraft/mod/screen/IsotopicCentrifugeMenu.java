@@ -40,7 +40,7 @@ public class IsotopicCentrifugeMenu extends MachineMenu<IsotopicCentrifugeBlockE
     }
 
     public IsotopicCentrifugeMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.ISOTOPIC_CENTRIFUGE, syncId, inventory, pos, 8, 110);
+        super(GCMenuTypes.ISOTOPIC_CENTRIFUGE, syncId, inventory, pos, 32, 122);
     }
 
     @Override

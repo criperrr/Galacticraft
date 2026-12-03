@@ -22,8 +22,9 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.EnvironmentalTestChamberBlockEntity;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
 import dev.galacticraft.mod.screen.EnvironmentalTestChamberMenu;
@@ -31,10 +32,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -46,7 +49,7 @@ import java.util.Locale;
  * (with real inertia!) to fight multi-frequency planetary surges &amp; Venusian 92 atm gusts.
  */
 @Environment(EnvType.CLIENT)
-public class EnvironmentalTestChamberScreen extends MachineScreen<EnvironmentalTestChamberBlockEntity, EnvironmentalTestChamberMenu> {
+public class EnvironmentalTestChamberScreen extends GCMachineScreen<EnvironmentalTestChamberBlockEntity, EnvironmentalTestChamberMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -61,27 +64,43 @@ public class EnvironmentalTestChamberScreen extends MachineScreen<EnvironmentalT
     private boolean holdingValve = false;
 
     public EnvironmentalTestChamberScreen(EnvironmentalTestChamberMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.ENVIRONMENTAL_TEST_CHAMBER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 24;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 116;
     }
 
     @Override
-    protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "ENVIRONMENTAL CHAMBER", 8, 6, 0xFFEAF6FF, true);
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == EnvironmentalTestChamberBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == EnvironmentalTestChamberBlockEntity.TEST_SPECIMEN_SLOT) {
+            return GCGuiTheme.SlotRole.INPUT;
+        }
+        if (idx == EnvironmentalTestChamberBlockEntity.PRESSURE_UPGRADE_SLOT || idx == EnvironmentalTestChamberBlockEntity.THERMAL_UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.OUTPUT;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void drawTitle(@NotNull GuiGraphics graphics) {
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "ENVIRONMENTAL CHAMBER", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
+    }
+
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         float dt = this.lastUpdateMs == 0L ? 0.016F : Mth.clamp((now - this.lastUpdateMs) / 1000.0F, 0.001F, 0.1F);
         this.lastUpdateMs = now;
 
@@ -131,16 +150,6 @@ public class EnvironmentalTestChamberScreen extends MachineScreen<EnvironmentalT
             this.stabilityPct = 0.0F;
         }
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 47, 0xFF38BDF8);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFFF59E0B);
         if (this.menu.itemStorage.slot(EnvironmentalTestChamberBlockEntity.PRESSURE_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "PRS", x + 198, y + 58, 0xFF5A7A8C, false);
         }
@@ -148,21 +157,27 @@ public class EnvironmentalTestChamberScreen extends MachineScreen<EnvironmentalT
             graphics.drawString(this.font, "THM", x + 198, y + 82, 0xFF5A7A8C, false);
         }
 
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
-
         int cx = x + 54;
         int cy = y + 24;
         int cw = 136;
         int ch = 92;
-        graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF0A131E);
-        graphics.renderOutline(cx, cy, cw, ch, acid ? 0xFFF59E0B : 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, cx, cy, cw, ch, acid ? GCGuiTheme.AMBER : (hasSample ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
+
+        if (!hasSample) {
+            int spx = cx + 10;
+            int spy = cy + 2;
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ENV_CHAMBER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 34.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.AMBER_HOT);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 82.0F, spy + 65.0F, 3.8F, -2.3F, 0xFFA6F548);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("INSERT PROTOTYPE SPECIMEN"), cx + cw / 2, cy + 81, GCGuiTheme.AMBER_HOT, 0.68F, 1, cw - 8);
+            return;
+        }
 
         String amb = String.format(Locale.ROOT, "%.1fatm %dC %dGJ/t", atm, tempC, this.menu.getActiveEnergyCost());
         graphics.drawString(this.font, this.font.plainSubstrByWidth(amb, 96), cx + 3, cy + 3, acid ? 0xFFFACC15 : 0xFF7BE8FF, false);
         boolean modeHov = mouseIn(mouseX, mouseY, cx + cw - 34, cy + 2, 31, 10);
-        graphics.fill(cx + cw - 34, cy + 2, cx + cw - 3, cy + 12, modeHov ? 0xFF1F3C56 : 0xFF122334);
-        graphics.renderOutline(cx + cw - 34, cy + 2, 31, 10, 0xFF38BDF8);
-        graphics.drawString(this.font, this.menu.getManualSimOverride() == 1 ? "SIM" : "ENV", cx + cw - 28, cy + 3, 0xFFEAF6FF, false);
+        GCGuiTheme.drawAerospaceButton(graphics, cx + cw - 34, cy + 2, 31, 10, modeHov, true, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(this.menu.getManualSimOverride() == 1 ? "SIM" : "ENV"), cx + cw - 18, cy + 4, GCGuiTheme.CYAN, 0.72F, 1, 27);
 
         int padX = cx + 4;
         int padY = cy + 15;
@@ -208,10 +223,9 @@ public class EnvironmentalTestChamberScreen extends MachineScreen<EnvironmentalT
         int btnW = cw - 8;
         int btnH = 13;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, ready ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B);
-        graphics.renderOutline(btnX, btnY, btnW, btnH, ready ? 0xFF34D399 : 0xFF475569);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && ready, ready, ready ? GCGuiTheme.EMERALD : 0xFF475569);
         String bLbl = !hasSample ? "INSERT TEST SAMPLE" : (ready ? "CERTIFY SAMPLE" : "HOLD VALVE -> 90%");
-        graphics.drawString(this.font, bLbl, btnX + (btnW - this.font.width(bLbl)) / 2, btnY + 3, ready ? 0xFF68F5B2 : 0xFF94A3B8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bLbl), btnX + btnW / 2, btnY + 3, ready ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1, btnW - 6);
 
         if (this.menu.itemStorage.slot(EnvironmentalTestChamberBlockEntity.PRESSURE_UPGRADE_SLOT).isEmpty()
                 && mouseIn(mouseX, mouseY, x + 197, y + 53, 18, 18)) {

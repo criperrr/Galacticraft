@@ -64,14 +64,14 @@ public class ElectricFurnaceBlockEntity extends CookingMachineBlockEntity<Smelti
     public static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 62)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(INPUT_X, INPUT_Y),
+                            .pos(84, 49),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(OUTPUT_X, OUTPUT_Y)
+                            .pos(174, 48)
             ),
             MachineEnergyStorage.spec(
                     Galacticraft.CONFIG.machineEnergyStorageSize(),

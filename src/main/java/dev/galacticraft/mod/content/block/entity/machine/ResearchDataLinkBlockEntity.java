@@ -89,11 +89,11 @@ public class ResearchDataLinkBlockEntity extends MachineBlockEntity {
                     ItemResourceSlot.builder(TransferType.TRANSFER).pos(8, 78).capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
-                    ItemResourceSlot.builder(TransferType.INPUT).pos(198, 26).capacity(1)
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(42, 32).capacity(1)
                             .filter((item, components) -> item == GCItems.FREQUENCY_MODULE || new ItemStack(item).is(GCItemTags.FREQUENCY_MODULES)),
-                    ItemResourceSlot.builder(TransferType.INPUT).pos(198, 54).capacity(1)
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(42, 52).capacity(1)
                             .filter((item, c) -> item == GCItems.LOW_NOISE_RF_AMPLIFIER || item == GCItems.DEEP_SPACE_KA_BAND_FEED),
-                    ItemResourceSlot.builder(TransferType.INPUT).pos(198, 78).capacity(1)
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(42, 72).capacity(1)
                             .filter((item, c) -> item == GCItems.PHASE_LOCKED_LOOP_MODULE || item == GCItems.LASER_COMM_TRANSPONDER)
             ),
             MachineEnergyStorage.spec(

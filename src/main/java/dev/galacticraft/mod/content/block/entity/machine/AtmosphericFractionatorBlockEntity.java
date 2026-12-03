@@ -115,27 +115,27 @@ public class AtmosphericFractionatorBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 76)
+                            .pos(5, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(80, 76)
+                            .pos(138, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(104, 76)
+                            .pos(160, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(128, 76)
+                            .pos(182, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(152, 76)
+                            .pos(204, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
@@ -147,16 +147,20 @@ public class AtmosphericFractionatorBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(80, 22)
+                            .pos(138, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(104, 22)
+                            .pos(160, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(128, 22)
+                            .pos(182, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(152, 22)
+                            .pos(204, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY)
             )
     );

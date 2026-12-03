@@ -89,20 +89,20 @@ public class CompositeAutoclaveBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 74)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(38, 30),
+                            .pos(26, 32),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(56, 30),
+                            .pos(44, 32),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(38, 48),
+                            .pos(26, 50),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(56, 48),
+                            .pos(44, 50),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(136, 39)
+                            .pos(200, 48)
             ),
             MachineEnergyStorage.spec(
                     ENERGY_CAPACITY,

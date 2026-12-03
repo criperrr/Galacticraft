@@ -22,8 +22,9 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.GeologicalAnalyzerBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.GeologicalAnalyzerBlockEntity.GeologicalAssay;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -32,10 +33,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -46,7 +49,7 @@ import java.util.List;
  * without thermally scorching the mineral sample, holding {@code SNR >= 90%} for 1.2s to lock.
  */
 @Environment(EnvType.CLIENT)
-public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBlockEntity, GeologicalAnalyzerMenu> {
+public class GeologicalAnalyzerScreen extends GCMachineScreen<GeologicalAnalyzerBlockEntity, GeologicalAnalyzerMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -58,27 +61,43 @@ public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBl
     private int draggingControl = 0; // 0=none, 1=wavelength, 2=power
 
     public GeologicalAnalyzerScreen(GeologicalAnalyzerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.GEOLOGICAL_ANALYZER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 24;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 116;
     }
 
     @Override
-    protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "GEOLOGICAL SPECTROMETER", 8, 6, 0xFFEAF6FF, true);
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == GeologicalAnalyzerBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == GeologicalAnalyzerBlockEntity.SPECIMEN_SLOT || idx == GeologicalAnalyzerBlockEntity.REAGENT_SLOT) {
+            return GCGuiTheme.SlotRole.INPUT;
+        }
+        if (idx == GeologicalAnalyzerBlockEntity.LASER_UPGRADE_SLOT || idx == GeologicalAnalyzerBlockEntity.DETECTOR_UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.OUTPUT;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void drawTitle(@NotNull GuiGraphics graphics) {
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "GEOLOGICAL SPECTROMETER", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
+    }
+
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         float dt = this.lastMs == 0L ? 0.016F : Mth.clamp((now - this.lastMs) / 1000.0F, 0.001F, 0.1F);
         this.lastMs = now;
 
@@ -96,22 +115,6 @@ public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBl
             this.lockHoldSec = 0.0F;
         }
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 25, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 51, 0xFF2B3D52);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 77, 0xFF2B3D52);
-
-        graphics.fill(x + 173, y + 25, x + 191, y + 75, 0xFF0B111A);
-        graphics.renderOutline(x + 173, y + 25, 18, 50, 0xFF34D399);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFFFF6B6B);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFFC084FC);
         if (this.menu.itemStorage.slot(GeologicalAnalyzerBlockEntity.LASER_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "LSR", x + 198, y + 58, 0xFF5A7A8C, false);
         }
@@ -119,19 +122,21 @@ public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBl
             graphics.drawString(this.font, "DET", x + 198, y + 82, 0xFF5A7A8C, false);
         }
 
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
-
         int sx = x + 54;
         int sy = y + 24;
         int sw = 114;
         int sh = 92;
-        graphics.fill(sx, sy, sx + sw, sy + sh, 0xFF08121B);
-        graphics.renderOutline(sx, sy, sw, sh, 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, sx, sy, sw, sh, assay != null ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
 
         if (assay == null) {
-            graphics.drawString(this.font, "INSERT SPECIMEN", sx + 14, sy + 24, 0xFF94A3B8, false);
-            graphics.drawString(this.font, "Match Laser nm", sx + 16, sy + 40, 0xFF5CE0FF, false);
-            graphics.drawString(this.font, "& Power (mW)!", sx + 18, sy + 52, 0xFFF59E0B, false);
+            int spx = sx - 1;
+            int spy = sy + 2;
+            graphics.enableScissor(sx + 1, sy + 1, sx + sw - 1, sy + sh - 1);
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.GEO_ANALYZER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 24.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.CYAN);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 92.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.EMERALD);
+            graphics.disableScissor();
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("INSERT MINERAL SPECIMEN"), sx + sw / 2, sy + 81, GCGuiTheme.CYAN, 0.68F, 1, sw - 6);
             return;
         }
 
@@ -204,15 +209,14 @@ public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBl
         int btnW = sw - 8;
         int btnH = 14;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, ready ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && ready, ready, ready ? GCGuiTheme.EMERALD : 0xFF475569);
         if (!ready && this.lockHoldSec > 0.02F) {
-            int holdW = Math.round((this.lockHoldSec / 1.2F) * btnW);
-            graphics.fill(btnX, btnY, btnX + holdW, btnY + btnH, 0x5534D399);
+            int holdW = Math.round((this.lockHoldSec / 1.2F) * (btnW - 2));
+            graphics.fill(btnX + 1, btnY + 1, btnX + 1 + holdW, btnY + btnH - 1, 0x553AD984);
         }
-        graphics.renderOutline(btnX, btnY, btnW, btnH, ready ? 0xFF34D399 : 0xFF475569);
         String bLbl = ready ? (nativeBonus ? "LOCK (+50% NAT)" : "LOCK SPECTRUM")
                 : (peakNm < 360 && laserTier < 2 ? "NEED UV LASER" : (snr >= 90 ? "HOLDING LOCK..." : "TUNE nm + mW"));
-        graphics.drawString(this.font, bLbl, btnX + (btnW - this.font.width(bLbl)) / 2, btnY + 3, ready ? 0xFF68F5B2 : 0xFF94A3B8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bLbl), btnX + btnW / 2, btnY + 4, ready ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1, btnW - 6);
 
         if (this.menu.itemStorage.slot(GeologicalAnalyzerBlockEntity.LASER_UPGRADE_SLOT).isEmpty()
                 && mouseIn(mouseX, mouseY, x + 197, y + 53, 18, 18)) {

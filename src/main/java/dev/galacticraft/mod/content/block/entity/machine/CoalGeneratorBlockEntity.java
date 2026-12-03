@@ -79,12 +79,12 @@ public class CoalGeneratorBlockEntity extends MachineBlockEntity implements Coal
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(8, 62)
+                            .pos(150, 70)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_INSERT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(80, 44)
+                            .pos(40, 52)
                             .filter((item, tag) -> CoalGeneratorBlockEntity.FUEL_MAP.containsKey(item))
             ),
             MachineEnergyStorage.spec(

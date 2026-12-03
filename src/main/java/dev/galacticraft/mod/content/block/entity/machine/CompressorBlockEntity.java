@@ -76,14 +76,14 @@ public class CompressorBlockEntity extends BasicRecipeMachineBlockEntity<Craftin
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.builder()
                     .add(ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(FUEL_X, FUEL_Y)
+                            .pos(85, 55)
                             .filter((item, tag) -> {
                                 Integer integer = FuelRegistry.INSTANCE.get(item);
                                 return integer != null && integer > 0;
                             }))
-                    .add3x3Grid(TransferType.INPUT, GRID_X, GRID_Y)
+                    .add3x3Grid(TransferType.INPUT, 8, 28)
                     .add(ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(OUTPUT_X, OUTPUT_Y))
+                            .pos(198, 48))
     );
 
     public CompressorBlockEntity(BlockPos pos, BlockState state) {

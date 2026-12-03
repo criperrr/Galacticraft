@@ -82,22 +82,22 @@ public class ChemicalLeachingPlantBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 74)
+                            .pos(5, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(32, 74)
+                            .pos(25, 76)
                             .capacity(1)
                             .filter((item, components) -> ResourceFilters.canExtractFluid(GCFluids.SULFURIC_ACID).test(item, components)
                                     || ResourceFilters.canExtractFluid(Fluids.WATER).test(item, components))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(66, 42),
+                            .pos(108, 50),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(128, 30),
+                            .pos(200, 36),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(128, 54)
+                            .pos(200, 60)
             ),
             MachineEnergyStorage.spec(
                     ENERGY_CAPACITY,
@@ -106,7 +106,8 @@ public class ChemicalLeachingPlantBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(32, 20)
+                            .pos(25, 22)
+                            .height(48)
                             .capacity(ACID_TANK_CAPACITY)
                             .filter((fluid, components) -> fluid == GCFluids.SULFURIC_ACID || fluid == Fluids.WATER)
             )

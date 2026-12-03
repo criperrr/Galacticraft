@@ -24,128 +24,129 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.api.component.GCDataComponents;
 import dev.galacticraft.api.component.TelemetryData;
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.TelemetryAnalyzerBlockEntity;
 import dev.galacticraft.mod.research.ResearchDomain;
 import dev.galacticraft.mod.screen.TelemetryAnalyzerMenu;
+import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Aerospace Flight Telemetry Analyzer HUD ({@code 176x178}):
- * decodes inserted {@code RECORDED_DATA_DRIVE} telemetry payloads, highlights
- * {@code THERMAL_FAILURE (+200%)} black-box recoveries and atmospheric {@code GasComposition},
- * and tracks cross-correlation progress into the 5 Scientific Domains.
+ * Modernized aerospace screen for the Flight Telemetry Analyzer featuring the 1:1 uncropped
+ * dual-reel magnetic tape console sprite, spinning tape reels, animated indigo telemetry
+ * oscilloscope waveform, mounted data-drive deck, sample/reagent bays, and right-corner output.
  */
 @Environment(EnvType.CLIENT)
-public class TelemetryAnalyzerScreen extends MachineScreen<TelemetryAnalyzerBlockEntity, TelemetryAnalyzerMenu> {
-    private static final int SCREEN_W = 176;
-    private static final int SCREEN_H = 178;
+public class TelemetryAnalyzerScreen extends GCMachineScreen<TelemetryAnalyzerBlockEntity, TelemetryAnalyzerMenu> {
+    private static final int OLED_X = 30;
+    private static final int OLED_Y = 19;
+    private static final int OLED_W = 156;
+    private static final int OLED_H = 92;
 
     public TelemetryAnalyzerScreen(TelemetryAnalyzerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.TELEMETRY_ANALYZER_SCREEN);
-        this.imageWidth = SCREEN_W;
-        this.imageHeight = SCREEN_H;
+        super(handler, title);
+        this.imageWidth = 226;
+        this.imageHeight = 200;
         this.capacitorX = 8;
-        this.capacitorY = 18;
-        this.titleLabelX = 32;
-        this.titleLabelY = 6;
-        this.inventoryLabelX = 8;
-        this.inventoryLabelY = 85;
+        this.capacitorY = 22;
+        this.capacitorHeight = 48;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        int x = this.leftPos;
-        int y = this.topPos;
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        if (slot.index == TelemetryAnalyzerBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (slot.index == TelemetryAnalyzerBlockEntity.OUTPUT_SLOT) {
+            return GCGuiTheme.SlotRole.OUTPUT;
+        }
+        if (slot.index == TelemetryAnalyzerBlockEntity.DATA_DRIVE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.INPUT;
+    }
 
-        // Aerospace dark-slate panel
-        graphics.fill(x, y, x + SCREEN_W, y + SCREEN_H, 0xFF1A222D);
-        graphics.renderOutline(x, y, SCREEN_W, SCREEN_H, 0xFF475B73);
-        graphics.renderOutline(x + 1, y + 1, SCREEN_W - 2, SCREEN_H - 2, 0xFF0E141C);
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        return slot.index == TelemetryAnalyzerBlockEntity.DATA_DRIVE_SLOT
+                || slot.index == TelemetryAnalyzerBlockEntity.SAMPLE_SLOT
+                || slot.index == TelemetryAnalyzerBlockEntity.REAGENT_SLOT;
+    }
 
-        // Header strip
-        graphics.fill(x + 2, y + 2, x + SCREEN_W - 2, y + 16, 0xFF101822);
-        graphics.fill(x + 2, y + 16, x + SCREEN_W - 2, y + 17, 0xFF28435C);
-
-        // Energy bar frame + battery slot
-        graphics.fill(x + 7, y + 17, x + 25, y + 67, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 17, 18, 50, 0xFF2E435A);
-        drawSlotBox(graphics, x + 7, y + 69);
-
-        // Input slots: Drive (36,26), Sample (36,52), Reagent (62,52), Output (148,39)
-        drawSlotBox(graphics, x + 35, y + 25);
-        drawSlotBox(graphics, x + 35, y + 51);
-        drawSlotBox(graphics, x + 61, y + 51);
-        drawSlotBox(graphics, x + 147, y + 38);
-
-        graphics.drawString(this.font, "DRV", x + 36, y + 18, 0xFF5CE0FF, false);
-        graphics.drawString(this.font, "SMP", x + 36, y + 70, 0xFF34D399, false);
-        graphics.drawString(this.font, "RGT", x + 62, y + 70, 0xFFF59E0B, false);
-        graphics.drawString(this.font, "OUT", x + 148, y + 29, 0xFF9AC2D8, false);
-
-        // Telemetry decoder oscilloscope & readout box (x+58..143, y+19..48)
-        int dx = x + 58;
-        int dy = y + 19;
-        int dw = 85;
-        int dh = 28;
-        graphics.fill(dx, dy, dx + dw, dy + dh, 0xFF08111B);
-        graphics.renderOutline(dx, dy, dw, dh, 0xFF28435C);
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        int progress = this.menu.getProgress();
+        int maxProgress = Math.max(1, this.menu.getMaxProgress());
+        float frac = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
+        boolean active = progress > 0;
 
         ItemStack drive = this.menu.itemStorage.getItem(TelemetryAnalyzerBlockEntity.DATA_DRIVE_SLOT);
         TelemetryData telemetry = drive.get(GCDataComponents.TELEMETRY_DATA);
-        if (telemetry != null) {
-            int hdrCol = telemetry.isThermalFailureBlackBox() ? 0xFFFACC15 : 0xFF7BE8FF;
-            String line1 = this.font.plainSubstrByWidth(telemetry.planetName() + " " + telemetry.qualityPct() + "%", dw - 6);
-            String line2 = this.font.plainSubstrByWidth(
-                    !telemetry.gasCompositionSummary().isEmpty() ? telemetry.gasCompositionSummary() : telemetry.eventType().displayName(),
-                    dw - 6
-            );
-            graphics.drawString(this.font, line1, dx + 3, dy + 3, hdrCol, false);
-            graphics.drawString(this.font, line2, dx + 3, dy + 13, 0xFF9AC2D8, false);
-        } else {
-            graphics.drawString(this.font, "INSERT DRIVE", dx + 8, dy + 10, 0xFF475569, false);
-        }
+        boolean hasDrive = telemetry != null;
 
-        // Progress bar (x+84..143, y+55..63)
-        int bx = x + 84;
-        int by = y + 56;
-        int bw = 59;
-        graphics.fill(bx, by, bx + bw, by + 6, 0xFF0A121C);
-        graphics.renderOutline(bx, by, bw, 6, 0xFF28435C);
-        float frac = Mth.clamp((float) this.menu.getProgress() / (float) this.menu.getMaxProgress(), 0.0F, 1.0F);
-        int fill = Math.round((bw - 2) * frac);
-        if (fill > 0) {
-            graphics.fill(bx + 1, by + 1, bx + 1 + fill, by + 5, 0xFF38BDF8);
-        }
+        // Exact edge-to-edge conduits: Cap (24) -> Tape Console OLED (30), OLED (186) -> Output (200)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 24, this.topPos + 46, 6, GCGuiTheme.INDIGO, active || hasDrive, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 54, 14, GCGuiTheme.EMERALD, active, animSeconds, false);
 
-        // Last yield readout
-        if (this.menu.getLastSpAwarded() > 0) {
-            ResearchDomain[] doms = ResearchDomain.values();
-            ResearchDomain dom = doms[Math.floorMod(this.menu.getLastDomainOrdinal(), doms.length)];
-            String yieldTxt = "+" + this.menu.getLastSpAwarded() + "SP +" + this.menu.getLastDomainAwarded() + dom.shortCode();
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(yieldTxt, 86), x + 84, y + 66, dom.colorArgb(), false);
-        }
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? GCGuiTheme.INDIGO : (hasDrive ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
 
-        // Player inventory grid backgrounds (8, 96)
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                drawSlotBox(graphics, x + 7 + col * 18, y + 95 + row * 18);
+        // 1:1 uncropped 116x76 dual-reel magnetic tape analyzer sprite (Drive deck mounted at sx+9, sy+17 = 63, 37)
+        int sx = bx + 24;
+        int sy = by + 1;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TELEMETRY_ANALYZER, sx, sy, 116, 76);
+
+        // Spinning 3-spoke magnetic tape reels at sx+40 & sx+76, sy+24
+        float reelAng = active ? animSeconds * 3.0F : 0.2F;
+        GCGuiTheme.drawSpinnerBlades(graphics, sx + 40.0F, sy + 24.0F, 3, 7.5F, reelAng, 0xFFC8DCF2, 0xFF7A94B2, 0xFFE6F6FF);
+        GCGuiTheme.drawSpinnerBlades(graphics, sx + 76.0F, sy + 24.0F, 3, 7.5F, reelAng, 0xFFC8DCF2, 0xFF7A94B2, 0xFFE6F6FF);
+
+        // Animated indigo carrier oscilloscope waveform inside tape console bottom display (sx+12..104, sy+61)
+        if (active || hasDrive) {
+            int waveCol = hasDrive && telemetry.isThermalFailureBlackBox() ? GCGuiTheme.AMBER_HOT : GCGuiTheme.INDIGO;
+            for (int wx = 0; wx < 90; wx += 2) {
+                float amp = active ? 4.2F : 1.5F;
+                int wy = sy + 61 + Math.round(Mth.sin(wx * 0.25F + animSeconds * 7.0F) * amp);
+                graphics.fill(sx + 12 + wx, wy, sx + 14 + wx, wy + 1, waveCol);
             }
         }
-        for (int col = 0; col < 9; col++) {
-            drawSlotBox(graphics, x + 7 + col * 18, y + 153);
-        }
-    }
 
-    private static void drawSlotBox(GuiGraphics g, int x, int y) {
-        g.fill(x, y, x + 18, y + 18, 0xFF0A111A);
-        g.renderOutline(x, y, 18, 18, 0xFF2B3D52);
+        // Progress bar + decoded black-box telemetry / SP yield strip strictly below the 76px sprite
+        int pBarX = bx + 6;
+        int pBarY = by + 78;
+        int pBarW = OLED_W - 12;
+        graphics.fill(pBarX, pBarY, pBarX + pBarW, pBarY + 3, 0xFF0A121C);
+        if (frac > 0.0F) {
+            graphics.fillGradient(pBarX, pBarY, pBarX + Math.round(pBarW * frac), pBarY + 3, GCGuiTheme.INDIGO, GCGuiTheme.CYAN);
+        }
+
+        String readout;
+        int col;
+        if (telemetry != null) {
+            col = telemetry.isThermalFailureBlackBox() ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CYAN;
+            String detail = !telemetry.gasCompositionSummary().isEmpty() ? telemetry.gasCompositionSummary() : telemetry.eventType().displayName();
+            readout = telemetry.planetName() + " " + telemetry.qualityPct() + "% • " + detail;
+        } else if (this.menu.getLastSpAwarded() > 0) {
+            ResearchDomain[] doms = ResearchDomain.values();
+            ResearchDomain dom = doms[Math.floorMod(this.menu.getLastDomainOrdinal(), doms.length)];
+            col = dom.colorArgb();
+            readout = "+" + this.menu.getLastSpAwarded() + "SP  +" + this.menu.getLastDomainAwarded() + " " + dom.shortCode();
+        } else {
+            col = GCGuiTheme.TEXT_MUTED;
+            readout = "INSERT RECORDED DATA DRIVE";
+        }
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(readout), bx + OLED_W / 2, by + 83, col, 0.65F, 1, OLED_W - 10);
+
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 208, this.topPos + 68, GCGuiTheme.EMERALD, 0.68F, 1, 24);
     }
 }

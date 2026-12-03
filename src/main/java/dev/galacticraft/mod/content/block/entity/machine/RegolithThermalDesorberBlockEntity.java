@@ -91,20 +91,20 @@ public class RegolithThermalDesorberBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 74)
+                            .pos(5, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(36, 26),
+                            .pos(37, 40),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(36, 48),
+                            .pos(37, 62),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(108, 26),
+                            .pos(170, 30),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(108, 48),
+                            .pos(170, 52),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(148, 74)
+                            .pos(202, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canInsertFluid(Gases.SOLAR_VOLATILE_GAS))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
@@ -116,7 +116,8 @@ public class RegolithThermalDesorberBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(148, 20)
+                            .pos(202, 22)
+                            .height(48)
                             .capacity(GAS_TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Gases.SOLAR_VOLATILE_GAS))
             )

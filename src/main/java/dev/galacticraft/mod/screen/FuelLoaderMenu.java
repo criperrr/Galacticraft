@@ -41,7 +41,7 @@ public class FuelLoaderMenu extends MachineMenu<FuelLoaderBlockEntity> {
     }
 
     public FuelLoaderMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.FUEL_LOADER, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.FUEL_LOADER, syncId, inv, pos, 32, 118);
     }
 
     @Override

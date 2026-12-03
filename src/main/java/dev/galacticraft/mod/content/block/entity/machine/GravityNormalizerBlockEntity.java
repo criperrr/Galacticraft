@@ -74,11 +74,12 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     private static final String NBT_TARGET_GRAVITY = "TargetGravity";
     private static final String NBT_REQUESTED_RADIUS = "RequestedRadius";
     private static final String NBT_PREVIEW_VISIBLE = "PreviewVisible";
+    private static final String NBT_POWER_ENABLED = "PowerEnabled";
 
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 62)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
@@ -90,6 +91,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     private float targetGravity = GravityFieldEntry.DEFAULT_GRAVITY;
     private float requestedRadius = GravityFieldEntry.BASE_RADIUS_AT_1G;
     private boolean previewVisible = false;
+    private boolean powerEnabled = true;
 
     private boolean fieldRegistered = false;
     private boolean fieldDirty = true;
@@ -125,6 +127,10 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
 
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
+        if (!this.powerEnabled) {
+            this.deactivateField(level, pos);
+            return MachineStatuses.IDLE;
+        }
         long energyCost = this.computeEnergyCost();
         if (energyCost > 0L) {
             if (!this.energyStorage().canExtract(energyCost)) {
@@ -271,6 +277,10 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     }
 
     public void applyConfiguration(byte modeId, float newGravity, float newRadius, boolean newPreviewVisible) {
+        this.applyConfiguration(modeId, newGravity, newRadius, newPreviewVisible, this.powerEnabled);
+    }
+
+    public void applyConfiguration(byte modeId, float newGravity, float newRadius, boolean newPreviewVisible, boolean newPowerEnabled) {
         GravityMode nextMode = GravityMode.byId(modeId);
         float clampedGravity = GravityFieldEntry.clampGravity(newGravity);
         float maxRadius = GravityFieldEntry.computeMaxRadius(clampedGravity);
@@ -279,7 +289,8 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         boolean changed = nextMode != this.mode
                 || Math.abs(clampedGravity - this.targetGravity) > 0.001F
                 || Math.abs(clampedRadius - this.requestedRadius) > 0.01F
-                || newPreviewVisible != this.previewVisible;
+                || newPreviewVisible != this.previewVisible
+                || newPowerEnabled != this.powerEnabled;
 
         if (!changed) {
             return;
@@ -289,7 +300,12 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         this.targetGravity = clampedGravity;
         this.requestedRadius = clampedRadius;
         this.previewVisible = newPreviewVisible;
-        this.fieldDirty = true;
+        this.powerEnabled = newPowerEnabled;
+        if (!newPowerEnabled && this.level instanceof ServerLevel serverLevel) {
+            this.deactivateField(serverLevel, this.worldPosition);
+        } else {
+            this.fieldDirty = true;
+        }
         this.setChanged();
     }
 
@@ -302,6 +318,9 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     }
 
     public long computeEnergyCost() {
+        if (!this.powerEnabled) {
+            return 0L;
+        }
         return computeEnergyCost(this.targetGravity, this.getBaseGravity(), this.mode, this.getActiveRadius(), this.activeVolume);
     }
 
@@ -367,6 +386,10 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         return this.floodFillSealed;
     }
 
+    public boolean isPowerEnabled() {
+        return this.powerEnabled;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
@@ -374,6 +397,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         tag.putFloat(NBT_TARGET_GRAVITY, this.targetGravity);
         tag.putFloat(NBT_REQUESTED_RADIUS, this.requestedRadius);
         tag.putBoolean(NBT_PREVIEW_VISIBLE, this.previewVisible);
+        tag.putBoolean(NBT_POWER_ENABLED, this.powerEnabled);
     }
 
     @Override
@@ -388,6 +412,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
                 ? Mth.clamp(tag.getFloat(NBT_REQUESTED_RADIUS), GravityFieldEntry.MIN_RADIUS, maxRadius)
                 : maxRadius;
         this.previewVisible = tag.getBoolean(NBT_PREVIEW_VISIBLE);
+        this.powerEnabled = !tag.contains(NBT_POWER_ENABLED) || tag.getBoolean(NBT_POWER_ENABLED);
         this.fieldDirty = true;
     }
 

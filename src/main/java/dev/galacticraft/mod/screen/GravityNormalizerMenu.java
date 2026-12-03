@@ -41,6 +41,7 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
     public int energyCost;
     public boolean previewVisible;
     public boolean floodFillSealed;
+    public boolean powerEnabled = true;
 
     public GravityNormalizerMenu(int syncId, Player player, GravityNormalizerBlockEntity machine) {
         super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, player, machine);
@@ -54,10 +55,11 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
         this.energyCost = machine.getEnergyCostInt();
         this.previewVisible = machine.isPreviewVisible();
         this.floodFillSealed = machine.isFloodFillSealed();
+        this.powerEnabled = machine.isPowerEnabled();
     }
 
     public GravityNormalizerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, inv, pos, 51, 124);
         this.blockPos = pos;
     }
 
@@ -73,5 +75,6 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
         data.registerInt(this.be::getEnergyCostInt, c -> this.energyCost = c);
         data.registerBoolean(this.be::isPreviewVisible, b -> this.previewVisible = b);
         data.registerBoolean(this.be::isFloodFillSealed, b -> this.floodFillSealed = b);
+        data.registerBoolean(this.be::isPowerEnabled, b -> this.powerEnabled = b);
     }
 }

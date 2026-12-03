@@ -43,7 +43,7 @@ public class TelemetryAnalyzerMenu extends MachineMenu<TelemetryAnalyzerBlockEnt
     }
 
     public TelemetryAnalyzerMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.TELEMETRY_ANALYZER, syncId, inventory, pos, 8, 96);
+        super(GCMenuTypes.TELEMETRY_ANALYZER, syncId, inventory, pos, 32, 118);
     }
 
     @Override

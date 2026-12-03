@@ -78,7 +78,7 @@ public class StationControllerMenu extends MachineMenu<StationControllerBlockEnt
     }
 
     public StationControllerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.STATION_CONTROLLER, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.STATION_CONTROLLER, syncId, inv, pos, 79, 134);
         this.blockPos = pos;
     }
 

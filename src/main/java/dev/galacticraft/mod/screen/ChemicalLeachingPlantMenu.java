@@ -39,7 +39,7 @@ public class ChemicalLeachingPlantMenu extends MachineMenu<ChemicalLeachingPlant
     }
 
     public ChemicalLeachingPlantMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.CHEMICAL_LEACHING_PLANT, syncId, inventory, pos, 8, 110);
+        super(GCMenuTypes.CHEMICAL_LEACHING_PLANT, syncId, inventory, pos, 32, 118);
     }
 
     @Override

@@ -22,17 +22,17 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.AerospaceRdTerminalBlockEntity;
-import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.network.c2s.ResearchTerminalActionPayload;
 import dev.galacticraft.mod.research.AstroDiscovery;
 import dev.galacticraft.mod.research.ClientResearchCache;
 import dev.galacticraft.mod.research.ExperimentRecord;
 import dev.galacticraft.mod.research.ResearchBranch;
 import dev.galacticraft.mod.research.ResearchCatalog;
-import dev.galacticraft.mod.research.ResearchDomain;
 import dev.galacticraft.mod.research.ResearchMilestone;
 import dev.galacticraft.mod.research.ResearchNode;
 import dev.galacticraft.mod.screen.AerospaceRdTerminalMenu;
@@ -46,6 +46,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -57,21 +58,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Wide KSP-style Aerospace R&amp;D Command Terminal HUD ({@code 416x254}):
- * <ul>
- *   <li><b>Tab 0 — TECH TREE:</b> Interactive draggable <b>Pan &amp; Zoom</b> left-to-right
- *       Era 1 &rarr; Era 6 DAG showing primary Science Points ({@code SP}), secondary Domain costs,
- *       Milestone stars, luminous prerequisite bus lines, and a full-height right Engineering
- *       Inspector with {@code RESEARCH} &amp; {@code ETCH SCHEMATIC} actions.</li>
- *   <li><b>Tab 1 — SCIENCE ARCHIVES:</b> KSP-style filterable archive of every planetary experiment,
- *       showing collected vs remaining {@code SP} bars and diminishing-return yields.</li>
- *   <li><b>Tab 2 — ASTRO ATLAS &amp; COMMNET:</b> First-person Observatory Telescope photo catalog
- *       (planets, moons, comets, stars, nebulae, galaxies) alongside active interplanetary
- *       {@code RESEARCH_DATA_LINK} relays and live telemetry logs.</li>
- * </ul>
+ * Approved V9 Aerospace R&amp;D Command Terminal HUD ({@code 416x254}) with 360-degree hexagonal
+ * radial constellation tech tree, animated prerequisite data pulses, Earth core hub and planetary
+ * destination sectors, accordion Science Archives, live Solar System CommNet Relay Map with
+ * rainbow optical spectroscopy inspector, and dedicated Research / Etch Schematic actions.
  */
 @Environment(EnvType.CLIENT)
-public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminalBlockEntity, AerospaceRdTerminalMenu> {
+public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTerminalBlockEntity, AerospaceRdTerminalMenu> {
     private static final int SCREEN_W = 416;
     private static final int SCREEN_H = 254;
 
@@ -79,298 +72,298 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
     private static final int VIEW_ARCHIVES = 1;
     private static final int VIEW_ATLAS = 2;
 
-    // Main left KSP viewport (scissored)
+    // Top 3 tabs below header bar (y=18..30)
+    private static final int TAB_Y = 18;
+    private static final int TAB_W = 90;
+    private static final int TAB_H = 12;
+
+    // Main left Dark-OLED viewport (y=32..164)
     private static final int VP_X = 6;
-    private static final int VP_Y = 24;
+    private static final int VP_Y = 32;
     private static final int VP_W = 276;
-    private static final int VP_H = 142;
+    private static final int VP_H = 132;
 
-    // Full-height right Engineering Inspector panel
+    // Full-height Right Engineering Inspector Panel (y=18..248)
     private static final int INS_X = 286;
-    private static final int INS_Y = 24;
+    private static final int INS_Y = 18;
     private static final int INS_W = 124;
-    private static final int INS_H = 224;
+    private static final int INS_H = 230;
 
-    // World-space Radial Constellation Tech Tree cell spacing (generous & airy)
-    private static final float COL_STEP = 68.0F;
-    private static final float ROW_STEP = 56.0F;
-    private static final int NODE_W = 34;
-    private static final int NODE_H = 28;
-    private static final float DEFAULT_ZOOM = 0.68F;
+    // World-space Radial Constellation spacing (compact enough to show all 5 wings + giant outer planets)
+    private static final float COL_STEP = 56.0F;
+    private static final float ROW_STEP = 48.0F;
+    private static final float HEX_BASE_RADIUS = 16.0F;
+    private static final float DEFAULT_ZOOM = 0.44F;
+    private static final float MIN_ZOOM = 0.12F;
+    private static final float MAX_ZOOM = 1.45F;
 
-    private static final String[] PLANET_FILTERS = {"ALL", "Earth", "Moon", "Mars", "Venus", "Mercury", "Orbit", "Outer"};
+    private static final String[] PLANET_FILTERS = {"ALL", "Earth", "Moon", "Mars", "Venus", "Orbit", "Outer"};
+
+    private record AtlasBody(String id, String name, ResourceLocation sprite, int texSize, String grav, String temp, String day, String atmo, String lat, String sig, String spLabel, String iso) {
+    }
+
+    private static final List<AtlasBody> ATLAS_BODIES = List.of(
+            new AtlasBody("venus", "VÊNUS", GCGuiSprites.VENUS, 28, "0.90g", "465 °C", "243d", "CO2 96%", "18ms", "94%", "+190 SP", "ISO 200 • 08s"),
+            new AtlasBody("earth", "TERRA", GCGuiSprites.EARTH, 36, "1.00g", "15 °C", "24h", "N2 78% O2", "0ms", "100%", "+80 SP", "ISO 400 • 12s"),
+            new AtlasBody("mars", "MARTE", GCGuiSprites.MARS, 28, "0.38g", "-63 °C", "24.6h", "CO2 95%", "42ms", "86%", "+140 SP", "ISO 800 • 28s"),
+            new AtlasBody("jupiter", "JÚPITER", GCGuiSprites.JUPITER, 32, "2.53g", "-110 °C", "9.9h", "H2 89% He", "185ms", "58%", "+320 SP", "ISO 1600 • 64s")
+    );
 
     private int activeView = VIEW_TREE;
-    private int branchFilterIdx = 0; // 0 = ALL, 1..5 = ResearchBranch.values()[idx - 1]
+    private int branchFilterIdx = 0;
     private @Nullable ResourceLocation selectedNodeId = ResearchCatalog.EARTH_PROTOTYPING;
 
-    // Pan & Zoom camera centered directly on (0, 0) core hub
+    // Pan & Zoom camera centered on (0, 0) Earth Core Hub
     private float zoom = DEFAULT_ZOOM;
-    private float panX = VP_W * 0.5F - (NODE_W * 0.5F) * DEFAULT_ZOOM;
-    private float panY = VP_H * 0.5F - (NODE_H * 0.5F) * DEFAULT_ZOOM;
+    private float panX = VP_W * 0.5F;
+    private float panY = VP_H * 0.5F;
     private boolean draggingTree = false;
     private double dragStartMouseX;
     private double dragStartMouseY;
     private float dragStartPanX;
     private float dragStartPanY;
 
-    // Archives filter + scroll
+    // Archives filter, accordion open index, scroll & draggable scrollbar
     private int planetFilterIdx = 0;
     private int archiveScroll = 0;
+    private int expandedArchiveIdx = 0;
+    private boolean draggingArchiveScroll = false;
 
-    // Astro Atlas selection
-    private int selectedPlanetIdx = 0;
-    private int atlasScroll = 0;
+    // Atlas selected celestial body (0=Venus, 1=Earth, 2=Mars, 3=Jupiter)
+    private int selectedAtlasIdx = 2;
 
     public AerospaceRdTerminalScreen(AerospaceRdTerminalMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.AEROSPACE_RD_TERMINAL_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 176;
         this.capacitorY = 172;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 162;
+        this.inventoryLabelY = 164;
+    }
+
+    @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == AerospaceRdTerminalBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT) {
+            return GCGuiTheme.SlotRole.INPUT;
+        }
+        if (idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT) {
+            return GCGuiTheme.SlotRole.OUTPUT;
+        }
+        if (idx == AerospaceRdTerminalBlockEntity.UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.GENERIC;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        int idx = slot.getContainerSlot();
+        return idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT
+                || idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT
+                || idx == AerospaceRdTerminalBlockEntity.UPGRADE_SLOT;
     }
 
     @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "R&D CENTER", 8, 6, 0xFFEAF6FF, true);
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        String header = "TERMINAL DE P&D AEROESPACIAL • " + ClientResearchCache.sciencePoints() + " SP";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(header), 16, 5, GCGuiTheme.TEXT_PRIMARY, 0.86F, 0, SCREEN_W - 28);
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderForeground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.renderForeground(graphics, mouseX, mouseY, delta);
+        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT).isEmpty()) {
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DOC"), this.leftPos + 212, this.topPos + 197, 0xFF536B85, 0.72F, 1, 16);
+        }
+        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT).isEmpty()) {
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("SCH"), this.leftPos + 252, this.topPos + 197, 0xFF536B85, 0.72F, 1, 16);
+        }
+    }
+
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long timeMs = System.currentTimeMillis();
 
-        // Full procedural aerospace dark-slate chassis (cleanly covers 416x254 beyond 256px base blit)
-        graphics.fill(x, y, x + SCREEN_W, y + SCREEN_H, 0xFF1A222D);
-        graphics.renderOutline(x, y, SCREEN_W, SCREEN_H, 0xFF475B73);
-        graphics.renderOutline(x + 1, y + 1, SCREEN_W - 2, SCREEN_H - 2, 0xFF0E141C);
+        // 3 Top Mode Tabs (y+18..30)
+        drawTopTab(graphics, x + 6, y + TAB_Y, TAB_W, TAB_H, "ÁRVORE 360°", this.activeView == VIEW_TREE, GCGuiTheme.CYAN, mouseX, mouseY);
+        drawTopTab(graphics, x + 99, y + TAB_Y, TAB_W, TAB_H, "ARQUIVOS CIÊNCIA", this.activeView == VIEW_ARCHIVES, GCGuiTheme.EMERALD, mouseX, mouseY);
+        drawTopTab(graphics, x + 192, y + TAB_Y, TAB_W, TAB_H, "ATLAS & COMMNET", this.activeView == VIEW_ATLAS, GCGuiTheme.INDIGO, mouseX, mouseY);
 
-        // Top Header Bar
-        graphics.fill(x + 2, y + 2, x + SCREEN_W - 2, y + 21, 0xFF101822);
-        graphics.fill(x + 2, y + 21, x + SCREEN_W - 2, y + 22, 0xFF28435C);
-
-        // Science Points (SP) glowing KSP pill
-        int sp = ClientResearchCache.sciencePoints();
-        int spPillX = x + 74;
-        graphics.fill(spPillX, y + 4, spPillX + 66, y + 18, 0xFF0A2A3B);
-        graphics.renderOutline(spPillX, y + 4, 66, 14, 0xFF38BDF8);
-        String spTxt = sp + " SP";
-        graphics.drawString(this.font, spTxt, spPillX + (66 - this.font.width(spTxt)) / 2, y + 7, 0xFF7BE8FF, true);
-
-        // 3 Top Mode Tabs
-        drawTopTab(graphics, x + 146, y + 4, 72, 14, "TECH TREE", this.activeView == VIEW_TREE, 0xFF38BDF8, mouseX, mouseY);
-        drawTopTab(graphics, x + 222, y + 4, 92, 14, "SCIENCE ARCHIVES", this.activeView == VIEW_ARCHIVES, 0xFF34D399, mouseX, mouseY);
-        drawTopTab(graphics, x + 318, y + 4, 92, 14, "ATLAS & COMMNET", this.activeView == VIEW_ATLAS, 0xFFC084FC, mouseX, mouseY);
-
-        // Main left viewport frame
+        // Main Left Dark-OLED Viewport (6, 32, 276x132)
         int vpX = x + VP_X;
         int vpY = y + VP_Y;
-        graphics.fill(vpX, vpY, vpX + VP_W, vpY + VP_H, 0xFF081019);
-        graphics.renderOutline(vpX, vpY, VP_W, VP_H, 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, vpX, vpY, VP_W, VP_H, GCGuiTheme.OLED_BORDER, false);
 
         switch (this.activeView) {
-            case VIEW_TREE -> renderKspTechTree(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY, timeMs);
-            case VIEW_ARCHIVES -> renderScienceArchives(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY);
-            case VIEW_ATLAS -> renderAtlasAndCommNet(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY);
+            case VIEW_TREE -> renderHexConstellationTree(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY, animSeconds);
+            case VIEW_ARCHIVES -> renderScienceArchives(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY, animSeconds);
+            case VIEW_ATLAS -> renderAtlasAndCommNet(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY, animSeconds);
             default -> {
             }
         }
 
-        // Full-height Right Engineering Inspector Panel
-        renderInspectorPanel(graphics, x + INS_X, y + INS_Y, INS_W, INS_H, mouseX, mouseY);
+        // Full-Height Right Engineering Inspector Column (286, 18, 124x230)
+        renderInspectorPanel(graphics, x + INS_X, y + INS_Y, INS_W, INS_H, mouseX, mouseY, animSeconds);
 
-        // Bottom Left Player Inventory & Utility Bay (y=168..248, x=6..282)
-        graphics.fill(x + 6, y + 168, x + 282, y + 248, 0xFF131B25);
-        graphics.renderOutline(x + 6, y + 168, 276, 80, 0xFF25374B);
+        // Bottom-Right Etch & Archive Core Dark-OLED Bay (198, 170, 82x76)
+        GCGuiTheme.drawOledPanel(graphics, x + 198, y + 170, 82, 76, GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ETCH & CORE"), x + 239, y + 175, GCGuiTheme.CYAN, 0.74F, 1, 74);
+        GCGuiTheme.drawPipeFlowH(graphics, x + 221, y + 197, 22, GCGuiTheme.CYAN,
+                !this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT).isEmpty(), animSeconds, false);
 
-        // Draw crisp recessed slot backgrounds for 3x9 inv + 9 hotbar
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                drawSlotBox(graphics, x + 7 + col * 18, y + 171 + row * 18);
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            drawSlotBox(graphics, x + 7 + col * 18, y + 229);
-        }
-
-        // Capacitor frame + Charge slot
-        graphics.fill(x + 175, y + 171, x + 193, y + 221, 0xFF0B111A);
-        graphics.renderOutline(x + 175, y + 171, 18, 50, 0xFF2E435A);
-        drawSlotBox(graphics, x + 175, y + 227);
-
-        // Etch Bay & Archive Core Upgrade Bay (x=198..278)
-        graphics.fill(x + 198, y + 171, x + 278, y + 245, 0xFF0E1621);
-        graphics.renderOutline(x + 198, y + 171, 80, 74, 0xFF28435C);
-        graphics.drawString(this.font, "ETCH & CORE", x + 204, y + 175, 0xFF9AC2D8, false);
-        drawSlotBox(graphics, x + 203, y + 191);
-        drawSlotBox(graphics, x + 243, y + 191);
-        graphics.drawString(this.font, "->", x + 226, y + 196, 0xFF5CE0FF, false);
-        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT).isEmpty()) {
-            graphics.drawString(this.font, "DOC", x + 204, y + 196, 0xFF536B85, false);
-        }
-        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT).isEmpty()) {
-            graphics.drawString(this.font, "SCH", x + 244, y + 196, 0xFF536B85, false);
-        }
-
-        // Archive Core Upgrade Slot
-        drawSlotBox(graphics, x + 203, y + 227);
         int upTier = this.menu.getUpgradeTier();
         String upTxt = upTier == 2 ? "QUANTUM" : (upTier == 1 ? "COPROC" : "NO CORE");
-        int upCol = upTier == 2 ? 0xFFC084FC : (upTier == 1 ? 0xFF34D399 : 0xFF64748B);
-        graphics.drawString(this.font, upTxt, x + 224, y + 231, upCol, false);
+        int upCol = upTier == 2 ? GCGuiTheme.INDIGO : (upTier == 1 ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(upTxt), x + 225, y + 232, upCol, 0.74F, 0, 52);
         String unlockedSummary = ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount();
-        graphics.drawString(this.font, unlockedSummary, x + 224, y + 216, 0xFF34D399, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(unlockedSummary), x + 225, y + 217, GCGuiTheme.EMERALD, 0.74F, 0, 52);
     }
 
-    private void renderKspTechTree(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, long timeMs) {
+    private void renderHexConstellationTree(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, float animSeconds) {
         graphics.enableScissor(vpX + 1, vpY + 1, vpX + vpW - 1, vpY + vpH - 1);
 
-        // Blueprint grid background that moves with Pan & Zoom
-        int gridStep = Math.max(10, Math.round(24.0F * this.zoom));
-        int offX = Math.floorMod(Math.round(this.panX), gridStep);
-        int offY = Math.floorMod(Math.round(this.panY), gridStep);
-        for (int gx = vpX + offX; gx < vpX + vpW; gx += gridStep) {
-            graphics.fill(gx, vpY, gx + 1, vpY + vpH, 0xFF0E1A28);
-        }
-        for (int gy = vpY + offY; gy < vpY + vpH; gy += gridStep) {
-            graphics.fill(vpX, gy, vpX + vpW, gy + 1, 0xFF0E1A28);
-        }
+        // Deep-space gradient backdrop + 90 twinkling stars
+        graphics.fillGradient(vpX + 1, vpY + 1, vpX + vpW - 1, vpY + vpH - 1, 0xFF0A1628, 0xFF04070D);
+        GCGuiTheme.drawStarfield(graphics, vpX + 1, vpY + 1, vpW - 2, vpH - 2, 29, 90, animSeconds);
 
-        // Concentric radial Era rings centered around Core Hub (0, 0)
-        int hubCenterX = worldToScreenX(vpX, NODE_W * 0.5F);
-        int hubCenterY = worldToScreenY(vpY, NODE_H * 0.5F);
-        float[] ringRadiiWorld = {160.0F, 340.0F, 560.0F, 820.0F, 1080.0F};
-        for (float rWorld : ringRadiiWorld) {
-            int rPx = Math.round(rWorld * this.zoom);
+        int hubX = worldToScreenX(vpX, 0.0F);
+        int hubY = worldToScreenY(vpY, 0.0F);
+
+        // Concentric Dashed Era Rings around (0, 0) Earth Core Hub (Era 1..6)
+        float[] ringRadii = {130.0F, 265.0F, 415.0F, 575.0F, 740.0F, 905.0F};
+        for (int ri = 0; ri < ringRadii.length; ri++) {
+            int rPx = Math.round(ringRadii[ri] * this.zoom);
             if (rPx >= 12 && rPx <= 1600) {
-                drawDottedCircle(graphics, hubCenterX, hubCenterY, rPx, 0xFF15273B);
-            }
-        }
-
-        // 5 Wing Sector Banners in world-space around the central hub
-        drawSectorBanner(graphics, vpX, vpY, vpW, vpH, 0.0F, -1.05F, "ENERGY & COMMNET", 0xFF38BDF8);
-        drawSectorBanner(graphics, vpX, vpY, vpW, vpH, 4.8F, -0.05F, "METALLURGY", 0xFFF59E0B);
-        drawSectorBanner(graphics, vpX, vpY, vpW, vpH, -4.8F, -0.05F, "LIFE SUPPORT", 0xFF34D399);
-        drawSectorBanner(graphics, vpX, vpY, vpW, vpH, -4.8F, 2.35F, "SUITS & OPTICS", 0xFFC084FC);
-        drawSectorBanner(graphics, vpX, vpY, vpW, vpH, 4.8F, 2.35F, "AEROSPACE", 0xFF60A5FA);
-
-        int nw = Math.max(10, Math.round(NODE_W * this.zoom));
-        int nh = Math.max(9, Math.round(NODE_H * this.zoom));
-
-        // Subtle radial spokes from Center Hub (0,0) to independent starter anchors
-        ResearchNode hubNode = ResearchCatalog.get(ResearchCatalog.EARTH_PROTOTYPING);
-        if (hubNode != null) {
-            int hx = nodeScreenX(vpX, hubNode) + nw / 2;
-            int hy = nodeScreenY(vpY, hubNode) + nh / 2;
-            for (ResourceLocation anchorId : List.of(ResearchCatalog.BASIC_OXYGEN_GEAR, ResearchCatalog.EARTH_LUNAR_EPHEMERIS)) {
-                ResearchNode anchor = ResearchCatalog.get(anchorId);
-                if (anchor != null) {
-                    int ax = nodeScreenX(vpX, anchor) + nw / 2;
-                    int ay = nodeScreenY(vpY, anchor) + nh / 2;
-                    boolean anchorUnlocked = ClientResearchCache.isUnlocked(anchorId);
-                    drawVectorLine(graphics, hx, hy, ax, ay, anchorUnlocked ? 0xFF286E58 : 0xFF1D3248);
+                GCGuiTheme.drawEllipseArc(graphics, hubX, hubY, rPx, rPx, 0.0F, 0.0F, Mth.TWO_PI, Math.min(84, Math.max(24, rPx / 4)), true, 0x2A38D9F5);
+                if (hubY - rPx - 6 >= vpY + 14 && hubY - rPx <= vpY + vpH - 14) {
+                    GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("T" + (ri + 1)), hubX, hubY - rPx - 7, 0x999BC6EE, 0.68F, 1, 18);
                 }
             }
         }
 
-        // Draw crisp 360-degree center-to-center constellation prerequisite links
+        // Radial spokes from Earth Core (0,0) to independent starter anchors so the constellation radiates cleanly
+        ResearchNode hubNode = ResearchCatalog.get(ResearchCatalog.EARTH_PROTOTYPING);
+        if (hubNode != null) {
+            for (ResourceLocation anchorId : List.of(ResearchCatalog.BASIC_OXYGEN_GEAR, ResearchCatalog.EARTH_LUNAR_EPHEMERIS)) {
+                ResearchNode anchor = ResearchCatalog.get(anchorId);
+                if (anchor != null) {
+                    boolean anchorUnlocked = ClientResearchCache.isUnlocked(anchorId);
+                    GCGuiTheme.drawSegment(graphics, hubX, hubY, nodeCenterX(vpX, anchor), nodeCenterY(vpY, anchor), 1, anchorUnlocked ? GCGuiTheme.EMERALD : 0x6638D9F5);
+                }
+            }
+        }
+
+        // 5 Large Destination Planets anchored past the EXACT outer tips of all 5 ResearchCatalog wings
+        drawWingTipPlanet(graphics, vpX, vpY, 0.0F, -13.0F, 0.0F, -15.8F, GCGuiSprites.SOLAR_SUN, 26, 86.0F, "SOL • ENERGIA & FUSÃO", GCGuiTheme.AMBER_HOT, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, 14.0F, -3.0F, 16.8F, -3.6F, GCGuiSprites.VENUS, 28, 90.0F, "VÊNUS • METALURGIA", 0xFFFF9E44, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, 14.0F, 4.0F, 16.8F, 4.8F, GCGuiSprites.JUPITER, 32, 104.0F, "JÚPITER • PROPULSÃO", GCGuiTheme.CYAN, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, -15.0F, -3.0F, -17.8F, -3.6F, GCGuiSprites.MARS, 28, 92.0F, "MARTE • VIDA & BASES", GCGuiTheme.EMERALD, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, -15.0F, 3.0F, -17.8F, 3.8F, GCGuiSprites.MOON, 26, 84.0F, "LUA • TRAJES & ÓPTICA", 0xFFC8D8EC, animSeconds);
+
+        // Luminous prerequisite links + animated white traveling data pulses
         for (ResearchNode node : ResearchCatalog.allNodes()) {
-            int ncx = nodeScreenX(vpX, node) + nw / 2;
-            int ncy = nodeScreenY(vpY, node) + nh / 2;
+            int ncx = nodeCenterX(vpX, node);
+            int ncy = nodeCenterY(vpY, node);
             boolean nodeUnlocked = ClientResearchCache.isUnlocked(node.id());
+            boolean nodeAvail = canResearchNow(node);
 
             for (ResourceLocation prereqId : node.prerequisites()) {
                 ResearchNode prereq = ResearchCatalog.get(prereqId);
                 if (prereq == null) {
                     continue;
                 }
-                int pcx = nodeScreenX(vpX, prereq) + nw / 2;
-                int pcy = nodeScreenY(vpY, prereq) + nh / 2;
+                int pcx = nodeCenterX(vpX, prereq);
+                int pcy = nodeCenterY(vpY, prereq);
                 boolean prereqUnlocked = ClientResearchCache.isUnlocked(prereqId);
-                int lineCol = (nodeUnlocked && prereqUnlocked) ? 0xFF34D399
-                        : (prereqUnlocked ? 0xFF38BDF8 : 0xFF283A52);
+                int lineCol = (nodeUnlocked && prereqUnlocked) ? GCGuiTheme.EMERALD
+                        : (prereqUnlocked ? node.branch().accentColor() : 0xFF24334A);
 
-                drawVectorLine(graphics, pcx, pcy, ncx, ncy, lineCol);
+                GCGuiTheme.drawSegment(graphics, pcx, pcy, ncx, ncy, 1, lineCol);
+
+                if (prereqUnlocked || nodeUnlocked || nodeAvail) {
+                    float t = (animSeconds * 0.65F + Math.abs(node.gridX() * 0.17F + node.gridY() * 0.23F)) % 1.0F;
+                    int px = Math.round(Mth.lerp(t, pcx, ncx));
+                    int py = Math.round(Mth.lerp(t, pcy, ncy));
+                    graphics.fill(px - 1, py - 1, px + 2, py + 2, 0xFFFFFFFF);
+                }
             }
         }
 
-        // Draw all 55 spaced constellation nodes (dimming non-matching branches when a branch filter is active)
+        // Large Central Earth Core Emblem at (0, 0)
+        int earthSz = Mth.clamp(Math.round(78.0F * this.zoom), 24, 92);
+        GCGuiTheme.drawEllipseOutline(graphics, hubX, hubY, earthSz * 0.56F, earthSz * 0.56F, 0.0F, 24, 0x4438D9F5);
+        GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, hubX - earthSz / 2, hubY - earthSz / 2, earthSz, earthSz, 36, 36);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("TERRA"), hubX, hubY + earthSz / 2 + 2, GCGuiTheme.CYAN, 0.74F, 1, 48);
+
+        // Draw all 55 real ResearchCatalog nodes as crisp HEXAGONS!
         ResearchBranch activeBranchFilter = this.branchFilterIdx > 0
                 ? ResearchBranch.values()[this.branchFilterIdx - 1]
                 : null;
+        float hexR = Mth.clamp(HEX_BASE_RADIUS * this.zoom, 6.0F, 22.0F);
+        int hitR = Math.max(6, Math.round(hexR));
+
         for (ResearchNode node : ResearchCatalog.allNodes()) {
-            int nx = nodeScreenX(vpX, node);
-            int ny = nodeScreenY(vpY, node);
-            if (nx + nw < vpX || nx > vpX + vpW || ny + nh < vpY || ny > vpY + vpH) {
+            int ncx = nodeCenterX(vpX, node);
+            int ncy = nodeCenterY(vpY, node);
+            if (ncx + hitR < vpX || ncx - hitR > vpX + vpW || ncy + hitR < vpY || ncy - hitR > vpY + vpH) {
                 continue;
             }
 
             boolean branchMatched = activeBranchFilter == null || node.branch() == activeBranchFilter || (node.gridX() == 0 && node.gridY() == 0);
-            boolean isCoreHub = node.gridX() == 0 && node.gridY() == 0;
             boolean unlocked = ClientResearchCache.isUnlocked(node.id());
             boolean selected = node.id().equals(this.selectedNodeId);
-            boolean prereqsMet = arePrereqsMet(node);
             boolean canResearch = canResearchNow(node);
+            boolean prereqsMet = arePrereqsMet(node);
 
-            if (isCoreHub) {
-                graphics.renderOutline(nx - 2, ny - 2, nw + 4, nh + 4, 0x8838BDF8);
-            }
-
-            int bgCol = !branchMatched ? 0xFF0A1018
-                    : (unlocked ? 0xFF0E3829 : (selected ? 0xFF1A3A58 : (canResearch ? 0xFF11283B : 0xFF0E1722)));
-            int borderCol;
-            if (selected) {
-                borderCol = 0xFFFFFFFF;
-            } else if (!branchMatched) {
-                borderCol = 0xFF1B2838;
+            int col;
+            if (!branchMatched) {
+                col = 0xFF283446;
             } else if (unlocked) {
-                borderCol = 0xFF34D399;
+                col = GCGuiTheme.EMERALD;
             } else if (canResearch) {
-                borderCol = (((timeMs / 350L) & 1L) == 0L) ? 0xFF38BDF8 : 0xFF7BE8FF;
+                col = node.branch().accentColor();
             } else if (prereqsMet) {
-                borderCol = 0xFFF59E0B;
+                col = GCGuiTheme.AMBER;
             } else {
-                borderCol = 0xFF2F4156;
+                col = 0xFF4A5970;
             }
 
-            graphics.fill(nx, ny, nx + nw, ny + nh, bgCol);
-            graphics.renderOutline(nx, ny, nw, nh, borderCol);
-
-            // Domain color accent bar at top of node
-            int barH = Math.max(1, Math.min(3, nh / 8));
-            graphics.fill(nx + 1, ny + 1, nx + nw - 1, ny + 1 + barH, node.domain().colorArgb());
-
-            // Milestone star badge at top-right if node requires a physical milestone
-            if (node.hasMilestoneRequirement() && nw >= 14) {
-                boolean msDone = ClientResearchCache.hasMilestone(node.requiredMilestone());
-                graphics.fill(nx + nw - 4, ny + 3, nx + nw - 1, ny + 6, msDone ? 0xFF34D399 : 0xFFF59E0B);
+            // Drop shadow hexagon + selection glow + outer bevel hex + dark core hex
+            GCGuiTheme.drawHexagon(graphics, ncx + 1.0F, ncy + 2.0F, hexR, 0x99000000, 0);
+            if (selected) {
+                GCGuiTheme.drawHexagon(graphics, ncx, ncy, hexR + 3.0F, 0x38FFFFFF, 0x99FFFFFF);
+            }
+            GCGuiTheme.drawHexagon(graphics, ncx, ncy, hexR, branchMatched ? 0xFF1A2434 : 0xFF0C121B, selected ? 0xFFFFFFFF : col);
+            if (hexR >= 8.0F) {
+                GCGuiTheme.drawHexagon(graphics, ncx, ncy, hexR - 2.5F, 0xFF09101A, 0x22FFFFFF);
             }
 
-            // Smooth zoom-scaled item icon centered inside node
+            // Smooth zoom-scaled item icon centered inside hexagon
             Item iconItem = BuiltInRegistries.ITEM.get(node.iconItemId());
-            float iconScale = Mth.clamp(this.zoom * 1.15F, 0.42F, 1.0F);
+            float iconScale = Mth.clamp(this.zoom * 1.05F, 0.40F, 0.95F);
             float iconDrawSize = 16.0F * iconScale;
-            float iconX = nx + (nw - iconDrawSize) * 0.5F;
-            float iconY = ny + (nh >= 24 ? (nh - 8 - iconDrawSize) * 0.5F + 2.0F : (nh - iconDrawSize) * 0.5F + 1.0F);
             graphics.pose().pushPose();
-            graphics.pose().translate(iconX, iconY, 0.0F);
+            graphics.pose().translate(ncx - iconDrawSize * 0.5F, ncy - iconDrawSize * 0.5F, 0.0F);
             graphics.pose().scale(iconScale, iconScale, 1.0F);
             graphics.renderItem(new ItemStack(iconItem == Items.AIR ? Items.PAPER : iconItem), 0, 0);
             graphics.pose().popPose();
 
-            // SP cost pill at bottom if zoomed in enough
-            if (nh >= 23 && nw >= 24) {
-                String badge = unlocked ? "OK" : (node.spCost() + "SP");
-                int bCol = unlocked ? 0xFF68F5B2 : (canResearch ? 0xFF7BE8FF : 0xFF94A3B8);
-                graphics.drawString(this.font, badge, nx + (nw - this.font.width(badge)) / 2, ny + nh - 9, bCol, false);
+            // Milestone indicator dot at top of hexagon
+            if (node.hasMilestoneRequirement() && hexR >= 8.0F) {
+                boolean msDone = ClientResearchCache.hasMilestone(node.requiredMilestone());
+                graphics.fill(ncx - 1, Math.round(ncy - hexR) + 1, ncx + 2, Math.round(ncy - hexR) + 4, msDone ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER_HOT);
             }
 
-            if (mouseIn(mouseX, mouseY, vpX, vpY, vpW, vpH) && mouseIn(mouseX, mouseY, nx, ny, nw, nh)) {
+            if (mouseIn(mouseX, mouseY, vpX, vpY, vpW, vpH) && mouseIn(mouseX, mouseY, ncx - hitR, ncy - hitR, hitR * 2, hitR * 2)) {
                 List<Component> tip = new ArrayList<>();
                 tip.add(Component.literal(node.title() + " [Era " + node.era() + "]").withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.AQUA));
                 tip.add(Component.literal("Cost: " + node.spCost() + " SP"
@@ -387,262 +380,347 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
 
         graphics.disableScissor();
 
-        // Top overlay strip on KSP viewport: 5-Branch Filter Pills (ALL + 5 Branches)
+        // Top 5-Branch Filter Pill Strip
         int bfx = vpX + 3;
         int bfy = vpY + 3;
         ResearchBranch[] branches = ResearchBranch.values();
         for (int i = 0; i <= branches.length; i++) {
             String lbl = i == 0 ? "ALL" : branches[i - 1].tabLabel();
-            int accent = i == 0 ? 0xFF38BDF8 : branches[i - 1].accentColor();
-            int bw = Math.max(22, this.font.width(lbl) + 6);
+            int accent = i == 0 ? GCGuiTheme.CYAN : branches[i - 1].accentColor();
+            int bw = Math.max(20, this.font.width(lbl) + 6);
             boolean active = this.branchFilterIdx == i;
-            boolean hov = mouseIn(mouseX, mouseY, bfx, bfy, bw, 11);
-            graphics.fill(bfx, bfy, bfx + bw, bfy + 11, active ? 0xEE143248 : (hov ? 0xDD112334 : 0xCC0A131E));
-            graphics.renderOutline(bfx, bfy, bw, 11, active ? accent : 0xFF283A52);
-            graphics.drawString(this.font, lbl, bfx + 3, bfy + 2, active ? accent : 0xFF94A3B8, false);
+            boolean hov = mouseIn(mouseX, mouseY, bfx, bfy, bw, 10);
+            graphics.fill(bfx, bfy, bfx + bw, bfy + 10, active ? 0xEE143248 : (hov ? 0xDD112334 : 0xCC0A131E));
+            GCGuiTheme.drawOutline(graphics, bfx, bfy, bw, 10, active ? accent : 0xFF283A52);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(lbl), bfx + bw / 2, bfy + 2, active ? accent : GCGuiTheme.TEXT_MUTED, 0.72F, 1, bw - 4);
             bfx += bw + 2;
         }
 
-        // Bottom-left overlay controls on KSP viewport: zoom info + Reset View button
-        graphics.fill(vpX + 4, vpY + vpH - 14, vpX + 104, vpY + vpH - 3, 0xCC0A131E);
-        String hint = String.format(Locale.ROOT, "DRAG/SCROLL %.0f%%", this.zoom * 100.0F);
-        graphics.drawString(this.font, hint, vpX + 7, vpY + vpH - 12, 0xFF7B90A8, false);
+        // Bottom HUD overlay: zoom info + [+][-][R] camera controls
+        String hint = String.format(Locale.ROOT, "%d NÓS • ZOOM %.0f%% • ARRASTE / SCROLL", ResearchCatalog.totalNodeCount(), this.zoom * 100.0F);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hint), vpX + 5, vpY + vpH - 10, 0xCC9BB9DC, 0.68F, 0, vpW - 60);
 
-        int rstX = vpX + vpW - 48;
-        int rstY = vpY + vpH - 15;
-        boolean rstHov = mouseIn(mouseX, mouseY, rstX, rstY, 44, 12);
-        graphics.fill(rstX, rstY, rstX + 44, rstY + 12, rstHov ? 0xFF1D3A54 : 0xFF102030);
-        graphics.renderOutline(rstX, rstY, 44, 12, 0xFF38BDF8);
-        String cLbl = "CENTER";
-        graphics.drawString(this.font, cLbl, rstX + (44 - this.font.width(cLbl)) / 2, rstY + 2, 0xFFEAF6FF, false);
+        String[] zBtns = {"+", "-", "R"};
+        for (int i = 0; i < 3; i++) {
+            int zx = vpX + vpW - 44 + i * 14;
+            int zy = vpY + vpH - 14;
+            boolean hov = mouseIn(mouseX, mouseY, zx, zy, 12, 11);
+            GCGuiTheme.drawAerospaceButton(graphics, zx, zy, 12, 11, hov, false, GCGuiTheme.CYAN);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(zBtns[i]), zx + 6, zy + 2, GCGuiTheme.CYAN, 0.76F, 1, 10);
+        }
     }
 
-    private void renderScienceArchives(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY) {
+    private void drawWingTipPlanet(GuiGraphics g, int vpX, int vpY, float tipGridX, float tipGridY, float planetGridX, float planetGridY, ResourceLocation tex, int texSize, float worldSize, String label, int col, float animSeconds) {
+        int tx = worldToScreenX(vpX, tipGridX * COL_STEP);
+        int ty = worldToScreenY(vpY, tipGridY * ROW_STEP);
+        int cx = worldToScreenX(vpX, planetGridX * COL_STEP);
+        int cy = worldToScreenY(vpY, planetGridY * ROW_STEP) + Math.round(Mth.sin(animSeconds * 1.3F + planetGridX) * 1.5F);
+        int sz = Mth.clamp(Math.round(worldSize * this.zoom), 20, 108);
+
+        // Dashed vector tether connecting the outermost branch node to its destination planet
+        GCGuiTheme.drawSegment(g, tx, ty, cx, cy, 1, (0x66 << 24) | (col & 0x00FFFFFF));
+
+        if (cx + sz < vpX - 30 || cx - sz > vpX + VP_W + 30 || cy + sz < vpY - 30 || cy - sz > vpY + VP_H + 30) {
+            return;
+        }
+        // Soft orbital halo around the giant destination planet
+        int haloCol = (0x55 << 24) | (col & 0x00FFFFFF);
+        GCGuiTheme.drawEllipseOutline(g, cx, cy, sz * 0.58F, sz * 0.58F, 0.0F, 28, haloCol);
+        GCGuiTheme.drawBlendedSpriteScaled(g, tex, cx - sz / 2, cy - sz / 2, sz, sz, texSize, texSize);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(label), cx, cy + sz / 2 + 3, col, 0.72F, 1, 96);
+    }
+
+    private void renderScienceArchives(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, float animSeconds) {
+        graphics.fillGradient(vpX + 1, vpY + 1, vpX + vpW - 1, vpY + vpH - 1, 0xFF0A1320, 0xFF050910);
+        GCGuiTheme.drawStarfield(graphics, vpX + 1, vpY + 1, vpW - 2, vpH - 2, 17, 28, animSeconds);
+
         // Planet filter strip across top
         int fx = vpX + 4;
         int fy = vpY + 4;
         for (int i = 0; i < PLANET_FILTERS.length; i++) {
             String lbl = PLANET_FILTERS[i];
-            int fw = Math.max(26, this.font.width(lbl) + 6);
+            int fw = Math.max(24, this.font.width(lbl) + 8);
             boolean active = i == this.planetFilterIdx;
-            boolean hov = mouseIn(mouseX, mouseY, fx, fy, fw, 12);
-            graphics.fill(fx, fy, fx + fw, fy + 12, active ? 0xFF164038 : (hov ? 0xFF142436 : 0xFF0D1622));
-            graphics.renderOutline(fx, fy, fw, 12, active ? 0xFF34D399 : 0xFF283A52);
-            graphics.drawString(this.font, lbl, fx + 3, fy + 2, active ? 0xFF68F5B2 : 0xFF94A3B8, false);
+            boolean hov = mouseIn(mouseX, mouseY, fx, fy, fw, 11);
+            graphics.fill(fx, fy, fx + fw, fy + 11, active ? 0xFF1A3A4F : (hov ? 0xFF142436 : 0xFF101824));
+            GCGuiTheme.drawOutline(graphics, fx, fy, fw, 11, active ? GCGuiTheme.CYAN : 0xFF25354A);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(lbl), fx + fw / 2, fy + 2, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.72F, 1, fw - 4);
             fx += fw + 2;
         }
 
-        // Lifetime SP & diminishing boost summary
         String totalLine = "LIFETIME: " + ClientResearchCache.totalScienceEarned() + " SP"
-                + (ClientResearchCache.quantumArchiveBoost() ? " | QUANTUM 50%" : " | DIM 35%");
-        graphics.drawString(this.font, totalLine, vpX + 5, vpY + 19, 0xFF7BE8FF, false);
+                + (ClientResearchCache.quantumArchiveBoost() ? " • QUANTUM 50%" : " • DIM 35%");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(totalLine), vpX + 5, vpY + 18, GCGuiTheme.CYAN, 0.70F, 0, vpW - 10);
 
         List<ExperimentRecord> filtered = filteredArchives();
-        int listX = vpX + 4;
-        int listY = vpY + 30;
-        int listW = vpW - 8;
-        int rowH = 21;
-        int visibleRows = 5;
-
+        int listX = vpX + 5;
+        int listW = vpW - 18;
         if (filtered.isEmpty()) {
-            graphics.drawString(this.font, "No scientific reports recorded yet.", listX + 6, listY + 24, 0xFF64748B, false);
-            graphics.drawString(this.font, "Complete interactive experiments in", listX + 6, listY + 38, 0xFF9AC2D8, false);
-            graphics.drawString(this.font, "Telescope, Workbench, Geo, Env or 0G.", listX + 6, listY + 50, 0xFF9AC2D8, false);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Nenhum relatório científico registrado ainda."), listX + 6, vpY + 46, GCGuiTheme.TEXT_MUTED, 0.78F, 0, listW - 12);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Complete experimentos no Telescópio, Bancada, Geo, Amb ou 0G."), listX + 6, vpY + 60, GCGuiTheme.CYAN, 0.72F, 0, listW - 12);
             return;
         }
 
-        int maxScroll = Math.max(0, filtered.size() - visibleRows);
+        int maxScroll = Math.max(0, filtered.size() - 3);
         this.archiveScroll = Mth.clamp(this.archiveScroll, 0, maxScroll);
+        int cy = vpY + 28;
+        for (int i = this.archiveScroll; i < filtered.size() && cy < vpY + vpH - 18; i++) {
+            ExperimentRecord rec = filtered.get(i);
+            boolean open = i == this.expandedArchiveIdx;
+            int cardH = open ? 38 : 21;
+            if (cy + cardH > vpY + vpH - 3) {
+                break;
+            }
+            int col = rec.domain().colorArgb();
+            graphics.fill(listX, cy, listX + listW, cy + cardH, open ? 0xFF101C2C : 0xFF0C1420);
+            GCGuiTheme.drawOutline(graphics, listX, cy, listW, cardH, open ? col : 0xFF22334A);
+            graphics.fill(listX, cy, listX + 3, cy + cardH, col);
 
-        for (int i = 0; i < visibleRows && (i + this.archiveScroll) < filtered.size(); i++) {
-            ExperimentRecord rec = filtered.get(i + this.archiveScroll);
-            int ry = listY + i * rowH;
-            graphics.fill(listX, ry, listX + listW, ry + rowH - 2, 0xFF0D1724);
-            graphics.renderOutline(listX, ry, listW, rowH - 2, 0xFF1F3247);
+            String title = (open ? "▼ " : "▶ ") + rec.planetLabel() + " • " + rec.title();
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(title), listX + 7, cy + 4, GCGuiTheme.TEXT_PRIMARY, 0.72F, 0, listW - 66);
+            String spStr = rec.collectedSp() + "/" + rec.maxSpPool() + " SP";
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(spStr), listX + listW - 5, cy + 4, col, 0.72F, 2, 56);
 
-            String header = this.font.plainSubstrByWidth(rec.title(), listW - 88);
-            graphics.drawString(this.font, header, listX + 4, ry + 2, 0xFFEAF6FF, false);
-
-            String tag = rec.planetLabel() + " | " + rec.domain().shortCode();
-            graphics.drawString(this.font, tag, listX + listW - this.font.width(tag) - 4, ry + 2, rec.domain().colorArgb(), false);
-
-            // Progress bar (collected / max SP)
-            int barX = listX + 4;
-            int barY = ry + 12;
-            int barW = listW - 102;
-            graphics.fill(barX, barY, barX + barW, barY + 4, 0xFF162230);
+            int barW = listW - 14;
+            graphics.fill(listX + 7, cy + 13, listX + 7 + barW, cy + 17, 0xFF131D2B);
             float frac = rec.maxSpPool() > 0 ? Mth.clamp((float) rec.collectedSp() / rec.maxSpPool(), 0.0F, 1.0F) : 1.0F;
             int fillW = Math.round(barW * frac);
             if (fillW > 0) {
-                graphics.fill(barX, barY, barX + fillW, barY + 4, frac >= 0.99F ? 0xFF34D399 : 0xFF38BDF8);
+                graphics.fill(listX + 7, cy + 13, listX + 7 + fillW, cy + 17, frac >= 0.99F ? GCGuiTheme.EMERALD : col);
             }
 
-            int nextPct = rec.nextDiminishingPct(ClientResearchCache.quantumArchiveBoost());
-            String spInfo = rec.collectedSp() + "/" + rec.maxSpPool() + " SP (" + (nextPct > 0 ? nextPct + "%" : "MAX") + ")";
-            graphics.drawString(this.font, spInfo, barX + barW + 6, ry + 10, nextPct > 0 ? 0xFF9AC2D8 : 0xFF34D399, false);
+            if (open) {
+                int nextPct = rec.nextDiminishingPct(ClientResearchCache.quantumArchiveBoost());
+                String det = "DOMÍNIO: " + rec.domain().shortCode() + "   •   PRÓXIMA COLETA: " + (nextPct > 0 ? nextPct + "% RENDIMENTO" : "MAXIMIZADO");
+                GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(det), listX + 7, cy + 23, GCGuiTheme.CYAN, 0.68F, 0, listW - 14);
+            }
+            cy += cardH + 3;
         }
+
+        // Interactive draggable scrollbar track on right edge of Archives viewport
+        int sbX = vpX + vpW - 9;
+        int sbY = vpY + 28;
+        int sbH = vpH - 33;
+        graphics.fill(sbX, sbY, sbX + 5, sbY + sbH, 0xFF0E1622);
+        GCGuiTheme.drawOutline(graphics, sbX, sbY, 5, sbH, 0xFF24354C);
+        int thumbH = maxScroll > 0 ? Math.max(14, (sbH - 2) * 3 / Math.max(3, filtered.size())) : (sbH - 2);
+        int thumbY = sbY + 1 + (maxScroll > 0 ? Math.round((sbH - 2 - thumbH) * ((float) this.archiveScroll / (float) maxScroll)) : 0);
+        graphics.fill(sbX + 1, thumbY, sbX + 4, thumbY + thumbH, this.draggingArchiveScroll ? 0xFFFFFFFF : GCGuiTheme.CYAN);
     }
 
-    private void renderAtlasAndCommNet(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY) {
-        // Left column: Solar System Ephemeris + Telescope Photo Catalog
-        int leftW = 148;
-        graphics.fill(vpX + 3, vpY + 3, vpX + 3 + leftW, vpY + vpH - 3, 0xFF0A121C);
-        graphics.renderOutline(vpX + 3, vpY + 3, leftW, vpH - 6, 0xFF1F3247);
+    private void renderAtlasAndCommNet(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, float animSeconds) {
+        // Top Panel: LIVE SOLAR SYSTEM COMMNET RELAY MAP (vpX+4, vpY+4, 268x66)
+        int mx = vpX + 4;
+        int my = vpY + 4;
+        int mw = vpW - 8;
+        int mh = 66;
+        graphics.fill(mx, my, mx + mw, my + mh, 0xFF040811);
+        GCGuiTheme.drawOutline(graphics, mx, my, mw, mh, 0xFF1F344E);
+        graphics.enableScissor(mx + 1, my + 1, mx + mw - 1, my + mh - 1);
+        GCGuiTheme.drawStarfield(graphics, mx, my, mw, mh, 7, 45, animSeconds);
 
+        int relays = ClientResearchCache.relaySummaries().size();
+        String hdr = "REDE COMMNET • " + relays + " RELÉ(S) • BONUS +" + ClientResearchCache.networkBonusPct() + "%";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hdr), mx + 5, my + 3, GCGuiTheme.EMERALD, 0.68F, 0, mw - 10);
+
+        // Concentric solar orbital arcs + Solar Sun on left
+        int[] arcR = {48, 96, 152, 210};
+        for (int r : arcR) {
+            GCGuiTheme.drawEllipseArc(graphics, mx + 18.0F, my + 38.0F, r, r, 0.0F, -0.55F, 0.55F, 18, false, 0x2238D9F5);
+        }
+        GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.SOLAR_SUN, mx + 6, my + 27, 22, 22, 26, 26);
+
+        // 4 Clickable Planet Nodes along CommNet backbone with animated white data packets
+        int[] px = {mx + 68, mx + 116, mx + 170, mx + 230};
+        int[] py = {my + 38, my + 32, my + 44, my + 32};
+        int[] psz = {16, 18, 16, 20};
+
+        for (int i = 0; i < 3; i++) {
+            int lineCol = i < 2 ? 0xCC3AD984 : 0xCCF5A623;
+            GCGuiTheme.drawSegment(graphics, px[i], py[i], px[i + 1], py[i + 1], 1, lineCol);
+            for (int k = 0; k < 2; k++) {
+                float t = (animSeconds * 0.70F + i * 0.2F + k * 0.5F) % 1.0F;
+                int dotX = Math.round(Mth.lerp(t, px[i], px[i + 1]));
+                int dotY = Math.round(Mth.lerp(t, py[i], py[i + 1]));
+                graphics.fill(dotX - 1, dotY - 1, dotX + 2, dotY + 2, 0xFFFFFFFF);
+            }
+        }
+
+        for (int i = 0; i < ATLAS_BODIES.size(); i++) {
+            AtlasBody b = ATLAS_BODIES.get(i);
+            boolean sel = this.selectedAtlasIdx == i;
+            if (sel) {
+                GCGuiTheme.drawEllipseOutline(graphics, px[i], py[i], psz[i] * 0.5F + 3.0F, psz[i] * 0.5F + 3.0F, 0.0F, 18, GCGuiTheme.CYAN);
+            }
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, b.sprite(), px[i] - psz[i] / 2, py[i] - psz[i] / 2, psz[i], psz[i], b.texSize(), b.texSize());
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.name()), px[i], py[i] + psz[i] / 2 + 2, sel ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.62F, 1, 44);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.sig() + " • " + b.lat()), px[i], py[i] - psz[i] / 2 - 7, GCGuiTheme.EMERALD, 0.58F, 1, 48);
+        }
+        graphics.disableScissor();
+
+        // Bottom Strip: 4 Observatory Telescope Spectroscopy Capture Cards (vpY+73..128)
         List<AstroDiscovery> atlas = ClientResearchCache.astroAtlas();
-        graphics.drawString(this.font, "ASTRO ATLAS (" + atlas.size() + ")", vpX + 7, vpY + 6, 0xFFC084FC, false);
-        String mapCnt = ClientResearchCache.mappedBodies().size() + "/10 BODIES";
-        graphics.drawString(this.font, mapCnt, vpX + 3 + leftW - this.font.width(mapCnt) - 4, vpY + 6, 0xFF34D399, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CAPTURAS DO TELESCÓPIO OBSERVATÓRIO (" + atlas.size() + " DESCOBERTAS)"), vpX + 5, vpY + 73, GCGuiTheme.CYAN, 0.66F, 0, vpW - 10);
 
-        if (atlas.isEmpty()) {
-            // Fall back to showing Solar System mapping status
-            List<PlanetaryEnvironment> presets = PlanetaryEnvironment.SOLAR_SYSTEM_PRESETS;
-            for (int i = 0; i < Math.min(10, presets.size()); i++) {
-                PlanetaryEnvironment env = presets.get(i);
-                int col = i / 5;
-                int row = i % 5;
-                int px = vpX + 7 + col * 70;
-                int py = vpY + 20 + row * 22;
-                boolean mapped = ClientResearchCache.isBodyMapped(env.id());
-                boolean sel = i == this.selectedPlanetIdx;
-                graphics.fill(px, py, px + 66, py + 18, sel ? 0xFF1B334B : 0xFF0D1724);
-                graphics.renderOutline(px, py, 66, 18, mapped ? 0xFF34D399 : 0xFF283A52);
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(env.displayName(), 58), px + 4, py + 5, mapped ? 0xFFEAF6FF : 0xFF64748B, false);
-            }
-        } else {
-            int visible = 6;
-            this.atlasScroll = Mth.clamp(this.atlasScroll, 0, Math.max(0, atlas.size() - visible));
-            for (int i = 0; i < visible && (i + this.atlasScroll) < atlas.size(); i++) {
-                AstroDiscovery d = atlas.get(i + this.atlasScroll);
-                int ry = vpY + 19 + i * 19;
-                graphics.fill(vpX + 6, ry, vpX + leftW, ry + 17, 0xFF0F1B2A);
-                graphics.renderOutline(vpX + 6, ry, leftW - 6, 17, 0xFF28435C);
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(d.displayName(), 82), vpX + 9, ry + 4, 0xFFEAF6FF, false);
-                String meta = d.category().substring(0, Math.min(4, d.category().length())) + " " + d.sharpnessPct() + "%";
-                graphics.drawString(this.font, meta, vpX + leftW - this.font.width(meta) - 3, ry + 4, 0xFF5CE0FF, false);
-            }
-        }
-
-        // Right column: CommNet Relays + Live Telemetry Feed
-        int rx = vpX + leftW + 7;
-        int rw = vpW - leftW - 10;
-        graphics.fill(rx, vpY + 3, rx + rw, vpY + 62, 0xFF0A121C);
-        graphics.renderOutline(rx, vpY + 3, rw, 59, 0xFF1F3247);
-        graphics.drawString(this.font, "COMMNET " + ClientResearchCache.networkBonusPct() + "%", rx + 4, vpY + 6, 0xFF34D399, false);
-        List<String> relays = ClientResearchCache.relaySummaries();
-        if (relays.isEmpty()) {
-            graphics.drawString(this.font, "No active Data Links", rx + 4, vpY + 20, 0xFF64748B, false);
-            graphics.drawString(this.font, "Lock dish phase to", rx + 4, vpY + 32, 0xFF475569, false);
-            graphics.drawString(this.font, "boost SP by +20%/body", rx + 4, vpY + 44, 0xFF475569, false);
-        } else {
-            for (int i = 0; i < Math.min(4, relays.size()); i++) {
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(relays.get(i), rw - 8), rx + 4, vpY + 18 + i * 10, 0xFF9AC2D8, false);
-            }
-        }
-
-        int ly = vpY + 66;
-        int lh = vpH - 69;
-        graphics.fill(rx, ly, rx + rw, ly + lh, 0xFF0A121C);
-        graphics.renderOutline(rx, ly, rw, lh, 0xFF1F3247);
-        graphics.drawString(this.font, "TELEMETRY LOG", rx + 4, ly + 4, 0xFF38BDF8, false);
-        List<String> logs = ClientResearchCache.experimentLog();
-        for (int i = 0; i < Math.min(5, logs.size()); i++) {
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(logs.get(i), rw - 8), rx + 4, ly + 16 + i * 11, i == 0 ? 0xFFEAF6FF : 0xFF7B90A8, false);
+        for (int i = 0; i < ATLAS_BODIES.size(); i++) {
+            AtlasBody b = ATLAS_BODIES.get(i);
+            int cx = vpX + 4 + i * 67;
+            int cy = vpY + 82;
+            int cw = 65;
+            int ch = 46;
+            boolean sel = this.selectedAtlasIdx == i;
+            boolean hov = mouseIn(mouseX, mouseY, cx, cy, cw, ch);
+            graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF0B121D);
+            GCGuiTheme.drawOutline(graphics, cx, cy, cw, ch, sel ? GCGuiTheme.CYAN : (hov ? 0xFF3A5878 : 0xFF25374F));
+            graphics.fill(cx + 3, cy + 3, cx + cw - 3, cy + 25, 0xFF03060C);
+            GCGuiTheme.drawStarfield(graphics, cx + 3, cy + 3, cw - 6, 22, i * 17 + 3, 10, animSeconds);
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, b.sprite(), cx + (cw - 18) / 2, cy + 5, 18, 18, b.texSize(), b.texSize());
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.name()), cx + cw / 2, cy + 27, GCGuiTheme.TEXT_PRIMARY, 0.64F, 1, cw - 4);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.grav() + " • " + b.temp()), cx + cw / 2, cy + 34, GCGuiTheme.TEXT_MUTED, 0.56F, 1, cw - 4);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.spLabel()), cx + cw / 2, cy + 40, GCGuiTheme.EMERALD, 0.58F, 1, cw - 4);
         }
     }
 
-    private void renderInspectorPanel(GuiGraphics graphics, int x, int y, int w, int h, int mouseX, int mouseY) {
-        graphics.fill(x, y, x + w, y + h, 0xFF0C1521);
-        graphics.renderOutline(x, y, w, h, 0xFF28435C);
+    private void renderInspectorPanel(GuiGraphics graphics, int x, int y, int w, int h, int mouseX, int mouseY, float animSeconds) {
+        GCGuiTheme.drawOledPanel(graphics, x, y, w, h, GCGuiTheme.OLED_BORDER, false);
 
-        // Top 5 Scientific Domains compact bar grid (y..y+44)
-        graphics.fill(x + 2, y + 2, x + w - 2, y + 44, 0xFF08101A);
-        graphics.drawString(this.font, "SCIENTIFIC DOMAINS", x + 5, y + 4, 0xFF7B90A8, false);
-        ResearchDomain[] domains = ResearchDomain.values();
-        for (int i = 0; i < domains.length; i++) {
-            ResearchDomain dom = domains[i];
-            int col = i % 2;
-            int row = i / 2;
-            int dx = x + 5 + col * 58;
-            int dy = y + 14 + row * 10;
-            String txt = dom.shortCode() + ":" + ClientResearchCache.domainPoints(dom);
-            graphics.drawString(this.font, txt, dx, dy, dom.colorArgb(), false);
+        if (this.activeView == VIEW_ATLAS) {
+            AtlasBody b = ATLAS_BODIES.get(Mth.clamp(this.selectedAtlasIdx, 0, ATLAS_BODIES.size() - 1));
+            // Top Large Planet Space Preview (114x52)
+            graphics.fill(x + 5, y + 5, x + w - 5, y + 57, 0xFF040811);
+            GCGuiTheme.drawOutline(graphics, x + 5, y + 5, w - 10, 52, GCGuiTheme.CYAN);
+            GCGuiTheme.drawStarfield(graphics, x + 5, y + 5, w - 10, 52, 41, 22, animSeconds);
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, b.sprite(), x + (w - 32) / 2, y + 15, 32, 32, b.texSize(), b.texSize());
+
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.name()), x + w / 2, y + 61, GCGuiTheme.TEXT_PRIMARY, 0.84F, 1, w - 10);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.iso()), x + w / 2, y + 71, GCGuiTheme.CYAN, 0.68F, 1, w - 10);
+            graphics.fill(x + 7, y + 80, x + w - 7, y + 81, 0xFF24344A);
+
+            drawInspectorRow(graphics, x, y + 85, w, "GRAVIDADE", b.grav(), GCGuiTheme.TEXT_PRIMARY);
+            drawInspectorRow(graphics, x, y + 96, w, "TEMP.", b.temp(), GCGuiTheme.AMBER_HOT);
+            drawInspectorRow(graphics, x, y + 107, w, "DIA SOLAR", b.day(), GCGuiTheme.TEXT_MUTED);
+            drawInspectorRow(graphics, x, y + 118, w, "ATMOSFERA", b.atmo(), GCGuiTheme.CYAN);
+            drawInspectorRow(graphics, x, y + 129, w, "SINAL / LAT.", b.sig() + " (" + b.lat() + ")", GCGuiTheme.EMERALD);
+            drawInspectorRow(graphics, x, y + 140, w, "RELÉS ATIVOS", ClientResearchCache.relaySummaries().size() + " SAT", GCGuiTheme.INDIGO);
+
+            // Rainbow Optical Spectroscopy Bar with Dark Fraunhofer Absorption Lines
+            int spX = x + 7;
+            int spY = y + 155;
+            int spW = w - 14;
+            for (int sx = 0; sx < spW - 2; sx++) {
+                boolean absorb = (sx % 15 == 0) || (sx % 29 == 0);
+                int col = absorb ? 0xFF101822 : spectrumColor((float) sx / (float) (spW - 2));
+                graphics.fill(spX + 1 + sx, spY + 1, spX + 2 + sx, spY + 10, col);
+            }
+            GCGuiTheme.drawOutline(graphics, spX, spY, spW, 11, 0xFF2A3F59);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CIÊNCIA: " + b.spLabel()), x + w / 2, y + 171, GCGuiTheme.EMERALD, 0.76F, 1, w - 10);
+
+            int btnX = x + 8;
+            int btnY = y + h - 26;
+            int btnW = w - 16;
+            boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, 18);
+            GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, 18, hov, true, GCGuiTheme.EMERALD);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("SINCRONIZAR DADOS"), btnX + btnW / 2, btnY + 6, GCGuiTheme.EMERALD, 0.76F, 1, btnW - 6);
+            return;
         }
-        graphics.fill(x + 2, y + 45, x + w - 2, y + 46, 0xFF1E3247);
 
+        // Tech Tree / Archives Node Inspector
         ResearchNode sel = ResearchCatalog.get(this.selectedNodeId);
         if (sel == null) {
             return;
         }
         boolean unlocked = ClientResearchCache.isUnlocked(sel.id());
-        boolean prereqsMet = arePrereqsMet(sel);
         boolean canResearch = canResearchNow(sel);
+        int ncol = unlocked ? GCGuiTheme.EMERALD : (canResearch ? sel.branch().accentColor() : GCGuiTheme.TEXT_MUTED);
 
-        // Node header with icon & wrapped title (up to 2 crisp lines)
+        // Top Hexagonal Node Header Card (114x30)
+        graphics.fill(x + 5, y + 5, x + w - 5, y + 35, 0xFF101927);
+        GCGuiTheme.drawOutline(graphics, x + 5, y + 5, w - 10, 30, 0xFF263850);
+        GCGuiTheme.drawHexagon(graphics, x + 19.0F, y + 20.0F, 11.0F, 0xFF0A1019, ncol);
         Item iconItem = BuiltInRegistries.ITEM.get(sel.iconItemId());
-        graphics.renderItem(new ItemStack(iconItem == Items.AIR ? Items.PAPER : iconItem), x + 5, y + 50);
-        var wrappedTitle = this.font.split(Component.literal(sel.title()), w - 28);
-        for (int li = 0; li < Math.min(2, wrappedTitle.size()); li++) {
-            graphics.drawString(this.font, wrappedTitle.get(li), x + 24, y + 48 + li * 9, unlocked ? 0xFF34D399 : 0xFFEAF6FF, false);
-        }
-        String eraStr = "ERA " + sel.era() + " | " + sel.branch().tabLabel();
-        graphics.drawString(this.font, eraStr, x + 5, y + 68, sel.branch().accentColor(), false);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + 12.0F, y + 13.0F, 0.0F);
+        graphics.pose().scale(0.85F, 0.85F, 1.0F);
+        graphics.renderItem(new ItemStack(iconItem == Items.AIR ? Items.PAPER : iconItem), 0, 0);
+        graphics.pose().popPose();
 
-        // Cost breakdown: SP + Secondary Domain + Milestone
-        int cy = y + 79;
-        int haveSp = ClientResearchCache.sciencePoints();
-        boolean spOk = haveSp >= sel.spCost();
-        graphics.drawString(this.font, "SP: " + haveSp + " / " + sel.spCost(), x + 5, cy, spOk || unlocked ? 0xFF7BE8FF : 0xFFFF6B6B, false);
-        cy += 11;
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ERA " + sel.era() + " • " + sel.branch().tabLabel()), x + 34, y + 9, ncol, 0.66F, 0, w - 42);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(sel.title()), x + 34, y + 19, GCGuiTheme.TEXT_PRIMARY, 0.72F, 0, w - 42);
 
-        if (sel.requiredDomainPoints() > 0) {
-            int haveDom = ClientResearchCache.domainPoints(sel.domain());
-            boolean domOk = haveDom >= sel.requiredDomainPoints();
-            graphics.drawString(this.font, sel.domain().shortCode() + ": " + haveDom + " / " + sel.requiredDomainPoints(),
-                    x + 5, cy, domOk || unlocked ? sel.domain().colorArgb() : 0xFFFF6B6B, false);
-            cy += 11;
-        }
+        // 3 Stat Boxes: SP, DOMAIN, ERA
+        drawStatCard(graphics, x + 6, y + 39, 35, 18, "SP", String.valueOf(sel.spCost()),
+                ClientResearchCache.sciencePoints() >= sel.spCost() || unlocked ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CORAL);
+        drawStatCard(graphics, x + 44, y + 39, 35, 18, sel.domain().shortCode(),
+                sel.requiredDomainPoints() > 0 ? String.valueOf(sel.requiredDomainPoints()) : "-",
+                ClientResearchCache.domainPoints(sel.domain()) >= sel.requiredDomainPoints() || unlocked ? sel.domain().colorArgb() : GCGuiTheme.CORAL);
+        drawStatCard(graphics, x + 82, y + 39, 35, 18, "ERA", "T" + sel.era(), GCGuiTheme.CYAN);
 
+        String stTxt = unlocked ? "✓ DESBLOQUEADO" : (canResearch ? "● PRONTO P/ PESQUISA" : "BLOQUEADO");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(stTxt), x + 7, y + 63, ncol, 0.72F, 0, w - 14);
+
+        int cy = y + 75;
         if (sel.hasMilestoneRequirement()) {
             boolean msOk = ClientResearchCache.hasMilestone(sel.requiredMilestone());
             String msLine = (msOk ? "[OK] " : "[!] ") + ResearchMilestone.label(sel.requiredMilestone());
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(msLine, w - 10), x + 5, cy, msOk ? 0xFF34D399 : 0xFFF59E0B, false);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(msLine), x + 7, cy, msOk ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER_HOT, 0.68F, 0, w - 14);
             cy += 11;
         }
 
-        // Lab & Location hint
-        graphics.drawString(this.font, this.font.plainSubstrByWidth("Lab: " + sel.sourceLabName(), w - 10), x + 5, cy, 0xFF9AC2D8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Lab: " + sel.sourceLabName()), x + 7, cy, 0xFF9AC2D8, 0.68F, 0, w - 14);
         cy += 10;
-        graphics.drawString(this.font, this.font.plainSubstrByWidth("@ " + sel.locationRequirement().label(), w - 10), x + 5, cy, 0xFF7B90A8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("@ " + sel.locationRequirement().label()), x + 7, cy, GCGuiTheme.TEXT_MUTED, 0.66F, 0, w - 14);
         cy += 13;
 
-        // Unlocks section
-        graphics.drawString(this.font, "UNLOCKS:", x + 5, cy, 0xFF5CE0FF, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DESBLOQUEIA:"), x + 7, cy, GCGuiTheme.CYAN, 0.70F, 0, w - 14);
         cy += 10;
         for (int k = 0; k < Math.min(4, sel.unlocks().size()); k++) {
-            String u = this.font.plainSubstrByWidth("- " + sel.unlocks().get(k), w - 10);
-            graphics.drawString(this.font, u, x + 5, cy + k * 10, unlocked ? 0xFF68F5B2 : 0xFFCBD5E1, false);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("- " + sel.unlocks().get(k)), x + 7, cy + k * 10, unlocked ? GCGuiTheme.EMERALD : 0xFFCBD5E1, 0.68F, 0, w - 14);
         }
 
-        // Bottom Action Button (RESEARCH or ETCH SCHEMATIC)
-        int btnX = x + 6;
-        int btnY = y + h - 24;
-        int btnW = w - 12;
-        int btnH = 18;
-        boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        if (unlocked) {
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, hov ? 0xFF1F4E5F : 0xFF143542);
-            graphics.renderOutline(btnX, btnY, btnW, btnH, 0xFF38BDF8);
-            String lbl = "ETCH SCHEMATIC";
-            graphics.drawString(this.font, lbl, btnX + (btnW - this.font.width(lbl)) / 2, btnY + 5, 0xFF7BE8FF, true);
-        } else {
-            int bg = canResearch ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B;
-            int brd = canResearch ? 0xFF34D399 : 0xFF475569;
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, bg);
-            graphics.renderOutline(btnX, btnY, btnW, btnH, brd);
-            String lbl = canResearch ? ("RESEARCH (" + sel.spCost() + " SP)") : (prereqsMet ? "REQUIREMENTS" : "PREREQ LOCKED");
-            graphics.drawString(this.font, lbl, btnX + (btnW - this.font.width(lbl)) / 2, btnY + 5, canResearch ? 0xFF68F5B2 : 0xFF94A3B8, true);
+        // 2 Dedicated Elevated Metallic Action Buttons (PESQUISAR NÓ + GRAVAR ESQUEMA)
+        int btnX = x + 8;
+        int btnW = w - 16;
+
+        int resY = y + h - 46;
+        boolean resHov = mouseIn(mouseX, mouseY, btnX, resY, btnW, 18);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, resY, btnW, 18, resHov && canResearch, canResearch, canResearch ? GCGuiTheme.CYAN : 0xFF3E4C60);
+        String resLbl = unlocked ? "PESQUISADO ✓" : (canResearch ? "PESQUISAR NÓ" : "REQUISITOS");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(resLbl), btnX + btnW / 2, resY + 6,
+                unlocked ? GCGuiTheme.EMERALD : (canResearch ? 0xFFFFFFFF : GCGuiTheme.TEXT_MUTED), 0.76F, 1, btnW - 6);
+
+        int etchY = y + h - 24;
+        boolean etchHov = mouseIn(mouseX, mouseY, btnX, etchY, btnW, 18);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, etchY, btnW, 18, etchHov && unlocked, unlocked, unlocked ? GCGuiTheme.EMERALD : 0xFF3E4C60);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("GRAVAR ESQUEMA"), btnX + btnW / 2, etchY + 6,
+                unlocked ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.76F, 1, btnW - 6);
+    }
+
+    private void drawInspectorRow(GuiGraphics g, int x, int y, int w, String key, String val, int col) {
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(key), x + 7, y, GCGuiTheme.TEXT_MUTED, 0.66F, 0, w / 2);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(val), x + w - 7, y, col, 0.66F, 2, w / 2 + 8);
+    }
+
+    private void drawStatCard(GuiGraphics g, int x, int y, int w, int h, String k, String v, int col) {
+        g.fill(x, y, x + w, y + h, 0xFF0E1622);
+        GCGuiTheme.drawOutline(g, x, y, w, h, 0xFF24354C);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(k), x + w / 2, y + 2, GCGuiTheme.TEXT_MUTED, 0.62F, 1, w - 4);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(v), x + w / 2, y + 9, col, 0.74F, 1, w - 4);
+    }
+
+    private static int spectrumColor(float t) {
+        if (t < 0.20F) {
+            return 0xFF7B5CFF;
         }
+        if (t < 0.42F) {
+            return 0xFF38BDF8;
+        }
+        if (t < 0.64F) {
+            return 0xFF3AD984;
+        }
+        if (t < 0.82F) {
+            return 0xFFFACC15;
+        }
+        return 0xFFF25C5C;
     }
 
     private boolean canResearchNow(@NotNull ResearchNode node) {
@@ -694,8 +772,8 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
     private void focusBranch(@Nullable ResearchBranch branch) {
         if (branch == null) {
             this.zoom = DEFAULT_ZOOM;
-            this.panX = VP_W * 0.5F - (NODE_W * 0.5F) * this.zoom;
-            this.panY = VP_H * 0.5F - (NODE_H * 0.5F) * this.zoom;
+            this.panX = VP_W * 0.5F;
+            this.panY = VP_H * 0.5F;
             return;
         }
         List<ResearchNode> nodes = ResearchCatalog.nodesForBranch(branch);
@@ -705,12 +783,12 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
         float sumX = 0.0F;
         float sumY = 0.0F;
         for (ResearchNode n : nodes) {
-            sumX += n.gridX() * COL_STEP + NODE_W * 0.5F;
-            sumY += n.gridY() * ROW_STEP + NODE_H * 0.5F;
+            sumX += n.gridX() * COL_STEP;
+            sumY += n.gridY() * ROW_STEP;
         }
         float avgX = sumX / nodes.size();
         float avgY = sumY / nodes.size();
-        this.zoom = 0.56F;
+        this.zoom = 0.54F;
         this.panX = Mth.clamp(VP_W * 0.5F - avgX * this.zoom, -1350.0F, 1350.0F);
         this.panY = Mth.clamp(VP_H * 0.5F - avgY * this.zoom, -980.0F, 980.0F);
         this.selectedNodeId = nodes.get(0).id();
@@ -724,60 +802,18 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
         return vpY + Math.round(worldY * this.zoom + this.panY);
     }
 
-    private int nodeScreenX(int vpX, @NotNull ResearchNode node) {
+    private int nodeCenterX(int vpX, @NotNull ResearchNode node) {
         return worldToScreenX(vpX, node.gridX() * COL_STEP);
     }
 
-    private int nodeScreenY(int vpY, @NotNull ResearchNode node) {
+    private int nodeCenterY(int vpY, @NotNull ResearchNode node) {
         return worldToScreenY(vpY, node.gridY() * ROW_STEP);
-    }
-
-    private void drawSectorBanner(GuiGraphics g, int vpX, int vpY, int vpW, int vpH, float gridX, float gridY, String label, int accentColor) {
-        int cx = worldToScreenX(vpX, gridX * COL_STEP + NODE_W * 0.5F);
-        int cy = worldToScreenY(vpY, gridY * ROW_STEP + NODE_H * 0.5F);
-        int w = this.font.width(label);
-        if (cx + w / 2 >= vpX && cx - w / 2 <= vpX + vpW && cy + 10 >= vpY && cy - 10 <= vpY + vpH) {
-            g.fill(cx - w / 2 - 3, cy - 2, cx + w / 2 + 3, cy + 9, 0xAA0A1624);
-            g.drawString(this.font, label, cx - w / 2, cy, accentColor, false);
-        }
-    }
-
-    private static void drawDottedCircle(GuiGraphics g, int cx, int cy, int r, int col) {
-        int stepDeg = r > 300 ? 3 : 6;
-        for (int deg = 0; deg < 360; deg += stepDeg) {
-            double rad = Math.toRadians(deg);
-            int px = cx + (int) Math.round(Math.cos(rad) * r);
-            int py = cy + (int) Math.round(Math.sin(rad) * r);
-            g.fill(px, py, px + 1, py + 1, col);
-        }
-    }
-
-    private static void drawVectorLine(GuiGraphics g, int x0, int y0, int x1, int y1, int col) {
-        int dx = x1 - x0;
-        int dy = y1 - y0;
-        int steps = Math.max(Math.abs(dx), Math.abs(dy));
-        if (steps <= 0) {
-            g.fill(x0, y0, x0 + 2, y0 + 2, col);
-            return;
-        }
-        int inc = Math.max(1, steps > 120 ? 2 : 1);
-        for (int i = 0; i <= steps; i += inc) {
-            int px = x0 + (dx * i) / steps;
-            int py = y0 + (dy * i) / steps;
-            g.fill(px, py, px + 2, py + 2, col);
-        }
-    }
-
-    private static void drawSlotBox(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF0A111A);
-        graphics.renderOutline(x, y, 18, 18, 0xFF2B3D52);
     }
 
     private void drawTopTab(GuiGraphics graphics, int x, int y, int w, int h, String label, boolean active, int accent, int mouseX, int mouseY) {
         boolean hov = mouseIn(mouseX, mouseY, x, y, w, h);
-        graphics.fill(x, y, x + w, y + h, active ? 0xFF1C334A : (hov ? 0xFF152436 : 0xFF0D1622));
-        graphics.renderOutline(x, y, w, h, active ? accent : 0xFF283A52);
-        graphics.drawString(this.font, label, x + (w - this.font.width(label)) / 2, y + 3, active ? accent : 0xFF94A3B8, false);
+        GCGuiTheme.drawAerospaceButton(graphics, x, y, w, h, hov, active, accent);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(label), x + w / 2, y + 3, active ? accent : GCGuiTheme.TEXT_MUTED, 0.72F, 1, w - 6);
     }
 
     @Override
@@ -788,70 +824,99 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
             int x = this.leftPos;
             int y = this.topPos;
 
-            // Top tabs
-            if (mouseIn(mx, my, x + 146, y + 4, 72, 14)) {
+            // 3 Top Mode Tabs
+            if (mouseIn(mx, my, x + 6, y + TAB_Y, TAB_W, TAB_H)) {
                 this.activeView = VIEW_TREE;
+                this.playButtonSound();
                 return true;
             }
-            if (mouseIn(mx, my, x + 222, y + 4, 92, 14)) {
+            if (mouseIn(mx, my, x + 99, y + TAB_Y, TAB_W, TAB_H)) {
                 this.activeView = VIEW_ARCHIVES;
+                this.playButtonSound();
                 return true;
             }
-            if (mouseIn(mx, my, x + 318, y + 4, 92, 14)) {
+            if (mouseIn(mx, my, x + 192, y + TAB_Y, TAB_W, TAB_H)) {
                 this.activeView = VIEW_ATLAS;
                 ClientPlayNetworking.send(new ResearchTerminalActionPayload(this.menu.be.getBlockPos(), ResearchTerminalActionPayload.ACTION_SYNC_NOW, Constant.id("sync")));
+                this.playButtonSound();
                 return true;
             }
 
-            // Right Inspector action button
-            int btnX = x + INS_X + 6;
-            int btnY = y + INS_Y + INS_H - 24;
-            if (this.selectedNodeId != null && mouseIn(mx, my, btnX, btnY, INS_W - 12, 18)) {
-                boolean unlocked = ClientResearchCache.isUnlocked(this.selectedNodeId);
-                int action = unlocked
-                        ? ResearchTerminalActionPayload.ACTION_ETCH_SCHEMATIC
-                        : ResearchTerminalActionPayload.ACTION_UNLOCK_NODE;
-                ClientPlayNetworking.send(new ResearchTerminalActionPayload(this.menu.be.getBlockPos(), action, this.selectedNodeId));
-                return true;
+            // Right Inspector Action Buttons
+            int insBtnX = x + INS_X + 8;
+            int insBtnW = INS_W - 16;
+            if (this.activeView == VIEW_ATLAS) {
+                if (mouseIn(mx, my, insBtnX, y + INS_Y + INS_H - 26, insBtnW, 18)) {
+                    ClientPlayNetworking.send(new ResearchTerminalActionPayload(this.menu.be.getBlockPos(), ResearchTerminalActionPayload.ACTION_SYNC_NOW, Constant.id("sync")));
+                    this.playButtonSound();
+                    return true;
+                }
+            } else if (this.selectedNodeId != null) {
+                if (mouseIn(mx, my, insBtnX, y + INS_Y + INS_H - 46, insBtnW, 18)) {
+                    if (!ClientResearchCache.isUnlocked(this.selectedNodeId)) {
+                        ClientPlayNetworking.send(new ResearchTerminalActionPayload(this.menu.be.getBlockPos(), ResearchTerminalActionPayload.ACTION_UNLOCK_NODE, this.selectedNodeId));
+                        this.playButtonSound();
+                    }
+                    return true;
+                }
+                if (mouseIn(mx, my, insBtnX, y + INS_Y + INS_H - 24, insBtnW, 18)) {
+                    if (ClientResearchCache.isUnlocked(this.selectedNodeId)) {
+                        ClientPlayNetworking.send(new ResearchTerminalActionPayload(this.menu.be.getBlockPos(), ResearchTerminalActionPayload.ACTION_ETCH_SCHEMATIC, this.selectedNodeId));
+                        this.playButtonSound();
+                    }
+                    return true;
+                }
             }
 
             int vpX = x + VP_X;
             int vpY = y + VP_Y;
             if (this.activeView == VIEW_TREE && mouseIn(mx, my, vpX, vpY, VP_W, VP_H)) {
-                // 5-Branch filter pill strip across top of Tech Tree viewport
+                // Branch filter pills
                 int bfx = vpX + 3;
                 int bfy = vpY + 3;
                 ResearchBranch[] branches = ResearchBranch.values();
                 for (int i = 0; i <= branches.length; i++) {
                     String lbl = i == 0 ? "ALL" : branches[i - 1].tabLabel();
-                    int bw = Math.max(22, this.font.width(lbl) + 6);
-                    if (mouseIn(mx, my, bfx, bfy, bw, 11)) {
+                    int bw = Math.max(20, this.font.width(lbl) + 6);
+                    if (mouseIn(mx, my, bfx, bfy, bw, 10)) {
                         this.branchFilterIdx = i;
                         focusBranch(i == 0 ? null : branches[i - 1]);
+                        this.playButtonSound();
                         return true;
                     }
                     bfx += bw + 2;
                 }
-                // Center button snaps cleanly back onto (0, 0) Core Hub
-                if (mouseIn(mx, my, vpX + VP_W - 48, vpY + VP_H - 15, 44, 12)) {
-                    this.branchFilterIdx = 0;
-                    this.zoom = DEFAULT_ZOOM;
-                    this.panX = VP_W * 0.5F - (NODE_W * 0.5F) * this.zoom;
-                    this.panY = VP_H * 0.5F - (NODE_H * 0.5F) * this.zoom;
-                    return true;
-                }
-                // Check node click
-                int nw = Math.max(10, Math.round(NODE_W * this.zoom));
-                int nh = Math.max(9, Math.round(NODE_H * this.zoom));
-                for (ResearchNode node : ResearchCatalog.allNodes()) {
-                    int nx = nodeScreenX(vpX, node);
-                    int ny = nodeScreenY(vpY, node);
-                    if (mouseIn(mx, my, nx, ny, nw, nh)) {
-                        this.selectedNodeId = node.id();
+                // Bottom-right [+][-][R] buttons
+                for (int i = 0; i < 3; i++) {
+                    int zx = vpX + VP_W - 44 + i * 14;
+                    int zy = vpY + VP_H - 14;
+                    if (mouseIn(mx, my, zx, zy, 12, 11)) {
+                        if (i == 0) {
+                            this.zoom = Mth.clamp(this.zoom + 0.10F, MIN_ZOOM, MAX_ZOOM);
+                        } else if (i == 1) {
+                            this.zoom = Mth.clamp(this.zoom - 0.10F, MIN_ZOOM, MAX_ZOOM);
+                        } else {
+                            this.branchFilterIdx = 0;
+                            this.zoom = DEFAULT_ZOOM;
+                            this.panX = VP_W * 0.5F;
+                            this.panY = VP_H * 0.5F;
+                        }
+                        this.playButtonSound();
                         return true;
                     }
                 }
-                // Otherwise begin dragging Pan
+                // Hexagonal node hit test
+                int hitR = Math.max(7, Math.round(Mth.clamp(HEX_BASE_RADIUS * this.zoom, 6.0F, 22.0F)));
+                for (ResearchNode node : ResearchCatalog.allNodes()) {
+                    int ncx = nodeCenterX(vpX, node);
+                    int ncy = nodeCenterY(vpY, node);
+                    if (mouseIn(mx, my, ncx - hitR, ncy - hitR, hitR * 2, hitR * 2)) {
+                        this.selectedNodeId = node.id();
+                        this.playButtonSound();
+                        return true;
+                    }
+                }
+                // Drag pan
                 this.draggingTree = true;
                 this.dragStartMouseX = mouseX;
                 this.dragStartMouseY = mouseY;
@@ -862,21 +927,81 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
                 int fx = vpX + 4;
                 int fy = vpY + 4;
                 for (int i = 0; i < PLANET_FILTERS.length; i++) {
-                    int fw = Math.max(26, this.font.width(PLANET_FILTERS[i]) + 6);
-                    if (mouseIn(mx, my, fx, fy, fw, 12)) {
+                    int fw = Math.max(24, this.font.width(PLANET_FILTERS[i]) + 8);
+                    if (mouseIn(mx, my, fx, fy, fw, 11)) {
                         this.planetFilterIdx = i;
                         this.archiveScroll = 0;
+                        this.expandedArchiveIdx = 0;
+                        this.playButtonSound();
                         return true;
                     }
                     fx += fw + 2;
+                }
+                // Archives draggable scrollbar hit check
+                int sbX = vpX + VP_W - 11;
+                int sbY = vpY + 28;
+                int sbH = VP_H - 33;
+                if (mouseIn(mx, my, sbX, sbY, 9, sbH)) {
+                    this.draggingArchiveScroll = true;
+                    updateArchiveScrollFromMouse(mouseY, sbY, sbH);
+                    return true;
+                }
+                // Accordion expand/collapse clicks
+                List<ExperimentRecord> filtered = filteredArchives();
+                int cy = vpY + 28;
+                for (int i = this.archiveScroll; i < filtered.size() && cy < vpY + VP_H - 18; i++) {
+                    int cardH = (i == this.expandedArchiveIdx) ? 38 : 21;
+                    if (mouseIn(mx, my, vpX + 5, cy, VP_W - 18, cardH)) {
+                        this.expandedArchiveIdx = (this.expandedArchiveIdx == i) ? -1 : i;
+                        this.playButtonSound();
+                        return true;
+                    }
+                    cy += cardH + 3;
+                }
+            } else if (this.activeView == VIEW_ATLAS && mouseIn(mx, my, vpX, vpY, VP_W, VP_H)) {
+                // Clickable planet nodes on CommNet map
+                int mapX = vpX + 4;
+                int mapY = vpY + 4;
+                int[] px = {mapX + 68, mapX + 116, mapX + 170, mapX + 230};
+                int[] py = {mapY + 38, mapY + 32, mapY + 44, mapY + 32};
+                for (int i = 0; i < ATLAS_BODIES.size(); i++) {
+                    if (mouseIn(mx, my, px[i] - 14, py[i] - 14, 28, 28)) {
+                        this.selectedAtlasIdx = i;
+                        this.playButtonSound();
+                        return true;
+                    }
+                }
+                // Clickable spectroscopy capture cards at bottom
+                for (int i = 0; i < ATLAS_BODIES.size(); i++) {
+                    int cx = vpX + 4 + i * 67;
+                    int cy = vpY + 82;
+                    if (mouseIn(mx, my, cx, cy, 65, 46)) {
+                        this.selectedAtlasIdx = i;
+                        this.playButtonSound();
+                        return true;
+                    }
                 }
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    private void updateArchiveScrollFromMouse(double mouseY, int sbY, int sbH) {
+        int maxScroll = Math.max(0, filteredArchives().size() - 3);
+        if (maxScroll <= 0) {
+            this.archiveScroll = 0;
+            return;
+        }
+        float frac = Mth.clamp((float) ((mouseY - sbY) / Math.max(1.0, sbH)), 0.0F, 1.0F);
+        this.archiveScroll = Math.round(frac * maxScroll);
+    }
+
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.draggingArchiveScroll && button == 0 && this.activeView == VIEW_ARCHIVES) {
+            updateArchiveScrollFromMouse(mouseY, this.topPos + VP_Y + 28, VP_H - 33);
+            return true;
+        }
         if (this.draggingTree && button == 0 && this.activeView == VIEW_TREE) {
             this.panX = Mth.clamp(this.dragStartPanX + (float) (mouseX - this.dragStartMouseX), -1350.0F, 1350.0F);
             this.panY = Mth.clamp(this.dragStartPanY + (float) (mouseY - this.dragStartMouseY), -980.0F, 980.0F);
@@ -887,6 +1012,10 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingArchiveScroll) {
+            this.draggingArchiveScroll = false;
+            return true;
+        }
         if (button == 0 && this.draggingTree) {
             this.draggingTree = false;
             return true;
@@ -901,7 +1030,7 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
         if (mouseIn(mouseX, mouseY, vpX, vpY, VP_W, VP_H)) {
             if (this.activeView == VIEW_TREE) {
                 float oldZoom = this.zoom;
-                float nextZoom = Mth.clamp(oldZoom + (float) scrollY * 0.08F, 0.22F, 1.45F);
+                float nextZoom = Mth.clamp(oldZoom + (float) scrollY * 0.07F, MIN_ZOOM, MAX_ZOOM);
                 if (nextZoom != oldZoom) {
                     float localX = (float) mouseX - vpX;
                     float localY = (float) mouseY - vpY;
@@ -913,10 +1042,8 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
                 }
                 return true;
             } else if (this.activeView == VIEW_ARCHIVES) {
-                this.archiveScroll = Math.max(0, this.archiveScroll - (scrollY > 0 ? 1 : -1));
-                return true;
-            } else if (this.activeView == VIEW_ATLAS) {
-                this.atlasScroll = Math.max(0, this.atlasScroll - (scrollY > 0 ? 1 : -1));
+                int maxScroll = Math.max(0, filteredArchives().size() - 3);
+                this.archiveScroll = Mth.clamp(this.archiveScroll - (scrollY > 0 ? 1 : -1), 0, maxScroll);
                 return true;
             }
         }

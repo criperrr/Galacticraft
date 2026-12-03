@@ -22,8 +22,9 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity.ZeroGExperiment;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -32,10 +33,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -47,7 +50,7 @@ import java.util.Locale;
  * periodic micro-vibration kicks, repulsive thrust-vectoring clicks, and wall collision penalties.
  */
 @Environment(EnvType.CLIENT)
-public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamberBlockEntity, ZeroGResearchChamberMenu> {
+public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchChamberBlockEntity, ZeroGResearchChamberMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -60,27 +63,43 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
     private long lastTickMs = 0L;
 
     public ZeroGResearchChamberScreen(ZeroGResearchChamberMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.ZERO_G_RESEARCH_CHAMBER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 24;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 116;
     }
 
     @Override
-    protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "ZERO-G LEVITATION DOME", 8, 6, 0xFFEAF6FF, true);
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == ZeroGResearchChamberBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == ZeroGResearchChamberBlockEntity.CONFINEMENT_UPGRADE_SLOT || idx == ZeroGResearchChamberBlockEntity.CRYO_GIMBAL_UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        if (idx == ZeroGResearchChamberBlockEntity.OUTPUT_SLOT) {
+            return GCGuiTheme.SlotRole.OUTPUT;
+        }
+        return GCGuiTheme.SlotRole.INPUT;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void drawTitle(@NotNull GuiGraphics graphics) {
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "ZERO-G LEVITATION DOME", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
+    }
+
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         float dt = this.lastTickMs == 0L ? 0.016F : Mth.clamp((now - this.lastTickMs) / 1000.0F, 0.001F, 0.1F);
         this.lastTickMs = now;
 
@@ -140,18 +159,6 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
             this.purity = 45.0F;
         }
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 29, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 61, 0xFFC084FC);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFF7BE8FF);
         if (this.menu.itemStorage.slot(ZeroGResearchChamberBlockEntity.CONFINEMENT_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "RNG", x + 198, y + 58, 0xFF5A7A8C, false);
         }
@@ -159,20 +166,29 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
             graphics.drawString(this.font, "CRY", x + 198, y + 82, 0xFF5A7A8C, false);
         }
 
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
-
         int cx = x + 54;
         int cy = y + 24;
         int cw = 136;
         int ch = 92;
-        graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF08101C);
-        graphics.renderOutline(cx, cy, cw, ch, zeroG ? 0xFF38BDF8 : 0xFFEF4444);
+        GCGuiTheme.drawOledPanel(graphics, cx, cy, cw, ch, zeroG ? GCGuiTheme.INDIGO : GCGuiTheme.CORAL, true);
 
         if (!zeroG) {
-            graphics.drawString(this.font, "GRAVITY LOCKOUT!", cx + 18, cy + 16, 0xFFFF5555, true);
-            graphics.drawString(this.font, String.format(Locale.ROOT, "Local: %.3f G", gravG), cx + 28, cy + 34, 0xFFF59E0B, false);
-            graphics.drawString(this.font, "Requires <= 0.01G", cx + 20, cy + 48, 0xFF9AC2D8, false);
-            graphics.drawString(this.font, "(Orbit / Asteroids)", cx + 16, cy + 62, 0xFF64748B, false);
+            int spx = cx + 10;
+            int spy = cy + 2;
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ZEROG_CHAMBER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 20.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.CORAL);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 96.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.CORAL);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(String.format(Locale.ROOT, "GRAVITY %.2fG • REQUIRES <=0.01G", gravG)),
+                    cx + cw / 2, cy + 81, GCGuiTheme.CORAL, 0.64F, 1, cw - 6);
+            return;
+        }
+        if (exp == null) {
+            int spx = cx + 10;
+            int spy = cy + 2;
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ZEROG_CHAMBER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 20.0F, spy + 65.0F, 3.8F, -0.7F, GCGuiTheme.INDIGO);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 96.0F, spy + 65.0F, 3.8F, -0.8F, GCGuiTheme.CYAN);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("0.00G READY • INSERT SAMPLE"), cx + cw / 2, cy + 81, GCGuiTheme.CYAN, 0.68F, 1, cw - 6);
             return;
         }
 
@@ -208,10 +224,9 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
         int btnW = cw - 8;
         int btnH = 13;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, ready ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B);
-        graphics.renderOutline(btnX, btnY, btnW, btnH, ready ? 0xFF34D399 : 0xFF475569);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && ready, ready, ready ? GCGuiTheme.EMERALD : 0xFF475569);
         String bLbl = exp == null ? "INSERT 0G MATERIALS" : (ready ? "HARVEST (" + Math.round(this.purity) + "%)" : "HOLD IN RING >=88%");
-        graphics.drawString(this.font, bLbl, btnX + (btnW - this.font.width(bLbl)) / 2, btnY + 3, ready ? 0xFF68F5B2 : 0xFF94A3B8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bLbl), btnX + btnW / 2, btnY + 3, ready ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1, btnW - 6);
 
         if (this.menu.itemStorage.slot(ZeroGResearchChamberBlockEntity.CONFINEMENT_UPGRADE_SLOT).isEmpty()
                 && mouseIn(mouseX, mouseY, x + 197, y + 53, 18, 18)) {
@@ -230,9 +245,8 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
 
     private void drawBtn(GuiGraphics g, int x, int y, int w, int h, String lbl, int mx, int my) {
         boolean hov = mouseIn(mx, my, x, y, w, h);
-        g.fill(x, y, x + w, y + h, hov ? 0xFF1F4260 : 0xFF112233);
-        g.renderOutline(x, y, w, h, hov ? 0xFF38BDF8 : 0xFF2D4660);
-        g.drawString(this.font, lbl, x + (w - this.font.width(lbl)) / 2, y + 2, 0xFFEAF6FF, false);
+        GCGuiTheme.drawAerospaceButton(g, x, y, w, h, hov, false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(lbl), x + w / 2, y + 3, hov ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.78F, 1, w - 4);
     }
 
     @Override

@@ -47,7 +47,7 @@ public class BasicSolarPanelBlockEntity extends AbstractSolarPanelBlockEntity {
     private static final StorageSpec STORAGE_SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(8, 62)
+                            .pos(8, 78)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_INSERT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))

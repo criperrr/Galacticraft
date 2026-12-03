@@ -22,45 +22,87 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.CargoLoaderBlockEntity;
 import dev.galacticraft.mod.screen.CargoLoaderMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
+/**
+ * Modernized aerospace screen for the Cargo Loader featuring the 1:1 uncropped overhead gantry
+ * loading crane sprite, moving trolley and cargo crate hoist, analog crane gauge, live docked
+ * rocket cargo occupancy telemetry, and 7x2 cargo staging buffer below.
+ */
 @Environment(EnvType.CLIENT)
-public class CargoLoaderScreen extends MachineScreen<CargoLoaderBlockEntity, CargoLoaderMenu> {
+public class CargoLoaderScreen extends GCMachineScreen<CargoLoaderBlockEntity, CargoLoaderMenu> {
+    private static final int OLED_X = 32;
+    private static final int OLED_Y = 18;
+    private static final int OLED_W = 186;
+    private static final int OLED_H = 78;
+
     public CargoLoaderScreen(CargoLoaderMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.CARGO_LOADER_SCREEN);
+        super(handler, title);
+        this.imageWidth = 226;
+        this.imageHeight = 222;
+        this.capacitorX = 8;
+        this.capacitorY = 22;
+        this.capacitorHeight = 48;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        super.renderMachineBackground(graphics, mouseX, mouseY, delta);
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return slot.index == CargoLoaderBlockEntity.CHARGE_SLOT ? GCGuiTheme.SlotRole.ENERGY : GCGuiTheme.SlotRole.INPUT;
+    }
 
-        int stripX = this.leftPos + 45;
-        int stripY = this.topPos + 64;
-        int ledColor = this.menu.rocketPresent
-                ? 0xFF4CC4F0
-                : (this.menu.padLinked ? 0xFFE6B84C : 0xFF8C3B3B);
-        graphics.fill(stripX, stripY + 2, stripX + 4, stripY + 10, ledColor);
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        boolean active = this.menu.rocketPresent && this.isMachineActive();
 
-        String label;
-        int textColor;
-        if (this.menu.rocketPresent) {
-            label = "CARGO " + this.menu.rocketOccupiedSlots + "/" + this.menu.rocketTotalSlots;
-            textColor = 0xFF7ADCF8;
-        } else if (this.menu.padLinked) {
-            label = "PAD LINKED";
-            textColor = 0xFFF2C96B;
-        } else {
-            label = "NO PAD";
-            textColor = 0xFFCC6666;
+        // Exact energy conduit Cap (24) -> Gantry Console OLED (32)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 24, this.topPos + 46, 8, GCGuiTheme.CYAN, active, animSeconds, false);
+
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        int accent = this.menu.rocketPresent ? GCGuiTheme.CYAN : (this.menu.padLinked ? GCGuiTheme.AMBER : GCGuiTheme.CORAL);
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, accent, true);
+
+        // 1:1 uncropped 116x76 overhead cargo loading gantry sprite
+        int sx = bx + 3;
+        int sy = by + 1;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.CARGO_LOADER, sx, sy, 116, 76);
+
+        // Animated overhead gantry trolley + hanging cargo crate moving left -> right
+        float u = active ? ((animSeconds * 0.42F) % 1.0F) : 0.40F;
+        int hx = sx + Math.round(26.0F + u * 58.0F);
+        graphics.fill(hx - 4, sy + 13, hx + 4, sy + 17, 0xFFC8DCF2);
+        graphics.fill(hx, sy + 17, hx + 1, sy + 22, 0xFF9AB0CA);
+        graphics.fill(hx - 6, sy + 22, hx + 6, sy + 30, 0xFFC88E3C);
+        GCGuiTheme.drawOutline(graphics, hx - 6, sy + 22, 12, 8, 0xFF5E3A0E);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 58.0F, sy + 65.0F, 3.8F, active ? -0.7F : -2.3F, GCGuiTheme.CYAN);
+
+        // Right-side Live Gantry & Rocket Cargo Bay Telemetry Column inside OLED
+        int tx = bx + 124;
+        GCGuiTheme.drawStatusLed(graphics, tx, by + 11, accent, animSeconds);
+        String stateText = this.menu.rocketPresent ? "ROCKET OK" : (this.menu.padLinked ? "PAD READY" : "NO PAD");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(stateText), tx + 8, by + 10, accent, 0.72F, 0, 50);
+
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CARGO BAY"), tx, by + 26, GCGuiTheme.TEXT_MUTED, 0.66F, 0, 56);
+        String occ = this.menu.rocketPresent ? (this.menu.rocketOccupiedSlots + " / " + this.menu.rocketTotalSlots) : "-- / --";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(occ), tx, by + 36, GCGuiTheme.CYAN, 0.86F, 0, 56);
+
+        int barW = 54;
+        graphics.fill(tx, by + 49, tx + barW, by + 54, 0xFF0E1520);
+        if (this.menu.rocketPresent && this.menu.rocketTotalSlots > 0) {
+            float fill = Mth.clamp((float) this.menu.rocketOccupiedSlots / (float) this.menu.rocketTotalSlots, 0.0F, 1.0F);
+            graphics.fillGradient(tx, by + 49, tx + Math.round(barW * fill), by + 54, GCGuiTheme.CYAN, GCGuiTheme.EMERALD);
         }
-        graphics.drawString(this.font, label, stripX + 8, stripY + 2, textColor, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(active ? "LOADING >>" : "STAGING"), tx, by + 60, active ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.68F, 0, 56);
     }
 }

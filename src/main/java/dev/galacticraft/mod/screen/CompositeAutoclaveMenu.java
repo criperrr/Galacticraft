@@ -43,7 +43,7 @@ public class CompositeAutoclaveMenu extends MachineMenu<CompositeAutoclaveBlockE
     }
 
     public CompositeAutoclaveMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.COMPOSITE_AUTOCLAVE, syncId, inventory, pos, 8, 110);
+        super(GCMenuTypes.COMPOSITE_AUTOCLAVE, syncId, inventory, pos, 32, 118);
     }
 
     @Override

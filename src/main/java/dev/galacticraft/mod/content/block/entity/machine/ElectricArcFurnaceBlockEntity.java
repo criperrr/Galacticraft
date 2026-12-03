@@ -66,16 +66,16 @@ public class ElectricArcFurnaceBlockEntity extends CookingMachineBlockEntity<Bla
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 62)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(INPUT_X, INPUT_Y),
+                            .pos(84, 54),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(OUTPUT_X_1, OUTPUT_Y_1),
+                            .pos(174, 36),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(OUTPUT_X_2, OUTPUT_Y_2)
+                            .pos(174, 60)
             ),
             MachineEnergyStorage.spec(
                     Galacticraft.CONFIG.machineEnergyStorageSize(),

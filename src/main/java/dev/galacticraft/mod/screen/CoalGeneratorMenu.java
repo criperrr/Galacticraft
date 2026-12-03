@@ -39,7 +39,7 @@ public class CoalGeneratorMenu extends MachineMenu<CoalGeneratorBlockEntity> {
     }
 
     public CoalGeneratorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.COAL_GENERATOR, syncId, inventory, pos, 8, 84);
+        super(GCMenuTypes.COAL_GENERATOR, syncId, inventory, pos, 8, 98);
     }
 
     @Override

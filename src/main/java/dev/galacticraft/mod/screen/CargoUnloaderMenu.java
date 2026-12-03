@@ -41,7 +41,7 @@ public class CargoUnloaderMenu extends MachineMenu<CargoUnloaderBlockEntity> {
     }
 
     public CargoUnloaderMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.CARGO_UNLOADER, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.CARGO_UNLOADER, syncId, inv, pos, 32, 140);
     }
 
     @Override

@@ -39,7 +39,7 @@ public class FoodCannerMenu extends MachineMenu<FoodCannerBlockEntity> {
     }
 
     public FoodCannerMenu(int syncId, Inventory inventory, BlockPos pos) {
-        super(GCMenuTypes.FOOD_CANNER, syncId, inventory, pos, 8, 89);
+        super(GCMenuTypes.FOOD_CANNER, syncId, inventory, pos, 32, 118);
     }
 
     @Override

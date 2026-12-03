@@ -51,7 +51,7 @@ public class SolarPanelMenu<Machine extends MachineBlockEntity & SolarPanel> ext
     }
 
     protected SolarPanelMenu(MenuType<? extends SolarPanelMenu<Machine>> type, int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        this(type, syncId, inventory, pos, 8, 84);
+        this(type, syncId, inventory, pos, 32, 118);
     }
 
     protected SolarPanelMenu(MenuType<? extends SolarPanelMenu<Machine>> type, int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos, int invX, int invY) {

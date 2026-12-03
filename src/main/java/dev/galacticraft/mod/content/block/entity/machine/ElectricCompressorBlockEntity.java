@@ -69,17 +69,17 @@ public class ElectricCompressorBlockEntity extends BasicRecipeMachineBlockEntity
     public static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.builder()
                     .add(ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 62)
+                            .pos(4, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
                     )
-                    .add3x3Grid(TransferType.INPUT, GRID_X, GRID_Y)
+                    .add3x3Grid(TransferType.INPUT, 24, 26)
                     .add(ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(OUTPUT_X_1, OUTPUT_Y_1)
+                            .pos(201, 36)
                     )
                     .add(ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(OUTPUT_X_2, OUTPUT_Y_2)
+                            .pos(201, 60)
                     ),
             MachineEnergyStorage.spec(
                     Galacticraft.CONFIG.machineEnergyStorageSize(),
