@@ -22,8 +22,7 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.content.block.entity.machine.GeologicalAnalyzerBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.GeologicalAnalyzerBlockEntity.GeologicalAssay;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -32,6 +31,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -46,7 +46,7 @@ import java.util.List;
  * without thermally scorching the mineral sample, holding {@code SNR >= 90%} for 1.2s to lock.
  */
 @Environment(EnvType.CLIENT)
-public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBlockEntity, GeologicalAnalyzerMenu> {
+public class GeologicalAnalyzerScreen extends GCMachineScreen<GeologicalAnalyzerBlockEntity, GeologicalAnalyzerMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -58,7 +58,7 @@ public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBl
     private int draggingControl = 0; // 0=none, 1=wavelength, 2=power
 
     public GeologicalAnalyzerScreen(GeologicalAnalyzerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.GEOLOGICAL_ANALYZER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
@@ -75,10 +75,10 @@ public class GeologicalAnalyzerScreen extends MachineScreen<GeologicalAnalyzerBl
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         float dt = this.lastMs == 0L ? 0.016F : Mth.clamp((now - this.lastMs) / 1000.0F, 0.001F, 0.1F);
         this.lastMs = now;
 

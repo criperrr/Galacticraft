@@ -22,8 +22,7 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.content.block.entity.machine.ResearchDataLinkBlockEntity;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
 import dev.galacticraft.mod.research.ClientResearchCache;
@@ -32,6 +31,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -46,7 +46,7 @@ import java.util.List;
  * {@code GAIN >= 85%} while simultaneously tracking the live drifting carrier wave to {@code PHASE >= 88%}.
  */
 @Environment(EnvType.CLIENT)
-public class ResearchDataLinkScreen extends MachineScreen<ResearchDataLinkBlockEntity, ResearchDataLinkMenu> {
+public class ResearchDataLinkScreen extends GCMachineScreen<ResearchDataLinkBlockEntity, ResearchDataLinkMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -54,7 +54,7 @@ public class ResearchDataLinkScreen extends MachineScreen<ResearchDataLinkBlockE
     private long lastMs = 0L;
 
     public ResearchDataLinkScreen(ResearchDataLinkMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.RESEARCH_DATA_LINK_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
@@ -71,10 +71,10 @@ public class ResearchDataLinkScreen extends MachineScreen<ResearchDataLinkBlockE
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         float dt = this.lastMs == 0L ? 0.016F : Mth.clamp((now - this.lastMs) / 1000.0F, 0.001F, 0.1F);
         this.lastMs = now;
 

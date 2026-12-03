@@ -22,8 +22,8 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.ResearchWorkbenchBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ResearchWorkbenchBlockEntity.PrototypeExperiment;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -46,7 +46,7 @@ import java.util.List;
  * indicators ({@code < / > / OK}) and structural resonance ({@code FIT >= 88%}) against strong cross-axis coupling.
  */
 @Environment(EnvType.CLIENT)
-public class ResearchWorkbenchScreen extends MachineScreen<ResearchWorkbenchBlockEntity, ResearchWorkbenchMenu> {
+public class ResearchWorkbenchScreen extends GCMachineScreen<ResearchWorkbenchBlockEntity, ResearchWorkbenchMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -57,7 +57,7 @@ public class ResearchWorkbenchScreen extends MachineScreen<ResearchWorkbenchBloc
     private int draggingSlider = -1;
 
     public ResearchWorkbenchScreen(ResearchWorkbenchMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.RESEARCH_WORKBENCH_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorHeight = 0;
@@ -73,7 +73,7 @@ public class ResearchWorkbenchScreen extends MachineScreen<ResearchWorkbenchBloc
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
         int expId = this.menu.getActiveExperimentId();
@@ -283,26 +283,25 @@ public class ResearchWorkbenchScreen extends MachineScreen<ResearchWorkbenchBloc
     }
 
     static void drawChassis(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xFF1A222D);
-        g.renderOutline(x, y, w, h, 0xFF475B73);
-        g.renderOutline(x + 1, y + 1, w - 2, h - 2, 0xFF0E141C);
-        g.fill(x + 2, y + 2, x + w - 2, y + 19, 0xFF101822);
-        g.fill(x + 2, y + 19, x + w - 2, y + 20, 0xFF28435C);
+        GCGuiTheme.drawChassis(g, x, y, w, h);
     }
 
     static void drawSlot(GuiGraphics g, int x, int y, int border) {
-        g.fill(x, y, x + 18, y + 18, 0xFF0A111A);
-        g.renderOutline(x, y, 18, 18, border);
+        GCGuiTheme.drawSlotWell(g, x + 1, y + 1, GCGuiTheme.SlotRole.GENERIC, false);
+        if (border != 0xFF2B3D52) {
+            GCGuiTheme.drawOutline(g, x, y, 18, 18, border);
+        }
     }
 
     static void drawPlayerInvGrid(GuiGraphics g, int startX, int startY) {
+        GCGuiTheme.drawInventoryTray(g, startX + 1, startY + 1);
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlot(g, startX + col * 18, startY + row * 18, 0xFF2B3D52);
+                GCGuiTheme.drawSlotWell(g, startX + 1 + col * 18, startY + 1 + row * 18, GCGuiTheme.SlotRole.GENERIC, false);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlot(g, startX + col * 18, startY + 58, 0xFF2B3D52);
+            GCGuiTheme.drawSlotWell(g, startX + 1 + col * 18, startY + 1 + 58, GCGuiTheme.SlotRole.GENERIC, false);
         }
     }
 }

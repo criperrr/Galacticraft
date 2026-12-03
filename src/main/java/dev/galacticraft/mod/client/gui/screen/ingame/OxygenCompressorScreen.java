@@ -22,35 +22,79 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.OxygenCompressorBlockEntity;
-import dev.galacticraft.mod.util.DrawableUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
+/**
+ * Modernized aerospace screen for the Oxygen Compressor with high-pressure O2 manifold,
+ * mounted canister port, animated compression stroke, and exact O2 conduit from the gas tank.
+ */
 @Environment(EnvType.CLIENT)
-public class OxygenCompressorScreen extends MachineScreen<OxygenCompressorBlockEntity, MachineMenu<OxygenCompressorBlockEntity>> {
+public class OxygenCompressorScreen extends GCMachineScreen<OxygenCompressorBlockEntity, MachineMenu<OxygenCompressorBlockEntity>> {
+    private static final int OLED_X = 54;
+    private static final int OLED_Y = 18;
+    private static final int OLED_W = 114;
+    private static final int OLED_H = 74;
+
     public OxygenCompressorScreen(MachineMenu<OxygenCompressorBlockEntity> handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.OXYGEN_COMPRESSOR_SCREEN);
+        super(handler, title);
+        this.imageWidth = 176;
+        this.imageHeight = 180;
+        this.capacitorX = 8;
+        this.capacitorY = 21;
+        this.capacitorHeight = 44;
     }
 
     @Override
-    protected void init() {
-        super.init();
-        this.titleLabelX += 20;
-    }
-
-    @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        super.renderMachineBackground(graphics, mouseX, mouseY, delta);
-        if (this.menu.state.isActive()) {
-            int height = -(int) (System.currentTimeMillis() % 2250) / 125;
-            DrawableUtil.drawProgressTexture(graphics.pose(), this.leftPos + 93, this.topPos + 64, 187, 18, -11, height);
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        if (slot.index == OxygenCompressorBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
         }
+        return GCGuiTheme.SlotRole.OUTPUT;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        return slot.index == OxygenCompressorBlockEntity.OXYGEN_OUTPUT_SLOT;
+    }
+
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        boolean active = this.isMachineActive();
+        boolean alert = this.isMachineAlert();
+
+        // Exact edge-to-edge O2 conduit: Tank (46) -> OLED (54)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 46, this.topPos + 42, 8, GCGuiTheme.CYAN, active, animSeconds, false);
+
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, alert ? GCGuiTheme.CORAL : (active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
+
+        int sx = bx + 5;
+        int sy = by;
+        RenderSystem.enableBlend();
+        graphics.blit(GCGuiSprites.OXYGEN_COMPRESSOR, sx, sy, 0, 0, 104, 74, 104, 74);
+        RenderSystem.disableBlend();
+
+        // Animated compression stroke indicator beside the mounted tank port
+        if (active) {
+            int pistonOffset = Math.round(Mth.sin(animSeconds * 7.0F) * 3.0F);
+            graphics.fill(sx + 20, sy + 24 + pistonOffset, sx + 34, sy + 28 + pistonOffset, GCGuiTheme.CYAN);
+            graphics.fill(sx + 22, sy + 25 + pistonOffset, sx + 32, sy + 26 + pistonOffset, 0xCCFFFFFF);
+        }
+
+        GCGuiTheme.drawScaledText(graphics, this.font, this.menu.state.getStatusText(this.menu.redstoneMode),
+                bx + OLED_W / 2, by + 64, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.72F, 1, OLED_W - 8);
     }
 }

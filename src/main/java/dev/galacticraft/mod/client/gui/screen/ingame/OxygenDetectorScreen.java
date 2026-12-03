@@ -22,65 +22,97 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.machinelib.api.machine.configuration.RedstoneMode;
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.OxygenDetectorBlockEntity;
 import dev.galacticraft.mod.network.c2s.OxygenDetectorControlPayload;
 import dev.galacticraft.mod.screen.OxygenDetectorMenu;
+import dev.galacticraft.mod.util.DrawableUtil;
 import dev.galacticraft.mod.util.Translations;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 
-public class OxygenDetectorScreen extends MachineScreen<OxygenDetectorBlockEntity, OxygenDetectorMenu> {
-    private Button switchButton;
+/**
+ * Modernized aerospace screen for the Oxygen Detector featuring an optical laser gas-sampling
+ * chamber, wound-copper Redstone relay indicator, and clickable AND/OR logic relay switch.
+ */
+@Environment(EnvType.CLIENT)
+public class OxygenDetectorScreen extends GCMachineScreen<OxygenDetectorBlockEntity, OxygenDetectorMenu> {
+    private static final int OLED_X = 10;
+    private static final int OLED_Y = 18;
+    private static final int OLED_W = 112;
+    private static final int OLED_H = 74;
+
+    private static final int SWITCH_X = 128;
+    private static final int SWITCH_Y = 26;
+    private static final int SWITCH_W = 38;
+    private static final int SWITCH_H = 38;
 
     public OxygenDetectorScreen(OxygenDetectorMenu menu, Inventory inv, Component title) {
-        super(menu, title, Constant.ScreenTexture.OXYGEN_DETECTOR_SCREEN);
+        super(menu, title);
+        this.imageWidth = 176;
+        this.imageHeight = 180;
     }
 
-    private void invertMode() {
-        boolean mode = !menu.be.isAnd();
-        ClientPlayNetworking.send(new OxygenDetectorControlPayload(mode));
-    }
-
-    @Override
-    protected void init() {
-        super.init();
-
-        switchButton = new Button(this.leftPos + 121, this.topPos + 24, 24, 33, Component.empty(), btn -> {invertMode();}, s -> s.get()) {
-            @Override
-            protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {};
-        };
-        addRenderableWidget(switchButton);
-    }
-
-    private ChatFormatting getModeColor() {
-        return menu.be.isAnd() ? ChatFormatting.RED : ChatFormatting.GREEN;
+    private void toggleMode() {
+        boolean nextMode = !this.menu.be.isAnd();
+        ClientPlayNetworking.send(new OxygenDetectorControlPayload(nextMode));
+        this.playButtonSound();
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        int target_y = menu.be.isAnd() ? 0 : 34;
-        graphics.blit(Constant.ScreenTexture.OXYGEN_DETECTOR_SCREEN,
-            switchButton.getX(), switchButton.getY(),
-            176, target_y,
-            switchButton.getWidth(), switchButton.getHeight()
-        );
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        boolean isAnd = this.menu.be.isAnd();
+        boolean detected = this.isMachineActive();
 
-        Component mode = Component.translatable(menu.be.isAnd() ? Translations.Ui.DETECTOR_AND : Translations.Ui.DETECTOR_OR);
-        mode = Component.translatable(Translations.Ui.DETECTOR_MODE, mode).withStyle(getModeColor());
-        graphics.drawString(font, mode, this.leftPos + 12, this.topPos + 24, -1, false);
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, detected ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER, true);
 
-        Component stat = menu.be.getState().getStatusText(RedstoneMode.IGNORE);
-        graphics.drawString(font, stat, this.leftPos + 12, this.topPos + 40, -1, false);
+        int sx = bx + 4;
+        int sy = by + 1;
+        RenderSystem.enableBlend();
+        graphics.blit(GCGuiSprites.OXYGEN_DETECTOR, sx, sy, 0, 0, 104, 72, 104, 72);
+        RenderSystem.disableBlend();
 
-        if (mouseIn(mouseX, mouseY, switchButton.getX(), switchButton.getY(), switchButton.getWidth(), switchButton.getHeight())) {
-            graphics.renderTooltip(font, mode, mouseX, mouseY);
+        // Optical sampling laser beam sweeping across gas chamber
+        int beamY = sy + 28 + Math.round(Mth.sin(animSeconds * 5.0F) * 4.0F);
+        graphics.fill(sx + 16, beamY, sx + 54, beamY + 1, detected ? 0xCC3AD984 : 0xAAF25C5C);
+
+        Component stat = this.menu.be.getState().getStatusText(RedstoneMode.IGNORE);
+        GCGuiTheme.drawScaledText(graphics, this.font, stat, bx + OLED_W / 2, by + 63, detected ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.72F, 1, OLED_W - 8);
+
+        // Right-hand aerospace Logic Mode Relay Switch (AND / OR)
+        int swX = this.leftPos + SWITCH_X;
+        int swY = this.topPos + SWITCH_Y;
+        boolean hovered = DrawableUtil.mouseIn(mouseX, mouseY, swX, swY, SWITCH_W, SWITCH_H);
+        int accent = isAnd ? GCGuiTheme.CORAL : GCGuiTheme.EMERALD;
+        GCGuiTheme.drawAerospaceButton(graphics, swX, swY, SWITCH_W, SWITCH_H, hovered, true, accent);
+
+        Component modeWord = Component.translatable(isAnd ? Translations.Ui.DETECTOR_AND : Translations.Ui.DETECTOR_OR);
+        GCGuiTheme.drawScaledText(graphics, this.font, modeWord, swX + SWITCH_W / 2, swY + 14, accent, 0.9F, 1, SWITCH_W - 6);
+        GCGuiTheme.drawStatusLed(graphics, swX + SWITCH_W / 2 - 2, swY + 28, accent, animSeconds);
+
+        if (hovered) {
+            Component tip = Component.translatable(Translations.Ui.DETECTOR_MODE, modeWord);
+            this.setTooltipForNextRenderPass(tip);
         }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + SWITCH_X, this.topPos + SWITCH_Y, SWITCH_W, SWITCH_H)) {
+            this.toggleMode();
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 }

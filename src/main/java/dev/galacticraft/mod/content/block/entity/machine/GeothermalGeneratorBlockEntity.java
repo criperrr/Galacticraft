@@ -59,7 +59,7 @@ public class GeothermalGeneratorBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(8, 62)
+                            .pos(150, 70)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_INSERT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))

@@ -22,8 +22,8 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.RegolithThermalDesorberBlockEntity;
 import dev.galacticraft.mod.screen.RegolithThermalDesorberMenu;
 import net.fabricmc.api.EnvType;
@@ -32,53 +32,84 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
+/**
+ * Modernized aerospace screen for the Regolith Thermal Desorber featuring kiln temperature
+ * and vacuum telemetry OLEDs, desorption progress bar, and animated conduits into outputs and He-3 tank.
+ */
 @Environment(EnvType.CLIENT)
-public class RegolithThermalDesorberScreen extends MachineScreen<RegolithThermalDesorberBlockEntity, RegolithThermalDesorberMenu> {
+public class RegolithThermalDesorberScreen extends GCMachineScreen<RegolithThermalDesorberBlockEntity, RegolithThermalDesorberMenu> {
     public RegolithThermalDesorberScreen(RegolithThermalDesorberMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.REGOLITH_THERMAL_DESORBER_SCREEN);
+        super(handler, title);
         this.imageWidth = 176;
         this.imageHeight = 192;
         this.capacitorX = 8;
         this.capacitorY = 20;
+        this.capacitorHeight = 48;
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        super.renderMachineBackground(graphics, mouseX, mouseY, delta);
-
-        // Progress bar between input and byproduct slots
-        int barX = this.leftPos + 58;
-        int barY = this.topPos + 37;
-        int barW = 44;
-        int barH = 8;
-        graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF23252B);
-        int fill = Mth.clamp((int) ((float) this.menu.getProgress() / (float) this.menu.getMaxProgress() * barW), 0, barW);
-        if (fill > 0) {
-            graphics.fill(barX, barY, barX + fill, barY + barH, 0xFFE89A2C);
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        if (slot.index == RegolithThermalDesorberBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
         }
+        if (slot.index == RegolithThermalDesorberBlockEntity.BYPRODUCT_SLOT_1
+                || slot.index == RegolithThermalDesorberBlockEntity.BYPRODUCT_SLOT_2
+                || slot.index == RegolithThermalDesorberBlockEntity.CANISTER_OUTPUT_SLOT) {
+            return GCGuiTheme.SlotRole.OUTPUT;
+        }
+        return GCGuiTheme.SlotRole.INPUT;
+    }
 
-        // Temperature readout (>700C threshold)
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        int maxProgress = Math.max(1, this.menu.getMaxProgress());
+        int progress = this.menu.getProgress();
         int temp = this.menu.getTemperature();
-        int tempColor = temp >= RegolithThermalDesorberBlockEntity.TARGET_TEMPERATURE ? 0xFFFF6E1A : 0xFF555555;
-        graphics.drawString(this.font, temp + "°C", this.leftPos + 58, this.topPos + 24, tempColor, false);
-
-        // Vacuum chamber gauge
         int vac = this.menu.getVacuumPercent();
-        int vacColor = vac >= RegolithThermalDesorberBlockEntity.TARGET_VACUUM ? 0xFF1E88E5 : 0xFF606060;
-        graphics.drawString(this.font, "VAC " + vac + "%", this.leftPos + 58, this.topPos + 50, vacColor, false);
+        boolean active = progress > 0;
+        boolean hot = temp >= 600;
 
-        int vacBarY = this.topPos + 61;
-        graphics.fill(barX, vacBarY, barX + barW, vacBarY + 5, 0xFF23252B);
-        int vacFill = Mth.clamp((int) ((float) vac / (float) RegolithThermalDesorberBlockEntity.MAX_VACUUM * barW), 0, barW);
-        if (vacFill > 0) {
-            graphics.fill(barX, vacBarY, barX + vacFill, vacBarY + 5, 0xFF3FA9F5);
+        // Connected conduits: Cap (24) -> Inputs (35), Inputs (53) -> Kiln OLED (56), OLED (104) -> Outputs (107), Outputs (125) -> He-3 Tank (148)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 24, this.topPos + 42, 11, GCGuiTheme.AMBER_HOT, active || hot, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 125, this.topPos + 42, 23, GCGuiTheme.INDIGO, active, animSeconds, false);
+
+        // Central Kiln Telemetry OLED (x=56..104, y=20..68)
+        int bx = this.leftPos + 56;
+        int by = this.topPos + 20;
+        int bw = 48;
+        int bh = 48;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, bw, bh, active ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
+
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(temp + "\u00B0C"), bx + bw / 2, by + 4, hot ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.78F, 1, bw - 4);
+
+        // Desorption progress bar inside OLED
+        int barX = bx + 4;
+        int barY = by + 16;
+        int barW = bw - 8;
+        graphics.fill(barX, barY, barX + barW, barY + 6, 0xFF0E1520);
+        int fill = Mth.clamp(Math.round((float) progress / (float) maxProgress * barW), 0, barW);
+        if (fill > 0) {
+            graphics.fillGradient(barX, barY, barX + fill, barY + 6, GCGuiTheme.AMBER_HOT, 0xFFD96B16);
         }
 
-        // Bottom info line
-        String stage = vac < RegolithThermalDesorberBlockEntity.TARGET_VACUUM
-                ? "Evacuating..."
-                : (temp < RegolithThermalDesorberBlockEntity.TARGET_TEMPERATURE ? "Heating >700°C" : "Vacuum Desorbing");
-        graphics.drawString(this.font, stage, this.leftPos + 34, this.topPos + 96, 0xFF404040, false);
+        // Vacuum telemetry bar inside OLED
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("VAC " + vac + "%"), bx + bw / 2, by + 28, vac >= 80 ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.74F, 1, bw - 4);
+        int vBarY = by + 38;
+        graphics.fill(barX, vBarY, barX + barW, vBarY + 5, 0xFF0E1520);
+        int vacFill = Mth.clamp(Math.round(vac / 100.0F * barW), 0, barW);
+        if (vacFill > 0) {
+            graphics.fillGradient(barX, vBarY, barX + vacFill, vBarY + 5, GCGuiTheme.CYAN, 0xFF1A78B8);
+        }
+
+        // Bottom status strip + He-3 tank pill
+        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 34, this.topPos + 74, 108, 28, GCGuiTheme.OLED_BORDER, false);
+        String stage = active ? "DESORBING REGOLITH" : (hot ? "VACUUM READY" : "KILN STANDBY");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(stage), this.leftPos + 88, this.topPos + 81, active ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.75F, 1, 100);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("THERMAL VACUUM KILN"), this.leftPos + 88, this.topPos + 92, GCGuiTheme.TEXT_MUTED, 0.68F, 1, 100);
+
+        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 146, this.topPos + 93, 20, 11, GCGuiTheme.OLED_BORDER, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("He3"), this.leftPos + 156, this.topPos + 95, GCGuiTheme.INDIGO, 0.72F, 1, 18);
     }
 }

@@ -27,6 +27,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.machinelib.client.api.util.DisplayUtil;
 import dev.galacticraft.machinelib.client.api.util.GraphicsUtil;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.entity.ScalableFuelLevel;
 import dev.galacticraft.mod.screen.ParachestMenu;
@@ -67,8 +68,11 @@ public class ParachestScreen extends AbstractContainerScreen<ParachestMenu> {
     protected void renderBg(GuiGraphics graphics, float f, int mouseX, int mouseY) {
         ResourceLocation texture = parachestTexture[(this.inventorySlots - 3) / 18];
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        // Classic Minecraft Parachest interior framed with an orbital parachute aerospace border
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
+        GCGuiTheme.drawOutline(graphics, i - 2, j - 2, this.imageWidth + 4, this.imageHeight + 4, GCGuiTheme.CHASSIS_OUTLINE);
+        GCGuiTheme.drawOutline(graphics, i - 1, j - 1, this.imageWidth + 2, this.imageHeight + 2, GCGuiTheme.AMBER);
         graphics.blit(texture, i, j, 0, 0, this.imageWidth, this.imageHeight);
 
         var container = getMenu().getContainer();
@@ -81,7 +85,12 @@ public class ParachestScreen extends AbstractContainerScreen<ParachestMenu> {
             final long capacity = FluidConstants.BUCKET * 5;
             final long amount = (long) scalable.getScaledFuelLevel(capacity);
 
-            GraphicsUtil.drawFluid(graphics, X, Y, width, height, capacity, FluidVariant.of(GCFluids.FUEL), amount);
+            GCGuiTheme.drawTankFrame(graphics, X, Y, width, height, DrawableUtil.mouseIn(mouseX, mouseY, X - 1, Y - 1, width + 2, height + 2));
+            if (amount > 0) {
+                graphics.enableScissor(X, Y, X + width, Y + height);
+                GraphicsUtil.drawFluid(graphics, X, Y, width, height, capacity, FluidVariant.of(GCFluids.FUEL), amount);
+                graphics.disableScissor();
+            }
 
             boolean primary = true;
             for (int y = Y + height - 3; y > Y; y -= 3) {

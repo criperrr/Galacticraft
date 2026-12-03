@@ -24,8 +24,8 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.api.component.GCDataComponents;
 import dev.galacticraft.api.component.TelemetryData;
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.TelemetryAnalyzerBlockEntity;
 import dev.galacticraft.mod.research.ResearchDomain;
 import dev.galacticraft.mod.screen.TelemetryAnalyzerMenu;
@@ -44,12 +44,12 @@ import net.minecraft.world.item.ItemStack;
  * and tracks cross-correlation progress into the 5 Scientific Domains.
  */
 @Environment(EnvType.CLIENT)
-public class TelemetryAnalyzerScreen extends MachineScreen<TelemetryAnalyzerBlockEntity, TelemetryAnalyzerMenu> {
+public class TelemetryAnalyzerScreen extends GCMachineScreen<TelemetryAnalyzerBlockEntity, TelemetryAnalyzerMenu> {
     private static final int SCREEN_W = 176;
     private static final int SCREEN_H = 178;
 
     public TelemetryAnalyzerScreen(TelemetryAnalyzerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.TELEMETRY_ANALYZER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
@@ -61,18 +61,12 @@ public class TelemetryAnalyzerScreen extends MachineScreen<TelemetryAnalyzerBloc
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
 
-        // Aerospace dark-slate panel
-        graphics.fill(x, y, x + SCREEN_W, y + SCREEN_H, 0xFF1A222D);
-        graphics.renderOutline(x, y, SCREEN_W, SCREEN_H, 0xFF475B73);
-        graphics.renderOutline(x + 1, y + 1, SCREEN_W - 2, SCREEN_H - 2, 0xFF0E141C);
-
-        // Header strip
-        graphics.fill(x + 2, y + 2, x + SCREEN_W - 2, y + 16, 0xFF101822);
-        graphics.fill(x + 2, y + 16, x + SCREEN_W - 2, y + 17, 0xFF28435C);
+        // Brushed aerospace titanium chassis
+        GCGuiTheme.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
 
         // Energy bar frame + battery slot
         graphics.fill(x + 7, y + 17, x + 25, y + 67, 0xFF0B111A);

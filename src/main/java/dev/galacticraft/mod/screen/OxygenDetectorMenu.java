@@ -34,6 +34,6 @@ public class OxygenDetectorMenu extends MachineMenu<OxygenDetectorBlockEntity> {
     }
 
     public OxygenDetectorMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.OXYGEN_DETECTOR, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.OXYGEN_DETECTOR, syncId, inv, pos, 8, 98);
     }
 }

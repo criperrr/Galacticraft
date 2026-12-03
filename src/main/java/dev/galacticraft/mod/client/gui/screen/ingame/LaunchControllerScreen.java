@@ -27,8 +27,8 @@ import dev.galacticraft.api.registry.AddonRegistries;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.universe.celestialbody.landable.Landable;
 import dev.galacticraft.impl.universe.display.config.IconCelestialDisplayConfig;
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.entity.machine.AutoLaunchMode;
 import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity;
@@ -69,7 +69,7 @@ import java.util.Set;
  * ({@code System -> Planet -> Moon/Station -> Pad}), concise timer controls, and manual/auto launch.
  */
 @Environment(EnvType.CLIENT)
-public class LaunchControllerScreen extends MachineScreen<LaunchControllerBlockEntity, LaunchControllerMenu> {
+public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBlockEntity, LaunchControllerMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 226;
 
@@ -138,7 +138,7 @@ public class LaunchControllerScreen extends MachineScreen<LaunchControllerBlockE
     private int pickerScroll = 0;
 
     public LaunchControllerScreen(LaunchControllerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.LAUNCH_CONTROLLER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
@@ -910,7 +910,7 @@ public class LaunchControllerScreen extends MachineScreen<LaunchControllerBlockE
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
         int effMx = this.pickerOpen ? -9999 : mouseX;

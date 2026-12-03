@@ -22,8 +22,9 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.AerospaceRdTerminalBlockEntity;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.network.c2s.ResearchTerminalActionPayload;
@@ -71,7 +72,7 @@ import java.util.Locale;
  * </ul>
  */
 @Environment(EnvType.CLIENT)
-public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminalBlockEntity, AerospaceRdTerminalMenu> {
+public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTerminalBlockEntity, AerospaceRdTerminalMenu> {
     private static final int SCREEN_W = 416;
     private static final int SCREEN_H = 254;
 
@@ -123,7 +124,7 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
     private int atlasScroll = 0;
 
     public AerospaceRdTerminalScreen(AerospaceRdTerminalMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.AEROSPACE_RD_TERMINAL_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 176;
@@ -140,18 +141,14 @@ public class AerospaceRdTerminalScreen extends MachineScreen<AerospaceRdTerminal
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long timeMs = System.currentTimeMillis();
+        long timeMs = (long) (animSeconds * 2222.0F);
 
-        // Full procedural aerospace dark-slate chassis (cleanly covers 416x254 beyond 256px base blit)
-        graphics.fill(x, y, x + SCREEN_W, y + SCREEN_H, 0xFF1A222D);
-        graphics.renderOutline(x, y, SCREEN_W, SCREEN_H, 0xFF475B73);
-        graphics.renderOutline(x + 1, y + 1, SCREEN_W - 2, SCREEN_H - 2, 0xFF0E141C);
-
-        // Top Header Bar
-        graphics.fill(x + 2, y + 2, x + SCREEN_W - 2, y + 21, 0xFF101822);
+        // Full brushed aerospace titanium chassis (cleanly covers 416x254)
+        GCGuiTheme.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
+        graphics.fill(x + 2, y + 2, x + SCREEN_W - 2, y + 21, GCGuiTheme.HEADER_BG);
         graphics.fill(x + 2, y + 21, x + SCREEN_W - 2, y + 22, 0xFF28435C);
 
         // Science Points (SP) glowing KSP pill

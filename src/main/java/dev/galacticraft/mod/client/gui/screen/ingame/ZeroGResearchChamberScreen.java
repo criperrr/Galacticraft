@@ -22,8 +22,7 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity.ZeroGExperiment;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -32,6 +31,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -47,7 +47,7 @@ import java.util.Locale;
  * periodic micro-vibration kicks, repulsive thrust-vectoring clicks, and wall collision penalties.
  */
 @Environment(EnvType.CLIENT)
-public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamberBlockEntity, ZeroGResearchChamberMenu> {
+public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchChamberBlockEntity, ZeroGResearchChamberMenu> {
     private static final int SCREEN_W = 224;
     private static final int SCREEN_H = 210;
 
@@ -60,7 +60,7 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
     private long lastTickMs = 0L;
 
     public ZeroGResearchChamberScreen(ZeroGResearchChamberMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.ZERO_G_RESEARCH_CHAMBER_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
@@ -77,10 +77,10 @@ public class ZeroGResearchChamberScreen extends MachineScreen<ZeroGResearchChamb
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         float dt = this.lastTickMs == 0L ? 0.016F : Mth.clamp((now - this.lastTickMs) / 1000.0F, 0.001F, 0.1F);
         this.lastTickMs = now;
 

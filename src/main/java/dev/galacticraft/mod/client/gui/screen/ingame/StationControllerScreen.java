@@ -22,14 +22,14 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity;
 import dev.galacticraft.mod.network.c2s.StationControllerActionPayload;
 import dev.galacticraft.mod.screen.StationControllerMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringUtil;
@@ -43,7 +43,7 @@ import java.util.Locale;
  * the {@code 176x166} machine frame above the {@code y=84} player inventory.
  */
 @Environment(EnvType.CLIENT)
-public class StationControllerScreen extends MachineScreen<StationControllerBlockEntity, StationControllerMenu> {
+public class StationControllerScreen extends GCMachineScreen<StationControllerBlockEntity, StationControllerMenu> {
     private static final int PANEL_X = 30;
     private static final int PANEL_Y = 16;
     private static final int PANEL_W = 138;
@@ -68,7 +68,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
     private boolean destroySent = false;
 
     public StationControllerScreen(StationControllerMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.OXYGEN_SEALER_SCREEN);
+        super(handler, title);
         this.imageWidth = 176;
         this.imageHeight = 166;
         this.capacitorX = 8;
@@ -86,7 +86,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int px = this.leftPos + PANEL_X;
         int py = this.topPos + PANEL_Y;
 
@@ -205,7 +205,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
         int inputW = 98;
         graphics.fill(px + 4, py + 23, px + 4 + inputW, py + 34, 0xFF0A1018);
         graphics.renderOutline(px + 4, py + 23, inputW, 11, this.nameInputFocused ? 0xFF7BE8FF : 0xFF426485);
-        String shown = this.nameDraft + (this.nameInputFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L) ? "_" : "");
+        String shown = this.nameDraft + (this.nameInputFocused && ((Util.getMillis() / 500L) % 2L == 0L) ? "_" : "");
         graphics.drawString(this.font, trimTailToWidth(shown, inputW - 6), px + 7, py + 25, 0xFFFFFFFF, false);
 
         drawButton(
@@ -281,7 +281,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
                 this.destroyHolding = false;
                 this.destroyHoldStartMs = 0L;
             } else {
-                long elapsedMs = System.currentTimeMillis() - this.destroyHoldStartMs;
+                long elapsedMs = Util.getMillis() - this.destroyHoldStartMs;
                 progress = computeHoldProgress(elapsedMs);
                 if (elapsedMs >= HOLD_CONFIRM_DURATION_MS && !this.destroySent) {
                     this.destroySent = true;
@@ -315,7 +315,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
 
         Component holdLabel;
         if (this.destroyHolding) {
-            double remainingSec = Math.max(0.0D, (HOLD_CONFIRM_DURATION_MS - (System.currentTimeMillis() - this.destroyHoldStartMs)) / 1000.0D);
+            double remainingSec = Math.max(0.0D, (HOLD_CONFIRM_DURATION_MS - (Util.getMillis() - this.destroyHoldStartMs)) / 1000.0D);
             holdLabel = Component.translatable(
                     "ui.galacticraft.station_controller.destroy_holding",
                     String.format(Locale.ROOT, "%.1f", remainingSec)
@@ -373,7 +373,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
         int inputW = 104;
         graphics.fill(px + 4, py + 15, px + 4 + inputW, py + 26, 0xFF0A1018);
         graphics.renderOutline(px + 4, py + 15, inputW, 11, this.teamInputFocused ? 0xFF7BE8FF : 0xFF426485);
-        String shown = this.teamDraft + (this.teamInputFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L) ? "_" : "");
+        String shown = this.teamDraft + (this.teamInputFocused && ((Util.getMillis() / 500L) % 2L == 0L) ? "_" : "");
         if (shown.isEmpty() && !this.teamInputFocused) {
             graphics.drawString(this.font, Component.translatable("ui.galacticraft.station_controller.player_hint"), px + 7, py + 17, 0xFF6A7D91, false);
         } else {
@@ -466,7 +466,7 @@ public class StationControllerScreen extends MachineScreen<StationControllerBloc
                 if (this.destroyArmed) {
                     if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 37, 130, 12)) {
                         this.destroyHolding = true;
-                        this.destroyHoldStartMs = System.currentTimeMillis();
+                        this.destroyHoldStartMs = Util.getMillis();
                         return true;
                     }
                     if (inBox(mouseX, mouseY, px + 34, py + 52, 70, 10)) {

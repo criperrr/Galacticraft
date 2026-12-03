@@ -22,175 +22,214 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
+import com.mojang.blaze3d.systems.RenderSystem;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.OxygenBubbleDistributorBlockEntity;
 import dev.galacticraft.mod.network.c2s.BubbleMaxPayload;
 import dev.galacticraft.mod.network.c2s.BubbleVisibilityPayload;
 import dev.galacticraft.mod.screen.OxygenBubbleDistributorMenu;
 import dev.galacticraft.mod.util.DrawableUtil;
 import dev.galacticraft.mod.util.Translations;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
 import java.text.DecimalFormat;
 
-import static dev.galacticraft.mod.Constant.BubbleDistributor.*;
+/**
+ * Modernized aerospace screen for the Oxygen Bubble Distributor featuring a central spinning
+ * turbine fan blowing expanding O2 air rings inside a recessed Dark-OLED viewport alongside
+ * visibility toggle, radius steppers, and live bubble telemetry.
+ */
+@Environment(EnvType.CLIENT)
+public class OxygenBubbleDistributorScreen extends GCMachineScreen<OxygenBubbleDistributorBlockEntity, OxygenBubbleDistributorMenu> {
+    private static final DecimalFormat FORMAT = new DecimalFormat("0.0");
 
-public class OxygenBubbleDistributorScreen extends MachineScreen<OxygenBubbleDistributorBlockEntity, OxygenBubbleDistributorMenu> {
-    private static final DecimalFormat FORMAT = new DecimalFormat();
+    private static final int OLED_X = 52;
+    private static final int OLED_Y = 18;
+    private static final int OLED_W = 116;
+    private static final int OLED_H = 70;
+
+    private static final int VIS_BTN_X = 56;
+    private static final int VIS_BTN_Y = 72;
+    private static final int VIS_BTN_W = 54;
+    private static final int VIS_BTN_H = 12;
+
+    private static final int FIELD_X = 116;
+    private static final int FIELD_Y = 72;
+    private static final int FIELD_W = 24;
+    private static final int FIELD_H = 12;
+
+    private static final int UP_X = 142;
+    private static final int UP_Y = 72;
+    private static final int DOWN_X = 154;
+    private static final int DOWN_Y = 72;
+    private static final int STEP_SIZE = 12;
+
     private final EditBox textField;
 
     public OxygenBubbleDistributorScreen(OxygenBubbleDistributorMenu handler, Inventory inv, Component title) {
-        super(handler, title, SCREEN_TEXTURE);
+        super(handler, title);
         this.imageHeight = 176;
         this.imageWidth = 176;
         this.capacitorX = 8;
         this.capacitorY = 17;
+        this.capacitorHeight = 48;
 
-        this.textField = new EditBox(Minecraft.getInstance().font, this.leftPos + TEXT_FIELD_X, this.topPos + TEXT_FIELD_Y, TEXT_FIELD_WIDTH, TEXT_FIELD_HEIGHT, Component.literal(String.valueOf(this.menu.size)));
-        this.textField.setResponder((s -> {
+        this.textField = new EditBox(Minecraft.getInstance().font, this.leftPos + FIELD_X, this.topPos + FIELD_Y, FIELD_W, FIELD_H, Component.literal(String.valueOf(this.menu.targetSize)));
+        this.textField.setResponder(s -> {
             try {
-                if (Byte.parseByte(s) < 1) {
-                    textField.setValue(String.valueOf(this.menu.targetSize));
+                byte val = Byte.parseByte(s);
+                if (val < 1) {
+                    this.textField.setValue(String.valueOf(this.menu.targetSize));
                 }
             } catch (NumberFormatException ignore) {
-                textField.setValue(String.valueOf(this.menu.targetSize));
+                this.textField.setValue(String.valueOf(this.menu.targetSize));
             }
-        }));
-
-        this.textField.setFilter((s -> {
+        });
+        this.textField.setFilter(s -> {
+            if (s.isEmpty()) {
+                return true;
+            }
             try {
                 return Byte.parseByte(s) >= 1;
             } catch (NumberFormatException ignore) {
                 return false;
             }
-        }));
+        });
     }
 
-    @SuppressWarnings("DataFlowIssue")
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        int buttonX = this.leftPos + BUTTON_X;
-        int buttonY = this.topPos + BUTTON_Y;
-        int buttonU, buttonV, color;
-        Component text;
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return slot.index == 0 ? GCGuiTheme.SlotRole.ENERGY : GCGuiTheme.SlotRole.INPUT;
+    }
 
-        if (this.menu.bubbleVisible) {
-            color = ChatFormatting.DARK_GREEN.getColor();
-            text = Component.translatable(Translations.Ui.BUBBLE_VISIBLE);
-            if (DrawableUtil.mouseIn(mouseX, mouseY, buttonX, buttonY, BUTTON_WIDTH, BUTTON_HEIGHT)) {
-                buttonU = BUTTON_GREEN_HOVER_U;
-                buttonV = BUTTON_GREEN_HOVER_V;
-            } else {
-                buttonU = BUTTON_GREEN_U;
-                buttonV = BUTTON_GREEN_V;
-            }
-        } else {
-            color = ChatFormatting.RED.getColor();
-            text = Component.translatable(Translations.Ui.BUBBLE_NOT_VISIBLE);
-            if (DrawableUtil.mouseIn(mouseX, mouseY, buttonX, buttonY, BUTTON_WIDTH, BUTTON_HEIGHT)) {
-                buttonU = BUTTON_RED_HOVER_U;
-                buttonV = BUTTON_RED_HOVER_V;
-            } else {
-                buttonU = BUTTON_RED_U;
-                buttonV = BUTTON_RED_V;
+    @Override
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
+        boolean active = this.isMachineActive();
+        boolean alert = this.isMachineAlert();
+
+        // Exact edge-to-edge O2 conduit from Tank (47) to OLED (52)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 47, this.topPos + 40, 5, GCGuiTheme.CYAN, active, animSeconds, false);
+
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, alert ? GCGuiTheme.CORAL : (active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
+
+        // Central front-facing industrial turbine fan clipped strictly inside the upper OLED bay
+        graphics.enableScissor(bx + 1, by + 1, bx + OLED_W - 1, by + 51);
+        RenderSystem.enableBlend();
+        graphics.blit(GCGuiSprites.OXYGEN_BUBBLE, bx + 6, by - 12, 0, 0, 104, 74, 104, 74);
+        RenderSystem.disableBlend();
+
+        float fanAngle = active ? animSeconds * 7.5F : 0.0F;
+        GCGuiTheme.drawRotatedSprite(graphics, GCGuiSprites.OXYGEN_FAN, bx + 58.0F, by + 26.0F, 22, 22, fanAngle);
+
+        // Blowing O2 air particles expanding outward from the central turbine fan
+        if (active) {
+            for (int i = 0; i < 6; i++) {
+                float phase = ((animSeconds * 1.4F) + i / 6.0F) % 1.0F;
+                int spreadX = Math.round(phase * 46.0F);
+                int spreadY = Math.round(((i % 3) - 1) * (4.0F + phase * 12.0F));
+                int pxL = bx + 58 - spreadX;
+                int pxR = bx + 58 + spreadX;
+                int py = by + 26 + spreadY;
+                int col = phase < 0.7F ? 0xCC7AF5FF : 0x557AF5FF;
+                graphics.fill(pxL, py, pxL + 2, py + 2, col);
+                graphics.fill(pxR, py, pxR + 2, py + 2, col);
             }
         }
+        graphics.disableScissor();
 
-        graphics.blit(SCREEN_TEXTURE, buttonX, buttonY, buttonU, buttonV, BUTTON_WIDTH, BUTTON_HEIGHT);
+        // Live bubble size + status strip above controls
+        String currentSize = this.menu.state.isActive() ? FORMAT.format(this.menu.size) : "0";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.BUBBLE_CURRENT_SIZE, currentSize),
+                bx + 4, by + 3, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.72F, 0, 62);
+        GCGuiTheme.drawScaledText(graphics, this.font, this.menu.state.getStatusText(this.menu.redstoneMode),
+                bx + OLED_W - 4, by + 3, this.getStatusLedColor(), 0.72F, 2, 46);
 
-        graphics.drawString(this.font, text, this.leftPos + TEXT_X, this.topPos + VISIBILITY_LABEL_Y, color, false);
-        graphics.drawString(this.font, Component.translatable(Translations.Ui.MACHINE_STATUS, Component.empty()), this.leftPos + TEXT_X, this.topPos + STATUS_LABEL_Y, ChatFormatting.DARK_GRAY.getColor(), false);
-        graphics.drawString(this.font, Component.translatable(Translations.Ui.BUBBLE_TARGET_SIZE), this.leftPos + TEXT_X, this.topPos + TEXT_FIELD_Y + 6, ChatFormatting.DARK_GRAY.getColor(), false);
+        // Interactive visibility toggle button
+        int vx = this.leftPos + VIS_BTN_X;
+        int vy = this.topPos + VIS_BTN_Y;
+        boolean visHover = DrawableUtil.mouseIn(mouseX, mouseY, vx, vy, VIS_BTN_W, VIS_BTN_H);
+        GCGuiTheme.drawAerospaceButton(graphics, vx, vy, VIS_BTN_W, VIS_BTN_H, visHover, this.menu.bubbleVisible, this.menu.bubbleVisible ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        Component visLabel = Component.translatable(this.menu.bubbleVisible ? Translations.Ui.BUBBLE_VISIBLE : Translations.Ui.BUBBLE_NOT_VISIBLE);
+        GCGuiTheme.drawScaledText(graphics, this.font, visLabel, vx + VIS_BTN_W / 2, vy + 3, this.menu.bubbleVisible ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.7F, 1, VIS_BTN_W - 4);
 
-        int arrowX = this.leftPos + ARROW_X;
-        int arrowUpY = this.topPos + ARROW_UP_Y;
-        int arrowDownY = this.topPos + ARROW_DOWN_Y;
-
-        int arrowUpU = ARROW_UP_U;
-        int arrowUpV = ARROW_UP_V;
-        int arrowDownU = ARROW_DOWN_U;
-        int arrowDownV = ARROW_DOWN_V;
-        if (DrawableUtil.mouseIn(mouseX, mouseY, arrowX, arrowUpY, ARROW_VERTICAL_WIDTH, ARROW_VERTICAL_HEIGHT)) {
-            arrowUpU = ARROW_UP_HOVER_U;
-            arrowUpV = ARROW_UP_HOVER_V;
-        } else if (DrawableUtil.mouseIn(mouseX, mouseY, arrowX, arrowDownY, ARROW_VERTICAL_WIDTH, ARROW_VERTICAL_HEIGHT)) {
-            arrowDownU = ARROW_DOWN_HOVER_U;
-            arrowDownV = ARROW_DOWN_HOVER_V;
-        }
-
-        graphics.blit(SCREEN_TEXTURE, arrowX, arrowUpY, arrowUpU, arrowUpV, ARROW_VERTICAL_WIDTH, ARROW_VERTICAL_HEIGHT);
-        graphics.blit(SCREEN_TEXTURE, arrowX, arrowDownY, arrowDownU, arrowDownV, ARROW_VERTICAL_WIDTH, ARROW_VERTICAL_HEIGHT);
+        // Radius stepper buttons (+ / -)
+        int ux = this.leftPos + UP_X;
+        int uy = this.topPos + UP_Y;
+        int dx = this.leftPos + DOWN_X;
+        int dy = this.topPos + DOWN_Y;
+        GCGuiTheme.drawAerospaceButton(graphics, ux, uy, STEP_SIZE, STEP_SIZE, DrawableUtil.mouseIn(mouseX, mouseY, ux, uy, STEP_SIZE, STEP_SIZE), false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawAerospaceButton(graphics, dx, dy, STEP_SIZE, STEP_SIZE, DrawableUtil.mouseIn(mouseX, mouseY, dx, dy, STEP_SIZE, STEP_SIZE), false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("+"), ux + 6, uy + 3, GCGuiTheme.TEXT_PRIMARY, 0.85F, 1);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("-"), dx + 6, dy + 3, GCGuiTheme.TEXT_PRIMARY, 0.85F, 1);
     }
 
     @Override
     protected void renderForeground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.renderForeground(graphics, mouseX, mouseY, delta);
-
-        MutableComponent statusText = this.menu.state.getStatusText(this.menu.redstoneMode).copy();
-        if (statusText.getStyle().getColor() == TextColor.fromLegacyFormat(ChatFormatting.GREEN)) {
-            statusText.withStyle(ChatFormatting.DARK_GREEN);
+        this.textField.setX(this.leftPos + FIELD_X);
+        this.textField.setY(this.topPos + FIELD_Y);
+        if (!this.textField.isFocused()) {
+            this.textField.setValue(String.valueOf(this.menu.targetSize));
         }
-        graphics.drawString(this.font, statusText, this.leftPos + TEXT_X, this.topPos + STATUS_Y, -1, false);
-
-        String currentSize = this.menu.state.isActive() ? FORMAT.format(this.menu.size) : "0";
-        graphics.drawString(this.font, Component.translatable(Translations.Ui.BUBBLE_CURRENT_SIZE, currentSize), this.leftPos + TEXT_X, this.topPos + CURRENT_SIZE_Y, ChatFormatting.DARK_GRAY.getColor(), false);
-
-        this.textField.setX(this.leftPos + TEXT_FIELD_X);
-        this.textField.setY(this.topPos + TEXT_FIELD_Y);
-        this.textField.setValue(String.valueOf(this.menu.targetSize));
         this.textField.render(graphics, mouseX, mouseY, delta);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button) | checkClick(mouseX, mouseY, button) | textField.mouseClicked(mouseX, mouseY, button);
+        return this.checkClick(mouseX, mouseY, button) | this.textField.mouseClicked(mouseX, mouseY, button) | super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return super.keyPressed(keyCode, scanCode, modifiers) | textField.keyPressed(keyCode, scanCode, modifiers);
+        if (this.textField.isFocused() && this.textField.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        return super.keyReleased(keyCode, scanCode, modifiers) | textField.keyReleased(keyCode, scanCode, modifiers);
+        return this.textField.keyReleased(keyCode, scanCode, modifiers) | super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     private boolean checkClick(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + BUTTON_X, this.topPos + BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
-                this.menu.bubbleVisible = !this.menu.bubbleVisible;
-                ClientPlayNetworking.send(new BubbleVisibilityPayload(this.menu.bubbleVisible));
+        if (button != 0) {
+            return false;
+        }
+        if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + VIS_BTN_X, this.topPos + VIS_BTN_Y, VIS_BTN_W, VIS_BTN_H)) {
+            this.menu.bubbleVisible = !this.menu.bubbleVisible;
+            ClientPlayNetworking.send(new BubbleVisibilityPayload(this.menu.bubbleVisible));
+            this.playButtonSound();
+            return true;
+        }
+        if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + UP_X, this.topPos + UP_Y, STEP_SIZE, STEP_SIZE)) {
+            if (this.menu.targetSize != Byte.MAX_VALUE) {
+                this.menu.targetSize = (byte) (this.menu.targetSize + 1);
+                this.textField.setValue(String.valueOf(this.menu.targetSize));
+                ClientPlayNetworking.send(new BubbleMaxPayload(this.menu.targetSize));
                 this.playButtonSound();
                 return true;
             }
-
-            if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + ARROW_X, this.topPos + ARROW_UP_Y, ARROW_VERTICAL_WIDTH, ARROW_VERTICAL_HEIGHT)) {
-                if (this.menu.targetSize != Byte.MAX_VALUE) {
-                    this.menu.targetSize = ((byte) (this.menu.targetSize + 1));
-                    textField.setValue(String.valueOf(this.menu.targetSize));
-                    ClientPlayNetworking.send(new BubbleMaxPayload(this.menu.targetSize));
-                    this.playButtonSound();
-                    return true;
-                }
-            }
-
-            if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + ARROW_X, this.topPos + ARROW_DOWN_Y, ARROW_VERTICAL_WIDTH, ARROW_VERTICAL_HEIGHT)) {
-                if (this.menu.targetSize > 1) {
-                    this.menu.targetSize = (byte) (this.menu.targetSize - 1);
-                    textField.setValue(String.valueOf(this.menu.targetSize));
-                    ClientPlayNetworking.send(new BubbleMaxPayload(this.menu.targetSize));
-                    this.playButtonSound();
-                    return true;
-                }
+        }
+        if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + DOWN_X, this.topPos + DOWN_Y, STEP_SIZE, STEP_SIZE)) {
+            if (this.menu.targetSize > 1) {
+                this.menu.targetSize = (byte) (this.menu.targetSize - 1);
+                this.textField.setValue(String.valueOf(this.menu.targetSize));
+                ClientPlayNetworking.send(new BubbleMaxPayload(this.menu.targetSize));
+                this.playButtonSound();
+                return true;
             }
         }
         return false;

@@ -35,6 +35,6 @@ public class GeothermalGeneratorMenu extends MachineMenu<GeothermalGeneratorBloc
     }
 
     public GeothermalGeneratorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.GEOTHERMAL_GENERATOR, syncId, inventory, pos, 8, 84);
+        super(GCMenuTypes.GEOTHERMAL_GENERATOR, syncId, inventory, pos, 8, 98);
     }
 }

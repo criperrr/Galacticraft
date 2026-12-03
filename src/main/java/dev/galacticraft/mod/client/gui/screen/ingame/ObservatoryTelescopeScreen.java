@@ -22,8 +22,7 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.client.api.screen.MachineScreen;
-import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.content.block.entity.machine.ObservatoryTelescopeBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ObservatoryTelescopeBlockEntity.ObservatoryTarget;
@@ -49,12 +48,12 @@ import java.util.Locale;
  * and Auxiliary Drive upgrade bays, and a full-width {@code ENTER 1ST-PERSON EYEPIECE} launch bar.
  */
 @Environment(EnvType.CLIENT)
-public class ObservatoryTelescopeScreen extends MachineScreen<ObservatoryTelescopeBlockEntity, ObservatoryTelescopeMenu> {
+public class ObservatoryTelescopeScreen extends GCMachineScreen<ObservatoryTelescopeBlockEntity, ObservatoryTelescopeMenu> {
     private static final int SCREEN_W = 248;
     private static final int SCREEN_H = 214;
 
     public ObservatoryTelescopeScreen(ObservatoryTelescopeMenu handler, Inventory inv, Component title) {
-        super(handler, title, Constant.ScreenTexture.OBSERVATORY_TELESCOPE_SCREEN);
+        super(handler, title);
         this.imageWidth = SCREEN_W;
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
@@ -71,10 +70,10 @@ public class ObservatoryTelescopeScreen extends MachineScreen<ObservatoryTelesco
     }
 
     @Override
-    protected void renderMachineBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int x = this.leftPos;
         int y = this.topPos;
-        long timeMs = System.currentTimeMillis();
+        long timeMs = (long) (animSeconds * 2222.0F);
 
         int clarity = this.menu.getOpticalClarityPct();
         int reachTier = this.menu.getMaxReachTier();
