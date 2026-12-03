@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.block.entity.machine.AtmosphericFractionatorBlockEntity;
@@ -42,16 +43,25 @@ import net.minecraft.world.level.material.Fluids;
 
 import java.util.List;
 
+/**
+ * Modernized aerospace screen for the Atmospheric Fractionator featuring the 1:1 uncropped
+ * 4-tray cryogenic distillation column sprite, spinning 5-blade atmospheric intake turbine,
+ * pulsing gas trays, analog intake needle, and all 4 real output gas tanks connected by pipes.
+ */
 @Environment(EnvType.CLIENT)
 public class AtmosphericFractionatorScreen extends GCMachineScreen<AtmosphericFractionatorBlockEntity, AtmosphericFractionatorMenu> {
-    private static final int[] TANK_X = {80, 104, 128, 152};
-    private static final int[] SPECTRUM_COLORS = {0xFF5CE0FF, 0xFF68F5B2, 0xFFF2C854, 0xFFBB84FF};
+    private static final int OLED_X = 24;
+    private static final int OLED_Y = 19;
+    private static final int OLED_W = 108;
+    private static final int OLED_H = 93;
+    private static final int[] TANK_X = {138, 160, 182, 204};
+    private static final int[] SPECTRUM_COLORS = {0xFF84A2FF, 0xFF48E8FF, 0xFFB0BCCF, 0xFFC494FF};
 
     public AtmosphericFractionatorScreen(AtmosphericFractionatorMenu handler, Inventory inv, Component title) {
         super(handler, title);
-        this.imageWidth = 176;
+        this.imageWidth = 226;
         this.imageHeight = 204;
-        this.capacitorX = 8;
+        this.capacitorX = 5;
         this.capacitorY = 22;
         this.capacitorHeight = 48;
     }
@@ -69,96 +79,64 @@ public class AtmosphericFractionatorScreen extends GCMachineScreen<AtmosphericFr
         boolean vacuum = planetCode == AtmosphericFractionatorBlockEntity.PLANET_VACUUM;
         boolean spinning = !vacuum && intakePct > 0;
 
-        // Connected manifold conduits linking Spectrograph OLED (74) across ALL 4 cryogenic tanks (80, 104, 128, 152)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 74, this.topPos + 44, 6, SPECTRUM_COLORS[0], spinning, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 96, this.topPos + 44, 8, SPECTRUM_COLORS[1], spinning, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 120, this.topPos + 44, 8, SPECTRUM_COLORS[2], spinning, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 144, this.topPos + 44, 8, SPECTRUM_COLORS[3], spinning, animSeconds, false);
+        // Pass 1: Behind-tank pipes connecting all 4 cryogenic trays to ALL 4 real output gas tanks
+        int[] pipeY = {34, 44, 54, 64};
+        for (int i = 0; i < 4; i++) {
+            GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + pipeY[i], TANK_X[i] - (OLED_X + OLED_W), SPECTRUM_COLORS[i], spinning, animSeconds, false);
+        }
 
-        // Planetary Spectrograph OLED (x=28..74, y=21..71)
-        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 28, this.topPos + 21, 46, 50, vacuum ? GCGuiTheme.CORAL : (spinning ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER), true);
-        int oledX = this.leftPos + 31;
-        int oledY = this.topPos + 24;
+        // Center Atmospheric Cryogenic Fractionation Tower OLED
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, vacuum ? GCGuiTheme.CORAL : (spinning ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
+
+        // 1:1 uncropped 106x74 cryogenic distillation tower sprite
+        int sx = bx + 1;
+        int sy = by + 1;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ATMO_FRACTIONATOR, sx, sy, 106, 74);
+
+        // Spinning 5-blade intake rotor + 4 active cryogenic separation trays + analog pressure needle
+        GCGuiTheme.drawSpinnerBlades(graphics, sx + 18.0F, sy + 36.0F, 5, 8.5F, spinning ? animSeconds * 6.5F : 0.2F, 0xFF9CE8FF, 0xFF4C80A6, 0xFFE6F6FF);
+        if (spinning) {
+            int[] trayY = {11, 22, 33, 44};
+            for (int idx = 0; idx < 4; idx++) {
+                int col = SPECTRUM_COLORS[idx];
+                int ty = sy + trayY[idx];
+                graphics.fill(sx + 50, ty + 2, sx + 70, ty + 6, (0x44 << 24) | (col & 0x00FFFFFF));
+                int px1 = sx + 51 + Math.floorMod(Math.round(animSeconds * 16.0F + idx * 5), 16);
+                int px2 = sx + 79 + Math.floorMod(Math.round(animSeconds * 18.0F + idx * 4), 18);
+                graphics.fill(px1, ty + 3, px1 + 3, ty + 5, col);
+                graphics.fill(px2, ty + 4, px2 + 3, ty + 6, col);
+            }
+        }
+        GCGuiTheme.drawDialNeedle(graphics, sx + 18.0F, sy + 58.0F, 3.0F, spinning ? (-2.3F + (intakePct / 100.0F) * 1.65F) : -2.3F, GCGuiTheme.CYAN);
+
+        // Clean planet/pressure/intake telemetry strip strictly below the 74px sprite
         String planetName = getPlanetShortName(planetCode);
-        int nameColor = vacuum ? GCGuiTheme.CORAL : GCGuiTheme.EMERALD;
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(planetName), oledX + 1, oledY, nameColor, 0.78F, 0, 40);
-
         String pressureStr = formatPressure(pressureMilli, vacuum);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(pressureStr), oledX + 1, oledY + 10, vacuum ? GCGuiTheme.CORAL : GCGuiTheme.CYAN, 0.72F, 0, 40);
+        String summary = vacuum ? "VACUUM • NO ATMO" : (planetName + " • " + pressureStr + " • " + intakePct + "%");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(summary), bx + OLED_W / 2, by + 77, vacuum ? GCGuiTheme.CORAL : GCGuiTheme.CYAN, 0.65F, 1, OLED_W - 6);
 
-        // Pause-safe spinning radial intake turbine fan
-        int cx = oledX + 10;
-        int cy = oledY + 31;
-        GCGuiTheme.drawOledPanel(graphics, cx - 7, cy - 7, 15, 15, vacuum ? GCGuiTheme.CORAL : GCGuiTheme.OLED_BORDER, false);
-        float angle = spinning ? animSeconds * (5.0F + intakePct * 0.1F) : 0.0F;
-        int bladeColor = vacuum ? 0xFF5A3232 : (spinning ? GCGuiTheme.CYAN : 0xFF56687A);
-        for (int b = 0; b < 4; b++) {
-            float a = angle + b * Mth.HALF_PI;
-            for (int r = 2; r <= 5; r++) {
-                int px = cx + Math.round(Mth.cos(a) * r);
-                int py = cy + Math.round(Mth.sin(a) * r);
-                graphics.fill(px, py, px + 1, py + 1, bladeColor);
-            }
-        }
-        graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, spinning ? GCGuiTheme.EMERALD : 0xFF4C5B6B);
-
-        // Live 4-channel gas spectrum equalizer bars
-        int eqBaseY = oledY + 39;
-        for (int ch = 0; ch < 4; ch++) {
-            int fluidId = this.menu.getChannelFluidId(ch);
-            int bx = oledX + 21 + ch * 5;
-            graphics.fill(bx, eqBaseY - 15, bx + 3, eqBaseY, 0xFF141E2C);
-            if (!vacuum && fluidId >= 0) {
-                int baseH = switch (ch) {
-                    case 0 -> 13;
-                    case 1 -> 9;
-                    case 2 -> 6;
-                    default -> 4;
-                };
-                int pulse = spinning ? Math.round(Mth.sin(animSeconds * 9.0F + ch * 1.4F) * 2.0F) : 0;
-                int barH = Mth.clamp(spinning ? baseH + pulse : Math.max(2, baseH / 2), 2, 15);
-                graphics.fill(bx, eqBaseY - barH, bx + 3, eqBaseY, SPECTRUM_COLORS[ch]);
-            }
-        }
-
-        // Intake compressor pressure bar
-        int barX = this.leftPos + 29;
-        int barY = this.topPos + 74;
-        int barW = 44;
-        int barH = 6;
-        GCGuiTheme.drawOledPanel(graphics, barX - 1, barY - 1, barW + 2, barH + 2, GCGuiTheme.OLED_BORDER, false);
-        int pFill = Mth.clamp((int) ((float) intakePct / 100.0F * barW), 0, barW);
-        if (pFill > 0 && !vacuum) {
-            graphics.fillGradient(barX, barY, barX + pFill, barY + barH, GCGuiTheme.EMERALD, 0xFF1A9E8F);
-        } else if (vacuum) {
-            graphics.fill(barX, barY, barX + barW, barY + barH, 0x66A82424);
-        }
-
+        int barX = bx + 6;
+        int barY = by + 86;
+        int barW = OLED_W - 12;
+        graphics.fill(barX, barY, barX + barW, barY + 3, 0xFF0E1520);
         int cycFill = Mth.clamp((int) ((float) this.menu.getProgress() / (float) AtmosphericFractionatorBlockEntity.CYCLE_TICKS * barW), 0, barW);
         if (cycFill > 0 && !vacuum) {
-            graphics.fill(barX, barY + 7, barX + cycFill, barY + 8, GCGuiTheme.CYAN);
+            graphics.fillGradient(barX, barY, barX + cycFill, barY + 3, GCGuiTheme.EMERALD, GCGuiTheme.CYAN);
         }
 
-        String badge = getPlanetBadge(planetCode);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(badge), this.leftPos + 51, this.topPos + 85, vacuum ? GCGuiTheme.CORAL : GCGuiTheme.EMERALD, 0.72F, 1, 46);
-
-        // Bottom obsidian OLED dynamic gas formula strip
-        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 8, this.topPos + 97, 160, 12, GCGuiTheme.OLED_BORDER, false);
-        int lcdY = this.topPos + 100;
-        if (vacuum) {
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("VACUUM - NO ATMOSPHERE"), this.leftPos + 88, lcdY, GCGuiTheme.CORAL, 0.76F, 1, 152);
-        } else {
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("IN:" + intakePct + "%"), this.leftPos + 12, lcdY, GCGuiTheme.EMERALD, 0.74F, 0, 56);
-            for (int ch = 0; ch < 4; ch++) {
-                String sym = getFluidShortSymbol(this.menu.getChannelFluidId(ch));
-                if (!sym.isEmpty()) {
-                    GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(sym), this.leftPos + TANK_X[ch] + 8, lcdY, SPECTRUM_COLORS[ch], 0.74F, 1, 18);
-                }
+        // Dynamic gas channel labels directly beneath all 4 output gas tanks
+        for (int ch = 0; ch < 4; ch++) {
+            String sym = getFluidShortSymbol(this.menu.getChannelFluidId(ch));
+            if (sym.isEmpty()) {
+                sym = "G" + (ch + 1);
             }
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(sym), this.leftPos + TANK_X[ch] + 8, this.topPos + 97, SPECTRUM_COLORS[ch], 0.68F, 1, 18);
         }
 
-        // Rich hover tooltip on atmospheric spectrograph OLED
-        if (mouseIn(mouseX, mouseY, this.leftPos + 28, this.topPos + 22, 46, 58)) {
+        // Rich hover tooltip on atmospheric tower OLED
+        if (mouseIn(mouseX, mouseY, bx, by, OLED_W, OLED_H)) {
             if (vacuum) {
                 this.setTooltipForNextRenderPass(List.of(
                         Component.literal("No Planetary Atmosphere").withStyle(ChatFormatting.RED).getVisualOrderText(),

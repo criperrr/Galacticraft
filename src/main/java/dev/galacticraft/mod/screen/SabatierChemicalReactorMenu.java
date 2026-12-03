@@ -43,7 +43,7 @@ public class SabatierChemicalReactorMenu extends MachineMenu<SabatierChemicalRea
     }
 
     public SabatierChemicalReactorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, inventory, pos, 8, 122);
+        super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, inventory, pos, 32, 122);
     }
 
     @Override

@@ -88,12 +88,8 @@ public class ResearchWorkbenchScreen extends GCMachineScreen<ResearchWorkbenchBl
             this.thermal = 18.0F + ((expId * 29) % 24);
         }
 
-        drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
         graphics.drawString(this.font, "0 GJ/t", x + SCREEN_W - 42, y + 6, 0xFF34D399, false);
 
-        drawSlot(graphics, x + 11, y + 25, 0xFF2B3D52);
-        drawSlot(graphics, x + 11, y + 47, 0xFF2B3D52);
-        drawSlot(graphics, x + 11, y + 69, 0xFF2B3D52);
         if (this.menu.itemStorage.slot(ResearchWorkbenchBlockEntity.SPECIMEN_SLOT).isEmpty()) {
             graphics.drawString(this.font, "ORE", x + 12, y + 30, 0xFF536B85, false);
         }
@@ -104,17 +100,12 @@ public class ResearchWorkbenchScreen extends GCMachineScreen<ResearchWorkbenchBl
             graphics.drawString(this.font, "PAP", x + 12, y + 74, 0xFF536B85, false);
         }
 
-        drawSlot(graphics, x + 195, y + 25, 0xFF34D399);
-        drawSlot(graphics, x + 195, y + 53, 0xFF38BDF8);
-        drawSlot(graphics, x + 195, y + 75, 0xFFC084FC);
         if (this.menu.itemStorage.slot(ResearchWorkbenchBlockEntity.METROLOGY_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "MET", x + 196, y + 58, 0xFF5A7A8C, false);
         }
         if (this.menu.itemStorage.slot(ResearchWorkbenchBlockEntity.STYLUS_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "CAD", x + 196, y + 80, 0xFF5A7A8C, false);
         }
-
-        drawPlayerInvGrid(graphics, x + 31, y + 125);
 
         int bx = x + 36;
         int by = y + 24;

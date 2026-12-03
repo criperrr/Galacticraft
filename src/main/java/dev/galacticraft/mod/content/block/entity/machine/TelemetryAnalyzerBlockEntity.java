@@ -88,20 +88,20 @@ public class TelemetryAnalyzerBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 70)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(36, 26)
+                            .pos(63, 37)
                             .capacity(1)
                             .filter((item, c) -> item == GCItems.RECORDED_DATA_DRIVE),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(36, 52),
+                            .pos(34, 48),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(62, 52),
+                            .pos(34, 72),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(148, 39)
+                            .pos(200, 48)
             ),
             MachineEnergyStorage.spec(
                     ENERGY_CAPACITY,

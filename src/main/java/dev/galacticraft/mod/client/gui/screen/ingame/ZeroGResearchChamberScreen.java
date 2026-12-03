@@ -23,6 +23,8 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity.ZeroGExperiment;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -140,18 +142,6 @@ public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchCha
             this.purity = 45.0F;
         }
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 29, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 61, 0xFFC084FC);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFF7BE8FF);
         if (this.menu.itemStorage.slot(ZeroGResearchChamberBlockEntity.CONFINEMENT_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "RNG", x + 198, y + 58, 0xFF5A7A8C, false);
         }
@@ -159,20 +149,29 @@ public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchCha
             graphics.drawString(this.font, "CRY", x + 198, y + 82, 0xFF5A7A8C, false);
         }
 
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
-
         int cx = x + 54;
         int cy = y + 24;
         int cw = 136;
         int ch = 92;
-        graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF08101C);
-        graphics.renderOutline(cx, cy, cw, ch, zeroG ? 0xFF38BDF8 : 0xFFEF4444);
+        GCGuiTheme.drawOledPanel(graphics, cx, cy, cw, ch, zeroG ? GCGuiTheme.INDIGO : GCGuiTheme.CORAL, true);
 
         if (!zeroG) {
-            graphics.drawString(this.font, "GRAVITY LOCKOUT!", cx + 18, cy + 16, 0xFFFF5555, true);
-            graphics.drawString(this.font, String.format(Locale.ROOT, "Local: %.3f G", gravG), cx + 28, cy + 34, 0xFFF59E0B, false);
-            graphics.drawString(this.font, "Requires <= 0.01G", cx + 20, cy + 48, 0xFF9AC2D8, false);
-            graphics.drawString(this.font, "(Orbit / Asteroids)", cx + 16, cy + 62, 0xFF64748B, false);
+            int spx = cx + 10;
+            int spy = cy + 2;
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ZEROG_CHAMBER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 20.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.CORAL);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 96.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.CORAL);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(String.format(Locale.ROOT, "GRAVITY %.2fG • REQUIRES <=0.01G", gravG)),
+                    cx + cw / 2, cy + 81, GCGuiTheme.CORAL, 0.64F, 1, cw - 6);
+            return;
+        }
+        if (exp == null) {
+            int spx = cx + 10;
+            int spy = cy + 2;
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ZEROG_CHAMBER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 20.0F, spy + 65.0F, 3.8F, -0.7F, GCGuiTheme.INDIGO);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 96.0F, spy + 65.0F, 3.8F, -0.8F, GCGuiTheme.CYAN);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("0.00G READY • INSERT SAMPLE"), cx + cw / 2, cy + 81, GCGuiTheme.CYAN, 0.68F, 1, cw - 6);
             return;
         }
 

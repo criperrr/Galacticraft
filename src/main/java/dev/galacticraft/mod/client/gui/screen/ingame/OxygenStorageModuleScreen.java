@@ -22,14 +22,12 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.storage.slot.FluidResourceSlot;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.OxygenStorageModuleBlockEntity;
-import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,20 +36,21 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * Modernized aerospace screen for the Oxygen Storage Module featuring a shaded pressurized
- * horizontal cryogenic O2 vessel, scissor-clipped gas bar, and live capacity telemetry.
+ * Modernized aerospace screen for the Oxygen Storage Module featuring the 1:1 uncropped triple
+ * cryogenic O2 sphere array sprite, animated vertical liquid-O2 columns inside all 3 sight glasses,
+ * dual analog pressure gauges, and clean bottom capacity telemetry.
  */
 @Environment(EnvType.CLIENT)
 public class OxygenStorageModuleScreen extends GCMachineScreen<OxygenStorageModuleBlockEntity, MachineMenu<OxygenStorageModuleBlockEntity>> {
     private static final int OLED_X = 10;
     private static final int OLED_Y = 18;
     private static final int OLED_W = 156;
-    private static final int OLED_H = 74;
+    private static final int OLED_H = 86;
 
     public OxygenStorageModuleScreen(MachineMenu<OxygenStorageModuleBlockEntity> handler, Inventory inv, Component title) {
         super(handler, title);
         this.imageWidth = 176;
-        this.imageHeight = 180;
+        this.imageHeight = 192;
     }
 
     @Override
@@ -66,30 +65,35 @@ public class OxygenStorageModuleScreen extends GCMachineScreen<OxygenStorageModu
         int by = this.topPos + OLED_Y;
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, hasGas ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
 
+        // 1:1 uncropped 106x74 triple cryogenic sphere array
         int sx = bx + 25;
-        int sy = by;
-        RenderSystem.enableBlend();
-        graphics.blit(GCGuiSprites.OXYGEN_STORAGE, sx, sy, 0, 0, 106, 74, 106, 74);
-        RenderSystem.disableBlend();
+        int sy = by + 1;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.OXYGEN_STORAGE, sx, sy, 106, 74);
 
-        // Scissor-clipped pressurized horizontal O2 gauge bar
-        int barX = bx + 18;
-        int barY = by + 51;
-        int barW = OLED_W - 36;
-        int barH = 8;
-        GCGuiTheme.drawOledPanel(graphics, barX - 1, barY - 1, barW + 2, barH + 2, GCGuiTheme.OLED_BORDER, false);
-        int fillW = Math.round(barW * ratio);
-        if (fillW > 0) {
-            graphics.enableScissor(barX, barY, barX + barW, barY + barH);
-            graphics.fillGradient(barX, barY, barX + fillW, barY + barH, 0xFF6BF0FF, 0xFF147D9E);
-            int shimmerX = barX + Math.floorMod(Math.round(animSeconds * 26.0F), Math.max(6, fillW));
-            graphics.fill(shimmerX, barY, shimmerX + 3, barY + barH, 0x44FFFFFF);
-            graphics.disableScissor();
+        // Animated liquid-O2 columns strictly inside the 3 cryogenic sphere sight glasses (sx+19 + i*31)
+        for (int i = 0; i < 3; i++) {
+            int cx = sx + 19 + i * 31;
+            float ripple = hasGas ? 0.04F * Mth.sin(animSeconds * 2.1F + i * 1.1F) : 0.0F;
+            int fh = Math.round(17.0F * Mth.clamp(ratio + ripple, 0.0F, 1.0F));
+            if (fh > 0) {
+                int fy = sy + 44 - fh;
+                graphics.fillGradient(cx, fy, cx + 6, sy + 44, 0xFF66EEFF, 0xFF1A84B8);
+                graphics.fill(cx, fy, cx + 6, fy + 1, 0xFFE0FFFF);
+                if (fh > 4) {
+                    int byBubble = sy + 42 - Math.floorMod(Math.round(animSeconds * 12.0F + i * 5), Math.max(4, fh - 2));
+                    graphics.fill(cx + 2, byBubble, cx + 3, byBubble + 1, 0xFFFFFFFF);
+                }
+            }
         }
 
-        Component currentOxygen = Component.translatable(Translations.Ui.CURRENT_OXYGEN, amount);
-        Component maxOxygen = Component.translatable(Translations.Ui.MAX_OXYGEN, capacity);
-        GCGuiTheme.drawScaledText(graphics, this.font, currentOxygen, bx + OLED_W / 2, by + 6, GCGuiTheme.CYAN, 0.78F, 1, OLED_W - 10);
-        GCGuiTheme.drawScaledText(graphics, this.font, maxOxygen, bx + OLED_W / 2, by + 62, GCGuiTheme.TEXT_MUTED, 0.72F, 1, OLED_W - 10);
+        // Dual analog manifold pressure dial needles
+        float pressureAng = -2.3F + ratio * 1.85F;
+        GCGuiTheme.drawDialNeedle(graphics, sx + 37.0F, sy + 62.0F, 3.6F, pressureAng, GCGuiTheme.CYAN);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 69.0F, sy + 62.0F, 3.6F, pressureAng - 0.15F, GCGuiTheme.EMERALD);
+
+        // Clean bottom telemetry strip strictly below the 74px sprite
+        int pct = Math.round(ratio * 100.0F);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(amount + " / " + capacity + " mB  (" + pct + "%)"),
+                bx + OLED_W / 2, by + 76, hasGas ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.72F, 1, OLED_W - 10);
     }
 }

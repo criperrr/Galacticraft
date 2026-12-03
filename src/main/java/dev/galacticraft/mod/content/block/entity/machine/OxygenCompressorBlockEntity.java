@@ -70,7 +70,7 @@ public class OxygenCompressorBlockEntity extends MachineBlockEntity {
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(102, 46)
+                            .pos(134, 46)
                             .capacity(1)
                             .filter(ResourceFilters.canInsertFluid(Gases.OXYGEN))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.OXYGEN_TANK))

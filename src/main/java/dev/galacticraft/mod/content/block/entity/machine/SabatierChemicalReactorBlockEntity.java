@@ -112,34 +112,34 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 76)
+                            .pos(4, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(30, 76)
+                            .pos(23, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(52, 76)
+                            .pos(42, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(77, 23)
+                            .pos(60, 97)
                             .capacity(1)
                             .filter((item, components) -> item == GCItems.NIOBIUM_INGOT || item == GCItems.PALLADIUM_INGOT),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(77, 52)
+                            .pos(80, 97)
                             .filter((item, components) -> item == GCBlocks.MERCURY_SULFIDE_ORE.asItem()),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(128, 76)
+                            .pos(173, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(152, 76)
+                            .pos(197, 76)
                             .capacity(1)
                             .filter(ResourceFilters.providesApi(FluidStorage.ITEM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
@@ -151,16 +151,20 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(30, 22)
+                            .pos(23, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY),
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(52, 22)
+                            .pos(42, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(128, 22)
+                            .pos(173, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(152, 22)
+                            .pos(197, 22)
+                            .height(48)
                             .capacity(TANK_CAPACITY)
             )
     );

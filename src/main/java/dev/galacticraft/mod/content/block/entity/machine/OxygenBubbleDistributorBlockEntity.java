@@ -71,12 +71,12 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 72)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(31, 72)
+                            .pos(30, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canExtractFluid(Gases.OXYGEN))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.OXYGEN_TANK))
@@ -88,7 +88,8 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.STRICT_INPUT)
-                            .pos(31, 17)
+                            .pos(30, 22)
+                            .height(48)
                             .capacity(OxygenBubbleDistributorBlockEntity.MAX_OXYGEN)
                             .filter(ResourceFilters.ofResource(Gases.OXYGEN))
             )

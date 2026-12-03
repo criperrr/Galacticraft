@@ -41,7 +41,7 @@ public class CompressorMenu extends RecipeMachineMenu<CraftingInput, Compressing
     }
 
     public CompressorMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.COMPRESSOR, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.COMPRESSOR, syncId, inv, pos, 32, 114);
     }
 
     @Override

@@ -23,6 +23,8 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.EnvironmentalTestChamberBlockEntity;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
 import dev.galacticraft.mod.screen.EnvironmentalTestChamberMenu;
@@ -131,16 +133,6 @@ public class EnvironmentalTestChamberScreen extends GCMachineScreen<Environmenta
             this.stabilityPct = 0.0F;
         }
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 47, 0xFF38BDF8);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFFF59E0B);
         if (this.menu.itemStorage.slot(EnvironmentalTestChamberBlockEntity.PRESSURE_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "PRS", x + 198, y + 58, 0xFF5A7A8C, false);
         }
@@ -148,14 +140,21 @@ public class EnvironmentalTestChamberScreen extends GCMachineScreen<Environmenta
             graphics.drawString(this.font, "THM", x + 198, y + 82, 0xFF5A7A8C, false);
         }
 
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
-
         int cx = x + 54;
         int cy = y + 24;
         int cw = 136;
         int ch = 92;
-        graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF0A131E);
-        graphics.renderOutline(cx, cy, cw, ch, acid ? 0xFFF59E0B : 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, cx, cy, cw, ch, acid ? GCGuiTheme.AMBER : (hasSample ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
+
+        if (!hasSample) {
+            int spx = cx + 10;
+            int spy = cy + 2;
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ENV_CHAMBER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 34.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.AMBER_HOT);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 82.0F, spy + 65.0F, 3.8F, -2.3F, 0xFFA6F548);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("INSERT PROTOTYPE SPECIMEN"), cx + cw / 2, cy + 81, GCGuiTheme.AMBER_HOT, 0.68F, 1, cw - 8);
+            return;
+        }
 
         String amb = String.format(Locale.ROOT, "%.1fatm %dC %dGJ/t", atm, tempC, this.menu.getActiveEnergyCost());
         graphics.drawString(this.font, this.font.plainSubstrByWidth(amb, 96), cx + 3, cy + 3, acid ? 0xFFFACC15 : 0xFF7BE8FF, false);

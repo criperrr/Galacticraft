@@ -104,15 +104,6 @@ public class ResearchDataLinkScreen extends GCMachineScreen<ResearchDataLinkBloc
         int phasePct = Mth.clamp(Math.round((1.0F - phaseErr / 180.0F) * 100.0F), 0, 100);
         boolean locked = hasFreq && dishGainPct >= 85 && phasePct >= 88;
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFFC084FC);
         if (this.menu.itemStorage.slot(ResearchDataLinkBlockEntity.FREQUENCY_MODULE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "FRQ", x + 198, y + 30, 0xFF5A7A8C, false);
         }
@@ -122,8 +113,6 @@ public class ResearchDataLinkScreen extends GCMachineScreen<ResearchDataLinkBloc
         if (this.menu.itemStorage.slot(ResearchDataLinkBlockEntity.MODULATOR_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "MOD", x + 198, y + 82, 0xFF5A7A8C, false);
         }
-
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
 
         int ox = x + 30;
         int oy = y + 24;

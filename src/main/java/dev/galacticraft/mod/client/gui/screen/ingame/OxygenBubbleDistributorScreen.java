@@ -22,7 +22,6 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
@@ -39,15 +38,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
 import java.text.DecimalFormat;
 
 /**
- * Modernized aerospace screen for the Oxygen Bubble Distributor featuring a central spinning
- * turbine fan blowing expanding O2 air rings inside a recessed Dark-OLED viewport alongside
- * visibility toggle, radius steppers, and live bubble telemetry.
+ * Modernized aerospace screen for the Oxygen Bubble Distributor featuring the 1:1 uncropped
+ * front-facing turbine blower sprite, spinning 8-blade central fan blowing expanding O2 air
+ * streams, dual analog pressure needles, and clean bottom visibility and radius controls.
  */
 @Environment(EnvType.CLIENT)
 public class OxygenBubbleDistributorScreen extends GCMachineScreen<OxygenBubbleDistributorBlockEntity, OxygenBubbleDistributorMenu> {
@@ -55,33 +55,33 @@ public class OxygenBubbleDistributorScreen extends GCMachineScreen<OxygenBubbleD
 
     private static final int OLED_X = 52;
     private static final int OLED_Y = 18;
-    private static final int OLED_W = 116;
-    private static final int OLED_H = 70;
+    private static final int OLED_W = 136;
+    private static final int OLED_H = 94;
 
     private static final int VIS_BTN_X = 56;
-    private static final int VIS_BTN_Y = 72;
-    private static final int VIS_BTN_W = 54;
+    private static final int VIS_BTN_Y = 97;
+    private static final int VIS_BTN_W = 58;
     private static final int VIS_BTN_H = 12;
 
-    private static final int FIELD_X = 116;
-    private static final int FIELD_Y = 72;
-    private static final int FIELD_W = 24;
+    private static final int FIELD_X = 120;
+    private static final int FIELD_Y = 97;
+    private static final int FIELD_W = 28;
     private static final int FIELD_H = 12;
 
-    private static final int UP_X = 142;
-    private static final int UP_Y = 72;
-    private static final int DOWN_X = 154;
-    private static final int DOWN_Y = 72;
+    private static final int UP_X = 152;
+    private static final int UP_Y = 97;
+    private static final int DOWN_X = 166;
+    private static final int DOWN_Y = 97;
     private static final int STEP_SIZE = 12;
 
     private final EditBox textField;
 
     public OxygenBubbleDistributorScreen(OxygenBubbleDistributorMenu handler, Inventory inv, Component title) {
         super(handler, title);
-        this.imageHeight = 176;
-        this.imageWidth = 176;
+        this.imageWidth = 196;
+        this.imageHeight = 200;
         this.capacitorX = 8;
-        this.capacitorY = 17;
+        this.capacitorY = 22;
         this.capacitorHeight = 48;
 
         this.textField = new EditBox(Minecraft.getInstance().font, this.leftPos + FIELD_X, this.topPos + FIELD_Y, FIELD_W, FIELD_H, Component.literal(String.valueOf(this.menu.targetSize)));
@@ -117,46 +117,49 @@ public class OxygenBubbleDistributorScreen extends GCMachineScreen<OxygenBubbleD
         boolean active = this.isMachineActive();
         boolean alert = this.isMachineAlert();
 
-        // Exact edge-to-edge O2 conduit from Tank (47) to OLED (52)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 47, this.topPos + 40, 5, GCGuiTheme.CYAN, active, animSeconds, false);
+        // Exact edge-to-edge O2 conduit from Tank (46) to OLED (52)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 46, this.topPos + 44, 6, GCGuiTheme.CYAN, active, animSeconds, false);
 
         int bx = this.leftPos + OLED_X;
         int by = this.topPos + OLED_Y;
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, alert ? GCGuiTheme.CORAL : (active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER), true);
 
-        // Central front-facing industrial turbine fan clipped strictly inside the upper OLED bay
-        graphics.enableScissor(bx + 1, by + 1, bx + OLED_W - 1, by + 51);
-        RenderSystem.enableBlend();
-        graphics.blit(GCGuiSprites.OXYGEN_BUBBLE, bx + 6, by - 12, 0, 0, 104, 74, 104, 74);
-        RenderSystem.disableBlend();
+        // 1:1 uncropped 104x74 central blower housing
+        int sx = bx + 16;
+        int sy = by + 2;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.OXYGEN_BUBBLE, sx, sy, 104, 74);
 
-        float fanAngle = active ? animSeconds * 7.5F : 0.0F;
-        GCGuiTheme.drawRotatedSprite(graphics, GCGuiSprites.OXYGEN_FAN, bx + 58.0F, by + 26.0F, 22, 22, fanAngle);
+        // Central 8-blade industrial turbine fan + expanding O2 air streams clipped inside blower bay
+        int fcx = sx + 52;
+        int fcy = sy + 36;
+        graphics.enableScissor(bx + 1, by + 1, bx + OLED_W - 1, by + 76);
+        GCGuiTheme.drawSpinnerBlades(graphics, fcx, fcy, 8, 19.0F, active ? animSeconds * 6.0F : 0.2F, 0xFFA8E8FF, 0xFF4E82A8, 0xFFE4F4FF);
+        GCGuiTheme.drawRotatedSprite(graphics, GCGuiSprites.OXYGEN_FAN, fcx, fcy, 22, 22, active ? animSeconds * 6.0F : 0.2F);
 
-        // Blowing O2 air particles expanding outward from the central turbine fan
         if (active) {
-            for (int i = 0; i < 6; i++) {
-                float phase = ((animSeconds * 1.4F) + i / 6.0F) % 1.0F;
-                int spreadX = Math.round(phase * 46.0F);
-                int spreadY = Math.round(((i % 3) - 1) * (4.0F + phase * 12.0F));
-                int pxL = bx + 58 - spreadX;
-                int pxR = bx + 58 + spreadX;
-                int py = by + 26 + spreadY;
-                int col = phase < 0.7F ? 0xCC7AF5FF : 0x557AF5FF;
-                graphics.fill(pxL, py, pxL + 2, py + 2, col);
-                graphics.fill(pxR, py, pxR + 2, py + 2, col);
+            for (int p = 0; p < 12; p++) {
+                float pl = ((animSeconds * 0.95F + p * 0.083F) % 1.0F);
+                float ang = p * (Mth.PI / 6.0F) + animSeconds * 0.7F;
+                int px = Math.round(fcx + Mth.cos(ang) * (8.0F + pl * 42.0F));
+                int py = Math.round(fcy + Mth.sin(ang) * (8.0F + pl * 26.0F));
+                int alpha = Math.round((1.0F - pl) * (this.menu.bubbleVisible ? 225.0F : 90.0F));
+                graphics.fill(px, py, px + 2, py + 2, (alpha << 24) | 0xB6FAFF);
             }
         }
         graphics.disableScissor();
 
-        // Live bubble size + status strip above controls
+        // Dual analog manifold pressure needles
+        GCGuiTheme.drawDialNeedle(graphics, sx + 12.0F, sy + 54.0F, 3.8F, active ? -0.6F : -2.3F, GCGuiTheme.CYAN);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 92.0F, sy + 54.0F, 3.8F, active ? -0.7F : -2.3F, GCGuiTheme.EMERALD);
+
+        // Live bubble size + status badges in top corners
         String currentSize = this.menu.state.isActive() ? FORMAT.format(this.menu.size) : "0";
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.BUBBLE_CURRENT_SIZE, currentSize),
-                bx + 4, by + 3, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.72F, 0, 62);
+                bx + 4, by + 3, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.68F, 0, 62);
         GCGuiTheme.drawScaledText(graphics, this.font, this.menu.state.getStatusText(this.menu.redstoneMode),
-                bx + OLED_W - 4, by + 3, this.getStatusLedColor(), 0.72F, 2, 46);
+                bx + OLED_W - 4, by + 3, this.getStatusLedColor(), 0.68F, 2, 56);
 
-        // Interactive visibility toggle button
+        // Bottom interactive controls strictly below the 74px sprite
         int vx = this.leftPos + VIS_BTN_X;
         int vy = this.topPos + VIS_BTN_Y;
         boolean visHover = DrawableUtil.mouseIn(mouseX, mouseY, vx, vy, VIS_BTN_W, VIS_BTN_H);
@@ -164,7 +167,6 @@ public class OxygenBubbleDistributorScreen extends GCMachineScreen<OxygenBubbleD
         Component visLabel = Component.translatable(this.menu.bubbleVisible ? Translations.Ui.BUBBLE_VISIBLE : Translations.Ui.BUBBLE_NOT_VISIBLE);
         GCGuiTheme.drawScaledText(graphics, this.font, visLabel, vx + VIS_BTN_W / 2, vy + 3, this.menu.bubbleVisible ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.7F, 1, VIS_BTN_W - 4);
 
-        // Radius stepper buttons (+ / -)
         int ux = this.leftPos + UP_X;
         int uy = this.topPos + UP_Y;
         int dx = this.leftPos + DOWN_X;

@@ -484,4 +484,42 @@ public final class GCGuiTheme {
             graphics.fill(px - half, py - half, px - half + thickness, py - half + thickness, color);
         }
     }
+
+    /**
+     * Blits a shaded hardware sprite at exact 1:1 native pixel scale with alpha blending enabled.
+     */
+    public static void drawBlendedSprite(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height) {
+        RenderSystem.enableBlend();
+        graphics.blit(texture, x, y, 0, 0, width, height, width, height);
+        RenderSystem.disableBlend();
+    }
+
+    /**
+     * Draws a compact analog instrument dial needle with a bright center pivot cap.
+     */
+    public static void drawDialNeedle(GuiGraphics graphics, float cx, float cy, float radius, float angleRad, int color) {
+        float ex = cx + Mth.cos(angleRad) * radius;
+        float ey = cy + Mth.sin(angleRad) * radius;
+        drawSegment(graphics, cx, cy, ex, ey, 1, color);
+        int ix = Math.round(cx);
+        int iy = Math.round(cy);
+        graphics.fill(ix - 1, iy - 1, ix + 1, iy + 1, 0xFFE6EDF5);
+    }
+
+    /**
+     * Draws rotating industrial rotor or turbine blades around a center hub.
+     */
+    public static void drawSpinnerBlades(GuiGraphics graphics, float cx, float cy, int bladeCount, float radius, float angleRad, int primaryColor, int secondaryColor, int hubColor) {
+        float step = Mth.TWO_PI / Math.max(1, bladeCount);
+        for (int i = 0; i < bladeCount; i++) {
+            float a = angleRad + i * step;
+            float ex = cx + Mth.cos(a) * radius;
+            float ey = cy + Mth.sin(a) * radius;
+            drawSegment(graphics, cx, cy, ex, ey, 2, (i % 2 == 0) ? primaryColor : secondaryColor);
+        }
+        int ix = Math.round(cx);
+        int iy = Math.round(cy);
+        graphics.fill(ix - 2, iy - 2, ix + 2, iy + 2, 0xFF3E4E66);
+        graphics.fill(ix - 1, iy - 1, ix + 1, iy + 1, hubColor);
+    }
 }

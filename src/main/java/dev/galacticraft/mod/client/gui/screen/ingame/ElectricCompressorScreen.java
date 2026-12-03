@@ -24,9 +24,11 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.machinelib.api.menu.RecipeMachineMenu;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.ElectricCompressorBlockEntity;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
+import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,18 +39,24 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.crafting.CraftingInput;
 
 /**
- * Modernized aerospace screen for the Electric Compressor featuring twin-servo hydraulic rams,
- * recessed Dark-OLED forging press readout, and animated conduits into both output slots.
+ * Modernized aerospace screen for the Electric Compressor featuring the 1:1 uncropped dual-solenoid
+ * electromagnetic forging press sprite, animated vertical ram, pulsing cyan coils, dual analog
+ * dials, and dual external right-corner output ports.
  */
 @Environment(EnvType.CLIENT)
 public class ElectricCompressorScreen extends GCMachineScreen<ElectricCompressorBlockEntity, RecipeMachineMenu<CraftingInput, CompressingRecipe, ElectricCompressorBlockEntity>> {
+    private static final int OLED_X = 82;
+    private static final int OLED_Y = 20;
+    private static final int OLED_W = 110;
+    private static final int OLED_H = 86;
+
     public ElectricCompressorScreen(RecipeMachineMenu<CraftingInput, CompressingRecipe, ElectricCompressorBlockEntity> handler, Inventory inv, Component title) {
         super(handler, title);
-        this.imageWidth = 176;
-        this.imageHeight = 166;
-        this.capacitorX = 8;
-        this.capacitorY = 17;
-        this.capacitorHeight = 42;
+        this.imageWidth = 226;
+        this.imageHeight = 196;
+        this.capacitorX = 4;
+        this.capacitorY = 22;
+        this.capacitorHeight = 48;
     }
 
     @Override
@@ -69,32 +77,42 @@ public class ElectricCompressorScreen extends GCMachineScreen<ElectricCompressor
         float ratio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
         boolean active = progress > 0;
 
-        // Recessed OLED press monitor between 3x3 grid (x=84) and dual output slots (x=147)
-        int bx = this.leftPos + 89;
-        int by = this.topPos + 20;
-        int bw = 52;
-        int bh = 46;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, bw, bh, active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
+        // Exact edge-to-edge conduits: 3x3 Grid (77) -> OLED (82), OLED (192) -> Dual Outputs (201)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 77, this.topPos + 52, 5, GCGuiTheme.CYAN, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 42, 9, GCGuiTheme.EMERALD, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 66, 9, GCGuiTheme.EMERALD, active, animSeconds, false);
 
-        int ramStroke = active ? Math.round(Math.abs(Mth.sin(animSeconds * 7.5F)) * 7.0F) : 0;
-        graphics.fill(bx + 12, by + 5, bx + 40, by + 10 + ramStroke, 0xFF6B7F9E);
-        graphics.fill(bx + 14, by + 9 + ramStroke, bx + 38, by + 11 + ramStroke, active ? GCGuiTheme.CYAN : 0xFF3E4C61);
-        graphics.fill(bx + 10, by + 23, bx + 42, by + 27, 0xFF344156);
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
 
-        // Progress gauge + percentage readout
-        int barX = bx + 4;
-        int barY = by + 31;
-        int barW = bw - 8;
-        graphics.fill(barX, barY, barX + barW, barY + 4, 0xFF0E1520);
-        if (ratio > 0.0F) {
-            graphics.fillGradient(barX, barY, barX + Math.round(barW * ratio), barY + 4, GCGuiTheme.CYAN, GCGuiTheme.EMERALD);
+        // 1:1 uncropped 104x74 electromagnetic forging press sprite
+        int sx = bx + 3;
+        int sy = by + 1;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ELECTRIC_COMPRESSOR, sx, sy, 104, 74);
+
+        // Animated electromagnetic ram + twin cyan solenoid power arcs + dual dial needles
+        float wave = Mth.sin(animSeconds * 3.8F) * 0.5F + 0.5F;
+        int ram = active ? Math.round(wave * wave * 10.0F) : 2;
+        graphics.fill(sx + 45, sy + 16, sx + 59, sy + 18 + ram, 0xFF52647E);
+        graphics.fill(sx + 41, sy + 18 + ram, sx + 63, sy + 23 + ram, 0xFFC8DEF4);
+        if (active) {
+            int py = sy + 18 + Math.floorMod(Math.round(animSeconds * 24.0F), 32);
+            graphics.fill(sx + 8, py, sx + 20, py + 2, 0xA682F5FF);
+            graphics.fill(sx + 84, py, sx + 96, py + 2, 0xA682F5FF);
         }
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(Math.round(ratio * 100.0F) + "%"),
-                bx + bw / 2, by + 37, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.72F, 1, bw - 6);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 20.0F, sy + 9.0F, 2.4F, active ? -0.6F : -2.3F, GCGuiTheme.CYAN);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 84.0F, sy + 9.0F, 2.4F, active ? -0.5F : -2.3F, GCGuiTheme.AMBER_HOT);
 
-        // Exact edge-to-edge conduits: Grid -> OLED -> Dual Outputs
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 84, this.topPos + 41, 5, GCGuiTheme.CYAN, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 141, this.topPos + 28, 6, GCGuiTheme.EMERALD, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 141, this.topPos + 54, 6, GCGuiTheme.EMERALD, active, animSeconds, false);
+        // Clean bottom progress gauge strictly below the 74px sprite
+        int barX = bx + 6;
+        int barY = by + 77;
+        int barW = OLED_W - 12;
+        graphics.fill(barX, barY, barX + barW, barY + 5, 0xFF0E1520);
+        if (ratio > 0.0F) {
+            graphics.fillGradient(barX, barY, barX + Math.round(barW * ratio), barY + 5, GCGuiTheme.CYAN, GCGuiTheme.EMERALD);
+        }
+
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 209, this.topPos + 80, GCGuiTheme.EMERALD, 0.68F, 1, 24);
     }
 }

@@ -23,9 +23,11 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.Helium3FusionReactorBlockEntity;
 import dev.galacticraft.mod.screen.Helium3FusionReactorMenu;
+import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
@@ -35,18 +37,23 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
 /**
- * Modernized aerospace screen for the Helium-3 Fusion Reactor preserving all 6 real slots,
- * 2 cryo/deuterium tanks, multiblock torus validation, MHD plasma temperature, magnetic field
- * Tesla telemetry, cell synthesis bar, and burn readout inside the unified NASA/SpaceX HUD.
+ * Modernized aerospace screen for the Helium-3 Fusion Reactor featuring the 1:1 uncropped
+ * Tokamak torus sprite, helical MHD plasma animation, dual analog gauges, mounted injector
+ * coil/cryo slots, live telemetry column, and external synthesized cell output port.
  */
 @Environment(EnvType.CLIENT)
 public class Helium3FusionReactorScreen extends GCMachineScreen<Helium3FusionReactorBlockEntity, Helium3FusionReactorMenu> {
+    private static final int OLED_X = 64;
+    private static final int OLED_Y = 20;
+    private static final int OLED_W = 134;
+    private static final int OLED_H = 94;
+
     public Helium3FusionReactorScreen(Helium3FusionReactorMenu handler, Inventory inv, Component title) {
         super(handler, title);
-        this.imageWidth = 176;
-        this.imageHeight = 192;
-        this.capacitorX = 8;
-        this.capacitorY = 20;
+        this.imageWidth = 226;
+        this.imageHeight = 204;
+        this.capacitorX = 5;
+        this.capacitorY = 22;
         this.capacitorHeight = 48;
     }
 
@@ -58,7 +65,16 @@ public class Helium3FusionReactorScreen extends GCMachineScreen<Helium3FusionRea
         if (slot.index == Helium3FusionReactorBlockEntity.OUTPUT_CELL_SLOT) {
             return GCGuiTheme.SlotRole.OUTPUT;
         }
+        if (slot.index == Helium3FusionReactorBlockEntity.CRYO_COOLANT_SLOT || slot.index == Helium3FusionReactorBlockEntity.COIL_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
         return GCGuiTheme.SlotRole.INPUT;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        return slot.index == Helium3FusionReactorBlockEntity.COIL_SLOT
+                || slot.index == Helium3FusionReactorBlockEntity.CRYO_COOLANT_SLOT;
     }
 
     @Override
@@ -69,89 +85,105 @@ public class Helium3FusionReactorScreen extends GCMachineScreen<Helium3FusionRea
         boolean cryo = this.menu.isCryoCooled();
         int rate = this.menu.getActiveGenerationRate();
         boolean burning = this.menu.getBurnTime() > 0;
+        boolean plasmaOn = burning || tempMk > 0;
 
-        // Exact conduits connecting tanks -> input slots -> MHD core -> output cell
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 70, this.topPos + 38, 11, GCGuiTheme.CYAN, burning || tempMk > 0, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 144, this.topPos + 41, 4, GCGuiTheme.EMERALD, burning, animSeconds, false);
+        // Exact edge-to-edge conduits: Input tanks (60) -> Tokamak OLED (64), OLED (198) -> Output Cell (204)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 60, this.topPos + 44, 4, GCGuiTheme.CYAN, plasmaOn, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 54, 6, GCGuiTheme.EMERALD, burning, animSeconds, false);
 
-        // Dark-OLED MHD Telemetry Core Panel
-        int mhdX = this.leftPos + 100;
-        int mhdY = this.topPos + 19;
-        int border = cryo ? GCGuiTheme.CYAN : (formed ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
-        GCGuiTheme.drawOledPanel(graphics, mhdX, mhdY, 44, 44, border, true);
+        // Dark-OLED Tokamak Core Viewport
+        int bx = this.leftPos + OLED_X;
+        int by = this.topPos + OLED_Y;
+        int border = !formed ? GCGuiTheme.CORAL : (cryo ? GCGuiTheme.CYAN : (burning ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER));
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, border, true);
 
-        // Animated helical plasma indicator bar along top of MHD OLED
-        if (burning || tempMk > 0) {
-            int pulseX = mhdX + 3 + Math.floorMod(Math.round(animSeconds * 24.0F), 32);
-            graphics.fill(pulseX, mhdY + 2, pulseX + 6, mhdY + 3, cryo ? GCGuiTheme.CYAN : GCGuiTheme.INDIGO);
+        // 1:1 uncropped 96x72 Tokamak sprite (left manifold bay bx+4..22 holds CRYO & COIL mounted slots cleanly)
+        int sx = bx + 20;
+        int sy = by + 2;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.FUSION, sx, sy, 96, 72);
+
+        // Animated helical MHD plasma torus strands inside the Tokamak chamber
+        if (plasmaOn) {
+            float pcx = sx + 48.0F;
+            float pcy = sy + 36.0F;
+            int glowCol = cryo ? 0x8038D9F5 : 0x809B8CFF;
+            for (int step = 0; step < 36; step++) {
+                float theta = (step / 36.0F) * Mth.TWO_PI;
+                int gx0 = Math.round(pcx + Mth.cos(theta) * 24.0F);
+                int gy0 = Math.round(pcy + Mth.sin(theta) * 16.5F);
+                graphics.fill(gx0 - 1, gy0 - 1, gx0 + 2, gy0 + 2, glowCol);
+            }
+            for (int strand = 0; strand < 2; strand++) {
+                int sCol = strand == 0 ? 0xE6FFFFFF : 0xDCB696FF;
+                for (int step = 0; step < 40; step++) {
+                    float theta = (step / 40.0F) * Mth.TWO_PI;
+                    float twist = Mth.sin(theta * 6.0F - animSeconds * 11.0F + strand * Mth.PI) * 2.5F;
+                    int px = Math.round(pcx + (24.0F + twist) * Mth.cos(theta));
+                    int py = Math.round(pcy + (16.5F + twist * 0.7F) * Mth.sin(theta));
+                    graphics.fill(px, py, px + 2, py + 1, sCol);
+                }
+            }
         }
 
-        int torusColor = formed ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL;
-        GCGuiTheme.drawScaledText(graphics, this.font,
-                Component.literal(blocks + "/" + Helium3FusionReactorBlockEntity.REQUIRED_MULTIBLOCK_BLOCKS),
-                mhdX + 4, mhdY + 6, torusColor, 0.85F, 0, 36);
+        // Dual analog toroidal field dial needles
+        GCGuiTheme.drawDialNeedle(graphics, sx + 14.0F, sy + 57.0F, 3.2F, plasmaOn ? (-0.7F + Mth.sin(animSeconds * 5.0F) * 0.14F) : -2.4F, GCGuiTheme.CYAN);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 82.0F, sy + 57.0F, 3.2F, plasmaOn ? (-0.4F + Mth.cos(animSeconds * 4.0F) * 0.18F) : -2.4F, GCGuiTheme.INDIGO);
 
-        int tempColor = tempMk >= Helium3FusionReactorBlockEntity.IGNITION_TEMP_MK ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED;
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(tempMk + "MK"), mhdX + 4, mhdY + 19, tempColor, 0.85F, 0, 36);
+        // Compact right-side live MHD telemetry column inside OLED (bx+117 .. bx+133)
+        int tx = bx + 117;
+        int torusCol = formed ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL;
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(blocks + "/" + Helium3FusionReactorBlockEntity.REQUIRED_MULTIBLOCK_BLOCKS), tx, by + 8, torusCol, 0.56F, 0, 16);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(tempMk + "MK"), tx, by + 24, tempMk >= Helium3FusionReactorBlockEntity.IGNITION_TEMP_MK ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.56F, 0, 16);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(cryo ? "18T" : (formed ? "12T" : "0T")), tx, by + 40, cryo ? 0xFF9BE8FF : GCGuiTheme.TEXT_MUTED, 0.58F, 0, 16);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(rate > 0 ? "ON" : "OFF"), tx, by + 56, rate > 0 ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.58F, 0, 16);
 
-        String field = cryo ? "18.5T" : (formed ? "12.0T" : "0.0T");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(field), mhdX + 4, mhdY + 32, cryo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.85F, 0, 36);
-
-        // Cell synthesis progress mini-bar under output cell slot
-        int cellBarX = this.leftPos + 148;
-        int cellBarY = this.topPos + 55;
-        graphics.fill(cellBarX, cellBarY, cellBarX + 16, cellBarY + 4, GCGuiTheme.OLED_BG);
-        int cellFill = Mth.clamp((int) ((float) this.menu.getCellSynthesisProgress() / (float) Helium3FusionReactorBlockEntity.CELL_SYNTHESIS_TICKS * 16), 0, 16);
-        if (cellFill > 0) {
-            graphics.fill(cellBarX, cellBarY, cellBarX + cellFill, cellBarY + 4, GCGuiTheme.EMERALD);
-        }
-
-        // MHD Plasma burn bar
-        int barX = this.leftPos + 78;
-        int barY = this.topPos + 71;
-        int barW = 88;
-        int barH = 7;
-        GCGuiTheme.drawOledPanel(graphics, barX - 1, barY - 1, barW + 2, barH + 2, GCGuiTheme.OLED_BORDER, false);
+        // Plasma burn / ignition progress bar + live status strictly below the 72px sprite
+        int barX = bx + 4;
+        int barY = by + 76;
+        int barW = OLED_W - 8;
+        int barH = 5;
+        graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF101824);
+        GCGuiTheme.drawOutline(graphics, barX - 1, barY - 1, barW + 2, barH + 2, 0xFF283B54);
         if (burning) {
             int fill = Mth.clamp((int) ((float) this.menu.getBurnTime() / (float) Math.max(1, this.menu.getBurnDuration()) * barW), 1, barW);
-            int topC = cryo ? 0xFF64F4FF : 0xFF7B8CFF;
-            int botC = cryo ? 0xFF00A8CC : 0xFF3F51B5;
-            graphics.enableScissor(barX, barY, barX + barW, barY + barH);
-            graphics.fillGradient(barX, barY, barX + fill, barY + barH, topC, botC);
-            graphics.disableScissor();
+            graphics.fillGradient(barX, barY, barX + fill, barY + barH, cryo ? 0xFF64F4FF : 0xFF7B8CFF, cryo ? 0xFF00A8CC : 0xFF3F51B5);
         } else if (tempMk > 0 && formed) {
             int fill = Mth.clamp((int) ((float) tempMk / (float) Helium3FusionReactorBlockEntity.IGNITION_TEMP_MK * barW), 1, barW);
-            graphics.enableScissor(barX, barY, barX + barW, barY + barH);
             graphics.fillGradient(barX, barY, barX + fill, barY + barH, 0xFFFFCA58, 0xFFE65100);
-            graphics.disableScissor();
         }
 
-        // Power output OLED telemetry strip
-        GCGuiTheme.drawOledPanel(graphics, barX - 1, this.topPos + 81, barW + 2, 13, GCGuiTheme.OLED_BORDER, false);
         String label;
         int textColor;
         if (!formed) {
-            label = "BUILD 3x3x3";
+            label = "BUILD 3x3x3 TORUS";
             textColor = GCGuiTheme.CORAL;
         } else if (rate > 0) {
-            label = rate + " gJ/t" + (cryo ? " <2K" : "");
+            label = "+" + rate + " gJ/t" + (cryo ? " • <2K CRIO" : " • MHD");
             textColor = cryo ? GCGuiTheme.CYAN : GCGuiTheme.EMERALD;
         } else if (tempMk >= Helium3FusionReactorBlockEntity.IGNITION_TEMP_MK) {
             label = "CAPACITOR FULL";
             textColor = GCGuiTheme.EMERALD;
         } else if (tempMk > 0) {
-            label = "IGNITING " + tempMk + "MK";
+            label = "IGNITING " + tempMk + " MK";
             textColor = GCGuiTheme.AMBER_HOT;
         } else {
             label = "MHD STANDBY";
             textColor = GCGuiTheme.TEXT_MUTED;
         }
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(label), barX + barW / 2, this.topPos + 84, textColor, 0.78F, 1, barW - 4);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(label), bx + OLED_W / 2, by + 84, textColor, 0.70F, 1, OLED_W - 8);
 
-        // Gas tank pill badges (3He & D2)
-        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 30, this.topPos + 94, 20, 11, GCGuiTheme.OLED_BORDER, false);
-        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 52, this.topPos + 94, 20, 11, GCGuiTheme.OLED_BORDER, false);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("3He"), this.leftPos + 40, this.topPos + 96, GCGuiTheme.CYAN, 0.75F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("D2"), this.leftPos + 62, this.topPos + 96, GCGuiTheme.INDIGO, 0.75F, 1, 18);
+        // Cell synthesis progress mini-bar & OUT label under right-corner output slot (203, 48)
+        int cellBarX = this.leftPos + 203;
+        int cellBarY = this.topPos + 67;
+        graphics.fill(cellBarX, cellBarY, cellBarX + 16, cellBarY + 4, GCGuiTheme.OLED_BG);
+        int cellFill = Mth.clamp((int) ((float) this.menu.getCellSynthesisProgress() / (float) Helium3FusionReactorBlockEntity.CELL_SYNTHESIS_TICKS * 16), 0, 16);
+        if (cellFill > 0) {
+            graphics.fill(cellBarX, cellBarY, cellBarX + cellFill, cellBarY + 4, GCGuiTheme.EMERALD);
+        }
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 211, this.topPos + 74, GCGuiTheme.EMERALD, 0.68F, 1, 22);
+
+        // Compact 3He & D2 badges under left tanks
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("3He"), this.leftPos + 32, this.topPos + 96, GCGuiTheme.CYAN, 0.68F, 1, 18);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("D2"), this.leftPos + 52, this.topPos + 96, GCGuiTheme.INDIGO, 0.68F, 1, 18);
     }
 }

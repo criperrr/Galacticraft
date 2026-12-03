@@ -81,17 +81,17 @@ public class VacuumMetallurgicInfuserBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 74)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(34, 42)
+                            .pos(53, 30)
                             .filter((item, components) -> resolveAgent(item) != null),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(74, 42),
+                            .pos(53, 60),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(136, 42)
+                            .pos(200, 48)
             ),
             MachineEnergyStorage.spec(
                     ENERGY_CAPACITY,

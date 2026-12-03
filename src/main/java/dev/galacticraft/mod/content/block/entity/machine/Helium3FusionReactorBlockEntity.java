@@ -111,30 +111,30 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(32, 74)
+                            .pos(25, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canExtractFluid(Gases.HELIUM_3))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(54, 74)
+                            .pos(44, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canExtractFluid(Gases.DEUTERIUM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(82, 22)
+                            .pos(67, 50)
                             .capacity(1)
                             .filter(ResourceFilters.ofResource(GCItems.SUPERCONDUCTING_COIL)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(82, 48)
+                            .pos(67, 26)
                             .capacity(1)
                             .filter(ResourceFilters.ofResource(GCItems.HELIUM3_CELL)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(148, 35)
+                            .pos(204, 48)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_INSERT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 74)
+                            .pos(5, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
@@ -146,11 +146,13 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(32, 20)
+                            .pos(25, 22)
+                            .height(48)
                             .capacity(GAS_TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Gases.HELIUM_3)),
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(54, 20)
+                            .pos(44, 22)
+                            .height(48)
                             .capacity(GAS_TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Gases.DEUTERIUM))
             )

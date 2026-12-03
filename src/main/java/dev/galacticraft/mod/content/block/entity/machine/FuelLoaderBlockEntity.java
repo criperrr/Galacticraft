@@ -84,12 +84,12 @@ public class FuelLoaderBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 62)
+                            .pos(5, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(44, 35)
+                            .pos(25, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canExtractFluid(GCFluids.FUEL)) // fixme: fuel tag?,
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
@@ -101,10 +101,9 @@ public class FuelLoaderBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(69, 21)
-                            .width(38)
-                            .height(47)
-                            .unmarked()
+                            .pos(25, 22)
+                            .width(16)
+                            .height(48)
                             .capacity(FluidConstants.BUCKET * NUM_BUCKETS)
                             .filter(ResourceFilters.ofResource(GCFluids.FUEL)) // fixme: tag?
             )

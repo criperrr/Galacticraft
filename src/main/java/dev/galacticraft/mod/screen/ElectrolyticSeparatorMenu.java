@@ -41,7 +41,7 @@ public class ElectrolyticSeparatorMenu extends MachineMenu<ElectrolyticSeparator
     }
 
     public ElectrolyticSeparatorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, inventory, pos, 8, 122);
+        super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, inventory, pos, 32, 122);
     }
 
     @Override

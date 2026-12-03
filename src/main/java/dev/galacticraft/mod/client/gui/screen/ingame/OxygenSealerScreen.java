@@ -22,7 +22,6 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
@@ -39,21 +38,21 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
 /**
- * Modernized aerospace screen for the Oxygen Sealer featuring a cutaway pressurized space
- * habitat room that glows emerald when hermetically sealed or flashes coral on hull breach,
- * plus a live seal-recheck timer bar.
+ * Modernized aerospace screen for the Oxygen Sealer featuring the 1:1 uncropped cutaway habitat
+ * pressurization sprite, rotating 6-blade blower turbine, analog pressure needle, animated air
+ * circulation / hull-breach indicator, and clean bottom seal status and recheck progress bar.
  */
 @Environment(EnvType.CLIENT)
 public class OxygenSealerScreen extends GCMachineScreen<OxygenSealerBlockEntity, OxygenSealerMenu> {
     private static final int OLED_X = 52;
     private static final int OLED_Y = 18;
     private static final int OLED_W = 116;
-    private static final int OLED_H = 74;
+    private static final int OLED_H = 86;
 
     public OxygenSealerScreen(OxygenSealerMenu handler, Inventory inv, Component title) {
         super(handler, title);
         this.imageWidth = 176;
-        this.imageHeight = 180;
+        this.imageHeight = 192;
         this.capacitorX = 8;
         this.capacitorY = 21;
         this.capacitorHeight = 44;
@@ -79,34 +78,39 @@ public class OxygenSealerScreen extends GCMachineScreen<OxygenSealerBlockEntity,
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, alert ? GCGuiTheme.CORAL : (sealed ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER), true);
 
         int sx = bx + 5;
-        int sy = by;
-        RenderSystem.enableBlend();
-        graphics.blit(GCGuiSprites.OXYGEN_SEALER, sx, sy, 0, 0, 106, 74, 106, 74);
-        RenderSystem.disableBlend();
+        int sy = by + 1;
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.OXYGEN_SEALER, sx, sy, 106, 74);
 
-        // Habitat room pressurized atmosphere / breach tint overlay
+        // Rotating 6-blade pressurization blower & pressure dial needle
+        GCGuiTheme.drawSpinnerBlades(graphics, sx + 18.0F, sy + 32.0F, 6, 7.5F, sealed ? animSeconds * 7.2F : 0.2F, 0xFFA8E8FF, 0xFF4E82A8, 0xFFE6F6FF);
+        GCGuiTheme.drawDialNeedle(graphics, sx + 18.0F, sy + 50.0F, 3.0F, alert ? -2.2F : (sealed ? -0.6F : -1.8F), alert ? GCGuiTheme.CORAL : GCGuiTheme.EMERALD);
+
+        // Habitat room pressurized atmosphere / hull breach overlay
         if (sealed) {
-            graphics.fill(sx + 48, sy + 18, sx + 92, sy + 50, 0x2A3AD984);
-            for (int i = 0; i < 4; i++) {
-                int px = sx + 48 + Math.floorMod(Math.round(animSeconds * 14.0F + i * 11), 40);
-                graphics.fill(px, sy + 24 + i * 6, px + 3, sy + 25 + i * 6, 0xAA7AF5FF);
+            graphics.fill(sx + 44, sy + 14, sx + 96, sy + 55, 0x2838D9F5);
+            for (int i = 0; i < 6; i++) {
+                float u = ((animSeconds * 0.9F + i * 0.17F) % 1.0F);
+                int px = sx + 44 + Math.round(u * 46.0F);
+                int py = sy + 32 + Math.round(Mth.sin(u * 5.0F + i) * 10.0F);
+                graphics.fill(px, py, px + 3, py + 2, 0xCC94F6FF);
             }
         } else if (alert) {
             int alpha = Math.round(35 + 35 * (0.5F + 0.5F * Mth.sin(animSeconds * 7.0F)));
-            graphics.fill(sx + 48, sy + 18, sx + 92, sy + 50, (alpha << 24) | 0xF25C5C);
+            graphics.fill(sx + 44, sy + 14, sx + 96, sy + 55, (alpha << 24) | 0xF25C5C);
+            graphics.fill(sx + 96, sy + 22, sx + 102, sy + 30, 0xFFFF5252);
         }
 
-        // Live seal status + recheck progress bar
+        // Clean bottom status strip & seal recheck bar strictly below the 74px sprite
         Component statusText = status != null ? status.getText() : this.menu.state.getStatusText(this.menu.redstoneMode);
-        GCGuiTheme.drawScaledText(graphics, this.font, statusText, bx + OLED_W / 2, by + 57, sealed ? GCGuiTheme.EMERALD : (alert ? GCGuiTheme.CORAL : GCGuiTheme.TEXT_MUTED), 0.72F, 1, OLED_W - 8);
+        GCGuiTheme.drawScaledText(graphics, this.font, statusText, bx + OLED_W / 2, by + 75, sealed ? GCGuiTheme.EMERALD : (alert ? GCGuiTheme.CORAL : GCGuiTheme.TEXT_MUTED), 0.68F, 1, OLED_W - 8);
 
         if (!blocked) {
             float frac = Mth.clamp((float) this.menu.sealTickTime / (float) OxygenSealerBlockEntity.SEAL_CHECK_TIME, 0.0F, 1.0F);
             int barX = bx + 10;
-            int barY = by + 66;
+            int barY = by + 82;
             int barW = OLED_W - 20;
-            graphics.fill(barX, barY, barX + barW, barY + 3, 0xFF141E2B);
-            graphics.fill(barX, barY, barX + Math.round(barW * frac), barY + 3, sealed ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER);
+            graphics.fill(barX, barY, barX + barW, barY + 2, 0xFF141E2B);
+            graphics.fill(barX, barY, barX + Math.round(barW * frac), barY + 2, sealed ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER);
         }
     }
 }

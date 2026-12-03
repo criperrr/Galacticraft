@@ -41,7 +41,7 @@ public class VacuumMetallurgicInfuserMenu extends MachineMenu<VacuumMetallurgicI
     }
 
     public VacuumMetallurgicInfuserMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inventory, pos, 8, 110);
+        super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inventory, pos, 32, 118);
     }
 
     @Override

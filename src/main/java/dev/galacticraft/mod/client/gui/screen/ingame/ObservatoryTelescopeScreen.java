@@ -87,8 +87,6 @@ public class ObservatoryTelescopeScreen extends GCMachineScreen<ObservatoryTeles
                 Math.floorMod(this.menu.getSelectedTargetIndex(), ObservatoryTelescopeBlockEntity.TARGETS.size())
         );
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
         // Header Aperture Pill + Clarity LED
         String apBadge = aperture == 3 ? "3x3 CASSEGRAIN" : (aperture == 2 ? "2x2 REFLECTOR" : "1x2 REFRACTOR");
         int apW = this.font.width(apBadge) + 8;
@@ -97,11 +95,6 @@ public class ObservatoryTelescopeScreen extends GCMachineScreen<ObservatoryTeles
         graphics.renderOutline(apX, y + 4, apW, 12, aperture >= 2 ? 0xFF34D399 : 0xFF38BDF8);
         graphics.drawString(this.font, apBadge, apX + 4, y + 6, aperture >= 2 ? 0xFF68F5B2 : 0xFF7BE8FF, false);
         graphics.fill(x + SCREEN_W - 10, y + 6, x + SCREEN_W - 6, y + 14, !skyClear ? 0xFFFF4242 : (clarity >= 65 ? 0xFF34D399 : 0xFFF59E0B));
-
-        // Left Energy Bay (Capacitor + Charge Slot)
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
 
         // Center-Left Sky Dome & Atmosphere Radar Panel (x+30..146, y+24..96, 116x72)
         int rx = x + 30;
@@ -180,9 +173,6 @@ public class ObservatoryTelescopeScreen extends GCMachineScreen<ObservatoryTeles
         graphics.renderOutline(epX, epY, epW, epH, epBrd);
         String epLbl = skyClear ? "ENTER 1ST-PERSON EYEPIECE (REAL SKY)" : "SKY OBSTRUCTED - CLEAR ROOF ABOVE";
         graphics.drawString(this.font, epLbl, epX + (epW - this.font.width(epLbl)) / 2, epY + 5, skyClear ? 0xFFEAF6FF : 0xFFFF7B7B, true);
-
-        // Player Inventory Grid centered cleanly at (44, 130) -> boxes at (43, 129)
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 43, y + 129);
 
         // Helpful tooltips
         if (mouseIn(mouseX, mouseY, epX, epY, epW, epH)) {

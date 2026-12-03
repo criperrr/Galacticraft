@@ -41,7 +41,7 @@ public class RegolithThermalDesorberMenu extends MachineMenu<RegolithThermalDeso
     }
 
     public RegolithThermalDesorberMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.REGOLITH_THERMAL_DESORBER, syncId, inventory, pos, 8, 110);
+        super(GCMenuTypes.REGOLITH_THERMAL_DESORBER, syncId, inventory, pos, 32, 118);
     }
 
     @Override

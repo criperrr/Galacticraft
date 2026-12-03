@@ -120,14 +120,14 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(36, 26)
+                            .pos(100, 51)
                             .capacity(1)
                             .filter((item, components) -> item instanceof ModularRocketPartBlockItem),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(36, 76)
+                            .pos(60, 47)
                             .filter((item, components) -> isValidBenchMaterial(item)),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(142, 40)
+                            .pos(200, 48)
                             .capacity(1)
             ),
             MachineEnergyStorage.spec(

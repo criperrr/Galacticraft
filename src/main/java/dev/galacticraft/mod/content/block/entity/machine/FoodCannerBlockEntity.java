@@ -71,6 +71,15 @@ public class FoodCannerBlockEntity extends MachineBlockEntity {
     public static final int STORAGE_SLOT = 18;
     public static final int OUTPUT_SLOT = 19;
 
+    public static final int SCREEN_INPUT_X = 104;
+    public static final int SCREEN_INPUT_Y = 96;
+    public static final int SCREEN_CURRENT_X = 126;
+    public static final int SCREEN_CURRENT_Y = 96;
+    public static final int SCREEN_OUTPUT_X = 204;
+    public static final int SCREEN_OUTPUT_Y = 48;
+    public static final int SCREEN_GRID_X = 26;
+    public static final int SCREEN_GRID_Y = 22;
+
     private int progress = 0;
     private boolean transferringCan = false;
     private boolean transferringFood = false;
@@ -92,28 +101,28 @@ public class FoodCannerBlockEntity extends MachineBlockEntity {
         MachineItemStorage.Spec storage = MachineItemStorage.builder();
         storage.add(
                 ItemResourceSlot.builder(TransferType.TRANSFER)
-                        .pos(8, 67)
+                        .pos(8, 72)
                         .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                         .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY))
         );
         storage.add(
                 ItemResourceSlot.builder(TransferType.INPUT)
-                        .pos(INPUT_X, INPUT_Y)
+                        .pos(SCREEN_INPUT_X, SCREEN_INPUT_Y)
                         .filter(ResourceFilters.ofResource(EMPTY_CAN))
                         .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.FOOD_CAN))
         );
-        for (ItemResourceSlot.Spec slot : createFoodSlots(GRID_X, GRID_Y, 4, 4)) {
+        for (ItemResourceSlot.Spec slot : createFoodSlots(SCREEN_GRID_X, SCREEN_GRID_Y, 4, 4)) {
             storage.add(slot);
         }
         storage.add(
                 ItemResourceSlot.builder(TransferType.INTERNAL)
-                        .pos(CURRENT_X, CURRENT_Y)
+                        .pos(SCREEN_CURRENT_X, SCREEN_CURRENT_Y)
                         .capacity(1)
                         .filter(ResourceFilters.ofResource(EMPTY_CAN))
         );
         storage.add(
                 ItemResourceSlot.builder(TransferType.OUTPUT)
-                        .pos(OUTPUT_X, OUTPUT_Y)
+                        .pos(SCREEN_OUTPUT_X, SCREEN_OUTPUT_Y)
         );
         return storage;
     }

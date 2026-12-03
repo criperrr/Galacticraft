@@ -916,16 +916,7 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         int effMx = this.pickerOpen ? -9999 : mouseX;
         int effMy = this.pickerOpen ? -9999 : mouseY;
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
         this.drawHeaderStatusBadge(graphics, x, y);
-
-        // Energy bar frame + Battery slot
-        graphics.fill(x + 7, y + 21, x + 25, y + 71, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 21, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 74, 0xFF2B3D52);
-
-        // Player inventory grid (matches LaunchControllerMenu player inv at 32, 142)
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 141);
 
         // =====================================================================
         // CARD 1: PLATFORM NAME & DESTINATION BUTTON WITH PLANET ICON (y+22..72)

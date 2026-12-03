@@ -39,7 +39,7 @@ public class OxygenSealerMenu extends MachineMenu<OxygenSealerBlockEntity> {
     }
 
     public OxygenSealerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.OXYGEN_SEALER, syncId, inv, pos, 8, 98);
+        super(GCMenuTypes.OXYGEN_SEALER, syncId, inv, pos, 8, 110);
     }
 
     @Override

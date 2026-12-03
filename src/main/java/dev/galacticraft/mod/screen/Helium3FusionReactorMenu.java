@@ -45,7 +45,7 @@ public class Helium3FusionReactorMenu extends MachineMenu<Helium3FusionReactorBl
     }
 
     public Helium3FusionReactorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.HELIUM3_FUSION_REACTOR, syncId, inventory, pos, 8, 110);
+        super(GCMenuTypes.HELIUM3_FUSION_REACTOR, syncId, inventory, pos, 32, 122);
     }
 
     @Override

@@ -100,31 +100,31 @@ public class IsotopicCentrifugeBlockEntity extends MachineBlockEntity {
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 74)
+                            .pos(5, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(68, 22)
+                            .pos(46, 97)
                             .capacity(1)
                             .filter(ResourceFilters.ofResource(GCItems.SUPERCONDUCTING_COIL)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(68, 52),
+                            .pos(66, 97),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(32, 74)
+                            .pos(25, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canExtractFluid(Gases.SOLAR_VOLATILE_GAS))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(126, 74)
+                            .pos(168, 76)
                             .capacity(1)
                             .filter((item, components) -> ResourceFilters.canInsertFluid(Gases.HELIUM_3).test(item, components)
                                     || ResourceFilters.canInsertFluid(Gases.DEUTERIUM).test(item, components))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(98, 52),
+                            .pos(86, 97),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(150, 74)
+                            .pos(196, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canInsertFluid(Gases.HELIUM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
@@ -136,15 +136,18 @@ public class IsotopicCentrifugeBlockEntity extends MachineBlockEntity {
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(32, 20)
+                            .pos(25, 22)
+                            .height(48)
                             .capacity(GAS_TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Gases.SOLAR_VOLATILE_GAS)),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(126, 20)
+                            .pos(168, 22)
+                            .height(48)
                             .capacity(GAS_TANK_CAPACITY)
                             .filter((fluid, components) -> fluid == Gases.HELIUM_3 || fluid == Gases.DEUTERIUM),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(150, 20)
+                            .pos(196, 22)
+                            .height(48)
                             .capacity(GAS_TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Gases.HELIUM))
             )

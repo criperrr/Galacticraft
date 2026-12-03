@@ -23,6 +23,8 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.GeologicalAnalyzerBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.GeologicalAnalyzerBlockEntity.GeologicalAssay;
 import dev.galacticraft.mod.network.c2s.ResearchMachineActionPayload;
@@ -96,22 +98,6 @@ public class GeologicalAnalyzerScreen extends GCMachineScreen<GeologicalAnalyzer
             this.lockHoldSec = 0.0F;
         }
 
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-
-        graphics.fill(x + 7, y + 23, x + 25, y + 73, 0xFF0B111A);
-        graphics.renderOutline(x + 7, y + 23, 18, 50, 0xFF2E435A);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 7, y + 77, 0xFF2B3D52);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 25, 0xFF38BDF8);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 51, 0xFF2B3D52);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 31, y + 77, 0xFF2B3D52);
-
-        graphics.fill(x + 173, y + 25, x + 191, y + 75, 0xFF0B111A);
-        graphics.renderOutline(x + 173, y + 25, 18, 50, 0xFF34D399);
-
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 25, 0xFF34D399);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 53, 0xFFFF6B6B);
-        ResearchWorkbenchScreen.drawSlot(graphics, x + 197, y + 77, 0xFFC084FC);
         if (this.menu.itemStorage.slot(GeologicalAnalyzerBlockEntity.LASER_UPGRADE_SLOT).isEmpty()) {
             graphics.drawString(this.font, "LSR", x + 198, y + 58, 0xFF5A7A8C, false);
         }
@@ -119,19 +105,21 @@ public class GeologicalAnalyzerScreen extends GCMachineScreen<GeologicalAnalyzer
             graphics.drawString(this.font, "DET", x + 198, y + 82, 0xFF5A7A8C, false);
         }
 
-        ResearchWorkbenchScreen.drawPlayerInvGrid(graphics, x + 31, y + 125);
-
         int sx = x + 54;
         int sy = y + 24;
         int sw = 114;
         int sh = 92;
-        graphics.fill(sx, sy, sx + sw, sy + sh, 0xFF08121B);
-        graphics.renderOutline(sx, sy, sw, sh, 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, sx, sy, sw, sh, assay != null ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
 
         if (assay == null) {
-            graphics.drawString(this.font, "INSERT SPECIMEN", sx + 14, sy + 24, 0xFF94A3B8, false);
-            graphics.drawString(this.font, "Match Laser nm", sx + 16, sy + 40, 0xFF5CE0FF, false);
-            graphics.drawString(this.font, "& Power (mW)!", sx + 18, sy + 52, 0xFFF59E0B, false);
+            int spx = sx - 1;
+            int spy = sy + 2;
+            graphics.enableScissor(sx + 1, sy + 1, sx + sw - 1, sy + sh - 1);
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.GEO_ANALYZER, spx, spy, 116, 76);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 24.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.CYAN);
+            GCGuiTheme.drawDialNeedle(graphics, spx + 92.0F, spy + 65.0F, 3.8F, -2.3F, GCGuiTheme.EMERALD);
+            graphics.disableScissor();
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("INSERT MINERAL SPECIMEN"), sx + sw / 2, sy + 81, GCGuiTheme.CYAN, 0.68F, 1, sw - 6);
             return;
         }
 
