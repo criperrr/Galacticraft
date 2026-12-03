@@ -146,6 +146,7 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
     private @NotNull String selectedTargetName = "";
     private @NotNull ResourceLocation selectedTargetIcon = ICON_SOL;
     private int pickerScroll = 0;
+    private boolean draggingModalScroll = false;
 
     public LaunchControllerScreen(LaunchControllerMenu handler, Inventory inv, Component title) {
         super(handler, title);
@@ -787,9 +788,14 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         int maxScroll = Math.max(0, rows.size() - MODAL_VISIBLE_ROWS);
         this.pickerScroll = Mth.clamp(this.pickerScroll, 0, maxScroll);
 
-        // Scroll arrows
+        // Scroll arrows & draggable scrollbar track
         if (mouseIn(mouseX, mouseY, mx + MODAL_W - 15, my + 30, 11, 14)) {
             this.pickerScroll = Math.max(0, this.pickerScroll - 1);
+            return true;
+        }
+        if (mouseIn(mouseX, mouseY, mx + MODAL_W - 15, my + 46, 11, 120)) {
+            this.draggingModalScroll = true;
+            this.updatePickerScrollFromMouse(mouseY, my + 46, 120, maxScroll);
             return true;
         }
         if (mouseIn(mouseX, mouseY, mx + MODAL_W - 15, my + 168, 11, 14)) {
@@ -813,6 +819,34 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
             }
         }
         return true;
+    }
+
+    private void updatePickerScrollFromMouse(double mouseY, int trackY, int trackH, int maxScroll) {
+        if (maxScroll <= 0) {
+            this.pickerScroll = 0;
+            return;
+        }
+        float frac = Mth.clamp((float) ((mouseY - trackY) / Math.max(1.0, trackH)), 0.0F, 1.0F);
+        this.pickerScroll = Math.round(frac * maxScroll);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.pickerOpen && this.draggingModalScroll && button == 0) {
+            int maxScroll = Math.max(0, this.buildPickerRows().size() - MODAL_VISIBLE_ROWS);
+            this.updatePickerScrollFromMouse(mouseY, this.topPos + MODAL_Y + 46, 120, maxScroll);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingModalScroll) {
+            this.draggingModalScroll = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

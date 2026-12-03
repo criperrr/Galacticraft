@@ -75,8 +75,11 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
 
     private int activeTab = TAB_ORBITAL;
     private int selectedDockIdx = 0;
+    private int dockScrollOffset = 0;
     private int logCatIdx = 0;
+    private int logScrollOffset = 0;
     private boolean logsCleared = false;
+    private int draggingScrollBar = 0; // 0=none, 1=dock, 2=logs
     private boolean nameInputFocused = false;
     private boolean teamInputFocused = false;
     private String nameDraft = "";
@@ -351,11 +354,14 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
         int ly = by + 17;
         int totalPorts = this.menu.dockingPortCount;
         int docked = this.menu.dockedRocketCount;
+        int totalRows = Math.max(4, totalPorts);
+        int maxDockScroll = Math.max(0, totalRows - 4);
+        this.dockScrollOffset = Mth.clamp(this.dockScrollOffset, 0, maxDockScroll);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DOCAS CONECTADAS (" + totalPorts + ")"), lx + 2, ly, GCGuiTheme.CYAN, 0.72F, 0, 128);
 
-        int rows = Math.max(4, Math.min(4, Math.max(totalPorts, 4)));
-        for (int i = 0; i < rows; i++) {
-            int dy = ly + 9 + i * 19;
+        for (int row = 0; row < 4; row++) {
+            int i = this.dockScrollOffset + row;
+            int dy = ly + 9 + row * 19;
             boolean exists = i < totalPorts;
             boolean isDocked = i < docked;
             boolean sel = this.selectedDockIdx == i;
@@ -367,15 +373,23 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
             graphics.fill(lx, dy, lx + 128, dy + 17, sel ? 0xFF183047 : (hov ? 0xFF122234 : 0xFF0D1521));
             GCGuiTheme.drawOutline(graphics, lx, dy, 128, 17, sel ? GCGuiTheme.CYAN : 0xFF22334A);
             graphics.fill(lx + 1, dy + 1, lx + 4, dy + 16, dCol);
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DOCA #0" + (i + 1)), lx + 8, dy + 3, GCGuiTheme.TEXT_PRIMARY, 0.70F, 0, 62);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DOCA #" + String.format("%02d", i + 1)), lx + 8, dy + 3, GCGuiTheme.TEXT_PRIMARY, 0.70F, 0, 62);
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(tagTxt), lx + 8, dy + 10, dCol, 0.62F, 0, 68);
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(stTxt), lx + 124, dy + 6, dCol, 0.64F, 2, 50);
         }
 
-        // Scroll track aesthetic
-        graphics.fill(lx + 131, ly + 9, lx + 135, ly + 83, 0xFF0E1622);
-        GCGuiTheme.drawOutline(graphics, lx + 131, ly + 9, 4, 74, 0xFF24354C);
-        graphics.fill(lx + 132, ly + 11 + this.selectedDockIdx * 10, lx + 134, ly + 35 + this.selectedDockIdx * 10, GCGuiTheme.CYAN);
+        // Interactive draggable scrollbar track (lx+131, ly+9, 5x74)
+        int sbX = lx + 131;
+        int sbY = ly + 9;
+        int sbH = 74;
+        graphics.fill(sbX, sbY, sbX + 5, sbY + sbH, 0xFF0E1622);
+        GCGuiTheme.drawOutline(graphics, sbX, sbY, 5, sbH, 0xFF24354C);
+        int thumbH = maxDockScroll > 0 ? Math.max(14, (sbH - 2) * 4 / totalRows) : 20;
+        float dockFrac = maxDockScroll > 0
+                ? ((float) this.dockScrollOffset / (float) maxDockScroll)
+                : ((float) Mth.clamp(this.selectedDockIdx, 0, 3) / 3.0F);
+        int thumbY = sbY + 1 + Math.round((sbH - 2 - thumbH) * dockFrac);
+        graphics.fill(sbX + 1, thumbY, sbX + 4, thumbY + thumbH, this.draggingScrollBar == 1 ? 0xFFFFFFFF : GCGuiTheme.CYAN);
 
         // Right Selected Dock Inspector (rx=bx+144, ly+9, 133x74)
         boolean selExists = this.selectedDockIdx < totalPorts;
@@ -503,17 +517,18 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
 
         List<LogEntry> entries = buildLiveLogs();
         String activeCat = LOG_CATS[this.logCatIdx];
-        List<LogEntry> filtered = this.logsCleared ? List.of() : entries.stream()
+        List<LogEntry> allFiltered = this.logsCleared ? List.of() : entries.stream()
                 .filter(e -> "TODOS".equals(activeCat) || e.cat().equals(activeCat))
-                .limit(4)
                 .toList();
+        int maxLogScroll = Math.max(0, allFiltered.size() - 4);
+        this.logScrollOffset = Mth.clamp(this.logScrollOffset, 0, maxLogScroll);
 
-        if (filtered.isEmpty()) {
+        if (allFiltered.isEmpty()) {
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Nenhum evento registrado nesta categoria."), lx + 133, ly + 36, GCGuiTheme.TEXT_MUTED, 0.72F, 1, 250);
         } else {
-            for (int i = 0; i < filtered.size(); i++) {
-                LogEntry e = filtered.get(i);
-                int ry = ly + 17 + i * 12;
+            for (int row = 0; row < 4 && (this.logScrollOffset + row) < allFiltered.size(); row++) {
+                LogEntry e = allFiltered.get(this.logScrollOffset + row);
+                int ry = ly + 17 + row * 12;
                 graphics.fill(lx + 4, ry, lx + 34, ry + 9, 0xFF121C2A);
                 GCGuiTheme.drawOutline(graphics, lx + 4, ry, 30, 9, e.color());
                 GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(e.sev()), lx + 19, ry + 2, e.color(), 0.62F, 1, 26);
@@ -521,10 +536,15 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
             }
         }
 
-        // Scroll track aesthetic
-        graphics.fill(lx + 268, ly + 14, lx + 272, ly + 66, 0xFF0E1622);
-        GCGuiTheme.drawOutline(graphics, lx + 268, ly + 14, 4, 52, 0xFF24354C);
-        graphics.fill(lx + 269, ly + 16, lx + 271, ly + 40, GCGuiTheme.CYAN);
+        // Interactive draggable log scrollbar (lx+267, ly+14, 5x52)
+        int lsbX = lx + 267;
+        int lsbY = ly + 14;
+        int lsbH = 52;
+        graphics.fill(lsbX, lsbY, lsbX + 5, lsbY + lsbH, 0xFF0E1622);
+        GCGuiTheme.drawOutline(graphics, lsbX, lsbY, 5, lsbH, 0xFF24354C);
+        int lThumbH = maxLogScroll > 0 ? Math.max(12, (lsbH - 2) * 4 / allFiltered.size()) : (lsbH - 2);
+        int lThumbY = lsbY + 1 + (maxLogScroll > 0 ? Math.round((lsbH - 2 - lThumbH) * ((float) this.logScrollOffset / (float) maxLogScroll)) : 0);
+        graphics.fill(lsbX + 1, lThumbY, lsbX + 4, lThumbY + lThumbH, this.draggingScrollBar == 2 ? 0xFFFFFFFF : GCGuiTheme.CYAN);
 
         // Bottom Left: Clear/Restore Log Button
         drawSmallBtn(graphics, lx, ly + 70, 74, 14, this.logsCleared ? "RESTAURAR" : "LIMPAR LOG", mouseX, mouseY, true, GCGuiTheme.CYAN);
@@ -603,6 +623,14 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
         list.add(new LogEntry("ACESSO", "INFO",
                 "Estação " + (this.menu.stationPublic ? "PÚBLICA" : "PRIVADA") + " • " + this.menu.trustedNames.size() + " membro(s)",
                 GCGuiTheme.CYAN));
+        long o2GenMbS = Math.round((this.menu.oxygenGenPerTick * 20.0D) / 81.0D);
+        long o2UseMbS = Math.round((this.menu.oxygenUsePerTick * 20.0D) / 81.0D);
+        list.add(new LogEntry("OXIGÊNIO", o2GenMbS >= o2UseMbS ? "INFO" : "AVISO",
+                String.format(Locale.ROOT, "Fluxo O2: +%d / -%d mB/s", o2GenMbS, o2UseMbS),
+                o2GenMbS >= o2UseMbS ? GCGuiTheme.CYAN : GCGuiTheme.AMBER_HOT));
+        list.add(new LogEntry("ACESSO", "OK",
+                "Comandante: " + (this.menu.ownerName.isEmpty() ? "-" : this.menu.ownerName) + " • Tempo: " + formatOrbitDuration(this.menu.orbitSeconds),
+                GCGuiTheme.EMERALD));
         return list;
     }
 
@@ -662,10 +690,15 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
             } else if (this.activeTab == TAB_DOCKING) {
                 int lx = bx + 4;
                 int ly = by + 17;
-                for (int i = 0; i < 4; i++) {
-                    int dy = ly + 9 + i * 19;
+                if (inBox(mouseX, mouseY, lx + 129, ly + 9, 9, 74)) {
+                    this.draggingScrollBar = 1;
+                    updateDockScrollFromMouse(mouseY, ly + 9, 74);
+                    return true;
+                }
+                for (int row = 0; row < 4; row++) {
+                    int dy = ly + 9 + row * 19;
                     if (inBox(mouseX, mouseY, lx, dy, 128, 17)) {
-                        this.selectedDockIdx = i;
+                        this.selectedDockIdx = this.dockScrollOffset + row;
                         this.playButtonSound();
                         return true;
                     }
@@ -740,10 +773,16 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
             } else if (this.activeTab == TAB_LOGS) {
                 int lx = bx + 5;
                 int ly = by + 17;
+                if (inBox(mouseX, mouseY, lx + 265, ly + 14, 9, 52)) {
+                    this.draggingScrollBar = 2;
+                    updateLogScrollFromMouse(mouseY, ly + 14, 52);
+                    return true;
+                }
                 for (int i = 0; i < LOG_CATS.length; i++) {
                     int cx = lx + i * 54;
                     if (inBox(mouseX, mouseY, cx, ly, 52, 11)) {
                         this.logCatIdx = i;
+                        this.logScrollOffset = 0;
                         this.playButtonSound();
                         return true;
                     }
@@ -763,8 +802,76 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    private void updateDockScrollFromMouse(double mouseY, int sbY, int sbH) {
+        int totalRows = Math.max(4, this.menu.dockingPortCount);
+        int maxDockScroll = Math.max(0, totalRows - 4);
+        float frac = Mth.clamp((float) ((mouseY - sbY) / Math.max(1.0, sbH)), 0.0F, 1.0F);
+        if (maxDockScroll > 0) {
+            this.dockScrollOffset = Math.round(frac * maxDockScroll);
+        } else {
+            this.selectedDockIdx = Math.round(frac * 3.0F);
+        }
+    }
+
+    private void updateLogScrollFromMouse(double mouseY, int sbY, int sbH) {
+        String activeCat = LOG_CATS[this.logCatIdx];
+        int total = this.logsCleared ? 0 : (int) buildLiveLogs().stream()
+                .filter(e -> "TODOS".equals(activeCat) || e.cat().equals(activeCat))
+                .count();
+        int maxScroll = Math.max(0, total - 4);
+        float frac = Mth.clamp((float) ((mouseY - sbY) / Math.max(1.0, sbH)), 0.0F, 1.0F);
+        this.logScrollOffset = Math.round(frac * maxScroll);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button == 0 && this.draggingScrollBar == 1 && this.activeTab == TAB_DOCKING) {
+            updateDockScrollFromMouse(mouseY, this.topPos + OLED_Y + 26, 74);
+            return true;
+        }
+        if (button == 0 && this.draggingScrollBar == 2 && this.activeTab == TAB_LOGS) {
+            updateLogScrollFromMouse(mouseY, this.topPos + OLED_Y + 31, 52);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.menu.powered && this.menu.isStationDimension
+                && inBox(mouseX, mouseY, this.leftPos + OLED_X, this.topPos + OLED_Y, OLED_W, OLED_H)) {
+            int delta = scrollY > 0 ? -1 : 1;
+            if (this.activeTab == TAB_DOCKING) {
+                int maxDockScroll = Math.max(0, Math.max(4, this.menu.dockingPortCount) - 4);
+                if (maxDockScroll > 0) {
+                    this.dockScrollOffset = Mth.clamp(this.dockScrollOffset + delta, 0, maxDockScroll);
+                } else {
+                    this.selectedDockIdx = Mth.clamp(this.selectedDockIdx + delta, 0, 3);
+                }
+                return true;
+            }
+            if (this.activeTab == TAB_CREW) {
+                int total = this.menu.trustedNames.size() + (this.menu.ownerName.isEmpty() ? 0 : 1);
+                this.teamScrollOffset = Mth.clamp(this.teamScrollOffset + delta, 0, Math.max(0, total - 3));
+                return true;
+            }
+            if (this.activeTab == TAB_LOGS) {
+                String activeCat = LOG_CATS[this.logCatIdx];
+                int total = this.logsCleared ? 0 : (int) buildLiveLogs().stream()
+                        .filter(e -> "TODOS".equals(activeCat) || e.cat().equals(activeCat))
+                        .count();
+                this.logScrollOffset = Mth.clamp(this.logScrollOffset + delta, 0, Math.max(0, total - 4));
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingScrollBar != 0) {
+            this.draggingScrollBar = 0;
+        }
         if (button == 0 && this.destroyHolding) {
             this.destroyHolding = false;
             this.destroyHoldStartMs = 0L;

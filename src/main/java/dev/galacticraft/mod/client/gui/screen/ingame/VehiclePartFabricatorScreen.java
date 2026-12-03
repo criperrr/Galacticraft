@@ -53,6 +53,7 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
     private List<VehicleFabricatorRecipes.Blueprint> blueprints = List.of();
     private int selectedIndex = 0;
     private int scrollOffset = 0;
+    private boolean draggingListScroll = false;
 
     public VehiclePartFabricatorScreen(VehiclePartFabricatorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -83,11 +84,19 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
             int x = this.leftPos;
             int y = this.topPos;
 
+            // Draggable scrollbar track on right edge of catalog list
+            int listH = VISIBLE_ROWS * ROW_HEIGHT + 2;
+            if (this.blueprints.size() > VISIBLE_ROWS && inBox(mouseX, mouseY, x + LIST_X + LIST_W - 8, y + LIST_Y + 2, 8, listH - 4)) {
+                this.draggingListScroll = true;
+                updateListScrollFromMouse(mouseY, y + LIST_Y + 2, listH - 4);
+                return true;
+            }
+
             // Blueprint list selection
             if (!this.blueprints.isEmpty()) {
                 int lx = x + LIST_X;
                 int ly = y + LIST_Y;
-                if (inBox(mouseX, mouseY, lx, ly, LIST_W, VISIBLE_ROWS * ROW_HEIGHT)) {
+                if (inBox(mouseX, mouseY, lx, ly, LIST_W - 6, VISIBLE_ROWS * ROW_HEIGHT)) {
                     int row = (int) ((mouseY - ly) / ROW_HEIGHT);
                     int idx = this.scrollOffset + row;
                     if (idx >= 0 && idx < this.blueprints.size()) {
@@ -121,6 +130,35 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private void updateListScrollFromMouse(double mouseY, int trackY, int trackH) {
+        int maxScroll = Math.max(0, this.blueprints.size() - VISIBLE_ROWS);
+        if (maxScroll <= 0) {
+            this.scrollOffset = 0;
+            return;
+        }
+        float frac = (float) Math.max(0.0, Math.min(1.0, (mouseY - trackY) / Math.max(1.0, trackH)));
+        this.scrollOffset = Math.round(frac * maxScroll);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button == 0 && this.draggingListScroll) {
+            int listH = VISIBLE_ROWS * ROW_HEIGHT + 2;
+            updateListScrollFromMouse(mouseY, this.topPos + LIST_Y + 2, listH - 4);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingListScroll) {
+            this.draggingListScroll = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
@@ -166,10 +204,10 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
             boolean hovered = inBox(mouseX, mouseY, x + LIST_X + 1, ry, LIST_W - 6, ROW_HEIGHT);
 
             int rowBg = selected ? 0xFF172C42 : (hovered ? 0xFF121E2D : 0xFF0A111B);
-            graphics.fill(x + LIST_X + 2, ry + 1, x + LIST_X + LIST_W - 5, ry + ROW_HEIGHT - 1, rowBg);
+            graphics.fill(x + LIST_X + 2, ry + 1, x + LIST_X + LIST_W - 7, ry + ROW_HEIGHT - 1, rowBg);
             if (selected) {
                 graphics.fill(x + LIST_X + 2, ry + 1, x + LIST_X + 4, ry + ROW_HEIGHT - 1, accent);
-                GCGuiTheme.drawOutline(graphics, x + LIST_X + 2, ry + 1, LIST_W - 7, ROW_HEIGHT - 2, accent);
+                GCGuiTheme.drawOutline(graphics, x + LIST_X + 2, ry + 1, LIST_W - 9, ROW_HEIGHT - 2, accent);
             }
 
             graphics.renderItem(bp.resultSupplier().get(), x + LIST_X + 5, ry);
@@ -178,15 +216,16 @@ public class VehiclePartFabricatorScreen extends AbstractContainerScreen<Vehicle
                     x + LIST_X + 23, ry + 5, selected ? 0xFFFFFFFF : 0xFFB5C2D4, 0.78F, 0, LIST_W - 30);
         }
 
-        // Scrollbar track
+        // Draggable scrollbar track
         if (this.blueprints.size() > VISIBLE_ROWS) {
-            int trackX = x + LIST_X + LIST_W - 4;
+            int trackX = x + LIST_X + LIST_W - 6;
             int trackH = listH - 4;
-            int thumbH = Math.max(12, trackH * VISIBLE_ROWS / this.blueprints.size());
+            int thumbH = Math.max(14, trackH * VISIBLE_ROWS / this.blueprints.size());
             int maxScroll = this.blueprints.size() - VISIBLE_ROWS;
             int thumbY = y + LIST_Y + 2 + (trackH - thumbH) * this.scrollOffset / Math.max(1, maxScroll);
-            graphics.fill(trackX, y + LIST_Y + 2, trackX + 2, y + LIST_Y + 2 + trackH, 0xFF0B111A);
-            graphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, accent);
+            graphics.fill(trackX, y + LIST_Y + 2, trackX + 4, y + LIST_Y + 2 + trackH, 0xFF0B111A);
+            GCGuiTheme.drawOutline(graphics, trackX, y + LIST_Y + 2, 4, trackH, 0xFF24354C);
+            graphics.fill(trackX + 1, thumbY, trackX + 3, thumbY + thumbH, this.draggingListScroll ? 0xFFFFFFFF : accent);
         }
 
         // Metallic Scroll Buttons [^] and [v]

@@ -89,11 +89,13 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
     private static final int INS_W = 124;
     private static final int INS_H = 230;
 
-    // World-space Radial Constellation spacing
-    private static final float COL_STEP = 68.0F;
-    private static final float ROW_STEP = 56.0F;
+    // World-space Radial Constellation spacing (compact enough to show all 5 wings + giant outer planets)
+    private static final float COL_STEP = 56.0F;
+    private static final float ROW_STEP = 48.0F;
     private static final float HEX_BASE_RADIUS = 16.0F;
-    private static final float DEFAULT_ZOOM = 0.62F;
+    private static final float DEFAULT_ZOOM = 0.44F;
+    private static final float MIN_ZOOM = 0.12F;
+    private static final float MAX_ZOOM = 1.45F;
 
     private static final String[] PLANET_FILTERS = {"ALL", "Earth", "Moon", "Mars", "Venus", "Orbit", "Outer"};
 
@@ -121,10 +123,11 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
     private float dragStartPanX;
     private float dragStartPanY;
 
-    // Archives filter, accordion open index, scroll
+    // Archives filter, accordion open index, scroll & draggable scrollbar
     private int planetFilterIdx = 0;
     private int archiveScroll = 0;
     private int expandedArchiveIdx = 0;
+    private boolean draggingArchiveScroll = false;
 
     // Atlas selected celestial body (0=Venus, 1=Earth, 2=Mars, 3=Jupiter)
     private int selectedAtlasIdx = 2;
@@ -235,23 +238,36 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         int hubX = worldToScreenX(vpX, 0.0F);
         int hubY = worldToScreenY(vpY, 0.0F);
 
-        // Concentric Dashed Era Rings around (0, 0) Earth Core Hub
-        float[] ringRadii = {135.0F, 285.0F, 460.0F, 680.0F, 920.0F};
+        // Concentric Dashed Era Rings around (0, 0) Earth Core Hub (Era 1..6)
+        float[] ringRadii = {130.0F, 265.0F, 415.0F, 575.0F, 740.0F, 905.0F};
         for (int ri = 0; ri < ringRadii.length; ri++) {
             int rPx = Math.round(ringRadii[ri] * this.zoom);
-            if (rPx >= 14 && rPx <= 1400) {
-                GCGuiTheme.drawEllipseArc(graphics, hubX, hubY, rPx, rPx, 0.0F, 0.0F, Mth.TWO_PI, Math.min(72, Math.max(24, rPx / 4)), true, 0x2638D9F5);
+            if (rPx >= 12 && rPx <= 1600) {
+                GCGuiTheme.drawEllipseArc(graphics, hubX, hubY, rPx, rPx, 0.0F, 0.0F, Mth.TWO_PI, Math.min(84, Math.max(24, rPx / 4)), true, 0x2A38D9F5);
                 if (hubY - rPx - 6 >= vpY + 14 && hubY - rPx <= vpY + vpH - 14) {
-                    GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("T" + (ri + 1)), hubX, hubY - rPx - 7, 0x889BC6EE, 0.68F, 1, 18);
+                    GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("T" + (ri + 1)), hubX, hubY - rPx - 7, 0x999BC6EE, 0.68F, 1, 18);
                 }
             }
         }
 
-        // 4 Outer Planetary Destination Emblems floating in the 4 quadrants
-        drawDestBody(graphics, vpX, vpY, 5.2F, -3.2F, GCGuiSprites.VENUS, 28, "VÊNUS • TÉRMICO", 0xFFFF9E44, animSeconds);
-        drawDestBody(graphics, vpX, vpY, 5.2F, 3.2F, GCGuiSprites.MARS, 28, "MARTE • VIDA/ROVERS", GCGuiTheme.EMERALD, animSeconds);
-        drawDestBody(graphics, vpX, vpY, -5.2F, 3.2F, GCGuiSprites.JUPITER, 32, "ÓRBITA & EXTERIOR", GCGuiTheme.CYAN, animSeconds);
-        drawDestBody(graphics, vpX, vpY, -5.2F, -3.2F, GCGuiSprites.MOON, 26, "LUA • PROPULSÃO", 0xFFC8D8EC, animSeconds);
+        // Radial spokes from Earth Core (0,0) to independent starter anchors so the constellation radiates cleanly
+        ResearchNode hubNode = ResearchCatalog.get(ResearchCatalog.EARTH_PROTOTYPING);
+        if (hubNode != null) {
+            for (ResourceLocation anchorId : List.of(ResearchCatalog.BASIC_OXYGEN_GEAR, ResearchCatalog.EARTH_LUNAR_EPHEMERIS)) {
+                ResearchNode anchor = ResearchCatalog.get(anchorId);
+                if (anchor != null) {
+                    boolean anchorUnlocked = ClientResearchCache.isUnlocked(anchorId);
+                    GCGuiTheme.drawSegment(graphics, hubX, hubY, nodeCenterX(vpX, anchor), nodeCenterY(vpY, anchor), 1, anchorUnlocked ? GCGuiTheme.EMERALD : 0x6638D9F5);
+                }
+            }
+        }
+
+        // 5 Large Destination Planets anchored past the EXACT outer tips of all 5 ResearchCatalog wings
+        drawWingTipPlanet(graphics, vpX, vpY, 0.0F, -13.0F, 0.0F, -15.8F, GCGuiSprites.SOLAR_SUN, 26, 86.0F, "SOL • ENERGIA & FUSÃO", GCGuiTheme.AMBER_HOT, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, 14.0F, -3.0F, 16.8F, -3.6F, GCGuiSprites.VENUS, 28, 90.0F, "VÊNUS • METALURGIA", 0xFFFF9E44, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, 14.0F, 4.0F, 16.8F, 4.8F, GCGuiSprites.JUPITER, 32, 104.0F, "JÚPITER • PROPULSÃO", GCGuiTheme.CYAN, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, -15.0F, -3.0F, -17.8F, -3.6F, GCGuiSprites.MARS, 28, 92.0F, "MARTE • VIDA & BASES", GCGuiTheme.EMERALD, animSeconds);
+        drawWingTipPlanet(graphics, vpX, vpY, -15.0F, 3.0F, -17.8F, 3.8F, GCGuiSprites.MOON, 26, 84.0F, "LUA • TRAJES & ÓPTICA", 0xFFC8D8EC, animSeconds);
 
         // Luminous prerequisite links + animated white traveling data pulses
         for (ResearchNode node : ResearchCatalog.allNodes()) {
@@ -282,10 +298,11 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             }
         }
 
-        // Central Earth Core Emblem at (0, 0)
-        int earthSz = Mth.clamp(Math.round(44.0F * this.zoom), 16, 56);
+        // Large Central Earth Core Emblem at (0, 0)
+        int earthSz = Mth.clamp(Math.round(78.0F * this.zoom), 24, 92);
+        GCGuiTheme.drawEllipseOutline(graphics, hubX, hubY, earthSz * 0.56F, earthSz * 0.56F, 0.0F, 24, 0x4438D9F5);
         GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, hubX - earthSz / 2, hubY - earthSz / 2, earthSz, earthSz, 36, 36);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("TERRA"), hubX, hubY + earthSz / 2 + 2, GCGuiTheme.CYAN, 0.70F, 1, 40);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("TERRA"), hubX, hubY + earthSz / 2 + 2, GCGuiTheme.CYAN, 0.74F, 1, 48);
 
         // Draw all 55 real ResearchCatalog nodes as crisp HEXAGONS!
         ResearchBranch activeBranchFilter = this.branchFilterIdx > 0
@@ -393,15 +410,24 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         }
     }
 
-    private void drawDestBody(GuiGraphics g, int vpX, int vpY, float gridX, float gridY, ResourceLocation tex, int texSize, String label, int col, float animSeconds) {
-        int cx = worldToScreenX(vpX, gridX * COL_STEP);
-        int cy = worldToScreenY(vpY, gridY * ROW_STEP) + Math.round(Mth.sin(animSeconds * 1.4F + gridX) * 1.5F);
-        int sz = Mth.clamp(Math.round(texSize * this.zoom * 1.15F), 12, 36);
-        if (cx + sz < vpX - 20 || cx - sz > vpX + VP_W + 20 || cy + sz < vpY - 20 || cy - sz > vpY + VP_H + 20) {
+    private void drawWingTipPlanet(GuiGraphics g, int vpX, int vpY, float tipGridX, float tipGridY, float planetGridX, float planetGridY, ResourceLocation tex, int texSize, float worldSize, String label, int col, float animSeconds) {
+        int tx = worldToScreenX(vpX, tipGridX * COL_STEP);
+        int ty = worldToScreenY(vpY, tipGridY * ROW_STEP);
+        int cx = worldToScreenX(vpX, planetGridX * COL_STEP);
+        int cy = worldToScreenY(vpY, planetGridY * ROW_STEP) + Math.round(Mth.sin(animSeconds * 1.3F + planetGridX) * 1.5F);
+        int sz = Mth.clamp(Math.round(worldSize * this.zoom), 20, 108);
+
+        // Dashed vector tether connecting the outermost branch node to its destination planet
+        GCGuiTheme.drawSegment(g, tx, ty, cx, cy, 1, (0x66 << 24) | (col & 0x00FFFFFF));
+
+        if (cx + sz < vpX - 30 || cx - sz > vpX + VP_W + 30 || cy + sz < vpY - 30 || cy - sz > vpY + VP_H + 30) {
             return;
         }
+        // Soft orbital halo around the giant destination planet
+        int haloCol = (0x55 << 24) | (col & 0x00FFFFFF);
+        GCGuiTheme.drawEllipseOutline(g, cx, cy, sz * 0.58F, sz * 0.58F, 0.0F, 28, haloCol);
         GCGuiTheme.drawBlendedSpriteScaled(g, tex, cx - sz / 2, cy - sz / 2, sz, sz, texSize, texSize);
-        GCGuiTheme.drawScaledText(g, this.font, Component.literal(label), cx, cy + sz / 2 + 2, col, 0.66F, 1, 74);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(label), cx, cy + sz / 2 + 3, col, 0.72F, 1, 96);
     }
 
     private void renderScienceArchives(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, float animSeconds) {
@@ -428,14 +454,15 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
 
         List<ExperimentRecord> filtered = filteredArchives();
         int listX = vpX + 5;
-        int listW = vpW - 10;
+        int listW = vpW - 18;
         if (filtered.isEmpty()) {
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Nenhum relatório científico registrado ainda."), listX + 6, vpY + 46, GCGuiTheme.TEXT_MUTED, 0.78F, 0, listW - 12);
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Complete experimentos no Telescópio, Bancada, Geo, Amb ou 0G."), listX + 6, vpY + 60, GCGuiTheme.CYAN, 0.72F, 0, listW - 12);
             return;
         }
 
-        this.archiveScroll = Mth.clamp(this.archiveScroll, 0, Math.max(0, filtered.size() - 3));
+        int maxScroll = Math.max(0, filtered.size() - 3);
+        this.archiveScroll = Mth.clamp(this.archiveScroll, 0, maxScroll);
         int cy = vpY + 28;
         for (int i = this.archiveScroll; i < filtered.size() && cy < vpY + vpH - 18; i++) {
             ExperimentRecord rec = filtered.get(i);
@@ -469,6 +496,16 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             }
             cy += cardH + 3;
         }
+
+        // Interactive draggable scrollbar track on right edge of Archives viewport
+        int sbX = vpX + vpW - 9;
+        int sbY = vpY + 28;
+        int sbH = vpH - 33;
+        graphics.fill(sbX, sbY, sbX + 5, sbY + sbH, 0xFF0E1622);
+        GCGuiTheme.drawOutline(graphics, sbX, sbY, 5, sbH, 0xFF24354C);
+        int thumbH = maxScroll > 0 ? Math.max(14, (sbH - 2) * 3 / Math.max(3, filtered.size())) : (sbH - 2);
+        int thumbY = sbY + 1 + (maxScroll > 0 ? Math.round((sbH - 2 - thumbH) * ((float) this.archiveScroll / (float) maxScroll)) : 0);
+        graphics.fill(sbX + 1, thumbY, sbX + 4, thumbY + thumbH, this.draggingArchiveScroll ? 0xFFFFFFFF : GCGuiTheme.CYAN);
     }
 
     private void renderAtlasAndCommNet(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, float animSeconds) {
@@ -855,9 +892,9 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                     int zy = vpY + VP_H - 14;
                     if (mouseIn(mx, my, zx, zy, 12, 11)) {
                         if (i == 0) {
-                            this.zoom = Mth.clamp(this.zoom + 0.12F, 0.24F, 1.45F);
+                            this.zoom = Mth.clamp(this.zoom + 0.10F, MIN_ZOOM, MAX_ZOOM);
                         } else if (i == 1) {
-                            this.zoom = Mth.clamp(this.zoom - 0.12F, 0.24F, 1.45F);
+                            this.zoom = Mth.clamp(this.zoom - 0.10F, MIN_ZOOM, MAX_ZOOM);
                         } else {
                             this.branchFilterIdx = 0;
                             this.zoom = DEFAULT_ZOOM;
@@ -900,12 +937,21 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                     }
                     fx += fw + 2;
                 }
+                // Archives draggable scrollbar hit check
+                int sbX = vpX + VP_W - 11;
+                int sbY = vpY + 28;
+                int sbH = VP_H - 33;
+                if (mouseIn(mx, my, sbX, sbY, 9, sbH)) {
+                    this.draggingArchiveScroll = true;
+                    updateArchiveScrollFromMouse(mouseY, sbY, sbH);
+                    return true;
+                }
                 // Accordion expand/collapse clicks
                 List<ExperimentRecord> filtered = filteredArchives();
                 int cy = vpY + 28;
                 for (int i = this.archiveScroll; i < filtered.size() && cy < vpY + VP_H - 18; i++) {
                     int cardH = (i == this.expandedArchiveIdx) ? 38 : 21;
-                    if (mouseIn(mx, my, vpX + 5, cy, VP_W - 10, cardH)) {
+                    if (mouseIn(mx, my, vpX + 5, cy, VP_W - 18, cardH)) {
                         this.expandedArchiveIdx = (this.expandedArchiveIdx == i) ? -1 : i;
                         this.playButtonSound();
                         return true;
@@ -940,8 +986,22 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    private void updateArchiveScrollFromMouse(double mouseY, int sbY, int sbH) {
+        int maxScroll = Math.max(0, filteredArchives().size() - 3);
+        if (maxScroll <= 0) {
+            this.archiveScroll = 0;
+            return;
+        }
+        float frac = Mth.clamp((float) ((mouseY - sbY) / Math.max(1.0, sbH)), 0.0F, 1.0F);
+        this.archiveScroll = Math.round(frac * maxScroll);
+    }
+
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.draggingArchiveScroll && button == 0 && this.activeView == VIEW_ARCHIVES) {
+            updateArchiveScrollFromMouse(mouseY, this.topPos + VP_Y + 28, VP_H - 33);
+            return true;
+        }
         if (this.draggingTree && button == 0 && this.activeView == VIEW_TREE) {
             this.panX = Mth.clamp(this.dragStartPanX + (float) (mouseX - this.dragStartMouseX), -1350.0F, 1350.0F);
             this.panY = Mth.clamp(this.dragStartPanY + (float) (mouseY - this.dragStartMouseY), -980.0F, 980.0F);
@@ -952,6 +1012,10 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingArchiveScroll) {
+            this.draggingArchiveScroll = false;
+            return true;
+        }
         if (button == 0 && this.draggingTree) {
             this.draggingTree = false;
             return true;
@@ -966,7 +1030,7 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         if (mouseIn(mouseX, mouseY, vpX, vpY, VP_W, VP_H)) {
             if (this.activeView == VIEW_TREE) {
                 float oldZoom = this.zoom;
-                float nextZoom = Mth.clamp(oldZoom + (float) scrollY * 0.08F, 0.24F, 1.45F);
+                float nextZoom = Mth.clamp(oldZoom + (float) scrollY * 0.07F, MIN_ZOOM, MAX_ZOOM);
                 if (nextZoom != oldZoom) {
                     float localX = (float) mouseX - vpX;
                     float localY = (float) mouseY - vpY;
@@ -978,7 +1042,8 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                 }
                 return true;
             } else if (this.activeView == VIEW_ARCHIVES) {
-                this.archiveScroll = Math.max(0, this.archiveScroll - (scrollY > 0 ? 1 : -1));
+                int maxScroll = Math.max(0, filteredArchives().size() - 3);
+                this.archiveScroll = Mth.clamp(this.archiveScroll - (scrollY > 0 ? 1 : -1), 0, maxScroll);
                 return true;
             }
         }
