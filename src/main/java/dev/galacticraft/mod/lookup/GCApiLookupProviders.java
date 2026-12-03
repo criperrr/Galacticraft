@@ -44,6 +44,7 @@ import team.reborn.energy.api.EnergyStorage;
 public class GCApiLookupProviders {
     private static final BlockEntityType<? extends MachineBlockEntity>[] MACHINE_BLOCKS = new BlockEntityType[]{
             GCBlockEntityTypes.COAL_GENERATOR,
+            GCBlockEntityTypes.GEOTHERMAL_GENERATOR,
             GCBlockEntityTypes.BASIC_SOLAR_PANEL,
             GCBlockEntityTypes.ADVANCED_SOLAR_PANEL,
             GCBlockEntityTypes.CIRCUIT_FABRICATOR,
