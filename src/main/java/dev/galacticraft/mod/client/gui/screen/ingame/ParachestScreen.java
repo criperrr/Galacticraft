@@ -43,16 +43,20 @@ import net.minecraft.world.entity.player.Inventory;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Classic Minecraft Parachest cargo capsule screen wrapped in an orbital titanium frame with
+ * red-and-white parachute canopy trim, suspension rigging lines, and a recessed Dark-OLED fuel tank.
+ */
 public class ParachestScreen extends AbstractContainerScreen<ParachestMenu> {
-    private static ResourceLocation[] parachestTexture = new ResourceLocation[4];
+    private static final ResourceLocation[] PARACHEST_TEXTURES = new ResourceLocation[4];
 
     static {
         for (int i = 0; i < 4; i++) {
-            parachestTexture[i] = Constant.id("textures/gui/chest_" + i * 18 + ".png");
+            PARACHEST_TEXTURES[i] = Constant.id("textures/gui/chest_" + i * 18 + ".png");
         }
     }
 
-    private int inventorySlots = 0;
+    private final int inventorySlots;
 
     public ParachestScreen(ParachestMenu abstractContainerMenu, Inventory inventory, Component component) {
         super(abstractContainerMenu, inventory, component);
@@ -66,41 +70,55 @@ public class ParachestScreen extends AbstractContainerScreen<ParachestMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float f, int mouseX, int mouseY) {
-        ResourceLocation texture = parachestTexture[(this.inventorySlots - 3) / 18];
+        ResourceLocation texture = PARACHEST_TEXTURES[(this.inventorySlots - 3) / 18];
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        // Classic Minecraft Parachest interior framed with an orbital parachute aerospace border
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        GCGuiTheme.drawOutline(graphics, i - 2, j - 2, this.imageWidth + 4, this.imageHeight + 4, GCGuiTheme.CHASSIS_OUTLINE);
+
+        // Outer aerospace titanium capsule bezel + red-and-white parachute canopy scallop banner
+        GCGuiTheme.drawChassis(graphics, i - 6, j - 10, this.imageWidth + 12, this.imageHeight + 16);
+        for (int sx = 0; sx < this.imageWidth - 4; sx += 12) {
+            int segW = Math.min(6, this.imageWidth - 4 - sx);
+            graphics.fill(i + 2 + sx, j - 7, i + 2 + sx + segW, j - 3, 0xFFE85442);
+            graphics.fill(i + 2 + sx, j - 7, i + 2 + sx + segW, j - 6, 0xFFFF8A78);
+            if (sx + 6 < this.imageWidth - 4) {
+                int w2 = Math.min(6, this.imageWidth - 4 - (sx + 6));
+                graphics.fill(i + 8 + sx, j - 7, i + 8 + sx + w2, j - 3, 0xFFEBF2FA);
+            }
+        }
+        // Subtle parachute suspension cords anchoring the classic chest inside the capsule frame
+        GCGuiTheme.drawSegment(graphics, i - 3, j - 2, i + 3, j + 4, 1, 0x99DCEAFA);
+        GCGuiTheme.drawSegment(graphics, i + this.imageWidth + 2, j - 2, i + this.imageWidth - 4, j + 4, 1, 0x99DCEAFA);
         GCGuiTheme.drawOutline(graphics, i - 1, j - 1, this.imageWidth + 2, this.imageHeight + 2, GCGuiTheme.AMBER);
+
+        // Authentic Minecraft chest interior
         graphics.blit(texture, i, j, 0, 0, this.imageWidth, this.imageHeight);
 
         var container = getMenu().getContainer();
-
         if (container instanceof ScalableFuelLevel scalable) {
             final int width = 34;
             final int height = 28;
-            final int X = i + 17;
-            final int Y = j + (this.inventorySlots == 3 ? 40 : 42) - height + this.inventorySlots * 2;
+            final int tankX = i + 17;
+            final int tankY = j + (this.inventorySlots == 3 ? 40 : 42) - height + this.inventorySlots * 2;
             final long capacity = FluidConstants.BUCKET * 5;
             final long amount = (long) scalable.getScaledFuelLevel(capacity);
 
-            GCGuiTheme.drawTankFrame(graphics, X, Y, width, height, DrawableUtil.mouseIn(mouseX, mouseY, X - 1, Y - 1, width + 2, height + 2));
+            GCGuiTheme.drawTankFrame(graphics, tankX, tankY, width, height, DrawableUtil.mouseIn(mouseX, mouseY, tankX - 1, tankY - 1, width + 2, height + 2));
             if (amount > 0) {
-                graphics.enableScissor(X, Y, X + width, Y + height);
-                GraphicsUtil.drawFluid(graphics, X, Y, width, height, capacity, FluidVariant.of(GCFluids.FUEL), amount);
+                graphics.enableScissor(tankX, tankY, tankX + width, tankY + height);
+                GraphicsUtil.drawFluid(graphics, tankX, tankY, width, height, capacity, FluidVariant.of(GCFluids.FUEL), amount);
                 graphics.disableScissor();
             }
 
             boolean primary = true;
-            for (int y = Y + height - 3; y > Y; y -= 3) {
-                graphics.hLine(X, X + (primary ? 9 : 7), y, 0xFFB31212);
+            for (int y = tankY + height - 3; y > tankY; y -= 3) {
+                graphics.hLine(tankX, tankX + (primary ? 9 : 7), y, 0xFFB31212);
                 primary = !primary;
             }
 
-            if (DrawableUtil.mouseIn(mouseX, mouseY, X - 1, Y - 1, width + 2, height + 2)) {
+            if (DrawableUtil.mouseIn(mouseX, mouseY, tankX - 1, tankY - 1, width + 2, height + 2)) {
                 RenderSystem.disableDepthTest();
-                graphics.fill(X, Y, X + width, Y + height, 0x80ffffff);
+                graphics.fill(tankX, tankY, tankX + width, tankY + height, 0x80ffffff);
                 RenderSystem.enableDepthTest();
 
                 List<Component> list = new ArrayList<>();

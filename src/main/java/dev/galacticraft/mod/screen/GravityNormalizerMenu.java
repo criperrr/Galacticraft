@@ -59,7 +59,7 @@ public class GravityNormalizerMenu extends MachineMenu<GravityNormalizerBlockEnt
     }
 
     public GravityNormalizerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, inv, pos, 8, 84);
+        super(GCMenuTypes.GRAVITY_NORMALIZER, syncId, inv, pos, 51, 124);
         this.blockPos = pos;
     }
 

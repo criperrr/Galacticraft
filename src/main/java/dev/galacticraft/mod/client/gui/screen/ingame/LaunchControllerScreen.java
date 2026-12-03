@@ -29,6 +29,7 @@ import dev.galacticraft.api.universe.celestialbody.landable.Landable;
 import dev.galacticraft.impl.universe.display.config.IconCelestialDisplayConfig;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.entity.machine.AutoLaunchMode;
 import dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity;
@@ -50,6 +51,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -143,10 +145,15 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 22;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 132;
+    }
+
+    @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return GCGuiTheme.SlotRole.ENERGY;
     }
 
     public static void onDestinationsSynced(@NotNull SyncLaunchDestinationsPayload payload) {
@@ -157,10 +164,11 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
 
     @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
         int badgeW = this.font.width(this.currentStatusBadgeLabel()) + 8;
-        int maxTitleW = Math.max(40, SCREEN_W - badgeW - 18);
+        int maxTitleW = Math.max(40, SCREEN_W - badgeW - 24);
         String clipped = this.font.plainSubstrByWidth(this.title.getString(), maxTitleW);
-        graphics.drawString(this.font, clipped, 8, 6, 0xFFEAF6FF, true);
+        graphics.drawString(this.font, clipped, 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
     }
 
     private String currentStatusBadgeLabel() {
@@ -917,17 +925,17 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         int effMy = this.pickerOpen ? -9999 : mouseY;
 
         this.drawHeaderStatusBadge(graphics, x, y);
+        GCGuiTheme.drawPipeFlowH(graphics, x + 25, y + 44, 6, GCGuiTheme.CYAN, this.menu.padLinked, animSeconds, false);
 
         // =====================================================================
         // CARD 1: PLATFORM NAME & DESTINATION BUTTON WITH PLANET ICON (y+22..72)
         // =====================================================================
-        int card1Border = this.menu.frequencyConflict ? 0xFFE84545 : (this.menu.destinationValid ? 0xFF2D6A56 : 0xFF28435C);
-        graphics.fill(x + 31, y + 22, x + 216, y + 72, 0xFF0A131E);
-        graphics.renderOutline(x + 31, y + 22, 185, 50, card1Border);
+        int card1Border = this.menu.frequencyConflict ? GCGuiTheme.CORAL : (this.menu.destinationValid ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER);
+        GCGuiTheme.drawOledPanel(graphics, x + 31, y + 22, 185, 50, card1Border, false);
 
         // Row 1: Platform Name + OK
         graphics.drawString(this.font, Component.translatable(Translations.Ui.LANDING_PAD_NAME), x + 35, y + 27, 0xFF9AC2D8, false);
-        this.drawAerospaceBtn(graphics, x + 183, y + 25, 29, 11, "OK", effMx, effMy, false, 0xFF15344E, 0xFF38BDF8);
+        this.drawAerospaceBtn(graphics, x + 183, y + 25, 29, 11, "OK", effMx, effMy, false, 0xFF15344E, GCGuiTheme.CYAN);
 
         // Row 2: Main Destination Button with Planet Icon + Pad Name
         int btnX = x + 35;
@@ -940,10 +948,7 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
                 : null;
         Registry<CelestialBody<?, ?>> reg = this.getCelestialRegistry();
 
-        int btnFill = destEntry != null ? (destHov ? 0xFF164336 : 0xFF0E2F26) : (destHov ? 0xFF17314A : 0xFF102030);
-        int btnBorder = destHov ? 0xFF7BE8FF : (destEntry != null ? 0xFF34D399 : 0xFF2B4662);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnFill);
-        graphics.renderOutline(btnX, btnY, btnW, btnH, btnBorder);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, destHov, destEntry != null, destEntry != null ? GCGuiTheme.EMERALD : GCGuiTheme.CYAN);
 
         ResourceLocation destIcon = destEntry != null ? getIconForDimension(destEntry.dimensionId(), reg) : ICON_SOL;
         drawCelestialIcon(graphics, destIcon, btnX + 3, btnY + 3, 14);
@@ -984,19 +989,17 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         // CARD 2: TRIGGER MODE, QUICK TIMERS & COMPACT PROGRESS BAR (y+75..113)
         // =====================================================================
         AutoLaunchMode mode = this.menu.getAutoLaunchMode();
-        graphics.fill(x + 31, y + CARD2_Y, x + 216, y + CARD2_Y + 38, 0xFF0A131E);
-        graphics.renderOutline(x + 31, y + CARD2_Y, 185, 38, mode.isTimed() ? 0xFF2E5D7E : 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, x + 31, y + CARD2_Y, 185, 38, mode.isTimed() ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, false);
 
-        this.drawAerospaceBtn(graphics, x + 35, y + CARD2_Y + 3, 14, 13, "<", effMx, effMy, false, 0xFF122334, 0xFF38BDF8);
+        this.drawAerospaceBtn(graphics, x + 35, y + CARD2_Y + 3, 14, 13, "<", effMx, effMy, false, 0xFF122334, GCGuiTheme.CYAN);
         Component modeText = mode == AutoLaunchMode.CUSTOM_DELAY
                 ? Component.translatable(mode.translationKey(), formatDuration(this.menu.customDelaySeconds))
                 : Component.translatable(mode.translationKey());
         boolean modeHov = mouseIn(effMx, effMy, x + 51, y + CARD2_Y + 3, 145, 13);
-        graphics.fill(x + 51, y + CARD2_Y + 3, x + 196, y + CARD2_Y + 16, modeHov ? 0xFF17314A : 0xFF102030);
-        graphics.renderOutline(x + 51, y + CARD2_Y + 3, 145, 13, modeHov ? 0xFF38BDF8 : 0xFF2B4662);
+        GCGuiTheme.drawAerospaceButton(graphics, x + 51, y + CARD2_Y + 3, 145, 13, modeHov, true, GCGuiTheme.CYAN);
         String modeStr = this.font.plainSubstrByWidth(modeText.getString(), 138);
-        graphics.drawString(this.font, modeStr, x + 51 + (145 - this.font.width(modeStr)) / 2, y + CARD2_Y + 6, 0xFFEAF6FF, false);
-        this.drawAerospaceBtn(graphics, x + 198, y + CARD2_Y + 3, 14, 13, ">", effMx, effMy, false, 0xFF122334, 0xFF38BDF8);
+        graphics.drawString(this.font, modeStr, x + 51 + (145 - this.font.width(modeStr)) / 2, y + CARD2_Y + 6, GCGuiTheme.TEXT_PRIMARY, false);
+        this.drawAerospaceBtn(graphics, x + 198, y + CARD2_Y + 3, 14, 13, ">", effMx, effMy, false, 0xFF122334, GCGuiTheme.CYAN);
 
         int activeDelaySec = this.activeDisplayDelaySeconds();
         for (int i = 0; i < PRESET_SECONDS.length; i++) {
@@ -1032,8 +1035,7 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         // =====================================================================
         // CARD 3: SYSTEM TOGGLES & MANUAL LAUNCH COMMAND (y+117..134)
         // =====================================================================
-        graphics.fill(x + 31, y + CARD3_Y, x + 216, y + CARD3_Y + 17, 0xFF0A131E);
-        graphics.renderOutline(x + 31, y + CARD3_Y, 185, 17, 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, x + 31, y + CARD3_Y, 185, 17, GCGuiTheme.OLED_BORDER, false);
 
         String autoLbl = Component.translatable(Translations.Ui.LAUNCH_CONTROLLER_AUTO_LAUNCH, this.menu.autoLaunchEnabled ? "ON" : "OFF").getString();
         this.drawAerospaceBtn(
@@ -1091,10 +1093,9 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         int mx = this.leftPos + MODAL_X;
         int my = this.topPos + MODAL_Y;
 
-        // Scrim + sleek aerospace modal chassis
+        // Scrim + sleek aerospace modal OLED
         graphics.fill(mx - 3, my - 3, mx + MODAL_W + 3, my + MODAL_H + 3, 0xBB02060B);
-        graphics.fill(mx, my, mx + MODAL_W, my + MODAL_H, 0xFC08111B);
-        graphics.renderOutline(mx, my, MODAL_W, MODAL_H, 0xFF38BDF8);
+        GCGuiTheme.drawOledPanel(graphics, mx, my, MODAL_W, MODAL_H, GCGuiTheme.CYAN, false);
 
         // Header bar with Back (<), Step Title / Breadcrumb, Close (X)
         graphics.fill(mx + 1, my + 1, mx + MODAL_W - 1, my + 18, 0xFF102438);
@@ -1225,9 +1226,9 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
         }
         int bw = this.font.width(badge) + 8;
         int bx = x + SCREEN_W - bw - 6;
-        graphics.fill(bx, y + 4, bx + bw, y + 15, bg);
-        graphics.renderOutline(bx, y + 4, bw, 11, fg);
-        graphics.drawString(this.font, badge, bx + 4, y + 6, fg, false);
+        graphics.fill(bx, y + 3, bx + bw, y + 14, bg);
+        GCGuiTheme.drawOutline(graphics, bx, y + 3, bw, 11, fg);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(badge), bx + bw / 2, y + 5, fg, 0.78F, 1, bw - 4);
     }
 
     private void drawAerospaceBtn(
@@ -1244,21 +1245,10 @@ public class LaunchControllerScreen extends GCMachineScreen<LaunchControllerBloc
             int borderColor
     ) {
         boolean hov = mouseIn(mx, my, x, y, w, h);
-        int bg = hov ? brighten(fillColor) : fillColor;
-        int border = hov ? 0xFF7BE8FF : borderColor;
-        g.fill(x, y, x + w, y + h, bg);
-        g.renderOutline(x, y, w, h, border);
-        int textCol = highlighted || hov ? 0xFFFFFFFF : 0xFFCBD5E1;
+        GCGuiTheme.drawAerospaceButton(g, x, y, w, h, hov, highlighted, borderColor);
+        int textCol = highlighted ? borderColor : (hov ? GCGuiTheme.TEXT_PRIMARY : 0xFFCBD5E1);
         String clipped = this.font.plainSubstrByWidth(label, w - 4);
         g.drawString(this.font, clipped, x + (w - this.font.width(clipped)) / 2, y + (h - 7) / 2, textCol, false);
-    }
-
-    private static int brighten(int argb) {
-        int a = (argb >>> 24) & 0xFF;
-        int r = Math.min(255, ((argb >>> 16) & 0xFF) + 22);
-        int g = Math.min(255, ((argb >>> 8) & 0xFF) + 22);
-        int b = Math.min(255, (argb & 0xFF) + 22);
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private void renderControlTooltips(int mouseX, int mouseY) {

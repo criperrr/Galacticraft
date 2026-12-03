@@ -38,6 +38,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -65,15 +66,31 @@ public class GeologicalAnalyzerScreen extends GCMachineScreen<GeologicalAnalyzer
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 24;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 116;
     }
 
     @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == GeologicalAnalyzerBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == GeologicalAnalyzerBlockEntity.SPECIMEN_SLOT || idx == GeologicalAnalyzerBlockEntity.REAGENT_SLOT) {
+            return GCGuiTheme.SlotRole.INPUT;
+        }
+        if (idx == GeologicalAnalyzerBlockEntity.LASER_UPGRADE_SLOT || idx == GeologicalAnalyzerBlockEntity.DETECTOR_UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.OUTPUT;
+    }
+
+    @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "GEOLOGICAL SPECTROMETER", 8, 6, 0xFFEAF6FF, true);
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "GEOLOGICAL SPECTROMETER", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
     }
 
     @Override
@@ -192,15 +209,14 @@ public class GeologicalAnalyzerScreen extends GCMachineScreen<GeologicalAnalyzer
         int btnW = sw - 8;
         int btnH = 14;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, ready ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && ready, ready, ready ? GCGuiTheme.EMERALD : 0xFF475569);
         if (!ready && this.lockHoldSec > 0.02F) {
-            int holdW = Math.round((this.lockHoldSec / 1.2F) * btnW);
-            graphics.fill(btnX, btnY, btnX + holdW, btnY + btnH, 0x5534D399);
+            int holdW = Math.round((this.lockHoldSec / 1.2F) * (btnW - 2));
+            graphics.fill(btnX + 1, btnY + 1, btnX + 1 + holdW, btnY + btnH - 1, 0x553AD984);
         }
-        graphics.renderOutline(btnX, btnY, btnW, btnH, ready ? 0xFF34D399 : 0xFF475569);
         String bLbl = ready ? (nativeBonus ? "LOCK (+50% NAT)" : "LOCK SPECTRUM")
                 : (peakNm < 360 && laserTier < 2 ? "NEED UV LASER" : (snr >= 90 ? "HOLDING LOCK..." : "TUNE nm + mW"));
-        graphics.drawString(this.font, bLbl, btnX + (btnW - this.font.width(bLbl)) / 2, btnY + 3, ready ? 0xFF68F5B2 : 0xFF94A3B8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bLbl), btnX + btnW / 2, btnY + 4, ready ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1, btnW - 6);
 
         if (this.menu.itemStorage.slot(GeologicalAnalyzerBlockEntity.LASER_UPGRADE_SLOT).isEmpty()
                 && mouseIn(mouseX, mouseY, x + 197, y + 53, 18, 18)) {

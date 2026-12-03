@@ -23,6 +23,9 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.api.platform.PlatformSize;
+import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
@@ -46,13 +49,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Sleek dark-slate Aerospace HUD ({@code 232x162}) for the standalone {@code LANDING_PAD_TERMINAL}
- * (dedicated open-sky flat landing pad separate from the VAB rocket assembly hangar).
+ * Modernized V4 Aerospace HUD ({@code 248x174}) for the standalone {@code LANDING_PAD_TERMINAL}
+ * with brushed titanium chassis, recessed Dark-OLED telemetry cards, illuminated pad beacon
+ * preview sprite, and elevated metallic controls.
  */
 @Environment(EnvType.CLIENT)
 public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPadTerminalMenu> {
-    private static final int SCREEN_W = 232;
-    private static final int SCREEN_H = 162;
+    private static final int SCREEN_W = 248;
+    private static final int SCREEN_H = 174;
 
     private EditBox nameBox;
     private String lastSyncedName = null;
@@ -68,7 +72,7 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
         super.init();
         LandingPadTerminalBlockEntity be = this.menu.getTerminal();
         String initialName = be != null ? be.getPadName() : "";
-        this.nameBox = new EditBox(this.font, this.leftPos + 48, this.topPos + 27, 134, 12, Component.translatable(Translations.Ui.LANDING_PAD_NAME));
+        this.nameBox = new EditBox(this.font, this.leftPos + 48, this.topPos + 27, 146, 12, Component.translatable(Translations.Ui.LANDING_PAD_NAME));
         this.nameBox.setMaxLength(ModularPadHost.MAX_PAD_NAME_LENGTH);
         this.nameBox.setValue(initialName);
         this.nameBox.setTextColor(0xFF7BE8FF);
@@ -146,7 +150,7 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
             int y = this.topPos;
 
             // Save name
-            if (this.mouseIn(mouseX, mouseY, x + 186, y + 27, 36, 12)) {
+            if (this.mouseIn(mouseX, mouseY, x + 198, y + 27, 38, 12)) {
                 this.saveNameAndBlur();
                 return true;
             }
@@ -155,18 +159,18 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
             if (!be.isPadFormed()) {
                 PlatformSize[] sizes = PlatformSize.values();
                 int idx = be.getPadSize().ordinal();
-                if (this.mouseIn(mouseX, mouseY, x + 12, y + 58, 16, 14)) {
+                if (this.mouseIn(mouseX, mouseY, x + 14, y + 60, 16, 15)) {
                     this.sendAction(LandingPadTerminalActionPayload.ACTION_SET_SIZE, (idx - 1 + sizes.length) % sizes.length, "");
                     return true;
                 }
-                if (this.mouseIn(mouseX, mouseY, x + 108, y + 58, 16, 14)) {
+                if (this.mouseIn(mouseX, mouseY, x + 98, y + 60, 16, 15)) {
                     this.sendAction(LandingPadTerminalActionPayload.ACTION_SET_SIZE, (idx + 1) % sizes.length, "");
                     return true;
                 }
             }
 
             // Form / Disassemble Pad
-            if (this.mouseIn(mouseX, mouseY, x + 130, y + 58, 92, 14)) {
+            if (this.mouseIn(mouseX, mouseY, x + 120, y + 60, 74, 15)) {
                 if (be.isPadFormed()) {
                     if (!be.isRocketDocked() && !be.isLaunchSequenceActive()) {
                         this.sendAction(LandingPadTerminalActionPayload.ACTION_DISASSEMBLE_PAD, 0, "");
@@ -180,17 +184,17 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
             // Docked rocket actions
             if (be.isRocketDocked()) {
                 if (be.isLaunchSequenceActive()) {
-                    if (this.mouseIn(mouseX, mouseY, x + 154, y + 134, 68, 16)) {
+                    if (this.mouseIn(mouseX, mouseY, x + 162, y + 144, 72, 16)) {
                         this.sendAction(LandingPadTerminalActionPayload.ACTION_ABORT_LAUNCH, 0, "");
                         return true;
                     }
                 } else {
-                    if (this.mouseIn(mouseX, mouseY, x + 12, y + 134, 66, 16)
+                    if (this.mouseIn(mouseX, mouseY, x + 14, y + 144, 68, 16)
                             && this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isCreative()) {
                         this.sendAction(LandingPadTerminalActionPayload.ACTION_CREATIVE_FILL, 0, "");
                         return true;
                     }
-                    if (this.mouseIn(mouseX, mouseY, x + 83, y + 134, 66, 16)) {
+                    if (this.mouseIn(mouseX, mouseY, x + 88, y + 144, 68, 16)) {
                         this.sendAction(LandingPadTerminalActionPayload.ACTION_INSPECT_CARGO, 0, "");
                         return true;
                     }
@@ -204,96 +208,97 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
     protected void renderLabels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
         String badge = this.statusBadgeText(this.menu.getTerminal());
         int bw = this.font.width(badge) + 8;
-        int maxTitleW = Math.max(40, SCREEN_W - bw - 18);
+        int maxTitleW = Math.max(40, SCREEN_W - bw - 26);
         String clipped = this.font.plainSubstrByWidth(this.title.getString(), maxTitleW);
-        graphics.drawString(this.font, clipped, 8, 6, 0xFFEAF6FF, true);
+        graphics.drawString(this.font, clipped, 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
     }
 
     @Override
     protected void renderBg(@NotNull GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         int x = this.leftPos;
         int y = this.topPos;
+        float animSeconds = GCGuiAnimator.getCalmSeconds(this.minecraft != null ? this.minecraft.level : null, partialTick);
         LandingPadTerminalBlockEntity be = this.menu.getTerminal();
-
-        ResearchWorkbenchScreen.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
 
         boolean formed = be != null && be.isPadFormed();
         boolean docked = be != null && be.isRocketDocked();
         boolean launching = be != null && be.isLaunchSequenceActive();
 
-        // Top-right badge
+        int statusCol = launching ? GCGuiTheme.AMBER_HOT : (docked ? GCGuiTheme.EMERALD : (formed ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED));
+        GCGuiTheme.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
+        GCGuiTheme.drawStatusLed(graphics, x + 8, y + 6, statusCol, animSeconds);
+
+        // Top-right status badge inside header bar
         String badge = this.statusBadgeText(be);
-        int badgeFg = launching ? 0xFF38BDF8 : (docked ? 0xFF34D399 : (formed ? 0xFF7BE8FF : 0xFFFBBF24));
         int bw = this.font.width(badge) + 8;
-        graphics.fill(x + SCREEN_W - bw - 6, y + 4, x + SCREEN_W - 6, y + 15, 0xFF0E1B29);
-        graphics.renderOutline(x + SCREEN_W - bw - 6, y + 4, bw, 11, badgeFg);
-        graphics.drawString(this.font, badge, x + SCREEN_W - bw - 2, y + 6, badgeFg, false);
+        graphics.fill(x + SCREEN_W - bw - 8, y + 3, x + SCREEN_W - 8, y + 14, 0xFF0D1520);
+        GCGuiTheme.drawOutline(graphics, x + SCREEN_W - bw - 8, y + 3, bw, 11, statusCol);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(badge), x + SCREEN_W - bw / 2 - 8, y + 5, statusCol, 0.78F, 1, bw - 4);
 
-        // Card 1: Name
-        graphics.fill(x + 8, y + 22, x + SCREEN_W - 8, y + 45, 0xFF0A131E);
-        graphics.renderOutline(x + 8, y + 22, SCREEN_W - 16, 23, 0xFF28435C);
-        graphics.drawString(this.font, Component.translatable(Translations.Ui.LANDING_PAD_NAME), x + 12, y + 29, 0xFF7BE8FF, false);
-        this.drawBtn(graphics, x + 186, y + 27, 36, 12, "OK", mouseX, mouseY, true, 0xFF15344E, 0xFF38BDF8);
+        // Card 1: Name + OK (y+21..44)
+        GCGuiTheme.drawOledPanel(graphics, x + 8, y + 21, SCREEN_W - 16, 23, GCGuiTheme.OLED_BORDER, false);
+        graphics.drawString(this.font, Component.translatable(Translations.Ui.LANDING_PAD_NAME), x + 14, y + 29, GCGuiTheme.CYAN, false);
+        this.drawBtn(graphics, x + 198, y + 27, 38, 12, "OK", mouseX, mouseY, true, GCGuiTheme.EMERALD);
 
-        // Card 2: Flat Landing Deck Size & Formation
-        graphics.fill(x + 8, y + 49, x + SCREEN_W - 8, y + 82, 0xFF0A131E);
-        graphics.renderOutline(x + 8, y + 49, SCREEN_W - 16, 33, formed ? 0xFF2D6A56 : 0xFF28435C);
-
+        // Card 2: Deck Size + Form/Disassemble + Illuminated Pad Beacon Preview (y+48..86)
+        GCGuiTheme.drawOledPanel(graphics, x + 8, y + 48, SCREEN_W - 16, 38, formed ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER, false);
         PlatformSize size = be != null ? be.getPadSize() : PlatformSize.SIZE_3X3;
         int deckSpan = size.padDeckWidth();
-        this.drawBtn(graphics, x + 12, y + 58, 16, 14, "<", mouseX, mouseY, !formed, 0xFF122334, 0xFF38BDF8);
+        this.drawBtn(graphics, x + 14, y + 60, 16, 15, "<", mouseX, mouseY, !formed, GCGuiTheme.CYAN);
         String sizeLabel = "Deck " + deckSpan + "x" + deckSpan;
-        graphics.fill(x + 30, y + 58, x + 106, y + 72, 0xFF0E1B29);
-        graphics.renderOutline(x + 30, y + 58, 76, 14, 0xFF2B4662);
-        graphics.drawString(this.font, sizeLabel, x + 30 + (76 - this.font.width(sizeLabel)) / 2, y + 61, 0xFFEAF6FF, false);
-        this.drawBtn(graphics, x + 108, y + 58, 16, 14, ">", mouseX, mouseY, !formed, 0xFF122334, 0xFF38BDF8);
+        graphics.fill(x + 32, y + 60, x + 96, y + 75, 0xFF09111C);
+        GCGuiTheme.drawOutline(graphics, x + 32, y + 60, 64, 15, 0xFF2A3E58);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(sizeLabel), x + 64, y + 64, GCGuiTheme.CYAN, 0.80F, 1, 60);
+        this.drawBtn(graphics, x + 98, y + 60, 16, 15, ">", mouseX, mouseY, !formed, GCGuiTheme.CYAN);
 
         String formLbl = Component.translatable(formed ? Translations.Ui.LANDING_PAD_DISASSEMBLE : Translations.Ui.LANDING_PAD_FORM).getString();
         boolean canToggleForm = !formed || (!docked && !launching);
-        this.drawBtn(
-                graphics, x + 130, y + 58, 92, 14, formLbl, mouseX, mouseY, canToggleForm,
-                formed ? 0xFF4C1D1D : 0xFF14532D,
-                formed ? 0xFFF87171 : 0xFF34D399
-        );
+        this.drawBtn(graphics, x + 120, y + 60, 74, 15, formLbl, mouseX, mouseY, canToggleForm, formed ? GCGuiTheme.CORAL : GCGuiTheme.EMERALD);
 
-        // Card 3: Docked Rocket Telemetry, Launch Countdown & Actions
-        graphics.fill(x + 8, y + 86, x + SCREEN_W - 8, y + 154, 0xFF0A131E);
-        graphics.renderOutline(x + 8, y + 86, SCREEN_W - 16, 68, launching ? 0xFF38BDF8 : (docked ? 0xFF34D399 : 0xFF28435C));
+        // Illuminated 3x3 pad beacon sprite on right of Card 2
+        GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.LANDING_PAD, x + 200, y + 52, 36, 30, 104, 74);
+
+        // Card 3: Docked Rocket Telemetry, Launch Countdown & Action Buttons (y+90..166)
+        GCGuiTheme.drawOledPanel(graphics, x + 8, y + 90, SCREEN_W - 16, 76, launching ? GCGuiTheme.AMBER_HOT : (docked ? GCGuiTheme.EMERALD : GCGuiTheme.OLED_BORDER), true);
 
         if (be != null && docked) {
             int fuelPct = Math.round(be.getRocketFuelPercent());
             int cap = be.getRocketCargoSlotCapacity();
             int occ = SpatialRocketCargoHelper.countOccupiedCells(be.getRocketCargo(), cap);
-            graphics.drawString(this.font, "COMBUSTÍVEL: " + fuelPct + "%", x + 14, y + 93, 0xFF7BE8FF, false);
-            graphics.drawString(this.font, "CARGA: " + occ + " / " + cap + " slots", x + 14, y + 105, 0xFF68F5B2, false);
+            graphics.drawString(this.font, "COMBUSTÍVEL: " + fuelPct + "%", x + 14, y + 97, GCGuiTheme.AMBER_HOT, false);
+            int fuelBarX = x + 124;
+            int fuelBarW = 108;
+            graphics.fill(fuelBarX, y + 98, fuelBarX + fuelBarW, y + 104, 0xFF101824);
+            graphics.fill(fuelBarX, y + 98, fuelBarX + Math.round(fuelBarW * Mth.clamp(fuelPct / 100.0F, 0.0F, 1.0F)), y + 104, GCGuiTheme.AMBER_HOT);
+            graphics.drawString(this.font, "CARGA: " + occ + " / " + cap + " slots  •  BEACON ATIVO", x + 14, y + 110, GCGuiTheme.CYAN, false);
             if (launching) {
                 int ticksLeft = be.getLaunchCountdownTicks();
                 float frac = Mth.clamp(1.0F - (float) ticksLeft / (float) LandingPadTerminalBlockEntity.LAUNCH_COUNTDOWN_TOTAL_TICKS, 0.0F, 1.0F);
                 int barX = x + 14;
-                int barY = y + 118;
+                int barY = y + 124;
                 int barW = SCREEN_W - 28;
-                graphics.fill(barX, barY, barX + barW, barY + 10, 0xFF060C14);
-                graphics.renderOutline(barX, barY, barW, 10, 0xFF38BDF8);
+                graphics.fill(barX, barY, barX + barW, barY + 12, 0xFF1D140A);
+                GCGuiTheme.drawOutline(graphics, barX, barY, barW, 12, GCGuiTheme.AMBER_HOT);
                 int fillW = Math.round((barW - 2) * frac);
                 if (fillW > 0) {
-                    graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + 9, 0xFFF97316);
+                    graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + 11, 0x99F5A623);
                 }
                 String cd = String.format(Locale.ROOT, "IGNIÇÃO T-%.1fs", ticksLeft / 20.0F);
-                graphics.drawString(this.font, cd, barX + (barW - this.font.width(cd)) / 2, barY + 1, 0xFFFFFFFF, false);
+                graphics.drawString(this.font, cd, barX + (barW - this.font.width(cd)) / 2, barY + 2, 0xFFFFFFFF, false);
             } else {
-                graphics.drawString(this.font, "Pad de Pouso aberto (sem torre VAB)", x + 14, y + 118, 0xFF64748B, false);
+                graphics.drawString(this.font, "Pad de Pouso aberto (sem torre VAB)", x + 14, y + 125, GCGuiTheme.TEXT_MUTED, false);
             }
         } else {
             Component hint = Component.translatable(formed ? Translations.Ui.LANDING_PAD_WAITING : Translations.Ui.LANDING_PAD_UNFORMED_HINT);
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(hint.getString(), SCREEN_W - 28), x + 14, y + 98, 0xFF94A3B8, false);
-            graphics.drawString(this.font, "Conecte Launch Controller / Fuel / Cargo", x + 14, y + 112, 0xFF64748B, false);
+            graphics.drawString(this.font, this.font.plainSubstrByWidth(hint.getString(), SCREEN_W - 28), x + 14, y + 104, 0xFF94A3B8, false);
+            graphics.drawString(this.font, "Conecte Launch Controller / Fuel / Cargo", x + 14, y + 118, GCGuiTheme.CYAN, false);
         }
 
         boolean creative = this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isCreative();
-        this.drawBtn(graphics, x + 12, y + 134, 66, 16, "FUEL 100%", mouseX, mouseY, docked && creative && !launching, 0xFF155E75, 0xFF38BDF8);
-        this.drawBtn(graphics, x + 83, y + 134, 66, 16, "CARGA", mouseX, mouseY, docked && !launching, 0xFF1E3A5F, 0xFF60A5FA);
+        this.drawBtn(graphics, x + 14, y + 144, 68, 16, "FUEL 100%", mouseX, mouseY, docked && creative && !launching, GCGuiTheme.CYAN);
+        this.drawBtn(graphics, x + 88, y + 144, 68, 16, "CARGA", mouseX, mouseY, docked && !launching, GCGuiTheme.EMERALD);
         if (launching) {
-            this.drawBtn(graphics, x + 154, y + 134, 68, 16, "ABORTAR", mouseX, mouseY, true, 0xFF7F1D1D, 0xFFF87171);
+            this.drawBtn(graphics, x + 162, y + 144, 72, 16, "ABORTAR", mouseX, mouseY, true, GCGuiTheme.CORAL);
         }
 
         this.renderControlTooltips(mouseX, mouseY, size);
@@ -303,12 +308,12 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
         int x = this.leftPos;
         int y = this.topPos;
         int deckSpan = size.padDeckWidth();
-        if (this.mouseIn(mouseX, mouseY, x + 12, y + 58, 112, 14)) {
+        if (this.mouseIn(mouseX, mouseY, x + 14, y + 60, 100, 15)) {
             this.setTooltipForNextRenderPass(List.of(
                     Component.literal("Tamanho do Deck: " + deckSpan + "x" + deckSpan + " blocos").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
                     Component.literal("Recebe foguetes de diâmetro até " + size.getSerializedName()).withStyle(ChatFormatting.GRAY).getVisualOrderText()
             ));
-        } else if (this.mouseIn(mouseX, mouseY, x + 48, y + 27, 174, 12)) {
+        } else if (this.mouseIn(mouseX, mouseY, x + 48, y + 27, 188, 12)) {
             this.setTooltipForNextRenderPass(List.of(
                     Component.literal("Nome da Plataforma de Pouso").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
                     Component.literal("Sincroniza automaticamente com Launch Controllers ligados a este pad").withStyle(ChatFormatting.GRAY).getVisualOrderText()
@@ -316,34 +321,11 @@ public class LandingPadTerminalScreen extends AbstractContainerScreen<LandingPad
         }
     }
 
-    private void drawBtn(
-            GuiGraphics g,
-            int x,
-            int y,
-            int w,
-            int h,
-            String lbl,
-            int mx,
-            int my,
-            boolean enabled,
-            int fill,
-            int border
-    ) {
+    private void drawBtn(GuiGraphics g, int x, int y, int w, int h, String lbl, int mx, int my, boolean enabled, int accent) {
         boolean hov = enabled && this.mouseIn(mx, my, x, y, w, h);
-        int bg = enabled ? (hov ? brighten(fill) : fill) : 0xFF141B24;
-        int bd = enabled ? (hov ? 0xFF7BE8FF : border) : 0xFF283545;
-        g.fill(x, y, x + w, y + h, bg);
-        g.renderOutline(x, y, w, h, bd);
-        String clipped = this.font.plainSubstrByWidth(lbl, w - 4);
-        g.drawString(this.font, clipped, x + (w - this.font.width(clipped)) / 2, y + (h - 7) / 2, enabled ? 0xFFFFFFFF : 0xFF475569, false);
-    }
-
-    private static int brighten(int argb) {
-        int a = (argb >>> 24) & 0xFF;
-        int r = Math.min(255, ((argb >>> 16) & 0xFF) + 22);
-        int g = Math.min(255, ((argb >>> 8) & 0xFF) + 22);
-        int b = Math.min(255, (argb & 0xFF) + 22);
-        return (a << 24) | (r << 16) | (g << 8) | b;
+        GCGuiTheme.drawAerospaceButton(g, x, y, w, h, hov, enabled, enabled ? accent : 0xFF283545);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(lbl), x + w / 2, y + (h - 6) / 2,
+                enabled ? (hov ? 0xFFFFFFFF : accent) : 0xFF475569, 0.78F, 1, w - 6);
     }
 
     @Override

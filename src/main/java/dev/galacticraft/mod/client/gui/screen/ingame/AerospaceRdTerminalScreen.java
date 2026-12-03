@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.AerospaceRdTerminalBlockEntity;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
@@ -47,6 +48,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -129,15 +131,53 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         this.imageHeight = SCREEN_H;
         this.capacitorX = 176;
         this.capacitorY = 172;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 8;
         this.inventoryLabelY = 162;
     }
 
     @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == AerospaceRdTerminalBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT) {
+            return GCGuiTheme.SlotRole.INPUT;
+        }
+        if (idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT) {
+            return GCGuiTheme.SlotRole.OUTPUT;
+        }
+        if (idx == AerospaceRdTerminalBlockEntity.UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.GENERIC;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        int idx = slot.getContainerSlot();
+        return idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT
+                || idx == AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT
+                || idx == AerospaceRdTerminalBlockEntity.UPGRADE_SLOT;
+    }
+
+    @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "R&D CENTER", 8, 6, 0xFFEAF6FF, true);
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "R&D CENTER", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
+    }
+
+    @Override
+    protected void renderForeground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.renderForeground(graphics, mouseX, mouseY, delta);
+        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT).isEmpty()) {
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DOC"), this.leftPos + 212, this.topPos + 197, 0xFF536B85, 0.72F, 1, 16);
+        }
+        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT).isEmpty()) {
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("SCH"), this.leftPos + 252, this.topPos + 197, 0xFF536B85, 0.72F, 1, 16);
+        }
     }
 
     @Override
@@ -146,32 +186,28 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         int y = this.topPos;
         long timeMs = (long) (animSeconds * 2222.0F);
 
-        // Full brushed aerospace titanium chassis (cleanly covers 416x254)
-        GCGuiTheme.drawChassis(graphics, x, y, SCREEN_W, SCREEN_H);
-        graphics.fill(x + 2, y + 2, x + SCREEN_W - 2, y + 21, GCGuiTheme.HEADER_BG);
-        graphics.fill(x + 2, y + 21, x + SCREEN_W - 2, y + 22, 0xFF28435C);
-
-        // Science Points (SP) glowing KSP pill
+        // Science Points (SP) glowing KSP pill inside header bar
         int sp = ClientResearchCache.sciencePoints();
-        int spPillX = x + 74;
-        graphics.fill(spPillX, y + 4, spPillX + 66, y + 18, 0xFF0A2A3B);
-        graphics.renderOutline(spPillX, y + 4, 66, 14, 0xFF38BDF8);
+        int spPillX = x + 78;
+        graphics.fill(spPillX, y + 3, spPillX + 64, y + 14, 0xFF0A2233);
+        GCGuiTheme.drawOutline(graphics, spPillX, y + 3, 64, 11, GCGuiTheme.CYAN);
         String spTxt = sp + " SP";
-        graphics.drawString(this.font, spTxt, spPillX + (66 - this.font.width(spTxt)) / 2, y + 7, 0xFF7BE8FF, true);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(spTxt), spPillX + 32, y + 6, 0xFF7BE8FF, 0.80F, 1, 58);
 
-        // 3 Top Mode Tabs
-        drawTopTab(graphics, x + 146, y + 4, 72, 14, "TECH TREE", this.activeView == VIEW_TREE, 0xFF38BDF8, mouseX, mouseY);
-        drawTopTab(graphics, x + 222, y + 4, 92, 14, "SCIENCE ARCHIVES", this.activeView == VIEW_ARCHIVES, 0xFF34D399, mouseX, mouseY);
-        drawTopTab(graphics, x + 318, y + 4, 92, 14, "ATLAS & COMMNET", this.activeView == VIEW_ATLAS, 0xFFC084FC, mouseX, mouseY);
+        // 3 Top Aerospace Mode Tabs
+        drawTopTab(graphics, x + 146, y + 3, 72, 12, "TECH TREE", this.activeView == VIEW_TREE, GCGuiTheme.CYAN, mouseX, mouseY);
+        drawTopTab(graphics, x + 222, y + 3, 92, 12, "SCIENCE ARCHIVES", this.activeView == VIEW_ARCHIVES, GCGuiTheme.EMERALD, mouseX, mouseY);
+        drawTopTab(graphics, x + 318, y + 3, 92, 12, "ATLAS & COMMNET", this.activeView == VIEW_ATLAS, GCGuiTheme.INDIGO, mouseX, mouseY);
 
-        // Main left viewport frame
+        // Main left Dark-OLED viewport frame
         int vpX = x + VP_X;
         int vpY = y + VP_Y;
-        graphics.fill(vpX, vpY, vpX + VP_W, vpY + VP_H, 0xFF081019);
-        graphics.renderOutline(vpX, vpY, VP_W, VP_H, 0xFF28435C);
+        int vpBorder = this.activeView == VIEW_TREE ? GCGuiTheme.CYAN
+                : (this.activeView == VIEW_ARCHIVES ? GCGuiTheme.EMERALD : GCGuiTheme.INDIGO);
+        GCGuiTheme.drawOledPanel(graphics, vpX, vpY, VP_W, VP_H, vpBorder, false);
 
         switch (this.activeView) {
-            case VIEW_TREE -> renderKspTechTree(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY, timeMs);
+            case VIEW_TREE -> renderKspTechTree(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY, timeMs, animSeconds);
             case VIEW_ARCHIVES -> renderScienceArchives(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY);
             case VIEW_ATLAS -> renderAtlasAndCommNet(graphics, vpX, vpY, VP_W, VP_H, mouseX, mouseY);
             default -> {
@@ -181,51 +217,29 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         // Full-height Right Engineering Inspector Panel
         renderInspectorPanel(graphics, x + INS_X, y + INS_Y, INS_W, INS_H, mouseX, mouseY);
 
-        // Bottom Left Player Inventory & Utility Bay (y=168..248, x=6..282)
-        graphics.fill(x + 6, y + 168, x + 282, y + 248, 0xFF131B25);
-        graphics.renderOutline(x + 6, y + 168, 276, 80, 0xFF25374B);
+        // Etch Bay & Archive Core Dark-OLED Bay (x=198..280, y=170..246)
+        GCGuiTheme.drawOledPanel(graphics, x + 198, y + 170, 82, 76, GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ETCH & CORE"), x + 239, y + 175, GCGuiTheme.CYAN, 0.76F, 1, 74);
+        GCGuiTheme.drawPipeFlowH(graphics, x + 221, y + 197, 22, GCGuiTheme.CYAN, !this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT).isEmpty(), animSeconds, false);
 
-        // Draw crisp recessed slot backgrounds for 3x9 inv + 9 hotbar
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                drawSlotBox(graphics, x + 7 + col * 18, y + 171 + row * 18);
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            drawSlotBox(graphics, x + 7 + col * 18, y + 229);
-        }
-
-        // Capacitor frame + Charge slot
-        graphics.fill(x + 175, y + 171, x + 193, y + 221, 0xFF0B111A);
-        graphics.renderOutline(x + 175, y + 171, 18, 50, 0xFF2E435A);
-        drawSlotBox(graphics, x + 175, y + 227);
-
-        // Etch Bay & Archive Core Upgrade Bay (x=198..278)
-        graphics.fill(x + 198, y + 171, x + 278, y + 245, 0xFF0E1621);
-        graphics.renderOutline(x + 198, y + 171, 80, 74, 0xFF28435C);
-        graphics.drawString(this.font, "ETCH & CORE", x + 204, y + 175, 0xFF9AC2D8, false);
-        drawSlotBox(graphics, x + 203, y + 191);
-        drawSlotBox(graphics, x + 243, y + 191);
-        graphics.drawString(this.font, "->", x + 226, y + 196, 0xFF5CE0FF, false);
-        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_MEDIA_SLOT).isEmpty()) {
-            graphics.drawString(this.font, "DOC", x + 204, y + 196, 0xFF536B85, false);
-        }
-        if (this.menu.itemStorage.slot(AerospaceRdTerminalBlockEntity.SCHEMATIC_OUTPUT_SLOT).isEmpty()) {
-            graphics.drawString(this.font, "SCH", x + 244, y + 196, 0xFF536B85, false);
-        }
-
-        // Archive Core Upgrade Slot
-        drawSlotBox(graphics, x + 203, y + 227);
         int upTier = this.menu.getUpgradeTier();
         String upTxt = upTier == 2 ? "QUANTUM" : (upTier == 1 ? "COPROC" : "NO CORE");
-        int upCol = upTier == 2 ? 0xFFC084FC : (upTier == 1 ? 0xFF34D399 : 0xFF64748B);
-        graphics.drawString(this.font, upTxt, x + 224, y + 231, upCol, false);
+        int upCol = upTier == 2 ? GCGuiTheme.INDIGO : (upTier == 1 ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(upTxt), x + 225, y + 232, upCol, 0.76F, 0, 52);
         String unlockedSummary = ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount();
-        graphics.drawString(this.font, unlockedSummary, x + 224, y + 216, 0xFF34D399, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(unlockedSummary), x + 225, y + 217, GCGuiTheme.EMERALD, 0.76F, 0, 52);
     }
 
-    private void renderKspTechTree(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, long timeMs) {
+    private void renderKspTechTree(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY, long timeMs, float animSeconds) {
         graphics.enableScissor(vpX + 1, vpY + 1, vpX + vpW - 1, vpY + vpH - 1);
+
+        // Deep-space subtle twinkling stars + blueprint grid
+        for (int i = 0; i < 30; i++) {
+            int sx = vpX + 6 + ((i * 53 + 17) % (vpW - 12));
+            int sy = vpY + 16 + ((i * 29 + 11) % (vpH - 28));
+            int a = (int) ((0.35F + 0.65F * (0.5F + 0.5F * Mth.sin(animSeconds * 2.4F + i))) * 110.0F);
+            graphics.fill(sx, sy, sx + 1, sy + 1, (a << 24) | 0xCFE8FF);
+        }
 
         // Blueprint grid background that moves with Pan & Zoom
         int gridStep = Math.max(10, Math.round(24.0F * this.zoom));
@@ -238,14 +252,16 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             graphics.fill(vpX, gy, vpX + vpW, gy + 1, 0xFF0E1A28);
         }
 
-        // Concentric radial Era rings centered around Core Hub (0, 0)
+        // Concentric radial Era rings centered around Core Hub (0, 0) + Earth emblem
         int hubCenterX = worldToScreenX(vpX, NODE_W * 0.5F);
         int hubCenterY = worldToScreenY(vpY, NODE_H * 0.5F);
+        int earthSize = Mth.clamp(Math.round(52.0F * this.zoom), 16, 68);
+        GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, hubCenterX - earthSize / 2, hubCenterY - earthSize / 2, earthSize, earthSize, 36, 36);
         float[] ringRadiiWorld = {160.0F, 340.0F, 560.0F, 820.0F, 1080.0F};
         for (float rWorld : ringRadiiWorld) {
             int rPx = Math.round(rWorld * this.zoom);
             if (rPx >= 12 && rPx <= 1600) {
-                drawDottedCircle(graphics, hubCenterX, hubCenterY, rPx, 0xFF15273B);
+                drawDottedCircle(graphics, hubCenterX, hubCenterY, rPx, 0xFF1A314A);
             }
         }
 
@@ -394,9 +410,8 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             int bw = Math.max(22, this.font.width(lbl) + 6);
             boolean active = this.branchFilterIdx == i;
             boolean hov = mouseIn(mouseX, mouseY, bfx, bfy, bw, 11);
-            graphics.fill(bfx, bfy, bfx + bw, bfy + 11, active ? 0xEE143248 : (hov ? 0xDD112334 : 0xCC0A131E));
-            graphics.renderOutline(bfx, bfy, bw, 11, active ? accent : 0xFF283A52);
-            graphics.drawString(this.font, lbl, bfx + 3, bfy + 2, active ? accent : 0xFF94A3B8, false);
+            GCGuiTheme.drawAerospaceButton(graphics, bfx, bfy, bw, 11, hov, active, accent);
+            graphics.drawString(this.font, lbl, bfx + 3, bfy + 2, active ? accent : GCGuiTheme.TEXT_MUTED, false);
             bfx += bw + 2;
         }
 
@@ -408,10 +423,9 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         int rstX = vpX + vpW - 48;
         int rstY = vpY + vpH - 15;
         boolean rstHov = mouseIn(mouseX, mouseY, rstX, rstY, 44, 12);
-        graphics.fill(rstX, rstY, rstX + 44, rstY + 12, rstHov ? 0xFF1D3A54 : 0xFF102030);
-        graphics.renderOutline(rstX, rstY, 44, 12, 0xFF38BDF8);
+        GCGuiTheme.drawAerospaceButton(graphics, rstX, rstY, 44, 12, rstHov, true, GCGuiTheme.CYAN);
         String cLbl = "CENTER";
-        graphics.drawString(this.font, cLbl, rstX + (44 - this.font.width(cLbl)) / 2, rstY + 2, 0xFFEAF6FF, false);
+        graphics.drawString(this.font, cLbl, rstX + (44 - this.font.width(cLbl)) / 2, rstY + 2, GCGuiTheme.TEXT_PRIMARY, false);
     }
 
     private void renderScienceArchives(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY) {
@@ -423,9 +437,8 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             int fw = Math.max(26, this.font.width(lbl) + 6);
             boolean active = i == this.planetFilterIdx;
             boolean hov = mouseIn(mouseX, mouseY, fx, fy, fw, 12);
-            graphics.fill(fx, fy, fx + fw, fy + 12, active ? 0xFF164038 : (hov ? 0xFF142436 : 0xFF0D1622));
-            graphics.renderOutline(fx, fy, fw, 12, active ? 0xFF34D399 : 0xFF283A52);
-            graphics.drawString(this.font, lbl, fx + 3, fy + 2, active ? 0xFF68F5B2 : 0xFF94A3B8, false);
+            GCGuiTheme.drawAerospaceButton(graphics, fx, fy, fw, 12, hov, active, GCGuiTheme.EMERALD);
+            graphics.drawString(this.font, lbl, fx + 3, fy + 2, active ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, false);
             fx += fw + 2;
         }
 
@@ -483,16 +496,15 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
     private void renderAtlasAndCommNet(GuiGraphics graphics, int vpX, int vpY, int vpW, int vpH, int mouseX, int mouseY) {
         // Left column: Solar System Ephemeris + Telescope Photo Catalog
         int leftW = 148;
-        graphics.fill(vpX + 3, vpY + 3, vpX + 3 + leftW, vpY + vpH - 3, 0xFF0A121C);
-        graphics.renderOutline(vpX + 3, vpY + 3, leftW, vpH - 6, 0xFF1F3247);
+        GCGuiTheme.drawOledPanel(graphics, vpX + 3, vpY + 3, leftW, vpH - 6, GCGuiTheme.OLED_BORDER, false);
 
         List<AstroDiscovery> atlas = ClientResearchCache.astroAtlas();
-        graphics.drawString(this.font, "ASTRO ATLAS (" + atlas.size() + ")", vpX + 7, vpY + 6, 0xFFC084FC, false);
+        graphics.drawString(this.font, "ASTRO ATLAS (" + atlas.size() + ")", vpX + 7, vpY + 6, GCGuiTheme.INDIGO, false);
         String mapCnt = ClientResearchCache.mappedBodies().size() + "/10 BODIES";
-        graphics.drawString(this.font, mapCnt, vpX + 3 + leftW - this.font.width(mapCnt) - 4, vpY + 6, 0xFF34D399, false);
+        graphics.drawString(this.font, mapCnt, vpX + 3 + leftW - this.font.width(mapCnt) - 4, vpY + 6, GCGuiTheme.EMERALD, false);
 
         if (atlas.isEmpty()) {
-            // Fall back to showing Solar System mapping status
+            // Fall back to showing Solar System mapping status with shaded planetary sprites
             List<PlanetaryEnvironment> presets = PlanetaryEnvironment.SOLAR_SYSTEM_PRESETS;
             for (int i = 0; i < Math.min(10, presets.size()); i++) {
                 PlanetaryEnvironment env = presets.get(i);
@@ -503,8 +515,9 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                 boolean mapped = ClientResearchCache.isBodyMapped(env.id());
                 boolean sel = i == this.selectedPlanetIdx;
                 graphics.fill(px, py, px + 66, py + 18, sel ? 0xFF1B334B : 0xFF0D1724);
-                graphics.renderOutline(px, py, 66, 18, mapped ? 0xFF34D399 : 0xFF283A52);
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(env.displayName(), 58), px + 4, py + 5, mapped ? 0xFFEAF6FF : 0xFF64748B, false);
+                GCGuiTheme.drawOutline(graphics, px, py, 66, 18, mapped ? GCGuiTheme.EMERALD : 0xFF283A52);
+                drawPlanetMiniSprite(graphics, env.displayName(), px + 3, py + 3, 12);
+                graphics.drawString(this.font, this.font.plainSubstrByWidth(env.displayName(), 45), px + 18, py + 5, mapped ? GCGuiTheme.TEXT_PRIMARY : 0xFF64748B, false);
             }
         } else {
             int visible = 6;
@@ -513,19 +526,19 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                 AstroDiscovery d = atlas.get(i + this.atlasScroll);
                 int ry = vpY + 19 + i * 19;
                 graphics.fill(vpX + 6, ry, vpX + leftW, ry + 17, 0xFF0F1B2A);
-                graphics.renderOutline(vpX + 6, ry, leftW - 6, 17, 0xFF28435C);
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(d.displayName(), 82), vpX + 9, ry + 4, 0xFFEAF6FF, false);
+                GCGuiTheme.drawOutline(graphics, vpX + 6, ry, leftW - 6, 17, 0xFF28435C);
+                drawPlanetMiniSprite(graphics, d.displayName(), vpX + 8, ry + 2, 12);
+                graphics.drawString(this.font, this.font.plainSubstrByWidth(d.displayName(), 70), vpX + 23, ry + 4, GCGuiTheme.TEXT_PRIMARY, false);
                 String meta = d.category().substring(0, Math.min(4, d.category().length())) + " " + d.sharpnessPct() + "%";
-                graphics.drawString(this.font, meta, vpX + leftW - this.font.width(meta) - 3, ry + 4, 0xFF5CE0FF, false);
+                graphics.drawString(this.font, meta, vpX + leftW - this.font.width(meta) - 3, ry + 4, GCGuiTheme.CYAN, false);
             }
         }
 
         // Right column: CommNet Relays + Live Telemetry Feed
         int rx = vpX + leftW + 7;
         int rw = vpW - leftW - 10;
-        graphics.fill(rx, vpY + 3, rx + rw, vpY + 62, 0xFF0A121C);
-        graphics.renderOutline(rx, vpY + 3, rw, 59, 0xFF1F3247);
-        graphics.drawString(this.font, "COMMNET " + ClientResearchCache.networkBonusPct() + "%", rx + 4, vpY + 6, 0xFF34D399, false);
+        GCGuiTheme.drawOledPanel(graphics, rx, vpY + 3, rw, 59, GCGuiTheme.OLED_BORDER, false);
+        graphics.drawString(this.font, "COMMNET " + ClientResearchCache.networkBonusPct() + "%", rx + 4, vpY + 6, GCGuiTheme.EMERALD, false);
         List<String> relays = ClientResearchCache.relaySummaries();
         if (relays.isEmpty()) {
             graphics.drawString(this.font, "No active Data Links", rx + 4, vpY + 20, 0xFF64748B, false);
@@ -539,9 +552,8 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
 
         int ly = vpY + 66;
         int lh = vpH - 69;
-        graphics.fill(rx, ly, rx + rw, ly + lh, 0xFF0A121C);
-        graphics.renderOutline(rx, ly, rw, lh, 0xFF1F3247);
-        graphics.drawString(this.font, "TELEMETRY LOG", rx + 4, ly + 4, 0xFF38BDF8, false);
+        GCGuiTheme.drawOledPanel(graphics, rx, ly, rw, lh, GCGuiTheme.OLED_BORDER, false);
+        graphics.drawString(this.font, "TELEMETRY LOG", rx + 4, ly + 4, GCGuiTheme.CYAN, false);
         List<String> logs = ClientResearchCache.experimentLog();
         for (int i = 0; i < Math.min(5, logs.size()); i++) {
             graphics.drawString(this.font, this.font.plainSubstrByWidth(logs.get(i), rw - 8), rx + 4, ly + 16 + i * 11, i == 0 ? 0xFFEAF6FF : 0xFF7B90A8, false);
@@ -549,11 +561,10 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
     }
 
     private void renderInspectorPanel(GuiGraphics graphics, int x, int y, int w, int h, int mouseX, int mouseY) {
-        graphics.fill(x, y, x + w, y + h, 0xFF0C1521);
-        graphics.renderOutline(x, y, w, h, 0xFF28435C);
+        GCGuiTheme.drawOledPanel(graphics, x, y, w, h, GCGuiTheme.OLED_BORDER, true);
 
         // Top 5 Scientific Domains compact bar grid (y..y+44)
-        graphics.fill(x + 2, y + 2, x + w - 2, y + 44, 0xFF08101A);
+        graphics.fill(x + 2, y + 2, x + w - 2, y + 44, 0xFF070E17);
         graphics.drawString(this.font, "SCIENTIFIC DOMAINS", x + 5, y + 4, 0xFF7B90A8, false);
         ResearchDomain[] domains = ResearchDomain.values();
         for (int i = 0; i < domains.length; i++) {
@@ -628,17 +639,13 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         int btnH = 18;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
         if (unlocked) {
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, hov ? 0xFF1F4E5F : 0xFF143542);
-            graphics.renderOutline(btnX, btnY, btnW, btnH, 0xFF38BDF8);
+            GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov, true, GCGuiTheme.CYAN);
             String lbl = "ETCH SCHEMATIC";
             graphics.drawString(this.font, lbl, btnX + (btnW - this.font.width(lbl)) / 2, btnY + 5, 0xFF7BE8FF, true);
         } else {
-            int bg = canResearch ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B;
-            int brd = canResearch ? 0xFF34D399 : 0xFF475569;
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, bg);
-            graphics.renderOutline(btnX, btnY, btnW, btnH, brd);
+            GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && canResearch, canResearch, canResearch ? GCGuiTheme.EMERALD : 0xFF475569);
             String lbl = canResearch ? ("RESEARCH (" + sel.spCost() + " SP)") : (prereqsMet ? "REQUIREMENTS" : "PREREQ LOCKED");
-            graphics.drawString(this.font, lbl, btnX + (btnW - this.font.width(lbl)) / 2, btnY + 5, canResearch ? 0xFF68F5B2 : 0xFF94A3B8, true);
+            graphics.drawString(this.font, lbl, btnX + (btnW - this.font.width(lbl)) / 2, btnY + 5, canResearch ? 0xFF68F5B2 : GCGuiTheme.TEXT_MUTED, true);
         }
     }
 
@@ -765,16 +772,27 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         }
     }
 
-    private static void drawSlotBox(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF0A111A);
-        graphics.renderOutline(x, y, 18, 18, 0xFF2B3D52);
+    private static void drawPlanetMiniSprite(GuiGraphics graphics, String name, int x, int y, int size) {
+        String low = name.toLowerCase(Locale.ROOT);
+        if (low.contains("moon") || low.contains("lua")) {
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.MOON, x, y, size, size, 26, 26);
+        } else if (low.contains("mars") || low.contains("marte")) {
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.MARS, x, y, size, size, 28, 28);
+        } else if (low.contains("venus")) {
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.VENUS, x, y, size, size, 28, 28);
+        } else if (low.contains("jupiter") || low.contains("saturn") || low.contains("uranus") || low.contains("neptune")) {
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.JUPITER, x, y, size, size, 32, 32);
+        } else if (low.contains("sun") || low.contains("sol") || low.contains("mercury")) {
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.SOLAR_SUN, x, y, size, size, 26, 26);
+        } else {
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, x, y, size, size, 36, 36);
+        }
     }
 
     private void drawTopTab(GuiGraphics graphics, int x, int y, int w, int h, String label, boolean active, int accent, int mouseX, int mouseY) {
         boolean hov = mouseIn(mouseX, mouseY, x, y, w, h);
-        graphics.fill(x, y, x + w, y + h, active ? 0xFF1C334A : (hov ? 0xFF152436 : 0xFF0D1622));
-        graphics.renderOutline(x, y, w, h, active ? accent : 0xFF283A52);
-        graphics.drawString(this.font, label, x + (w - this.font.width(label)) / 2, y + 3, active ? accent : 0xFF94A3B8, false);
+        GCGuiTheme.drawAerospaceButton(graphics, x, y, w, h, hov, active, accent);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(label), x + w / 2, y + 3, active ? accent : GCGuiTheme.TEXT_MUTED, 0.78F, 1, w - 6);
     }
 
     @Override
@@ -786,15 +804,15 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             int y = this.topPos;
 
             // Top tabs
-            if (mouseIn(mx, my, x + 146, y + 4, 72, 14)) {
+            if (mouseIn(mx, my, x + 146, y + 3, 72, 12)) {
                 this.activeView = VIEW_TREE;
                 return true;
             }
-            if (mouseIn(mx, my, x + 222, y + 4, 92, 14)) {
+            if (mouseIn(mx, my, x + 222, y + 3, 92, 12)) {
                 this.activeView = VIEW_ARCHIVES;
                 return true;
             }
-            if (mouseIn(mx, my, x + 318, y + 4, 92, 14)) {
+            if (mouseIn(mx, my, x + 318, y + 3, 92, 12)) {
                 this.activeView = VIEW_ATLAS;
                 ClientPlayNetworking.send(new ResearchTerminalActionPayload(this.menu.be.getBlockPos(), ResearchTerminalActionPayload.ACTION_SYNC_NOW, Constant.id("sync")));
                 return true;

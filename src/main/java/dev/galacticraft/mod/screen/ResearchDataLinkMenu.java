@@ -45,7 +45,7 @@ public class ResearchDataLinkMenu extends MachineMenu<ResearchDataLinkBlockEntit
     }
 
     public ResearchDataLinkMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.RESEARCH_DATA_LINK, syncId, inventory, pos, 32, 126);
+        super(GCMenuTypes.RESEARCH_DATA_LINK, syncId, inventory, pos, 53, 134);
     }
 
     @Override

@@ -37,6 +37,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -68,15 +69,31 @@ public class EnvironmentalTestChamberScreen extends GCMachineScreen<Environmenta
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 24;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 116;
     }
 
     @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == EnvironmentalTestChamberBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == EnvironmentalTestChamberBlockEntity.TEST_SPECIMEN_SLOT) {
+            return GCGuiTheme.SlotRole.INPUT;
+        }
+        if (idx == EnvironmentalTestChamberBlockEntity.PRESSURE_UPGRADE_SLOT || idx == EnvironmentalTestChamberBlockEntity.THERMAL_UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        return GCGuiTheme.SlotRole.OUTPUT;
+    }
+
+    @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "ENVIRONMENTAL CHAMBER", 8, 6, 0xFFEAF6FF, true);
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "ENVIRONMENTAL CHAMBER", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
     }
 
     @Override
@@ -159,9 +176,8 @@ public class EnvironmentalTestChamberScreen extends GCMachineScreen<Environmenta
         String amb = String.format(Locale.ROOT, "%.1fatm %dC %dGJ/t", atm, tempC, this.menu.getActiveEnergyCost());
         graphics.drawString(this.font, this.font.plainSubstrByWidth(amb, 96), cx + 3, cy + 3, acid ? 0xFFFACC15 : 0xFF7BE8FF, false);
         boolean modeHov = mouseIn(mouseX, mouseY, cx + cw - 34, cy + 2, 31, 10);
-        graphics.fill(cx + cw - 34, cy + 2, cx + cw - 3, cy + 12, modeHov ? 0xFF1F3C56 : 0xFF122334);
-        graphics.renderOutline(cx + cw - 34, cy + 2, 31, 10, 0xFF38BDF8);
-        graphics.drawString(this.font, this.menu.getManualSimOverride() == 1 ? "SIM" : "ENV", cx + cw - 28, cy + 3, 0xFFEAF6FF, false);
+        GCGuiTheme.drawAerospaceButton(graphics, cx + cw - 34, cy + 2, 31, 10, modeHov, true, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(this.menu.getManualSimOverride() == 1 ? "SIM" : "ENV"), cx + cw - 18, cy + 4, GCGuiTheme.CYAN, 0.72F, 1, 27);
 
         int padX = cx + 4;
         int padY = cy + 15;
@@ -207,10 +223,9 @@ public class EnvironmentalTestChamberScreen extends GCMachineScreen<Environmenta
         int btnW = cw - 8;
         int btnH = 13;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, ready ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B);
-        graphics.renderOutline(btnX, btnY, btnW, btnH, ready ? 0xFF34D399 : 0xFF475569);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && ready, ready, ready ? GCGuiTheme.EMERALD : 0xFF475569);
         String bLbl = !hasSample ? "INSERT TEST SAMPLE" : (ready ? "CERTIFY SAMPLE" : "HOLD VALVE -> 90%");
-        graphics.drawString(this.font, bLbl, btnX + (btnW - this.font.width(bLbl)) / 2, btnY + 3, ready ? 0xFF68F5B2 : 0xFF94A3B8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bLbl), btnX + btnW / 2, btnY + 3, ready ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1, btnW - 6);
 
         if (this.menu.itemStorage.slot(EnvironmentalTestChamberBlockEntity.PRESSURE_UPGRADE_SLOT).isEmpty()
                 && mouseIn(mouseX, mouseY, x + 197, y + 53, 18, 18)) {

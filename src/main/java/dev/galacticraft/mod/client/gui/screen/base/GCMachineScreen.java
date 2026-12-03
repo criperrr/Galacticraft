@@ -145,7 +145,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
 
     protected boolean upgradeDrawerOpen = false;
     private float smoothedEnergyRatio = -1.0F;
-    private float lastAnimSeconds = 0.0F;
+    protected float lastAnimSeconds = 0.0F;
     private final List<Component> energyTooltipBuffer = new ArrayList<>(4);
     private final List<Component> upgradeTooltipBuffer = new ArrayList<>(3);
 

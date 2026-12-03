@@ -23,6 +23,8 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.StationControllerBlockEntity;
 import dev.galacticraft.mod.network.c2s.StationControllerActionPayload;
 import dev.galacticraft.mod.screen.StationControllerMenu;
@@ -32,26 +34,37 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
 /**
- * Aerospace command-terminal GUI for {@link StationControllerBlockEntity}, aligned cleanly inside
- * the {@code 176x166} machine frame above the {@code y=84} player inventory.
+ * Modernized V8 Orbital Command Center HUD ({@code 272x216}) for {@link StationControllerBlockEntity},
+ * featuring a live 3D-tilted Earth/Station orbital viewport, Dark-OLED telemetry bars for energy,
+ * oxygen, docking ports and sealers, station configuration with 5-second hold-to-deorbit safety,
+ * and crew clearance roster management.
  */
 @Environment(EnvType.CLIENT)
 public class StationControllerScreen extends GCMachineScreen<StationControllerBlockEntity, StationControllerMenu> {
-    private static final int PANEL_X = 30;
-    private static final int PANEL_Y = 16;
-    private static final int PANEL_W = 138;
-    private static final int PANEL_H = 64;
+    private static final int SCREEN_W = 272;
+    private static final int SCREEN_H = 216;
+
+    private static final int WORK_X = 30;
+    private static final int TAB_Y = 20;
+    private static final int TAB_W = 76;
+    private static final int TAB_H = 12;
+    private static final int BODY_Y = 35;
+    private static final int BODY_W = 234;
+    private static final int BODY_H = 82;
 
     private static final int TAB_INFO = 0;
     private static final int TAB_CONFIG = 1;
     private static final int TAB_TEAM = 2;
+    private static final int VISIBLE_TEAM_ROWS = 3;
     public static final long HOLD_CONFIRM_DURATION_MS = 5000L;
 
     private int activeTab = TAB_INFO;
@@ -69,10 +82,18 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
 
     public StationControllerScreen(StationControllerMenu handler, Inventory inv, Component title) {
         super(handler, title);
-        this.imageWidth = 176;
-        this.imageHeight = 166;
+        this.imageWidth = SCREEN_W;
+        this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
-        this.capacitorY = 17;
+        this.capacitorY = 22;
+        this.capacitorHeight = 48;
+        this.inventoryLabelX = 55;
+        this.inventoryLabelY = 121;
+    }
+
+    @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return GCGuiTheme.SlotRole.ENERGY;
     }
 
     @Override
@@ -87,38 +108,31 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        int px = this.leftPos + PANEL_X;
-        int py = this.topPos + PANEL_Y;
+        int wx = this.leftPos + WORK_X;
+        int by = this.topPos + BODY_Y;
 
-        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, 0xFF101822);
-        graphics.renderOutline(px, py, PANEL_W, PANEL_H, this.menu.powered ? 0xFF3A5A78 : 0xFF8C3A3A);
+        // Top-right status pill inside header bar
+        String badge = this.menu.powered ? (this.menu.isStationDimension ? "ORBITAL" : "STANDBY") : "OFFLINE";
+        int badgeCol = this.menu.powered ? (this.menu.isStationDimension ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER_HOT) : GCGuiTheme.CORAL;
+        int bx = this.leftPos + SCREEN_W - 50;
+        graphics.fill(bx, this.topPos + 4, bx + 42, this.topPos + 13, 0xFF0D1520);
+        GCGuiTheme.drawOutline(graphics, bx, this.topPos + 4, 42, 9, badgeCol);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(badge), bx + 21, this.topPos + 6, badgeCol, 0.70F, 1, 38);
+
+        // Power conduit from capacitor outer frame (25) to workspace (30)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 25, this.topPos + 44, 5, GCGuiTheme.CYAN, this.menu.powered, animSeconds, false);
 
         if (!this.menu.powered) {
             this.wasPowered = false;
             this.nameInputFocused = false;
             this.teamInputFocused = false;
             this.resetDestroyConfirm();
-            graphics.drawCenteredString(
-                    this.font,
-                    Component.translatable("ui.galacticraft.station_controller.locked"),
-                    px + PANEL_W / 2,
-                    py + 14,
-                    0xFFFF6666
-            );
-            graphics.drawCenteredString(
-                    this.font,
-                    Component.translatable("ui.galacticraft.station_controller.no_power"),
-                    px + PANEL_W / 2,
-                    py + 29,
-                    0xFFFFB84D
-            );
-            graphics.drawCenteredString(
-                    this.font,
-                    Component.translatable("ui.galacticraft.station_controller.insert_battery"),
-                    px + PANEL_W / 2,
-                    py + 44,
-                    0xFF9EB4C8
-            );
+            GCGuiTheme.drawOledPanel(graphics, wx, this.topPos + TAB_Y, BODY_W, BODY_H + 15, GCGuiTheme.CORAL, true);
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, wx + 18, this.topPos + 48, 32, 32, 36, 36);
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.STATION_MINI, wx + 46, this.topPos + 44, 22, 12);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.locked"), wx + 148, this.topPos + 44, GCGuiTheme.CORAL, 0.90F, 1, 148);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.no_power"), wx + 148, this.topPos + 60, GCGuiTheme.AMBER_HOT, 0.80F, 1, 148);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.insert_battery"), wx + 148, this.topPos + 76, GCGuiTheme.TEXT_MUTED, 0.76F, 1, 148);
             return;
         }
 
@@ -137,141 +151,172 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
         }
 
         if (!this.menu.isStationDimension) {
-            graphics.drawCenteredString(
-                    this.font,
-                    Component.translatable("ui.galacticraft.station_controller.not_in_station"),
-                    px + PANEL_W / 2,
-                    py + 26,
-                    0xFFFFB84D
-            );
+            GCGuiTheme.drawOledPanel(graphics, wx, this.topPos + TAB_Y, BODY_W, BODY_H + 15, GCGuiTheme.AMBER, true);
+            GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, wx + 24, this.topPos + 50, 32, 32, 36, 36);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.not_in_station"), wx + 146, this.topPos + 62, GCGuiTheme.AMBER_HOT, 0.85F, 1, 150);
             return;
         }
 
-        // Top 3 tabs (y+2..12)
-        drawTabButton(graphics, px + 2, py + 2, 43, 10, Component.translatable("ui.galacticraft.station_controller.tab.info"), this.activeTab == TAB_INFO, mouseX, mouseY);
-        drawTabButton(graphics, px + 47, py + 2, 44, 10, Component.translatable("ui.galacticraft.station_controller.tab.config"), this.activeTab == TAB_CONFIG, mouseX, mouseY);
-        drawTabButton(graphics, px + 93, py + 2, 43, 10, Component.translatable("ui.galacticraft.station_controller.tab.team"), this.activeTab == TAB_TEAM, mouseX, mouseY);
+        // Top 3 Aerospace Command Tabs (y=20..32)
+        int ty = this.topPos + TAB_Y;
+        drawTabButton(graphics, wx, ty, TAB_W, TAB_H, Component.translatable("ui.galacticraft.station_controller.tab.info"), this.activeTab == TAB_INFO, GCGuiTheme.CYAN, mouseX, mouseY);
+        drawTabButton(graphics, wx + 79, ty, TAB_W, TAB_H, Component.translatable("ui.galacticraft.station_controller.tab.config"), this.activeTab == TAB_CONFIG, GCGuiTheme.AMBER_HOT, mouseX, mouseY);
+        drawTabButton(graphics, wx + 158, ty, TAB_W, TAB_H, Component.translatable("ui.galacticraft.station_controller.tab.team"), this.activeTab == TAB_TEAM, GCGuiTheme.EMERALD, mouseX, mouseY);
 
         switch (this.activeTab) {
-            case TAB_INFO -> renderInfoTab(graphics, px, py);
-            case TAB_CONFIG -> renderConfigTab(graphics, px, py, mouseX, mouseY);
-            case TAB_TEAM -> renderTeamTab(graphics, px, py, mouseX, mouseY);
-            default -> renderInfoTab(graphics, px, py);
+            case TAB_INFO -> renderInfoTab(graphics, wx, by, animSeconds);
+            case TAB_CONFIG -> renderConfigTab(graphics, wx, by, mouseX, mouseY, animSeconds);
+            case TAB_TEAM -> renderTeamTab(graphics, wx, by, mouseX, mouseY);
+            default -> renderInfoTab(graphics, wx, by, animSeconds);
         }
     }
 
-    private void renderInfoTab(GuiGraphics graphics, int px, int py) {
-        String name = this.menu.stationName.isEmpty() ? "Station" : trimToWidth(this.menu.stationName, 92);
-        graphics.drawString(this.font, name, px + 4, py + 15, 0xFF7BE8FF, false);
+    private void renderInfoTab(GuiGraphics graphics, int wx, int by, float animSeconds) {
+        // Left: Live Orbital Trajectory Viewport (108x82)
+        int ovW = 108;
+        GCGuiTheme.drawOledPanel(graphics, wx, by, ovW, BODY_H, GCGuiTheme.CYAN, false);
+        graphics.enableScissor(wx + 1, by + 1, wx + ovW - 1, by + BODY_H - 1);
+
+        // Deterministic twinkling starfield
+        for (int i = 0; i < 24; i++) {
+            int sx = wx + 4 + ((i * 37 + 11) % (ovW - 8));
+            int sy = by + 4 + ((i * 23 + 7) % (BODY_H - 16));
+            float tw = 0.35F + 0.65F * (0.5F + 0.5F * Mth.sin(animSeconds * 3.0F + i * 1.3F));
+            int alpha = (int) (tw * 180.0F);
+            graphics.fill(sx, sy, sx + 1, sy + 1, (alpha << 24) | 0xDDEEFF);
+        }
+
+        float ecx = wx + ovW * 0.5F;
+        float ecy = by + 39.0F;
+        float orbitRx = 40.0F;
+        float orbitRy = 14.0F;
+        float orbitTilt = -0.22F;
+        GCGuiTheme.drawEllipseOutline(graphics, ecx, ecy, orbitRx, orbitRy, orbitTilt, 36, 0x6638D9F5);
+
+        float orbAng = animSeconds * 0.85F;
+        float lx = Mth.cos(orbAng) * orbitRx;
+        float ly = Mth.sin(orbAng) * orbitRy;
+        float cosT = Mth.cos(orbitTilt);
+        float sinT = Mth.sin(orbitTilt);
+        int stX = Math.round(ecx + lx * cosT - ly * sinT) - 11;
+        int stY = Math.round(ecy + lx * sinT + ly * cosT) - 6;
+        boolean inFront = Mth.sin(orbAng) >= 0.0F;
+
+        if (!inFront) {
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.STATION_MINI, stX, stY, 22, 12);
+        }
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.EARTH, Math.round(ecx) - 18, Math.round(ecy) - 18, 36, 36);
+        if (inFront) {
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.STATION_MINI, stX, stY, 22, 12);
+        }
+
+        graphics.disableScissor();
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("LEO • " + formatOrbitDuration(this.menu.orbitSeconds)), wx + ovW / 2, by + BODY_H - 10, GCGuiTheme.CYAN, 0.70F, 1, ovW - 8);
+
+        // Right: Station Systems Telemetry Deck (122x82)
+        int tx = wx + ovW + 4;
+        int tw = BODY_W - ovW - 4;
+        GCGuiTheme.drawOledPanel(graphics, tx, by, tw, BODY_H, GCGuiTheme.OLED_BORDER, true);
+
+        String name = this.menu.stationName.isEmpty() ? "Orbital Station" : this.menu.stationName;
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(name), tx + 5, by + 5, GCGuiTheme.CYAN, 0.80F, 0, tw - 34);
 
         String visBadge = this.menu.stationPublic ? "PUB" : "PRIV";
-        int visColor = this.menu.stationPublic ? 0xFF66E094 : 0xFF6EC8FF;
-        graphics.drawString(this.font, visBadge, px + PANEL_W - this.font.width(visBadge) - 4, py + 15, visColor, false);
+        int visColor = this.menu.stationPublic ? GCGuiTheme.EMERALD : GCGuiTheme.CYAN;
+        graphics.fill(tx + tw - 25, by + 4, tx + tw - 4, by + 13, 0xFF0E1B2A);
+        GCGuiTheme.drawOutline(graphics, tx + tw - 25, by + 4, 21, 9, visColor);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(visBadge), tx + tw - 15, by + 6, visColor, 0.68F, 1, 19);
 
-        String orbitLine = Component.translatable("ui.galacticraft.station_controller.orbit_time", formatOrbitDuration(this.menu.orbitSeconds)).getString();
-        graphics.drawString(this.font, trimToWidth(orbitLine, PANEL_W - 8), px + 4, py + 25, 0xFFE2F1FF, false);
-
+        // Energy balance + bar
         int netEnergy = this.menu.energyGenPerTick - this.menu.energyUsePerTick;
-        String energyLine = String.format(Locale.ROOT, "E: +%d / -%d gJ/t", this.menu.energyGenPerTick, this.menu.energyUsePerTick);
-        graphics.drawString(this.font, trimToWidth(energyLine, PANEL_W - 8), px + 4, py + 35, netEnergy >= 0 ? 0xFF66E094 : 0xFFFF8866, false);
+        int eCol = netEnergy >= 0 ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL;
+        String energyLine = String.format(Locale.ROOT, "PWR +%d / -%d gJ/t", this.menu.energyGenPerTick, this.menu.energyUsePerTick);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(energyLine), tx + 5, by + 19, eCol, 0.72F, 0, tw - 10);
+        float eRatio = (this.menu.energyGenPerTick + this.menu.energyUsePerTick) == 0 ? 0.5F
+                : Mth.clamp((float) this.menu.energyGenPerTick / (float) Math.max(1, this.menu.energyGenPerTick + this.menu.energyUsePerTick), 0.08F, 1.0F);
+        drawTelemetryBar(graphics, tx + 5, by + 27, tw - 10, 4, eRatio, eCol);
 
-        // Convert droplets/tick to mB/s (1 mB = 81 droplets, 20 ticks/s)
+        // Oxygen balance + bar (droplets/tick -> mB/s)
         long o2GenMbS = Math.round((this.menu.oxygenGenPerTick * 20.0D) / 81.0D);
         long o2UseMbS = Math.round((this.menu.oxygenUsePerTick * 20.0D) / 81.0D);
-        String o2Line = String.format(Locale.ROOT, "O2: +%d / -%d mB/s", o2GenMbS, o2UseMbS);
-        graphics.drawString(this.font, trimToWidth(o2Line, PANEL_W - 8), px + 4, py + 45, o2GenMbS >= o2UseMbS ? 0xFF7BE8FF : 0xFFFFB84D, false);
+        int o2Col = o2GenMbS >= o2UseMbS ? GCGuiTheme.CYAN : GCGuiTheme.AMBER_HOT;
+        String o2Line = String.format(Locale.ROOT, "O2 +%d / -%d mB/s", o2GenMbS, o2UseMbS);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(o2Line), tx + 5, by + 37, o2Col, 0.72F, 0, tw - 10);
+        float o2Ratio = (o2GenMbS + o2UseMbS) == 0L ? 0.5F
+                : Mth.clamp((float) o2GenMbS / (float) Math.max(1L, o2GenMbS + o2UseMbS), 0.08F, 1.0F);
+        drawTelemetryBar(graphics, tx + 5, by + 45, tw - 10, 4, o2Ratio, o2Col);
 
-        String sysLine = String.format(
-                Locale.ROOT,
-                "Ports:%d(%d) Seal:%d/%d",
-                this.menu.dockingPortCount,
-                this.menu.dockedRocketCount,
-                this.menu.sealedSealerCount,
-                this.menu.totalSealerCount
-        );
-        graphics.drawString(this.font, trimToWidth(sysLine, PANEL_W - 8), px + 4, py + 54, 0xFFAEC7DB, false);
+        // Docking & Sealers pills
+        int pillW = (tw - 14) / 2;
+        drawMiniStatPill(graphics, tx + 5, by + 56, pillW, 20, "DOCKS",
+                this.menu.dockedRocketCount + "/" + this.menu.dockingPortCount, GCGuiTheme.AMBER_HOT);
+        drawMiniStatPill(graphics, tx + 9 + pillW, by + 56, pillW, 20, "SEALERS",
+                this.menu.sealedSealerCount + "/" + this.menu.totalSealerCount,
+                this.menu.totalSealerCount > 0 && this.menu.sealedSealerCount == this.menu.totalSealerCount ? GCGuiTheme.EMERALD : GCGuiTheme.CYAN);
     }
 
-    private void renderConfigTab(GuiGraphics graphics, int px, int py, int mouseX, int mouseY) {
+    private void renderConfigTab(GuiGraphics graphics, int wx, int by, int mouseX, int mouseY, float animSeconds) {
         if (this.destroyArmed) {
-            renderDestroyConfirmView(graphics, px, py, mouseX, mouseY);
+            renderDestroyConfirmView(graphics, wx, by, mouseX, mouseY);
             return;
         }
 
-        String ownerLine = Component.translatable("ui.galacticraft.station_controller.owner", this.menu.ownerName.isEmpty() ? "-" : this.menu.ownerName).getString();
-        graphics.drawString(this.font, trimToWidth(ownerLine, PANEL_W - 8), px + 4, py + 14, 0xFFAEC7DB, false);
+        // Left: Station Identity Card (84x82)
+        int idW = 84;
+        GCGuiTheme.drawOledPanel(graphics, wx, by, idW, BODY_H, GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawBlendedSpriteScaled(graphics, GCGuiSprites.EARTH, wx + 16, by + 10, 28, 28, 36, 36);
+        int hoverOff = Math.round(Mth.sin(animSeconds * 2.2F) * 2.0F);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.STATION_MINI, wx + 44, by + 14 + hoverOff, 22, 12);
+        String ownerTxt = this.menu.ownerName.isEmpty() ? "-" : this.menu.ownerName;
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.owner", ownerTxt), wx + idW / 2, by + 46, GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, idW - 8);
+        String permTxt = this.menu.canManage ? "CLEARANCE: CMD" : "READ ONLY";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(permTxt), wx + idW / 2, by + 62, this.menu.canManage ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER_HOT, 0.70F, 1, idW - 8);
 
-        // Station name input field (y+23..34)
+        // Right: Configuration Controls Deck (146x82)
+        int cx = wx + idW + 4;
+        int cw = BODY_W - idW - 4;
+        GCGuiTheme.drawOledPanel(graphics, cx, by, cw, BODY_H, GCGuiTheme.OLED_BORDER, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("STATION CALLSIGN"), cx + 6, by + 6, GCGuiTheme.TEXT_MUTED, 0.70F, 0, cw - 12);
+
+        // Station name recessed input box (cx+6..cx+104, by+16..29)
         int inputW = 98;
-        graphics.fill(px + 4, py + 23, px + 4 + inputW, py + 34, 0xFF0A1018);
-        graphics.renderOutline(px + 4, py + 23, inputW, 11, this.nameInputFocused ? 0xFF7BE8FF : 0xFF426485);
+        graphics.fill(cx + 6, by + 16, cx + 6 + inputW, by + 29, 0xFF060B12);
+        GCGuiTheme.drawOutline(graphics, cx + 6, by + 16, inputW, 13, this.nameInputFocused ? GCGuiTheme.CYAN : 0xFF334966);
         String shown = this.nameDraft + (this.nameInputFocused && ((Util.getMillis() / 500L) % 2L == 0L) ? "_" : "");
-        graphics.drawString(this.font, trimTailToWidth(shown, inputW - 6), px + 7, py + 25, 0xFFFFFFFF, false);
+        graphics.drawString(this.font, trimTailToWidth(shown, inputW - 6), cx + 9, by + 19, GCGuiTheme.TEXT_PRIMARY, false);
 
-        drawButton(
-                graphics,
-                px + 105,
-                py + 23,
-                29,
-                11,
-                Component.translatable("ui.galacticraft.station_controller.save"),
-                mouseX,
-                mouseY,
-                this.menu.canManage ? 0xFF1B5E3C : 0xFF2A2E35
-        );
+        drawActionButton(graphics, cx + 107, by + 16, 33, 13, Component.translatable("ui.galacticraft.station_controller.save"),
+                mouseX, mouseY, this.menu.canManage, GCGuiTheme.EMERALD);
 
-        // Visibility toggle button (y+36..47)
+        // Visibility toggle button (by+35..49)
         Component visLabel = Component.translatable(
                 this.menu.stationPublic
                         ? "ui.galacticraft.station_controller.visibility_public"
                         : "ui.galacticraft.station_controller.visibility_private"
         );
-        drawButton(
-                graphics,
-                px + 4,
-                py + 36,
-                130,
-                11,
-                visLabel,
-                mouseX,
-                mouseY,
-                this.menu.canManage ? (this.menu.stationPublic ? 0xFF1B5E3C : 0xFF1B3A57) : 0xFF2A2E35
-        );
+        drawActionButton(graphics, cx + 6, by + 35, cw - 12, 14, visLabel,
+                mouseX, mouseY, this.menu.canManage, this.menu.stationPublic ? GCGuiTheme.EMERALD : GCGuiTheme.CYAN);
 
+        // Destroy station button or Read-Only notice (by+56..72)
         if (this.menu.canManage) {
-            // Destroy Station step-1 trigger button (y+49..61)
-            drawDangerButton(
-                    graphics,
-                    px + 4,
-                    py + 49,
-                    130,
-                    12,
-                    Component.translatable("ui.galacticraft.station_controller.destroy"),
-                    mouseX,
-                    mouseY,
-                    0.0F
-            );
+            drawDangerButton(graphics, cx + 6, by + 56, cw - 12, 16, Component.translatable("ui.galacticraft.station_controller.destroy"), mouseX, mouseY, 0.0F);
         } else {
-            graphics.drawCenteredString(
-                    this.font,
-                    Component.translatable("ui.galacticraft.station_controller.read_only"),
-                    px + PANEL_W / 2,
-                    py + 52,
-                    0xFFFF9E5E
-            );
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.read_only"), cx + cw / 2, by + 60, GCGuiTheme.AMBER_HOT, 0.78F, 1, cw - 12);
         }
     }
 
-    private void renderDestroyConfirmView(GuiGraphics graphics, int px, int py, int mouseX, int mouseY) {
+    private void renderDestroyConfirmView(GuiGraphics graphics, int wx, int by, int mouseX, int mouseY) {
         if (!this.menu.canManage) {
             this.resetDestroyConfirm();
             return;
         }
 
-        int confirmX = px + 4;
-        int confirmY = py + 37;
-        int confirmW = 130;
-        int confirmH = 12;
+        GCGuiTheme.drawOledPanel(graphics, wx, by, BODY_W, BODY_H, GCGuiTheme.CORAL, true);
+
+        int confirmX = wx + 24;
+        int confirmY = by + 38;
+        int confirmW = BODY_W - 48;
+        int confirmH = 16;
 
         float progress = 0.0F;
         if (this.destroyHolding) {
@@ -298,20 +343,8 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
             }
         }
 
-        graphics.drawCenteredString(
-                this.font,
-                Component.translatable("ui.galacticraft.station_controller.destroy_title"),
-                px + PANEL_W / 2,
-                py + 16,
-                0xFFFF5555
-        );
-        graphics.drawCenteredString(
-                this.font,
-                Component.translatable("ui.galacticraft.station_controller.destroy_warning"),
-                px + PANEL_W / 2,
-                py + 26,
-                0xFFFFB84D
-        );
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.destroy_title"), wx + BODY_W / 2, by + 10, GCGuiTheme.CORAL, 0.90F, 1, BODY_W - 16);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.destroy_warning"), wx + BODY_W / 2, by + 23, GCGuiTheme.AMBER_HOT, 0.78F, 1, BODY_W - 16);
 
         Component holdLabel;
         if (this.destroyHolding) {
@@ -325,31 +358,92 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
         }
 
         drawDangerButton(graphics, confirmX, confirmY, confirmW, confirmH, holdLabel, mouseX, mouseY, progress);
+        drawActionButton(graphics, wx + (BODY_W - 84) / 2, by + 60, 84, 14, Component.translatable("ui.galacticraft.station_controller.cancel"), mouseX, mouseY, true, GCGuiTheme.CYAN);
+    }
 
-        drawButton(
-                graphics,
-                px + 34,
-                py + 52,
-                70,
-                10,
-                Component.translatable("ui.galacticraft.station_controller.cancel"),
-                mouseX,
-                mouseY,
-                0xFF233042
-        );
+    private void renderTeamTab(GuiGraphics graphics, int wx, int by, int mouseX, int mouseY) {
+        GCGuiTheme.drawOledPanel(graphics, wx, by, BODY_W, BODY_H, GCGuiTheme.OLED_BORDER, false);
+
+        // Add player input box + [+] button (by+6..19)
+        int inputW = 186;
+        graphics.fill(wx + 6, by + 6, wx + 6 + inputW, by + 19, 0xFF060B12);
+        GCGuiTheme.drawOutline(graphics, wx + 6, by + 6, inputW, 13, this.teamInputFocused ? GCGuiTheme.CYAN : 0xFF334966);
+        String shown = this.teamDraft + (this.teamInputFocused && ((Util.getMillis() / 500L) % 2L == 0L) ? "_" : "");
+        if (shown.isEmpty() && !this.teamInputFocused) {
+            graphics.drawString(this.font, Component.translatable("ui.galacticraft.station_controller.player_hint"), wx + 10, by + 9, 0xFF6A7D91, false);
+        } else {
+            graphics.drawString(this.font, trimTailToWidth(shown, inputW - 8), wx + 10, by + 9, GCGuiTheme.TEXT_PRIMARY, false);
+        }
+        drawActionButton(graphics, wx + 196, by + 6, 32, 13, Component.literal("+"), mouseX, mouseY, this.menu.canManage, GCGuiTheme.EMERALD);
+
+        int total = this.menu.trustedNames.size();
+        this.teamScrollOffset = Math.max(0, Math.min(this.teamScrollOffset, Math.max(0, total - VISIBLE_TEAM_ROWS)));
+
+        if (total == 0) {
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.station_controller.no_team"), wx + BODY_W / 2, by + 40, GCGuiTheme.TEXT_MUTED, 0.82F, 1, BODY_W - 20);
+        } else {
+            for (int row = 0; row < VISIBLE_TEAM_ROWS; row++) {
+                int idx = this.teamScrollOffset + row;
+                if (idx >= total) {
+                    break;
+                }
+                int ry = by + 24 + row * 15;
+                graphics.fill(wx + 6, ry, wx + 202, ry + 13, 0xFF101925);
+                GCGuiTheme.drawOutline(graphics, wx + 6, ry, 196, 13, 0xFF25374D);
+                graphics.fill(wx + 7, ry + 1, wx + 9, ry + 12, GCGuiTheme.EMERALD);
+                graphics.drawString(this.font, trimToWidth(this.menu.trustedNames.get(idx), 166), wx + 13, ry + 3, GCGuiTheme.TEXT_PRIMARY, false);
+                if (this.menu.canManage) {
+                    drawActionButton(graphics, wx + 185, ry + 1, 15, 11, Component.literal("X"), mouseX, mouseY, true, GCGuiTheme.CORAL);
+                }
+            }
+            drawActionButton(graphics, wx + 208, by + 24, 20, 19, Component.literal("^"), mouseX, mouseY, this.teamScrollOffset > 0, GCGuiTheme.CYAN);
+            drawActionButton(graphics, wx + 208, by + 48, 20, 19, Component.literal("v"), mouseX, mouseY, (this.teamScrollOffset + VISIBLE_TEAM_ROWS) < total, GCGuiTheme.CYAN);
+        }
+
+        String footer = Component.translatable("ui.galacticraft.station_controller.team_count", total).getString();
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(footer), wx + 6, by + 71, GCGuiTheme.TEXT_MUTED, 0.72F, 0, BODY_W - 12);
+    }
+
+    private void drawTelemetryBar(GuiGraphics graphics, int x, int y, int w, int h, float ratio, int color) {
+        graphics.fill(x, y, x + w, y + h, 0xFF0D1520);
+        int fillW = Math.round(w * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            graphics.fill(x, y, x + fillW, y + h, color);
+        }
+    }
+
+    private void drawMiniStatPill(GuiGraphics graphics, int x, int y, int w, int h, String label, String value, int accent) {
+        graphics.fill(x, y, x + w, y + h, 0xFF0C1420);
+        GCGuiTheme.drawOutline(graphics, x, y, w, h, 0xFF263850);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(label), x + w / 2, y + 3, GCGuiTheme.TEXT_MUTED, 0.64F, 1, w - 4);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(value), x + w / 2, y + 11, accent, 0.78F, 1, w - 4);
+    }
+
+    private void drawTabButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, boolean active, int accent, int mouseX, int mouseY) {
+        boolean hovered = inBox(mouseX, mouseY, x, y, w, h);
+        GCGuiTheme.drawAerospaceButton(graphics, x, y, w, h, hovered, active, accent);
+        GCGuiTheme.drawScaledText(graphics, this.font, label, x + w / 2, y + (h - 6) / 2, active ? accent : GCGuiTheme.TEXT_MUTED, 0.74F, 1, w - 6);
+    }
+
+    private void drawActionButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, int mouseX, int mouseY, boolean enabled, int accent) {
+        boolean hovered = enabled && inBox(mouseX, mouseY, x, y, w, h);
+        GCGuiTheme.drawAerospaceButton(graphics, x, y, w, h, hovered, enabled, enabled ? accent : 0xFF334155);
+        GCGuiTheme.drawScaledText(graphics, this.font, label, x + w / 2, y + (h - 6) / 2, enabled ? GCGuiTheme.TEXT_PRIMARY : GCGuiTheme.TEXT_MUTED, 0.74F, 1, w - 4);
     }
 
     private void drawDangerButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, int mouseX, int mouseY, float fillProgress) {
         boolean hovered = inBox(mouseX, mouseY, x, y, w, h);
-        int bg = hovered ? 0xFF7B222A : 0xFF5A181E;
-        graphics.fill(x, y, x + w, y + h, bg);
+        int bgTop = hovered ? 0xFF7B222A : 0xFF5A181E;
+        int bgBot = hovered ? 0xFF5A161C : 0xFF3D1014;
+        graphics.fill(x + 1, y + 2, x + w + 1, y + h + 1, 0x55000000);
+        graphics.fillGradient(x, y, x + w, y + h, bgTop, bgBot);
         if (fillProgress > 0.0F) {
             int barW = Math.max(1, Math.min(w - 2, Math.round((w - 2) * fillProgress)));
             graphics.fill(x + 1, y + 1, x + 1 + barW, y + h - 1, 0xFFE53935);
         }
-        int outline = fillProgress > 0.0F ? 0xFFFFD54F : (hovered ? 0xFFFF7A7A : 0xFFAA3B44);
-        graphics.renderOutline(x, y, w, h, outline);
-        graphics.drawCenteredString(this.font, label, x + w / 2, y + (h - 7) / 2, 0xFFFFF0F0);
+        int outline = fillProgress > 0.0F ? GCGuiTheme.AMBER_HOT : (hovered ? 0xFFFF7A7A : GCGuiTheme.CORAL);
+        GCGuiTheme.drawOutline(graphics, x, y, w, h, outline);
+        GCGuiTheme.drawScaledText(graphics, this.font, label, x + w / 2, y + (h - 6) / 2, 0xFFFFF0F0, 0.78F, 1, w - 8);
     }
 
     private void resetDestroyConfirm() {
@@ -368,164 +462,113 @@ public class StationControllerScreen extends GCMachineScreen<StationControllerBl
         return (float) elapsedMs / (float) HOLD_CONFIRM_DURATION_MS;
     }
 
-    private void renderTeamTab(GuiGraphics graphics, int px, int py, int mouseX, int mouseY) {
-        // Add player input field + [+] button (y+15..26)
-        int inputW = 104;
-        graphics.fill(px + 4, py + 15, px + 4 + inputW, py + 26, 0xFF0A1018);
-        graphics.renderOutline(px + 4, py + 15, inputW, 11, this.teamInputFocused ? 0xFF7BE8FF : 0xFF426485);
-        String shown = this.teamDraft + (this.teamInputFocused && ((Util.getMillis() / 500L) % 2L == 0L) ? "_" : "");
-        if (shown.isEmpty() && !this.teamInputFocused) {
-            graphics.drawString(this.font, Component.translatable("ui.galacticraft.station_controller.player_hint"), px + 7, py + 17, 0xFF6A7D91, false);
-        } else {
-            graphics.drawString(this.font, trimTailToWidth(shown, inputW - 6), px + 7, py + 17, 0xFFFFFFFF, false);
-        }
-        drawButton(
-                graphics,
-                px + 111,
-                py + 15,
-                23,
-                11,
-                Component.literal("+"),
-                mouseX,
-                mouseY,
-                this.menu.canManage ? 0xFF1B5E3C : 0xFF2A2E35
-        );
-
-        // Trusted list (2 visible rows at y+29..39 and y+41..51) + scroll arrows
-        int total = this.menu.trustedNames.size();
-        this.teamScrollOffset = Math.max(0, Math.min(this.teamScrollOffset, Math.max(0, total - 2)));
-
-        if (total == 0) {
-            graphics.drawCenteredString(
-                    this.font,
-                    Component.translatable("ui.galacticraft.station_controller.no_team"),
-                    px + PANEL_W / 2,
-                    py + 36,
-                    0xFF7A90A6
-            );
-        } else {
-            for (int row = 0; row < 2; row++) {
-                int idx = this.teamScrollOffset + row;
-                if (idx >= total) {
-                    break;
-                }
-                int ry = py + 29 + row * 12;
-                graphics.fill(px + 4, ry, px + 112, ry + 10, 0xFF152230);
-                graphics.drawString(this.font, trimToWidth(this.menu.trustedNames.get(idx), 92), px + 7, ry + 1, 0xFFD9EEFF, false);
-                if (this.menu.canManage) {
-                    drawButton(graphics, px + 99, ry, 13, 10, Component.literal("X"), mouseX, mouseY, 0xFF6B242A);
-                }
-            }
-            drawButton(graphics, px + 116, py + 29, 18, 10, Component.literal("^"), mouseX, mouseY, this.teamScrollOffset > 0 ? 0xFF233042 : 0xFF161D26);
-            drawButton(graphics, px + 116, py + 41, 18, 10, Component.literal("v"), mouseX, mouseY, (this.teamScrollOffset + 2) < total ? 0xFF233042 : 0xFF161D26);
-        }
-
-        String footer = Component.translatable("ui.galacticraft.station_controller.team_count", total).getString();
-        graphics.drawString(this.font, trimToWidth(footer, PANEL_W - 8), px + 4, py + 54, 0xFF8FA8BF, false);
-    }
-
-    private void drawTabButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, boolean active, int mouseX, int mouseY) {
-        drawButton(graphics, x, y, w, h, label, mouseX, mouseY, active ? 0xFF265C7A : 0xFF172230);
-    }
-
-    private void drawButton(GuiGraphics graphics, int x, int y, int w, int h, Component label, int mouseX, int mouseY, int baseColor) {
-        boolean hovered = inBox(mouseX, mouseY, x, y, w, h);
-        int fill = hovered ? (baseColor | 0x00181818) : baseColor;
-        graphics.fill(x, y, x + w, y + h, fill);
-        graphics.renderOutline(x, y, w, h, hovered ? 0xFF8CE6FF : 0xFF426485);
-        graphics.drawCenteredString(this.font, label, x + w / 2, y + (h - 7) / 2, 0xFFEBF7FF);
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && this.menu.powered && this.menu.isStationDimension) {
-            int px = this.leftPos + PANEL_X;
-            int py = this.topPos + PANEL_Y;
+            int wx = this.leftPos + WORK_X;
+            int ty = this.topPos + TAB_Y;
+            int by = this.topPos + BODY_Y;
 
             // Tabs
-            if (inBox(mouseX, mouseY, px + 2, py + 2, 43, 10)) {
+            if (inBox(mouseX, mouseY, wx, ty, TAB_W, TAB_H)) {
                 this.activeTab = TAB_INFO;
                 this.nameInputFocused = false;
                 this.teamInputFocused = false;
                 this.resetDestroyConfirm();
+                this.playButtonSound();
                 return true;
             }
-            if (inBox(mouseX, mouseY, px + 47, py + 2, 44, 10)) {
+            if (inBox(mouseX, mouseY, wx + 79, ty, TAB_W, TAB_H)) {
                 this.activeTab = TAB_CONFIG;
                 this.teamInputFocused = false;
+                this.playButtonSound();
                 return true;
             }
-            if (inBox(mouseX, mouseY, px + 93, py + 2, 43, 10)) {
+            if (inBox(mouseX, mouseY, wx + 158, ty, TAB_W, TAB_H)) {
                 this.activeTab = TAB_TEAM;
                 this.nameInputFocused = false;
                 this.resetDestroyConfirm();
+                this.playButtonSound();
                 return true;
             }
 
             if (this.activeTab == TAB_CONFIG) {
                 if (this.destroyArmed) {
-                    if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 37, 130, 12)) {
+                    int confirmX = wx + 24;
+                    int confirmY = by + 38;
+                    int confirmW = BODY_W - 48;
+                    if (this.menu.canManage && inBox(mouseX, mouseY, confirmX, confirmY, confirmW, 16)) {
                         this.destroyHolding = true;
                         this.destroyHoldStartMs = Util.getMillis();
                         return true;
                     }
-                    if (inBox(mouseX, mouseY, px + 34, py + 52, 70, 10)) {
+                    if (inBox(mouseX, mouseY, wx + (BODY_W - 84) / 2, by + 60, 84, 14)) {
                         this.resetDestroyConfirm();
+                        this.playButtonSound();
                         return true;
                     }
                     return true;
                 }
 
-                this.nameInputFocused = inBox(mouseX, mouseY, px + 4, py + 23, 98, 11) && this.menu.canManage;
+                int cx = wx + 88;
+                int cw = BODY_W - 88;
+                this.nameInputFocused = inBox(mouseX, mouseY, cx + 6, by + 16, 98, 13) && this.menu.canManage;
                 if (this.nameInputFocused) {
                     return true;
                 }
-                if (this.menu.canManage && inBox(mouseX, mouseY, px + 105, py + 23, 29, 11)) {
+                if (this.menu.canManage && inBox(mouseX, mouseY, cx + 107, by + 16, 33, 13)) {
                     sendAction(StationControllerActionPayload.ACTION_RENAME, this.nameDraft);
                     this.nameInputFocused = false;
+                    this.playButtonSound();
                     return true;
                 }
-                if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 36, 130, 11)) {
+                if (this.menu.canManage && inBox(mouseX, mouseY, cx + 6, by + 35, cw - 12, 14)) {
                     sendAction(StationControllerActionPayload.ACTION_TOGGLE_VISIBILITY, "");
+                    this.playButtonSound();
                     return true;
                 }
-                if (this.menu.canManage && inBox(mouseX, mouseY, px + 4, py + 49, 130, 12)) {
+                if (this.menu.canManage && inBox(mouseX, mouseY, cx + 6, by + 56, cw - 12, 16)) {
                     this.nameInputFocused = false;
                     this.destroyArmed = true;
                     this.destroyHolding = false;
                     this.destroyHoldStartMs = 0L;
+                    this.playButtonSound();
                     return true;
                 }
             } else if (this.activeTab == TAB_TEAM) {
-                this.teamInputFocused = inBox(mouseX, mouseY, px + 4, py + 15, 104, 11) && this.menu.canManage;
+                this.teamInputFocused = inBox(mouseX, mouseY, wx + 6, by + 6, 186, 13) && this.menu.canManage;
                 if (this.teamInputFocused) {
                     return true;
                 }
-                if (this.menu.canManage && inBox(mouseX, mouseY, px + 111, py + 15, 23, 11)) {
+                if (this.menu.canManage && inBox(mouseX, mouseY, wx + 196, by + 6, 32, 13)) {
                     if (!this.teamDraft.trim().isEmpty()) {
                         sendAction(StationControllerActionPayload.ACTION_TRUST_PLAYER, this.teamDraft.trim());
                         this.teamDraft = "";
                     }
                     this.teamInputFocused = false;
+                    this.playButtonSound();
                     return true;
                 }
-                if (inBox(mouseX, mouseY, px + 116, py + 29, 18, 10) && this.teamScrollOffset > 0) {
+                if (inBox(mouseX, mouseY, wx + 208, by + 24, 20, 19) && this.teamScrollOffset > 0) {
                     this.teamScrollOffset--;
+                    this.playButtonSound();
                     return true;
                 }
-                if (inBox(mouseX, mouseY, px + 116, py + 41, 18, 10) && (this.teamScrollOffset + 2) < this.menu.trustedNames.size()) {
+                if (inBox(mouseX, mouseY, wx + 208, by + 48, 20, 19) && (this.teamScrollOffset + VISIBLE_TEAM_ROWS) < this.menu.trustedNames.size()) {
                     this.teamScrollOffset++;
+                    this.playButtonSound();
                     return true;
                 }
                 if (this.menu.canManage) {
-                    for (int row = 0; row < 2; row++) {
+                    for (int row = 0; row < VISIBLE_TEAM_ROWS; row++) {
                         int idx = this.teamScrollOffset + row;
                         if (idx >= this.menu.trustedNames.size()) {
                             break;
                         }
-                        int ry = py + 29 + row * 12;
-                        if (inBox(mouseX, mouseY, px + 99, ry, 13, 10)) {
+                        int ry = by + 24 + row * 15;
+                        if (inBox(mouseX, mouseY, wx + 185, ry + 1, 15, 11)) {
                             sendAction(StationControllerActionPayload.ACTION_DISTRUST_PLAYER, this.menu.trustedNames.get(idx));
+                            this.playButtonSound();
                             return true;
                         }
                     }

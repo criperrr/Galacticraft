@@ -38,6 +38,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -67,15 +68,31 @@ public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchCha
         this.imageHeight = SCREEN_H;
         this.capacitorX = 8;
         this.capacitorY = 24;
-        this.titleLabelX = 8;
-        this.titleLabelY = 6;
+        this.titleLabelX = 16;
+        this.titleLabelY = 5;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 116;
     }
 
     @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        int idx = slot.getContainerSlot();
+        if (idx == ZeroGResearchChamberBlockEntity.CHARGE_SLOT) {
+            return GCGuiTheme.SlotRole.ENERGY;
+        }
+        if (idx == ZeroGResearchChamberBlockEntity.CONFINEMENT_UPGRADE_SLOT || idx == ZeroGResearchChamberBlockEntity.CRYO_GIMBAL_UPGRADE_SLOT) {
+            return GCGuiTheme.SlotRole.UPGRADE;
+        }
+        if (idx == ZeroGResearchChamberBlockEntity.OUTPUT_SLOT) {
+            return GCGuiTheme.SlotRole.OUTPUT;
+        }
+        return GCGuiTheme.SlotRole.INPUT;
+    }
+
+    @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
-        graphics.drawString(this.font, "ZERO-G LEVITATION DOME", 8, 6, 0xFFEAF6FF, true);
+        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        graphics.drawString(this.font, "ZERO-G LEVITATION DOME", 16, 5, GCGuiTheme.TEXT_PRIMARY, false);
     }
 
     @Override
@@ -207,10 +224,9 @@ public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchCha
         int btnW = cw - 8;
         int btnH = 13;
         boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
-        graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, ready ? (hov ? 0xFF15803D : 0xFF166534) : 0xFF1E293B);
-        graphics.renderOutline(btnX, btnY, btnW, btnH, ready ? 0xFF34D399 : 0xFF475569);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, hov && ready, ready, ready ? GCGuiTheme.EMERALD : 0xFF475569);
         String bLbl = exp == null ? "INSERT 0G MATERIALS" : (ready ? "HARVEST (" + Math.round(this.purity) + "%)" : "HOLD IN RING >=88%");
-        graphics.drawString(this.font, bLbl, btnX + (btnW - this.font.width(bLbl)) / 2, btnY + 3, ready ? 0xFF68F5B2 : 0xFF94A3B8, false);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bLbl), btnX + btnW / 2, btnY + 3, ready ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1, btnW - 6);
 
         if (this.menu.itemStorage.slot(ZeroGResearchChamberBlockEntity.CONFINEMENT_UPGRADE_SLOT).isEmpty()
                 && mouseIn(mouseX, mouseY, x + 197, y + 53, 18, 18)) {
@@ -229,9 +245,8 @@ public class ZeroGResearchChamberScreen extends GCMachineScreen<ZeroGResearchCha
 
     private void drawBtn(GuiGraphics g, int x, int y, int w, int h, String lbl, int mx, int my) {
         boolean hov = mouseIn(mx, my, x, y, w, h);
-        g.fill(x, y, x + w, y + h, hov ? 0xFF1F4260 : 0xFF112233);
-        g.renderOutline(x, y, w, h, hov ? 0xFF38BDF8 : 0xFF2D4660);
-        g.drawString(this.font, lbl, x + (w - this.font.width(lbl)) / 2, y + 2, 0xFFEAF6FF, false);
+        GCGuiTheme.drawAerospaceButton(g, x, y, w, h, hov, false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(lbl), x + w / 2, y + 3, hov ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.78F, 1, w - 4);
     }
 
     @Override

@@ -495,6 +495,38 @@ public final class GCGuiTheme {
     }
 
     /**
+     * Blits a shaded sprite scaled cleanly to {@code drawW x drawH} with alpha blending enabled.
+     */
+    public static void drawBlendedSpriteScaled(GuiGraphics graphics, ResourceLocation texture, int x, int y, int drawW, int drawH, int texW, int texH) {
+        RenderSystem.enableBlend();
+        graphics.blit(texture, x, y, drawW, drawH, 0.0F, 0.0F, texW, texH, texW, texH);
+        RenderSystem.disableBlend();
+    }
+
+    /**
+     * Draws a rotated pixel-stepped ellipse outline (used for orbital tracks and gyroscope rings).
+     */
+    public static void drawEllipseOutline(GuiGraphics graphics, float cx, float cy, float rx, float ry, float rotRad, int segments, int color) {
+        int count = Math.max(12, segments);
+        float cosR = Mth.cos(rotRad);
+        float sinR = Mth.sin(rotRad);
+        float prevX = 0.0F;
+        float prevY = 0.0F;
+        for (int i = 0; i <= count; i++) {
+            float a = (Mth.TWO_PI * i) / count;
+            float ex = Mth.cos(a) * rx;
+            float ey = Mth.sin(a) * ry;
+            float px = cx + ex * cosR - ey * sinR;
+            float py = cy + ex * sinR + ey * cosR;
+            if (i > 0) {
+                drawSegment(graphics, prevX, prevY, px, py, 1, color);
+            }
+            prevX = px;
+            prevY = py;
+        }
+    }
+
+    /**
      * Draws a compact analog instrument dial needle with a bright center pivot cap.
      */
     public static void drawDialNeedle(GuiGraphics graphics, float cx, float cy, float radius, float angleRad, int color) {
