@@ -55,7 +55,7 @@ public class LaunchControllerMenu extends MachineMenu<LaunchControllerBlockEntit
     }
 
     public LaunchControllerMenu(int syncId, Inventory inv, BlockPos pos) {
-        super(GCMenuTypes.LAUNCH_CONTROLLER, syncId, inv, pos, 32, 142);
+        super(GCMenuTypes.LAUNCH_CONTROLLER, syncId, inv, pos, 86, 142);
     }
 
     public @NotNull AutoLaunchMode getAutoLaunchMode() {

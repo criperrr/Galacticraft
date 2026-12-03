@@ -507,22 +507,87 @@ public final class GCGuiTheme {
      * Draws a rotated pixel-stepped ellipse outline (used for orbital tracks and gyroscope rings).
      */
     public static void drawEllipseOutline(GuiGraphics graphics, float cx, float cy, float rx, float ry, float rotRad, int segments, int color) {
-        int count = Math.max(12, segments);
+        drawEllipseArc(graphics, cx, cy, rx, ry, rotRad, 0.0F, Mth.TWO_PI, segments, false, color);
+    }
+
+    /**
+     * Draws an elliptical arc between {@code startRad} and {@code endRad}, optionally dashed.
+     */
+    public static void drawEllipseArc(GuiGraphics graphics, float cx, float cy, float rx, float ry, float rotRad, float startRad, float endRad, int segments, boolean dashed, int color) {
+        int count = Math.max(8, segments);
         float cosR = Mth.cos(rotRad);
         float sinR = Mth.sin(rotRad);
         float prevX = 0.0F;
         float prevY = 0.0F;
         for (int i = 0; i <= count; i++) {
-            float a = (Mth.TWO_PI * i) / count;
+            float a = startRad + ((endRad - startRad) * i) / count;
             float ex = Mth.cos(a) * rx;
             float ey = Mth.sin(a) * ry;
             float px = cx + ex * cosR - ey * sinR;
             float py = cy + ex * sinR + ey * cosR;
-            if (i > 0) {
+            if (i > 0 && (!dashed || (i % 2 == 1))) {
                 drawSegment(graphics, prevX, prevY, px, py, 1, color);
             }
             prevX = px;
             prevY = py;
+        }
+    }
+
+    /**
+     * Draws a crisp flat-topped hexagon (optional fill and optional border) for R&amp;D constellation nodes.
+     */
+    public static void drawHexagon(GuiGraphics graphics, float cx, float cy, float radius, int fillColor, int borderColor) {
+        if (radius < 2.0F) {
+            return;
+        }
+        if ((fillColor >>> 24) != 0) {
+            int rInt = Math.round(radius);
+            float halfH = radius * 0.8660254F;
+            int yMin = Math.round(cy - halfH);
+            int yMax = Math.round(cy + halfH);
+            for (int py = yMin; py <= yMax; py++) {
+                float dy = Math.abs(py - cy);
+                float t = Mth.clamp(dy / Math.max(1.0F, halfH), 0.0F, 1.0F);
+                float halfW = radius * (1.0F - 0.5F * t);
+                int x0 = Math.round(cx - halfW);
+                int x1 = Math.round(cx + halfW);
+                if (x1 > x0) {
+                    graphics.fill(x0, py, x1, py + 1, fillColor);
+                }
+            }
+            if (rInt == 0) {
+                graphics.fill(Math.round(cx), Math.round(cy), Math.round(cx) + 1, Math.round(cy) + 1, fillColor);
+            }
+        }
+        if ((borderColor >>> 24) != 0) {
+            float prevX = 0.0F;
+            float prevY = 0.0F;
+            for (int i = 0; i <= 6; i++) {
+                float a = (Mth.TWO_PI * i) / 6.0F;
+                float vx = cx + Mth.cos(a) * radius;
+                float vy = cy + Mth.sin(a) * radius;
+                if (i > 0) {
+                    drawSegment(graphics, prevX, prevY, vx, vy, 1, borderColor);
+                }
+                prevX = vx;
+                prevY = vy;
+            }
+        }
+    }
+
+    /**
+     * Draws a deterministic twinkling starfield inside a Dark-OLED space viewport.
+     */
+    public static void drawStarfield(GuiGraphics graphics, int x, int y, int w, int h, int seed, int count, float animSeconds) {
+        int safeW = Math.max(4, w - 4);
+        int safeH = Math.max(4, h - 4);
+        for (int i = 0; i < count; i++) {
+            int sx = x + 2 + Math.floorMod(i * 73 + seed * 19, safeW);
+            int sy = y + 2 + Math.floorMod(i * 41 + seed * 31, safeH);
+            float tw = 0.30F + 0.60F * Math.abs(Mth.sin(animSeconds * (0.9F + (i % 5) * 0.3F) + i));
+            int alpha = (int) (tw * 210.0F);
+            int sw = (i % 7 == 0) ? 2 : 1;
+            graphics.fill(sx, sy, sx + sw, sy + 1, (alpha << 24) | 0xD2E8FF);
         }
     }
 
