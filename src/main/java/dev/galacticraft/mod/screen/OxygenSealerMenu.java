@@ -43,6 +43,12 @@ public class OxygenSealerMenu extends MachineMenu<OxygenSealerBlockEntity> {
     }
 
     @Override
+    public boolean isFaceLocked(@NotNull dev.galacticraft.machinelib.api.util.BlockFace face) {
+        return face == dev.galacticraft.machinelib.api.util.BlockFace.TOP
+                || face == dev.galacticraft.machinelib.api.util.BlockFace.FRONT;
+    }
+
+    @Override
     public void registerData(@NotNull MenuData data) {
         super.registerData(data);
         data.registerInt(this.be::getSealTickTime, b -> this.sealTickTime = b);

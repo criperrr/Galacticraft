@@ -48,16 +48,11 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.ByteArrayTag;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -73,8 +68,8 @@ import java.util.function.Supplier;
  * <ol>
  *   <li>Native FRAPI full-bright emissive and translucent per-quad materials (Sodium 0.6 + Iris safe)
  *       detected via {@code _emissive} and {@code _glass} sprite name conventions.</li>
- *   <li>Worker-thread-safe dynamic MachineLib {@link IOConfig} port connector overlays read exclusively
- *       from {@link BlockAndTintGetter#getBlockEntityRenderData(BlockPos)} ({@link MachineRenderData}).</li>
+ *   <li>Worker-thread-safe, ultra-discreet flush MachineLib {@link IOConfig} port indicators emitted
+ *       strictly on verified large flat solid hull faces from {@link GCMachineIoFaceRegistry}.</li>
  * </ol>
  */
 @Environment(EnvType.CLIENT)
@@ -102,29 +97,28 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
     public static boolean isV4MachineId(String path) {
         return V4_MACHINE_IDS.contains(path);
     }
+
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final String MACHINE_V4_PREFIX = "block/machine_v4/";
-    private static final ResourceLocation IO_SOCKET = Constant.id("block/machine_v4/io_socket");
-    private static final ResourceLocation IO_ENERGY_IN = Constant.id("block/machine_v4/io_energy_in_emissive");
-    private static final ResourceLocation IO_ENERGY_OUT = Constant.id("block/machine_v4/io_energy_out_emissive");
-    private static final ResourceLocation IO_ENERGY_BOTH = Constant.id("block/machine_v4/io_energy_both_emissive");
-    private static final ResourceLocation IO_ITEM_IN = Constant.id("block/machine_v4/io_item_in_emissive");
-    private static final ResourceLocation IO_ITEM_OUT = Constant.id("block/machine_v4/io_item_out_emissive");
-    private static final ResourceLocation IO_ITEM_BOTH = Constant.id("block/machine_v4/io_item_both_emissive");
-    private static final ResourceLocation IO_FLUID_IN = Constant.id("block/machine_v4/io_fluid_in_emissive");
-    private static final ResourceLocation IO_FLUID_OUT = Constant.id("block/machine_v4/io_fluid_out_emissive");
-    private static final ResourceLocation IO_FLUID_BOTH = Constant.id("block/machine_v4/io_fluid_both_emissive");
-    private static final ResourceLocation IO_ANY_IN = Constant.id("block/machine_v4/io_any_in_emissive");
-    private static final ResourceLocation IO_ANY_OUT = Constant.id("block/machine_v4/io_any_out_emissive");
-    private static final ResourceLocation IO_ANY_BOTH = Constant.id("block/machine_v4/io_any_both_emissive");
+    private static final ResourceLocation IO_ENERGY_IN = Constant.id("block/machine_v4/io_energy_in");
+    private static final ResourceLocation IO_ENERGY_OUT = Constant.id("block/machine_v4/io_energy_out");
+    private static final ResourceLocation IO_ENERGY_BOTH = Constant.id("block/machine_v4/io_energy_both");
+    private static final ResourceLocation IO_ITEM_IN = Constant.id("block/machine_v4/io_item_in");
+    private static final ResourceLocation IO_ITEM_OUT = Constant.id("block/machine_v4/io_item_out");
+    private static final ResourceLocation IO_ITEM_BOTH = Constant.id("block/machine_v4/io_item_both");
+    private static final ResourceLocation IO_FLUID_IN = Constant.id("block/machine_v4/io_fluid_in");
+    private static final ResourceLocation IO_FLUID_OUT = Constant.id("block/machine_v4/io_fluid_out");
+    private static final ResourceLocation IO_FLUID_BOTH = Constant.id("block/machine_v4/io_fluid_both");
+    private static final ResourceLocation IO_ANY_IN = Constant.id("block/machine_v4/io_any_in");
+    private static final ResourceLocation IO_ANY_OUT = Constant.id("block/machine_v4/io_any_out");
+    private static final ResourceLocation IO_ANY_BOTH = Constant.id("block/machine_v4/io_any_both");
 
     private static final Object MATERIAL_LOCK = new Object();
     private static volatile boolean materialsInitialized = false;
     private static @Nullable RenderMaterial emissiveSolidMaterial;
     private static @Nullable RenderMaterial translucentMaterial;
     private static @Nullable RenderMaterial emissiveTranslucentMaterial;
-    private static @Nullable RenderMaterial cutoutSocketMaterial;
-    private static @Nullable RenderMaterial emissiveCutoutMaterial;
+    private static @Nullable RenderMaterial cutoutPortMaterial;
 
     public GCMachineBakedModel(BakedModel wrapped) {
         this.wrapped = wrapped;
@@ -158,14 +152,8 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
                     .disableDiffuse(true)
                     .ambientOcclusion(TriState.FALSE)
                     .find();
-            cutoutSocketMaterial = finder.clear()
+            cutoutPortMaterial = finder.clear()
                     .blendMode(BlendMode.CUTOUT)
-                    .find();
-            emissiveCutoutMaterial = finder.clear()
-                    .blendMode(BlendMode.CUTOUT)
-                    .emissive(true)
-                    .disableDiffuse(true)
-                    .ambientOcclusion(TriState.FALSE)
                     .find();
             materialsInitialized = true;
         }
@@ -191,7 +179,8 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             if (data instanceof MachineRenderData renderData) {
                 IOConfig config = renderData.getIOConfig();
                 if (config != null) {
-                    emitIoPortOverlays(context.getEmitter(), atlas, state.getValue(BlockStateProperties.HORIZONTAL_FACING), config);
+                    String machineId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+                    emitIoPortOverlays(context.getEmitter(), atlas, machineId, state.getValue(BlockStateProperties.HORIZONTAL_FACING), config);
                 }
             }
         }
@@ -206,19 +195,6 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
         context.pushTransform(quad -> applyMaterialOverrides(quad, spriteFinder));
         super.emitItemQuads(stack, randomSupplier, context);
         context.popTransform();
-
-        if (stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof MachineBlock) {
-            CustomData customData = stack.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY);
-            if (!customData.isEmpty()) {
-                @SuppressWarnings("deprecation")
-                CompoundTag nbt = customData.getUnsafe();
-                if (nbt.contains(dev.galacticraft.machinelib.impl.Constant.Nbt.CONFIGURATION, Tag.TAG_BYTE_ARRAY)) {
-                    IOConfig config = new IOConfig();
-                    config.readTag(new ByteArrayTag(nbt.getByteArray(dev.galacticraft.machinelib.impl.Constant.Nbt.CONFIGURATION)));
-                    emitIoPortOverlays(context.getEmitter(), atlas, Direction.NORTH, config);
-                }
-            }
-        }
     }
 
     private static boolean applyMaterialOverrides(MutableQuadView quad, net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder spriteFinder) {
@@ -247,11 +223,14 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
         return true;
     }
 
-    private static void emitIoPortOverlays(QuadEmitter emitter, TextureAtlas atlas, Direction facing, IOConfig config) {
-        TextureAtlasSprite socketSprite = atlas.getSprite(IO_SOCKET);
+    private static void emitIoPortOverlays(QuadEmitter emitter, TextureAtlas atlas, String machineId, Direction facing, IOConfig config) {
         for (Direction worldDir : DIRECTIONS) {
             BlockFace face = BlockFace.from(facing, worldDir);
             if (face == null || face == BlockFace.FRONT) {
+                continue;
+            }
+            GCMachineIoFaceRegistry.PortRect rect = GCMachineIoFaceRegistry.getPort(machineId, face);
+            if (rect == null) {
                 continue;
             }
             IOFace ioFace = config.get(face);
@@ -259,33 +238,73 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             if (type == ResourceType.NONE || type == ResourceType.OVERRIDE) {
                 continue;
             }
-            ResourceLocation ledId = getIoLedTexture(type, ioFace.getFlow());
-            if (ledId == null) {
+            ResourceLocation portId = getIoPortTexture(type, ioFace.getFlow());
+            if (portId == null) {
                 continue;
             }
-            TextureAtlasSprite ledSprite = atlas.getSprite(ledId);
+            TextureAtlasSprite portSprite = atlas.getSprite(portId);
 
-            // Recessed aerospace socket flush near the outer face boundary (0.28..0.72 = 7px square centered)
-            emitter.square(worldDir, 0.28125F, 0.28125F, 0.71875F, 0.71875F, 0.004F);
-            emitter.spriteBake(socketSprite, MutableQuadView.BAKE_LOCK_UV);
-            emitter.color(-1, -1, -1, -1);
-            if (cutoutSocketMaterial != null) {
-                emitter.material(cutoutSocketMaterial);
+            float left = rect.left();
+            float bottom = rect.bottom();
+            float right = rect.right();
+            float top = rect.top();
+            if (worldDir == Direction.UP || worldDir == Direction.DOWN) {
+                // Rotate top/bottom UV rectangle cleanly around (0.5, 0.5) to match horizontal block facing
+                float l = left;
+                float b = bottom;
+                float r = right;
+                float t = top;
+                boolean up = (worldDir == Direction.UP);
+                switch (facing) {
+                    case EAST -> {
+                        if (up) {
+                            left = b;
+                            bottom = 1.0F - r;
+                            right = t;
+                            top = 1.0F - l;
+                        } else {
+                            left = 1.0F - t;
+                            bottom = l;
+                            right = 1.0F - b;
+                            top = r;
+                        }
+                    }
+                    case SOUTH -> {
+                        left = 1.0F - r;
+                        bottom = 1.0F - t;
+                        right = 1.0F - l;
+                        top = 1.0F - b;
+                    }
+                    case WEST -> {
+                        if (up) {
+                            left = 1.0F - t;
+                            bottom = l;
+                            right = 1.0F - b;
+                            top = r;
+                        } else {
+                            left = b;
+                            bottom = 1.0F - r;
+                            right = t;
+                            top = 1.0F - l;
+                        }
+                    }
+                    default -> {
+                    }
+                }
             }
-            emitter.emit();
 
-            // Glowing semantic flow LED slightly proud of the socket (zero Z-fighting)
-            emitter.square(worldDir, 0.28125F, 0.28125F, 0.71875F, 0.71875F, 0.002F);
-            emitter.spriteBake(ledSprite, MutableQuadView.BAKE_LOCK_UV);
+            // Single ultra-discreet shaded cutout port plate seated flush on the real solid hull face
+            emitter.square(worldDir, left, bottom, right, top, rect.depth());
+            emitter.spriteBake(portSprite, MutableQuadView.BAKE_LOCK_UV);
             emitter.color(-1, -1, -1, -1);
-            if (emissiveCutoutMaterial != null) {
-                emitter.material(emissiveCutoutMaterial);
+            if (cutoutPortMaterial != null) {
+                emitter.material(cutoutPortMaterial);
             }
             emitter.emit();
         }
     }
 
-    private static @Nullable ResourceLocation getIoLedTexture(ResourceType type, ResourceFlow flow) {
+    private static @Nullable ResourceLocation getIoPortTexture(ResourceType type, ResourceFlow flow) {
         return switch (type) {
             case ENERGY -> switch (flow) {
                 case INPUT -> IO_ENERGY_IN;

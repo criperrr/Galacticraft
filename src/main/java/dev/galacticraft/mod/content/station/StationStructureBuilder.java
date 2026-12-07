@@ -242,11 +242,14 @@ public final class StationStructureBuilder {
                         }
                         configureNonFrontFacesIfUnset(solar, ResourceType.ENERGY, ResourceFlow.OUTPUT, true);
                     } else if (be instanceof OxygenSealerBlockEntity sealer) {
-                        configureNonFrontFacesIfUnset(sealer, ResourceType.ANY, ResourceFlow.INPUT, false);
+                        configureNonFrontFacesIfUnset(sealer, ResourceType.ANY, ResourceFlow.INPUT, true);
                     } else if (be instanceof GravityNormalizerBlockEntity grav) {
-                        configureNonFrontFacesIfUnset(grav, ResourceType.ENERGY, ResourceFlow.INPUT, false);
+                        configureNonFrontFacesIfUnset(grav, ResourceType.ENERGY, ResourceFlow.INPUT, true);
                     } else if (be instanceof StationControllerBlockEntity controller) {
-                        configureNonFrontFacesIfUnset(controller, ResourceType.ENERGY, ResourceFlow.INPUT, false);
+                        if (state.getBlock() instanceof dev.galacticraft.mod.api.block.MultiBlockBase multi
+                                && level.getBlockState(pos.above()).isAir()) {
+                            multi.onMultiBlockPlaced(level, pos, state);
+                        }
                         controller.ensureDefaultFullBattery();
                     }
                 }

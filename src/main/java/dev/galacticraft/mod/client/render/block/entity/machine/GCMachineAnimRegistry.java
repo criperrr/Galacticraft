@@ -70,6 +70,7 @@ public final class GCMachineAnimRegistry implements SimpleSynchronousResourceRel
 
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
+        dev.galacticraft.mod.client.model.GCMachineIoFaceRegistry.reload(resourceManager);
         Optional<Resource> res = resourceManager.getResource(MANIFEST_PATH);
         if (res.isEmpty()) {
             Constant.LOGGER.warn("Missing machine animation manifest: {}", MANIFEST_PATH);
