@@ -120,11 +120,9 @@ public class StationControllerBlockEntity extends MachineBlockEntity {
     public StationControllerBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.STATION_CONTROLLER, pos, state, SPEC);
         byte energyIn = IOFace.pack(ResourceType.ENERGY, ResourceFlow.INPUT);
-        for (BlockFace face : BlockFace.values()) {
-            if (face != BlockFace.FRONT) {
-                this.getIOConfig().get(face).readTag(net.minecraft.nbt.ByteTag.valueOf(energyIn));
-            }
-        }
+        // Only large flat rear/base hull faces accept energy by default (never open top or sculpted sides)
+        this.getIOConfig().get(BlockFace.BACK).readTag(net.minecraft.nbt.ByteTag.valueOf(energyIn));
+        this.getIOConfig().get(BlockFace.BOTTOM).readTag(net.minecraft.nbt.ByteTag.valueOf(energyIn));
     }
 
     /**

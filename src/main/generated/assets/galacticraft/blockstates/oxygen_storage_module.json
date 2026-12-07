@@ -1,31 +1,148 @@
 {
   "variants": {
-    "amount=0": {
-      "model": "galacticraft:machine/oxygen_storage_module_0"
+    "amount=0,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_0",
+      "y": 90
     },
-    "amount=1": {
-      "model": "galacticraft:machine/oxygen_storage_module_1"
+    "amount=0,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_0",
+      "y": 0
     },
-    "amount=2": {
-      "model": "galacticraft:machine/oxygen_storage_module_2"
+    "amount=0,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_0",
+      "y": 180
     },
-    "amount=3": {
-      "model": "galacticraft:machine/oxygen_storage_module_3"
+    "amount=0,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_0",
+      "y": 270
     },
-    "amount=4": {
-      "model": "galacticraft:machine/oxygen_storage_module_4"
+    "amount=1,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_1_active",
+      "y": 90
     },
-    "amount=5": {
-      "model": "galacticraft:machine/oxygen_storage_module_5"
+    "amount=1,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_1_active",
+      "y": 0
     },
-    "amount=6": {
-      "model": "galacticraft:machine/oxygen_storage_module_6"
+    "amount=1,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_1_active",
+      "y": 180
     },
-    "amount=7": {
-      "model": "galacticraft:machine/oxygen_storage_module_7"
+    "amount=1,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_1_active",
+      "y": 270
     },
-    "amount=8": {
-      "model": "galacticraft:machine/oxygen_storage_module"
+    "amount=2,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_2_active",
+      "y": 90
+    },
+    "amount=2,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_2_active",
+      "y": 0
+    },
+    "amount=2,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_2_active",
+      "y": 180
+    },
+    "amount=2,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_2_active",
+      "y": 270
+    },
+    "amount=3,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_3_active",
+      "y": 90
+    },
+    "amount=3,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_3_active",
+      "y": 0
+    },
+    "amount=3,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_3_active",
+      "y": 180
+    },
+    "amount=3,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_3_active",
+      "y": 270
+    },
+    "amount=4,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_4_active",
+      "y": 90
+    },
+    "amount=4,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_4_active",
+      "y": 0
+    },
+    "amount=4,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_4_active",
+      "y": 180
+    },
+    "amount=4,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_4_active",
+      "y": 270
+    },
+    "amount=5,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_5_active",
+      "y": 90
+    },
+    "amount=5,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_5_active",
+      "y": 0
+    },
+    "amount=5,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_5_active",
+      "y": 180
+    },
+    "amount=5,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_5_active",
+      "y": 270
+    },
+    "amount=6,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_6_active",
+      "y": 90
+    },
+    "amount=6,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_6_active",
+      "y": 0
+    },
+    "amount=6,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_6_active",
+      "y": 180
+    },
+    "amount=6,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_6_active",
+      "y": 270
+    },
+    "amount=7,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_7_active",
+      "y": 90
+    },
+    "amount=7,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_7_active",
+      "y": 0
+    },
+    "amount=7,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_7_active",
+      "y": 180
+    },
+    "amount=7,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_7_active",
+      "y": 270
+    },
+    "amount=8,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_8_active",
+      "y": 90
+    },
+    "amount=8,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_8_active",
+      "y": 0
+    },
+    "amount=8,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_8_active",
+      "y": 180
+    },
+    "amount=8,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_storage_module_8_active",
+      "y": 270
     }
   }
 }

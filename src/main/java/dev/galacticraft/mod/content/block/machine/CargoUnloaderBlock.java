@@ -25,14 +25,33 @@ package dev.galacticraft.mod.content.block.machine;
 import com.mojang.serialization.MapCodec;
 import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.mod.api.block.MultiBlockBase;
 import dev.galacticraft.mod.content.block.entity.machine.CargoUnloaderBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
-public class CargoUnloaderBlock extends MachineBlock {
+import java.util.List;
+
+/**
+ * 1x2 Multiblock Cargo Unloader Tower: lower cargo vault chest + upper intake conveyor dock.
+ */
+public class CargoUnloaderBlock extends MachineBlock implements MultiBlockBase {
     private static final MapCodec<CargoUnloaderBlock> CODEC = simpleCodec(CargoUnloaderBlock::new);
+    private static final List<BlockPos> PARTS = List.of(new BlockPos(0, 1, 0));
 
     public CargoUnloaderBlock(Properties settings) {
         super(settings);
@@ -46,5 +65,60 @@ public class CargoUnloaderBlock extends MachineBlock {
     @Override
     public @NotNull MachineBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new CargoUnloaderBlockEntity(pos, state);
+    }
+
+    @Override
+    protected @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return GCMachineShapes.STANDARD_MACHINE;
+    }
+
+    @Override
+    public @Unmodifiable List<BlockPos> getOtherParts(BlockState blockState) {
+        return PARTS;
+    }
+
+    @Override
+    public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState state = super.getStateForPlacement(context);
+        if (state == null || !MachinePartBlock.canPlaceAll(context, PARTS)) {
+            return null;
+        }
+        return state;
+    }
+
+    @Override
+    public void onMultiBlockPlaced(Level level, BlockPos blockPos, BlockState blockState) {
+        MachinePartBlock.placeAll(level, blockPos, PARTS);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        this.onMultiBlockPlaced(level, pos, state);
+    }
+
+    @Override
+    public @NotNull BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        MachinePartBlock.removeAll(level, pos, PARTS);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            MachinePartBlock.removeAll(level, pos, PARTS);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void wasExploded(Level level, BlockPos pos, Explosion explosion) {
+        MachinePartBlock.removeAll(level, pos, PARTS);
+        super.wasExploded(level, pos, explosion);
+    }
+
+    @Override
+    public InteractionResult multiBlockUseWithoutItem(BlockState baseState, Level level, BlockPos basePos, Player player) {
+        return this.useWithoutItem(baseState, level, basePos, player, null);
     }
 }

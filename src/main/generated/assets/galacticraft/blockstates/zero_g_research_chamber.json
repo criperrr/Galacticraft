@@ -1,35 +1,35 @@
 {
   "variants": {
     "active=false,facing=east": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber",
       "y": 90
     },
     "active=false,facing=north": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber",
       "y": 0
     },
     "active=false,facing=south": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber",
       "y": 180
     },
     "active=false,facing=west": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber",
       "y": 270
     },
     "active=true,facing=east": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber_active",
       "y": 90
     },
     "active=true,facing=north": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber_active",
       "y": 0
     },
     "active=true,facing=south": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber_active",
       "y": 180
     },
     "active=true,facing=west": {
-      "model": "galacticraft:block/zero_g_research_chamber",
+      "model": "galacticraft:block/machine_v4/zero_g_research_chamber_active",
       "y": 270
     }
   }

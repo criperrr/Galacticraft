@@ -445,6 +445,7 @@ public class GalacticraftClient implements ClientModInitializer {
         helper.registerReloadListener(PlatformModelLoader.INSTANCE);
         helper.registerReloadListener(RocketPartModelCache.INSTANCE);
         helper.registerReloadListener(AstroSkyEngine.INSTANCE);
+        helper.registerReloadListener(dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegistry.INSTANCE);
         helper.registerReloadListener(dev.galacticraft.mod.manual.ManualManager.INSTANCE.createClientReloader());
 
         GCModelLoader.registerModelType(UnbakedObjModel.TYPE);

@@ -23,13 +23,20 @@
 package dev.galacticraft.mod.content.block.platform;
 
 import com.mojang.serialization.MapCodec;
+import dev.galacticraft.mod.api.block.MultiBlockBase;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.machine.GCMachineShapes;
+import dev.galacticraft.mod.content.block.machine.MachinePartBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -45,19 +52,25 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.List;
 
 /**
- * Dedicated open-sky Landing Pad Terminal block — forms and manages a flat reinforced landing pad
+ * 1x2 standing open-sky Landing Pad Terminal block — forms and manages a flat reinforced landing pad
  * ({@code 3x3} to {@code 11x11} of {@link ReinforcedLaunchPadBlock}) completely separate from the
  * VAB rocket assembly hangar, supporting autonomous and piloted landings, refueling, cargo loading/unloading,
  * platform naming, and re-launches.
  */
-public class LandingPadTerminalBlock extends BaseEntityBlock {
+public class LandingPadTerminalBlock extends BaseEntityBlock implements MultiBlockBase {
     public static final MapCodec<LandingPadTerminalBlock> CODEC = simpleCodec(LandingPadTerminalBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
+    private static final List<BlockPos> PARTS = List.of(new BlockPos(0, 1, 0));
 
     public LandingPadTerminalBlock(Properties properties) {
         super(properties);
@@ -77,8 +90,38 @@ public class LandingPadTerminalBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return GCMachineShapes.consoleForFacing(state.getValue(FACING));
+    }
+
+    @Override
+    public @Unmodifiable List<BlockPos> getOtherParts(BlockState blockState) {
+        return PARTS;
+    }
+
+    @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+        if (!MachinePartBlock.canPlaceAll(context, PARTS)) {
+            return null;
+        }
         return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    public void onMultiBlockPlaced(Level level, BlockPos blockPos, BlockState blockState) {
+        MachinePartBlock.placeAll(level, blockPos, PARTS);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        this.onMultiBlockPlaced(level, pos, state);
+    }
+
+    @Override
+    public @NotNull BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        MachinePartBlock.removeAll(level, pos, PARTS);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
@@ -105,6 +148,18 @@ public class LandingPadTerminalBlock extends BaseEntityBlock {
     }
 
     @Override
+    public InteractionResult multiBlockUseWithoutItem(BlockState baseState, Level level, BlockPos basePos, Player player) {
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        if (level.getBlockEntity(basePos) instanceof LandingPadTerminalBlockEntity terminal) {
+            player.openMenu(terminal);
+            return InteractionResult.CONSUME;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
     protected void onRemove(
             @NotNull BlockState state,
             @NotNull Level level,
@@ -112,12 +167,19 @@ public class LandingPadTerminalBlock extends BaseEntityBlock {
             @NotNull BlockState newState,
             boolean movedByPiston
     ) {
-        if (!state.is(newState.getBlock()) && !level.isClientSide) {
-            if (level.getBlockEntity(pos) instanceof LandingPadTerminalBlockEntity terminal) {
+        if (!state.is(newState.getBlock())) {
+            MachinePartBlock.removeAll(level, pos, PARTS);
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof LandingPadTerminalBlockEntity terminal) {
                 terminal.onTerminalBroken();
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void wasExploded(Level level, BlockPos pos, Explosion explosion) {
+        MachinePartBlock.removeAll(level, pos, PARTS);
+        super.wasExploded(level, pos, explosion);
     }
 
     @Override

@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "galacticraft:block/air_lock_controller"
+      "model": "galacticraft:block/machine_v4/air_lock_controller"
     }
   }
 }

@@ -26,9 +26,6 @@ import com.google.common.collect.Maps;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.galacticraft.machinelib.api.block.MachineBlock;
-import dev.galacticraft.machinelib.api.data.model.MachineModelGenerator;
-import dev.galacticraft.machinelib.client.api.model.MachineTextureBase;
-import dev.galacticraft.machinelib.client.api.model.TextureProvider;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.GCBlockRegistry;
 import dev.galacticraft.mod.content.GCBlocks;
@@ -37,6 +34,7 @@ import dev.galacticraft.mod.content.block.decoration.IronGratingBlock;
 import dev.galacticraft.mod.content.block.environment.CavernousVines;
 import dev.galacticraft.mod.content.block.environment.MoonTangleBlock;
 import dev.galacticraft.mod.content.block.machine.CoalGeneratorBlock;
+import dev.galacticraft.mod.content.block.machine.CompressorBlock;
 import dev.galacticraft.mod.content.block.machine.FoodCannerBlock;
 import dev.galacticraft.mod.content.block.machine.FuelLoaderBlock;
 import dev.galacticraft.mod.content.block.machine.ResourceStorageBlock;
@@ -474,296 +472,67 @@ public class GCModelProvider extends FabricModelProvider {
         generator.createDoor(GCBlocks.METEORIC_IRON_DOOR);
 
         // DUMMY
-        generator.createAirLikeBlock(GCBlocks.SOLAR_PANEL_PART, GCItems.BLUE_SOLAR_WAFER);
+        generator.createAirLikeBlock(GCBlocks.SOLAR_PANEL_PART, GCItems.COMPRESSED_STEEL);
+        generator.createAirLikeBlock(GCBlocks.MACHINE_PART, GCItems.COMPRESSED_STEEL);
 
         // MISC MACHINES
-//        generator.createNonTemplateModelBlock(GCBlocks.CRYOGENIC_CHAMBER);
         generator.createNonTemplateModelBlock(GCBlocks.PLAYER_TRANSPORT_TUBE);
 
-        //todo gen models (not just blockstates)
-        MachineModelGenerator.setupMachineBaseTextures(generator, Constant.MOD_ID, MachineTextureBase.prefixed(Constant.MOD_ID, "block/machine"));
+        // =========================================================================
+        // GC5 v4 100% 3D HIBRIDO NASA/SPACEX MACHINE FLEET (ALL 54 MACHINES)
+        // =========================================================================
+        createV4CoalGenerator(generator);
+        createV4ActiveMachine(generator, GCBlocks.BASIC_SOLAR_PANEL);
+        createV4ActiveMachine(generator, GCBlocks.ADVANCED_SOLAR_PANEL);
+        createV4ActiveMachine(generator, GCBlocks.GEOTHERMAL_GENERATOR);
+        createV4ResourceStorageBlock(generator, GCBlocks.ENERGY_STORAGE_MODULE);
+        createV4FusionReactor(generator);
 
-        createTrivialFrontFaceMachine(generator, GCBlocks.ELECTRIC_ARC_FURNACE);
-        createTrivialFrontFaceMachine(generator, GCBlocks.ELECTRIC_FURNACE);
+        createV4Compressor(generator);
+        createV4ActiveMachine(generator, GCBlocks.ELECTRIC_COMPRESSOR);
+        createV4ActiveMachine(generator, GCBlocks.ELECTRIC_FURNACE);
+        createV4ActiveMachine(generator, GCBlocks.ELECTRIC_ARC_FURNACE);
+        createV4ActiveMachine(generator, GCBlocks.CIRCUIT_FABRICATOR);
+        createV4ActiveMachine(generator, GCBlocks.REFINERY);
+        createV4FoodCanner(generator);
+        createV4ActiveMachine(generator, GCBlocks.REGOLITH_THERMAL_DESORBER);
+        createV4ActiveMachine(generator, GCBlocks.ISOTOPIC_CENTRIFUGE);
+        createV4ActiveMachine(generator, GCBlocks.VACUUM_METALLURGIC_INFUSER);
+        createV4ActiveMachine(generator, GCBlocks.CHEMICAL_LEACHING_PLANT);
+        createV4ActiveMachine(generator, GCBlocks.COMPOSITE_AUTOCLAVE);
+        createV4ActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR);
+        createV4ActiveMachine(generator, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
+        createV4ActiveMachine(generator, GCBlocks.SABATIER_CHEMICAL_REACTOR);
+        createV4ActiveMachine(generator, GCBlocks.AERO_REFURBISHMENT_BENCH);
 
-        createSolarPanel(generator, GCBlocks.BASIC_SOLAR_PANEL);
-        createSolarPanel(generator, GCBlocks.ADVANCED_SOLAR_PANEL);
+        createV4ActiveMachine(generator, GCBlocks.OXYGEN_COLLECTOR);
+        createV4ActiveMachine(generator, GCBlocks.OXYGEN_COMPRESSOR);
+        createV4ActiveMachine(generator, GCBlocks.OXYGEN_DECOMPRESSOR);
+        createV4ResourceStorageBlock(generator, GCBlocks.OXYGEN_STORAGE_MODULE);
+        createV4ActiveMachine(generator, GCBlocks.OXYGEN_SEALER);
+        createV4ActiveMachine(generator, GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR);
+        createV4ActiveMachine(generator, GCBlocks.OXYGEN_DETECTOR);
 
-        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.REFINERY, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front("block/refinery_front")
-                .back("block/refinery_back")
-                .build()
-        );
+        createV4ActiveMachine(generator, GCBlocks.RESEARCH_WORKBENCH);
+        createV4ActiveMachine(generator, GCBlocks.OBSERVATORY_TELESCOPE);
+        createV4ActiveMachine(generator, GCBlocks.GEOLOGICAL_ANALYZER);
+        createV4ActiveMachine(generator, GCBlocks.ENVIRONMENTAL_TEST_CHAMBER);
+        createV4ActiveMachine(generator, GCBlocks.ZERO_G_RESEARCH_CHAMBER);
+        createV4ActiveMachine(generator, GCBlocks.AEROSPACE_RD_TERMINAL);
+        createV4ActiveMachine(generator, GCBlocks.RESEARCH_DATA_LINK);
+        createV4ActiveMachine(generator, GCBlocks.TELEMETRY_ANALYZER);
 
-        createFuelLoader(generator, GCBlocks.FUEL_LOADER);
-
-        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.CARGO_LOADER, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front("block/cargo_loader_front")
-                .build()
-        );
-        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.CARGO_UNLOADER, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front("block/cargo_unloader_front")
-                .build()
-        );
-        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.LAUNCH_CONTROLLER, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front("block/launch_controller_front")
-                .build()
-        );
-        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.GRAVITY_NORMALIZER, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front("block/gravity_normalizer_front")
-                .build()
-        );
-        MachineModelGenerator.createTrivialMachine(generator, GCBlocks.STATION_CONTROLLER, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front("block/station_controller_front")
-                .build()
-        );
+        createV4FuelLoader(generator);
+        createV4ActiveMachine(generator, GCBlocks.CARGO_LOADER);
+        createV4ActiveMachine(generator, GCBlocks.CARGO_UNLOADER);
+        createV4ActiveMachine(generator, GCBlocks.LAUNCH_CONTROLLER);
+        createV4ActiveMachine(generator, GCBlocks.STATION_CONTROLLER);
+        createV4ActiveMachine(generator, GCBlocks.GRAVITY_NORMALIZER);
         this.createDockingPort(generator);
-
-        createOxygenCompressor(generator, GCBlocks.OXYGEN_COMPRESSOR);
-        createOxygenCompressor(generator, GCBlocks.OXYGEN_DECOMPRESSOR);
-
-        createResourceStorageBlock(generator, GCBlocks.OXYGEN_STORAGE_MODULE);
-        createResourceStorageBlock(generator, GCBlocks.ENERGY_STORAGE_MODULE);
-
-        createActiveMachine(generator, GCBlocks.CIRCUIT_FABRICATOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/circuit_fabricator_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/circuit_fabricator")
-                        .build()
-        );
-
-        createFoodCanner(generator, GCBlocks.FOOD_CANNER,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/food_canner_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/food_canner")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/food_canner_empty")
-                        .build()
-        );
-
-        createCoalGenerator(generator, GCBlocks.COAL_GENERATOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/coal_generator_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/coal_generator")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/coal_generator_cooling")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/coal_generator_warming")
-                        .build()
-        );
-
-        createCompressor(generator, GCBlocks.COMPRESSOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/compressor_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/compressor")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/compressor_lit")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.ELECTRIC_COMPRESSOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/electric_compressor_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/electric_compressor")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.OXYGEN_SEALER,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .top("block/oxygen_sealer_top_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .top("block/oxygen_sealer_top")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.GEOTHERMAL_GENERATOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .top("block/geothermal_vent")
-                        .front("block/geothermal")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .top("block/geothermal_vent")
-                        .front("block/geothermal_inactive")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.REGOLITH_THERMAL_DESORBER,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/regolith_thermal_desorber_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/regolith_thermal_desorber")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.ISOTOPIC_CENTRIFUGE,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/isotopic_centrifuge_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/isotopic_centrifuge")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.HELIUM3_FUSION_REACTOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/helium3_fusion_reactor_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/helium3_fusion_reactor")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.VACUUM_METALLURGIC_INFUSER,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/vacuum_metallurgic_infuser_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/vacuum_metallurgic_infuser")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.CHEMICAL_LEACHING_PLANT,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/chemical_leaching_plant_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/chemical_leaching_plant")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.COMPOSITE_AUTOCLAVE,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/composite_autoclave_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/composite_autoclave")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/electrolytic_separator_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/electrolytic_separator")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.ATMOSPHERIC_FRACTIONATOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/atmospheric_fractionator_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/atmospheric_fractionator")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.SABATIER_CHEMICAL_REACTOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/sabatier_chemical_reactor_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/sabatier_chemical_reactor")
-                        .build()
-        );
-
-        createActiveMachine(generator, GCBlocks.AERO_REFURBISHMENT_BENCH,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/aero_refurbishment_bench_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/machine_side")
-                        .front("block/aero_refurbishment_bench")
-                        .build()
-        );
-
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.RESEARCH_WORKBENCH);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.OBSERVATORY_TELESCOPE);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.GEOLOGICAL_ANALYZER);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.ENVIRONMENTAL_TEST_CHAMBER);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.ZERO_G_RESEARCH_CHAMBER);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.AEROSPACE_RD_TERMINAL);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.RESEARCH_DATA_LINK);
-        createActiveHandcraftedMachineBlock(generator, GCBlocks.TELEMETRY_ANALYZER);
 
         generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.FUSION_REACTOR_CASING, Constant.id("block/fusion_reactor_casing")));
         generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.FUSION_MAGNET_COIL, Constant.id("block/fusion_magnet_coil")));
         generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.FUSION_PLASMA_GLASS, Constant.id("block/fusion_plasma_glass")));
-
-        createFullCubeActiveMachine(generator, GCBlocks.OXYGEN_COLLECTOR);
-        createFullCubeActiveMachine(generator, GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR);
-
-        createActiveMachine(generator, GCBlocks.OXYGEN_DETECTOR,
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/oxygen_detector_side_active")
-                        .top("block/oxygen_detector_top_active")
-                        .bottom("block/oxygen_detector_top_active")
-                        .build(),
-                TextureProvider.builder(Constant.MOD_ID)
-                        .sides("block/oxygen_detector_side")
-                        .top("block/oxygen_detector_top")
-                        .bottom("block/oxygen_detector_top")
-                        .build()
-        );
 
         generator.createNonTemplateModelBlock(GCBlocks.CRUDE_OIL);
         generator.createNonTemplateModelBlock(GCBlocks.FUEL);
@@ -781,94 +550,146 @@ public class GCModelProvider extends FabricModelProvider {
         this.createParachests(generator);
     }
 
-    private static void createFullCubeActiveMachine(BlockModelGenerators generator, Block block) {
-        createActiveMachine(generator, block,
-                TextureProvider.all(TextureMapping.getBlockTexture(block, "_active")),
-                TextureProvider.all(TextureMapping.getBlockTexture(block))
+    private static ResourceLocation machineV4Model(Block block, String suffix) {
+        String id = BuiltInRegistries.BLOCK.getKey(block).getPath();
+        return Constant.id("block/machine_v4/" + id + suffix);
+    }
+
+    private static void createV4ActiveMachine(BlockModelGenerators generator, Block block) {
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation active = machineV4Model(block, "_active");
+        ResourceLocation item = machineV4Model(block, "_item");
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                MachineBlock.ACTIVE
         );
-    }
-
-    private static void createCoalGenerator(BlockModelGenerators generator, Block block, TextureProvider activeTex, TextureProvider inactiveTex, TextureProvider coolingTex, TextureProvider warmingTex) {
-        ResourceLocation inactive = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block), inactiveTex);
-        ResourceLocation active = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_active"), activeTex);
-        ResourceLocation cooling = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_cooling"), coolingTex);
-        ResourceLocation warming = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_warming"), warmingTex);
-
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(PropertyDispatch.properties(CoalGeneratorBlock.LIT, CoalGeneratorBlock.HOT)
-                .select(false, false, Variant.variant().with(VariantProperties.MODEL, inactive))
-                .select(true, false, Variant.variant().with(VariantProperties.MODEL, warming))
-                .select(false, true, Variant.variant().with(VariantProperties.MODEL, cooling))
-                .select(true, true, Variant.variant().with(VariantProperties.MODEL, active))
-        ));
-        generator.skipAutoItemBlock(block);
-    }
-
-    private static void createCompressor(BlockModelGenerators generator, Block block, TextureProvider activeTex, TextureProvider inactiveTex, TextureProvider litTex) {
-        ResourceLocation inactive = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block), inactiveTex);
-        ResourceLocation active = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_active"), activeTex);
-        ResourceLocation lit = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_lit"), litTex);
-
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(PropertyDispatch.properties(MachineBlock.ACTIVE, CoalGeneratorBlock.LIT)
-                .select(false, false, Variant.variant().with(VariantProperties.MODEL, inactive))
-                .select(true, false, Variant.variant().with(VariantProperties.MODEL, inactive))
-                .select(false, true, Variant.variant().with(VariantProperties.MODEL, lit))
-                .select(true, true, Variant.variant().with(VariantProperties.MODEL, active))
-        ));
-        generator.skipAutoItemBlock(block);
-    }
-
-    private static void createFuelLoader(BlockModelGenerators generator, Block block) {
-        ResourceLocation[] ids = new ResourceLocation[10];
-        for (int i = 0; i < 10; i++) {
-            ids[i] = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, i == 9 ? "" : "_" + i), TextureProvider.builder(Constant.MOD_ID)
-                    .front(TextureMapping.getBlockTexture(block, "_" + i))
-                    .back(TextureMapping.getBlockTexture(block, "_" + i))
-                    .build()
-            );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            dispatch.select(dir, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
         }
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(PropertyDispatch.property(FuelLoaderBlock.AMOUNT)
-                .generate(i -> Variant.variant().with(VariantProperties.MODEL, ids[i]))
-        ));
-        generator.skipAutoItemBlock(block);
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, item);
     }
 
-    private static void createFoodCanner(BlockModelGenerators generator, Block block, TextureProvider activeTex, TextureProvider canTex, TextureProvider emptyTex) {
-        ResourceLocation can = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block), canTex);
-        ResourceLocation active = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_active"), activeTex);
-        ResourceLocation empty = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_empty"), emptyTex);
-
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(PropertyDispatch.properties(MachineBlock.ACTIVE, FoodCannerBlock.CAN)
-                .select(false, false, Variant.variant().with(VariantProperties.MODEL, empty))
-                .select(true, false, Variant.variant().with(VariantProperties.MODEL, empty))
-                .select(false, true, Variant.variant().with(VariantProperties.MODEL, can))
-                .select(true, true, Variant.variant().with(VariantProperties.MODEL, active))
-        ));
-        generator.skipAutoItemBlock(block);
-    }
-
-    private static void createResourceStorageBlock(BlockModelGenerators generator, Block block) {
-        ResourceLocation[] ids = new ResourceLocation[9];
-        for (int i = 0; i < 9; i++) {
-            ids[i] = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, i == 8 ? "" : "_" + i), TextureProvider.builder(Constant.MOD_ID)
-                    .front(TextureMapping.getBlockTexture(block, "_" + i))
-                    .back(TextureMapping.getBlockTexture(block, "_" + i))
-                    .build()
-            );
+    private static void createV4FusionReactor(BlockModelGenerators generator) {
+        Block block = GCBlocks.HELIUM3_FUSION_REACTOR;
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation active = machineV4Model(block, "_active");
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                MachineBlock.ACTIVE
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            dispatch.select(dir, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
         }
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(PropertyDispatch.property(ResourceStorageBlock.AMOUNT)
-                .generate(i -> Variant.variant().with(VariantProperties.MODEL, ids[i]))
-        ));
-        generator.skipAutoItemBlock(block);
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, idle);
     }
 
-    private static void createActiveMachine(BlockModelGenerators generator, Block block, TextureProvider activeTex, TextureProvider inactiveTex) {
-        ResourceLocation inactive = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block), inactiveTex);
-        ResourceLocation active = MachineModelGenerator.generateMachineModel(generator, MachineModelGenerator.getMachineModelLocation(block, "_active"), activeTex);
+    private static void createV4CoalGenerator(BlockModelGenerators generator) {
+        Block block = GCBlocks.COAL_GENERATOR;
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation warming = machineV4Model(block, "_warming");
+        ResourceLocation cooling = machineV4Model(block, "_cooling");
+        ResourceLocation active = machineV4Model(block, "_active");
+        PropertyDispatch.C3<Direction, Boolean, Boolean> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                CoalGeneratorBlock.LIT,
+                CoalGeneratorBlock.HOT
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            dispatch.select(dir, false, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, false, Variant.variant().with(VariantProperties.MODEL, warming).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, false, true, Variant.variant().with(VariantProperties.MODEL, cooling).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, machineV4Model(block, "_item"));
+    }
 
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(PropertyDispatch.property(MachineBlock.ACTIVE)
-                .generate(i -> Variant.variant().with(VariantProperties.MODEL, i ? active : inactive))
-        ));
-        generator.skipAutoItemBlock(block);
+    private static void createV4Compressor(BlockModelGenerators generator) {
+        Block block = GCBlocks.COMPRESSOR;
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation lit = machineV4Model(block, "_lit");
+        ResourceLocation active = machineV4Model(block, "_active");
+        PropertyDispatch.C3<Direction, Boolean, Boolean> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                MachineBlock.ACTIVE,
+                CompressorBlock.LIT
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            dispatch.select(dir, false, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, false, true, Variant.variant().with(VariantProperties.MODEL, lit).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, machineV4Model(block, "_item"));
+    }
+
+    private static void createV4FoodCanner(BlockModelGenerators generator) {
+        Block block = GCBlocks.FOOD_CANNER;
+        ResourceLocation empty = machineV4Model(block, "_empty");
+        ResourceLocation can = machineV4Model(block, "_can");
+        ResourceLocation active = machineV4Model(block, "_active");
+        PropertyDispatch.C3<Direction, Boolean, Boolean> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                MachineBlock.ACTIVE,
+                FoodCannerBlock.CAN
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            dispatch.select(dir, false, false, Variant.variant().with(VariantProperties.MODEL, empty).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, false, Variant.variant().with(VariantProperties.MODEL, empty).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, false, true, Variant.variant().with(VariantProperties.MODEL, can).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, machineV4Model(block, "_item"));
+    }
+
+    private static void createV4ResourceStorageBlock(BlockModelGenerators generator, Block block) {
+        PropertyDispatch.C2<Direction, Integer> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                ResourceStorageBlock.AMOUNT
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            for (int i = 0; i <= 8; i++) {
+                ResourceLocation model = machineV4Model(block, i == 0 ? "_0" : "_" + i + "_active");
+                dispatch.select(dir, i, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+            }
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, machineV4Model(block, "_item"));
+    }
+
+    private static void createV4FuelLoader(BlockModelGenerators generator) {
+        Block block = GCBlocks.FUEL_LOADER;
+        PropertyDispatch.C4<Direction, Integer, Boolean, Boolean> dispatch = PropertyDispatch.properties(
+                BlockStateProperties.HORIZONTAL_FACING,
+                FuelLoaderBlock.AMOUNT,
+                MachineBlock.ACTIVE,
+                FuelLoaderBlock.CONNECTED
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            for (int i = 0; i <= 9; i++) {
+                ResourceLocation idleModel = machineV4Model(block, "_" + i);
+                ResourceLocation activeModel = machineV4Model(block, "_" + i + "_active");
+                dispatch.select(dir, i, false, false, Variant.variant().with(VariantProperties.MODEL, idleModel).with(VariantProperties.Y_ROT, rot));
+                dispatch.select(dir, i, true, false, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
+                dispatch.select(dir, i, false, true, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
+                dispatch.select(dir, i, true, true, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
+            }
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, machineV4Model(block, "_item"));
     }
 
     private static void createWalkway(BlockModelGenerators generator, Block walkway, ResourceLocation pipeModel, ResourceLocation centerModel) {
@@ -886,32 +707,6 @@ public class GCModelProvider extends FabricModelProvider {
                 .with(Condition.condition().term(BlockStateProperties.FACING, Direction.EAST), Variant.variant().with(VariantProperties.MODEL, walkwayPlatform).with(VariantProperties.Y_ROT, VariantProperties.Rotation.R90).with(VariantProperties.X_ROT, VariantProperties.Rotation.R90))
                 .with(Condition.condition().term(BlockStateProperties.FACING, Direction.WEST), Variant.variant().with(VariantProperties.MODEL, walkwayPlatform).with(VariantProperties.Y_ROT, VariantProperties.Rotation.R90).with(VariantProperties.X_ROT, VariantProperties.Rotation.R270));
         generator.blockStateOutput.accept(blockState);
-    }
-
-    private static void createOxygenCompressor(BlockModelGenerators generator, Block compressor) {
-        MachineModelGenerator.createTrivialMachine(generator, compressor, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front(TextureMapping.getBlockTexture(compressor))
-                .back("block/oxygen_compressor_back")
-                .build()
-        );
-    }
-
-    private static void createTrivialFrontFaceMachine(BlockModelGenerators generator, Block block) {
-        MachineModelGenerator.createTrivialMachine(generator, block, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .front(TextureMapping.getBlockTexture(block))
-                .build()
-        );
-    }
-
-    private static void createSolarPanel(BlockModelGenerators generator, Block block) {
-        MachineModelGenerator.createTrivialMachine(generator, block, TextureProvider.builder(Constant.MOD_ID)
-                .sides("block/machine_side")
-                .topOverride("block/solar_panel")
-                .front(TextureMapping.getBlockTexture(block))
-                .build()
-        );
     }
 
     public static VariantProperties.Rotation getRotationFromDirection(Direction direction) {
@@ -938,9 +733,9 @@ public class GCModelProvider extends FabricModelProvider {
     }
 
     private void createAirLockController(BlockModelGenerators generator) {
-        var block = GCBlocks.AIR_LOCK_CONTROLLER;
-        var textureMapping = TextureMapping.column(TextureMapping.getBlockTexture(block), TextureMapping.getBlockTexture(GCBlocks.AIR_LOCK_FRAME));
-        generator.createTrivialBlock(block, textureMapping, ModelTemplates.CUBE_COLUMN);
+        Block block = GCBlocks.AIR_LOCK_CONTROLLER;
+        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block, Constant.id("block/machine_v4/air_lock_controller")));
+        generator.delegateItemModel(block, Constant.id("block/machine_v4/air_lock_controller_item"));
     }
 
     private void createRocketWorkbench(BlockModelGenerators generator) {
@@ -1521,52 +1316,36 @@ public class GCModelProvider extends FabricModelProvider {
 
     private void createLandingPadTerminal(BlockModelGenerators generator) {
         Block block = GCBlocks.LANDING_PAD_TERMINAL;
-        TextureMapping mapping = new TextureMapping()
-                .put(TextureSlot.TOP, Constant.id("block/machine_side"))
-                .put(TextureSlot.SIDE, Constant.id("block/machine_side"))
-                .put(TextureSlot.FRONT, Constant.id("block/landing_pad_terminal_front"));
-        ResourceLocation model = ModelTemplates.CUBE_ORIENTABLE.create(block, mapping, generator.modelOutput);
+        ResourceLocation idleModel = Constant.id("block/machine_v4/landing_pad_terminal");
+        ResourceLocation activeModel = Constant.id("block/machine_v4/landing_pad_terminal_active");
         PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
                 dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock.FACING,
                 dev.galacticraft.mod.content.block.platform.LandingPadTerminalBlock.ACTIVE
         );
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             VariantProperties.Rotation rot = getRotationFromDirection(direction);
-            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
-            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, idleModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, Constant.id("block/machine_v4/landing_pad_terminal_item"));
     }
 
     private void createHangarTerminal(BlockModelGenerators generator) {
         Block block = GCBlocks.HANGAR_TERMINAL;
-        ResourceLocation model = Constant.id("block/hangar_terminal");
+        ResourceLocation idleModel = Constant.id("block/machine_v4/hangar_terminal");
+        ResourceLocation activeModel = Constant.id("block/machine_v4/hangar_terminal_active");
         PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
                 HangarTerminalBlock.FACING,
                 HangarTerminalBlock.ACTIVE
         );
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             VariantProperties.Rotation rot = getRotationFromDirection(direction);
-            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
-            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, idleModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
-        generator.delegateItemModel(block, model);
-    }
-
-    private void createActiveHandcraftedMachineBlock(BlockModelGenerators generator, Block block) {
-        ResourceLocation model = ModelLocationUtils.getModelLocation(block);
-        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
-                BlockStateProperties.HORIZONTAL_FACING,
-                MachineBlock.ACTIVE
-        );
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            VariantProperties.Rotation rot = getRotationFromDirection(direction);
-            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
-            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.Y_ROT, rot));
-        }
-        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
-        generator.delegateItemModel(block, model);
+        generator.delegateItemModel(block, Constant.id("block/machine_v4/hangar_terminal_item"));
     }
 
     private void createCavernousVines(BlockModelGenerators generator) {
@@ -1735,14 +1514,9 @@ public class GCModelProvider extends FabricModelProvider {
     }
 
     private void createShortRangeTelepad(BlockModelGenerators generator) {
-        var mapping = new TextureMapping()
-                .put(TextureSlot.PARTICLE, Constant.id("block/short_range_telepad_top"))
-                .put(TextureSlot.TOP, Constant.id("block/short_range_telepad_top"))
-                .put(TextureSlot.BOTTOM, Constant.id("block/titanium_block"))
-                .put(TextureSlot.SIDE, Constant.id("block/short_range_telepad_side"));
-        var telepadModel = GCModelTemplates.TELEPAD.create(GCBlocks.SHORT_RANGE_TELEPAD, mapping, generator.modelOutput);
-        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.SHORT_RANGE_TELEPAD, telepadModel));
-        generator.delegateItemModel(GCBlocks.SHORT_RANGE_TELEPAD, telepadModel);
+        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
+                GCBlocks.SHORT_RANGE_TELEPAD, Constant.id("block/machine_v4/short_range_telepad_active")));
+        generator.delegateItemModel(GCBlocks.SHORT_RANGE_TELEPAD, Constant.id("block/machine_v4/short_range_telepad_item"));
 
         // Vehicle Part Fabricator
         var fabricatorMapping = new TextureMapping()
@@ -1754,13 +1528,13 @@ public class GCModelProvider extends FabricModelProvider {
         generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(GCBlocks.VEHICLE_PART_FABRICATOR, fabricatorModel));
         generator.delegateItemModel(GCBlocks.VEHICLE_PART_FABRICATOR, fabricatorModel);
 
-        // Specialized 2x1 Multiblock Aerospace Vehicle Benches (sculpted 3D left/right models with horizontal facing)
-        this.createVehicleBench(generator, GCBlocks.CHASSIS_BENCH, "block/chassis_bench");
-        this.createVehicleBench(generator, GCBlocks.ELECTRIC_MOTOR_BENCH, "block/electric_motor_bench");
-        this.createVehicleBench(generator, GCBlocks.WHEEL_LOCOMOTION_BENCH, "block/wheel_locomotion_bench");
-        this.createVehicleBench(generator, GCBlocks.VEHICLE_ACCESSORIES_BENCH, "block/vehicle_accessories_bench");
+        // Specialized 2x1 Multiblock Aerospace Vehicle Benches (v4 sculpted 3D left/right + animated BER)
+        this.createVehicleBench(generator, GCBlocks.CHASSIS_BENCH, "block/machine_v4/chassis_bench");
+        this.createVehicleBench(generator, GCBlocks.ELECTRIC_MOTOR_BENCH, "block/machine_v4/electric_motor_bench");
+        this.createVehicleBench(generator, GCBlocks.WHEEL_LOCOMOTION_BENCH, "block/machine_v4/wheel_locomotion_bench");
+        this.createVehicleBench(generator, GCBlocks.VEHICLE_ACCESSORIES_BENCH, "block/machine_v4/vehicle_accessories_bench");
 
-        // 2x2x2 Astro Miner Docking Base — recessed 3D orbital hangar bay (directional master + 7 proxy parts)
+        // 2x2x2 Astro Miner Docking Base — v4 recessed 3D orbital hangar bay (directional master + 7 proxy parts)
         this.createAstroMinerDockingBase(generator);
     }
 
@@ -1789,7 +1563,7 @@ public class GCModelProvider extends FabricModelProvider {
             }
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.ASTRO_MINER_BASE_PART).with(partDispatch));
-        generator.delegateItemModel(GCBlocks.ASTRO_MINER_BASE, Constant.id("block/astro_miner_base_item"));
+        generator.delegateItemModel(GCBlocks.ASTRO_MINER_BASE, Constant.id("block/machine_v4/astro_miner_base_item"));
     }
 
     private static Variant astroMinerCellVariant(int ox, int oy, int oz, Direction facing) {
@@ -1821,7 +1595,7 @@ public class GCModelProvider extends FabricModelProvider {
         String fb = isFront ? "f" : "b";
         String lr = isRight ? "r" : "l";
         String tb = oy == 1 ? "top" : "bot";
-        ResourceLocation modelId = Constant.id("block/astro_miner_base_" + fb + lr + "_" + tb);
+        ResourceLocation modelId = Constant.id("block/machine_v4/astro_miner_base_" + fb + lr + "_" + tb);
         return Variant.variant()
                 .with(VariantProperties.MODEL, modelId)
                 .with(VariantProperties.Y_ROT, yRot);
@@ -1842,13 +1616,13 @@ public class GCModelProvider extends FabricModelProvider {
                     Variant.variant().with(VariantProperties.MODEL, rightModel).with(VariantProperties.Y_ROT, rot));
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
-        generator.delegateItemModel(block, leftModel);
+        generator.delegateItemModel(block, Constant.id(basePath + "_item"));
     }
 
     private void createDockingPort(BlockModelGenerators generator) {
-        ResourceLocation idleModel = createDockingPortVariant(generator, "", "block/docking_port_front");
-        ResourceLocation approachingModel = createDockingPortVariant(generator, "_approaching", "block/docking_port_front_approaching");
-        ResourceLocation dockedModel = createDockingPortVariant(generator, "_docked", "block/docking_port_front_docked");
+        ResourceLocation idleModel = Constant.id("block/machine_v4/docking_port");
+        ResourceLocation approachingModel = Constant.id("block/machine_v4/docking_port_approaching");
+        ResourceLocation dockedModel = Constant.id("block/machine_v4/docking_port_docked");
 
         PropertyDispatch.C2<Direction, dev.galacticraft.mod.content.block.station.DockingPortBlock.DockingStatus> dispatch = PropertyDispatch.properties(
                 dev.galacticraft.mod.content.block.station.DockingPortBlock.FACING,
@@ -1864,17 +1638,7 @@ public class GCModelProvider extends FabricModelProvider {
                     Variant.variant().with(VariantProperties.MODEL, dockedModel).with(VariantProperties.Y_ROT, rot));
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.DOCKING_PORT).with(dispatch));
-        generator.delegateItemModel(GCBlocks.DOCKING_PORT, idleModel);
-    }
-
-    private ResourceLocation createDockingPortVariant(BlockModelGenerators generator, String suffix, String frontTexture) {
-        TextureMapping mapping = new TextureMapping()
-                .put(TextureSlot.PARTICLE, Constant.id("block/machine_side"))
-                .put(TextureSlot.TOP, Constant.id("block/machine"))
-                .put(TextureSlot.BOTTOM, Constant.id("block/machine"))
-                .put(TextureSlot.SIDE, Constant.id("block/machine_side"))
-                .put(TextureSlot.FRONT, Constant.id(frontTexture));
-        return ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(GCBlocks.DOCKING_PORT, suffix, mapping, generator.modelOutput);
+        generator.delegateItemModel(GCBlocks.DOCKING_PORT, Constant.id("block/machine_v4/docking_port_item"));
     }
 
     private void generateAliasedFlatItem(ItemModelGenerators generator, Item item, ResourceLocation texture) {

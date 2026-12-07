@@ -63,6 +63,12 @@ public class LaunchControllerMenu extends MachineMenu<LaunchControllerBlockEntit
     }
 
     @Override
+    public boolean isFaceLocked(@NotNull dev.galacticraft.machinelib.api.util.BlockFace face) {
+        return face != dev.galacticraft.machinelib.api.util.BlockFace.BACK
+                && face != dev.galacticraft.machinelib.api.util.BlockFace.BOTTOM;
+    }
+
+    @Override
     public void registerData(@NotNull MenuData data) {
         super.registerData(data);
         data.registerInt(this.be::getLocalFrequency, v -> this.localFrequency = v);

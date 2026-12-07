@@ -107,7 +107,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         super(GCBlockEntityTypes.GRAVITY_NORMALIZER, pos, state, SPEC);
         byte energyIn = IOFace.pack(ResourceType.ENERGY, ResourceFlow.INPUT);
         for (BlockFace face : BlockFace.values()) {
-            if (face != BlockFace.FRONT) {
+            if (face != BlockFace.FRONT && face != BlockFace.TOP) {
                 this.getIOConfig().get(face).readTag(net.minecraft.nbt.ByteTag.valueOf(energyIn));
             }
         }

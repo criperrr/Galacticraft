@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "galacticraft:block/docking_port_front_approaching",
-    "side": "galacticraft:block/machine_side",
-    "top": "galacticraft:block/machine"
-  }
-}

@@ -220,8 +220,15 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     public int validateMultiblock(Level level, BlockPos controllerPos, BlockState state) {
         BlockPos core = getCorePos(controllerPos, state);
         if (!level.getBlockState(core).isAir()) {
+            boolean previouslyFormed = this.multiblockFormed;
             this.validStructureBlocks = 0;
             this.multiblockFormed = false;
+            if (previouslyFormed && !level.isClientSide) {
+                setStructureFormedState(level, core, controllerPos, false);
+                if (level instanceof ServerLevel serverLevel) {
+                    this.syncRenderState(serverLevel, controllerPos, level.getBlockState(controllerPos));
+                }
+            }
             return 0;
         }
 
@@ -280,6 +287,11 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     }
 
     private static void setStructureFormedState(Level level, BlockPos core, BlockPos controllerPos, boolean formed) {
+        BlockState ctrlState = level.getBlockState(controllerPos);
+        if (ctrlState.getBlock() instanceof dev.galacticraft.mod.content.block.machine.Helium3FusionReactorBlock
+                && ctrlState.getValue(dev.galacticraft.mod.content.block.machine.Helium3FusionReactorBlock.FORMED) != formed) {
+            level.setBlock(controllerPos, ctrlState.setValue(dev.galacticraft.mod.content.block.machine.Helium3FusionReactorBlock.FORMED, formed), 3);
+        }
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -359,11 +371,13 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
                 this.activeGenerationRate = 0L;
                 this.cryoCooled = false;
                 this.coolPlasma();
+                this.syncRenderState(level, pos, state);
                 return GCMachineStatuses.MISSING_FUSION_FUEL;
             }
             this.plasmaTempMk = Math.min(IGNITION_TEMP_MK, this.plasmaTempMk + PLASMA_HEAT_RATE_MK);
             this.activeGenerationRate = 0L;
             this.spawnCoreParticles(level, pos, state, false);
+            this.syncRenderState(level, pos, state);
             return GCMachineStatuses.IGNITING_PLASMA;
         }
 
@@ -372,11 +386,13 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
                 this.activeGenerationRate = 0L;
                 this.cryoCooled = false;
                 this.coolPlasma();
+                this.syncRenderState(level, pos, state);
                 return GCMachineStatuses.MISSING_FUSION_FUEL;
             }
 
             if (this.energyStorage().isFull()) {
                 this.activeGenerationRate = 0L;
+                this.syncRenderState(level, pos, state);
                 return MachineStatuses.CAPACITOR_FULL;
             }
 
