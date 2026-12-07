@@ -1,34 +1,644 @@
 {
   "variants": {
-    "amount=0": {
-      "model": "galacticraft:machine/fuel_loader_0"
+    "active=false,amount=0,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0",
+      "y": 90
     },
-    "amount=1": {
-      "model": "galacticraft:machine/fuel_loader_1"
+    "active=false,amount=0,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0",
+      "y": 0
     },
-    "amount=2": {
-      "model": "galacticraft:machine/fuel_loader_2"
+    "active=false,amount=0,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0",
+      "y": 180
     },
-    "amount=3": {
-      "model": "galacticraft:machine/fuel_loader_3"
+    "active=false,amount=0,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0",
+      "y": 270
     },
-    "amount=4": {
-      "model": "galacticraft:machine/fuel_loader_4"
+    "active=false,amount=0,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 90
     },
-    "amount=5": {
-      "model": "galacticraft:machine/fuel_loader_5"
+    "active=false,amount=0,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 0
     },
-    "amount=6": {
-      "model": "galacticraft:machine/fuel_loader_6"
+    "active=false,amount=0,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 180
     },
-    "amount=7": {
-      "model": "galacticraft:machine/fuel_loader_7"
+    "active=false,amount=0,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 270
     },
-    "amount=8": {
-      "model": "galacticraft:machine/fuel_loader_8"
+    "active=false,amount=1,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1",
+      "y": 90
     },
-    "amount=9": {
-      "model": "galacticraft:machine/fuel_loader"
+    "active=false,amount=1,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1",
+      "y": 0
+    },
+    "active=false,amount=1,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1",
+      "y": 180
+    },
+    "active=false,amount=1,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1",
+      "y": 270
+    },
+    "active=false,amount=1,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 90
+    },
+    "active=false,amount=1,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 0
+    },
+    "active=false,amount=1,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 180
+    },
+    "active=false,amount=1,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 270
+    },
+    "active=false,amount=2,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2",
+      "y": 90
+    },
+    "active=false,amount=2,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2",
+      "y": 0
+    },
+    "active=false,amount=2,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2",
+      "y": 180
+    },
+    "active=false,amount=2,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2",
+      "y": 270
+    },
+    "active=false,amount=2,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 90
+    },
+    "active=false,amount=2,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 0
+    },
+    "active=false,amount=2,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 180
+    },
+    "active=false,amount=2,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 270
+    },
+    "active=false,amount=3,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3",
+      "y": 90
+    },
+    "active=false,amount=3,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3",
+      "y": 0
+    },
+    "active=false,amount=3,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3",
+      "y": 180
+    },
+    "active=false,amount=3,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3",
+      "y": 270
+    },
+    "active=false,amount=3,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 90
+    },
+    "active=false,amount=3,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 0
+    },
+    "active=false,amount=3,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 180
+    },
+    "active=false,amount=3,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 270
+    },
+    "active=false,amount=4,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4",
+      "y": 90
+    },
+    "active=false,amount=4,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4",
+      "y": 0
+    },
+    "active=false,amount=4,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4",
+      "y": 180
+    },
+    "active=false,amount=4,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4",
+      "y": 270
+    },
+    "active=false,amount=4,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 90
+    },
+    "active=false,amount=4,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 0
+    },
+    "active=false,amount=4,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 180
+    },
+    "active=false,amount=4,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 270
+    },
+    "active=false,amount=5,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5",
+      "y": 90
+    },
+    "active=false,amount=5,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5",
+      "y": 0
+    },
+    "active=false,amount=5,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5",
+      "y": 180
+    },
+    "active=false,amount=5,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5",
+      "y": 270
+    },
+    "active=false,amount=5,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 90
+    },
+    "active=false,amount=5,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 0
+    },
+    "active=false,amount=5,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 180
+    },
+    "active=false,amount=5,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 270
+    },
+    "active=false,amount=6,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6",
+      "y": 90
+    },
+    "active=false,amount=6,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6",
+      "y": 0
+    },
+    "active=false,amount=6,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6",
+      "y": 180
+    },
+    "active=false,amount=6,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6",
+      "y": 270
+    },
+    "active=false,amount=6,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 90
+    },
+    "active=false,amount=6,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 0
+    },
+    "active=false,amount=6,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 180
+    },
+    "active=false,amount=6,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 270
+    },
+    "active=false,amount=7,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7",
+      "y": 90
+    },
+    "active=false,amount=7,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7",
+      "y": 0
+    },
+    "active=false,amount=7,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7",
+      "y": 180
+    },
+    "active=false,amount=7,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7",
+      "y": 270
+    },
+    "active=false,amount=7,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 90
+    },
+    "active=false,amount=7,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 0
+    },
+    "active=false,amount=7,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 180
+    },
+    "active=false,amount=7,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 270
+    },
+    "active=false,amount=8,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8",
+      "y": 90
+    },
+    "active=false,amount=8,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8",
+      "y": 0
+    },
+    "active=false,amount=8,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8",
+      "y": 180
+    },
+    "active=false,amount=8,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8",
+      "y": 270
+    },
+    "active=false,amount=8,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 90
+    },
+    "active=false,amount=8,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 0
+    },
+    "active=false,amount=8,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 180
+    },
+    "active=false,amount=8,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 270
+    },
+    "active=false,amount=9,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9",
+      "y": 90
+    },
+    "active=false,amount=9,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9",
+      "y": 0
+    },
+    "active=false,amount=9,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9",
+      "y": 180
+    },
+    "active=false,amount=9,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9",
+      "y": 270
+    },
+    "active=false,amount=9,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 90
+    },
+    "active=false,amount=9,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 0
+    },
+    "active=false,amount=9,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 180
+    },
+    "active=false,amount=9,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 270
+    },
+    "active=true,amount=0,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 90
+    },
+    "active=true,amount=0,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 0
+    },
+    "active=true,amount=0,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 180
+    },
+    "active=true,amount=0,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 270
+    },
+    "active=true,amount=0,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 90
+    },
+    "active=true,amount=0,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 0
+    },
+    "active=true,amount=0,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 180
+    },
+    "active=true,amount=0,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_0_active",
+      "y": 270
+    },
+    "active=true,amount=1,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 90
+    },
+    "active=true,amount=1,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 0
+    },
+    "active=true,amount=1,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 180
+    },
+    "active=true,amount=1,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 270
+    },
+    "active=true,amount=1,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 90
+    },
+    "active=true,amount=1,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 0
+    },
+    "active=true,amount=1,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 180
+    },
+    "active=true,amount=1,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_1_active",
+      "y": 270
+    },
+    "active=true,amount=2,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 90
+    },
+    "active=true,amount=2,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 0
+    },
+    "active=true,amount=2,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 180
+    },
+    "active=true,amount=2,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 270
+    },
+    "active=true,amount=2,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 90
+    },
+    "active=true,amount=2,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 0
+    },
+    "active=true,amount=2,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 180
+    },
+    "active=true,amount=2,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_2_active",
+      "y": 270
+    },
+    "active=true,amount=3,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 90
+    },
+    "active=true,amount=3,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 0
+    },
+    "active=true,amount=3,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 180
+    },
+    "active=true,amount=3,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 270
+    },
+    "active=true,amount=3,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 90
+    },
+    "active=true,amount=3,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 0
+    },
+    "active=true,amount=3,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 180
+    },
+    "active=true,amount=3,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_3_active",
+      "y": 270
+    },
+    "active=true,amount=4,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 90
+    },
+    "active=true,amount=4,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 0
+    },
+    "active=true,amount=4,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 180
+    },
+    "active=true,amount=4,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 270
+    },
+    "active=true,amount=4,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 90
+    },
+    "active=true,amount=4,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 0
+    },
+    "active=true,amount=4,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 180
+    },
+    "active=true,amount=4,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_4_active",
+      "y": 270
+    },
+    "active=true,amount=5,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 90
+    },
+    "active=true,amount=5,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 0
+    },
+    "active=true,amount=5,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 180
+    },
+    "active=true,amount=5,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 270
+    },
+    "active=true,amount=5,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 90
+    },
+    "active=true,amount=5,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 0
+    },
+    "active=true,amount=5,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 180
+    },
+    "active=true,amount=5,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_5_active",
+      "y": 270
+    },
+    "active=true,amount=6,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 90
+    },
+    "active=true,amount=6,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 0
+    },
+    "active=true,amount=6,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 180
+    },
+    "active=true,amount=6,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 270
+    },
+    "active=true,amount=6,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 90
+    },
+    "active=true,amount=6,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 0
+    },
+    "active=true,amount=6,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 180
+    },
+    "active=true,amount=6,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_6_active",
+      "y": 270
+    },
+    "active=true,amount=7,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 90
+    },
+    "active=true,amount=7,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 0
+    },
+    "active=true,amount=7,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 180
+    },
+    "active=true,amount=7,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 270
+    },
+    "active=true,amount=7,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 90
+    },
+    "active=true,amount=7,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 0
+    },
+    "active=true,amount=7,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 180
+    },
+    "active=true,amount=7,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_7_active",
+      "y": 270
+    },
+    "active=true,amount=8,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 90
+    },
+    "active=true,amount=8,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 0
+    },
+    "active=true,amount=8,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 180
+    },
+    "active=true,amount=8,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 270
+    },
+    "active=true,amount=8,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 90
+    },
+    "active=true,amount=8,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 0
+    },
+    "active=true,amount=8,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 180
+    },
+    "active=true,amount=8,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_8_active",
+      "y": 270
+    },
+    "active=true,amount=9,connected=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 90
+    },
+    "active=true,amount=9,connected=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 0
+    },
+    "active=true,amount=9,connected=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 180
+    },
+    "active=true,amount=9,connected=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 270
+    },
+    "active=true,amount=9,connected=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 90
+    },
+    "active=true,amount=9,connected=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 0
+    },
+    "active=true,amount=9,connected=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 180
+    },
+    "active=true,amount=9,connected=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/fuel_loader_9_active",
+      "y": 270
     }
   }
 }

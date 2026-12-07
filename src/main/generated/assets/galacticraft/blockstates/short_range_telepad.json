@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "galacticraft:block/short_range_telepad"
+      "model": "galacticraft:block/machine_v4/short_range_telepad_active"
     }
   }
 }

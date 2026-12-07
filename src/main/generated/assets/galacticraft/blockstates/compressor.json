@@ -1,16 +1,68 @@
 {
   "variants": {
-    "active=false,lit=false": {
-      "model": "galacticraft:machine/compressor"
+    "active=false,facing=east,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 90
     },
-    "active=false,lit=true": {
-      "model": "galacticraft:machine/compressor_lit"
+    "active=false,facing=east,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_lit",
+      "y": 90
     },
-    "active=true,lit=false": {
-      "model": "galacticraft:machine/compressor"
+    "active=false,facing=north,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 0
     },
-    "active=true,lit=true": {
-      "model": "galacticraft:machine/compressor_active"
+    "active=false,facing=north,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_lit",
+      "y": 0
+    },
+    "active=false,facing=south,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 180
+    },
+    "active=false,facing=south,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_lit",
+      "y": 180
+    },
+    "active=false,facing=west,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 270
+    },
+    "active=false,facing=west,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_lit",
+      "y": 270
+    },
+    "active=true,facing=east,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 90
+    },
+    "active=true,facing=east,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_active",
+      "y": 90
+    },
+    "active=true,facing=north,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 0
+    },
+    "active=true,facing=north,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_active",
+      "y": 0
+    },
+    "active=true,facing=south,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 180
+    },
+    "active=true,facing=south,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_active",
+      "y": 180
+    },
+    "active=true,facing=west,lit=false": {
+      "model": "galacticraft:block/machine_v4/compressor",
+      "y": 270
+    },
+    "active=true,facing=west,lit=true": {
+      "model": "galacticraft:block/machine_v4/compressor_active",
+      "y": 270
     }
   }
 }

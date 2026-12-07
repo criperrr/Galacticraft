@@ -1,16 +1,68 @@
 {
   "variants": {
-    "active=false,can=false": {
-      "model": "galacticraft:machine/food_canner_empty"
+    "active=false,can=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 90
     },
-    "active=false,can=true": {
-      "model": "galacticraft:machine/food_canner"
+    "active=false,can=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 0
     },
-    "active=true,can=false": {
-      "model": "galacticraft:machine/food_canner_empty"
+    "active=false,can=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 180
     },
-    "active=true,can=true": {
-      "model": "galacticraft:machine/food_canner_active"
+    "active=false,can=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 270
+    },
+    "active=false,can=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/food_canner_can",
+      "y": 90
+    },
+    "active=false,can=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/food_canner_can",
+      "y": 0
+    },
+    "active=false,can=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/food_canner_can",
+      "y": 180
+    },
+    "active=false,can=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/food_canner_can",
+      "y": 270
+    },
+    "active=true,can=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 90
+    },
+    "active=true,can=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 0
+    },
+    "active=true,can=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 180
+    },
+    "active=true,can=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/food_canner_empty",
+      "y": 270
+    },
+    "active=true,can=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/food_canner_active",
+      "y": 90
+    },
+    "active=true,can=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/food_canner_active",
+      "y": 0
+    },
+    "active=true,can=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/food_canner_active",
+      "y": 180
+    },
+    "active=true,can=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/food_canner_active",
+      "y": 270
     }
   }
 }

@@ -1,51 +1,51 @@
 {
   "variants": {
     "facing=east,status=approaching": {
-      "model": "galacticraft:block/docking_port_approaching",
+      "model": "galacticraft:block/machine_v4/docking_port_approaching",
       "y": 90
     },
     "facing=east,status=docked": {
-      "model": "galacticraft:block/docking_port_docked",
+      "model": "galacticraft:block/machine_v4/docking_port_docked",
       "y": 90
     },
     "facing=east,status=idle": {
-      "model": "galacticraft:block/docking_port",
+      "model": "galacticraft:block/machine_v4/docking_port",
       "y": 90
     },
     "facing=north,status=approaching": {
-      "model": "galacticraft:block/docking_port_approaching",
+      "model": "galacticraft:block/machine_v4/docking_port_approaching",
       "y": 0
     },
     "facing=north,status=docked": {
-      "model": "galacticraft:block/docking_port_docked",
+      "model": "galacticraft:block/machine_v4/docking_port_docked",
       "y": 0
     },
     "facing=north,status=idle": {
-      "model": "galacticraft:block/docking_port",
+      "model": "galacticraft:block/machine_v4/docking_port",
       "y": 0
     },
     "facing=south,status=approaching": {
-      "model": "galacticraft:block/docking_port_approaching",
+      "model": "galacticraft:block/machine_v4/docking_port_approaching",
       "y": 180
     },
     "facing=south,status=docked": {
-      "model": "galacticraft:block/docking_port_docked",
+      "model": "galacticraft:block/machine_v4/docking_port_docked",
       "y": 180
     },
     "facing=south,status=idle": {
-      "model": "galacticraft:block/docking_port",
+      "model": "galacticraft:block/machine_v4/docking_port",
       "y": 180
     },
     "facing=west,status=approaching": {
-      "model": "galacticraft:block/docking_port_approaching",
+      "model": "galacticraft:block/machine_v4/docking_port_approaching",
       "y": 270
     },
     "facing=west,status=docked": {
-      "model": "galacticraft:block/docking_port_docked",
+      "model": "galacticraft:block/machine_v4/docking_port_docked",
       "y": 270
     },
     "facing=west,status=idle": {
-      "model": "galacticraft:block/docking_port",
+      "model": "galacticraft:block/machine_v4/docking_port",
       "y": 270
     }
   }

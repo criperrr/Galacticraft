@@ -1,16 +1,68 @@
 {
   "variants": {
-    "hot=false,lit=false": {
-      "model": "galacticraft:machine/coal_generator"
+    "facing=east,hot=false,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator",
+      "y": 90
     },
-    "hot=false,lit=true": {
-      "model": "galacticraft:machine/coal_generator_warming"
+    "facing=east,hot=false,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_warming",
+      "y": 90
     },
-    "hot=true,lit=false": {
-      "model": "galacticraft:machine/coal_generator_cooling"
+    "facing=east,hot=true,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator_cooling",
+      "y": 90
     },
-    "hot=true,lit=true": {
-      "model": "galacticraft:machine/coal_generator_active"
+    "facing=east,hot=true,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_active",
+      "y": 90
+    },
+    "facing=north,hot=false,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator",
+      "y": 0
+    },
+    "facing=north,hot=false,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_warming",
+      "y": 0
+    },
+    "facing=north,hot=true,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator_cooling",
+      "y": 0
+    },
+    "facing=north,hot=true,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_active",
+      "y": 0
+    },
+    "facing=south,hot=false,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator",
+      "y": 180
+    },
+    "facing=south,hot=false,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_warming",
+      "y": 180
+    },
+    "facing=south,hot=true,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator_cooling",
+      "y": 180
+    },
+    "facing=south,hot=true,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_active",
+      "y": 180
+    },
+    "facing=west,hot=false,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator",
+      "y": 270
+    },
+    "facing=west,hot=false,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_warming",
+      "y": 270
+    },
+    "facing=west,hot=true,lit=false": {
+      "model": "galacticraft:block/machine_v4/coal_generator_cooling",
+      "y": 270
+    },
+    "facing=west,hot=true,lit=true": {
+      "model": "galacticraft:block/machine_v4/coal_generator_active",
+      "y": 270
     }
   }
 }

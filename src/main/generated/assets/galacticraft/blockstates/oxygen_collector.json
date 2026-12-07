@@ -1,10 +1,36 @@
 {
   "variants": {
-    "active=false": {
-      "model": "galacticraft:machine/oxygen_collector"
+    "active=false,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector",
+      "y": 90
     },
-    "active=true": {
-      "model": "galacticraft:machine/oxygen_collector_active"
+    "active=false,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector",
+      "y": 0
+    },
+    "active=false,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector",
+      "y": 180
+    },
+    "active=false,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector",
+      "y": 270
+    },
+    "active=true,facing=east": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector_active",
+      "y": 90
+    },
+    "active=true,facing=north": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector_active",
+      "y": 0
+    },
+    "active=true,facing=south": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector_active",
+      "y": 180
+    },
+    "active=true,facing=west": {
+      "model": "galacticraft:block/machine_v4/oxygen_collector_active",
+      "y": 270
     }
   }
 }
