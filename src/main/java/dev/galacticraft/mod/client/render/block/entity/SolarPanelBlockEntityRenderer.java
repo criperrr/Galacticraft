@@ -22,36 +22,38 @@
 
 package dev.galacticraft.mod.client.render.block.entity;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.mod.Constant;
-import dev.galacticraft.mod.client.render.entity.model.GCEntityModelLayer;
+import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegistry;
+import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegistry.MachineAnimSpec;
+import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer;
 import dev.galacticraft.mod.content.block.entity.machine.AbstractSolarPanelBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
+/**
+ * Renders the 3x3x3 v4 NASA/SpaceX solar array wing assembly (and DC energy flow pulses)
+ * above the static baked pedestal and mast, with live sun-angle tracking for the Advanced Solar Panel.
+ */
 @Environment(EnvType.CLIENT)
 public class SolarPanelBlockEntityRenderer implements BlockEntityRenderer<AbstractSolarPanelBlockEntity> {
-    private static final ResourceLocation TEXTURE = Constant.id("textures/model/solar_panel.png");
-    private final ModelPart panel;
-    private final ModelPart pole;
-
     public SolarPanelBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        ModelPart root = context.bakeLayer(GCEntityModelLayer.SOLAR_PANEL);
-        this.panel = root.getChild(Constant.ModelPartName.SOLAR_PANEL_PANEL);
-        this.pole = root.getChild(Constant.ModelPartName.SOLAR_PANEL_POLE);
     }
 
     public static LayerDefinition getTexturedModelData() {
@@ -71,23 +73,46 @@ public class SolarPanelBlockEntityRenderer implements BlockEntityRenderer<Abstra
 
     @Override
     public void render(AbstractSolarPanelBlockEntity blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
-        light = LevelRenderer.getLightColor(blockEntity.getLevel(), blockEntity.getBlockPos().relative(Direction.UP, 2));
+        BlockState state = blockEntity.getBlockState();
+        String machineId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        MachineAnimSpec spec = GCMachineAnimRegistry.INSTANCE.get(machineId);
+        if (spec == null) {
+            return;
+        }
+
+        int upperLight = blockEntity.getLevel() != null
+                ? LevelRenderer.getLightColor(blockEntity.getLevel(), blockEntity.getBlockPos().relative(Direction.UP, 2))
+                : light;
+        boolean active = state.hasProperty(MachineBlock.ACTIVE) && state.getValue(MachineBlock.ACTIVE);
+        String machineState = active ? "active" : "idle";
+        Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                : Direction.NORTH;
+        float tSec = GCMachineAnimationRenderer.computeTimeSeconds(blockEntity.getLevel(), tickDelta);
+
+        boolean followsSun = blockEntity.followsSun();
+        float tiltDeg = -22.5F;
+        if (followsSun && blockEntity.getLevel() != null && active) {
+            tiltDeg = Mth.clamp((float) Math.toDegrees(blockEntity.getTilt(tickDelta)), -36.0F, 36.0F);
+        }
 
         matrices.pushPose();
-        matrices.translate(0.5F, 1.0F, 0.5F);
-        RenderSystem.setShaderTexture(0, SolarPanelBlockEntityRenderer.TEXTURE);
-        this.render(matrices, vertexConsumers.getBuffer(RenderType.entityCutout(TEXTURE)), light, overlay, blockEntity.getTilt(tickDelta));
+        GCMachineAnimationRenderer.applyHorizontalFacing(matrices, facing);
+        GCMachineAnimationRenderer.renderSpecCuboids(
+                spec, machineState, -1, tSec, active,
+                matrices, vertexConsumers, upperLight,
+                tiltDeg, followsSun
+        );
         matrices.popPose();
     }
 
-    public void render(PoseStack matrices, VertexConsumer vertexConsumer, int light, int overlay, float tilt) {
-        this.pole.render(matrices, vertexConsumer, light, overlay);
-        matrices.translate(0.0F, 1.5F, 0.0F);
+    @Override
+    public boolean shouldRenderOffScreen(AbstractSolarPanelBlockEntity blockEntity) {
+        return true;
+    }
 
-        matrices.mulPose(Axis.ZP.rotationDegrees(180.0F));
-        matrices.mulPose(Axis.YP.rotationDegrees(-90.0F));
-        matrices.mulPose(Axis.XP.rotation(tilt));
-
-        this.panel.render(matrices, vertexConsumer, light, overlay);
+    @Override
+    public int getViewDistance() {
+        return 128;
     }
 }

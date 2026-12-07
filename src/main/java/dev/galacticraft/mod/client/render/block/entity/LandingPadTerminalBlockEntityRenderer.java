@@ -86,6 +86,9 @@ public class LandingPadTerminalBlockEntityRenderer implements BlockEntityRendere
             int packedLight,
             int packedOverlay
     ) {
+        dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer.renderBlockEntityAnimatedParts(
+                blockEntity, partialTick, poseStack, bufferSource, packedLight
+        );
         if (!blockEntity.isPadFormed()) {
             return;
         }

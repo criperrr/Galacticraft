@@ -49,6 +49,9 @@ public class BubbleDistributorRenderer implements BlockEntityRenderer<OxygenBubb
 
     @Override
     public void render(OxygenBubbleDistributorBlockEntity machine, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
+        dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer.renderBlockEntityAnimatedParts(
+                machine, tickDelta, matrices, vertexConsumers, light
+        );
         if (machine.isDisabled() || !machine.isBubbleVisible()) {
             return;
         }

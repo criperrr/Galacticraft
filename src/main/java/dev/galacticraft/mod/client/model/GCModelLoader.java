@@ -103,8 +103,23 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
         });
 
         pluginContext.modifyModelAfterBake().register((model, context) -> {
-            if (context.resourceId() != null && context.resourceId().equals(Constant.BakedModel.CANNED_FOOD)) {
-                return new CannedFoodBakedModel(model);
+            if (model == null || model instanceof GCMachineBakedModel) {
+                return model;
+            }
+            if (context.resourceId() != null) {
+                if (context.resourceId().equals(Constant.BakedModel.CANNED_FOOD)) {
+                    return new CannedFoodBakedModel(model);
+                }
+                if (context.resourceId().getNamespace().equals(Constant.MOD_ID)
+                        && context.resourceId().getPath().startsWith("block/machine_v4/")) {
+                    return new GCMachineBakedModel(model);
+                }
+            }
+            if (context.topLevelId() != null
+                    && context.topLevelId().id().getNamespace().equals(Constant.MOD_ID)
+                    && "inventory".equals(context.topLevelId().getVariant())
+                    && GCMachineBakedModel.isV4MachineId(context.topLevelId().id().getPath())) {
+                return new GCMachineBakedModel(model);
             }
             return model;
         });

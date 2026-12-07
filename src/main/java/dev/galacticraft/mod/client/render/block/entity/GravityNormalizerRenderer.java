@@ -62,6 +62,9 @@ public class GravityNormalizerRenderer implements BlockEntityRenderer<GravityNor
 
     @Override
     public void render(GravityNormalizerBlockEntity be, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer.renderBlockEntityAnimatedParts(
+                be, partialTick, poseStack, bufferSource, packedLight
+        );
         Level level = be.getLevel();
         if (level == null) {
             return;

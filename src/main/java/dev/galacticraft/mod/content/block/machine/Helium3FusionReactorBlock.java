@@ -31,14 +31,31 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import org.jetbrains.annotations.NotNull;
 
 public class Helium3FusionReactorBlock extends MachineBlock {
+    public static final BooleanProperty FORMED = BooleanProperty.create("formed");
     private static final MapCodec<Helium3FusionReactorBlock> CODEC = simpleCodec(Helium3FusionReactorBlock::new);
 
     public Helium3FusionReactorBlock(Properties settings) {
         super(settings);
+        this.registerDefaultState(super.defaultBlockState().setValue(FORMED, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> stateBuilder) {
+        super.createBlockStateDefinition(stateBuilder);
+        stateBuilder.add(FORMED);
+    }
+
+    @Override
+    public @NotNull RenderShape getRenderShape(BlockState state) {
+        return state.getValue(FORMED) ? RenderShape.INVISIBLE : RenderShape.MODEL;
     }
 
     @Override

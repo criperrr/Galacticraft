@@ -83,6 +83,9 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             int packedLight,
             int packedOverlay
     ) {
+        dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer.renderBlockEntityAnimatedParts(
+                blockEntity, partialTick, poseStack, bufferSource, packedLight
+        );
         if (!blockEntity.isFormed()) {
             return;
         }
