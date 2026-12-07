@@ -131,4 +131,124 @@ class MachineV4ModelsAndMultiblocksTest {
         assertEquals(new BlockPos(-1, 0, 0), new BlockPos(Direction.SOUTH.getClockWise().getStepX(), 0, Direction.SOUTH.getClockWise().getStepZ()));
         assertEquals(new BlockPos(0, 0, -1), new BlockPos(Direction.WEST.getClockWise().getStepX(), 0, Direction.WEST.getClockWise().getStepZ()));
     }
+
+    @Test
+    void standingTerminalsAre1x2VerticalMultiblocks() throws Exception {
+        InputStream in = MachineV4ModelsAndMultiblocksTest.class.getResourceAsStream(
+                "/assets/galacticraft/models/machine_v4_anims.json"
+        );
+        assertNotNull(in);
+        JsonObject root;
+        try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            root = GSON.fromJson(reader, JsonObject.class);
+        }
+        String[] terminals = {
+                "launch_controller", "station_controller", "landing_pad_terminal",
+                "hangar_terminal", "aerospace_rd_terminal", "telemetry_analyzer"
+        };
+        for (String id : terminals) {
+            JsonObject obj = root.getAsJsonObject(id);
+            assertNotNull(obj, "Missing anim spec for terminal: " + id);
+            JsonArray dims = obj.getAsJsonArray("dims");
+            assertEquals(1, dims.get(0).getAsInt(), id + " width must be 1");
+            assertEquals(2, dims.get(1).getAsInt(), id + " height must be 2 blocks tall");
+            assertEquals(1, dims.get(2).getAsInt(), id + " depth must be 1");
+        }
+    }
+
+    @Test
+    void flatHullIoManifestRestrictsPortsToLargeFlatFaces() throws Exception {
+        InputStream in = MachineV4ModelsAndMultiblocksTest.class.getResourceAsStream(
+                "/assets/galacticraft/models/machine_v4_io_faces.json"
+        );
+        assertNotNull(in, "machine_v4_io_faces.json must be packaged on the classpath");
+        JsonObject root;
+        try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            root = GSON.fromJson(reader, JsonObject.class);
+        }
+        assertEquals(54, root.size(), "All 54 GC5 machines must have flat-hull IO face metadata");
+
+        String[] noSideConsoles = {
+                "station_controller", "launch_controller", "landing_pad_terminal",
+                "hangar_terminal", "aerospace_rd_terminal"
+        };
+        for (String id : noSideConsoles) {
+            JsonObject faces = root.getAsJsonObject(id);
+            assertNotNull(faces, "Missing IO faces for " + id);
+            assertFalse(faces.has("top"), id + " must NOT expose top IO port");
+            assertFalse(faces.has("left"), id + " must NOT expose sculpted left side IO port");
+            assertFalse(faces.has("right"), id + " must NOT expose sculpted right side IO port");
+            assertTrue(faces.has("back"), id + " must expose large flat back IO port");
+            assertTrue(faces.has("bottom"), id + " must expose floor bottom IO port");
+        }
+
+        // Spinning turbines, gravity dome, and multiblocks must never expose floating top IO overlays
+        for (String id : new String[]{"oxygen_sealer", "oxygen_collector", "oxygen_bubble_distributor",
+                "gravity_normalizer", "coal_generator", "basic_solar_panel", "advanced_solar_panel"}) {
+            JsonObject faces = root.getAsJsonObject(id);
+            assertNotNull(faces);
+            assertFalse(faces.has("top"), id + " must NOT expose floating top IO overlay");
+        }
+
+        // Validate every rect is strictly inside [0..1]
+        for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+            JsonObject faces = entry.getValue().getAsJsonObject();
+            assertFalse(faces.isEmpty(), entry.getKey() + " must expose at least one valid flat IO face");
+            for (Map.Entry<String, JsonElement> f : faces.entrySet()) {
+                JsonObject r = f.getValue().getAsJsonObject();
+                float left = r.get("left").getAsFloat();
+                float bottom = r.get("bottom").getAsFloat();
+                float right = r.get("right").getAsFloat();
+                float top = r.get("top").getAsFloat();
+                float depth = r.get("depth").getAsFloat();
+                assertTrue(left >= 0.0F && right <= 1.0F && left < right, "Invalid horizontal rect on " + entry.getKey() + ":" + f.getKey());
+                assertTrue(bottom >= 0.0F && top <= 1.0F && bottom < top, "Invalid vertical rect on " + entry.getKey() + ":" + f.getKey());
+                assertTrue(depth >= 0.0F && depth <= 0.5F, "Invalid flush depth on " + entry.getKey() + ":" + f.getKey());
+            }
+        }
+    }
+
+    @Test
+    void multiblockItemModelsAreCenteredInsideInventorySlotCube() throws Exception {
+        String[] multiblockItems = {
+                "coal_generator", "chassis_bench", "electric_motor_bench",
+                "wheel_locomotion_bench", "vehicle_accessories_bench",
+                "compressor", "fuel_loader", "cargo_loader", "cargo_unloader",
+                "cryogenic_chamber", "basic_solar_panel", "advanced_solar_panel",
+                "astro_miner_base", "launch_controller", "station_controller",
+                "landing_pad_terminal", "hangar_terminal", "aerospace_rd_terminal", "telemetry_analyzer"
+        };
+        for (String id : multiblockItems) {
+            InputStream in = MachineV4ModelsAndMultiblocksTest.class.getResourceAsStream(
+                    "/assets/galacticraft/models/block/machine_v4/" + id + "_item.json"
+            );
+            assertNotNull(in, "Missing _item model for " + id);
+            JsonObject model;
+            try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                model = GSON.fromJson(reader, JsonObject.class);
+            }
+            JsonArray els = model.getAsJsonArray("elements");
+            assertFalse(els.isEmpty());
+            double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
+            double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+            double minZ = Double.POSITIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
+            for (JsonElement el : els) {
+                JsonObject o = el.getAsJsonObject();
+                JsonArray from = o.getAsJsonArray("from");
+                JsonArray to = o.getAsJsonArray("to");
+                minX = Math.min(minX, Math.min(from.get(0).getAsDouble(), to.get(0).getAsDouble()));
+                maxX = Math.max(maxX, Math.max(from.get(0).getAsDouble(), to.get(0).getAsDouble()));
+                minY = Math.min(minY, Math.min(from.get(1).getAsDouble(), to.get(1).getAsDouble()));
+                maxY = Math.max(maxY, Math.max(from.get(1).getAsDouble(), to.get(1).getAsDouble()));
+                minZ = Math.min(minZ, Math.min(from.get(2).getAsDouble(), to.get(2).getAsDouble()));
+                maxZ = Math.max(maxZ, Math.max(from.get(2).getAsDouble(), to.get(2).getAsDouble()));
+            }
+            assertTrue(minX >= -0.05 && maxX <= 16.05, id + "_item X out of [0..16]: [" + minX + "," + maxX + "]");
+            assertTrue(minY >= -0.05 && maxY <= 16.05, id + "_item Y out of [0..16]: [" + minY + "," + maxY + "]");
+            assertTrue(minZ >= -0.05 && maxZ <= 16.05, id + "_item Z out of [0..16]: [" + minZ + "," + maxZ + "]");
+            assertTrue(Math.abs((minX + maxX) * 0.5 - 8.0) <= 0.5, id + "_item X not centered at 8.0");
+            assertTrue(Math.abs((minY + maxY) * 0.5 - 8.0) <= 0.5, id + "_item Y not centered at 8.0");
+            assertTrue(Math.abs((minZ + maxZ) * 0.5 - 8.0) <= 0.5, id + "_item Z not centered at 8.0");
+        }
+    }
 }
