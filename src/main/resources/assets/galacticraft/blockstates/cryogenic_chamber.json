@@ -1,8 +1,12 @@
 {
   "variants": {
-    "facing=north": { "model": "galacticraft:block/cryogenic_chamber_bottom"},
-    "facing=east":  { "model": "galacticraft:block/cryogenic_chamber_bottom", "y": 90 },
-    "facing=west":  { "model": "galacticraft:block/cryogenic_chamber_bottom", "y": 270 },
-    "facing=south": { "model": "galacticraft:block/cryogenic_chamber_bottom", "y": 180 }
+    "facing=north,occupied=false": { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom" },
+    "facing=east,occupied=false":  { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom", "y": 90 },
+    "facing=south,occupied=false": { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom", "y": 180 },
+    "facing=west,occupied=false":  { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom", "y": 270 },
+    "facing=north,occupied=true":  { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom_active" },
+    "facing=east,occupied=true":   { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom_active", "y": 90 },
+    "facing=south,occupied=true":  { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom_active", "y": 180 },
+    "facing=west,occupied=true":   { "model": "galacticraft:block/machine_v4/cryogenic_chamber_bottom_active", "y": 270 }
   }
 }
