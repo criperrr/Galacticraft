@@ -44,7 +44,7 @@ import org.jetbrains.annotations.NotNull;
 @Environment(EnvType.CLIENT)
 public class StationWaterMonitorScreen extends AbstractContainerScreen<StationWaterMonitorMenu> {
     private static final int W = 204;
-    private static final int H = 176;
+    private static final int H = 196;
 
     private int activeTab = 0; // 0 = OVERVIEW, 1 = BREAKDOWN
 
@@ -78,11 +78,11 @@ public class StationWaterMonitorScreen extends AbstractContainerScreen<StationWa
         drawTabButton(graphics, x + 8, y + 17, 92, 14, "OVERVIEW", this.activeTab == 0, mouseX, mouseY);
         drawTabButton(graphics, x + 104, y + 17, 92, 14, "BREAKDOWN", this.activeTab == 1, mouseX, mouseY);
 
-        // Main Dark-OLED Panel (y + 34..144)
+        // Main Dark-OLED Panel (y + 34..164)
         int ox = x + 8;
         int oy = y + 34;
         int ow = W - 16;
-        int oh = 110;
+        int oh = 130;
         GCGuiTheme.drawOledPanel(graphics, ox, oy, ow, oh, GCGuiTheme.CYAN, true);
 
         if (this.activeTab == 0) {
@@ -91,46 +91,46 @@ public class StationWaterMonitorScreen extends AbstractContainerScreen<StationWa
             renderBreakdownTab(graphics, ox, oy, ow, animSeconds);
         }
 
-        // Bottom Status / Animated Structure Scan Loading Bar (y + 149..169)
-        graphics.fill(x + 8, y + 149, x + W - 8, y + 169, 0xFF0B0F15);
-        graphics.fill(x + 9, y + 150, x + W - 9, y + 168, 0xFF161E2B);
+        // Bottom Status / Animated Structure Scan Loading Bar (y + 169..189)
+        graphics.fill(x + 8, y + 169, x + W - 8, y + 189, 0xFF0B0F15);
+        graphics.fill(x + 9, y + 170, x + W - 9, y + 188, 0xFF161E2B);
         if (this.menu.isScanning()) {
             int trackX = x + 14;
             int trackW = W - 28;
             int segW = 36;
             int offset = Math.round(((Mth.sin(animSeconds * 4.0F) * 0.5F + 0.5F)) * (trackW - segW));
-            graphics.fill(trackX, y + 163, trackX + trackW, y + 166, 0xFF0A1018);
-            graphics.fill(trackX + offset, y + 163, trackX + offset + segW, y + 166, GCGuiTheme.CYAN);
+            graphics.fill(trackX, y + 183, trackX + trackW, y + 186, 0xFF0A1018);
+            graphics.fill(trackX + offset, y + 183, trackX + offset + segW, y + 186, GCGuiTheme.CYAN);
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("SCANNING STATION STRUCTURE..."),
-                    x + W / 2, y + 153, GCGuiTheme.CYAN, 0.62F, 1, W - 24);
+                    x + W / 2, y + 173, GCGuiTheme.CYAN, 0.62F, 1, W - 24);
         } else {
-            String footer = String.format("READ-ONLY MONITOR • %d TANKS • %d MACHINES • %d AIR",
-                    this.menu.getTankCount(), this.menu.getMachineCount(), this.menu.getAirBlockCount());
+            String footer = String.format("%d TANKS • %d MACH • %d PIPES • %d AIR",
+                    this.menu.getTankCount(), this.menu.getMachineCount(), this.menu.getPipeCount(), this.menu.getAirBlockCount());
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(footer),
-                    x + W / 2, y + 156, GCGuiTheme.TEXT_MUTED, 0.60F, 1, W - 20);
+                    x + W / 2, y + 176, GCGuiTheme.TEXT_MUTED, 0.60F, 1, W - 20);
         }
     }
 
     private void renderOverviewTab(GuiGraphics graphics, int ox, int oy, int ow,
                                    long total, long usable, long dirty, long cap, float animSeconds) {
-        drawWaterColumn(graphics, ox + 14, oy + 14, 46, 66, total / (float) cap, GCGuiTheme.EMERALD, "TOTAL", total, animSeconds);
-        drawWaterColumn(graphics, ox + 71, oy + 14, 46, 66, usable / (float) cap, GCGuiTheme.CYAN, "USABLE", usable, animSeconds);
-        drawWaterColumn(graphics, ox + 128, oy + 14, 46, 66, dirty / (float) cap, 0xFFB8C44B, "DIRTY/AIR", dirty, animSeconds);
+        drawWaterColumn(graphics, ox + 14, oy + 16, 46, 80, total / (float) cap, GCGuiTheme.EMERALD, "TOTAL", total, animSeconds);
+        drawWaterColumn(graphics, ox + 71, oy + 16, 46, 80, usable / (float) cap, GCGuiTheme.CYAN, "USABLE", usable, animSeconds);
+        drawWaterColumn(graphics, ox + 128, oy + 16, 46, 80, dirty / (float) cap, 0xFFB8C44B, "DIRTY/AIR", dirty, animSeconds);
 
         String summary = String.format("TOTAL = USABLE (%,d) + DIRTY/AIR (%,d) mB", usable, dirty);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(summary),
-                ox + ow / 2, oy + 98, GCGuiTheme.TEXT_MUTED, 0.58F, 1, ow - 8);
+                ox + ow / 2, oy + 116, GCGuiTheme.TEXT_MUTED, 0.58F, 1, ow - 8);
     }
 
     private void renderBreakdownTab(GuiGraphics graphics, int ox, int oy, int ow, float animSeconds) {
-        int cardX = ox + 6;
-        int cardW = ow - 12;
+        int cardX = ox + 5;
+        int cardW = ow - 10;
 
         // Card 1: Modular Water Tanks
         long tWater = this.menu.getTankWaterMb();
         long tCap = this.menu.getTankCapacityMb();
         float tRatio = tCap > 0L ? (tWater / (float) tCap) : 0.0F;
-        drawBreakdownCard(graphics, cardX, oy + 6, cardW, 30, GCGuiTheme.CYAN,
+        drawBreakdownCard(graphics, cardX, oy + 5, cardW, 28, GCGuiTheme.CYAN,
                 String.format("MODULAR WATER TANKS (%d)", this.menu.getTankCount()),
                 String.format("%,d / %,d mB (%.1fb)", tWater, tCap, tWater / 1000.0F),
                 tRatio, animSeconds);
@@ -139,17 +139,27 @@ public class StationWaterMonitorScreen extends AbstractContainerScreen<StationWa
         long mWater = this.menu.getMachineWaterMb();
         long mCap = this.menu.getMachineCapacityMb();
         float mRatio = mCap > 0L ? (mWater / (float) mCap) : 0.0F;
-        drawBreakdownCard(graphics, cardX, oy + 40, cardW, 30, GCGuiTheme.EMERALD,
+        drawBreakdownCard(graphics, cardX, oy + 36, cardW, 28, GCGuiTheme.EMERALD,
                 String.format("WATER MACHINES (%d)", this.menu.getMachineCount()),
                 String.format("%,d / %,d mB (%.1fb)", mWater, mCap, mWater / 1000.0F),
                 mRatio, animSeconds);
 
-        // Card 3: Sealed Air Vapor & Crew Greywater
+        // Card 3: Fluid Pipes (counted separately!)
+        int pipes = this.menu.getPipeCount();
+        long pWater = this.menu.getPipeWaterMb();
+        long pFlow = this.menu.getPipeFlowRateMbPerTick();
+        float pRatio = pipes > 0 ? Mth.clamp(pipes / 32.0F, 0.15F, 1.0F) : 0.0F;
+        drawBreakdownCard(graphics, cardX, oy + 67, cardW, 28, 0xFF60A5FA,
+                String.format("FLUID PIPES (%d)", pipes),
+                String.format("%,d mB IN PIPES  |  FLOW: %,d mB/t", pWater, pFlow),
+                pRatio, animSeconds);
+
+        // Card 4: Sealed Air Vapor & Crew Greywater
         int airBlk = this.menu.getAirBlockCount();
         long airMb = this.menu.getAirHumidityMb();
         long greyMb = this.menu.getGreywaterMb();
         float dRatio = Mth.clamp((airMb + greyMb) / 16_000.0F, 0.0F, 1.0F);
-        drawBreakdownCard(graphics, cardX, oy + 74, cardW, 30, 0xFFF5A623,
+        drawBreakdownCard(graphics, cardX, oy + 98, cardW, 28, 0xFFF5A623,
                 String.format("STATION AIR (%d blk) & GREYWATER", airBlk),
                 String.format("AIR: %,d mB  |  DIRTY: %,d mB", airMb, greyMb),
                 dRatio, animSeconds);

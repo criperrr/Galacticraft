@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
  * in units of 100 mB (up to 3,200,000 mB with zero 16-bit truncation).
  */
 public class StationWaterMonitorMenu extends AbstractContainerMenu {
-    private static final int DATA_COUNT = 14;
+    private static final int DATA_COUNT = 17;
 
     private final ContainerLevelAccess access;
     private final ContainerData data;
@@ -85,6 +85,9 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
                     case 11 -> (int) Math.min(32_000L, be.getMachineWaterMb() / 100L);
                     case 12 -> (int) Math.min(32_000L, be.getMachineCapacityMb() / 100L);
                     case 13 -> (int) Math.min(32_000L, be.getRecyclableDirtyWaterMb() / 100L);
+                    case 14 -> Math.min(32_000, be.getCachedPipeCount());
+                    case 15 -> (int) Math.min(32_000L, be.getPipeWaterMb() / 100L);
+                    case 16 -> (int) Math.min(32_000L, be.getPipeFlowRateMbPerTick());
                     default -> 0;
                 };
             }
@@ -154,6 +157,18 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
 
     public long getGreywaterMb() {
         return this.data.get(13) * 100L;
+    }
+
+    public int getPipeCount() {
+        return this.data.get(14);
+    }
+
+    public long getPipeWaterMb() {
+        return this.data.get(15) * 100L;
+    }
+
+    public long getPipeFlowRateMbPerTick() {
+        return this.data.get(16);
     }
 
     @Override
