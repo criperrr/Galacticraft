@@ -27,6 +27,7 @@ import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.filter.ResourceFilters;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
 import dev.galacticraft.machinelib.api.machine.MachineStatuses;
+import dev.galacticraft.machinelib.api.machine.configuration.IOFace;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.storage.MachineEnergyStorage;
 import dev.galacticraft.machinelib.api.storage.MachineFluidStorage;
@@ -53,6 +54,7 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -178,13 +180,13 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
 
     public WaterPurifierBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.WATER_PURIFIER, pos, state, SPEC);
-        // Explicitly initialize all 6 faces (never leave MachineLib default NONE on functional faces)
-        this.getIOConfig().get(BlockFace.FRONT).setOption(ResourceType.NONE, ResourceFlow.BOTH);
-        this.getIOConfig().get(BlockFace.TOP).setOption(ResourceType.ITEM, ResourceFlow.INPUT);
-        this.getIOConfig().get(BlockFace.BOTTOM).setOption(ResourceType.ITEM, ResourceFlow.OUTPUT);
-        this.getIOConfig().get(BlockFace.LEFT).setOption(ResourceType.FLUID, ResourceFlow.INPUT);
-        this.getIOConfig().get(BlockFace.RIGHT).setOption(ResourceType.FLUID, ResourceFlow.OUTPUT);
-        this.getIOConfig().get(BlockFace.BACK).setOption(ResourceType.ENERGY, ResourceFlow.INPUT);
+        // Explicitly initialize all 6 faces using level-safe IOFace.pack + readTag (never setOption in constructor, as level is null)
+        this.getIOConfig().get(BlockFace.FRONT).readTag(ByteTag.valueOf(IOFace.pack(ResourceType.NONE, ResourceFlow.BOTH)));
+        this.getIOConfig().get(BlockFace.TOP).readTag(ByteTag.valueOf(IOFace.pack(ResourceType.ITEM, ResourceFlow.INPUT)));
+        this.getIOConfig().get(BlockFace.BOTTOM).readTag(ByteTag.valueOf(IOFace.pack(ResourceType.ITEM, ResourceFlow.OUTPUT)));
+        this.getIOConfig().get(BlockFace.LEFT).readTag(ByteTag.valueOf(IOFace.pack(ResourceType.FLUID, ResourceFlow.INPUT)));
+        this.getIOConfig().get(BlockFace.RIGHT).readTag(ByteTag.valueOf(IOFace.pack(ResourceType.FLUID, ResourceFlow.OUTPUT)));
+        this.getIOConfig().get(BlockFace.BACK).readTag(ByteTag.valueOf(IOFace.pack(ResourceType.ENERGY, ResourceFlow.INPUT)));
     }
 
     @Override
