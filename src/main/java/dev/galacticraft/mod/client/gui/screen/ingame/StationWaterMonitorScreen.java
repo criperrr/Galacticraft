@@ -81,19 +81,30 @@ public class StationWaterMonitorScreen extends AbstractContainerScreen<StationWa
         drawWaterColumn(graphics, ox + 68, oy + 12, 44, 64, usable / (float) cap, GCGuiTheme.CYAN, "USABLE", usable, animSeconds);
         drawWaterColumn(graphics, ox + 124, oy + 12, 44, 64, dirty / (float) cap, 0xFFB8C44B, "DIRTY", dirty, animSeconds);
 
-        int purityPct = total > 0L ? (int) Math.round((usable * 100.0D) / total) : 0;
-        String summary = String.format("CAP: %,d mB • CLEAN RATIO: %d%%", cap, purityPct);
+        String summary = String.format("AIR: %d blk (%d mB) • TANKS: %d • CAP: %,d mB",
+                this.menu.getAirBlockCount(), this.menu.getAirHumidityMb(), this.menu.getTankCount(), cap);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(summary),
-                ox + ow / 2, oy + 93, GCGuiTheme.TEXT_MUTED, 0.64F, 1, ow - 10);
+                ox + ow / 2, oy + 93, GCGuiTheme.TEXT_MUTED, 0.60F, 1, ow - 8);
 
-        // Bottom hint strip
+        // Bottom hint / animated loading strip
         graphics.fill(x + 8, y + 128, x + W - 8, y + 148, 0xFF0B0F15);
         graphics.fill(x + 9, y + 129, x + W - 9, y + 147, 0xFF161E2B);
-        String hint = dirty > 0L
-                ? "WATER PURIFIER RECYCLES DIRTY -> USABLE"
-                : "USE WATER BUCKET OR PIPES TO SUPPLY";
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hint),
-                x + W / 2, y + 135, dirty > 0L ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_PRIMARY, 0.63F, 1, W - 24);
+        if (this.menu.isScanning()) {
+            int trackX = x + 14;
+            int trackW = W - 28;
+            int segW = 34;
+            int offset = Math.round(((Mth.sin(animSeconds * 4.0F) * 0.5F + 0.5F)) * (trackW - segW));
+            graphics.fill(trackX, y + 142, trackX + trackW, y + 145, 0xFF0A1018);
+            graphics.fill(trackX + offset, y + 142, trackX + offset + segW, y + 145, GCGuiTheme.CYAN);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("SCANNING STATION STRUCTURE..."),
+                    x + W / 2, y + 132, GCGuiTheme.CYAN, 0.62F, 1, W - 24);
+        } else {
+            String hint = dirty > 0L
+                    ? "WATER PURIFIER RECYCLES DIRTY -> USABLE"
+                    : "USE WATER BUCKET OR PIPES TO SUPPLY";
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hint),
+                    x + W / 2, y + 135, dirty > 0L ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_PRIMARY, 0.63F, 1, W - 24);
+        }
     }
 
     private void drawWaterColumn(GuiGraphics graphics, int cx, int cy, int cw, int ch,

@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  * in units of 10 mB (0..6400 -> well inside signed 16-bit range with zero truncation).
  */
 public class StationWaterMonitorMenu extends AbstractContainerMenu {
-    private static final int DATA_COUNT = 4;
+    private static final int DATA_COUNT = 8;
 
     private final ContainerLevelAccess access;
     private final ContainerData data;
@@ -69,12 +69,16 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
         return new ContainerData() {
             @Override
             public int get(int index) {
-                // Store in units of 10 mB so up to 320,000 mB fits cleanly without 16-bit overflow
+                // Store water in units of 10 mB so up to 320,000 mB fits cleanly without 16-bit overflow
                 return switch (index) {
                     case 0 -> (int) Math.min(32_000L, be.getTotalWaterMb() / 10L);
                     case 1 -> (int) Math.min(32_000L, be.getUsableWaterMb() / 10L);
                     case 2 -> (int) Math.min(32_000L, be.getDirtyWaterMb() / 10L);
                     case 3 -> (int) Math.max(100L, Math.min(32_000L, be.getMaxCapacityMb() / 10L));
+                    case 4 -> Math.min(32_000, be.getCachedAirBlocks());
+                    case 5 -> Math.min(32_000, be.getCachedTankCount());
+                    case 6 -> (int) Math.min(32_000L, be.getAirHumidityMb() / 10L);
+                    case 7 -> be.isScanning() ? 1 : 0;
                     default -> 0;
                 };
             }
@@ -104,6 +108,22 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
 
     public long getMaxCapacityMb() {
         return Math.max(1_000L, this.data.get(3) * 10L);
+    }
+
+    public int getAirBlockCount() {
+        return this.data.get(4);
+    }
+
+    public int getTankCount() {
+        return this.data.get(5);
+    }
+
+    public long getAirHumidityMb() {
+        return this.data.get(6) * 10L;
+    }
+
+    public boolean isScanning() {
+        return this.data.get(7) != 0;
     }
 
     @Override

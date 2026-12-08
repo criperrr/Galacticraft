@@ -258,12 +258,11 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
             return processAcidBatch(level, activeTier);
         }
 
-        // Priority 3: Conserved Station ECLSS Recycling — strictly recycles REAL dirtyWaterMb from StationWaterSavedData
-        // back into usableWaterMb (ZERO water created out of thin air; impossible to farm infinitely!)
+        // Priority 3: Conserved Station ECLSS Recycling — strictly recycles REAL dirtyWaterMb from the connected
+        // StationWaterMonitorBlockEntity (ZERO water created out of thin air; impossible to farm infinitely!)
         if (activeTier != null) {
-            dev.galacticraft.mod.world.station.StationWaterSavedData stationWater =
-                    dev.galacticraft.mod.world.station.StationWaterSavedData.get(level);
-            if (stationWater.getDirtyWaterMb() > 0L) {
+            StationWaterMonitorBlockEntity stationMonitor = StationWaterMonitorBlockEntity.findNearestMonitor(level, pos);
+            if (stationMonitor != null && stationMonitor.getDirtyWaterMb() > 0L) {
                 if (!this.energyStorage().canExtract(PASSIVE_ECLSS_ENERGY_PER_TICK)) {
                     this.roPressureDeciBar = 0;
                     return MachineStatuses.NOT_ENOUGH_ENERGY;
@@ -282,7 +281,7 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
                         case ADVANCED_CERAMIC -> 0.98D;
                     };
                     long batchMb = Math.round(STATION_RECYCLE_BATCH_MB * activeTier.getSpeedMultiplier());
-                    long recoveredMb = stationWater.recycleDirtyWater(batchMb, recoveryEff, true);
+                    long recoveredMb = stationMonitor.recycleDirtyWater(batchMb, recoveryEff);
                     if (recoveredMb > 0L) {
                         this.passiveRecycledMb += (int) recoveredMb;
                         if (this.passiveRecycledMb >= 250) {
