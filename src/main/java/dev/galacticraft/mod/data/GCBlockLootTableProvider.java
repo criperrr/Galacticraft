@@ -519,6 +519,7 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.COMPOSITE_AUTOCLAVE);
         this.dropSelf(GCBlocks.ELECTROLYTIC_SEPARATOR);
         this.dropSelf(GCBlocks.WATER_PURIFIER);
+        this.dropSelf(GCBlocks.STATION_WATER_MONITOR);
         this.dropSelf(GCBlocks.BEAM_RECEIVER);
         this.dropSelf(GCBlocks.BEAM_REFLECTOR);
         this.dropSelf(GCBlocks.ATMOSPHERIC_FRACTIONATOR);

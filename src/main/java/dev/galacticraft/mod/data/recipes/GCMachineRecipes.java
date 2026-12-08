@@ -494,6 +494,18 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.STATION_WATER_MONITOR)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('G', GCBlocks.VACUUM_GLASS)
+                .define('P', GCBlocks.GLASS_FLUID_PIPE)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("AGA")
+                .pattern("PWP")
+                .pattern("AAA")
+                .unlockedBy(getHasName(GCBlocks.WATER_PURIFIER), has(GCBlocks.WATER_PURIFIER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.CARBON_WATER_FILTER)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)
                 .define('C', GCItems.CARBON_FRAGMENTS)

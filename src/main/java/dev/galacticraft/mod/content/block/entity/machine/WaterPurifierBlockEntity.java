@@ -98,10 +98,9 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
     private static final long ACID_WATER_YIELD_DROPLETS = FluidConstants.BUCKET / 2;
     private static final int ACID_BASE_TICKS = 100;
     private static final long ACID_BASE_ENERGY_PER_TICK = 60L;
-    private static final long PASSIVE_ECLSS_ENERGY_PER_TICK = 8L;
+    private static final long PASSIVE_ECLSS_ENERGY_PER_TICK = 12L;
     private static final int PASSIVE_ECLSS_INTERVAL_TICKS = 20;
-    private static final long PASSIVE_PLANET_DROPLETS = FluidConstants.BUCKET / 1000L; // 1 mB/s on planets (very small)
-    private static final long PASSIVE_STATION_BASE_DROPLETS = (FluidConstants.BUCKET * 4L) / 1000L; // 4 mB/s on space stations
+    private static final long STATION_RECYCLE_BATCH_MB = 25L; // consumes up to 25 mB dirty water per second (never creates water out of thin air!)
 
     public record IceFeedstock(long waterDroplets, @Nullable Item byproduct, float byproductChance,
                                int baseTicks, long baseEnergyPerTick, boolean requiresFilter, int inputTdsPpm) {
@@ -259,41 +258,41 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
             return processAcidBatch(level, activeTier);
         }
 
-        // Priority 3: Subtle passive ECLSS habitat humidity/water recycling (very small on planets, slightly higher on Space Stations)
-        if (activeTier != null && level.isBreathable(pos.above())) {
-            var waterTank = this.fluidStorage().slot(PURE_WATER_OUTPUT_TANK);
-            if (waterTank.getCapacity() - waterTank.getAmount() >= PASSIVE_PLANET_DROPLETS) {
-                if (this.energyStorage().canExtract(PASSIVE_ECLSS_ENERGY_PER_TICK)) {
-                    this.energyStorage().extract(PASSIVE_ECLSS_ENERGY_PER_TICK);
-                    var bodyHolder = level.galacticraft$getCelestialBody();
-                    boolean isStation = bodyHolder != null && bodyHolder.value().isSatellite();
-                    long yieldDroplets = isStation
-                            ? PASSIVE_STATION_BASE_DROPLETS + (FluidConstants.BUCKET * activeTier.getTierLevel()) / 1000L
-                            : PASSIVE_PLANET_DROPLETS;
-                    this.maxProgress = PASSIVE_ECLSS_INTERVAL_TICKS;
-                    this.tdsInputPpm = isStation ? 45 : 22;
-                    this.tdsOutputDeciPpm = activeTier.getOutputTdsDeciPpm();
-                    this.roPressureDeciBar = isStation ? 240 : 120;
-                    this.progress++;
-                    if (this.progress >= PASSIVE_ECLSS_INTERVAL_TICKS) {
-                        this.progress = 0;
-                        try (Transaction tx = Transaction.openOuter()) {
-                            long ins = waterTank.insert(Fluids.WATER, DataComponentPatch.EMPTY, yieldDroplets, tx);
-                            if (ins > 0L) {
-                                tx.commit();
-                                this.passiveRecycledMb += (int) Math.max(1L, (ins * 1000L) / FluidConstants.BUCKET);
-                                if (this.passiveRecycledMb >= 250) {
-                                    this.passiveRecycledMb -= 250;
-                                    damageFilterCartridge(1);
-                                }
-                            }
+        // Priority 3: Conserved Station ECLSS Recycling — strictly recycles REAL dirtyWaterMb from StationWaterSavedData
+        // back into usableWaterMb (ZERO water created out of thin air; impossible to farm infinitely!)
+        if (activeTier != null) {
+            dev.galacticraft.mod.world.station.StationWaterSavedData stationWater =
+                    dev.galacticraft.mod.world.station.StationWaterSavedData.get(level);
+            if (stationWater.getDirtyWaterMb() > 0L) {
+                if (!this.energyStorage().canExtract(PASSIVE_ECLSS_ENERGY_PER_TICK)) {
+                    this.roPressureDeciBar = 0;
+                    return MachineStatuses.NOT_ENOUGH_ENERGY;
+                }
+                this.energyStorage().extract(PASSIVE_ECLSS_ENERGY_PER_TICK);
+                this.maxProgress = PASSIVE_ECLSS_INTERVAL_TICKS;
+                this.tdsInputPpm = 380;
+                this.tdsOutputDeciPpm = activeTier.getOutputTdsDeciPpm();
+                this.roPressureDeciBar = 360 + activeTier.getTierLevel() * 60;
+                this.progress++;
+                if (this.progress >= PASSIVE_ECLSS_INTERVAL_TICKS) {
+                    this.progress = 0;
+                    double recoveryEff = switch (activeTier) {
+                        case CARBON -> 0.90D;
+                        case COMPOSITE_RO -> 0.95D;
+                        case ADVANCED_CERAMIC -> 0.98D;
+                    };
+                    long batchMb = Math.round(STATION_RECYCLE_BATCH_MB * activeTier.getSpeedMultiplier());
+                    long recoveredMb = stationWater.recycleDirtyWater(batchMb, recoveryEff, true);
+                    if (recoveredMb > 0L) {
+                        this.passiveRecycledMb += (int) recoveredMb;
+                        if (this.passiveRecycledMb >= 250) {
+                            this.passiveRecycledMb -= 250;
+                            damageFilterCartridge(1);
                         }
                     }
-                    return GCMachineStatuses.PURIFYING;
                 }
-                return MachineStatuses.NOT_ENOUGH_ENERGY;
+                return GCMachineStatuses.PURIFYING;
             }
-            return GCMachineStatuses.WATER_TANK_FULL;
         }
 
         // Idle: reset active telemetry smoothly

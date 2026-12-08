@@ -189,5 +189,9 @@ public class GCApiLookupProviders {
                 (receiver, direction) -> receiver.getSidedEnergyStorage(direction),
                 GCBlockEntityTypes.BEAM_RECEIVER
         );
+        FluidStorage.SIDED.registerForBlockEntity(
+                (monitor, direction) -> monitor.getFluidStorage(),
+                GCBlockEntityTypes.STATION_WATER_MONITOR
+        );
     }
 }

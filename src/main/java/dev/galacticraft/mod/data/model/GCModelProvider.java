@@ -502,6 +502,7 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.COMPOSITE_AUTOCLAVE);
         createV4ActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR);
         createV4ActiveMachine(generator, GCBlocks.WATER_PURIFIER);
+        createV4StationWaterMonitor(generator);
         createV4BeamReceiver(generator);
         createV4BeamReflector(generator);
         createV4ActiveMachine(generator, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
@@ -565,6 +566,24 @@ public class GCModelProvider extends FabricModelProvider {
         PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
                 BlockStateProperties.HORIZONTAL_FACING,
                 MachineBlock.ACTIVE
+        );
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            dispatch.select(dir, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(dir, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, item);
+    }
+
+    private static void createV4StationWaterMonitor(BlockModelGenerators generator) {
+        Block block = GCBlocks.STATION_WATER_MONITOR;
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation active = machineV4Model(block, "_active");
+        ResourceLocation item = machineV4Model(block, "_item");
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.machine.StationWaterMonitorBlock.FACING,
+                dev.galacticraft.mod.content.block.machine.StationWaterMonitorBlock.ACTIVE
         );
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             VariantProperties.Rotation rot = getRotationFromDirection(dir);

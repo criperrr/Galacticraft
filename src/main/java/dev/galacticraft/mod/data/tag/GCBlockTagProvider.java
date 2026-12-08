@@ -928,6 +928,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.COMPOSITE_AUTOCLAVE,
                 GCBlocks.ELECTROLYTIC_SEPARATOR,
                 GCBlocks.WATER_PURIFIER,
+                GCBlocks.STATION_WATER_MONITOR,
                 GCBlocks.BEAM_RECEIVER,
                 GCBlocks.BEAM_REFLECTOR,
                 GCBlocks.ATMOSPHERIC_FRACTIONATOR,

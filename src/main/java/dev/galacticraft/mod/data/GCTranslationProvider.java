@@ -703,6 +703,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.COMPOSITE_AUTOCLAVE, "Composite Autoclave");
         this.block(GCBlocks.ELECTROLYTIC_SEPARATOR, "Electrolytic Separator");
         this.block(GCBlocks.WATER_PURIFIER, "Water Purifier");
+        this.block(GCBlocks.STATION_WATER_MONITOR, "Station Water Reservoir & Monitor");
         this.block(GCBlocks.BEAM_RECEIVER, "Optical Beam Transceiver");
         this.block(GCBlocks.BEAM_REFLECTOR, "Optical Beam Reflector");
         this.block(GCBlocks.ATMOSPHERIC_FRACTIONATOR, "Atmospheric Fractionator");
