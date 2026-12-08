@@ -60,6 +60,9 @@ public class GCBlockEntityRenderer {
         BlockEntityRenderers.register(GCBlockEntityTypes.CHEMICAL_LEACHING_PLANT, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.COMPOSITE_AUTOCLAVE, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.WATER_PURIFIER, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.BEAM_RECEIVER, BeamNodeBlockEntityRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.BEAM_REFLECTOR, BeamNodeBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ATMOSPHERIC_FRACTIONATOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.AERO_REFURBISHMENT_BENCH, GCMachineAnimationRenderer::new);

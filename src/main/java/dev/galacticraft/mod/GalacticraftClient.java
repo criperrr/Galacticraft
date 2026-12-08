@@ -135,6 +135,8 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.CHEMICAL_LEACHING_PLANT, ChemicalLeachingPlantScreen::new);
         MenuScreens.register(GCMenuTypes.COMPOSITE_AUTOCLAVE, CompositeAutoclaveScreen::new);
         MenuScreens.register(GCMenuTypes.ELECTROLYTIC_SEPARATOR, ElectrolyticSeparatorScreen::new);
+        MenuScreens.register(GCMenuTypes.WATER_PURIFIER, WaterPurifierScreen::new);
+        MenuScreens.register(GCMenuTypes.BEAM_RECEIVER, BeamNodeScreen::new);
         MenuScreens.register(GCMenuTypes.ATMOSPHERIC_FRACTIONATOR, AtmosphericFractionatorScreen::new);
         MenuScreens.register(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, SabatierChemicalReactorScreen::new);
         MenuScreens.register(GCMenuTypes.AERO_REFURBISHMENT_BENCH, AeroRefurbishmentBenchScreen::new);

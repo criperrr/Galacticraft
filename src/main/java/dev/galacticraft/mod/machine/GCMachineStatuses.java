@@ -114,6 +114,10 @@ public final class GCMachineStatuses {
 
     // Sector 2: ISRU Chemistry & Liquid Propellants
     public static final MachineStatus ELECTROLYZING = MachineStatus.create(Translations.MachineStatus.ELECTROLYZING, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
+    public static final MachineStatus PURIFYING = MachineStatus.create(Translations.MachineStatus.PURIFYING, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
+    public static final MachineStatus MISSING_FILTER = MachineStatus.create(Translations.MachineStatus.MISSING_FILTER, ChatFormatting.RED, MachineStatus.Type.MISSING_ITEMS);
+    public static final MachineStatus WATER_TANK_FULL = MachineStatus.create(Translations.MachineStatus.WATER_TANK_FULL, ChatFormatting.GOLD, MachineStatus.Type.OUTPUT_FULL);
+    public static final MachineStatus NO_FEEDSTOCK = MachineStatus.create(Translations.MachineStatus.NO_FEEDSTOCK, ChatFormatting.YELLOW, MachineStatus.Type.MISSING_RESOURCE);
     public static final MachineStatus MISSING_FEEDSTOCK = MachineStatus.create(Translations.MachineStatus.MISSING_FEEDSTOCK, ChatFormatting.RED, MachineStatus.Type.MISSING_RESOURCE);
     public static final MachineStatus FRACTIONATING = MachineStatus.create(Translations.MachineStatus.FRACTIONATING, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
     public static final MachineStatus NO_ATMOSPHERE = MachineStatus.create(Translations.MachineStatus.NO_ATMOSPHERE, ChatFormatting.DARK_RED, MachineStatus.Type.MISSING_RESOURCE);

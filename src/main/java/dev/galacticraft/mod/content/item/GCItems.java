@@ -165,6 +165,9 @@ public class GCItems {
     public static final Item SOFI_INSULATION = registerGeneric(Constant.Item.SOFI_INSULATION);
 
     public static final Item BEAM_CORE = registerGeneric(Constant.Item.BEAM_CORE);
+    public static final Item CARBON_WATER_FILTER = ITEMS.register(Constant.Item.CARBON_WATER_FILTER, new WaterFilterCartridgeItem(WaterFilterCartridgeItem.Tier.CARBON, new Item.Properties()));
+    public static final Item COMPOSITE_RO_FILTER = ITEMS.register(Constant.Item.COMPOSITE_RO_FILTER, new WaterFilterCartridgeItem(WaterFilterCartridgeItem.Tier.COMPOSITE_RO, new Item.Properties()));
+    public static final Item ADVANCED_CERAMIC_FILTER = ITEMS.register(Constant.Item.ADVANCED_CERAMIC_FILTER, new WaterFilterCartridgeItem(WaterFilterCartridgeItem.Tier.ADVANCED_CERAMIC, new Item.Properties().rarity(Rarity.UNCOMMON)));
     public static final Item SENSOR_LENS = registerGeneric(Constant.Item.SENSOR_LENS);
     public static final Item CARBON_FRAGMENTS = registerGeneric(Constant.Item.CARBON_FRAGMENTS);
     public static final Item ATMOSPHERIC_VALVE = registerGeneric(Constant.Item.ATMOSPHERIC_VALVE);

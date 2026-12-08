@@ -63,6 +63,9 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<ChemicalLeachingPlantBlockEntity> CHEMICAL_LEACHING_PLANT = register(Constant.Block.CHEMICAL_LEACHING_PLANT, ChemicalLeachingPlantBlockEntity::new, GCBlocks.CHEMICAL_LEACHING_PLANT);
     public static final BlockEntityType<CompositeAutoclaveBlockEntity> COMPOSITE_AUTOCLAVE = register(Constant.Block.COMPOSITE_AUTOCLAVE, CompositeAutoclaveBlockEntity::new, GCBlocks.COMPOSITE_AUTOCLAVE);
     public static final BlockEntityType<ElectrolyticSeparatorBlockEntity> ELECTROLYTIC_SEPARATOR = register(Constant.Block.ELECTROLYTIC_SEPARATOR, ElectrolyticSeparatorBlockEntity::new, GCBlocks.ELECTROLYTIC_SEPARATOR);
+    public static final BlockEntityType<WaterPurifierBlockEntity> WATER_PURIFIER = register(Constant.Block.WATER_PURIFIER, WaterPurifierBlockEntity::new, GCBlocks.WATER_PURIFIER);
+    public static final BlockEntityType<BeamReceiverBlockEntity> BEAM_RECEIVER = register(Constant.Block.BEAM_RECEIVER, BeamReceiverBlockEntity::new, GCBlocks.BEAM_RECEIVER);
+    public static final BlockEntityType<BeamReflectorBlockEntity> BEAM_REFLECTOR = register(Constant.Block.BEAM_REFLECTOR, BeamReflectorBlockEntity::new, GCBlocks.BEAM_REFLECTOR);
     public static final BlockEntityType<AtmosphericFractionatorBlockEntity> ATMOSPHERIC_FRACTIONATOR = register(Constant.Block.ATMOSPHERIC_FRACTIONATOR, AtmosphericFractionatorBlockEntity::new, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
     public static final BlockEntityType<SabatierChemicalReactorBlockEntity> SABATIER_CHEMICAL_REACTOR = register(Constant.Block.SABATIER_CHEMICAL_REACTOR, SabatierChemicalReactorBlockEntity::new, GCBlocks.SABATIER_CHEMICAL_REACTOR);
     public static final BlockEntityType<AeroRefurbishmentBenchBlockEntity> AERO_REFURBISHMENT_BENCH = register(Constant.Block.AERO_REFURBISHMENT_BENCH, AeroRefurbishmentBenchBlockEntity::new, GCBlocks.AERO_REFURBISHMENT_BENCH);

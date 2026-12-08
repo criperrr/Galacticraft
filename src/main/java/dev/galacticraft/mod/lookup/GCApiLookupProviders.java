@@ -60,6 +60,7 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.CHEMICAL_LEACHING_PLANT,
             GCBlockEntityTypes.COMPOSITE_AUTOCLAVE,
             GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR,
+            GCBlockEntityTypes.WATER_PURIFIER,
             GCBlockEntityTypes.ATMOSPHERIC_FRACTIONATOR,
             GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR,
             GCBlockEntityTypes.AERO_REFURBISHMENT_BENCH,
@@ -183,5 +184,10 @@ public class GCApiLookupProviders {
             return world.getBlockEntity(masterPos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity base
                     ? base.getEnergyStorage(direction) : null;
         }, GCBlocks.ASTRO_MINER_BASE_PART);
+
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (receiver, direction) -> receiver.getSidedEnergyStorage(direction),
+                GCBlockEntityTypes.BEAM_RECEIVER
+        );
     }
 }

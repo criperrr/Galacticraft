@@ -501,6 +501,9 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.CHEMICAL_LEACHING_PLANT);
         createV4ActiveMachine(generator, GCBlocks.COMPOSITE_AUTOCLAVE);
         createV4ActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR);
+        createV4ActiveMachine(generator, GCBlocks.WATER_PURIFIER);
+        createV4BeamReceiver(generator);
+        createV4BeamReflector(generator);
         createV4ActiveMachine(generator, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
         createV4ActiveMachine(generator, GCBlocks.SABATIER_CHEMICAL_REACTOR);
         createV4ActiveMachine(generator, GCBlocks.AERO_REFURBISHMENT_BENCH);
@@ -568,6 +571,40 @@ public class GCModelProvider extends FabricModelProvider {
             dispatch.select(dir, false, Variant.variant().with(VariantProperties.MODEL, idle).with(VariantProperties.Y_ROT, rot));
             dispatch.select(dir, true, Variant.variant().with(VariantProperties.MODEL, active).with(VariantProperties.Y_ROT, rot));
         }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, item);
+    }
+
+    private static void createV4BeamReceiver(BlockModelGenerators generator) {
+        Block block = GCBlocks.BEAM_RECEIVER;
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation active = machineV4Model(block, "_active");
+        ResourceLocation item = machineV4Model(block, "_item");
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.machine.BeamReceiverBlock.FACING,
+                dev.galacticraft.mod.content.block.machine.BeamReceiverBlock.ACTIVE
+        );
+        for (boolean isActive : new boolean[]{false, true}) {
+            ResourceLocation model = isActive ? active : idle;
+            dispatch.select(Direction.UP, isActive, Variant.variant().with(VariantProperties.MODEL, model));
+            dispatch.select(Direction.DOWN, isActive, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.X_ROT, VariantProperties.Rotation.R180));
+            dispatch.select(Direction.NORTH, isActive, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.X_ROT, VariantProperties.Rotation.R90));
+            dispatch.select(Direction.SOUTH, isActive, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.X_ROT, VariantProperties.Rotation.R90).with(VariantProperties.Y_ROT, VariantProperties.Rotation.R180));
+            dispatch.select(Direction.EAST, isActive, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.X_ROT, VariantProperties.Rotation.R90).with(VariantProperties.Y_ROT, VariantProperties.Rotation.R90));
+            dispatch.select(Direction.WEST, isActive, Variant.variant().with(VariantProperties.MODEL, model).with(VariantProperties.X_ROT, VariantProperties.Rotation.R90).with(VariantProperties.Y_ROT, VariantProperties.Rotation.R270));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, item);
+    }
+
+    private static void createV4BeamReflector(BlockModelGenerators generator) {
+        Block block = GCBlocks.BEAM_REFLECTOR;
+        ResourceLocation idle = machineV4Model(block, "");
+        ResourceLocation active = machineV4Model(block, "_active");
+        ResourceLocation item = machineV4Model(block, "_item");
+        PropertyDispatch.C1<Boolean> dispatch = PropertyDispatch.property(dev.galacticraft.mod.content.block.machine.BeamReflectorBlock.ACTIVE)
+                .select(false, Variant.variant().with(VariantProperties.MODEL, idle))
+                .select(true, Variant.variant().with(VariantProperties.MODEL, active));
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, item);
     }
@@ -936,6 +973,9 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.BASIC_WAFER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ADVANCED_WAFER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.BEAM_CORE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.CARBON_WATER_FILTER, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.COMPOSITE_RO_FILTER, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ADVANCED_CERAMIC_FILTER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.CANVAS, ModelTemplates.FLAT_ITEM);
 
         generator.generateFlatItem(GCItems.FLUID_MANIPULATOR, ModelTemplates.FLAT_ITEM);
