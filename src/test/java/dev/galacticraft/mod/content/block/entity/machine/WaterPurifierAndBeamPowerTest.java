@@ -127,4 +127,33 @@ class WaterPurifierAndBeamPowerTest {
         // Point 2 blocks away from beam
         assertEquals(4.0D, OpticalBeamPhysics.distancePointToSegmentSq(new Vec3(10.0, 66.0, 0.0), a, b), 1.0E-6D);
     }
+
+    @Test
+    void stationWaterStrictlyConservesMassAndPreventsInfiniteFarming() {
+        dev.galacticraft.mod.world.station.StationWaterSavedData data =
+                new dev.galacticraft.mod.world.station.StationWaterSavedData();
+
+        // Empty station cannot recycle water out of thin air
+        assertEquals(0L, data.recycleDirtyWater(500L, 0.98D, true));
+        assertEquals(0L, data.getTotalWaterMb());
+
+        // Deposit 4,000 mB clean water
+        assertEquals(4_000L, data.insertUsableWater(4_000L));
+        assertEquals(4_000L, data.getTotalWaterMb());
+        assertEquals(4_000L, data.getUsableWaterMb());
+        assertEquals(0L, data.getDirtyWaterMb());
+
+        // Crew life support consumes 1,000 mB usable -> converts 96% to dirty (960 mB) with 4% loss
+        assertEquals(1_000L, data.consumeForLifeSupport(1_000L));
+        assertEquals(3_000L, data.getUsableWaterMb());
+        assertEquals(960L, data.getDirtyWaterMb());
+        assertTrue(data.getTotalWaterMb() <= 4_000L, "Life support usage must never create water");
+
+        // Water Purifier recycles dirty water with 98% T3 filter efficiency
+        long beforeTotal = data.getTotalWaterMb();
+        long recycled = data.recycleDirtyWater(1_000L, 0.98D, true);
+        assertTrue(recycled > 0L && recycled <= 960L);
+        assertEquals(0L, data.getDirtyWaterMb());
+        assertTrue(data.getTotalWaterMb() <= beforeTotal, "Recycling must strictly conserve or lose mass, never gain");
+    }
 }
