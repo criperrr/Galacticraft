@@ -36,11 +36,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Menu synchronizing the station's conserved water ledger (Total, Usable, Dirty, Capacity)
- * in units of 10 mB (0..6400 -> well inside signed 16-bit range with zero truncation).
+ * Menu synchronizing the station's read-only water breakdown (Total, Usable, Dirty,
+ * Modular Tanks, Machines, Sealed Air Blocks &amp; Humidity, Greywater, and Scanning state)
+ * in units of 100 mB (up to 3,200,000 mB with zero 16-bit truncation).
  */
 public class StationWaterMonitorMenu extends AbstractContainerMenu {
-    private static final int DATA_COUNT = 8;
+    private static final int DATA_COUNT = 14;
 
     private final ContainerLevelAccess access;
     private final ContainerData data;
@@ -69,7 +70,6 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
         return new ContainerData() {
             @Override
             public int get(int index) {
-                // Store water in units of 100 mB (0.1 bucket) so up to 3,200,000 mB (3,200 buckets) never truncates in 16-bit sync
                 return switch (index) {
                     case 0 -> (int) Math.min(32_000L, be.getTotalWaterMb() / 100L);
                     case 1 -> (int) Math.min(32_000L, be.getUsableWaterMb() / 100L);
@@ -79,6 +79,12 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
                     case 5 -> Math.min(32_000, be.getCachedTankCount());
                     case 6 -> (int) Math.min(32_000L, be.getAirHumidityMb() / 100L);
                     case 7 -> be.isScanning() ? 1 : 0;
+                    case 8 -> (int) Math.min(32_000L, be.getTankWaterMb() / 100L);
+                    case 9 -> (int) Math.min(32_000L, be.getTankCapacityMb() / 100L);
+                    case 10 -> Math.min(32_000, be.getCachedMachineCount());
+                    case 11 -> (int) Math.min(32_000L, be.getMachineWaterMb() / 100L);
+                    case 12 -> (int) Math.min(32_000L, be.getMachineCapacityMb() / 100L);
+                    case 13 -> (int) Math.min(32_000L, be.getRecyclableDirtyWaterMb() / 100L);
                     default -> 0;
                 };
             }
@@ -124,6 +130,30 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
 
     public boolean isScanning() {
         return this.data.get(7) != 0;
+    }
+
+    public long getTankWaterMb() {
+        return this.data.get(8) * 100L;
+    }
+
+    public long getTankCapacityMb() {
+        return this.data.get(9) * 100L;
+    }
+
+    public int getMachineCount() {
+        return this.data.get(10);
+    }
+
+    public long getMachineWaterMb() {
+        return this.data.get(11) * 100L;
+    }
+
+    public long getMachineCapacityMb() {
+        return this.data.get(12) * 100L;
+    }
+
+    public long getGreywaterMb() {
+        return this.data.get(13) * 100L;
     }
 
     @Override

@@ -258,11 +258,14 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
             return processAcidBatch(level, activeTier);
         }
 
-        // Priority 3: Conserved Station ECLSS Recycling — strictly recycles REAL dirtyWaterMb from the connected
-        // StationWaterMonitorBlockEntity (ZERO water created out of thin air; impossible to farm infinitely!)
+        // Priority 3: Conserved Station ECLSS Recycling — strictly recycles REAL greywater from the connected
+        // StationWaterMonitorBlockEntity into this purifier's clean output tank (ZERO water created out of thin air!)
         if (activeTier != null) {
             StationWaterMonitorBlockEntity stationMonitor = StationWaterMonitorBlockEntity.findNearestMonitor(level, pos);
-            if (stationMonitor != null && stationMonitor.getRecyclableDirtyWaterMb() > 0L) {
+            var waterTank = this.fluidStorage().slot(PURE_WATER_OUTPUT_TANK);
+            long minOutDroplets = FluidConstants.BUCKET / 1000L;
+            if (stationMonitor != null && stationMonitor.getRecyclableDirtyWaterMb() > 0L
+                    && (waterTank.getCapacity() - waterTank.getAmount()) >= minOutDroplets) {
                 if (!this.energyStorage().canExtract(PASSIVE_ECLSS_ENERGY_PER_TICK)) {
                     this.roPressureDeciBar = 0;
                     return MachineStatuses.NOT_ENOUGH_ENERGY;
@@ -280,9 +283,14 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
                         case COMPOSITE_RO -> 0.95D;
                         case ADVANCED_CERAMIC -> 0.98D;
                     };
-                    long batchMb = Math.round(STATION_RECYCLE_BATCH_MB * activeTier.getSpeedMultiplier());
-                    long recoveredMb = stationMonitor.recycleDirtyWater(batchMb, recoveryEff);
+                    long freeMb = (waterTank.getCapacity() - waterTank.getAmount()) / minOutDroplets;
+                    long batchMb = Math.min(freeMb, Math.round(STATION_RECYCLE_BATCH_MB * activeTier.getSpeedMultiplier()));
+                    long recoveredMb = stationMonitor.consumeGreywaterForRecycling(batchMb, recoveryEff);
                     if (recoveredMb > 0L) {
+                        try (Transaction tx = Transaction.openOuter()) {
+                            waterTank.insert(Fluids.WATER, DataComponentPatch.EMPTY, recoveredMb * minOutDroplets, tx);
+                            tx.commit();
+                        }
                         this.passiveRecycledMb += (int) recoveredMb;
                         if (this.passiveRecycledMb >= 250) {
                             this.passiveRecycledMb -= 250;

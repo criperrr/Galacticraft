@@ -34,9 +34,7 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
-import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -45,14 +43,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -62,54 +55,51 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Per-Station Water Reservoir &amp; ECLSS Monitor ({@code station_water_monitor}).
- * <p>
- * Detects the connected station structure via a low-overhead <b>time-sliced (budgeted) BFS</b>
- * ({@value #BFS_NODES_PER_TICK} blocks/tick using FastUtil primitive collections and a single
- * reusable {@link BlockPos.MutableBlockPos}):
- * <ul>
- *   <li>Counts real breathable/sealed air blocks inside the connected station to compute physical
- *       atmospheric humidity capacity ({@value #HUMIDITY_MB_PER_AIR_BLOCK} mB per air block).</li>
- *   <li>Indexes connected water tanks/machines ({@link FluidStorage#SIDED}) and polls ONLY those
- *       cached positions once per second via {@link BlockApiCache} (O(tanks) instead of rescanning).</li>
- *   <li>Tracks conserved internal reserve + tank water (Usable) and atmospheric/greywater condensate
- *       (Dirty) with strict mass conservation — zero infinite water farming.</li>
- * </ul>
+ * Pure Read-Only Station Water Telemetry Monitor ({@code station_water_monitor}).
+ * Holds ZERO hidden water reserve of its own — instead scans the connected station structure
+ * via a budgeted time-sliced BFS ({@value #BFS_NODES_PER_TICK} blocks/tick) and reports an exact,
+ * transparent breakdown across three distinct pools:
+ * <ol>
+ *   <li><b>Modular Water Tanks</b> ({@link WaterTankBlockEntity} controllers, deduplicated)</li>
+ *   <li><b>Water Machines</b> (other connected {@link FluidStorage#SIDED} machines holding/accepting water)</li>
+ *   <li><b>Sealed Station Air &amp; Greywater</b> (breathable enclosed air blocks on space stations/airless worlds + crew greywater)</li>
+ * </ol>
  */
 public class StationWaterMonitorBlockEntity extends BlockEntity implements ExtendedScreenHandlerFactory<BlockPos> {
     private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L; // 81 droplets = 1 mB
+    private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
     private static final Direction[] DIRECTIONS = Direction.values();
 
-    public static final long LOCAL_RESERVE_CAPACITY_MB = 16_000L;
     public static final int BFS_NODES_PER_TICK = 128;
     public static final int MAX_STATION_SCAN_NODES = 4096;
     public static final int MAX_STATION_RADIUS = 48;
-    public static final long RESCAN_INTERVAL_TICKS = 1200L; // 1 minute (60s) between background structural rescans
-    public static final long HUMIDITY_MB_PER_AIR_BLOCK = 1L; // 1 mB condensable moisture per sealed breathable m^3 (realistic!)
+    public static final long RESCAN_INTERVAL_TICKS = 1200L; // 1 minute (60s) background structural rescan
+    public static final long HUMIDITY_MB_PER_AIR_BLOCK = 1L; // 1 mB condensable moisture per sealed breathable m^3
+    public static final long MAX_GREYWATER_BUFFER_MB = 32_000L;
 
-    // Lightweight per-dimension index of loaded StationWaterMonitors so WaterPurifiers find their station in O(1)
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE_MONITORS = new ConcurrentHashMap<>();
 
-    // Local conserved reservoir + greywater/humidity pool for THIS connected station
-    private long localReserveMb = 0L;
-    private long dirtyWaterMb = 0L;
+    // Accumulated crew greywater awaiting purification (strictly conserved from real tank usage)
+    private long greywaterMb = 0L;
 
-    // Cached structural scan metrics (updated incrementally by time-sliced BFS)
+    // Separate real-time breakdown counters
     private int cachedAirBlocks = 0;
     private int cachedTankCount = 0;
     private long cachedTankWaterMb = 0L;
-    private long cachedTankCapacityMb = LOCAL_RESERVE_CAPACITY_MB;
-    private final List<TankEntry> cachedTanks = new ArrayList<>();
+    private long cachedTankCapacityMb = 0L;
+    private int cachedMachineCount = 0;
+    private long cachedMachineWaterMb = 0L;
+    private long cachedMachineCapacityMb = 0L;
 
-    // Budgeted BFS state (reused across rescans for near-zero GC pressure)
+    private final List<FluidNodeEntry> cachedFluidNodes = new ArrayList<>();
+
+    // Budgeted BFS reusable state (zero-GC during ticks)
     private boolean scanning = false;
     private boolean dirtyScanRequested = true;
     private long lastCompletedScanTick = -RESCAN_INTERVAL_TICKS;
@@ -117,11 +107,12 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     private final LongArrayFIFOQueue bfsQueue = new LongArrayFIFOQueue(512);
     private final BlockPos.MutableBlockPos bfsCursor = new BlockPos.MutableBlockPos();
     private int scanAirCount = 0;
-    private final List<BlockPos> scanTankPositions = new ArrayList<>();
+    private final List<ScannedNode> scanFluidNodes = new ArrayList<>();
 
-    private final StationFluidView fluidStorage = new StationFluidView();
+    private record ScannedNode(BlockPos pos, boolean isModularTank) {
+    }
 
-    private record TankEntry(BlockPos pos, BlockApiCache<Storage<FluidVariant>, Direction> cache) {
+    private record FluidNodeEntry(BlockPos pos, boolean isModularTank, BlockApiCache<Storage<FluidVariant>, Direction> cache) {
     }
 
     public StationWaterMonitorBlockEntity(BlockPos pos, BlockState state) {
@@ -148,10 +139,6 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         }
     }
 
-    /**
-     * Finds the nearest loaded {@link StationWaterMonitorBlockEntity} within connected station range
-     * ({@value #MAX_STATION_RADIUS} blocks) in the given dimension.
-     */
     public static @Nullable StationWaterMonitorBlockEntity findNearestMonitor(ServerLevel level, BlockPos from) {
         Set<BlockPos> positions = ACTIVE_MONITORS.get(level.dimension());
         if (positions == null || positions.isEmpty()) {
@@ -170,14 +157,6 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         return best;
     }
 
-    public Storage<FluidVariant> getFluidStorage() {
-        return this.fluidStorage;
-    }
-
-    public void requestRescan() {
-        this.dirtyScanRequested = true;
-    }
-
     public static void serverTick(Level level, BlockPos pos, BlockState state, StationWaterMonitorBlockEntity be) {
         if (level instanceof ServerLevel serverLevel) {
             be.tickServer(serverLevel, pos, state);
@@ -187,7 +166,7 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     private void tickServer(ServerLevel level, BlockPos pos, BlockState state) {
         long gameTime = level.getGameTime();
 
-        // 1. Start or advance time-sliced BFS (max 128 blocks/tick -> negligible TPS impact)
+        // 1. Time-sliced BFS (max 128 blocks/tick -> zero TPS spikes)
         if (!this.scanning && (this.dirtyScanRequested || (gameTime - this.lastCompletedScanTick) >= RESCAN_INTERVAL_TICKS)) {
             beginBudgetedScan();
         }
@@ -195,27 +174,31 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
             stepBudgetedScan(level, gameTime);
         }
 
-        // 2. Fast O(tanks) water polling once per second (every 20 ticks, staggered by pos)
+        // 2. Fast O(tanks + machines) water polling once per second
         if ((gameTime + pos.asLong()) % 20L == 0L) {
-            pollCachedTanks(level);
+            pollCachedNodes(level);
         }
 
-        // 3. Every 40 ticks (2s): crew life-support water consumption converts Usable -> Dirty (96% conservation)
+        // 3. Every 40 ticks (2s): crew life support on non-breathable stations draws from real connected tanks -> 96% greywater
         if ((gameTime + pos.asLong()) % 40L == 0L) {
-            int crewInStation = 0;
-            double radSq = (double) MAX_STATION_RADIUS * MAX_STATION_RADIUS;
-            for (ServerPlayer player : level.players()) {
-                if (!player.isSpectator() && player.isAlive() && player.blockPosition().distSqr(pos) <= radSq) {
-                    crewInStation++;
+            var bodyHolder = level.galacticraft$getCelestialBody();
+            boolean isStation = bodyHolder != null && bodyHolder.value().isSatellite();
+            if (isStation && this.greywaterMb < MAX_GREYWATER_BUFFER_MB && this.cachedTankWaterMb > 0L) {
+                int crew = 0;
+                double radSq = (double) MAX_STATION_RADIUS * MAX_STATION_RADIUS;
+                for (ServerPlayer player : level.players()) {
+                    if (!player.isSpectator() && player.isAlive() && player.blockPosition().distSqr(pos) <= radSq) {
+                        crew++;
+                    }
                 }
-            }
-            if (crewInStation > 0 && this.localReserveMb > 0L) {
-                long used = Math.min(crewInStation * 5L, this.localReserveMb);
-                this.localReserveMb -= used;
-                long dirtyCap = getMaxDirtyCapacityMb();
-                long generatedDirty = Math.max(0L, Math.round(used * 0.96D));
-                this.dirtyWaterMb = Math.min(dirtyCap, this.dirtyWaterMb + generatedDirty);
-                this.setChanged();
+                if (crew > 0) {
+                    long drawnMb = drawWaterFromConnectedTanks(level, crew * 5L);
+                    if (drawnMb > 0L) {
+                        long dirtyGen = Math.max(0L, Math.round(drawnMb * 0.96D));
+                        this.greywaterMb = Math.min(MAX_GREYWATER_BUFFER_MB, this.greywaterMb + dirtyGen);
+                        this.setChanged();
+                    }
+                }
             }
 
             boolean active = getTotalWaterMb() > 0L;
@@ -225,13 +208,34 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         }
     }
 
+    private long drawWaterFromConnectedTanks(ServerLevel level, long requestedMb) {
+        long remaining = requestedMb;
+        for (FluidNodeEntry entry : this.cachedFluidNodes) {
+            if (!entry.isModularTank() || remaining <= 0L || !level.isLoaded(entry.pos())) {
+                continue;
+            }
+            Storage<FluidVariant> storage = findStorage(entry);
+            if (storage != null) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    long extractedDroplets = storage.extract(WATER, remaining * DROPLETS_PER_MB, tx);
+                    long extractedMb = extractedDroplets / DROPLETS_PER_MB;
+                    if (extractedMb > 0L) {
+                        tx.commit();
+                        remaining -= extractedMb;
+                    }
+                }
+            }
+        }
+        return requestedMb - remaining;
+    }
+
     private void beginBudgetedScan() {
         this.scanning = true;
         this.dirtyScanRequested = false;
         this.bfsVisited.clear();
         this.bfsQueue.clear();
         this.scanAirCount = 0;
-        this.scanTankPositions.clear();
+        this.scanFluidNodes.clear();
 
         long startKey = this.worldPosition.asLong();
         this.bfsVisited.add(startKey);
@@ -243,6 +247,10 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         int originX = this.worldPosition.getX();
         int originY = this.worldPosition.getY();
         int originZ = this.worldPosition.getZ();
+
+        var bodyHolder = level.galacticraft$getCelestialBody();
+        boolean naturallyBreathable = bodyHolder == null
+                || (bodyHolder.value().atmosphere() != null && bodyHolder.value().atmosphere().breathable());
 
         while (!this.bfsQueue.isEmpty() && processed < BFS_NODES_PER_TICK && this.bfsVisited.size() < MAX_STATION_SCAN_NODES) {
             long packed = this.bfsQueue.dequeueLong();
@@ -261,28 +269,21 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
             boolean isAirLike = st.isAir() || st.getCollisionShape(level, this.bfsCursor).isEmpty();
 
             if (isAirLike) {
-                // Only count sealed habitat air blocks on naturally non-breathable worlds (Space Stations, Moon, Mars, etc.)
-                // so open-sky Overworld air is never counted as enclosed station air
-                var bodyHolder = level.galacticraft$getCelestialBody();
-                boolean naturallyBreathable = bodyHolder == null
-                        || (bodyHolder.value().atmosphere() != null && bodyHolder.value().atmosphere().breathable());
                 if (!naturallyBreathable && level.isBreathable(this.bfsCursor)) {
                     this.scanAirCount++;
-                    // Propagate through connected breathable interior air blocks
                     enqueueNeighbors(originX, originY, originZ, cx, cy, cz);
                 }
             } else {
-                // Solid structural block / machine / pipe connected to the station
                 if (!isSelf && st.hasBlockEntity()) {
-                    // For multiblock WaterTank, index ONLY the controller so a 3x3x7 tank is never double-counted
-                    if (level.getBlockEntity(this.bfsCursor) instanceof WaterTankBlockEntity wt && !wt.isController()) {
-                        enqueueNeighbors(originX, originY, originZ, cx, cy, cz);
-                        continue;
-                    }
-                    // Check if this block exposes fluid storage (potential water tank/machine)
-                    if (FluidStorage.SIDED.find(level, this.bfsCursor, null) != null
-                            || hasAnySidedFluid(level, this.bfsCursor)) {
-                        this.scanTankPositions.add(this.bfsCursor.immutable());
+                    BlockEntity be = level.getBlockEntity(this.bfsCursor);
+                    if (be instanceof WaterTankBlockEntity wt) {
+                        if (wt.isController()) {
+                            this.scanFluidNodes.add(new ScannedNode(this.bfsCursor.immutable(), true));
+                        }
+                    } else if (!(be instanceof StationWaterMonitorBlockEntity)
+                            && !(be instanceof dev.galacticraft.mod.api.pipe.FluidPipe)
+                            && hasWaterCapableStorage(level, this.bfsCursor)) {
+                        this.scanFluidNodes.add(new ScannedNode(this.bfsCursor.immutable(), false));
                     }
                 }
                 enqueueNeighbors(originX, originY, originZ, cx, cy, cz);
@@ -294,13 +295,30 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         }
     }
 
-    private boolean hasAnySidedFluid(ServerLevel level, BlockPos pos) {
+    private boolean hasWaterCapableStorage(ServerLevel level, BlockPos pos) {
+        Storage<FluidVariant> st = FluidStorage.SIDED.find(level, pos, null);
+        if (st != null && containsOrAcceptsWater(st)) {
+            return true;
+        }
         for (Direction dir : DIRECTIONS) {
-            if (FluidStorage.SIDED.find(level, pos, dir) != null) {
+            st = FluidStorage.SIDED.find(level, pos, dir);
+            if (st != null && containsOrAcceptsWater(st)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean containsOrAcceptsWater(Storage<FluidVariant> storage) {
+        for (StorageView<FluidVariant> view : storage) {
+            if (view.getResource().isOf(Fluids.WATER)) {
+                return true;
+            }
+        }
+        try (Transaction tx = Transaction.openOuter()) {
+            // Do not commit tx -> pure simulation that automatically aborts on close
+            return storage.insert(WATER, DROPLETS_PER_MB, tx) > 0L;
+        }
     }
 
     private void enqueueNeighbors(int ox, int oy, int oz, int cx, int cy, int cz) {
@@ -324,165 +342,146 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         this.scanning = false;
         this.lastCompletedScanTick = gameTime;
         this.cachedAirBlocks = this.scanAirCount;
-        this.cachedTanks.clear();
-        for (BlockPos tankPos : this.scanTankPositions) {
-            this.cachedTanks.add(new TankEntry(tankPos, BlockApiCache.create(FluidStorage.SIDED, level, tankPos)));
+        this.cachedFluidNodes.clear();
+        for (ScannedNode node : this.scanFluidNodes) {
+            this.cachedFluidNodes.add(new FluidNodeEntry(node.pos(), node.isModularTank(),
+                    BlockApiCache.create(FluidStorage.SIDED, level, node.pos())));
         }
-        this.cachedTankCount = this.cachedTanks.size();
-        // Clamp dirty water to physical atmospheric + greywater capacity
-        long maxDirty = getMaxDirtyCapacityMb();
-        if (this.dirtyWaterMb > maxDirty) {
-            this.dirtyWaterMb = maxDirty;
-        }
-        pollCachedTanks(level);
+        pollCachedNodes(level);
         this.setChanged();
     }
 
-    private void pollCachedTanks(ServerLevel level) {
-        long externalWaterDroplets = 0L;
-        long externalCapDroplets = 0L;
-        boolean foundMissingTank = false;
+    private @Nullable Storage<FluidVariant> findStorage(FluidNodeEntry entry) {
+        Storage<FluidVariant> st = entry.cache().find(null);
+        if (st != null) {
+            return st;
+        }
+        for (Direction dir : DIRECTIONS) {
+            st = entry.cache().find(dir);
+            if (st != null) {
+                return st;
+            }
+        }
+        return null;
+    }
 
-        for (TankEntry entry : this.cachedTanks) {
+    private void pollCachedNodes(ServerLevel level) {
+        int tankCount = 0;
+        long tankWaterDroplets = 0L;
+        long tankCapDroplets = 0L;
+        int machineCount = 0;
+        long machineWaterDroplets = 0L;
+        long machineCapDroplets = 0L;
+        boolean foundMissing = false;
+
+        for (FluidNodeEntry entry : this.cachedFluidNodes) {
             if (!level.isLoaded(entry.pos())) {
                 continue;
             }
-            if (level.getBlockEntity(entry.pos()) instanceof WaterTankBlockEntity wt && !wt.isController()) {
-                foundMissingTank = true;
-                continue;
-            }
-            Storage<FluidVariant> storage = entry.cache().find(null);
-            if (storage == null) {
-                for (Direction dir : DIRECTIONS) {
-                    storage = entry.cache().find(dir);
-                    if (storage != null) {
-                        break;
+            if (entry.isModularTank()) {
+                if (!(level.getBlockEntity(entry.pos()) instanceof WaterTankBlockEntity wt) || !wt.isController()) {
+                    foundMissing = true;
+                    continue;
+                }
+                tankCount++;
+                tankWaterDroplets += wt.getStoredWaterMb() * DROPLETS_PER_MB;
+                tankCapDroplets += wt.getTotalCapacityMb() * DROPLETS_PER_MB;
+            } else {
+                Storage<FluidVariant> storage = findStorage(entry);
+                if (storage == null) {
+                    foundMissing = true;
+                    continue;
+                }
+                long nodeWater = 0L;
+                long nodeCap = 0L;
+                for (StorageView<FluidVariant> view : storage) {
+                    if (view.getResource().isOf(Fluids.WATER)) {
+                        nodeWater += view.getAmount();
+                        nodeCap += view.getCapacity();
                     }
                 }
-            }
-            if (storage == null) {
-                foundMissingTank = true;
-                continue;
-            }
-            for (StorageView<FluidVariant> view : storage) {
-                FluidVariant res = view.getResource();
-                if (res.isOf(Fluids.WATER)) {
-                    externalWaterDroplets += view.getAmount();
-                    externalCapDroplets += view.getCapacity();
-                } else if (view.isResourceBlank()) {
-                    externalCapDroplets += view.getCapacity();
+                if (nodeCap == 0L) {
+                    // Empty water-capable machine slot
+                    for (StorageView<FluidVariant> view : storage) {
+                        if (view.isResourceBlank()) {
+                            nodeCap += view.getCapacity();
+                            break;
+                        }
+                    }
                 }
+                machineCount++;
+                machineWaterDroplets += nodeWater;
+                machineCapDroplets += nodeCap;
             }
         }
 
-        if (foundMissingTank) {
+        if (foundMissing) {
             this.dirtyScanRequested = true;
         }
-        this.cachedTankWaterMb = externalWaterDroplets / DROPLETS_PER_MB;
-        this.cachedTankCapacityMb = LOCAL_RESERVE_CAPACITY_MB + (externalCapDroplets / DROPLETS_PER_MB);
+        this.cachedTankCount = tankCount;
+        this.cachedTankWaterMb = tankWaterDroplets / DROPLETS_PER_MB;
+        this.cachedTankCapacityMb = tankCapDroplets / DROPLETS_PER_MB;
+        this.cachedMachineCount = machineCount;
+        this.cachedMachineWaterMb = machineWaterDroplets / DROPLETS_PER_MB;
+        this.cachedMachineCapacityMb = machineCapDroplets / DROPLETS_PER_MB;
     }
 
     /**
-     * Physical upper bound of recoverable dirty/air-humidity water for this connected station:
-     * proportional to the real number of connected breathable air blocks + reserve greywater buffer.
+     * Consumes real crew greywater for purification by {@link WaterPurifierBlockEntity}.
+     * Returns the clean water mB recovered (caller inserts it into its own tank / pipes).
+     * Strictly zero if {@code greywaterMb == 0}.
      */
-    public long getMaxDirtyCapacityMb() {
-        return Math.max(LOCAL_RESERVE_CAPACITY_MB / 2L, this.cachedAirBlocks * HUMIDITY_MB_PER_AIR_BLOCK + LOCAL_RESERVE_CAPACITY_MB / 2L);
+    public long consumeGreywaterForRecycling(long maxConsumeMb, double recoveryEfficiency) {
+        if (maxConsumeMb <= 0L || this.greywaterMb <= 0L) {
+            return 0L;
+        }
+        long consumed = Math.min(maxConsumeMb, this.greywaterMb);
+        double eff = Math.max(0.5D, Math.min(0.99D, recoveryEfficiency));
+        long recovered = Math.max(1L, Math.min(consumed, Math.round(consumed * eff)));
+        this.greywaterMb -= consumed;
+        this.setChanged();
+        return recovered;
     }
 
-    /**
-     * Atmospheric vapor currently suspended in the station's breathable air blocks (read-only physical baseline).
-     */
     public long getAirHumidityMb() {
         return this.cachedAirBlocks * HUMIDITY_MB_PER_AIR_BLOCK;
     }
 
-    /**
-     * Recycles real dirty water from THIS connected station back into clean local reserve.
-     * Strictly conserves mass: returns 0 if {@code dirtyWaterMb == 0}.
-     */
-    public long recycleDirtyWater(long maxConsumeMb, double recoveryEfficiency) {
-        if (maxConsumeMb <= 0L || this.dirtyWaterMb <= 0L) {
-            return 0L;
-        }
-        long consumed = Math.min(maxConsumeMb, this.dirtyWaterMb);
-        double eff = Math.max(0.5D, Math.min(0.99D, recoveryEfficiency));
-        long recovered = Math.max(1L, Math.min(consumed, Math.round(consumed * eff)));
-        long free = Math.max(0L, LOCAL_RESERVE_CAPACITY_MB - this.localReserveMb);
-        long actualRecovered = Math.min(recovered, free);
-        if (actualRecovered <= 0L) {
-            return 0L;
-        }
-        this.dirtyWaterMb -= consumed;
-        this.localReserveMb += actualRecovered;
-        this.setChanged();
-        return actualRecovered;
-    }
-
-    public boolean handleBucketInteraction(Player player, InteractionHand hand, ItemStack stack) {
-        if (!(this.level instanceof ServerLevel serverLevel)) {
-            return false;
-        }
-        if (stack.is(Items.WATER_BUCKET)) {
-            if (LOCAL_RESERVE_CAPACITY_MB - this.localReserveMb >= 1000L) {
-                this.localReserveMb += 1000L;
-                this.setChanged();
-                if (!player.getAbilities().instabuild) {
-                    player.setItemInHand(hand, new ItemStack(Items.BUCKET));
-                }
-                serverLevel.playSound(null, this.worldPosition, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 0.8F, 1.0F);
-                player.displayClientMessage(Component.literal(String.format(
-                        "Station Reservoir +1,000 mB | Total: %d mB (Usable: %d | Dirty: %d | Air: %d blk)",
-                        getTotalWaterMb(), getUsableWaterMb(), getDirtyWaterMb(), this.cachedAirBlocks)), true);
-                return true;
-            }
-            player.displayClientMessage(Component.literal("Station Water Reservoir is full!"), true);
-            return true;
-        }
-        if (stack.is(Items.BUCKET)) {
-            if (this.localReserveMb >= 1000L) {
-                this.localReserveMb -= 1000L;
-                this.setChanged();
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                    ItemStack filled = new ItemStack(Items.WATER_BUCKET);
-                    if (stack.isEmpty()) {
-                        player.setItemInHand(hand, filled);
-                    } else if (!player.getInventory().add(filled)) {
-                        player.drop(filled, false);
-                    }
-                }
-                serverLevel.playSound(null, this.worldPosition, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 0.8F, 1.0F);
-                player.displayClientMessage(Component.literal(String.format(
-                        "Withdrew 1,000 mB | Usable: %d mB | Dirty: %d mB",
-                        getUsableWaterMb(), getDirtyWaterMb())), true);
-                return true;
-            }
-            player.displayClientMessage(Component.literal("Not enough usable water in local reserve (< 1,000 mB)."), true);
-            return true;
-        }
-        return false;
-    }
-
-    public long getUsableWaterMb() {
-        return this.localReserveMb + this.cachedTankWaterMb;
+    public long getRecyclableDirtyWaterMb() {
+        return this.greywaterMb;
     }
 
     public long getDirtyWaterMb() {
-        return this.dirtyWaterMb + getAirHumidityMb();
+        return this.greywaterMb + getAirHumidityMb();
     }
 
-    public long getRecyclableDirtyWaterMb() {
-        return this.dirtyWaterMb;
+    public long getTankWaterMb() {
+        return this.cachedTankWaterMb;
+    }
+
+    public long getTankCapacityMb() {
+        return this.cachedTankCapacityMb;
+    }
+
+    public long getMachineWaterMb() {
+        return this.cachedMachineWaterMb;
+    }
+
+    public long getMachineCapacityMb() {
+        return this.cachedMachineCapacityMb;
+    }
+
+    public long getUsableWaterMb() {
+        // Pure reader: strictly equals Tanks + Machines (zero hidden internal reserve!)
+        return this.cachedTankWaterMb + this.cachedMachineWaterMb;
     }
 
     public long getTotalWaterMb() {
-        // Strict mathematical identity: TOTAL == USABLE + DIRTY (always adds up 100% accurately!)
         return getUsableWaterMb() + getDirtyWaterMb();
     }
 
     public long getMaxCapacityMb() {
-        return Math.max(LOCAL_RESERVE_CAPACITY_MB, this.cachedTankCapacityMb + getAirHumidityMb());
+        return Math.max(1_000L, this.cachedTankCapacityMb + this.cachedMachineCapacityMb + getAirHumidityMb());
     }
 
     public int getCachedAirBlocks() {
@@ -493,6 +492,10 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         return this.cachedTankCount;
     }
 
+    public int getCachedMachineCount() {
+        return this.cachedMachineCount;
+    }
+
     public boolean isScanning() {
         return this.scanning || this.dirtyScanRequested;
     }
@@ -500,21 +503,15 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
-        tag.putLong("local_reserve_mb", this.localReserveMb);
-        tag.putLong("dirty_water_mb", this.dirtyWaterMb);
+        tag.putLong("greywater_mb", this.greywaterMb);
         tag.putInt("cached_air_blocks", this.cachedAirBlocks);
-        tag.putInt("cached_tank_count", this.cachedTankCount);
-        tag.putLong("cached_tank_water_mb", this.cachedTankWaterMb);
     }
 
     @Override
     protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider lookup) {
         super.loadAdditional(tag, lookup);
-        this.localReserveMb = Math.max(0L, Math.min(LOCAL_RESERVE_CAPACITY_MB, tag.getLong("local_reserve_mb")));
-        this.dirtyWaterMb = Math.max(0L, tag.getLong("dirty_water_mb"));
+        this.greywaterMb = Math.max(0L, Math.min(MAX_GREYWATER_BUFFER_MB, tag.getLong("greywater_mb")));
         this.cachedAirBlocks = Math.max(0, tag.getInt("cached_air_blocks"));
-        this.cachedTankCount = Math.max(0, tag.getInt("cached_tank_count"));
-        this.cachedTankWaterMb = Math.max(0L, tag.getLong("cached_tank_water_mb"));
         this.dirtyScanRequested = true;
     }
 
@@ -530,92 +527,10 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int syncId, @NotNull Inventory inv, @NotNull Player player) {
-        // Trigger a fresh budgeted scan when player opens the console if scan is > 5 seconds old
+        // Keep 5-second debounce on opening console
         if (this.level != null && (this.level.getGameTime() - this.lastCompletedScanTick) > 100L) {
             this.dirtyScanRequested = true;
         }
         return new StationWaterMonitorMenu(syncId, inv, this);
-    }
-
-    /**
-     * Transaction-safe Fabric Transfer API view exposing the monitor's local water reserve.
-     */
-    private final class StationFluidView extends SnapshotParticipant<Long> implements SingleSlotStorage<FluidVariant> {
-        private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
-
-        @Override
-        protected Long createSnapshot() {
-            return StationWaterMonitorBlockEntity.this.localReserveMb;
-        }
-
-        @Override
-        protected void readSnapshot(Long snapshot) {
-            StationWaterMonitorBlockEntity.this.localReserveMb = snapshot;
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            StationWaterMonitorBlockEntity.this.setChanged();
-        }
-
-        @Override
-        public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            if (!WATER.equals(resource)) {
-                return 0L;
-            }
-            long mb = maxAmount / DROPLETS_PER_MB;
-            if (mb <= 0L) {
-                return 0L;
-            }
-            long free = Math.max(0L, LOCAL_RESERVE_CAPACITY_MB - StationWaterMonitorBlockEntity.this.localReserveMb);
-            long accepted = Math.min(mb, free);
-            if (accepted > 0L) {
-                updateSnapshots(transaction);
-                StationWaterMonitorBlockEntity.this.localReserveMb += accepted;
-            }
-            return accepted * DROPLETS_PER_MB;
-        }
-
-        @Override
-        public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            if (!WATER.equals(resource)) {
-                return 0L;
-            }
-            long mb = maxAmount / DROPLETS_PER_MB;
-            if (mb <= 0L) {
-                return 0L;
-            }
-            long extracted = Math.min(mb, StationWaterMonitorBlockEntity.this.localReserveMb);
-            if (extracted > 0L) {
-                updateSnapshots(transaction);
-                StationWaterMonitorBlockEntity.this.localReserveMb -= extracted;
-            }
-            return extracted * DROPLETS_PER_MB;
-        }
-
-        @Override
-        public boolean isResourceBlank() {
-            return StationWaterMonitorBlockEntity.this.localReserveMb <= 0L;
-        }
-
-        @Override
-        public FluidVariant getResource() {
-            return WATER;
-        }
-
-        @Override
-        public long getAmount() {
-            return StationWaterMonitorBlockEntity.this.localReserveMb * DROPLETS_PER_MB;
-        }
-
-        @Override
-        public long getCapacity() {
-            return LOCAL_RESERVE_CAPACITY_MB * DROPLETS_PER_MB;
-        }
-
-        @Override
-        public Iterator<StorageView<FluidVariant>> iterator() {
-            return Collections.<StorageView<FluidVariant>>singletonList(this).iterator();
-        }
     }
 }
