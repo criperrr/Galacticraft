@@ -841,6 +841,7 @@
   "block.galacticraft.solar_panel_part": "Solar Panel",
   "block.galacticraft.station_controller": "Station Controller",
   "block.galacticraft.station_controller.description": "Orbital station command terminal for telemetry (orbit time, power, oxygen), station naming, team permissions, and public/private visibility.",
+  "block.galacticraft.station_water_monitor": "Station Water Reservoir & Monitor",
   "block.galacticraft.steel_decoration": "Steel Decoration",
   "block.galacticraft.steel_decoration_slab": "Steel Decoration Slab",
   "block.galacticraft.steel_decoration_stairs": "Steel Decoration Stairs",
