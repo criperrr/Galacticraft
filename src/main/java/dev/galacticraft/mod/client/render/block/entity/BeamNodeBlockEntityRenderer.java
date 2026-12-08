@@ -116,26 +116,31 @@ public class BeamNodeBlockEntityRenderer<T extends BlockEntity & BeamNode> imple
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
         float time = (gameTime % 24000L) + partialTick;
-        float powerScale = Mth.clamp(be.getLastTransferredGj() / 1600.0F, 0.35F, 1.35F);
+        boolean transferring = be.getLastTransferredGj() > 0L;
+        float powerScale = transferring ? Mth.clamp(be.getLastTransferredGj() / 1600.0F, 0.55F, 1.35F) : 0.32F;
         float breathe = 1.0F + 0.12F * Mth.sin(time * 0.22F);
 
-        float coreRadius = 0.032F * powerScale;
-        float haloRadius = 0.088F * powerScale * breathe;
+        float coreRadius = (transferring ? 0.036F : 0.014F) * powerScale;
+        float haloRadius = (transferring ? 0.095F : 0.036F) * powerScale * breathe;
+        float haloAlpha = transferring ? 0.45F : 0.24F;
 
         Matrix4f mat = poseStack.last().pose();
         VertexConsumer vc = bufferSource.getBuffer(RenderType.lightning());
 
         // Crossed volumetric beam quads: Outer Wavelength Halo
-        emitBeamQuad(vc, mat, sx, sy, sz, ex, ey, ez, s1x * haloRadius, s1y * haloRadius, s1z * haloRadius, r, g, b, 0.42F);
-        emitBeamQuad(vc, mat, sx, sy, sz, ex, ey, ez, s2x * haloRadius, s2y * haloRadius, s2z * haloRadius, r, g, b, 0.42F);
+        emitBeamQuad(vc, mat, sx, sy, sz, ex, ey, ez, s1x * haloRadius, s1y * haloRadius, s1z * haloRadius, r, g, b, haloAlpha);
+        emitBeamQuad(vc, mat, sx, sy, sz, ex, ey, ez, s2x * haloRadius, s2y * haloRadius, s2z * haloRadius, r, g, b, haloAlpha);
 
         // Crossed volumetric beam quads: White-Hot Inner Core
         emitBeamQuad(vc, mat, sx, sy, sz, ex, ey, ez, s1x * coreRadius, s1y * coreRadius, s1z * coreRadius,
-                0.78F + 0.22F * r, 0.78F + 0.22F * g, 0.78F + 0.22F * b, 0.92F);
+                0.78F + 0.22F * r, 0.78F + 0.22F * g, 0.78F + 0.22F * b, transferring ? 0.92F : 0.65F);
         emitBeamQuad(vc, mat, sx, sy, sz, ex, ey, ez, s2x * coreRadius, s2y * coreRadius, s2z * coreRadius,
-                0.78F + 0.22F * r, 0.78F + 0.22F * g, 0.78F + 0.22F * b, 0.92F);
+                0.78F + 0.22F * r, 0.78F + 0.22F * g, 0.78F + 0.22F * b, transferring ? 0.92F : 0.65F);
 
-        // Animated traveling photon energy pulses along the beam
+        // Animated traveling photon energy pulses along the beam when actively transferring power
+        if (!transferring) {
+            return;
+        }
         float pulseRadius = haloRadius * 1.45F;
         int pulseCount = Math.max(1, Math.min(4, (int) (length / 10.0F) + 1));
         for (int i = 0; i < pulseCount; i++) {

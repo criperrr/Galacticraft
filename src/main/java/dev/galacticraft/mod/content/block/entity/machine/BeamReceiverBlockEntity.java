@@ -96,8 +96,10 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
     private long lastReceiveTick = -100L;
     private LaserWavelength lastReceivedWavelength = LaserWavelength.CYAN_488NM;
 
-    private @Nullable BlockApiCache<EnergyStorage, Direction> mountedEnergyCache;
-    private @Nullable BlockPos cachedMountedPos;
+    private static final Direction[] DIRECTIONS = Direction.values();
+
+    @SuppressWarnings("unchecked")
+    private final BlockApiCache<EnergyStorage, Direction>[] neighborEnergyCaches = new BlockApiCache[6];
     private final Map<UUID, Integer> thermalDwellMap = new HashMap<>();
 
     private final SimpleEnergyStorage energyBuffer = new SimpleEnergyStorage(BUFFER_CAPACITY, MAX_IO_RATE, MAX_IO_RATE) {
@@ -176,10 +178,7 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
     }
 
     public @Nullable EnergyStorage getSidedEnergyStorage(@Nullable Direction side) {
-        Direction mountFace = getBlockState().getValue(BeamReceiverBlock.FACING).getOpposite();
-        if (side != null && side != mountFace) {
-            return null;
-        }
+        // Accept wire/generator/battery connections on ANY face for intuitive, frustration-free placement
         return this.mode == Mode.TRANSMIT ? this.insertOnlyView : this.extractOnlyView;
     }
 
@@ -187,17 +186,16 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
         return this.energyBuffer;
     }
 
-    private @Nullable EnergyStorage findMountedNeighborStorage(ServerLevel level) {
-        Direction mountDir = getBlockState().getValue(BeamReceiverBlock.FACING).getOpposite();
-        BlockPos neighborPos = this.worldPosition.relative(mountDir);
+    private @Nullable EnergyStorage findNeighborStorage(ServerLevel level, Direction dir) {
+        BlockPos neighborPos = this.worldPosition.relative(dir);
         if (!level.isLoaded(neighborPos)) {
             return null;
         }
-        if (this.mountedEnergyCache == null || !neighborPos.equals(this.cachedMountedPos)) {
-            this.mountedEnergyCache = BlockApiCache.create(EnergyStorage.SIDED, level, neighborPos);
-            this.cachedMountedPos = neighborPos;
+        int idx = dir.ordinal();
+        if (this.neighborEnergyCaches[idx] == null) {
+            this.neighborEnergyCaches[idx] = BlockApiCache.create(EnergyStorage.SIDED, level, neighborPos);
         }
-        return this.mountedEnergyCache.find(mountDir.getOpposite());
+        return this.neighborEnergyCaches[idx].find(dir.getOpposite());
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BeamReceiverBlockEntity be) {
@@ -209,19 +207,25 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
     private void tickServer(ServerLevel level, BlockPos pos, BlockState state) {
         long gameTime = level.getGameTime();
         boolean prevActive = this.beamActive;
+        boolean prevTransferring = this.lastTransferredGj > 0L;
         Vec3 prevHit = this.cachedHitPos;
 
         if (this.mode == Mode.RECEIVE) {
-            // Push buffered received energy into the mounted machine/wire/storage
+            // Push buffered received energy into ANY adjacent machine/wire/storage
             if (this.energyBuffer.amount > 0) {
-                EnergyStorage neighbor = findMountedNeighborStorage(level);
-                if (neighbor != null && neighbor.supportsInsertion()) {
-                    try (Transaction tx = Transaction.openOuter()) {
-                        long maxPush = Math.min(MAX_IO_RATE, this.energyBuffer.amount);
-                        long inserted = neighbor.insert(maxPush, tx);
-                        if (inserted > 0) {
-                            this.energyBuffer.extract(inserted, tx);
-                            tx.commit();
+                for (Direction dir : DIRECTIONS) {
+                    if (this.energyBuffer.amount <= 0) {
+                        break;
+                    }
+                    EnergyStorage neighbor = findNeighborStorage(level, dir);
+                    if (neighbor != null && neighbor.supportsInsertion()) {
+                        try (Transaction tx = Transaction.openOuter()) {
+                            long maxPush = Math.min(MAX_IO_RATE, this.energyBuffer.amount);
+                            long inserted = neighbor.insert(maxPush, tx);
+                            if (inserted > 0) {
+                                this.energyBuffer.extract(inserted, tx);
+                                tx.commit();
+                            }
                         }
                     }
                 }
@@ -234,20 +238,25 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
             } else {
                 this.statusCode = STATUS_LINKED_OK;
             }
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
-        // TRANSMIT mode: pull electrical power from mounted generator/storage/wire into buffer
+        // TRANSMIT mode: pull electrical power from ANY adjacent generator/storage/wire into buffer
         if (this.energyBuffer.amount < this.energyBuffer.capacity) {
-            EnergyStorage neighbor = findMountedNeighborStorage(level);
-            if (neighbor != null && neighbor.supportsExtraction()) {
-                try (Transaction tx = Transaction.openOuter()) {
-                    long space = Math.min(MAX_IO_RATE, this.energyBuffer.capacity - this.energyBuffer.amount);
-                    long pulled = neighbor.extract(space, tx);
-                    if (pulled > 0) {
-                        this.energyBuffer.insert(pulled, tx);
-                        tx.commit();
+            for (Direction dir : DIRECTIONS) {
+                if (this.energyBuffer.amount >= this.energyBuffer.capacity) {
+                    break;
+                }
+                EnergyStorage neighbor = findNeighborStorage(level, dir);
+                if (neighbor != null && neighbor.supportsExtraction()) {
+                    try (Transaction tx = Transaction.openOuter()) {
+                        long space = Math.min(MAX_IO_RATE, this.energyBuffer.capacity - this.energyBuffer.amount);
+                        long pulled = neighbor.extract(space, tx);
+                        if (pulled > 0) {
+                            this.energyBuffer.insert(pulled, tx);
+                            tx.commit();
+                        }
                     }
                 }
             }
@@ -265,7 +274,7 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
             this.cachedHitPos = null;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_IDLE;
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
@@ -279,7 +288,7 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
             this.cachedHitPos = null;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_OUT_OF_RANGE;
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
@@ -297,24 +306,23 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
             this.lastTransferredGj = 0L;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_UNLOADED;
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
         if (!this.lineClear) {
             // Render truncated beam hitting obstacle + thermal sparks if powered
-            boolean hasPower = this.energyBuffer.amount >= 20L;
-            this.beamActive = hasPower;
+            this.beamActive = true;
             this.lastTransferredGj = 0L;
             this.lastEfficiencyPermille = 0;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_OBSTRUCTED;
-            if (hasPower && this.cachedHitPos != null && (gameTime % 10L == 0L)) {
+            if (this.energyBuffer.amount >= 20L && this.cachedHitPos != null && (gameTime % 10L == 0L)) {
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                         this.cachedHitPos.x, this.cachedHitPos.y, this.cachedHitPos.z,
                         2, 0.08, 0.08, 0.08, 0.02);
             }
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
@@ -323,7 +331,7 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
             this.lastTransferredGj = 0L;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_IDLE;
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
@@ -337,11 +345,12 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
         long availableElectrical = Math.min(maxElectricalDraw, this.energyBuffer.amount);
 
         if (availableElectrical < 10L) {
-            this.beamActive = false;
+            // Keep faint pilot alignment beam visible when linked so player clearly sees the connection
+            this.beamActive = true;
             this.lastTransferredGj = 0L;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_NO_POWER;
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
@@ -357,10 +366,10 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
 
         long opticalOut = Math.round((availableElectrical / wallPlugMult) * hopEff * (attenuatedByEntity ? 0.5D : 1.0D));
         if (opticalOut <= 0L) {
-            this.beamActive = false;
+            this.beamActive = true;
             this.lastTransferredGj = 0L;
             this.statusCode = STATUS_NO_POWER;
-            syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+            syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
             return;
         }
 
@@ -379,23 +388,25 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
             this.lastTransferredGj = accepted;
             this.statusCode = STATUS_LINKED_OK;
         } else {
-            // Target buffer full — keep faint standby alignment beam off to save energy
-            this.beamActive = false;
+            // Target buffer full — keep faint standby alignment beam visible so the link is unmistakable
+            this.beamActive = true;
             this.lastTransferredGj = 0L;
             this.thermalDwellMap.clear();
             this.statusCode = STATUS_LINKED_OK;
         }
 
-        syncVisualIfChanged(level, pos, state, prevActive, prevHit);
+        syncVisualIfChanged(level, pos, state, prevActive, prevTransferring, prevHit);
     }
 
-    private void syncVisualIfChanged(ServerLevel level, BlockPos pos, BlockState state, boolean prevActive, @Nullable Vec3 prevHit) {
+    private void syncVisualIfChanged(ServerLevel level, BlockPos pos, BlockState state,
+                                     boolean prevActive, boolean prevTransferring, @Nullable Vec3 prevHit) {
         if (state.getValue(BeamReceiverBlock.ACTIVE) != this.beamActive) {
             level.setBlock(pos, state.setValue(BeamReceiverBlock.ACTIVE, this.beamActive), Block.UPDATE_CLIENTS);
         }
+        boolean nowTransferring = this.lastTransferredGj > 0L;
         boolean hitChanged = (prevHit == null) != (this.cachedHitPos == null)
                 || (prevHit != null && prevHit.distanceToSqr(this.cachedHitPos) > 0.04D);
-        if (prevActive != this.beamActive || hitChanged) {
+        if (prevActive != this.beamActive || prevTransferring != nowTransferring || hitChanged) {
             level.sendBlockUpdated(pos, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -459,9 +470,19 @@ public class BeamReceiverBlockEntity extends BlockEntity implements BeamNode, Ex
     @Override
     public void setTargetPos(@Nullable BlockPos target) {
         this.targetPos = target != null ? target.immutable() : null;
-        this.lineClear = false;
-        this.cachedHitPos = null;
         this.thermalDwellMap.clear();
+        if (this.targetPos != null && this.level != null && !this.level.isClientSide) {
+            OpticalBeamPhysics.RayResult ray = OpticalBeamPhysics.traceLineOfSight(this.level, this.worldPosition, this.targetPos);
+            this.lineClear = ray.clear();
+            this.unloadedBoundary = ray.unloadedBoundary();
+            this.cachedGlassCount = ray.glassCount();
+            this.cachedHitPos = ray.hitPoint();
+            this.beamActive = !this.unloadedBoundary;
+        } else {
+            this.lineClear = false;
+            this.cachedHitPos = null;
+            this.beamActive = false;
+        }
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.level.sendBlockUpdated(this.worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);

@@ -82,9 +82,10 @@ public class BeamReflectorBlockEntity extends BlockEntity implements BeamNode {
             this.cachedGlassCount = ray.glassCount();
         }
 
-        boolean activeNow = (gameTime - this.lastRelayTick) <= 4L && this.targetPos != null;
+        boolean activeNow = this.targetPos != null && (this.lineClear || this.cachedHitPos != null);
+        boolean transferringNow = (gameTime - this.lastRelayTick) <= 4L && this.targetPos != null;
         this.beamActive = activeNow;
-        if (!activeNow) {
+        if (!transferringNow) {
             this.lastTransferredGj = 0L;
             if (!this.thermalDwellMap.isEmpty()) {
                 this.thermalDwellMap.clear();
@@ -174,9 +175,18 @@ public class BeamReflectorBlockEntity extends BlockEntity implements BeamNode {
     @Override
     public void setTargetPos(@Nullable BlockPos target) {
         this.targetPos = target != null ? target.immutable() : null;
-        this.lineClear = false;
-        this.cachedHitPos = null;
         this.thermalDwellMap.clear();
+        if (this.targetPos != null && this.level != null && !this.level.isClientSide) {
+            OpticalBeamPhysics.RayResult ray = OpticalBeamPhysics.traceLineOfSight(this.level, this.worldPosition, this.targetPos);
+            this.lineClear = ray.clear();
+            this.cachedGlassCount = ray.glassCount();
+            this.cachedHitPos = ray.hitPoint();
+            this.beamActive = true;
+        } else {
+            this.lineClear = false;
+            this.cachedHitPos = null;
+            this.beamActive = false;
+        }
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.level.sendBlockUpdated(this.worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);

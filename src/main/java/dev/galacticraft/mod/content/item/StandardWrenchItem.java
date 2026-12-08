@@ -204,17 +204,21 @@ public class StandardWrenchItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        if (clickedNode instanceof BeamReceiverBlockEntity targetRx && targetRx.getTargetPos() == null
-                && targetRx.getMode() == BeamReceiverBlockEntity.Mode.TRANSMIT) {
+        if (sourceNode instanceof BeamReceiverBlockEntity sourceTx) {
+            sourceTx.setMode(BeamReceiverBlockEntity.Mode.TRANSMIT);
+        }
+        if (clickedNode instanceof BeamReceiverBlockEntity targetRx && targetRx.getTargetPos() == null) {
             targetRx.setMode(BeamReceiverBlockEntity.Mode.RECEIVE);
         }
         sourceNode.setTargetPos(pos);
         PENDING_BEAM_LINKS.remove(player.getUUID());
+        world.playSound(null, pos, net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.65F, 1.35F);
 
         OpticalBeamPhysics.RayResult ray = OpticalBeamPhysics.traceLineOfSight(world, pending.sourcePos(), pos);
         double hopEff = OpticalBeamPhysics.computeHopEfficiency(env, wl, dist, ray.glassCount(), false);
         player.displayClientMessage(Component.literal(String.format(
-                "Optical link established! %.1fm / %.0fm • Est. Eff: %.1f%% • LoS: %s",
+                "Laser Linked! %.1fm / %.0fm • Eff: %.1f%% • LoS: %s",
                 dist, maxRange, hopEff * 100.0D, ray.clear() ? "CLEAR" : "OBSTRUCTED")), true);
         return InteractionResult.SUCCESS;
     }
