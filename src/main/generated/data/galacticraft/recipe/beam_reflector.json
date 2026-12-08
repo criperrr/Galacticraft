@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "galacticraft:beam_core"
+    },
+    "L": {
+      "item": "galacticraft:lunar_sapphire"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "SLS",
+    " B ",
+    "SWS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:beam_reflector"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "active=false": {
+      "model": "galacticraft:block/machine_v4/beam_reflector"
+    },
+    "active=true": {
+      "model": "galacticraft:block/machine_v4/beam_reflector_active"
+    }
+  }
+}

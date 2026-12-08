@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "galacticraft:carbon_fiber_plate"
+    },
+    "L": {
+      "item": "galacticraft:lunar_sapphire"
+    },
+    "N": {
+      "item": "galacticraft:compressed_niobium"
+    },
+    "R": {
+      "item": "galacticraft:composite_ro_filter"
+    }
+  },
+  "pattern": [
+    "NLN",
+    "FRF",
+    "NLN"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:advanced_ceramic_filter"
+  }
+}

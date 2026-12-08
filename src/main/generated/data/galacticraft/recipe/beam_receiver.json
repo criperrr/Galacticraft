@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "galacticraft:beam_core"
+    },
+    "C": {
+      "item": "galacticraft:compressed_copper"
+    },
+    "L": {
+      "item": "galacticraft:lunar_sapphire"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TLT",
+    "CBC",
+    "TWT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:beam_receiver"
+  }
+}

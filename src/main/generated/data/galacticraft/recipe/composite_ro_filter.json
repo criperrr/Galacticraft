@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "galacticraft:carbon_water_filter"
+    },
+    "F": {
+      "item": "galacticraft:carbon_fiber_plate"
+    },
+    "S": {
+      "item": "galacticraft:silicon"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    }
+  },
+  "pattern": [
+    " T ",
+    "FCF",
+    "STS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:composite_ro_filter"
+  }
+}
