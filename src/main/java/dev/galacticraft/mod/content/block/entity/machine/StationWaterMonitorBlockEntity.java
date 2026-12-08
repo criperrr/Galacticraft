@@ -269,6 +269,11 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
             } else {
                 // Solid structural block / machine / pipe connected to the station
                 if (!isSelf && st.hasBlockEntity()) {
+                    // For multiblock WaterTank, index ONLY the controller so a 3x3x7 tank is never double-counted
+                    if (level.getBlockEntity(this.bfsCursor) instanceof WaterTankBlockEntity wt && !wt.isController()) {
+                        enqueueNeighbors(originX, originY, originZ, cx, cy, cz);
+                        continue;
+                    }
                     // Check if this block exposes fluid storage (potential water tank/machine)
                     if (FluidStorage.SIDED.find(level, this.bfsCursor, null) != null
                             || hasAnySidedFluid(level, this.bfsCursor)) {
@@ -335,6 +340,10 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
 
         for (TankEntry entry : this.cachedTanks) {
             if (!level.isLoaded(entry.pos())) {
+                continue;
+            }
+            if (level.getBlockEntity(entry.pos()) instanceof WaterTankBlockEntity wt && !wt.isController()) {
+                foundMissingTank = true;
                 continue;
             }
             Storage<FluidVariant> storage = entry.cache().find(null);

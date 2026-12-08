@@ -193,5 +193,9 @@ public class GCApiLookupProviders {
                 (monitor, direction) -> monitor.getFluidStorage(),
                 GCBlockEntityTypes.STATION_WATER_MONITOR
         );
+        FluidStorage.SIDED.registerForBlockEntity(
+                (tank, direction) -> tank.getFluidStorage(),
+                GCBlockEntityTypes.WATER_TANK
+        );
     }
 }

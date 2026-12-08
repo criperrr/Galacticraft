@@ -582,6 +582,7 @@ public interface Constant {
         String ELECTROLYTIC_SEPARATOR = "electrolytic_separator";
         String WATER_PURIFIER = "water_purifier";
         String STATION_WATER_MONITOR = "station_water_monitor";
+        String WATER_TANK = "water_tank";
         String ATMOSPHERIC_FRACTIONATOR = "atmospheric_fractionator";
         String SABATIER_CHEMICAL_REACTOR = "sabatier_chemical_reactor";
         String AERO_REFURBISHMENT_BENCH = "aero_refurbishment_bench";

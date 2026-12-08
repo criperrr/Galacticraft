@@ -449,6 +449,7 @@ public class GCCreativeModeTabs {
                 output.accept(ELECTROLYTIC_SEPARATOR);
                 output.accept(WATER_PURIFIER);
                 output.accept(STATION_WATER_MONITOR);
+                output.accept(WATER_TANK);
                 output.accept(BEAM_RECEIVER);
                 output.accept(BEAM_REFLECTOR);
                 output.accept(ATMOSPHERIC_FRACTIONATOR);

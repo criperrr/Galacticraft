@@ -503,6 +503,7 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR);
         createV4ActiveMachine(generator, GCBlocks.WATER_PURIFIER);
         createV4StationWaterMonitor(generator);
+        createV4WaterTank(generator);
         createV4BeamReceiver(generator);
         createV4BeamReflector(generator);
         createV4ActiveMachine(generator, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
@@ -592,6 +593,25 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, item);
+    }
+
+    private static void createV4WaterTank(BlockModelGenerators generator) {
+        Block block = GCBlocks.WATER_TANK;
+        MultiPartGenerator mp = MultiPartGenerator.multiPart(block)
+                .with(Condition.condition().term(dev.galacticraft.mod.content.block.machine.WaterTankBlock.NORTH, false),
+                        Variant.variant().with(VariantProperties.MODEL, Constant.id("block/machine_v4/water_tank_side_north")))
+                .with(Condition.condition().term(dev.galacticraft.mod.content.block.machine.WaterTankBlock.SOUTH, false),
+                        Variant.variant().with(VariantProperties.MODEL, Constant.id("block/machine_v4/water_tank_side_south")))
+                .with(Condition.condition().term(dev.galacticraft.mod.content.block.machine.WaterTankBlock.EAST, false),
+                        Variant.variant().with(VariantProperties.MODEL, Constant.id("block/machine_v4/water_tank_side_east")))
+                .with(Condition.condition().term(dev.galacticraft.mod.content.block.machine.WaterTankBlock.WEST, false),
+                        Variant.variant().with(VariantProperties.MODEL, Constant.id("block/machine_v4/water_tank_side_west")))
+                .with(Condition.condition().term(dev.galacticraft.mod.content.block.machine.WaterTankBlock.UP, false),
+                        Variant.variant().with(VariantProperties.MODEL, Constant.id("block/machine_v4/water_tank_cap_up")))
+                .with(Condition.condition().term(dev.galacticraft.mod.content.block.machine.WaterTankBlock.DOWN, false),
+                        Variant.variant().with(VariantProperties.MODEL, Constant.id("block/machine_v4/water_tank_cap_down")));
+        generator.blockStateOutput.accept(mp);
+        generator.delegateItemModel(block, Constant.id("block/machine_v4/water_tank_item"));
     }
 
     private static void createV4BeamReceiver(BlockModelGenerators generator) {
