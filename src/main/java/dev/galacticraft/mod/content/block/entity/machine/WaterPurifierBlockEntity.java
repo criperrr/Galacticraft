@@ -262,7 +262,7 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
         // StationWaterMonitorBlockEntity (ZERO water created out of thin air; impossible to farm infinitely!)
         if (activeTier != null) {
             StationWaterMonitorBlockEntity stationMonitor = StationWaterMonitorBlockEntity.findNearestMonitor(level, pos);
-            if (stationMonitor != null && stationMonitor.getDirtyWaterMb() > 0L) {
+            if (stationMonitor != null && stationMonitor.getRecyclableDirtyWaterMb() > 0L) {
                 if (!this.energyStorage().canExtract(PASSIVE_ECLSS_ENERGY_PER_TICK)) {
                     this.roPressureDeciBar = 0;
                     return MachineStatuses.NOT_ENOUGH_ENERGY;

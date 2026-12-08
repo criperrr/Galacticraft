@@ -93,7 +93,7 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     public static final int MAX_STATION_SCAN_NODES = 4096;
     public static final int MAX_STATION_RADIUS = 48;
     public static final long RESCAN_INTERVAL_TICKS = 1200L; // 1 minute (60s) between background structural rescans
-    public static final long HUMIDITY_MB_PER_AIR_BLOCK = 4L; // 4 mB condensable moisture per breathable m^3
+    public static final long HUMIDITY_MB_PER_AIR_BLOCK = 1L; // 1 mB condensable moisture per sealed breathable m^3 (realistic!)
 
     // Lightweight per-dimension index of loaded StationWaterMonitors so WaterPurifiers find their station in O(1)
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE_MONITORS = new ConcurrentHashMap<>();
@@ -261,7 +261,12 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
             boolean isAirLike = st.isAir() || st.getCollisionShape(level, this.bfsCursor).isEmpty();
 
             if (isAirLike) {
-                if (level.isBreathable(this.bfsCursor)) {
+                // Only count sealed habitat air blocks on naturally non-breathable worlds (Space Stations, Moon, Mars, etc.)
+                // so open-sky Overworld air is never counted as enclosed station air
+                var bodyHolder = level.galacticraft$getCelestialBody();
+                boolean naturallyBreathable = bodyHolder == null
+                        || (bodyHolder.value().atmosphere() != null && bodyHolder.value().atmosphere().breathable());
+                if (!naturallyBreathable && level.isBreathable(this.bfsCursor)) {
                     this.scanAirCount++;
                     // Propagate through connected breathable interior air blocks
                     enqueueNeighbors(originX, originY, originZ, cx, cy, cz);
@@ -464,11 +469,16 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     }
 
     public long getDirtyWaterMb() {
+        return this.dirtyWaterMb + getAirHumidityMb();
+    }
+
+    public long getRecyclableDirtyWaterMb() {
         return this.dirtyWaterMb;
     }
 
     public long getTotalWaterMb() {
-        return getUsableWaterMb() + this.dirtyWaterMb + getAirHumidityMb();
+        // Strict mathematical identity: TOTAL == USABLE + DIRTY (always adds up 100% accurately!)
+        return getUsableWaterMb() + getDirtyWaterMb();
     }
 
     public long getMaxCapacityMb() {

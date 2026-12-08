@@ -69,15 +69,15 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
         return new ContainerData() {
             @Override
             public int get(int index) {
-                // Store water in units of 10 mB so up to 320,000 mB fits cleanly without 16-bit overflow
+                // Store water in units of 100 mB (0.1 bucket) so up to 3,200,000 mB (3,200 buckets) never truncates in 16-bit sync
                 return switch (index) {
-                    case 0 -> (int) Math.min(32_000L, be.getTotalWaterMb() / 10L);
-                    case 1 -> (int) Math.min(32_000L, be.getUsableWaterMb() / 10L);
-                    case 2 -> (int) Math.min(32_000L, be.getDirtyWaterMb() / 10L);
-                    case 3 -> (int) Math.max(100L, Math.min(32_000L, be.getMaxCapacityMb() / 10L));
+                    case 0 -> (int) Math.min(32_000L, be.getTotalWaterMb() / 100L);
+                    case 1 -> (int) Math.min(32_000L, be.getUsableWaterMb() / 100L);
+                    case 2 -> (int) Math.min(32_000L, be.getDirtyWaterMb() / 100L);
+                    case 3 -> (int) Math.max(10L, Math.min(32_000L, be.getMaxCapacityMb() / 100L));
                     case 4 -> Math.min(32_000, be.getCachedAirBlocks());
                     case 5 -> Math.min(32_000, be.getCachedTankCount());
-                    case 6 -> (int) Math.min(32_000L, be.getAirHumidityMb() / 10L);
+                    case 6 -> (int) Math.min(32_000L, be.getAirHumidityMb() / 100L);
                     case 7 -> be.isScanning() ? 1 : 0;
                     default -> 0;
                 };
@@ -95,19 +95,19 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
     }
 
     public long getTotalWaterMb() {
-        return this.data.get(0) * 10L;
+        return this.data.get(0) * 100L;
     }
 
     public long getUsableWaterMb() {
-        return this.data.get(1) * 10L;
+        return this.data.get(1) * 100L;
     }
 
     public long getDirtyWaterMb() {
-        return this.data.get(2) * 10L;
+        return this.data.get(2) * 100L;
     }
 
     public long getMaxCapacityMb() {
-        return Math.max(1_000L, this.data.get(3) * 10L);
+        return Math.max(1_000L, this.data.get(3) * 100L);
     }
 
     public int getAirBlockCount() {
@@ -119,7 +119,7 @@ public class StationWaterMonitorMenu extends AbstractContainerMenu {
     }
 
     public long getAirHumidityMb() {
-        return this.data.get(6) * 10L;
+        return this.data.get(6) * 100L;
     }
 
     public boolean isScanning() {
