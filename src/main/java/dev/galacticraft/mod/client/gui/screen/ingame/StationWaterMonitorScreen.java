@@ -126,66 +126,72 @@ public class StationWaterMonitorScreen extends AbstractContainerScreen<StationWa
         int cardX = ox + 5;
         int cardW = ow - 10;
 
-        // Card 1: Modular Water Tanks
-        long tWater = this.menu.getTankWaterMb();
-        long tCap = this.menu.getTankCapacityMb();
-        float tRatio = tCap > 0L ? (tWater / (float) tCap) : 0.0F;
-        drawBreakdownCard(graphics, cardX, oy + 5, cardW, 28, GCGuiTheme.CYAN,
-                String.format("MODULAR WATER TANKS (%d)", this.menu.getTankCount()),
-                String.format("%,d / %,d mB (%.1fb)", tWater, tCap, tWater / 1000.0F),
-                tRatio, animSeconds);
+        // Card 1: Modular Water Tanks — Clean vs Dirty split
+        long tClean = this.menu.getTankWaterMb();
+        long tDirty = this.menu.getTankDirtyMb();
+        long tCap = Math.max(1L, this.menu.getTankCapacityMb());
+        drawSplitBreakdownCard(graphics, cardX, oy + 5, cardW, 28, GCGuiTheme.CYAN,
+                String.format("MODULAR TANKS (%d) • CAP %,d mB", this.menu.getTankCount(), this.menu.getTankCapacityMb()),
+                String.format("CLEAN: %,d mB  |  DIRTY: %,d mB", tClean, tDirty),
+                tClean / (float) tCap, tDirty / (float) tCap, animSeconds);
 
-        // Card 2: Connected Water Machines (Purifier, Electrolyzer, etc.)
-        long mWater = this.menu.getMachineWaterMb();
-        long mCap = this.menu.getMachineCapacityMb();
-        float mRatio = mCap > 0L ? (mWater / (float) mCap) : 0.0F;
-        drawBreakdownCard(graphics, cardX, oy + 36, cardW, 28, GCGuiTheme.EMERALD,
-                String.format("WATER MACHINES (%d)", this.menu.getMachineCount()),
-                String.format("%,d / %,d mB (%.1fb)", mWater, mCap, mWater / 1000.0F),
-                mRatio, animSeconds);
+        // Card 2: Connected Water Machines — Clean vs Dirty (e.g. Sulfuric Acid input) split
+        long mClean = this.menu.getMachineWaterMb();
+        long mDirty = this.menu.getMachineDirtyMb();
+        long mCap = Math.max(1L, this.menu.getMachineCapacityMb());
+        drawSplitBreakdownCard(graphics, cardX, oy + 36, cardW, 28, GCGuiTheme.EMERALD,
+                String.format("WATER MACHINES (%d) • CAP %,d mB", this.menu.getMachineCount(), this.menu.getMachineCapacityMb()),
+                String.format("CLEAN: %,d mB  |  DIRTY: %,d mB", mClean, mDirty),
+                mClean / (float) mCap, mDirty / (float) mCap, animSeconds);
 
-        // Card 3: Fluid Pipes (counted separately!)
+        // Card 3: Fluid Pipes — Clean vs Dirty split + Flow rate
         int pipes = this.menu.getPipeCount();
-        long pWater = this.menu.getPipeWaterMb();
-        long pFlow = this.menu.getPipeFlowRateMbPerTick();
-        float pRatio = pipes > 0 ? Mth.clamp(pipes / 32.0F, 0.15F, 1.0F) : 0.0F;
-        drawBreakdownCard(graphics, cardX, oy + 67, cardW, 28, 0xFF60A5FA,
-                String.format("FLUID PIPES (%d)", pipes),
-                String.format("%,d mB IN PIPES  |  FLOW: %,d mB/t", pWater, pFlow),
-                pRatio, animSeconds);
+        long pClean = this.menu.getPipeWaterMb();
+        long pDirty = this.menu.getPipeDirtyMb();
+        long pScale = Math.max(1_000L, pClean + pDirty);
+        drawSplitBreakdownCard(graphics, cardX, oy + 67, cardW, 28, 0xFF60A5FA,
+                String.format("FLUID PIPES (%d) • FLOW %,d mB/t", pipes, this.menu.getPipeFlowRateMbPerTick()),
+                String.format("CLEAN: %,d mB  |  DIRTY: %,d mB", pClean, pDirty),
+                pClean / (float) pScale, pDirty / (float) pScale, animSeconds);
 
-        // Card 4: Sealed Air Vapor & Crew Greywater
+        // Card 4: Station Air — Clean Vapor vs Dirty Greywater split
         int airBlk = this.menu.getAirBlockCount();
-        long airMb = this.menu.getAirHumidityMb();
+        long airVapor = this.menu.getAirHumidityMb();
         long greyMb = this.menu.getGreywaterMb();
-        float dRatio = Mth.clamp((airMb + greyMb) / 16_000.0F, 0.0F, 1.0F);
-        drawBreakdownCard(graphics, cardX, oy + 98, cardW, 28, 0xFFF5A623,
+        long airScale = Math.max(4_000L, airVapor + greyMb);
+        drawSplitBreakdownCard(graphics, cardX, oy + 98, cardW, 28, 0xFFF5A623,
                 String.format("STATION AIR (%d blk) & GREYWATER", airBlk),
-                String.format("AIR: %,d mB  |  DIRTY: %,d mB", airMb, greyMb),
-                dRatio, animSeconds);
+                String.format("CLEAN VAPOR: %,d mB  |  DIRTY: %,d mB", airVapor, greyMb),
+                airVapor / (float) airScale, greyMb / (float) airScale, animSeconds);
     }
 
-    private void drawBreakdownCard(GuiGraphics graphics, int cx, int cy, int cw, int ch, int accent,
-                                   String header, String valueText, float ratio, float animSeconds) {
+    private void drawSplitBreakdownCard(GuiGraphics graphics, int cx, int cy, int cw, int ch, int accent,
+                                        String header, String valueText, float cleanRatio, float dirtyRatio, float animSeconds) {
         graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF0E1520);
         GCGuiTheme.drawOutline(graphics, cx, cy, cw, ch, 0xFF263448);
-        // Left semantic accent stripe
         graphics.fill(cx + 1, cy + 1, cx + 4, cy + ch - 1, accent);
 
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(header), cx + 8, cy + 4, accent, 0.62F, 0, cw - 12);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(valueText), cx + 8, cy + 12, GCGuiTheme.TEXT_PRIMARY, 0.60F, 0, cw - 12);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(header), cx + 8, cy + 4, accent, 0.58F, 0, cw - 12);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(valueText), cx + 8, cy + 12, GCGuiTheme.TEXT_PRIMARY, 0.57F, 0, cw - 12);
 
-        // Horizontal progress bar at bottom of card
+        // Dual split progress bar: Left Cyan = Clean Water, Right Amber/Olive = Dirty Water
         int bx = cx + 8;
-        int by = cy + ch - 8;
+        int by = cy + ch - 7;
         int bw = cw - 14;
         graphics.fill(bx, by, bx + bw, by + 5, 0xFF080D14);
         GCGuiTheme.drawOutline(graphics, bx, by, bw, 5, 0xFF2B3A4E);
-        int fillW = Math.round((bw - 2) * Mth.clamp(ratio, 0.0F, 1.0F));
-        if (fillW > 0) {
-            graphics.fill(bx + 1, by + 1, bx + 1 + fillW, by + 4, (accent & 0x00FFFFFF) | 0xCC000000);
-            int pulseX = bx + 1 + Math.floorMod(Math.round(animSeconds * 18.0F), Math.max(2, fillW));
-            graphics.fill(pulseX, by + 1, Math.min(bx + 1 + fillW, pulseX + 3), by + 4, 0x88FFFFFF);
+
+        int innerW = bw - 2;
+        int cleanW = Math.min(innerW, Math.round(innerW * Mth.clamp(cleanRatio, 0.0F, 1.0F)));
+        int dirtyW = Math.min(innerW - cleanW, Math.round(innerW * Mth.clamp(dirtyRatio, 0.0F, 1.0F)));
+        if (cleanW > 0) {
+            graphics.fill(bx + 1, by + 1, bx + 1 + cleanW, by + 4, 0xCC38D9F5);
+            int pulseX = bx + 1 + Math.floorMod(Math.round(animSeconds * 16.0F), Math.max(2, cleanW));
+            graphics.fill(pulseX, by + 1, Math.min(bx + 1 + cleanW, pulseX + 3), by + 4, 0x88FFFFFF);
+        }
+        if (dirtyW > 0) {
+            int dx = bx + 1 + cleanW;
+            graphics.fill(dx, by + 1, dx + dirtyW, by + 4, 0xCCD8A838);
         }
     }
 

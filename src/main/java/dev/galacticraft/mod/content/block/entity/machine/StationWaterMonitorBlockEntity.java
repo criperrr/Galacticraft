@@ -92,12 +92,15 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     private int cachedAirBlocks = 0;
     private int cachedTankCount = 0;
     private long cachedTankWaterMb = 0L;
+    private long cachedTankDirtyMb = 0L;
     private long cachedTankCapacityMb = 0L;
     private int cachedMachineCount = 0;
     private long cachedMachineWaterMb = 0L;
+    private long cachedMachineDirtyMb = 0L;
     private long cachedMachineCapacityMb = 0L;
     private int cachedPipeCount = 0;
     private long cachedPipeWaterMb = 0L;
+    private long cachedPipeDirtyMb = 0L;
     private long cachedPipeFlowRateMbPerTick = 0L;
 
     private final List<FluidNodeEntry> cachedFluidNodes = new ArrayList<>();
@@ -386,15 +389,22 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         return null;
     }
 
+    private static boolean isDirtyWaterFluid(FluidVariant variant) {
+        return variant.isOf(dev.galacticraft.mod.content.GCFluids.SULFURIC_ACID);
+    }
+
     private void pollCachedNodes(ServerLevel level) {
         int tankCount = 0;
-        long tankWaterDroplets = 0L;
+        long tankCleanDroplets = 0L;
+        long tankDirtyDroplets = 0L;
         long tankCapDroplets = 0L;
         int machineCount = 0;
-        long machineWaterDroplets = 0L;
+        long machineCleanDroplets = 0L;
+        long machineDirtyDroplets = 0L;
         long machineCapDroplets = 0L;
         int pipeCount = 0;
-        long pipeWaterDroplets = 0L;
+        long pipeCleanDroplets = 0L;
+        long pipeDirtyDroplets = 0L;
         boolean foundMissing = false;
 
         for (FluidNodeEntry entry : this.cachedFluidNodes) {
@@ -407,7 +417,7 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
                     continue;
                 }
                 tankCount++;
-                tankWaterDroplets += wt.getStoredWaterMb() * DROPLETS_PER_MB;
+                tankCleanDroplets += wt.getStoredWaterMb() * DROPLETS_PER_MB;
                 tankCapDroplets += wt.getTotalCapacityMb() * DROPLETS_PER_MB;
             } else if (entry.kind() == NodeKind.PIPE) {
                 if (!(level.getBlockEntity(entry.pos()) instanceof dev.galacticraft.mod.api.pipe.FluidPipe pipe)) {
@@ -419,7 +429,9 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
                 if (st != null) {
                     for (StorageView<FluidVariant> view : st) {
                         if (view.getResource().isOf(Fluids.WATER)) {
-                            pipeWaterDroplets += view.getAmount();
+                            pipeCleanDroplets += view.getAmount();
+                        } else if (isDirtyWaterFluid(view.getResource())) {
+                            pipeDirtyDroplets += view.getAmount();
                         }
                     }
                 }
@@ -429,16 +441,19 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
                     foundMissing = true;
                     continue;
                 }
-                long nodeWater = 0L;
+                long nodeClean = 0L;
+                long nodeDirty = 0L;
                 long nodeCap = 0L;
                 for (StorageView<FluidVariant> view : storage) {
                     if (view.getResource().isOf(Fluids.WATER)) {
-                        nodeWater += view.getAmount();
+                        nodeClean += view.getAmount();
+                        nodeCap += view.getCapacity();
+                    } else if (isDirtyWaterFluid(view.getResource())) {
+                        nodeDirty += view.getAmount();
                         nodeCap += view.getCapacity();
                     }
                 }
                 if (nodeCap == 0L) {
-                    // Empty water-capable machine slot
                     for (StorageView<FluidVariant> view : storage) {
                         if (view.isResourceBlank()) {
                             nodeCap += view.getCapacity();
@@ -447,7 +462,8 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
                     }
                 }
                 machineCount++;
-                machineWaterDroplets += nodeWater;
+                machineCleanDroplets += nodeClean;
+                machineDirtyDroplets += nodeDirty;
                 machineCapDroplets += nodeCap;
             }
         }
@@ -456,13 +472,16 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
             this.dirtyScanRequested = true;
         }
         this.cachedTankCount = tankCount;
-        this.cachedTankWaterMb = tankWaterDroplets / DROPLETS_PER_MB;
+        this.cachedTankWaterMb = tankCleanDroplets / DROPLETS_PER_MB;
+        this.cachedTankDirtyMb = tankDirtyDroplets / DROPLETS_PER_MB;
         this.cachedTankCapacityMb = tankCapDroplets / DROPLETS_PER_MB;
         this.cachedMachineCount = machineCount;
-        this.cachedMachineWaterMb = machineWaterDroplets / DROPLETS_PER_MB;
+        this.cachedMachineWaterMb = machineCleanDroplets / DROPLETS_PER_MB;
+        this.cachedMachineDirtyMb = machineDirtyDroplets / DROPLETS_PER_MB;
         this.cachedMachineCapacityMb = machineCapDroplets / DROPLETS_PER_MB;
         this.cachedPipeCount = pipeCount;
-        this.cachedPipeWaterMb = pipeWaterDroplets / DROPLETS_PER_MB;
+        this.cachedPipeWaterMb = pipeCleanDroplets / DROPLETS_PER_MB;
+        this.cachedPipeDirtyMb = pipeDirtyDroplets / DROPLETS_PER_MB;
     }
 
     /**
@@ -491,11 +510,15 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
     }
 
     public long getDirtyWaterMb() {
-        return this.greywaterMb + getAirHumidityMb();
+        return this.cachedTankDirtyMb + this.cachedMachineDirtyMb + this.cachedPipeDirtyMb + this.greywaterMb + getAirHumidityMb();
     }
 
     public long getTankWaterMb() {
         return this.cachedTankWaterMb;
+    }
+
+    public long getTankDirtyMb() {
+        return this.cachedTankDirtyMb;
     }
 
     public long getTankCapacityMb() {
@@ -506,12 +529,16 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
         return this.cachedMachineWaterMb;
     }
 
+    public long getMachineDirtyMb() {
+        return this.cachedMachineDirtyMb;
+    }
+
     public long getMachineCapacityMb() {
         return this.cachedMachineCapacityMb;
     }
 
     public long getUsableWaterMb() {
-        // Pure reader: strictly equals Tanks + Machines + Pipes (zero hidden internal reserve!)
+        // Pure reader: strictly equals Tanks + Machines + Pipes clean water (zero hidden internal reserve!)
         return this.cachedTankWaterMb + this.cachedMachineWaterMb + this.cachedPipeWaterMb;
     }
 
@@ -521,6 +548,10 @@ public class StationWaterMonitorBlockEntity extends BlockEntity implements Exten
 
     public long getPipeWaterMb() {
         return this.cachedPipeWaterMb;
+    }
+
+    public long getPipeDirtyMb() {
+        return this.cachedPipeDirtyMb;
     }
 
     public long getPipeFlowRateMbPerTick() {
