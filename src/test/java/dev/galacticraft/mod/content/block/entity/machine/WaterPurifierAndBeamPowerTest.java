@@ -156,4 +156,13 @@ class WaterPurifierAndBeamPowerTest {
         assertEquals(0L, data.getDirtyWaterMb());
         assertTrue(data.getTotalWaterMb() <= beforeTotal, "Recycling must strictly conserve or lose mass, never gain");
     }
+
+    @Test
+    void modularWaterTankScalesUpTo3x3x7AndClampsBounds() {
+        assertEquals(8_000L, WaterTankBlockEntity.computeCapacityMb(1, 1, 1));
+        assertEquals(32_000L, WaterTankBlockEntity.computeCapacityMb(2, 2, 1));
+        assertEquals(504_000L, WaterTankBlockEntity.computeCapacityMb(3, 3, 7));
+        // Exceeding 3x3x7 strictly clamps to 3x3x7 = 504,000 mB
+        assertEquals(504_000L, WaterTankBlockEntity.computeCapacityMb(5, 5, 12));
+    }
 }
