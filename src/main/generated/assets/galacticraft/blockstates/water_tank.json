@@ -1,0 +1,52 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "galacticraft:block/machine_v4/water_tank_side_north"
+      },
+      "when": {
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "galacticraft:block/machine_v4/water_tank_side_south"
+      },
+      "when": {
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "galacticraft:block/machine_v4/water_tank_side_east"
+      },
+      "when": {
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "galacticraft:block/machine_v4/water_tank_side_west"
+      },
+      "when": {
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "galacticraft:block/machine_v4/water_tank_cap_up"
+      },
+      "when": {
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "galacticraft:block/machine_v4/water_tank_cap_down"
+      },
+      "when": {
+        "down": "false"
+      }
+    }
+  ]
+}
