@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "F": {
+      "item": "galacticraft:carbon_water_filter"
+    },
+    "M": {
+      "item": "galacticraft:fluid_manipulator"
+    },
+    "P": {
+      "item": "galacticraft:glass_fluid_pipe"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "APA",
+    "FMF",
+    "AWA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:water_purifier"
+  }
+}

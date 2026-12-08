@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "G": {
+      "item": "galacticraft:vacuum_glass"
+    },
+    "P": {
+      "item": "galacticraft:glass_fluid_pipe"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "AGA",
+    "PWP",
+    "AAA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:station_water_monitor"
+  }
+}

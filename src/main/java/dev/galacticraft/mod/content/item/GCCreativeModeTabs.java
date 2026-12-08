@@ -447,6 +447,11 @@ public class GCCreativeModeTabs {
                 output.accept(CHEMICAL_LEACHING_PLANT);
                 output.accept(COMPOSITE_AUTOCLAVE);
                 output.accept(ELECTROLYTIC_SEPARATOR);
+                output.accept(WATER_PURIFIER);
+                output.accept(STATION_WATER_MONITOR);
+                output.accept(WATER_TANK);
+                output.accept(BEAM_RECEIVER);
+                output.accept(BEAM_REFLECTOR);
                 output.accept(ATMOSPHERIC_FRACTIONATOR);
                 output.accept(SABATIER_CHEMICAL_REACTOR);
                 output.accept(AERO_REFURBISHMENT_BENCH);
@@ -629,6 +634,9 @@ public class GCCreativeModeTabs {
                 output.accept(SOFI_INSULATION);
 
                 output.accept(BEAM_CORE);
+                output.accept(CARBON_WATER_FILTER);
+                output.accept(COMPOSITE_RO_FILTER);
+                output.accept(ADVANCED_CERAMIC_FILTER);
                 output.accept(SENSOR_LENS);
                 output.accept(CARBON_FRAGMENTS);
                 output.accept(ATMOSPHERIC_VALVE);

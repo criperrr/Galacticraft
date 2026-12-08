@@ -580,6 +580,9 @@ public interface Constant {
         String CHEMICAL_LEACHING_PLANT = "chemical_leaching_plant";
         String COMPOSITE_AUTOCLAVE = "composite_autoclave";
         String ELECTROLYTIC_SEPARATOR = "electrolytic_separator";
+        String WATER_PURIFIER = "water_purifier";
+        String STATION_WATER_MONITOR = "station_water_monitor";
+        String WATER_TANK = "water_tank";
         String ATMOSPHERIC_FRACTIONATOR = "atmospheric_fractionator";
         String SABATIER_CHEMICAL_REACTOR = "sabatier_chemical_reactor";
         String AERO_REFURBISHMENT_BENCH = "aero_refurbishment_bench";
@@ -685,6 +688,9 @@ public interface Constant {
         String BASIC_WAFER = "basic_wafer";
         String ADVANCED_WAFER = "advanced_wafer";
         String BEAM_CORE = "beam_core";
+        String CARBON_WATER_FILTER = "carbon_water_filter";
+        String COMPOSITE_RO_FILTER = "composite_ro_filter";
+        String ADVANCED_CERAMIC_FILTER = "advanced_ceramic_filter";
         String CANVAS = "canvas";
         String COMPRESSED_ALUMINUM = "compressed_aluminum";
         String COMPRESSED_COPPER = "compressed_copper";
@@ -1582,6 +1588,9 @@ public interface Constant {
         String CHEMICAL_LEACHING_PLANT_MENU = "chemical_leaching_plant_menu";
         String COMPOSITE_AUTOCLAVE_MENU = "composite_autoclave_menu";
         String ELECTROLYTIC_SEPARATOR_MENU = "electrolytic_separator_menu";
+        String WATER_PURIFIER_MENU = "water_purifier_menu";
+        String STATION_WATER_MONITOR_MENU = "station_water_monitor_menu";
+        String BEAM_RECEIVER_MENU = "beam_receiver_menu";
         String ATMOSPHERIC_FRACTIONATOR_MENU = "atmospheric_fractionator_menu";
         String SABATIER_CHEMICAL_REACTOR_MENU = "sabatier_chemical_reactor_menu";
         String AERO_REFURBISHMENT_BENCH_MENU = "aero_refurbishment_bench_menu";

@@ -80,5 +80,6 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(VehicleAiConfigPayload.TYPE, VehicleAiConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(GravityNormalizerConfigPayload.TYPE, GravityNormalizerConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(StationControllerActionPayload.TYPE, StationControllerActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(BeamReceiverConfigPayload.TYPE, BeamReceiverConfigPayload.STREAM_CODEC);
     }
 }

@@ -24,6 +24,10 @@ package dev.galacticraft.mod.content.item;
 
 import dev.galacticraft.mod.content.block.decoration.FlagBlock;
 import dev.galacticraft.mod.content.block.entity.decoration.FlagBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.BeamNode;
+import dev.galacticraft.mod.content.block.entity.machine.BeamReceiverBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.LaserWavelength;
+import dev.galacticraft.mod.content.block.entity.machine.OpticalBeamPhysics;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
 import dev.galacticraft.mod.util.TooltipUtil;
@@ -59,6 +63,11 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class StandardWrenchItem extends Item {
+    private record PendingBeamLink(int worldIdentity, net.minecraft.resources.ResourceKey<Level> dimension, BlockPos sourcePos) {
+    }
+
+    private static final java.util.Map<java.util.UUID, PendingBeamLink> PENDING_BEAM_LINKS = new java.util.concurrent.ConcurrentHashMap<>();
+
     public StandardWrenchItem(Properties settings) {
         super(settings);
     }
@@ -84,6 +93,9 @@ public class StandardWrenchItem extends Item {
         Block block = state.getBlock();
 
         if (!world.isClientSide && player != null) {
+            if (world.getBlockEntity(pos) instanceof BeamNode clickedNode) {
+                return handleBeamNodeLinking(world, pos, player, clickedNode);
+            }
             boolean handled = false;
 
             if (block.getStateDefinition().getProperty("facing") instanceof EnumProperty property) {
@@ -159,6 +171,56 @@ public class StandardWrenchItem extends Item {
 
         // Fallback
         return super.useOn(context);
+    }
+
+    private static InteractionResult handleBeamNodeLinking(Level world, BlockPos pos, Player player, BeamNode clickedNode) {
+        if (player.isShiftKeyDown()) {
+            clickedNode.setTargetPos(null);
+            PENDING_BEAM_LINKS.remove(player.getUUID());
+            player.displayClientMessage(Component.literal("Optical laser link cleared."), true);
+            return InteractionResult.SUCCESS;
+        }
+        PendingBeamLink pending = PENDING_BEAM_LINKS.get(player.getUUID());
+        int worldId = System.identityHashCode(world);
+        if (pending == null || pending.worldIdentity() != worldId || !pending.dimension().equals(world.dimension())
+                || pending.sourcePos().equals(pos) || !world.isLoaded(pending.sourcePos())
+                || !(world.getBlockEntity(pending.sourcePos()) instanceof BeamNode sourceNode)) {
+            PENDING_BEAM_LINKS.put(player.getUUID(), new PendingBeamLink(worldId, world.dimension(), pos.immutable()));
+            player.displayClientMessage(Component.literal(String.format(
+                    "Laser link source locked [%d, %d, %d] — right-click target Receiver/Reflector",
+                    pos.getX(), pos.getY(), pos.getZ())), true);
+            return InteractionResult.SUCCESS;
+        }
+
+        LaserWavelength wl = sourceNode instanceof BeamReceiverBlockEntity tx ? tx.getWavelength() : LaserWavelength.CYAN_488NM;
+        OpticalBeamPhysics.EnvironmentProfile env = OpticalBeamPhysics.resolveEnvironment(world);
+        double dist = Math.sqrt(pending.sourcePos().distSqr(pos));
+        double maxRange = OpticalBeamPhysics.computeMaxRange(env, wl);
+
+        if (dist > maxRange) {
+            player.displayClientMessage(Component.literal(String.format(
+                    "Out of range (%.1fm > %.0fm max for %s in %s) — use longer wavelength or add a Reflector!",
+                    dist, maxRange, wl.getLabel(), env.label())), true);
+            return InteractionResult.SUCCESS;
+        }
+
+        if (sourceNode instanceof BeamReceiverBlockEntity sourceTx) {
+            sourceTx.setMode(BeamReceiverBlockEntity.Mode.TRANSMIT);
+        }
+        if (clickedNode instanceof BeamReceiverBlockEntity targetRx && targetRx.getTargetPos() == null) {
+            targetRx.setMode(BeamReceiverBlockEntity.Mode.RECEIVE);
+        }
+        sourceNode.setTargetPos(pos);
+        PENDING_BEAM_LINKS.remove(player.getUUID());
+        world.playSound(null, pos, net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.65F, 1.35F);
+
+        OpticalBeamPhysics.RayResult ray = OpticalBeamPhysics.traceLineOfSight(world, pending.sourcePos(), pos);
+        double hopEff = OpticalBeamPhysics.computeHopEfficiency(env, wl, dist, ray.glassCount(), false);
+        player.displayClientMessage(Component.literal(String.format(
+                "Laser Linked! %.1fm / %.0fm • Eff: %.1f%% • LoS: %s",
+                dist, maxRange, hopEff * 100.0D, ray.clear() ? "CLEAR" : "OBSTRUCTED")), true);
+        return InteractionResult.SUCCESS;
     }
 
     @Override

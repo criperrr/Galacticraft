@@ -468,6 +468,10 @@ public interface Translations {
         String PRESSURIZING = "ui.galacticraft.status.pressurizing";
         String CURING = "ui.galacticraft.status.curing";
         String ELECTROLYZING = "ui.galacticraft.status.electrolyzing";
+        String PURIFYING = "ui.galacticraft.status.purifying";
+        String MISSING_FILTER = "ui.galacticraft.status.missing_filter";
+        String WATER_TANK_FULL = "ui.galacticraft.status.water_tank_full";
+        String NO_FEEDSTOCK = "ui.galacticraft.status.no_feedstock";
         String MISSING_FEEDSTOCK = "ui.galacticraft.status.missing_feedstock";
         String FRACTIONATING = "ui.galacticraft.status.fractionating";
         String NO_ATMOSPHERE = "ui.galacticraft.status.no_atmosphere";

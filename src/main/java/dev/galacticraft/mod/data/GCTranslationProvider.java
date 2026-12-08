@@ -702,6 +702,11 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.CHEMICAL_LEACHING_PLANT, "Chemical Leaching Plant");
         this.block(GCBlocks.COMPOSITE_AUTOCLAVE, "Composite Autoclave");
         this.block(GCBlocks.ELECTROLYTIC_SEPARATOR, "Electrolytic Separator");
+        this.block(GCBlocks.WATER_PURIFIER, "Water Purifier");
+        this.block(GCBlocks.STATION_WATER_MONITOR, "Station Water Reservoir & Monitor");
+        this.block(GCBlocks.WATER_TANK, "Modular Water Tank");
+        this.block(GCBlocks.BEAM_RECEIVER, "Optical Beam Transceiver");
+        this.block(GCBlocks.BEAM_REFLECTOR, "Optical Beam Reflector");
         this.block(GCBlocks.ATMOSPHERIC_FRACTIONATOR, "Atmospheric Fractionator");
         this.block(GCBlocks.SABATIER_CHEMICAL_REACTOR, "Sabatier Chemical Reactor");
         this.block(GCBlocks.AERO_REFURBISHMENT_BENCH, "Aerospace Refurbishment Bench");
@@ -853,6 +858,9 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.BASIC_WAFER, "Basic Wafer");
         this.item(GCItems.ADVANCED_WAFER, "Advanced Wafer");
         this.item(GCItems.BEAM_CORE, "Beam Core");
+        this.item(GCItems.CARBON_WATER_FILTER, "Activated Carbon Water Filter (T1)");
+        this.item(GCItems.COMPOSITE_RO_FILTER, "Composite RO Membrane Filter (T2)");
+        this.item(GCItems.ADVANCED_CERAMIC_FILTER, "Niobium-Sapphire Ceramic Filter (T3)");
         this.item(GCItems.CANVAS, "Canvas");
 
         this.item(GCItems.FLUID_MANIPULATOR, "Fluid Manipulator");
@@ -1841,6 +1849,10 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.PRESSURIZING, "Pressurizing Autoclave");
         this.add(MachineStatus.CURING, "Curing Aerospace Composite");
         this.add(MachineStatus.ELECTROLYZING, "Electrolyzing Propellants");
+        this.add(MachineStatus.PURIFYING, "Purifying Water (ECLSS)");
+        this.add(MachineStatus.MISSING_FILTER, "Filter Cartridge Required");
+        this.add(MachineStatus.WATER_TANK_FULL, "Pure Water Tank Full");
+        this.add(MachineStatus.NO_FEEDSTOCK, "No Ice or Fluid Feedstock");
         this.add(MachineStatus.MISSING_FEEDSTOCK, "Missing Water / Ice");
         this.add(MachineStatus.FRACTIONATING, "Fractionating Atmosphere");
         this.add(MachineStatus.NO_ATMOSPHERE, "No Atmosphere (Vacuum)");

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "C": {
+      "item": "galacticraft:carbon_fragments"
+    },
+    "S": {
+      "item": "galacticraft:silicon"
+    }
+  },
+  "pattern": [
+    " A ",
+    "CSC",
+    " A "
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:carbon_water_filter"
+  }
+}
