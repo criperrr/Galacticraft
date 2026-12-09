@@ -166,9 +166,9 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
                 // PASS 2: Clean translucent visor glass (ZERO helmet HUD!)
                 VertexConsumer glass = vertexConsumers.getBuffer(RenderType.entityTranslucent(this.visorTextures.get(tier)));
                 model.visorRoot.render(matrices, glass, light, OverlayTexture.NO_OVERLAY);
-                // PASS 3: Helmet emissive accents (EVA headlamp / alert-only EVA3 beacon)
+                // PASS 3: Helmet emissive accents (EVA headlamps / alert-only EVA3 beacon)
                 if (!tier.isIva() && (tier != SpaceSuitTier.EVA_HYPERBARIC_HAZARD || headStress >= 0.25F)) {
-                    VertexConsumer glow = vertexConsumers.getBuffer(RenderType.eyes(this.emissiveTextures.get(tier)));
+                    VertexConsumer glow = vertexConsumers.getBuffer(RenderType.entityTranslucentEmissive(this.emissiveTextures.get(tier)));
                     model.headShell.render(matrices, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
                 }
             }
@@ -181,7 +181,7 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
                     long nowNanos = System.nanoTime();
                     float dt = anim.lastChestNanos == 0L ? 0.016F : Mth.clamp((nowNanos - anim.lastChestNanos) * 1.0E-9F, 0.0F, 0.08F);
                     anim.lastChestNanos = nowNanos;
-                    boolean deployWings = !entity.level().getDefaultBreathable() || inZeroG;
+                    boolean deployWings = !isEntityInBreathableAir(entity) || inZeroG;
                     anim.wingDeploy = moveTowards(anim.wingDeploy, deployWings ? 1.0F : 0.0F, dt * 1.6F);
                     model.applyChestAnimations(anim.wingDeploy);
                 }
@@ -194,9 +194,9 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
                 model.rightArm.render(matrices, opaque, light, OverlayTexture.NO_OVERLAY);
                 model.leftArm.render(matrices, opaque, light, OverlayTexture.NO_OVERLAY);
 
-                // PASS 3A: Emissive torso/arm accents (EVA2 EL lines, EVA4 wings & 0g RCS)
-                if (tier == SpaceSuitTier.EVA_CRYO_THERMAL || tier == SpaceSuitTier.EVA_MK4_DEEP_SPACE) {
-                    VertexConsumer glow = vertexConsumers.getBuffer(RenderType.eyes(this.emissiveTextures.get(tier)));
+                // PASS 3A: Emissive torso/arm accents (analog gauges, EVA2 EL lines, EVA4 wings & 0g RCS)
+                if (tier != SpaceSuitTier.IVA_FLIGHT) {
+                    VertexConsumer glow = vertexConsumers.getBuffer(RenderType.entityTranslucentEmissive(this.emissiveTextures.get(tier)));
                     model.bodyShell.render(matrices, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
                     if (tier == SpaceSuitTier.EVA_CRYO_THERMAL) {
                         model.rightArm.render(matrices, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
@@ -357,64 +357,91 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
         vc.addVertex(mat, x0, y0, z).setColor(255, 255, 255, 255).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0.0F, 0.0F, -1.0F);
     }
 
+    private static boolean isEntityInBreathableAir(@NotNull LivingEntity entity) {
+        if (entity.level().isBreathable(entity.blockPosition().above())) {
+            return true;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (entity == mc.player) {
+            PlayerEnvironmentSyncPayload env = ClientEnvironmentState.getLatest();
+            if (env != null && env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_SHELTERED)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static float computeOxygenFraction(@NotNull LivingEntity entity) {
         Container tanks = entity.galacticraft$getOxygenTanks();
-        if (tanks == null || tanks.getContainerSize() == 0) {
-            return 1.0F;
-        }
         long totalAmount = 0L;
         long totalCap = 0L;
-        for (int i = 0; i < tanks.getContainerSize(); i++) {
-            ItemStack stack = tanks.getItem(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            if (stack.getItem() instanceof InfiniteOxygenTankItem) {
-                return 1.0F;
-            }
-            Storage<FluidVariant> storage = ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM);
-            if (storage != null) {
-                for (StorageView<FluidVariant> view : storage) {
-                    if (view.isResourceBlank() || view.getResource().getFluid() == Gases.OXYGEN) {
-                        totalCap += view.getCapacity();
-                        totalAmount += view.getAmount();
+        if (tanks != null && tanks.getContainerSize() > 0) {
+            for (int i = 0; i < tanks.getContainerSize(); i++) {
+                ItemStack stack = tanks.getItem(i);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                if (stack.getItem() instanceof InfiniteOxygenTankItem) {
+                    return 1.0F;
+                }
+                Storage<FluidVariant> storage = ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM);
+                if (storage != null) {
+                    for (StorageView<FluidVariant> view : storage) {
+                        if (view.isResourceBlank() || view.getResource().getFluid() == Gases.OXYGEN) {
+                            totalCap += view.getCapacity();
+                            totalAmount += view.getAmount();
+                        }
                     }
                 }
             }
         }
-        if (totalCap <= 0L) {
-            return entity.level().getDefaultBreathable() ? 1.0F : 0.0F;
+        if (totalCap > 0L) {
+            return Mth.clamp((float) totalAmount / (float) totalCap, 0.0F, 1.0F);
         }
-        return Mth.clamp((float) totalAmount / (float) totalCap, 0.0F, 1.0F);
+        // No oxygen tanks equipped: reflect the player's actual breath supply (1.0 in pressurized rooms/Overworld/Creative, drains only if suffocating)
+        return Mth.clamp((float) entity.getAirSupply() / (float) Math.max(1, entity.getMaxAirSupply()), 0.0F, 1.0F);
     }
 
     /**
-     * Computes normalized vital stress in [0.0, 1.0]:
-     * 0.0 = calm Nominal state; increases continuously with lost HP, depleted O2, and environmental alerts/dangers.
+     * Computes normalized player vital stress in [0.0, 1.0] based strictly on the PLAYER'S
+     * own physical state (HP, breath/tank oxygen, core body temperature, active pressure breach,
+     * and accumulated radiation dose) — NEVER on the outside planet weather when protected or pressurized!
      */
     private static float computeVitalStress(@NotNull LivingEntity entity, float hpFrac, float o2Frac) {
-        float hpStress = hpFrac >= 0.85F ? 0.0F : Mth.clamp((0.85F - hpFrac) / 0.65F, 0.0F, 1.0F);
-        float o2Stress = o2Frac >= 0.40F ? 0.0F : Mth.clamp((0.40F - o2Frac) / 0.35F, 0.0F, 1.0F);
-        float envStress = 0.0F;
+        // 75..100% HP -> Nominal (0.0); ~60% HP -> Warning (>= 0.25); <= 38% HP -> Critical (>= 0.65)
+        float hpStress = hpFrac >= 0.75F ? 0.0F : Mth.clamp((0.75F - hpFrac) / 0.55F, 0.0F, 1.0F);
 
+        float airFrac = Mth.clamp((float) entity.getAirSupply() / (float) Math.max(1, entity.getMaxAirSupply()), 0.0F, 1.0F);
+        float airStress = airFrac >= 0.90F ? 0.0F : Mth.clamp((0.90F - airFrac) / 0.70F, 0.0F, 1.0F);
+
+        // Low O2 tank reserve only stresses the player if they are outside breathable/pressurized air
+        boolean breathableHere = isEntityInBreathableAir(entity);
+        float tankStress = (!breathableHere && o2Frac < 0.35F)
+                ? Mth.clamp((0.35F - o2Frac) / 0.30F, 0.0F, 0.85F)
+                : 0.0F;
+
+        float bodyStress = 0.0F;
         Minecraft mc = Minecraft.getInstance();
         if (entity == mc.player) {
             PlayerEnvironmentSyncPayload env = ClientEnvironmentState.getLatest();
-            if (env != null && !env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_SHELTERED)) {
-                boolean anyDanger = env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_TEMP_DANGER)
-                        || env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_PRES_DANGER)
-                        || env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_RAD_DANGER);
-                boolean anyAlert = env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_TEMP_ALERT)
-                        || env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_PRES_ALERT)
-                        || env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_RAD_ALERT);
-                if (anyDanger) {
-                    envStress = 0.78F;
-                } else if (anyAlert) {
-                    envStress = 0.32F;
+            if (env != null) {
+                // 1. Player core body temperature deviation from 37.0 C (normal 35.8..38.2 C -> 0 stress)
+                float tempDev = Math.abs(env.bodyTempC() - 37.0F);
+                if (tempDev > 1.2F) {
+                    bodyStress = Math.max(bodyStress, Mth.clamp((tempDev - 1.2F) / 3.0F, 0.0F, 0.90F));
+                }
+                // 2. Active pressure breach countdown on the player (0 when sealed or pressurized)
+                if (env.pressureGraceTicks() > 0 && env.pressureGraceMaxTicks() > 0) {
+                    float breachFrac = (float) env.pressureGraceTicks() / (float) env.pressureGraceMaxTicks();
+                    bodyStress = Math.max(bodyStress, Mth.clamp(0.28F + breachFrac * 0.67F, 0.0F, 0.95F));
+                }
+                // 3. Accumulated ionizing radiation dose inside the player's body (mSv)
+                if (env.accumulatedDoseMSv() >= 150.0F) {
+                    bodyStress = Math.max(bodyStress, Mth.clamp((env.accumulatedDoseMSv() - 150.0F) / 550.0F, 0.0F, 0.90F));
                 }
             }
         }
-        return Mth.clamp(Math.max(hpStress, Math.max(o2Stress, envStress)), 0.0F, 1.0F);
+        return Mth.clamp(Math.max(Math.max(hpStress, airStress), Math.max(tankStress, bodyStress)), 0.0F, 1.0F);
     }
 
     private static float moveTowards(float current, float target, float maxDelta) {
