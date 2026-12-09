@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "galacticraft:superconducting_coil"
+    },
+    "L": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "S": {
+      "item": "galacticraft:carbon_fiber_plate"
+    }
+  },
+  "pattern": [
+    "S S",
+    "LCL",
+    "SLS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:mk4_deep_space_chestplate"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "S": {
+      "item": "galacticraft:canvas"
+    }
+  },
+  "pattern": [
+    "L L",
+    "S S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:iva_flight_boots"
+  }
+}

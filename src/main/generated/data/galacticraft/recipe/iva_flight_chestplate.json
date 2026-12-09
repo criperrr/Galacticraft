@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "galacticraft:basic_wafer"
+    },
+    "L": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "S": {
+      "item": "galacticraft:canvas"
+    }
+  },
+  "pattern": [
+    "S S",
+    "LCL",
+    "SLS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:iva_flight_chestplate"
+  }
+}

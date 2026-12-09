@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "galacticraft:advanced_wafer"
+    },
+    "L": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "S": {
+      "item": "galacticraft:thermal_cloth"
+    }
+  },
+  "pattern": [
+    "S S",
+    "LCL",
+    "SLS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:iva_atmos_chestplate"
+  }
+}

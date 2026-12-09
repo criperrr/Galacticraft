@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "item": "galacticraft:lead_ingot"
+    },
+    "M": {
+      "item": "galacticraft:radiation_shield_mk1"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    }
+  },
+  "pattern": [
+    "TLT",
+    "LML",
+    "TLT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:radiation_shield_mk2"
+  }
+}

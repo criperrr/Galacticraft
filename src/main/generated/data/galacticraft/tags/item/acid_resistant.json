@@ -11,6 +11,14 @@
     "minecraft:diamond_chestplate",
     "minecraft:diamond_leggings",
     "minecraft:diamond_boots",
-    "minecraft:diamond_horse_armor"
+    "minecraft:diamond_horse_armor",
+    "galacticraft:hyperbaric_hazard_helmet",
+    "galacticraft:hyperbaric_hazard_chestplate",
+    "galacticraft:hyperbaric_hazard_leggings",
+    "galacticraft:hyperbaric_hazard_boots",
+    "galacticraft:mk4_deep_space_helmet",
+    "galacticraft:mk4_deep_space_chestplate",
+    "galacticraft:mk4_deep_space_leggings",
+    "galacticraft:mk4_deep_space_boots"
   ]
 }

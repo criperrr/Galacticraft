@@ -2,6 +2,12 @@
   "values": [
     "galacticraft:heavy_duty_chestplate",
     "galacticraft:desh_chestplate",
-    "galacticraft:titanium_chestplate"
+    "galacticraft:titanium_chestplate",
+    "galacticraft:iva_flight_chestplate",
+    "galacticraft:iva_atmos_chestplate",
+    "galacticraft:eva_orbital_chestplate",
+    "galacticraft:cryo_thermal_chestplate",
+    "galacticraft:hyperbaric_hazard_chestplate",
+    "galacticraft:mk4_deep_space_chestplate"
   ]
 }

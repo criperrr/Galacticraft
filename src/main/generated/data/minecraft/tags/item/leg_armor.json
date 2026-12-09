@@ -2,6 +2,12 @@
   "values": [
     "galacticraft:heavy_duty_leggings",
     "galacticraft:desh_leggings",
-    "galacticraft:titanium_leggings"
+    "galacticraft:titanium_leggings",
+    "galacticraft:iva_flight_leggings",
+    "galacticraft:iva_atmos_leggings",
+    "galacticraft:eva_orbital_leggings",
+    "galacticraft:cryo_thermal_leggings",
+    "galacticraft:hyperbaric_hazard_leggings",
+    "galacticraft:mk4_deep_space_leggings"
   ]
 }

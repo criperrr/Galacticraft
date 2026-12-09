@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:recycle_thermal_padding_chestpiece"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_thermal_padding_chestpiece": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:thermal_padding_chestpiece"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_thermal_padding_chestpiece"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:recycle_thermal_padding_chestpiece"
+    ]
+  }
+}

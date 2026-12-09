@@ -7,6 +7,13 @@
     "galacticraft:isothermal_padding_boots",
     "galacticraft:isothermal_padding_leggings",
     "galacticraft:isothermal_padding_chestpiece",
-    "galacticraft:isothermal_padding_helmet"
+    "galacticraft:isothermal_padding_helmet",
+    "galacticraft:thermal_regulator_mk1",
+    "galacticraft:thermal_regulator_mk2",
+    "galacticraft:cryo_heater_module",
+    "galacticraft:eva_orbital_chestplate",
+    "galacticraft:cryo_thermal_chestplate",
+    "galacticraft:hyperbaric_hazard_chestplate",
+    "galacticraft:mk4_deep_space_chestplate"
   ]
 }

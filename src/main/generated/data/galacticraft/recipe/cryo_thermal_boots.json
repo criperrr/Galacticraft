@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": {
+      "item": "galacticraft:thermal_cloth"
+    },
+    "S": {
+      "item": "galacticraft:desh_ingot"
+    }
+  },
+  "pattern": [
+    "L L",
+    "S S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:cryo_thermal_boots"
+  }
+}

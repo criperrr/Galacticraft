@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "galacticraft:isothermal_padding_chestpiece"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "id": "galacticraft:isothermal_fabric"
+  }
+}
