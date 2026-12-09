@@ -31,6 +31,8 @@ import dev.galacticraft.api.rocket.part.data.RocketMaterialTrait;
 import dev.galacticraft.api.rocket.part.data.RocketPartComposition;
 import dev.galacticraft.api.rocket.part.data.RocketPartComposition.SlotMaterialEntry;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
+import dev.galacticraft.api.wear.PartWear;
+import dev.galacticraft.api.wear.PartWearService;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.filter.ResourceFilters;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
@@ -65,6 +67,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -122,7 +125,8 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
                     ItemResourceSlot.builder(TransferType.INPUT)
                             .pos(100, 51)
                             .capacity(1)
-                            .filter((item, components) -> item instanceof ModularRocketPartBlockItem),
+                            .filter((item, components) -> item instanceof ModularRocketPartBlockItem
+                                    || PartWearService.isWearablePart(new ItemStack(item))),
                     ItemResourceSlot.builder(TransferType.INPUT)
                             .pos(60, 47)
                             .filter((item, components) -> isValidBenchMaterial(item)),
@@ -165,17 +169,26 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
         }
 
         ItemStack partStack = ItemStackUtil.create(partSlot);
-        if (partStack.isEmpty() || !(partStack.getItem() instanceof ModularRocketPartBlockItem)) {
+        if (partStack.isEmpty() || !PartWearService.isWearablePart(partStack)) {
             this.resetIdle(100);
             return MachineStatuses.INVALID_RECIPE;
         }
 
-        PartIntegrity currentIntegrity = partStack.get(GCDataComponents.PART_INTEGRITY);
-        double maxIntegrity = currentIntegrity != null && currentIntegrity.maxIntegrity() > 0.0
-                ? currentIntegrity.maxIntegrity()
-                : PartIntegrity.DEFAULT_MAX_INTEGRITY;
-        double curIntegrity = currentIntegrity != null ? currentIntegrity.currentIntegrity() : maxIntegrity;
-        this.inputIntegrityPct = (int) Math.round(Math.clamp(curIntegrity / Math.max(1.0, maxIntegrity), 0.0, 1.0) * 100.0);
+        boolean isRocketPart = partStack.getItem() instanceof ModularRocketPartBlockItem;
+        double curIntegrity;
+        double maxIntegrity;
+        if (isRocketPart) {
+            PartIntegrity currentIntegrity = partStack.get(GCDataComponents.PART_INTEGRITY);
+            maxIntegrity = currentIntegrity != null && currentIntegrity.maxIntegrity() > 0.0
+                    ? currentIntegrity.maxIntegrity()
+                    : PartIntegrity.DEFAULT_MAX_INTEGRITY;
+            curIntegrity = currentIntegrity != null ? currentIntegrity.currentIntegrity() : maxIntegrity;
+            this.inputIntegrityPct = (int) Math.round(Math.clamp(curIntegrity / Math.max(1.0, maxIntegrity), 0.0, 1.0) * 100.0);
+        } else {
+            maxIntegrity = PartWear.MAX_INTEGRITY;
+            curIntegrity = PartWearService.getIntegrity(partStack);
+            this.inputIntegrityPct = Math.round((float) curIntegrity);
+        }
 
         if (matSlot.isEmpty()) {
             this.progress = 0;
@@ -252,8 +265,25 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
      * protective coating operation, returning the precomputed output {@link ItemStack} or {@code null}.
      */
     public static @Nullable RefurbishPlan evaluatePlan(@NotNull ItemStack partStack, @NotNull ItemStack materialStack) {
-        if (partStack.isEmpty() || materialStack.isEmpty() || !(partStack.getItem() instanceof ModularRocketPartBlockItem partItem)) {
+        if (partStack.isEmpty() || materialStack.isEmpty()) {
             return null;
+        }
+
+        // Unified 4-domain non-rocket refurbishment path (Space Suits, Modules, Vehicle Parts, Machine Parts)
+        if (!(partStack.getItem() instanceof ModularRocketPartBlockItem partItem)) {
+            if (!PartWearService.isWearablePart(partStack)) {
+                return null;
+            }
+            float integrity = PartWearService.getIntegrity(partStack);
+            if (integrity >= PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON) {
+                return null;
+            }
+            if (!isGeneralRefurbishMaterial(materialStack)) {
+                return null;
+            }
+            ItemStack output = partStack.copyWithCount(1);
+            PartWearService.repairFull(output);
+            return new RefurbishPlan(MODE_REPAIR, COATING_NONE, REPAIR_TICKS, output);
         }
 
         RocketPartConfig config = partItem.getConfig(partStack);
@@ -311,6 +341,7 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
         output.set(GCDataComponents.ROCKET_PART_CONFIG, config);
         output.set(GCDataComponents.ROCKET_PART_STATS, updatedProfile.stats());
         output.set(GCDataComponents.PART_INTEGRITY, PartIntegrity.pristine(restoredMax));
+        output.remove(GCDataComponents.PART_WEAR);
         if (nextComp != null && !nextComp.isEmpty()) {
             output.set(GCDataComponents.ROCKET_PART_COMPOSITION, nextComp);
         }
@@ -359,6 +390,33 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
     }
 
     /**
+     * Checks whether {@code materialStack} is accepted as base material for refurbishing
+     * Space Suits, Suit Modules, Vehicle Parts, or replaceable Machine Components to 100% NOMINAL.
+     */
+    public static boolean isGeneralRefurbishMaterial(@NotNull ItemStack materialStack) {
+        if (materialStack.isEmpty()) {
+            return false;
+        }
+        Item item = materialStack.getItem();
+        return item == GCItems.COMPRESSED_ALUMINUM
+                || item == GCItems.COMPRESSED_STEEL
+                || item == GCItems.COMPRESSED_TIN
+                || item == GCItems.COMPRESSED_IRON
+                || item == GCItems.COMPRESSED_COPPER
+                || item == GCItems.COMPRESSED_TITANIUM
+                || item == GCItems.COMPRESSED_DESH
+                || item == GCItems.COMPRESSED_NIOBIUM
+                || item == GCItems.CARBON_FIBER_PLATE
+                || item == GCItems.THERMAL_CLOTH
+                || item == GCItems.ISOTHERMAL_FABRIC
+                || item == GCItems.BASIC_WAFER
+                || item == GCItems.BLUE_SOLAR_WAFER
+                || item == Items.IRON_INGOT
+                || item == Items.COPPER_INGOT
+                || item == Items.REDSTONE;
+    }
+
+    /**
      * Slot filter checking whether an item is accepted as either a repair material or coating item.
      */
     public static boolean isValidBenchMaterial(@Nullable Item item) {
@@ -366,6 +424,9 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
             return false;
         }
         ItemStack probe = new ItemStack(item);
+        if (isGeneralRefurbishMaterial(probe)) {
+            return true;
+        }
         if (RocketMaterialRegistry.resolve(probe, SlotRole.PROTECTIVE_COATING).isPresent()) {
             return true;
         }

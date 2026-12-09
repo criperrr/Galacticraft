@@ -29,6 +29,7 @@ import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegi
 import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegistry.MachineAnimSpec;
 import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer;
 import dev.galacticraft.mod.content.block.entity.machine.AbstractSolarPanelBlockEntity;
+import dev.galacticraft.mod.wear.MachineMaintenanceHost;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.geom.PartPose;
@@ -96,12 +97,14 @@ public class SolarPanelBlockEntityRenderer implements BlockEntityRenderer<Abstra
             tiltDeg = Mth.clamp((float) Math.toDegrees(blockEntity.getTilt(tickDelta)), -36.0F, 36.0F);
         }
 
+        byte[] cellVisuals = blockEntity instanceof MachineMaintenanceHost host ? host.gc$getClientVisualCells() : null;
+
         matrices.pushPose();
         GCMachineAnimationRenderer.applyHorizontalFacing(matrices, facing);
-        GCMachineAnimationRenderer.renderSpecCuboids(
+        GCMachineAnimationRenderer.renderSpecCuboidsWithSolarWear(
                 spec, machineState, -1, tSec, active,
                 matrices, vertexConsumers, upperLight,
-                tiltDeg, followsSun
+                tiltDeg, followsSun, cellVisuals
         );
         matrices.popPose();
     }

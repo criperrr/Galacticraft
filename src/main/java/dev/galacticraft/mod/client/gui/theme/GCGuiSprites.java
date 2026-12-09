@@ -43,6 +43,7 @@ public final class GCGuiSprites {
     public static final ResourceLocation TAB_IO = tex("tab_io.png");
     public static final ResourceLocation TAB_STATS = tex("tab_st.png");
     public static final ResourceLocation TAB_UPGRADE = tex("tab_upg.png");
+    public static final ResourceLocation TAB_MAINTENANCE = tex("tab_mnt.png");
 
     // 50x14 upgrade module PCB cards
     public static final ResourceLocation UPG_SPEED = tex("upg_speed.png");

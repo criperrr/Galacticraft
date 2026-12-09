@@ -117,6 +117,18 @@ public class GalacticraftClient implements ClientModInitializer {
         long startInitTime = System.currentTimeMillis();
         Constant.LOGGER.info("Starting client initialization.");
         ClientEventHandler.init();
+        dev.galacticraft.mod.suit.SuitProtectionCalculator.setClientDifficultySupplier(dev.galacticraft.mod.client.difficulty.ClientDifficultyState::getCurrentDifficulty);
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (!stack.isEmpty() && stack.has(dev.galacticraft.api.component.GCDataComponents.PART_WEAR)) {
+                Item item = stack.getItem();
+                if (!(item instanceof dev.galacticraft.api.suit.SpaceSuitPiece)
+                        && !(item instanceof dev.galacticraft.api.suit.SpaceSuitModule)
+                        && !(item instanceof dev.galacticraft.mod.content.item.VehiclePartItem)
+                        && !(item instanceof dev.galacticraft.mod.content.item.ModularRocketPartBlockItem)) {
+                    dev.galacticraft.api.wear.PartWearService.appendWearTooltip(stack, lines, false);
+                }
+            }
+        });
         ClientCapeLoginSync.init();
         CapesClientRole.ensureLoadedAsync();
         CapeRegistry.bootstrap();

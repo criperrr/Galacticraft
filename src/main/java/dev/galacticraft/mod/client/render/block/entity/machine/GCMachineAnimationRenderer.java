@@ -166,8 +166,34 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
             float solarTiltOverrideDeg,
             boolean useSolarTiltOverride
     ) {
+        renderSpecCuboidsWithSolarWear(
+                spec, machineState, stage, tSec, animate,
+                poseStack, bufferSource, packedLight,
+                solarTiltOverrideDeg, useSolarTiltOverride, null
+        );
+    }
+
+    /**
+     * Variant of {@link #renderSpecCuboids} supporting per-cell 3x3 solar wafer visibility and wear tinting
+     * ({@code -1} = empty bay omitted so backing frame is exposed; {@code 0..14} = critical charred;
+     * {@code 15..49} = worn weathered amber; {@code 50..100} = nominal sapphire). Zero allocations.
+     */
+    public static void renderSpecCuboidsWithSolarWear(
+            MachineAnimSpec spec,
+            String machineState,
+            int stage,
+            float tSec,
+            boolean animate,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int packedLight,
+            float solarTiltOverrideDeg,
+            boolean useSolarTiltOverride,
+            byte @Nullable [] solarCellStates
+    ) {
         AnimCuboid[] cuboids = spec.cuboids();
         boolean anyTranslucent = false;
+        boolean hasSolarWear = solarCellStates != null && solarCellStates.length > 0;
 
         // Pass 1: Opaque cuboids
         VertexConsumer opaqueConsumer = null;
@@ -178,6 +204,9 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
                 continue;
             }
             if (!evaluateCuboid(c, machineState, tSec, animate, solarTiltOverrideDeg, useSolarTiltOverride, SCRATCH)) {
+                continue;
+            }
+            if (hasSolarWear && !applySolarCellWearVisual(c, solarCellStates, SCRATCH)) {
                 continue;
             }
             if (SCRATCH.alpha < 0.99F) {
@@ -201,12 +230,65 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
                 if (!evaluateCuboid(c, machineState, tSec, animate, solarTiltOverrideDeg, useSolarTiltOverride, SCRATCH)) {
                     continue;
                 }
+                if (hasSolarWear && !applySolarCellWearVisual(c, solarCellStates, SCRATCH)) {
+                    continue;
+                }
                 if (SCRATCH.alpha >= 0.99F) {
                     continue;
                 }
                 emitEvaluatedBox(pose, transConsumer, SCRATCH, SCRATCH.emissive ? LightTexture.FULL_BRIGHT : packedLight);
             }
         }
+    }
+
+    /**
+     * Maps photovoltaic wafer and busbar cuboids of solar panels onto their 3x3 logical cell index.
+     *
+     * @return {@code false} when the cell is empty and must be omitted from rendering
+     */
+    private static boolean applySolarCellWearVisual(AnimCuboid c, byte[] cellStates, EvalScratch scratch) {
+        if (c.fy() < 35.40F || c.ty() > 36.85F) {
+            return true;
+        }
+        boolean isWafer = c.tileX() == 1 && c.tileY() == 1;
+        boolean isBusbar = c.tileX() == 0 && c.tileY() == 0 && c.r() > 0.60F && c.g() > 0.70F && c.b() > 0.80F;
+        if (!isWafer && !isBusbar) {
+            return true;
+        }
+        byte cellIntegrity;
+        if (cellStates.length == 1) {
+            cellIntegrity = cellStates[0];
+        } else {
+            float cx = (c.fx() + c.tx()) * 0.5F;
+            float cz = (c.fz() + c.tz()) * 0.5F;
+            // Maps both Basic 3x3 (-6.7, 7.5, 21.7) and Advanced split dual-wing (-9.5, -1.4, 17.3, 25.4) across all 3 columns (0..2)
+            int col = cx < -3.0F ? 0 : (cx > 19.0F ? 2 : 1);
+            int row = Mth.clamp((int) Math.floor((cz + 13.0F) / 14.0F), 0, 2);
+            int idx = Math.min(row * 3 + col, cellStates.length - 1);
+            cellIntegrity = cellStates[idx];
+        }
+        if (cellIntegrity < 0) {
+            // Empty bay in HARDCORE: omit wafer + busbars to expose the dark chassis frame
+            return false;
+        }
+        if (isWafer) {
+            if (cellIntegrity < 20) {
+                // CRITICAL (<20%): charred dark crimson-slate dead cell
+                scratch.r = 0.28F;
+                scratch.g = 0.16F;
+                scratch.b = 0.18F;
+            } else if (cellIntegrity < 60) {
+                // WORN (20-59%): dulled weathered amber-blue cell
+                scratch.r = Math.min(1.0F, scratch.r * 1.45F + 0.16F);
+                scratch.g = scratch.g * 0.86F;
+                scratch.b = scratch.b * 0.52F;
+            }
+        } else if (cellIntegrity < 20) {
+            scratch.r *= 0.45F;
+            scratch.g *= 0.45F;
+            scratch.b *= 0.45F;
+        }
+        return true;
     }
 
     public static float computeTimeSeconds(@Nullable Level level, float partialTick) {

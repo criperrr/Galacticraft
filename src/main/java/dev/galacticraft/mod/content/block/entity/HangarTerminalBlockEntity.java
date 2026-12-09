@@ -2106,7 +2106,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                         partBe.getIntegrity(),
                         partBe.getComposition()
                 );
-                double wear = RocketFlightValidator.computeEnvironmentalWearPerSecond(snap, env) * exposureSeconds;
+                dev.galacticraft.api.difficulty.GCModDifficulty difficulty = this.level instanceof ServerLevel sl
+                        ? dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(sl).getDifficulty()
+                        : dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL;
+                double wear = RocketFlightValidator.computeEnvironmentalWearPerSecond(snap, env, difficulty) * exposureSeconds;
                 if (wear > 0.0) {
                     PartIntegrity updated = partBe.damageIntegrity(wear);
                     minFrac = Math.min(minFrac, updated.fraction());
@@ -2207,7 +2210,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             RocketFlightValidator.PartSnapshot partSnap = RocketFlightValidator.PartSnapshot.fromParts(
                     cfg, partBe.getStats(), partBe.getIntegrity(), comp
             );
-            double wearPerSec = RocketFlightValidator.computeEnvironmentalWearPerSecond(partSnap, env);
+            dev.galacticraft.api.difficulty.GCModDifficulty diff = level instanceof ServerLevel sl
+                    ? dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(sl).getDifficulty()
+                    : dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL;
+            double wearPerSec = RocketFlightValidator.computeEnvironmentalWearPerSecond(partSnap, env, diff);
             if (wearPerSec > 0.0) {
                 partBe.damageIntegrity(wearPerSec);
                 modified = true;

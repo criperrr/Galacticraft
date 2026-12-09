@@ -73,7 +73,8 @@
       "dev.galacticraft.mod.gametest.LaunchControllerTestSuite",
       "dev.galacticraft.mod.gametest.AstroMinerGameTestSuite",
       "dev.galacticraft.mod.gametest.EnvironmentHazardTestSuite",
-      "dev.galacticraft.mod.gametest.SpaceSuitProtectionTestSuite"
+      "dev.galacticraft.mod.gametest.SpaceSuitProtectionTestSuite",
+      "dev.galacticraft.mod.gametest.PartWearAndRepairTestSuite"
     ]
   },
   "custom": {

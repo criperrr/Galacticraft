@@ -593,6 +593,35 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add(Translations.Suit.GUI_SEAL_BAILOUT, "EMERG. %sx");
         builder.add(Translations.Suit.GUI_SEAL_BREACHED, "ABERTO");
         builder.add(Translations.Suit.GUI_WEIGHT, "PESO: -%s%% (1g)");
+
+        // Fase 3: Desgaste Unificado de Peças, Manutenção de Máquinas & Reparo
+        builder.add(GCItems.THERMAL_HEATING_COIL, "Bobina de Aquecimento Térmico");
+        builder.add(GCItems.ACTUATOR_MODULE, "Módulo Atuador Servo");
+        builder.add(GCItems.AEROSPACE_REPAIR_KIT, "Kit de Reparo Aeroespacial");
+        builder.add(Translations.MachineStatus.MISSING_COMPONENTS, "Peças Internas Ausentes");
+        builder.add("wear.galacticraft.state.nominal", "Nominal");
+        builder.add("wear.galacticraft.state.worn", "Desgastada");
+        builder.add("wear.galacticraft.state.critical", "Crítica");
+        builder.add("tooltip.galacticraft.part_wear", "Integridade: %s%% (%s)");
+        builder.add("tooltip.galacticraft.repair_kit.charges", "Cargas de Campo: %s/%s");
+        builder.add("tooltip.galacticraft.repair_kit.desc", "Restaura +%s%% de integridade em campo (teto %s%%)");
+        builder.add("message.galacticraft.repair_kit.repaired", "[REPARO] %s restaurada: %s%% -> %s%%");
+        builder.add("message.galacticraft.repair_kit.repaired_vehicle", "[REPARO] Hardpoint '%s' do veículo: %s%% -> %s%%");
+        builder.add("message.galacticraft.repair_kit.cap_reached", "[REPARO] Limite de campo (%s%%) atingido - use a Bancada de Recondicionamento para 100%%");
+        builder.add("message.galacticraft.repair_kit.nothing_to_repair", "[REPARO] Nenhuma peça desgastada abaixo de 85%% encontrada");
+        builder.add("message.galacticraft.maintenance.installed", "[PEÇAS] Instalada %s (Espaço %s/%s)");
+        builder.add("message.galacticraft.maintenance.swapped", "[PEÇAS] Trocada %s (Espaço %s/%s)");
+        builder.add("ui.galacticraft.maintenance.title", "PEÇAS");
+        builder.add("ui.galacticraft.maintenance.tooltip_title", "Peças Internas e Desgaste");
+        builder.add("ui.galacticraft.maintenance.tooltip_integrity", "Integridade Média: %s%%");
+        builder.add("ui.galacticraft.maintenance.tooltip_eff", "Eficiência: %s%%");
+        builder.add("ui.galacticraft.maintenance.slot_empty", "Vazia - Não Instalada (0%)");
+        builder.add("ui.galacticraft.maintenance.click_install", "Clique com a peça ou mão vazia para instalar");
+        builder.add("ui.galacticraft.maintenance.click_swap", "Clique: pegar / trocar | Shift/Dir.: extrair rápido");
+        builder.add("ui.galacticraft.maintenance.swap_all", "TROCAR TUDO");
+        builder.add("ui.galacticraft.maintenance.all_short", "TUDO");
+        builder.add("ui.galacticraft.maintenance.swap_all_tip", "Instala peças ausentes e substitui peças gastas do inventário");
+        builder.add("ui.galacticraft.maintenance.easy_mode", "FÁCIL (0x DESG.)");
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

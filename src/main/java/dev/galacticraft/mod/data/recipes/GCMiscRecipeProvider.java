@@ -433,6 +433,42 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_HEATING_COIL, 2)
+                .define('C', GCItems.COMPRESSED_COPPER)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('R', ConventionalItemTags.REDSTONE_DUSTS)
+                .pattern(" S ")
+                .pattern("CRC")
+                .pattern(" S ")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_COPPER), has(GCItems.COMPRESSED_COPPER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ACTUATOR_MODULE, 2)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('P', Items.PISTON)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern(" A ")
+                .pattern("SPW")
+                .pattern(" A ")
+                .unlockedBy(getHasName(GCItems.BASIC_WAFER), has(GCItems.BASIC_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TOOLS, GCItems.AEROSPACE_REPAIR_KIT)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCItems.STANDARD_WRENCH)
+                .define('C', GCItems.COMPRESSED_COPPER)
+                .define('R', ConventionalItemTags.REDSTONE_DUSTS)
+                .pattern("ASA")
+                .pattern("CWC")
+                .pattern("ARA")
+                .unlockedBy(getHasName(GCItems.STANDARD_WRENCH), has(GCItems.STANDARD_WRENCH))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ATMOSPHERIC_VALVE)
                 .define('D', GCItems.DESH_INGOT)
                 .define('V', GCItems.OXYGEN_VENT)

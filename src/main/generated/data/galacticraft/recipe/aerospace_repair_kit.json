@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "C": {
+      "item": "galacticraft:compressed_copper"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "W": {
+      "item": "galacticraft:standard_wrench"
+    }
+  },
+  "pattern": [
+    "ASA",
+    "CWC",
+    "ARA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:aerospace_repair_kit"
+  }
+}

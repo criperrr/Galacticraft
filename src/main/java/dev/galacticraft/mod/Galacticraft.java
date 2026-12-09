@@ -101,6 +101,8 @@ public class Galacticraft implements ModInitializer {
         GCBlocks.register();
         GCFluids.registerFluidVariantAttributes(); // Must be called after GCBlocks.register() so that grates can work
         GCItems.register();
+        dev.galacticraft.mod.wear.MachineMaintenanceRegistry.init();
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(dev.galacticraft.mod.wear.MachineMaintenanceHandler::onUseBlock);
         GCItemSubPredicates.init();
         GCTriggers.register();
         GCCreativeModeTabs.register();

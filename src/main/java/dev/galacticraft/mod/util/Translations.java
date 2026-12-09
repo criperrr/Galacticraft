@@ -485,6 +485,7 @@ public interface Translations {
         String REFURBISHING = "ui.galacticraft.status.refurbishing";
         String APPLYING_COATING = "ui.galacticraft.status.applying_coating";
         String PART_ALREADY_NOMINAL = "ui.galacticraft.status.part_already_nominal";
+        String MISSING_COMPONENTS = "ui.galacticraft.status.missing_components";
         String RESEARCHING = "ui.galacticraft.status.researching";
         String MISSING_SPECIMEN = "ui.galacticraft.status.missing_specimen";
         String OBSERVING_SKY = "ui.galacticraft.status.observing_sky";

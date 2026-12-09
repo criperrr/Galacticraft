@@ -78,11 +78,22 @@ public class AstroSkyRenderer {
     }
 
     private static double getSkyAngle() {
-        double worldAngle = (double) (AstroSkyEngine.getWorldTime() - 6000L) / 24000.0;
-        double liveAngle = (double) System.currentTimeMillis() / 8.64E7 - 0.5;
-        double timeAngle = Mth.frac(options.liveMode ? liveAngle : worldAngle);
-        if (!options.liveMode) {
-            timeAngle = (timeAngle * 2.0 + 0.5 - Math.cos(timeAngle * Math.PI) / 2.0) / 3.0;
+        double timeAngle;
+        if (options.liveMode) {
+            double liveAngle = (double) System.currentTimeMillis() / 8.64E7 - 0.5;
+            timeAngle = Mth.frac(liveAngle);
+        } else {
+            net.minecraft.client.multiplayer.ClientLevel world = AstroSkyEngine.getWorld();
+            if (world != null && !AstroSkyEngine.isOverworld(world)) {
+                // Use the dimension's true CelestialBody dayLength timeOfDay so visible Sun,
+                // terrain skylight, and Solar Panel generation are 100% locked together!
+                float partialTicks = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+                timeAngle = Mth.frac((double) world.getTimeOfDay(partialTicks));
+            } else {
+                double worldAngle = (double) (AstroSkyEngine.getWorldTime() - 6000L) / 24000.0;
+                timeAngle = Mth.frac(worldAngle);
+                timeAngle = (timeAngle * 2.0 + 0.5 - Math.cos(timeAngle * Math.PI) / 2.0) / 3.0;
+            }
         }
 
         double skyAngle = 360.0 * timeAngle + PlanetManager.getTropicalAngle();

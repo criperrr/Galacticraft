@@ -24,6 +24,7 @@ package dev.galacticraft.mod.content.item;
 
 import dev.galacticraft.api.vehicle.VehiclePartDefinition;
 import dev.galacticraft.api.vehicle.VehicleRegistry;
+import dev.galacticraft.api.wear.PartWearService;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -61,5 +62,6 @@ public class VehiclePartItem extends Item {
                 .withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.translatable("tooltip.galacticraft.vehicle_crate.mass", Math.round(part.massKg()))
                 .withStyle(ChatFormatting.GRAY));
+        PartWearService.appendWearTooltip(stack, tooltip, false);
     }
 }

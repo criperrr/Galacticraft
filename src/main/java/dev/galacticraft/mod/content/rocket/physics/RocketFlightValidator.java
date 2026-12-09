@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.content.rocket.physics;
 
 import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.rocket.assembly.AttachmentNode.CrossfeedMode;
 import dev.galacticraft.api.rocket.assembly.MountedPartNode;
 import dev.galacticraft.api.rocket.assembly.RadialBoosterGroup;
@@ -1460,6 +1461,39 @@ public final class RocketFlightValidator {
     }
 
     /**
+     * Difficulty-scaled variant of {@link #computeEnvironmentalWearPerSecond(PartSnapshot, PlanetaryEnvironment)}.
+     * Returns {@code 0.0} in {@link GCModDifficulty#EASY} ({@code 0.0x}).
+     */
+    public static double computeEnvironmentalWearPerSecond(
+            @NotNull PartSnapshot part,
+            @NotNull PlanetaryEnvironment env,
+            @NotNull GCModDifficulty difficulty
+    ) {
+        double mult = difficulty.partWearMultiplier();
+        if (mult <= 0.0) {
+            return 0.0;
+        }
+        return computeEnvironmentalWearPerSecond(part, env) * mult;
+    }
+
+    /**
+     * Difficulty-scaled variant of {@link #computeEntryIntegrityDamage(PartSnapshot, PlanetaryEnvironment, double)}.
+     * Returns {@code 0.0} in {@link GCModDifficulty#EASY} ({@code 0.0x}).
+     */
+    public static double computeEntryIntegrityDamage(
+            @NotNull PartSnapshot part,
+            @NotNull PlanetaryEnvironment env,
+            double entryHeatingKelvin,
+            @NotNull GCModDifficulty difficulty
+    ) {
+        double mult = difficulty.partWearMultiplier();
+        if (mult <= 0.0) {
+            return 0.0;
+        }
+        return Math.min(part.integrity().maxIntegrity(), computeEntryIntegrityDamage(part, env, entryHeatingKelvin) * mult);
+    }
+
+    /**
      * Applies environmental stress for {@code exposureSeconds} directly onto a modular rocket part
      * {@link ItemStack}, mutating its {@link GCDataComponents#PART_INTEGRITY} component and returning
      * the updated {@link PartIntegrity}.
@@ -1469,14 +1503,32 @@ public final class RocketFlightValidator {
             @NotNull PlanetaryEnvironment env,
             double exposureSeconds
     ) {
+        return applyEnvironmentalWearToStack(stack, env, exposureSeconds, GCModDifficulty.NORMAL);
+    }
+
+    /**
+     * Difficulty-scaled variant of {@link #applyEnvironmentalWearToStack(ItemStack, PlanetaryEnvironment, double)}.
+     * Synchronizes both {@link GCDataComponents#PART_INTEGRITY} and unified {@link GCDataComponents#PART_WEAR}.
+     */
+    public static @NotNull PartIntegrity applyEnvironmentalWearToStack(
+            @NotNull ItemStack stack,
+            @NotNull PlanetaryEnvironment env,
+            double exposureSeconds,
+            @NotNull GCModDifficulty difficulty
+    ) {
         PartSnapshot snap = PartSnapshot.fromStack(stack);
-        if (snap == null || exposureSeconds <= 0.0) {
+        if (snap == null || exposureSeconds <= 0.0 || difficulty.partWearMultiplier() <= 0.0F) {
             PartIntegrity existing = stack.get(GCDataComponents.PART_INTEGRITY);
             return existing != null ? existing : PartIntegrity.pristine();
         }
-        double wear = computeEnvironmentalWearPerSecond(snap, env) * exposureSeconds;
+        double wear = computeEnvironmentalWearPerSecond(snap, env, difficulty) * exposureSeconds;
         PartIntegrity updated = snap.integrity().damage(wear);
         stack.set(GCDataComponents.PART_INTEGRITY, updated);
+        if (updated.isPristine()) {
+            stack.remove(GCDataComponents.PART_WEAR);
+        } else {
+            stack.set(GCDataComponents.PART_WEAR, dev.galacticraft.api.wear.PartWear.fromPartIntegrity(updated));
+        }
         return updated;
     }
 

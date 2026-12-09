@@ -401,11 +401,15 @@ public class DetachedStageEntity extends Entity {
         }
 
         int recoveredCount = 0;
+        float wearMult = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty().partWearMultiplier();
         for (MountedPartNode node : parts) {
-            // Apply minor 0.05..0.10 thermal recovery wear
-            double wearFraction = 0.05 + serverLevel.random.nextDouble() * 0.05;
-            double wearPoints = node.integrity().maxIntegrity() * wearFraction;
-            PartIntegrity worn = node.integrity().damage(wearPoints);
+            // Apply minor 0.05..0.10 thermal recovery wear scaled by world difficulty (0.0x in EASY)
+            PartIntegrity worn = node.integrity();
+            if (wearMult > 0.0F) {
+                double wearFraction = (0.05 + serverLevel.random.nextDouble() * 0.05) * wearMult;
+                double wearPoints = node.integrity().maxIntegrity() * wearFraction;
+                worn = node.integrity().damage(wearPoints);
+            }
 
             ItemStack stack = new ItemStack(ModularRocketPartBlock.getBlockForCategory(node.config().category()));
             stack.set(GCDataComponents.ROCKET_PART_CONFIG, node.config());

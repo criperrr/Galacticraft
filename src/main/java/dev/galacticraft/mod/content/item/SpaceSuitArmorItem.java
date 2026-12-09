@@ -25,6 +25,7 @@ package dev.galacticraft.mod.content.item;
 import dev.galacticraft.api.suit.AcidProtection;
 import dev.galacticraft.api.suit.SpaceSuitPiece;
 import dev.galacticraft.api.suit.SpaceSuitTier;
+import dev.galacticraft.api.wear.PartWearService;
 import dev.galacticraft.mod.util.Translations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -114,6 +115,8 @@ public class SpaceSuitArmorItem extends ArmorItem implements SpaceSuitPiece {
         } else {
             tooltip.add(Component.translatable(Translations.Suit.TOOLTIP_WEIGHT_IVA).withStyle(ChatFormatting.DARK_GREEN));
         }
+
+        PartWearService.appendWearTooltip(stack, tooltip, false);
 
         if (this.type == Type.HELMET) {
             tooltip.add(Component.translatable(Translations.Suit.TOOLTIP_VISOR_HINT).withStyle(ChatFormatting.DARK_AQUA));

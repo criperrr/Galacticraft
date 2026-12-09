@@ -24,10 +24,14 @@ package dev.galacticraft.api.vehicle;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
+import dev.galacticraft.api.wear.PartWear;
+import dev.galacticraft.api.wear.WearState;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,9 +50,20 @@ public record VehicleConfiguration(
         @NotNull Map<String, ResourceLocation> installedParts,
         int paintColor,
         long storedEnergy,
-        long storedFuel
+        long storedFuel,
+        @NotNull Map<String, Float> partWear
 ) {
     public static final int DEFAULT_PAINT_COLOR = 0xD8DCE3;
+
+    public VehicleConfiguration(
+            @NotNull ResourceLocation chassisId,
+            @NotNull Map<String, ResourceLocation> installedParts,
+            int paintColor,
+            long storedEnergy,
+            long storedFuel
+    ) {
+        this(chassisId, installedParts, paintColor, storedEnergy, storedFuel, Map.of());
+    }
 
     public VehicleConfiguration {
         Objects.requireNonNull(chassisId, "chassisId");
@@ -56,10 +71,26 @@ public record VehicleConfiguration(
         installedParts = Collections.unmodifiableMap(new LinkedHashMap<>(installedParts));
         storedEnergy = Math.max(0L, storedEnergy);
         storedFuel = Math.max(0L, storedFuel);
+        if (partWear == null || partWear.isEmpty()) {
+            partWear = Map.of();
+        } else {
+            Map<String, Float> cleanWear = new LinkedHashMap<>(partWear.size());
+            for (Map.Entry<String, Float> entry : partWear.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null && installedParts.containsKey(entry.getKey())) {
+                    float val = Float.isFinite(entry.getValue())
+                            ? (float) Math.round(Mth.clamp(entry.getValue(), PartWear.MIN_INTEGRITY, PartWear.MAX_INTEGRITY))
+                            : PartWear.MAX_INTEGRITY;
+                    if (val < PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON) {
+                        cleanWear.put(entry.getKey(), val);
+                    }
+                }
+            }
+            partWear = cleanWear.isEmpty() ? Map.of() : Collections.unmodifiableMap(cleanWear);
+        }
     }
 
     public static @NotNull VehicleConfiguration emptyChassis(@NotNull ResourceLocation chassisId) {
-        return new VehicleConfiguration(chassisId, Map.of(), DEFAULT_PAINT_COLOR, 0L, 0L);
+        return new VehicleConfiguration(chassisId, Map.of(), DEFAULT_PAINT_COLOR, 0L, 0L, Map.of());
     }
 
     public @Nullable ResourceLocation getPart(@NotNull String hardpointId) {
@@ -70,10 +101,64 @@ public record VehicleConfiguration(
         return this.installedParts.containsKey(hardpointId);
     }
 
+    /**
+     * {@return the integrity percentage in {@code [0.0, 100.0]} for {@code hardpointId}, defaulting to {@code 100.0F}}
+     */
+    public float getPartIntegrity(@NotNull String hardpointId) {
+        Float stored = this.partWear.get(hardpointId);
+        return stored != null ? stored : PartWear.MAX_INTEGRITY;
+    }
+
+    /**
+     * Computes average wear efficiency across all installed hardpoints for {@code difficulty}.
+     */
+    public float computeAverageWearEfficiency(@NotNull GCModDifficulty difficulty) {
+        if (difficulty == GCModDifficulty.EASY || this.installedParts.isEmpty() || this.partWear.isEmpty()) {
+            return 1.0F;
+        }
+        float sum = 0.0F;
+        int count = 0;
+        for (String hp : this.installedParts.keySet()) {
+            float integrity = this.getPartIntegrity(hp);
+            sum += WearState.efficiencyForIntegrity(integrity, difficulty);
+            count++;
+        }
+        return count > 0 ? sum / count : 1.0F;
+    }
+
     public @NotNull VehicleConfiguration withPart(@NotNull String hardpointId, @NotNull ResourceLocation partId) {
+        return this.withPart(hardpointId, partId, PartWear.MAX_INTEGRITY);
+    }
+
+    public @NotNull VehicleConfiguration withPart(@NotNull String hardpointId, @NotNull ResourceLocation partId, float integrity) {
         Map<String, ResourceLocation> next = new LinkedHashMap<>(this.installedParts);
         next.put(hardpointId, partId);
-        return new VehicleConfiguration(this.chassisId, next, this.paintColor, this.storedEnergy, this.storedFuel);
+        Map<String, Float> nextWear = new LinkedHashMap<>(this.partWear);
+        float clamped = (float) Math.round(Mth.clamp(integrity, PartWear.MIN_INTEGRITY, PartWear.MAX_INTEGRITY));
+        if (clamped < PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON) {
+            nextWear.put(hardpointId, clamped);
+        } else {
+            nextWear.remove(hardpointId);
+        }
+        return new VehicleConfiguration(this.chassisId, next, this.paintColor, this.storedEnergy, this.storedFuel, nextWear);
+    }
+
+    public @NotNull VehicleConfiguration withPartWear(@NotNull String hardpointId, float integrity) {
+        if (!this.installedParts.containsKey(hardpointId)) {
+            return this;
+        }
+        Map<String, Float> nextWear = new LinkedHashMap<>(this.partWear);
+        float clamped = (float) Math.round(Mth.clamp(integrity, PartWear.MIN_INTEGRITY, PartWear.MAX_INTEGRITY));
+        if (clamped < PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON) {
+            nextWear.put(hardpointId, clamped);
+        } else {
+            nextWear.remove(hardpointId);
+        }
+        return new VehicleConfiguration(this.chassisId, this.installedParts, this.paintColor, this.storedEnergy, this.storedFuel, nextWear);
+    }
+
+    public @NotNull VehicleConfiguration withPartWearMap(@NotNull Map<String, Float> nextWear) {
+        return new VehicleConfiguration(this.chassisId, this.installedParts, this.paintColor, this.storedEnergy, this.storedFuel, nextWear);
     }
 
     public @NotNull VehicleConfiguration withoutPart(@NotNull String hardpointId) {
@@ -82,11 +167,15 @@ public record VehicleConfiguration(
         }
         Map<String, ResourceLocation> next = new LinkedHashMap<>(this.installedParts);
         next.remove(hardpointId);
-        return new VehicleConfiguration(this.chassisId, next, this.paintColor, this.storedEnergy, this.storedFuel);
+        Map<String, Float> nextWear = this.partWear.isEmpty() ? Map.of() : new LinkedHashMap<>(this.partWear);
+        if (!nextWear.isEmpty()) {
+            nextWear.remove(hardpointId);
+        }
+        return new VehicleConfiguration(this.chassisId, next, this.paintColor, this.storedEnergy, this.storedFuel, nextWear);
     }
 
     public @NotNull VehicleConfiguration withResources(long energy, long fuel) {
-        return new VehicleConfiguration(this.chassisId, this.installedParts, this.paintColor, energy, fuel);
+        return new VehicleConfiguration(this.chassisId, this.installedParts, this.paintColor, energy, fuel, this.partWear);
     }
 
     public @NotNull VehicleConfiguration withStoredEnergy(long energy) {
@@ -94,7 +183,7 @@ public record VehicleConfiguration(
     }
 
     public @NotNull VehicleConfiguration withPaintColor(int color) {
-        return new VehicleConfiguration(this.chassisId, this.installedParts, color, this.storedEnergy, this.storedFuel);
+        return new VehicleConfiguration(this.chassisId, this.installedParts, color, this.storedEnergy, this.storedFuel, this.partWear);
     }
 
     public static final Codec<VehicleConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -104,7 +193,10 @@ public record VehicleConfiguration(
                     .forGetter(VehicleConfiguration::installedParts),
             Codec.INT.optionalFieldOf("paint_color", DEFAULT_PAINT_COLOR).forGetter(VehicleConfiguration::paintColor),
             Codec.LONG.optionalFieldOf("stored_energy", 0L).forGetter(VehicleConfiguration::storedEnergy),
-            Codec.LONG.optionalFieldOf("stored_fuel", 0L).forGetter(VehicleConfiguration::storedFuel)
+            Codec.LONG.optionalFieldOf("stored_fuel", 0L).forGetter(VehicleConfiguration::storedFuel),
+            Codec.unboundedMap(Codec.STRING, Codec.FLOAT)
+                    .optionalFieldOf("part_wear", Map.of())
+                    .forGetter(VehicleConfiguration::partWear)
     ).apply(instance, VehicleConfiguration::new));
 
     public static final StreamCodec<ByteBuf, VehicleConfiguration> STREAM_CODEC = StreamCodec.of(
@@ -118,6 +210,11 @@ public record VehicleConfiguration(
                 ByteBufCodecs.INT.encode(buf, cfg.paintColor);
                 ByteBufCodecs.VAR_LONG.encode(buf, cfg.storedEnergy);
                 ByteBufCodecs.VAR_LONG.encode(buf, cfg.storedFuel);
+                ByteBufCodecs.VAR_INT.encode(buf, cfg.partWear.size());
+                for (Map.Entry<String, Float> entry : cfg.partWear.entrySet()) {
+                    ByteBufCodecs.STRING_UTF8.encode(buf, entry.getKey());
+                    ByteBufCodecs.FLOAT.encode(buf, entry.getValue());
+                }
             },
             buf -> {
                 ResourceLocation chassisId = ResourceLocation.STREAM_CODEC.decode(buf);
@@ -131,7 +228,14 @@ public record VehicleConfiguration(
                 int color = ByteBufCodecs.INT.decode(buf);
                 long energy = ByteBufCodecs.VAR_LONG.decode(buf);
                 long fuel = ByteBufCodecs.VAR_LONG.decode(buf);
-                return new VehicleConfiguration(chassisId, parts, color, energy, fuel);
+                int wearCount = ByteBufCodecs.VAR_INT.decode(buf);
+                Map<String, Float> wear = wearCount > 0 ? new LinkedHashMap<>(wearCount) : Map.of();
+                for (int i = 0; i < wearCount; i++) {
+                    String hp = ByteBufCodecs.STRING_UTF8.decode(buf);
+                    float integrity = ByteBufCodecs.FLOAT.decode(buf);
+                    wear.put(hp, integrity);
+                }
+                return new VehicleConfiguration(chassisId, parts, color, energy, fuel, wear);
             }
     );
 }

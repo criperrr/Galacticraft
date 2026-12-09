@@ -48,7 +48,7 @@ public class DimensionTypeMixin {
     @ModifyVariable(method = "timeOfDay", at = @At("HEAD"), index = 1, argsOnly = true)
     private long changeTime(long value) {
         if (isMoon) {
-            return value / 16;
+            return value / 8;
         }
 
         return value;
