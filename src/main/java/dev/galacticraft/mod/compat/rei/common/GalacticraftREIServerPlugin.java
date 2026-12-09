@@ -53,6 +53,7 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
     public static final CategoryIdentifier<MetallurgyProcessDisplay> COMPOSITE_AUTOCLAVE = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.COMPOSITE_AUTOCLAVE);
     public static final CategoryIdentifier<IsruProcessDisplay> ELECTROLYTIC = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.ELECTROLYTIC);
     public static final CategoryIdentifier<IsruProcessDisplay> SABATIER = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.SABATIER);
+    public static final CategoryIdentifier<IsruProcessDisplay> GAS_PRESSURIZATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/gas_pressurization");
 
     @Override
     public void registerDisplaySerializer(DisplaySerializerRegistry registry) {

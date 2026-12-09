@@ -17,10 +17,10 @@
   "required_milestone": "zero_g_levitation_certified",
   "source_lab": "Geological Analyzer",
   "sp_cost": 530,
-  "summary": "Metallic M-type asteroid ilmenite cuts aerospace dry weight by 40% with titanium armor and COPVs.",
+  "summary": "Metallic M-type asteroid ilmenite cuts aerospace dry weight by 40% with titanium EVA armor and COPVs.",
   "title": "Asteroid Ilmenite Titanium Grade",
   "unlocks": [
-    "Titanium Armor & Tools",
+    "Hyperbaric Hazard EVA Suit",
     "Composite Autoclave",
     "COPV Pressure Vessels"
   ]

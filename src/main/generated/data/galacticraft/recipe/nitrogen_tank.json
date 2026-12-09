@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "V": {
+      "item": "galacticraft:atmospheric_valve"
+    }
+  },
+  "pattern": [
+    " V ",
+    "ASA",
+    "ASA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:nitrogen_tank"
+  }
+}

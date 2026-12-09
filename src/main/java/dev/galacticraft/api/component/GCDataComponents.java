@@ -120,6 +120,9 @@ public class GCDataComponents {
     public static final DataComponentType<PartWear> PART_WEAR = register("part_wear", b -> b
             .persistent(PartWear.CODEC)
             .networkSynchronized(PartWear.STREAM_CODEC));
+    public static final DataComponentType<Integer> RADIO_CHANNEL = register("radio_channel", b -> b
+            .persistent(ExtraCodecs.POSITIVE_INT)
+            .networkSynchronized(ByteBufCodecs.VAR_INT));
 
     private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> op) {
         return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, APIConstants.id(id), op.apply(DataComponentType.builder()).build());

@@ -67,6 +67,7 @@ public final class MachineMaintenanceRegistry {
             PartWearService.setExtraWearablePredicate(item ->
                     item instanceof VehiclePartItem
                             || item instanceof ModularRocketPartBlockItem
+                            || (item instanceof dev.galacticraft.mod.content.item.EvaRcsTankItem rcs && !rcs.isInfinite())
                             || isRegisteredMachinePart(item)
             );
             initialized = true;
@@ -128,6 +129,7 @@ public final class MachineMaintenanceRegistry {
         register(GCBlocks.CHEMICAL_LEACHING_PLANT, fluidChemSpec);
         register(GCBlocks.ISOTOPIC_CENTRIFUGE, fluidChemSpec);
         register(GCBlocks.FUEL_LOADER, fluidChemSpec);
+        register(GCBlocks.GAS_COMPRESSOR, fluidChemSpec);
 
         // 5. Compressors & Fabrication (1x BASIC_WAFER in NORMAL; 2x ACTUATOR_MODULE + 1x BASIC_WAFER in HARDCORE)
         MachineMaintenanceSpec fabricatorSpec = new MachineMaintenanceSpec(

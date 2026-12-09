@@ -42,14 +42,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Contract tests for the Galacticraft 5 v4 3D machine model fleet:
- * verifies 100% manifest coverage across all 54 machines, zero unknown kinematic animation types,
+ * verifies 100% manifest coverage across all 55 machines, zero unknown kinematic animation types,
  * legal atlas tile indices, and cached static {@link GCMachineShapes} tables.
  */
 class MachineV4ModelsAndMultiblocksTest {
     private static final Gson GSON = new Gson();
 
     @Test
-    void manifestCoversAll54MachinesWithValidAnimTypesAndAtlasTiles() throws Exception {
+    void manifestCoversAll55MachinesWithValidAnimTypesAndAtlasTiles() throws Exception {
         InputStream in = MachineV4ModelsAndMultiblocksTest.class.getResourceAsStream(
                 "/assets/galacticraft/models/machine_v4_anims.json"
         );
@@ -60,7 +60,7 @@ class MachineV4ModelsAndMultiblocksTest {
             root = GSON.fromJson(reader, JsonObject.class);
         }
         assertNotNull(root);
-        assertEquals(54, root.size(), "All 54 GC5 machines must have v4 animation definitions");
+        assertEquals(55, root.size(), "All 55 GC5 machines must have v4 animation definitions");
 
         int totalAnimated = 0;
         for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
@@ -166,7 +166,7 @@ class MachineV4ModelsAndMultiblocksTest {
         try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
             root = GSON.fromJson(reader, JsonObject.class);
         }
-        assertEquals(54, root.size(), "All 54 GC5 machines must have flat-hull IO face metadata");
+        assertEquals(55, root.size(), "All 55 GC5 machines must have flat-hull IO face metadata");
 
         String[] noSideConsoles = {
                 "station_controller", "launch_controller", "landing_pad_terminal",

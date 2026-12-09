@@ -421,6 +421,10 @@ public interface Translations {
         String NOT_ENOUGH_OXYGEN = "ui.galacticraft.status.not_enough_oxygen";
         String COLLECTING = "ui.galacticraft.status.collecting";
         String COMPRESSING_OXYGEN = "ui.galacticraft.status.compressing_oxygen";
+        String COMPRESSING_GAS = "ui.galacticraft.status.compressing_gas";
+        String NOT_ENOUGH_GAS = "ui.galacticraft.status.not_enough_gas";
+        String MISSING_GAS_TANK = "ui.galacticraft.status.missing_gas_tank";
+        String INCOMPATIBLE_GAS = "ui.galacticraft.status.incompatible_gas";
         String DECOMPRESSING = "ui.galacticraft.status.decompressing";
         String OXYGEN_DETECTED = "ui.galacticraft.status.oxygen_detected";
         String NO_OXYGEN_DETECTED = "ui.galacticraft.status.no_oxygen_detected";

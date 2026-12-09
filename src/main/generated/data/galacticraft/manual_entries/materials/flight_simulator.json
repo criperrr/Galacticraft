@@ -1,5 +1,5 @@
 {
-  "icon_item": "galacticraft:part_assembler",
+  "icon_item": "galacticraft:rocket_workbench",
   "id": "galacticraft:materials/flight_simulator",
   "order": 10,
   "pages": [
@@ -13,7 +13,7 @@
         "galacticraft:materials/advanced_composites"
       ],
       "showcase_items": [
-        "galacticraft:part_assembler",
+        "galacticraft:rocket_workbench",
         "galacticraft:aero_refurbishment_bench"
       ]
     },
@@ -24,7 +24,6 @@
     }
   ],
   "related_items": [
-    "galacticraft:part_assembler",
     "galacticraft:rocket_workbench",
     "galacticraft:aero_refurbishment_bench"
   ],

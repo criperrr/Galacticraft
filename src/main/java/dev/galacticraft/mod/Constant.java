@@ -474,6 +474,7 @@ public interface Constant {
         String OXYGEN_BUBBLE_DISTRIBUTOR = "oxygen_bubble_distributor";
         String OXYGEN_COLLECTOR = "oxygen_collector";
         String OXYGEN_COMPRESSOR = "oxygen_compressor";
+        String GAS_COMPRESSOR = "gas_compressor";
         String FOOD_CANNER = "food_canner";
         String OXYGEN_DECOMPRESSOR = "oxygen_decompressor";
         String OXYGEN_DETECTOR = "oxygen_detector";
@@ -862,6 +863,9 @@ public interface Constant {
         String MEDIUM_OXYGEN_TANK = "medium_oxygen_tank";
         String LARGE_OXYGEN_TANK = "large_oxygen_tank";
         String INFINITE_OXYGEN_TANK = "infinite_oxygen_tank";
+        String EVA_RCS_TANK = "eva_rcs_tank";
+        String INFINITE_RCS_TANK = "infinite_rcs_tank";
+        String NITROGEN_TANK = "nitrogen_tank";
 
         String EMERGENCY_KIT = "emergency_kit";
 
@@ -1653,6 +1657,7 @@ public interface Constant {
         String OXYGEN_DETECTOR_MENU = "oxygen_detector_menu";
         String BUBBLE_DISTRIBUTOR_MENU = "bubble_distributor_menu";
         String OXYGEN_COMPRESSOR_MENU = "oxygen_compressor_menu";
+        String GAS_COMPRESSOR_MENU = "gas_compressor_menu";
         String FOOD_CANNER_MENU = "food_canner_menu";
         String OXYGEN_DECOMPRESSOR_MENU = "oxygen_decompressor_menu";
         String OXYGEN_STORAGE_MODULE_MENU = "oxygen_storage_module_menu";
@@ -1826,6 +1831,7 @@ public interface Constant {
             String CENTRIFUGE = "centrifuge";
             String TELEMETRY_ANALYSIS = "telemetry_analysis";
             String EMERGENCY_KIT = "crafting_special_emergencykit";
+            String RCS_REFILL = "crafting_special_rcs_refill";
         }
     }
 

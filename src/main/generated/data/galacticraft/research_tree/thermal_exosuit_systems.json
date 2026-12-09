@@ -19,11 +19,11 @@
   "required_domain_points": 140,
   "source_lab": "Environmental Test Chamber",
   "sp_cost": 390,
-  "summary": "Multi-layer radiant foil and active coolant weave regulate body heat from -200C to +450C.",
-  "title": "Active Thermal Control Padding",
+  "summary": "Multi-layer radiant foil and active coolant regulators keep body heat nominal from -220C to +520C.",
+  "title": "Active Thermal Control Modules",
   "unlocks": [
-    "Thermal Padding T1",
-    "Cryo Mass Spectrometer",
-    "Isotopic Decay Counter"
+    "Thermal Regulator Mk.I/II",
+    "Cryo Heater Module",
+    "Cryo Mass Spectrometer"
   ]
 }

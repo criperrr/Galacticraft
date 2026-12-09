@@ -303,6 +303,19 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.GAS_COMPRESSOR)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('V', GCItems.ATMOSPHERIC_VALVE)
+                .define('C', GCItems.FLUID_CANISTER)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern("SVS")
+                .pattern("ACA")
+                .pattern("SWS")
+                .unlockedBy(getHasName(GCItems.ATMOSPHERIC_VALVE), has(GCItems.ATMOSPHERIC_VALVE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.OXYGEN_DECOMPRESSOR)
                 .define('S', GCItems.COMPRESSED_STEEL)
                 .define('R', Items.REDSTONE_TORCH)

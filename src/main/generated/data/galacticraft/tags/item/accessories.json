@@ -2,6 +2,10 @@
   "values": [
     "#galacticraft:frequency_modules",
     "#galacticraft:parachutes",
-    "#galacticraft:shield_controllers"
+    "#galacticraft:shield_controllers",
+    "galacticraft:eva_rcs_tank",
+    "galacticraft:infinite_rcs_tank",
+    "galacticraft:nitrogen_tank",
+    "galacticraft:sensor_glasses"
   ]
 }

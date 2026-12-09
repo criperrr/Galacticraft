@@ -129,7 +129,7 @@ public class AeroRefurbishmentBenchScreen extends GCMachineScreen<AeroRefurbishm
 
         String intText = hasPart ? ("INT " + integrityPct + "%") : "STANDBY";
         int intColor = !hasPart ? GCGuiTheme.TEXT_MUTED
-                : (integrityPct >= 80 ? GCGuiTheme.EMERALD : (integrityPct >= 50 ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CORAL));
+                : (integrityPct >= 50 ? GCGuiTheme.EMERALD : (integrityPct >= 15 ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CORAL));
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(intText), bx + 6, by + 85, intColor, 0.68F, 0, 50);
 
         int stripX = bx + 66;
@@ -141,17 +141,17 @@ public class AeroRefurbishmentBenchScreen extends GCMachineScreen<AeroRefurbishm
 
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 208, this.topPos + 68, GCGuiTheme.EMERALD, 0.68F, 1, 24);
 
-        // Contextual tooltips
+        // Contextual tooltips (localized 4-domain coverage: Suits, Vehicles, Machine Parts & Rockets)
         if (!hasPart && mouseIn(mouseX, mouseY, this.leftPos + 99, this.topPos + 50, 18, 18)) {
             this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Modular Rocket Part Input").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Insert any damaged or uncoated modular rocket part").withStyle(ChatFormatting.GRAY).getVisualOrderText()
+                    Component.translatable("tooltip.galacticraft.refurbish.part_input.title").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
+                    Component.translatable("tooltip.galacticraft.refurbish.part_input.desc").withStyle(ChatFormatting.GRAY).getVisualOrderText()
             ));
         } else if (!hasMat && mouseIn(mouseX, mouseY, this.leftPos + 59, this.topPos + 46, 18, 18)) {
             this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Repair Material or Coating").withStyle(ChatFormatting.GOLD).getVisualOrderText(),
-                    Component.literal("Repair: Hull Metal, Compressed Niobium, Ablative Tile").withStyle(ChatFormatting.GREEN).getVisualOrderText(),
-                    Component.literal("Coat: Lead, Ablative Tile, SOFI, Lonsdaleite, C-103").withStyle(ChatFormatting.AQUA).getVisualOrderText()
+                    Component.translatable("tooltip.galacticraft.refurbish.mat_input.title").withStyle(ChatFormatting.GOLD).getVisualOrderText(),
+                    Component.translatable("tooltip.galacticraft.refurbish.mat_input.repair").withStyle(ChatFormatting.GREEN).getVisualOrderText(),
+                    Component.translatable("tooltip.galacticraft.refurbish.mat_input.coat").withStyle(ChatFormatting.AQUA).getVisualOrderText()
             ));
         } else if (mouseIn(mouseX, mouseY, bx + 64, by + 83, 88, 12)) {
             this.setTooltipForNextRenderPass(List.of(

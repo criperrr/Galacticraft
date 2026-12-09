@@ -75,16 +75,16 @@ public record ToggleVisorPayload(boolean toggleAutoMode) implements C2SPayload {
 
         boolean nextOpen = !current.visorOpen();
         // Manual override disables auto-visor so it does not immediately fight the player
-        player.setAttached(GCAttachments.PLAYER_VISOR, new PlayerVisorAttachment(nextOpen, false));
+        player.setAttached(GCAttachments.PLAYER_VISOR, new PlayerVisorAttachment(nextOpen, false, current.rcsEnabled()));
         player.level().playSound(
                 null,
                 player.getX(),
                 player.getY() + player.getEyeHeight(),
                 player.getZ(),
-                nextOpen ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT,
+                dev.galacticraft.mod.content.GCSounds.SUIT_VISOR_SEAL,
                 SoundSource.PLAYERS,
-                0.32F,
-                nextOpen ? 1.65F : 1.30F
+                0.60F,
+                nextOpen ? 1.12F : 0.92F
         );
         player.displayClientMessage(
                 Component.translatable(nextOpen ? Translations.Suit.VISOR_OPENED : Translations.Suit.VISOR_CLOSED)

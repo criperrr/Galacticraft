@@ -44,7 +44,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -98,6 +97,10 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
     private float gc$wearAccumulator = 0.0F;
     @Unique
     private float gc$efficiencyThrottleAccum = 0.0F;
+    @Unique
+    private @Nullable MachineMaintenanceSnapshot gc$cachedSnapshot = null;
+    @Unique
+    private @Nullable GCModDifficulty gc$cachedSnapshotDifficulty = null;
 
     @Unique
     private MachineBlockEntity gc$self() {
@@ -399,7 +402,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
                 this.gc$refreshVisualCellsAndSync(true);
                 Level level = this.gc$self().getLevel();
                 if (level != null) {
-                    level.playSound(null, this.gc$self().getBlockPos(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 1.25F);
+                    level.playSound(null, this.gc$self().getBlockPos(), dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.BLOCKS, 0.55F, 1.15F);
                 }
             }
             return anySwapped;
@@ -413,7 +416,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
             this.gc$refreshVisualCellsAndSync(true);
             Level level = this.gc$self().getLevel();
             if (level != null) {
-                level.playSound(null, this.gc$self().getBlockPos(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.65F, 1.3F);
+                level.playSound(null, this.gc$self().getBlockPos(), dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.BLOCKS, 0.50F, 1.25F);
             }
         }
         return changed;
@@ -611,7 +614,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
         this.gc$refreshVisualCellsAndSync(true);
         Level level = this.gc$self().getLevel();
         if (level != null) {
-            level.playSound(null, this.gc$self().getBlockPos(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.55F, 1.35F);
+            level.playSound(null, this.gc$self().getBlockPos(), dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.BLOCKS, 0.60F, 1.05F);
         }
         player.displayClientMessage(
                 Component.translatable("message.galacticraft.repair_kit.repaired", target.getHoverName(), Math.round(lowest), Math.round(after))
@@ -628,6 +631,9 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
             return MachineMaintenanceSnapshot.EMPTY;
         }
         this.gc$ensureComponentsInitialized(difficulty);
+        if (this.gc$cachedSnapshot != null && this.gc$cachedSnapshotDifficulty == difficulty) {
+            return this.gc$cachedSnapshot;
+        }
         int size = this.gc$installedComponents != null ? this.gc$installedComponents.size() : 0;
         List<MachineMaintenanceSnapshot.SlotSnapshot> slotViews = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
@@ -653,7 +659,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
         int cols = this.gc$hardcoreLayout ? spec.gridCols() : 1;
         int rows = this.gc$hardcoreLayout ? spec.gridRows() : 1;
         int effPct = Math.round(this.gc$getMaintenanceEfficiency(difficulty) * 100.0F);
-        return new MachineMaintenanceSnapshot(
+        MachineMaintenanceSnapshot snapshot = new MachineMaintenanceSnapshot(
                 true,
                 this.gc$hardcoreLayout,
                 difficulty == GCModDifficulty.EASY,
@@ -662,6 +668,9 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
                 effPct,
                 slotViews
         );
+        this.gc$cachedSnapshot = snapshot;
+        this.gc$cachedSnapshotDifficulty = difficulty;
+        return snapshot;
     }
 
     @Override
@@ -681,6 +690,20 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
                 this.gc$installedComponents.set(i, ItemStack.EMPTY);
             }
         }
+        this.gc$cachedSnapshot = null;
+        this.gc$cachedSnapshotDifficulty = null;
+    }
+
+    @Override
+    public void gc$clearInstalledComponents() {
+        if (this.gc$installedComponents == null) {
+            return;
+        }
+        for (int i = 0; i < this.gc$installedComponents.size(); i++) {
+            this.gc$installedComponents.set(i, ItemStack.EMPTY);
+        }
+        this.gc$cachedSnapshot = null;
+        this.gc$cachedSnapshotDifficulty = null;
     }
 
     @Unique
@@ -688,7 +711,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
         Level level = this.gc$self().getLevel();
         BlockPos pos = this.gc$self().getBlockPos();
         if (level instanceof ServerLevel serverLevel) {
-            serverLevel.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7F, wasSwap ? 1.15F : 1.35F);
+            serverLevel.playSound(null, pos, dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.BLOCKS, 0.58F, wasSwap ? 1.00F : 1.18F);
             serverLevel.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
                     pos.getX() + 0.5D, pos.getY() + 0.85D, pos.getZ() + 0.5D,
@@ -705,6 +728,8 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
 
     @Unique
     private void gc$refreshVisualCellsAndSync(boolean sendBlockUpdate) {
+        this.gc$cachedSnapshot = null;
+        this.gc$cachedSnapshotDifficulty = null;
         MachineBlockEntity self = this.gc$self();
         if (this.gc$installedComponents != null) {
             int size = this.gc$installedComponents.size();

@@ -99,6 +99,11 @@ public class GCInteractionEventHandlers {
     public static InteractionResult equipAccessory(Player player, Level level, InteractionHand hand, TamableAnimal animal, ItemStack itemStack) {
         Container inv = animal.galacticraft$getGearInv();
         for (int slot = 0; slot < inv.getContainerSize(); ++slot) {
+            if (slot == GCAccessorySlots.PET_THERMAL_SLOT) {
+                if (itemStack.getItem() instanceof dev.galacticraft.api.suit.SpaceSuitModule) {
+                    continue;
+                }
+            }
             int i = (slot == GCAccessorySlots.PET_THERMAL_SLOT) ? GCAccessorySlots.THERMAL_ARMOR_SLOT_START + 1 : slot;
             if (itemStack.is(GCAccessorySlots.SLOT_TAGS.get(i))) {
                 ItemStack itemStack2 = inv.getItem(slot);

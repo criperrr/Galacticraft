@@ -31,30 +31,40 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Per-player synchronized visor state (manual open/closed + optional auto-visor toggle).
- * Synced to all tracking clients so multiplayer observers see visor animations in real time.
+ * Per-player synchronized visor and EVA RCS state (manual visor open/closed, optional auto-visor,
+ * and EVA SAFER RCS thruster enable toggle). Synced to all tracking clients in real time.
  */
 @SuppressWarnings("UnstableApiUsage")
-public record PlayerVisorAttachment(boolean visorOpen, boolean autoVisor) {
-    public static final PlayerVisorAttachment DEFAULT = new PlayerVisorAttachment(false, false);
+public record PlayerVisorAttachment(boolean visorOpen, boolean autoVisor, boolean rcsEnabled) {
+    public static final PlayerVisorAttachment DEFAULT = new PlayerVisorAttachment(false, false, true);
+
+    public PlayerVisorAttachment(boolean visorOpen, boolean autoVisor) {
+        this(visorOpen, autoVisor, true);
+    }
 
     public static final Codec<PlayerVisorAttachment> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("visor_open", false).forGetter(PlayerVisorAttachment::visorOpen),
-            Codec.BOOL.optionalFieldOf("auto_visor", false).forGetter(PlayerVisorAttachment::autoVisor)
+            Codec.BOOL.optionalFieldOf("auto_visor", false).forGetter(PlayerVisorAttachment::autoVisor),
+            Codec.BOOL.optionalFieldOf("rcs_enabled", true).forGetter(PlayerVisorAttachment::rcsEnabled)
     ).apply(instance, PlayerVisorAttachment::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PlayerVisorAttachment> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, PlayerVisorAttachment::visorOpen,
             ByteBufCodecs.BOOL, PlayerVisorAttachment::autoVisor,
+            ByteBufCodecs.BOOL, PlayerVisorAttachment::rcsEnabled,
             PlayerVisorAttachment::new
     );
 
     public @NotNull PlayerVisorAttachment withVisorOpen(boolean open) {
-        return new PlayerVisorAttachment(open, this.autoVisor);
+        return new PlayerVisorAttachment(open, this.autoVisor, this.rcsEnabled);
     }
 
     public @NotNull PlayerVisorAttachment withAutoVisor(boolean auto) {
-        return new PlayerVisorAttachment(this.visorOpen, auto);
+        return new PlayerVisorAttachment(this.visorOpen, auto, this.rcsEnabled);
+    }
+
+    public @NotNull PlayerVisorAttachment withRcsEnabled(boolean enabled) {
+        return new PlayerVisorAttachment(this.visorOpen, this.autoVisor, enabled);
     }
 
     public static @NotNull PlayerVisorAttachment get(@NotNull LivingEntity entity) {
@@ -70,6 +80,10 @@ public record PlayerVisorAttachment(boolean visorOpen, boolean autoVisor) {
         return get(entity).autoVisor();
     }
 
+    public static boolean isRcsEnabled(@NotNull LivingEntity entity) {
+        return get(entity).rcsEnabled();
+    }
+
     public static void setVisorOpen(@NotNull LivingEntity entity, boolean open) {
         PlayerVisorAttachment current = get(entity);
         if (current.visorOpen() != open) {
@@ -81,6 +95,13 @@ public record PlayerVisorAttachment(boolean visorOpen, boolean autoVisor) {
         PlayerVisorAttachment current = get(entity);
         if (current.autoVisor() != auto) {
             entity.setAttached(GCAttachments.PLAYER_VISOR, current.withAutoVisor(auto));
+        }
+    }
+
+    public static void setRcsEnabled(@NotNull LivingEntity entity, boolean enabled) {
+        PlayerVisorAttachment current = get(entity);
+        if (current.rcsEnabled() != enabled) {
+            entity.setAttached(GCAttachments.PLAYER_VISOR, current.withRcsEnabled(enabled));
         }
     }
 }

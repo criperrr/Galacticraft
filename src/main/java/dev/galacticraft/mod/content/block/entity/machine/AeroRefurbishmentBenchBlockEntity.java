@@ -203,7 +203,8 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
             this.progress = 0;
             this.operationMode = MODE_IDLE;
             this.activeCoatingId = COATING_NONE;
-            boolean alreadyNominal = curIntegrity >= maxIntegrity - 0.01;
+            boolean alreadyNominal = curIntegrity >= maxIntegrity - 0.01
+                    && !(partStack.isDamageableItem() && partStack.getDamageValue() > 0);
             return alreadyNominal ? GCMachineStatuses.PART_ALREADY_NOMINAL : MachineStatuses.INVALID_RECIPE;
         }
 
@@ -238,6 +239,7 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
             }
             this.progress = 0;
             this.setChanged();
+            level.playSound(null, pos, dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, net.minecraft.sounds.SoundSource.BLOCKS, 0.55F, 1.05F);
             return plan.mode() == MODE_COAT ? GCMachineStatuses.APPLYING_COATING : GCMachineStatuses.REFURBISHING;
         }
 
@@ -275,7 +277,8 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
                 return null;
             }
             float integrity = PartWearService.getIntegrity(partStack);
-            if (integrity >= PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON) {
+            boolean hasVanillaDamage = partStack.isDamageableItem() && partStack.getDamageValue() > 0;
+            if (integrity >= PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON && !hasVanillaDamage) {
                 return null;
             }
             if (!isGeneralRefurbishMaterial(materialStack)) {
@@ -283,6 +286,9 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
             }
             ItemStack output = partStack.copyWithCount(1);
             PartWearService.repairFull(output);
+            if (output.isDamageableItem()) {
+                output.setDamageValue(0);
+            }
             return new RefurbishPlan(MODE_REPAIR, COATING_NONE, REPAIR_TICKS, output);
         }
 

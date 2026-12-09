@@ -33,6 +33,7 @@ import dev.emi.emi.api.stack.Comparison;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.api.block.entity.PipeColor;
 import dev.galacticraft.mod.compat.PipeColorVariants;
@@ -67,6 +68,7 @@ import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluids;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -288,6 +290,19 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
                 Constant.id("/" + Constant.Recipe.Serializer.EMERGENCY_KIT),
                 true
         ));
+
+        // Shapeless EVA RCS & Auxiliary Nitrogen Tank refill recipes in EMI
+        ItemStack emptyRcs = new ItemStack(GCItems.EVA_RCS_TANK);
+        ItemStack emptyN2 = new ItemStack(GCItems.NITROGEN_TANK);
+        ItemStack fullN2 = dev.galacticraft.mod.content.item.NitrogenTankItem.createFilled();
+        ItemStack n2Can = dev.galacticraft.mod.recipe.RcsRefillRecipe.filledNitrogenCanister();
+        ItemStack o2Can = dev.galacticraft.mod.recipe.RcsRefillRecipe.filledOxygenCanister();
+        ItemStack fullRcsN2 = dev.galacticraft.mod.content.item.EvaRcsTankItem.createFilledTank(GCItems.EVA_RCS_TANK, Gases.NITROGEN);
+        ItemStack fullRcsO2 = dev.galacticraft.mod.content.item.EvaRcsTankItem.createFilledTank(GCItems.EVA_RCS_TANK, Gases.OXYGEN);
+        registry.addRecipe(new EmiCraftingRecipe(List.of(EmiStack.of(emptyRcs), EmiStack.of(n2Can)), EmiStack.of(fullRcsN2), Constant.id("/rcs_refill_n2_canister"), true));
+        registry.addRecipe(new EmiCraftingRecipe(List.of(EmiStack.of(emptyRcs), EmiStack.of(fullN2)), EmiStack.of(fullRcsN2), Constant.id("/rcs_refill_n2_tank"), true));
+        registry.addRecipe(new EmiCraftingRecipe(List.of(EmiStack.of(emptyRcs), EmiStack.of(o2Can)), EmiStack.of(fullRcsO2), Constant.id("/rcs_refill_o2_canister"), true));
+        registry.addRecipe(new EmiCraftingRecipe(List.of(EmiStack.of(emptyN2), EmiStack.of(n2Can)), EmiStack.of(fullN2), Constant.id("/nitrogen_tank_refill"), true));
 
         for (DyeColor color : DyeColor.values()) {
             registry.addRecipe(new FlagEmiRecipe(color));

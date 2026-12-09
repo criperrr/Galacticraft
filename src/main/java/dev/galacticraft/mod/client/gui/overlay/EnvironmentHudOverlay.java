@@ -85,16 +85,43 @@ public final class EnvironmentHudOverlay {
     private static final int HOTBAR_HALF_W = 91;
     private static final int OFFHAND_RESERVE = 29;
 
+    // Pass 3 perf: cached formatted Components rebuilt only when the delta-synced payload reference changes
+    private static PlayerEnvironmentSyncPayload cachedPayload = null;
+    private static Component cachedAmbTempComp = Component.empty();
+    private static Component cachedBodyTempComp = Component.empty();
+    private static Component cachedPresComp = Component.empty();
+    private static Component cachedRadComp = Component.empty();
+    private static Component cachedDoseComp = Component.empty();
+
     private EnvironmentHudOverlay() {
+    }
+
+    public static void reset() {
+        cachedPayload = null;
+    }
+
+    private static void ensureCachedText(@NotNull PlayerEnvironmentSyncPayload data) {
+        if (data == cachedPayload) {
+            return;
+        }
+        cachedPayload = data;
+        cachedAmbTempComp = Component.literal(String.format(Locale.ROOT, "%+.0f\u00B0C", data.ambientTempC()));
+        cachedBodyTempComp = Component.translatable(
+                Translations.Environment.HUD_BODY_SHORT,
+                String.format(Locale.ROOT, "%.1f", data.bodyTempC())
+        );
+        cachedPresComp = Component.literal(formatPressure(data.pressureAtm()));
+        cachedRadComp = Component.literal(formatRad(data.radiationMSvPerHour()));
+        cachedDoseComp = Component.literal(String.format(Locale.ROOT, "%.0fmSv", data.accumulatedDoseMSv()));
     }
 
     public static void onHudRender(@NotNull GuiGraphics graphics, @NotNull DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.level == null || mc.player == null
-                || mc.player.isSpectator() || mc.player.isCreative()) {
+        if (mc.options.hideGui || mc.level == null || mc.player == null || mc.player.isSpectator()) {
             return;
         }
-        if (mc.player.getVehicle() instanceof LanderEntity) {
+        if (mc.player.getVehicle() instanceof LanderEntity
+                || mc.player.getVehicle() instanceof dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity) {
             return;
         }
         if (!ClientEnvironmentState.shouldShowHud()) {
@@ -105,6 +132,7 @@ public final class EnvironmentHudOverlay {
         if (data == null) {
             return;
         }
+        ensureCachedText(data);
 
         GCModDifficulty difficulty = ClientDifficultyState.getCurrentDifficulty();
         int screenW = mc.getWindow().getGuiScaledWidth();
@@ -116,7 +144,16 @@ public final class EnvironmentHudOverlay {
         int vehicleRightReserveH = computeVehicleRightHudHeight(vehicle);
         boolean hasOffhand = !mc.player.getOffhandItem().isEmpty();
 
-        switch (difficulty.hudMode()) {
+        // Creative mode shows clean Essential planetary readouts (no panic alerts); Sensor Glasses unlocks Essential in Hardcore
+        GCModDifficulty.HudMode mode = mc.player.isCreative()
+                ? GCModDifficulty.HudMode.ESSENTIAL
+                : difficulty.hudMode();
+        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS
+                && dev.galacticraft.mod.content.item.SensorGlassesItem.isWearing(mc.player)) {
+            mode = GCModDifficulty.HudMode.ESSENTIAL;
+        }
+
+        switch (mode) {
             case FULL -> renderFullWings(graphics, mc.font, data, screenW, screenH, vehicleRightReserveH, hasOffhand, animSeconds);
             case ESSENTIAL -> renderEssentialWings(graphics, mc.font, data, screenW, screenH, vehicleRightReserveH, hasOffhand);
             case MINIMAL_ICONS -> renderHardcoreIcons(graphics, data, screenW, screenH, vehicleRightReserveH, hasOffhand, animSeconds);
@@ -168,12 +205,13 @@ public final class EnvironmentHudOverlay {
         int pillH = 20;
         int leftW = 112;
         int rightW = 114;
-        int leftBottomY = screenH - 4;
+        boolean narrowScreen = screenW < (HOTBAR_HALF_W * 2 + leftW + rightW + (hasOffhand ? OFFHAND_RESERVE : 0) + 20);
+        int leftBottomY = narrowScreen ? (screenH - 28) : (screenH - 4);
         boolean inVehicle = vehicleRightReserveH > 0;
         int rightBottomY = inVehicle ? (screenH - vehicleRightReserveH) : leftBottomY;
 
-        int leftX = computeLeftWingX(screenW, leftW, hasOffhand);
-        int rightX = computeRightWingX(screenW, rightW, inVehicle);
+        int leftX = narrowScreen ? 4 : computeLeftWingX(screenW, leftW, hasOffhand);
+        int rightX = narrowScreen ? (screenW - rightW - 4) : computeRightWingX(screenW, rightW, inVehicle);
 
         // Predictive breach timer or active breach banner above left wing
         boolean showBreach = !sheltered && data.pressureGraceTicks() > 0 && data.pressureGraceMaxTicks() > 0;
@@ -193,24 +231,18 @@ public final class EnvironmentHudOverlay {
         int tempCol = hazardColor(tempDanger, tempAlert);
         drawPill(graphics, leftX, tempY, leftW, pillH, tempCol, true, false);
         GCGuiTheme.drawBlendedSprite(graphics, tempIcon(data, tempDanger, tempAlert), leftX + 5, tempY + 2, 16, 16);
-        String ambStr = String.format(Locale.ROOT, "%+.0f\u00B0C", data.ambientTempC());
-        Component bodyComp = Component.translatable(
-                Translations.Environment.HUD_BODY_SHORT,
-                String.format(Locale.ROOT, "%.1f", data.bodyTempC())
-        );
-        GCGuiTheme.drawScaledText(graphics, font, Component.literal(ambStr), leftX + 23, tempY + 6, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, 38);
-        GCGuiTheme.drawScaledText(graphics, font, bodyComp, leftX + leftW - 5, tempY + 7, tempCol, 0.68F, 2, 46);
+        GCGuiTheme.drawScaledText(graphics, font, cachedAmbTempComp, leftX + 23, tempY + 6, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, 38);
+        GCGuiTheme.drawScaledText(graphics, font, cachedBodyTempComp, leftX + leftW - 5, tempY + 7, tempCol, 0.68F, 2, 46);
 
         // Left-Bottom: Pressure + Type (VACUUM / HYPERB. / NOMINAL)
         int presY = leftBottomY - pillH;
         int presCol = hazardColor(presDanger, presAlert);
         drawPill(graphics, leftX, presY, leftW, pillH, presCol, true, false);
         GCGuiTheme.drawBlendedSprite(graphics, pressureIcon(presDanger, presAlert), leftX + 5, presY + 2, 16, 16);
-        String presStr = formatPressure(data.pressureAtm());
         Component presTag = sheltered ? LABEL_NOMINAL
                 : (data.pressureAtm() < EnvironmentSnapshot.VACUUM_THRESHOLD_ATM ? LABEL_VACUUM
                 : (data.pressureAtm() > EnvironmentSnapshot.HYPERBARIC_THRESHOLD_ATM ? LABEL_HYPERBARIC : LABEL_NOMINAL));
-        GCGuiTheme.drawScaledText(graphics, font, Component.literal(presStr), leftX + 23, presY + 6, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, 44);
+        GCGuiTheme.drawScaledText(graphics, font, cachedPresComp, leftX + 23, presY + 6, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, 44);
         GCGuiTheme.drawScaledText(graphics, font, presTag, leftX + leftW - 5, presY + 7, presCol, 0.68F, 2, 38);
 
         // Right-Top: Sealed / Exposed status (docked cleanly above vehicle HUD when riding)
@@ -226,10 +258,8 @@ public final class EnvironmentHudOverlay {
         int radCol = (radDanger || radAlert) ? hazardColor(radDanger, radAlert) : GCGuiTheme.INDIGO;
         drawPill(graphics, rightX, radY, rightW, pillH, radCol, true, false);
         GCGuiTheme.drawBlendedSprite(graphics, radiationIcon(radDanger, radAlert), rightX + 5, radY + 2, 16, 16);
-        String radStr = formatRad(data.radiationMSvPerHour());
-        String doseStr = String.format(Locale.ROOT, "%.0fmSv", data.accumulatedDoseMSv());
-        GCGuiTheme.drawScaledText(graphics, font, Component.literal(radStr), rightX + 23, radY + 5, GCGuiTheme.TEXT_PRIMARY, 0.78F, 0, 52);
-        GCGuiTheme.drawScaledText(graphics, font, Component.literal(doseStr), rightX + rightW - 5, radY + 5, 0xFFB9C8DE, 0.68F, 2, 34);
+        GCGuiTheme.drawScaledText(graphics, font, cachedRadComp, rightX + 23, radY + 5, GCGuiTheme.TEXT_PRIMARY, 0.78F, 0, 52);
+        GCGuiTheme.drawScaledText(graphics, font, cachedDoseComp, rightX + rightW - 5, radY + 5, 0xFFB9C8DE, 0.68F, 2, 34);
         drawDoseMicroBar(graphics, rightX + 23, radY + pillH - 4, rightW - 28, data.accumulatedDoseMSv());
     }
 
@@ -257,12 +287,13 @@ public final class EnvironmentHudOverlay {
         int pillH = 20;
         int leftW = 74;
         int rightW = 82;
-        int leftBottomY = screenH - 4;
+        boolean narrowScreen = screenW < (HOTBAR_HALF_W * 2 + leftW + rightW + (hasOffhand ? OFFHAND_RESERVE : 0) + 20);
+        int leftBottomY = narrowScreen ? (screenH - 28) : (screenH - 4);
         boolean inVehicle = vehicleRightReserveH > 0;
         int rightBottomY = inVehicle ? (screenH - vehicleRightReserveH) : leftBottomY;
 
-        int leftX = computeLeftWingX(screenW, leftW, hasOffhand);
-        int rightX = computeRightWingX(screenW, rightW, inVehicle);
+        int leftX = narrowScreen ? 4 : computeLeftWingX(screenW, leftW, hasOffhand);
+        int rightX = narrowScreen ? (screenW - rightW - 4) : computeRightWingX(screenW, rightW, inVehicle);
 
         int tempY = leftBottomY - pillH * 2 - 3;
         int presY = leftBottomY - pillH;
@@ -272,8 +303,7 @@ public final class EnvironmentHudOverlay {
         drawPill(graphics, leftX, tempY, leftW, pillH, tempCol, true, false);
         GCGuiTheme.drawBlendedSprite(graphics, tempIcon(data, tempDanger, tempAlert), leftX + 5, tempY + 2, 16, 16);
         GCGuiTheme.drawScaledText(
-                graphics, font,
-                Component.literal(String.format(Locale.ROOT, "%+.0f\u00B0C", data.ambientTempC())),
+                graphics, font, cachedAmbTempComp,
                 leftX + 24, tempY + 6, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, leftW - 28
         );
 
@@ -282,8 +312,7 @@ public final class EnvironmentHudOverlay {
         drawPill(graphics, leftX, presY, leftW, pillH, presCol, true, false);
         GCGuiTheme.drawBlendedSprite(graphics, pressureIcon(presDanger, presAlert), leftX + 5, presY + 2, 16, 16);
         GCGuiTheme.drawScaledText(
-                graphics, font,
-                Component.literal(formatPressure(data.pressureAtm())),
+                graphics, font, cachedPresComp,
                 leftX + 24, presY + 6, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, leftW - 28
         );
 
@@ -300,7 +329,7 @@ public final class EnvironmentHudOverlay {
         int radCol = (radDanger || radAlert) ? hazardColor(radDanger, radAlert) : GCGuiTheme.INDIGO;
         drawPill(graphics, rightX, radY, rightW, pillH, radCol, true, false);
         GCGuiTheme.drawBlendedSprite(graphics, radiationIcon(radDanger, radAlert), rightX + 5, radY + 2, 16, 16);
-        GCGuiTheme.drawScaledText(graphics, font, Component.literal(formatRad(data.radiationMSvPerHour())), rightX + 24, radY + 5, GCGuiTheme.TEXT_PRIMARY, 0.78F, 0, rightW - 28);
+        GCGuiTheme.drawScaledText(graphics, font, cachedRadComp, rightX + 24, radY + 5, GCGuiTheme.TEXT_PRIMARY, 0.78F, 0, rightW - 28);
         drawDoseMicroBar(graphics, rightX + 24, radY + pillH - 4, rightW - 29, data.accumulatedDoseMSv());
     }
 

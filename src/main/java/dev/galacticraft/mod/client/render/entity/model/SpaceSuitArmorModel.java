@@ -141,7 +141,7 @@ public final class SpaceSuitArmorModel {
             this.chestMonitorW = 2.85F;
             this.chestMonitorH = 1.70F;
         } else if (tier == SpaceSuitTier.EVA_HYPERBARIC_HAZARD) {
-            this.chestMonitorZ = -4.96F;
+            this.chestMonitorZ = -4.85F;
             this.chestMonitorY = 2.95F;
             this.chestMonitorW = 3.70F;
             this.chestMonitorH = 2.15F;
@@ -484,12 +484,26 @@ public final class SpaceSuitArmorModel {
                             .texOffs(U_LOUVRES, V_LOUVRES).addBox(-5.1F, -0.48F, -0.38F, 4.3F, 1.00F, 0.70F)
                             .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(-4.8F, -0.20F, -0.44F, 3.8F, 0.38F, 0.82F),
                     PartPose.offset(-3.7F, 6.2F, wingZ));
+        }
+
+        // NASA SAFER cold-gas RCS module mounted cleanly around/beneath the PLSS on ALL 4 EVA tiers
+        if (!iva) {
+            float rcsBackZ = (tier == SpaceSuitTier.EVA_HYPERBARIC_HAZARD) ? 7.45F : 6.15F;
             bodyPart.addOrReplaceChild("rcs_pod",
                     CubeListBuilder.create()
-                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(-5.0F, 0.5F, 6.1F, 1.0F, 1.0F, 1.0F)
-                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(4.0F, 0.5F, 6.1F, 1.0F, 1.0F, 1.0F)
-                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(-5.0F, 8.6F, 6.1F, 1.0F, 1.0F, 1.0F)
-                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(4.0F, 8.6F, 6.1F, 1.0F, 1.0F, 1.0F),
+                            // Lower SAFER wrap-around chassis & twin GN2 cylinders
+                            .texOffs(U_CARBON, V_CARBON).addBox(-4.6F, 8.2F, rcsBackZ - 1.5F, 9.2F, 2.8F, 2.0F)
+                            .texOffs(U_METAL, V_METAL).addBox(-5.4F, 2.0F, rcsBackZ - 1.1F, 1.4F, 7.2F, 1.6F)
+                            .texOffs(U_METAL, V_METAL).addBox(4.0F, 2.0F, rcsBackZ - 1.1F, 1.4F, 7.2F, 1.6F)
+                            // 4 Corner quad-thruster nozzle pods with subtle cyan/emissive status rings
+                            .texOffs(U_DARK, V_DARK).addBox(-5.8F, 0.6F, rcsBackZ - 0.6F, 1.5F, 1.5F, 1.5F)
+                            .texOffs(U_DARK, V_DARK).addBox(4.3F, 0.6F, rcsBackZ - 0.6F, 1.5F, 1.5F, 1.5F)
+                            .texOffs(U_DARK, V_DARK).addBox(-5.8F, 8.6F, rcsBackZ - 0.6F, 1.5F, 1.5F, 1.5F)
+                            .texOffs(U_DARK, V_DARK).addBox(4.3F, 8.6F, rcsBackZ - 0.6F, 1.5F, 1.5F, 1.5F)
+                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(-5.55F, 0.85F, rcsBackZ + 0.55F, 1.0F, 1.0F, 0.5F)
+                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(4.55F, 0.85F, rcsBackZ + 0.55F, 1.0F, 1.0F, 0.5F)
+                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(-5.55F, 8.85F, rcsBackZ + 0.55F, 1.0F, 1.0F, 0.5F)
+                            .texOffs(U_EMISSIVE, V_EMISSIVE).addBox(4.55F, 8.85F, rcsBackZ + 0.55F, 1.0F, 1.0F, 0.5F),
                     PartPose.ZERO);
         }
     }

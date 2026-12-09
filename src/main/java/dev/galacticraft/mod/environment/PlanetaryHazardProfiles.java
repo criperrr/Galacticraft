@@ -176,8 +176,18 @@ public final class PlanetaryHazardProfiles {
                     : 1.0F;
             radMSvH = profile.baseRadMSvH() * depthAttenuation * clampedCover;
         } else {
-            // In vacuum/thin-atmosphere worlds, shade dramatically cuts direct solar heating
-            float effectiveSolar = canSeeSky ? clampedDay : (profile.basePressureAtm() < 0.25F ? clampedDay * 0.15F : clampedDay * 0.65F);
+            // Airless bodies (< 0.01 atm) have zero convective heat retention:
+            // direct sunlight snaps sharply to full sunlit temperature, while any shadow or night drops instantly to cryogenic nightTempC.
+            float effectiveSolar;
+            if (profile.basePressureAtm() < 0.01F) {
+                if (!canSeeSky || clampedDay <= 0.08F) {
+                    effectiveSolar = 0.0F;
+                } else {
+                    effectiveSolar = Mth.clamp((clampedDay - 0.08F) / 0.22F, 0.0F, 1.0F);
+                }
+            } else {
+                effectiveSolar = canSeeSky ? clampedDay : (profile.basePressureAtm() < 0.25F ? clampedDay * 0.15F : clampedDay * 0.65F);
+            }
             ambientTempC = Mth.lerp(effectiveSolar, profile.nightTempC(), profile.dayTempC());
             if (profile.volcanicHotspots() && clampedHotspot > 0.0F) {
                 // Io active volcanic plumes / lava fields can reach +600 C locally
@@ -211,5 +221,14 @@ public final class PlanetaryHazardProfiles {
         double angle = (cycle / 24000.0D) * (Math.PI * 2.0D);
         // sin(angle) is +1 at 6000 (noon), 0 at 0/12000 (dawn/dusk), -1 at 18000 (midnight)
         return (float) Mth.clamp((Math.sin(angle) + 1.0D) * 0.5D, 0.0D, 1.0D);
+    }
+
+    /**
+     * Converts Minecraft's planetary sun angle ({@code level.getSunAngle(1.0F)}, where {@code 0} is solar noon
+     * and {@code PI} is midnight) into a smooth solar illumination factor in {@code [0.0, 1.0]},
+     * keeping ambient temperature locked 1:1 with the visible Sun and Solar Panel generation on every body.
+     */
+    public static float computeDayFactorFromSunAngle(float sunAngleRad) {
+        return (float) Mth.clamp((Math.cos(sunAngleRad) + 1.0D) * 0.5D, 0.0D, 1.0D);
     }
 }

@@ -40,7 +40,7 @@ import java.util.List;
 
 public class InfiniteOxygenTankItem extends OxygenTankItem implements Storage<FluidVariant>, StorageView<FluidVariant> {
     public InfiniteOxygenTankItem(Properties settings) {
-        super(settings, Long.MAX_VALUE);
+        super(settings, Long.MAX_VALUE, 0, 0.0F);
     }
 
     @Override

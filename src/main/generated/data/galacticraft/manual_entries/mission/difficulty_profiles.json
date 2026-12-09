@@ -1,0 +1,31 @@
+{
+  "icon_item": "galacticraft:sensor_glasses",
+  "id": "galacticraft:mission/difficulty_profiles",
+  "order": 12,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.difficulty_profiles.body1",
+      "callout": "manual.galacticraft.entry.difficulty_profiles.info1",
+      "heading": "manual.galacticraft.entry.difficulty_profiles.h1",
+      "link_entries": [
+        "galacticraft:mission/planetary_hazards",
+        "galacticraft:materials/spacesuits_and_gear",
+        "galacticraft:machines/part_wear_maintenance"
+      ],
+      "showcase_items": [
+        "galacticraft:sensor_glasses",
+        "galacticraft:eva_orbital_helmet",
+        "galacticraft:aerospace_repair_kit",
+        "galacticraft:blue_solar_wafer"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:sensor_glasses",
+    "galacticraft:aerospace_repair_kit",
+    "galacticraft:blue_solar_wafer"
+  ],
+  "tab": "mission",
+  "title_key": "manual.galacticraft.entry.difficulty_profiles.title"
+}

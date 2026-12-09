@@ -45,6 +45,7 @@ public class GCClientPacketReceiver {
         register(StationControllerSyncPayload.TYPE);
         register(SyncDifficultyPayload.TYPE);
         register(PlayerEnvironmentSyncPayload.TYPE);
+        register(SensorMachineTelemetrySyncPayload.TYPE);
     }
 
     public static <P extends S2CPayload> void register(CustomPacketPayload.Type<P> type) {

@@ -53,6 +53,10 @@ public final class ClientDifficultyState {
             pendingOpen = true;
         } else if (chosen) {
             pendingOpen = false;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof DifficultySelectionScreen) {
+                mc.setScreen(null);
+            }
         }
     }
 

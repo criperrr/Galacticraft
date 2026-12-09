@@ -512,6 +512,7 @@ public class GCModelProvider extends FabricModelProvider {
 
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_COLLECTOR);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_COMPRESSOR);
+        createV4ActiveMachine(generator, GCBlocks.GAS_COMPRESSOR);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_DECOMPRESSOR);
         createV4ResourceStorageBlock(generator, GCBlocks.OXYGEN_STORAGE_MODULE);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_SEALER);
@@ -1121,6 +1122,9 @@ public class GCModelProvider extends FabricModelProvider {
         }
 
         generator.generateFlatItem(GCItems.SENSOR_GLASSES, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EVA_RCS_TANK, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.INFINITE_RCS_TANK, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.NITROGEN_TANK, ModelTemplates.FLAT_ITEM);
 
         // DUAL-LINE 3D SPACE SUITS (2 IVA + 4 EVA)
         generator.generateFlatItem(GCItems.IVA_FLIGHT_HELMET, ModelTemplates.FLAT_ITEM);

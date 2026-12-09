@@ -144,6 +144,10 @@ public final class OrbitalZeroGMovementHelper {
         if (!GravityFieldLookup.isZeroGravity(level, player.getX(), player.getY() + 0.5D, player.getZ())) {
             return false;
         }
+        // EVA spacewalks stay upright ("em pé") like a NASA EMU/SAFER astronaut instead of horizontal swimming
+        if (dev.galacticraft.mod.content.item.EvaRcsTankItem.isWearingEvaChestplate(player)) {
+            return false;
+        }
         return !ZeroGPropulsionProvider.isAnyMagneticallyAnchored(player);
     }
 

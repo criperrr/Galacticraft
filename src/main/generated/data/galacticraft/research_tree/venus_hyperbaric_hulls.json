@@ -20,12 +20,12 @@
   "required_milestone": "venus_92atm_certified",
   "source_lab": "Environmental Test Chamber",
   "sp_cost": 670,
-  "summary": "Live Venusian 92 atm sulfuric acid chamber trials certify lead anti-acid plating and T2 isothermal suits.",
+  "summary": "Live Venusian 92 atm sulfuric acid chamber trials certify lead anti-acid plating and hyperbaric EVA suits.",
   "title": "92 atm Hyperbaric & Acid Armor",
   "unlocks": [
     "Lead Anti-Acid Coatings",
-    "Isothermal Padding T2",
-    "Hyperbaric Capsules",
+    "Acid Neutralizer Module",
+    "Hyperbaric EVA Suit",
     "Geothermal Gen"
   ]
 }

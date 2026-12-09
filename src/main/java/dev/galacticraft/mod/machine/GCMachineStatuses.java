@@ -48,6 +48,10 @@ public final class GCMachineStatuses {
     public static final MachineStatus COLLECTING = MachineStatus.create(Translations.MachineStatus.COLLECTING, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
     // Oxygen - (De)compressor
     public static final MachineStatus COMPRESSING_OXYGEN = MachineStatus.create(Translations.MachineStatus.COMPRESSING_OXYGEN, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
+    public static final MachineStatus COMPRESSING_GAS = MachineStatus.create(Translations.MachineStatus.COMPRESSING_GAS, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
+    public static final MachineStatus NOT_ENOUGH_GAS = MachineStatus.create(Translations.MachineStatus.NOT_ENOUGH_GAS, ChatFormatting.RED, MachineStatus.Type.MISSING_FLUIDS);
+    public static final MachineStatus MISSING_GAS_TANK = MachineStatus.create(Translations.MachineStatus.MISSING_GAS_TANK, ChatFormatting.RED, MachineStatus.Type.MISSING_ITEMS);
+    public static final MachineStatus INCOMPATIBLE_GAS = MachineStatus.create(Translations.MachineStatus.INCOMPATIBLE_GAS, ChatFormatting.GOLD, MachineStatus.Type.OTHER);
     public static final MachineStatus DECOMPRESSING = MachineStatus.create(Translations.MachineStatus.DECOMPRESSING, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
     public static final MachineStatus MISSING_OXYGEN_TANK = MachineStatus.create(Translations.MachineStatus.MISSING_OXYGEN_TANK, ChatFormatting.RED, MachineStatus.Type.MISSING_ITEMS);
     public static final MachineStatus OXYGEN_TANK_FULL = MachineStatus.create(Translations.MachineStatus.OXYGEN_TANK_FULL, ChatFormatting.GOLD, MachineStatus.Type.OTHER);

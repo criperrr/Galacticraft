@@ -79,6 +79,7 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.OXYGEN_COLLECTOR,
             GCBlockEntityTypes.OXYGEN_DETECTOR,
             GCBlockEntityTypes.OXYGEN_COMPRESSOR,
+            GCBlockEntityTypes.GAS_COMPRESSOR,
             GCBlockEntityTypes.OXYGEN_DECOMPRESSOR,
             GCBlockEntityTypes.OXYGEN_SEALER,
             GCBlockEntityTypes.GRAVITY_NORMALIZER,
@@ -118,6 +119,13 @@ public class GCApiLookupProviders {
             return new SingleVariantFixedItemBackedFluidStorage(itemStack, context, capacity / 100, capacity / 100, capacity, FluidVariant.of(Gases.OXYGEN));
         }, GCItems.SMALL_OXYGEN_TANK, GCItems.MEDIUM_OXYGEN_TANK, GCItems.LARGE_OXYGEN_TANK);
         FluidStorage.ITEM.registerSelf(GCItems.INFINITE_OXYGEN_TANK);
+        FluidStorage.ITEM.registerForItems((itemStack, context) ->
+                new dev.galacticraft.mod.storage.RcsPropellantFluidStorage(context, ((dev.galacticraft.mod.content.item.EvaRcsTankItem) itemStack.getItem()).getCapacity(), true),
+                GCItems.EVA_RCS_TANK);
+
+        FluidStorage.ITEM.registerForItems((itemStack, context) ->
+                new dev.galacticraft.mod.storage.RcsPropellantFluidStorage(context, ((dev.galacticraft.mod.content.item.NitrogenTankItem) itemStack.getItem()).getCapacity(), false),
+                GCItems.NITROGEN_TANK);
 
         FluidStorage.ITEM.registerForItems((itemStack, context) -> new CanisterFluidStorage(itemStack, context), GCItems.FLUID_CANISTER);
 

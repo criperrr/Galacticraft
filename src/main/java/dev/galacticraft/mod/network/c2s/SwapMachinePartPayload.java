@@ -71,6 +71,10 @@ public record SwapMachinePartPayload(@NotNull BlockPos pos, int slotIndex, boole
         if (!(level.getBlockEntity(this.pos) instanceof MachineBlockEntity machine)) {
             return;
         }
+        if (!(player.containerMenu instanceof dev.galacticraft.machinelib.api.menu.MachineMenu<?> machineMenu)
+                || machineMenu.be != machine) {
+            return;
+        }
         if (!machine.getSecurity().hasAccess(player)) {
             return;
         }

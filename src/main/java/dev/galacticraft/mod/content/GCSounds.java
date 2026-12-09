@@ -64,6 +64,15 @@ public class GCSounds {
     // Player
     public static final SoundEvent CHEST_UNLOCK = register("player.chest.unlock");
     public static final SoundEvent PARACHUTE = register("player.parachute");
+    // Diegetic Space Suit & Aerospace Audio
+    public static final SoundEvent SUIT_GEIGER_CLICK = register("suit.geiger_click");
+    public static final SoundEvent SUIT_DECOMPRESSION_ALARM = register("suit.decompression_alarm");
+    public static final SoundEvent SUIT_THERMAL_ALERT = register("suit.thermal_alert");
+    public static final SoundEvent SUIT_REPAIR_TOOL = register("suit.repair_tool");
+    public static final SoundEvent SUIT_VISOR_SEAL = register("suit.visor_seal");
+    public static final SoundEvent SUIT_RCS_THRUSTER = register("suit.rcs_thruster");
+    public static final SoundEvent SUIT_OXYGEN_LOW = register("suit.oxygen_low");
+    public static final SoundEvent SUIT_SHIELD_OVERLOAD = register("suit.shield_overload");
 
     private static Holder.Reference<SoundEvent> registerForHolder(String id) {
         return SOUNDS.registerForHolder(id, SoundEvent.createVariableRangeEvent(Constant.id(id)));

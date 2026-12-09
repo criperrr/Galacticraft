@@ -479,6 +479,7 @@ public class GCCreativeModeTabs {
                 output.accept(OXYGEN_BUBBLE_DISTRIBUTOR);
                 output.accept(OXYGEN_DECOMPRESSOR);
                 output.accept(OXYGEN_COMPRESSOR);
+                output.accept(GAS_COMPRESSOR);
                 output.accept(OXYGEN_DETECTOR);
                 output.accept(OXYGEN_STORAGE_MODULE);
                 output.accept(FOOD_CANNER);
@@ -533,12 +534,19 @@ public class GCCreativeModeTabs {
                 output.accept(LARGE_OXYGEN_TANK);
                 output.accept(OxygenTankItem.getFullTank(LARGE_OXYGEN_TANK));
                 output.accept(INFINITE_OXYGEN_TANK);
+                output.accept(EVA_RCS_TANK);
+                output.accept(EvaRcsTankItem.createFilledTank(EVA_RCS_TANK, Gases.NITROGEN));
+                output.accept(EvaRcsTankItem.createFilledTank(EVA_RCS_TANK, Gases.OXYGEN));
+                output.accept(INFINITE_RCS_TANK);
+                output.accept(NITROGEN_TANK);
+                output.accept(NitrogenTankItem.createFilled());
 
                 // GEAR
                 output.accept(OXYGEN_MASK);
                 output.accept(OXYGEN_GEAR);
                 output.accept(FREQUENCY_MODULE);
                 output.accept(SHIELD_CONTROLLER);
+                output.accept(ShieldControllerItem.createCharged());
 
                 output.accept(PARACHUTE);
                 for (DyeColor color : GCBlockRegistry.COLOR_ORDER) {

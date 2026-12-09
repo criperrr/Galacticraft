@@ -261,7 +261,7 @@ public final class GCGasGiantAtmosphereHandler {
             }
 
             double y = player.getY();
-            boolean breathable = level.isBreathable(pos);
+            boolean breathable = level.isBreathable(pos) || dev.galacticraft.mod.environment.PlayerEnvironmentManager.isInsidePressurizedCabin(player);
 
             // 1. Zonal Jet Stream Winds in Cloud Layers (Y = 15..185)
             double windAccel = computeZonalWindAccel(dimension, y, player.getZ());

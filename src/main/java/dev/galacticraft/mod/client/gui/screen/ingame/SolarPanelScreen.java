@@ -115,7 +115,7 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
         long gen = this.menu.getCurrentEnergyGeneration();
         boolean generating = gen > 0;
         MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
-        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty();
+        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty() && !maintSnap.wearDisabled();
         boolean hardcoreGrid = interactiveParts && maintSnap.hardcoreLayout() && maintSnap.slots().size() >= 9;
         boolean alert = source == SolarPanelSource.NO_LIGHT_SOURCE
                 || source == SolarPanelSource.STORMY
@@ -141,7 +141,7 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
                 MachineMaintenanceSnapshot.SlotSnapshot slot = interactiveParts
                         ? maintSnap.slots().get(hardcoreGrid ? idx : 0)
                         : null;
-                boolean installed = slot == null || slot.installed();
+                boolean installed = slot == null || maintSnap.wearDisabled() || slot.installed();
 
                 if (!installed) {
                     // Recessed dark empty wafer bay with dimmed ghost wafer icon
@@ -253,7 +253,7 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
-        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty();
+        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty() && !maintSnap.wearDisabled();
         if (interactiveParts) {
             boolean hardcoreGrid = maintSnap.hardcoreLayout() && maintSnap.slots().size() >= 9;
             int sx = this.leftPos + GRID_X;
@@ -430,7 +430,7 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
         int sy = this.topPos + GRID_Y;
         boolean[] blockage = this.menu.getBlockage();
         MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
-        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty();
+        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty() && !maintSnap.wearDisabled();
         boolean hardcoreGrid = interactiveParts && maintSnap.hardcoreLayout() && maintSnap.slots().size() >= 9;
 
         for (int row = 0; row < 3; row++) {
@@ -453,7 +453,7 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
                     }
                     this.cellTooltipBuffer.clear();
                     this.cellTooltipBuffer.add(Component.translatable(Translations.SolarPanel.STATUS).setStyle(Constant.Text.GRAY_STYLE).append(statusComp));
-                    if (interactiveParts) {
+                    if (interactiveParts && !maintSnap.wearDisabled()) {
                         MachineMaintenanceSnapshot.SlotSnapshot slot = maintSnap.slots().get(hardcoreGrid ? idx : 0);
                         Item expected = BuiltInRegistries.ITEM.get(slot.expectedItemId());
                         this.cellTooltipBuffer.add(expected.getDescription().copy().withStyle(ChatFormatting.WHITE));

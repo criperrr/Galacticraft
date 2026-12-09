@@ -40,6 +40,7 @@ import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.EmergencyKitRecipe;
 import dev.galacticraft.mod.recipe.GCRecipes;
+import dev.galacticraft.mod.recipe.RcsRefillRecipe;
 import dev.galacticraft.mod.screen.CompressorMenu;
 import dev.galacticraft.mod.screen.FoodCannerMenu;
 import dev.galacticraft.mod.screen.GCMenuTypes;
@@ -196,6 +197,11 @@ public class GCJEIPlugin implements IModPlugin {
         var craftingRecipes = manager.getAllRecipesFor(RecipeType.CRAFTING);
         var specialCraftingRecipes = replaceSpecialCraftingRecipes(craftingRecipes, jeiHelpers);
         registration.addRecipes(RecipeTypes.CRAFTING, specialCraftingRecipes);
+        registration.addIngredientInfo(
+                List.of(new ItemStack(GCBlocks.GAS_COMPRESSOR), new ItemStack(GCItems.EVA_RCS_TANK), new ItemStack(GCItems.NITROGEN_TANK)),
+                VanillaTypes.ITEM_STACK,
+                net.minecraft.network.chat.Component.translatable("jei.galacticraft.rcs_refill_info")
+        );
     }
 
     @Override
@@ -214,6 +220,7 @@ public class GCJEIPlugin implements IModPlugin {
     private static List<RecipeHolder<CraftingRecipe>> replaceSpecialCraftingRecipes(List<RecipeHolder<CraftingRecipe>> unhandledCraftingRecipes, IJeiHelpers jeiHelpers) {
         Map<Class<? extends CraftingRecipe>, Supplier<List<RecipeHolder<CraftingRecipe>>>> replacers = new IdentityHashMap<>();
         replacers.put(EmergencyKitRecipe.class, EmergencyKitRecipeMaker::createRecipes);
+        replacers.put(RcsRefillRecipe.class, RcsRefillRecipeMaker::createRecipes);
 
         return unhandledCraftingRecipes.stream()
             .map(RecipeHolder::value)

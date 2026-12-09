@@ -169,6 +169,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.OXYGEN_COLLECTOR, OxygenCollectorScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_DETECTOR, OxygenDetectorScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_COMPRESSOR, OxygenCompressorScreen::new);
+        MenuScreens.register(GCMenuTypes.GAS_COMPRESSOR, GasCompressorScreen::new);
         MenuScreens.register(GCMenuTypes.FOOD_CANNER, FoodCannerScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_DECOMPRESSOR, OxygenDecompressorScreen::new);
         MenuScreens.register(GCMenuTypes.PLAYER_INV_GC, GCPlayerInventoryScreen::new);
@@ -206,9 +207,18 @@ public class GalacticraftClient implements ClientModInitializer {
                 dev.galacticraft.mod.client.difficulty.ClientDifficultyState::onSync;
         dev.galacticraft.mod.network.s2c.PlayerEnvironmentSyncPayload.CLIENT_HANDLER =
                 dev.galacticraft.mod.client.environment.ClientEnvironmentState::onSync;
+        dev.galacticraft.mod.network.s2c.SensorMachineTelemetrySyncPayload.CLIENT_HANDLER =
+                dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay::onSync;
+        dev.galacticraft.mod.content.item.AntiRadiationConsumableItem.CLIENT_DOSE_SUPPLIER =
+                dev.galacticraft.mod.client.environment.ClientEnvironmentState::getAccumulatedDoseMSv;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             dev.galacticraft.mod.client.difficulty.ClientDifficultyState.reset();
             dev.galacticraft.mod.client.environment.ClientEnvironmentState.reset();
+            dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
+            dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
+            dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
+            dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
+            dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
         });
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);

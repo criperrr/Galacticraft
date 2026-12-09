@@ -122,7 +122,7 @@ public final class MachineMaintenanceHandler {
         if (be instanceof MachineBlockEntity machine) {
             return machine;
         }
-        if (be instanceof SolarPanelPartBlockEntity solarPart && solarPart.basePos != null && !solarPart.basePos.equals(BlockPos.ZERO)) {
+        if (be instanceof SolarPanelPartBlockEntity solarPart && solarPart.basePos != null) {
             BlockEntity base = level.getBlockEntity(solarPart.basePos);
             if (base instanceof MachineBlockEntity machine) {
                 return machine;

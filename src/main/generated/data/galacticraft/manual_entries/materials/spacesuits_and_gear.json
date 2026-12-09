@@ -1,0 +1,102 @@
+{
+  "icon_item": "galacticraft:eva_orbital_helmet",
+  "id": "galacticraft:materials/spacesuits_and_gear",
+  "order": 15,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.spacesuits_and_gear.body1",
+      "callout": "manual.galacticraft.entry.spacesuits_and_gear.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.spacesuits_and_gear.h1",
+      "link_entries": [
+        "galacticraft:mission/planetary_hazards",
+        "galacticraft:machines/part_wear_maintenance"
+      ],
+      "showcase_items": [
+        "galacticraft:iva_flight_helmet",
+        "galacticraft:eva_orbital_helmet",
+        "galacticraft:cryo_thermal_helmet",
+        "galacticraft:hyperbaric_hazard_helmet",
+        "galacticraft:mk4_deep_space_helmet"
+      ]
+    },
+    {
+      "type": "flowchart",
+      "caption": "manual.galacticraft.entry.spacesuits_and_gear.flow_cap",
+      "steps": [
+        {
+          "color": -12920444,
+          "detail": "manual.galacticraft.flow.suit.d1",
+          "icon": "galacticraft:iva_flight_chestplate",
+          "title": "manual.galacticraft.flow.suit.s1"
+        },
+        {
+          "color": -13051403,
+          "detail": "manual.galacticraft.flow.suit.d2",
+          "icon": "galacticraft:eva_orbital_chestplate",
+          "title": "manual.galacticraft.flow.suit.s2"
+        },
+        {
+          "color": -678365,
+          "detail": "manual.galacticraft.flow.suit.d3",
+          "icon": "galacticraft:cryo_thermal_chestplate",
+          "title": "manual.galacticraft.flow.suit.s3"
+        },
+        {
+          "color": -1726182,
+          "detail": "manual.galacticraft.flow.suit.d4",
+          "icon": "galacticraft:hyperbaric_hazard_chestplate",
+          "title": "manual.galacticraft.flow.suit.s4"
+        },
+        {
+          "color": -7372033,
+          "detail": "manual.galacticraft.flow.suit.d5",
+          "icon": "galacticraft:mk4_deep_space_chestplate",
+          "title": "manual.galacticraft.flow.suit.s5"
+        }
+      ],
+      "title": "manual.galacticraft.entry.spacesuits_and_gear.flow_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.spacesuits_and_gear.body2",
+      "callout": "manual.galacticraft.entry.spacesuits_and_gear.info2",
+      "heading": "manual.galacticraft.entry.spacesuits_and_gear.h2",
+      "link_entries": [
+        "galacticraft:mission/difficulty_profiles"
+      ],
+      "showcase_items": [
+        "galacticraft:eva_rcs_tank",
+        "galacticraft:shield_controller",
+        "galacticraft:frequency_module",
+        "galacticraft:sensor_glasses",
+        "galacticraft:oxygen_gear"
+      ]
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.spacesuits_and_gear.craft_rcs_cap",
+      "recipe_id": "galacticraft:eva_rcs_tank",
+      "title": "manual.galacticraft.entry.spacesuits_and_gear.craft_rcs"
+    }
+  ],
+  "related_items": [
+    "galacticraft:iva_flight_chestplate",
+    "galacticraft:iva_atmos_chestplate",
+    "galacticraft:eva_orbital_chestplate",
+    "galacticraft:cryo_thermal_chestplate",
+    "galacticraft:hyperbaric_hazard_chestplate",
+    "galacticraft:mk4_deep_space_chestplate",
+    "galacticraft:eva_rcs_tank",
+    "galacticraft:nitrogen_tank",
+    "galacticraft:gas_compressor",
+    "galacticraft:shield_controller",
+    "galacticraft:frequency_module",
+    "galacticraft:sensor_glasses",
+    "galacticraft:oxygen_gear",
+    "galacticraft:large_oxygen_tank"
+  ],
+  "tab": "materials",
+  "title_key": "manual.galacticraft.entry.spacesuits_and_gear.title"
+}

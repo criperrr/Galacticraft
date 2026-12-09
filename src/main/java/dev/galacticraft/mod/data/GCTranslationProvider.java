@@ -730,6 +730,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR, "Bubble Distributor");
         this.block(GCBlocks.OXYGEN_DECOMPRESSOR, "Oxygen Decompressor");
         this.block(GCBlocks.OXYGEN_COMPRESSOR, "Oxygen Compressor");
+        this.block(GCBlocks.GAS_COMPRESSOR, "Gas Compressor");
         this.block(GCBlocks.OXYGEN_STORAGE_MODULE, "Oxygen Storage Module");
         this.block(GCBlocks.FUEL_LOADER, "Fuel Loader");
         this.block(GCBlocks.CARGO_LOADER, "Cargo Loader");
@@ -1636,6 +1637,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.OXYGEN_COLLECTOR, "Collects oxygen from nearby crops and trees.");
         this.blockDesc(GCBlocks.OXYGEN_DETECTOR, "Will emit a redstone signal when surrounded by oxygen.");
         this.blockDesc(GCBlocks.OXYGEN_COMPRESSOR, "Fills oxygen tanks.");
+        this.blockDesc(GCBlocks.GAS_COMPRESSOR, "Universal pressurized gas compressor. Accepts any gas via pipes or gas canisters and fills compatible tanks (O2, N2, EVA RCS, and future gas cylinders).");
         this.blockDesc(GCBlocks.OXYGEN_SEALER, "Fills an airtight room with oxygen to make it breathable.");
         this.blockDesc(GCBlocks.GRAVITY_NORMALIZER, "Generates an adjustable artificial gravity field (0.16g-2.00g) in Approximate Radius or Sealed Room mode with radius inversely proportional to gravity strength.");
         this.blockDesc(GCBlocks.STATION_CONTROLLER, "Orbital station command terminal for telemetry (orbit time, power, oxygen), station naming, team permissions, and public/private visibility.");
@@ -1812,6 +1814,10 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.NOT_ENOUGH_OXYGEN, "Not Enough Oxygen");
         this.add(MachineStatus.COLLECTING, "Collecting");
         this.add(MachineStatus.COMPRESSING_OXYGEN, "Compressing");
+        this.add(MachineStatus.COMPRESSING_GAS, "Compressing Gas");
+        this.add(MachineStatus.NOT_ENOUGH_GAS, "Not Enough Gas");
+        this.add(MachineStatus.MISSING_GAS_TANK, "Missing Gas Tank");
+        this.add(MachineStatus.INCOMPATIBLE_GAS, "Incompatible Gas");
         this.add(MachineStatus.DECOMPRESSING, "Decompressing");
         this.add(MachineStatus.OXYGEN_DETECTED, "Oxygen Detected");
         this.add(MachineStatus.NO_OXYGEN_DETECTED, "No Oxygen Detected");
@@ -2206,8 +2212,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.check.oxygen_tank", "Pressurized Oxygen Tank");
         this.add("manual.galacticraft.check.parachute", "Atmospheric Parachute");
         this.add("manual.galacticraft.check.return_fuel", "Return Propellant (Fuel / Canister)");
-        this.add("manual.galacticraft.check.thermal_suit", "Thermal Padding T1+ Suit");
-        this.add("manual.galacticraft.check.isothermal_t2", "Isothermal Padding T2 Suit");
+        this.add("manual.galacticraft.check.thermal_suit", "EVA/IVA Space Suit (Orbital / Cryo-Thermal)");
+        this.add("manual.galacticraft.check.isothermal_t2", "EVA Hyperbaric / Deep-Space Suit (T3-T4)");
         this.add("manual.galacticraft.check.lead_shielding", "Lead / Lonsdaleite Anti-Acid Hull");
         this.add("manual.galacticraft.check.data_drive", "Blank Data Drive (Flight Telemetry)");
 
@@ -2609,6 +2615,124 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.maintenance.all_short", "ALL");
         this.add("ui.galacticraft.maintenance.swap_all_tip", "Install missing parts & replace worn components from inventory");
         this.add("ui.galacticraft.maintenance.easy_mode", "EASY (0x WEAR)");
+
+        // Phase 4: EVA RCS (SAFER), Realistic Accessories, Diegetic Audio Subtitles, Sensor Glasses & Manual Entries
+        this.item(GCItems.EVA_RCS_TANK, "EVA RCS Thruster Pack (SAFER)");
+        this.item(GCItems.INFINITE_RCS_TANK, "Infinite EVA RCS Pack");
+        this.item(GCItems.NITROGEN_TANK, "Auxiliary Nitrogen Tank (N2)");
+        this.add("tooltip.galacticraft.nitrogen_tank.amount", "Nitrogen (N2): %s (%s/%s bar)");
+        this.add("tooltip.galacticraft.nitrogen_tank.usage", "Equip in Accessory slots (4-7) alongside EVA RCS Pack for extra 100% Isp N2 reserve");
+        this.add("tooltip.galacticraft.nitrogen_tank.refill", "Refill in Gas Compressor, Atmospheric Fractionator, or Crafting Table with Nitrogen Canister");
+        this.add("category.galacticraft.gas_pressurization", "Gas Pressurization (Gas Compressor)");
+        this.add("jei.galacticraft.rcs_refill_info", "Use the Gas Compressor (insert any gas via pipes or a Fluid Canister, then place your tank in the fill slot) to pressurize EVA RCS Packs (N2 100% Isp / O2 70% Isp), Auxiliary Nitrogen Tanks, Oxygen Tanks, or future gas cylinders. You can also refill in a Crafting Table with a filled N2/O2 canister.");
+        this.add("key.galacticraft.toggle_eva_rcs", "Toggle EVA RCS Thrusters");
+        this.add("key.galacticraft.rcs_stabilize", "EVA RCS Inertial Brake");
+        this.add("tooltip.galacticraft.rcs.propellant", "Propellant: %s");
+        this.add("tooltip.galacticraft.rcs.pressure_gas", "Pressure: %s/%s bar [%s]");
+        this.add("tooltip.galacticraft.rcs.usage_hint", "Accessory slot + EVA Chestplate | [H] Toggle | 0g 6-DOF & Low-G (<=0.45g) Space boost | [Z] Brake");
+        this.add("message.galacticraft.rcs.missing_hardware", "EVA RCS requires an EVA Chestplate and an EVA RCS Pack in Accessory slots (4-7).");
+        this.add("message.galacticraft.rcs.disabled", "EVA RCS: STANDBY [Press H to activate]");
+        this.add("message.galacticraft.rcs.enabled_zerog", "EVA RCS: ACTIVE [0g 6-DOF | WASD + Space/Shift | Z Brake]");
+        this.add("message.galacticraft.rcs.enabled_lowg", "EVA RCS: ACTIVE [Low-G Thrusters | Hold Space airborne | Z Cushion]");
+        this.add("message.galacticraft.rcs.enabled_highg", "EVA RCS: ARMED [High gravity >0.45g — operates in 0g and low-gravity worlds]");
+        this.add("ui.galacticraft.suit.tab_gear", "SUIT GEAR");
+        this.add("ui.galacticraft.suit.tab_plss", "PLSS BOARD %s/4");
+        this.add("ui.galacticraft.suit.rotate_hint", "Flip Front / Back (or drag preview to rotate 360)");
+        this.add("ui.galacticraft.suit.creative_btn", "EVA / PLSS");
+        this.add("ui.galacticraft.tank.dump_short", "DUMP");
+        this.add("ui.galacticraft.tank.dump_title", "Dump Tank");
+        this.add("ui.galacticraft.tank.dump_hint", "Click to empty this tank");
+        this.add("ui.galacticraft.tank.dump_empty", "Tank is already empty");
+        this.add("tooltip.galacticraft.shield_controller.depleted", "Status: DEPLETED (Recharge in Energy Storage Module)");
+        this.add("tooltip.galacticraft.shield_controller.active_bonuses", "Active Field: -60/+120°C | +100 atm | +25% Rad | +1 Acid");
+        this.add("tooltip.galacticraft.shield_controller.requires_suit", "Supplements equipped Space Suit (0 gJ standby; drains only under hazard)");
+        this.add("message.galacticraft.shield_controller.collapsed", "[SHIELD] Active field collapsed (0 gJ) - recharge Shield Controller!");
+        this.add("tooltip.galacticraft.frequency_module.channel", "UHF Radio Channel: %s");
+        this.add("tooltip.galacticraft.frequency_module.desc", "Restores full external audio in vacuum via acoustic relay sensors");
+        this.add("tooltip.galacticraft.frequency_module.scan_hint", "Shift + Right-Click: Cycle channel & sweep nearby beacons (256-512m)");
+        this.add("message.galacticraft.frequency_module.beacon_locked", "[UHF %s] Beacon Locked: %s - %sm %s");
+        this.add("message.galacticraft.frequency_module.no_beacon", "[UHF %s] No beacons detected within %sm");
+        this.add("tooltip.galacticraft.oxygen_mask.role", "Facial breathing seal for IVA or unarmored exploration");
+        this.add("tooltip.galacticraft.oxygen_mask.suit_note", "Optional with a closed Space Suit helmet (integrated visor seal)");
+        this.add("tooltip.galacticraft.oxygen_gear.role", "PLSS oxygen routing manifold (required for IVA / unarmored)");
+        this.add("tooltip.galacticraft.oxygen_gear.eva_scrubber", "EVA Upgrade: Closed-Loop CO2 Scrubber (-30% O2 burn)");
+        this.add("tooltip.galacticraft.oxygen_tank.pressure_duration", "Pressure: %s/%s bar | Est. EVA: ~%s");
+        this.add("tooltip.galacticraft.oxygen_tank.mass_1g", "1.0g Mass Penalty: -%s%% speed (0%% in 0g / Easy)");
+        this.add("tooltip.galacticraft.oxygen_tank.hud_bar_time", "%s bar (~%s remaining)");
+        this.add("tooltip.galacticraft.sensor_glasses.inspect", "Aerospace Engineer's HUD: inspect live power, fluid & wear on look");
+        this.add("tooltip.galacticraft.sensor_glasses.hardcore", "Hardcore Visor Upgrade: unlocks numeric temp/pressure/rad HUD");
+        this.add("tooltip.galacticraft.sensor_glasses.slot_hint", "Fits Helmet slot or Gear Accessory slots (4-7)");
+        this.add("tooltip.galacticraft.infinite", "INFINITE");
+        this.add("tooltip.galacticraft.suit.visor_button.toggle", "Click: Toggle Visor (V)");
+        this.add("tooltip.galacticraft.suit.visor_button.auto_on", "Shift+Click: Auto-Visor [ON]");
+        this.add("tooltip.galacticraft.suit.visor_button.auto_off", "Shift+Click: Auto-Visor [OFF]");
+        this.add("ui.galacticraft.suit.visor_none", "VISOR --");
+        this.add("ui.galacticraft.suit.telemetry_rad", "RAD: %s%%");
+        this.add("ui.galacticraft.suit.acid_full", "ACID: FULL");
+        this.add("ui.galacticraft.suit.acid_part", "ACID: PART.");
+        this.add("ui.galacticraft.suit.acid_none", "ACID: NONE");
+        this.add("tooltip.galacticraft.refurbish.part_input.title", "Aerospace Part Input (4 Domains)");
+        this.add("tooltip.galacticraft.refurbish.part_input.desc", "Insert worn Space Suits, Modules, Vehicle Parts, Machine Parts, or Rockets");
+        this.add("tooltip.galacticraft.refurbish.mat_input.title", "Repair Material or Coating");
+        this.add("tooltip.galacticraft.refurbish.mat_input.repair", "Repair: Aluminum/Steel/Titanium Plates, Niobium, Ablative Tile");
+        this.add("tooltip.galacticraft.refurbish.mat_input.coat", "Rocket Coat: Lead, Ablative Tile, SOFI, Lonsdaleite, C-103");
+        this.add("message.galacticraft.antirad.no_dose", "[MED] Radiation dose is already nominal (0 mSv)");
+        this.add("message.galacticraft.rocket.landing_gear.deployed", "[LANDING GEAR] Deployed");
+        this.add("message.galacticraft.rocket.landing_gear.retracted", "[LANDING GEAR] Retracted");
+        this.add("message.galacticraft.rocket.landing_gear.missing", "[LANDING GEAR] No landing_gear module equipped on this rocket.");
+
+        // Diegetic Suit Audio Subtitles
+        this.add("subtitles.galacticraft.suit.geiger_click", "Geiger counter clicks");
+        this.add("subtitles.galacticraft.suit.decompression_alarm", "Suit decompression alarm");
+        this.add("subtitles.galacticraft.suit.thermal_alert", "Suit thermal caution chime");
+        this.add("subtitles.galacticraft.suit.repair_tool", "Aerospace repair tool whirs");
+        this.add("subtitles.galacticraft.suit.visor_seal", "Helmet visor seals");
+        this.add("subtitles.galacticraft.suit.rcs_thruster", "EVA RCS cold-gas thrusters fire");
+        this.add("subtitles.galacticraft.suit.oxygen_low", "Suit low-oxygen alert");
+        this.add("subtitles.galacticraft.suit.shield_overload", "Active shield field collapses");
+
+        // Manual 3D — Phase 4 Entries (Difficulty, Planetary Hazards, Space Suits/RCS/Accessories, Unified Part Wear)
+        this.add("manual.galacticraft.entry.difficulty_profiles.title", "Difficulty Profiles (Easy / Normal / Hardcore)");
+        this.add("manual.galacticraft.entry.difficulty_profiles.h1", "Choose Your Aerospace Simulation Depth");
+        this.add("manual.galacticraft.entry.difficulty_profiles.body1", "Galacticraft 5 adapts planetary survival, HUD telemetry, metabolic oxygen burn, and part wear across three world profiles changeable anytime via /galacticraft difficulty: EASY (guided HUD, 0x wear, gentle hazards), NORMAL (clean telemetry, balanced realistic survival, 1x pre-installed machine parts), and HARDCORE (minimal icon HUD unlocked with Sensor Glasses, persistent radiation dose, 3x3 manual machine cell assembly, and 1.75x wear).");
+        this.add("manual.galacticraft.entry.difficulty_profiles.info1", "Tip: Equip Sensor Glasses in an Accessory slot during Hardcore to inspect live machine metrics and restore numeric environmental telemetry.");
+
+        this.add("manual.galacticraft.entry.planetary_hazards.title", "Planetary Hazards & Radiation Medicine");
+        this.add("manual.galacticraft.entry.planetary_hazards.h1", "Temperature, Pressure & Ionizing Radiation");
+        this.add("manual.galacticraft.entry.planetary_hazards.body1", "Every celestial body tracks real NASA/JPL day-night temperatures (locked 1:1 with the planetary sun angle), barometric pressure (vacuum 0 atm vs Venus 92 atm and Gas Giant abyssal cores up to 211+ atm), and ionizing radiation (up to 500 mSv/h on Io and 225 mSv/h on Europa, while Callisto sits safely outside Jupiter's radiation belts!). Sealed habitats, pressurized rovers, rockets, and solid cavern ceilings neutralize hazards.");
+        this.add("manual.galacticraft.entry.planetary_hazards.warn1", "Watch your body temperature (37C nominal) and accumulated radiation dose (0-1000 mSv). Carrying an unshielded Radioisotope Core adds +12 mSv/h locally.");
+        this.add("manual.galacticraft.entry.planetary_hazards.h2", "Countermeasures & Decontamination");
+        this.add("manual.galacticraft.entry.planetary_hazards.body2", "In Normal mode, low radiation doses decay slowly inside shelter; in Hardcore, accumulated dose is persistent and requires medical treatment. Keep Anti-Radiation Pills (-250 mSv) and Rad-Away Injectors (-600 mSv + debuff purge) ready before Jovian expeditions.");
+        this.add("manual.galacticraft.entry.planetary_hazards.tip2", "Listen for diegetic helmet alerts: Geiger click frequency scales logarithmically with mSv/h, and subtle visor frost/heat/static vignettes warn you before damage begins.");
+
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.title", "Dual-Line 3D Space Suits, EVA RCS & Gear");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.h1", "IVA Flight vs. EVA Vacuum Suits & Visor Seal");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.body1", "Space suits span 2 lightweight IVA tiers (0% weight penalty, 3x-4x emergency vacuum bailout) and 4 heavy EVA tiers (Orbital, Cryo-Thermal, Hyperbaric Hazard, Mk.IV Deep-Space) with full 3D PLSS backpacks and animated visors (press V; Shift+V toggles Auto-Visor). Closed helmets integrate facial sealing, EVA chestplates integrate basic PLSS routing, and slots 8-11 house 4 modular upgrade cards (Pressure, Thermal, Radiation, Auxiliary).");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.tip1", "Protection scales with equipped pieces (1/4=20%, 2/4=45%, 3/4=70%, 4/4=100% hermetic). Opening your visor lets you eat, but breaks vacuum sealing!");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.flow_title", "Space Suit Progression");
+        this.add("manual.galacticraft.flow.suit.s1", "IVA Flight / Atmos");
+        this.add("manual.galacticraft.flow.suit.d1", "0% weight, pressurized cabins, Titan & Venus cloud decks");
+        this.add("manual.galacticraft.flow.suit.s2", "Tier 1: EVA Orbital");
+        this.add("manual.galacticraft.flow.suit.d2", "Vacuum rated (-120..+120C), Moon, Mars, Orbit & Asteroids");
+        this.add("manual.galacticraft.flow.suit.s3", "Tier 2: Cryo-Thermal");
+        this.add("manual.galacticraft.flow.suit.d3", "-220..+280C, 55% Rad, Mercury, Callisto, Enceladus & Titan");
+        this.add("manual.galacticraft.flow.suit.s4", "Tier 3: Hyperbaric");
+        this.add("manual.galacticraft.flow.suit.d4", "250 atm + Full Acid, -250..+520C, Venus Surface & Saturn");
+        this.add("manual.galacticraft.flow.suit.s5", "Tier 4: Mk.IV Deep-Space");
+        this.add("manual.galacticraft.flow.suit.d5", "500 atm, 98% Rad, -270..+700C, Io, Europa & Gas Giant Cores");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.flow_cap", "Combine any tier with Pressure Seal, Thermal Regulator, Radiation Shield, and Acid Neutralizer modules.");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.h2", "SAFER EVA RCS, Active Shield & Life-Support Gear");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.body2", "Equip the EVA RCS Thruster Pack in an Accessory slot (4-7) with any EVA chestplate to maneuver freely in 0g open vacuum (WASD + Space/Shift; hold Z for inertial brake). Refill it with Nitrogen N2 (100% Isp) or Oxygen O2 (70% Isp in the Oxygen Compressor). Oxygen Gear acts as a -30% closed-loop CO2 scrubber on EVA suits; Shield Controller (120k gJ) adds active thermal/barometric/radiation boosting only under hazard; Frequency Module restores vacuum audio and scans beacons (Shift+Right-Click); Sensor Glasses provide an Engineer's inspection HUD.");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.info2", "Oxygen tanks (150/220/300 bar COPV) scale burn slightly with exertion and automatically chime when switching from Primary Tank 1 to Secondary Oxygen Pack (SOP) Tank 2.");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.craft_rcs", "EVA RCS Thruster Pack (SAFER)");
+        this.add("manual.galacticraft.entry.spacesuits_and_gear.craft_rcs_cap", "Craft with Compressed Aluminum, Atmospheric Valves, Small Oxygen Tanks, and a Basic Wafer.");
+
+        this.add("manual.galacticraft.entry.part_wear.title", "Unified Part Wear & Aerospace Maintenance");
+        this.add("manual.galacticraft.entry.part_wear.h1", "4 Domains, Zero Permanent Destruction");
+        this.add("manual.galacticraft.entry.part_wear.body1", "Suits & modules, modular vehicle hardpoints, replaceable machine components, and rocket stages share a single 0-100% integrity scale (NOMINAL 50-100%, WORN 15-49%, CRITICAL 0-14%). Parts NEVER vanish at 0%: they lose efficiency until repaired. In Normal, machines arrive with 1 pre-installed module; in Hardcore, newly placed machines start empty (0/N) and accept individual cells (e.g., 9 Blue Solar Wafers in a 3x3 Solar Panel grid) via right-click hot-swap or the lateral PARTS drawer.");
+        this.add("manual.galacticraft.entry.part_wear.tip1", "Use the Aerospace Repair Kit in the field (+40% up to 85% cap) and restore any worn part from all 4 domains back to 100% NOMINAL on the Aerospace Refurbishment Bench.");
+        this.add("manual.galacticraft.entry.part_wear.craft_kit", "Aerospace Repair Kit");
+        this.add("manual.galacticraft.entry.part_wear.craft_kit_cap", "8 field charges, rechargeable on an anvil with Compressed Aluminum, Steel, or Tin.");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

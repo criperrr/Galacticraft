@@ -76,7 +76,7 @@ public abstract class MachineBlockWearMixin {
 
     @Inject(method = "playerWillDestroy", at = @At("HEAD"))
     private void gc$dropInstalledComponentsOnBreak(Level level, BlockPos pos, BlockState state, Player player, CallbackInfoReturnable<BlockState> cir) {
-        if (level.isClientSide || player.isCreative()) {
+        if (level.isClientSide) {
             return;
         }
         BlockEntity be = level.getBlockEntity(pos);
@@ -85,7 +85,11 @@ public abstract class MachineBlockWearMixin {
                 && !machine.areDropsDisabled()
                 && be instanceof MachineMaintenanceHost host
                 && host.gc$isHardcoreComponentLayout()) {
-            host.gc$dropInstalledComponents(level, pos);
+            if (player.isCreative()) {
+                host.gc$clearInstalledComponents();
+            } else {
+                host.gc$dropInstalledComponents(level, pos);
+            }
         }
     }
 }
