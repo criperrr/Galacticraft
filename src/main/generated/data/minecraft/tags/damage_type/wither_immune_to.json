@@ -2,6 +2,11 @@
   "values": [
     "galacticraft:vine_poison",
     "galacticraft:suffocation",
-    "galacticraft:sulfuric_acid"
+    "galacticraft:sulfuric_acid",
+    "galacticraft:hypothermia",
+    "galacticraft:hyperthermia",
+    "galacticraft:decompression",
+    "galacticraft:hyperbaric_crush",
+    "galacticraft:radiation"
   ]
 }

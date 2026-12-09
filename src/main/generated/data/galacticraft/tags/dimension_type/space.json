@@ -1,6 +1,8 @@
 {
   "values": [
     "galacticraft:moon",
+    "galacticraft:mars",
+    "galacticraft:mercury",
     "galacticraft:venus",
     "galacticraft:asteroid",
     "galacticraft:jupiter",
