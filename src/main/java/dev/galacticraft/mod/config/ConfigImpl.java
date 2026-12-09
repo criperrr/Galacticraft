@@ -24,6 +24,7 @@ package dev.galacticraft.mod.config;
 
 import com.google.gson.*;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
 import dev.galacticraft.mod.api.config.Config;
@@ -95,6 +96,8 @@ public class ConfigImpl implements Config {
     private boolean cannotEatWithMask = true;
     private float meteorSpawnMultiplier = 1.0f;
     private double bossHealthMultiplier = 1.0;
+    private String defaultWorldDifficulty = GCModDifficulty.NORMAL.getSerializedName();
+    private boolean showDifficultyPromptOnNewWorld = true;
     private boolean hideAlphaWarning = false;
     private boolean enableGcHouston = true;
     private boolean enableCreativeGearInv = true;
@@ -442,6 +445,24 @@ public class ConfigImpl implements Config {
 
     public void setBossHealthMultiplier(double bossHealthMultiplier) {
         this.bossHealthMultiplier = bossHealthMultiplier;
+    }
+
+    @Override
+    public String defaultWorldDifficulty() {
+        return GCModDifficulty.fromName(this.defaultWorldDifficulty).getSerializedName();
+    }
+
+    public void setDefaultWorldDifficulty(String defaultWorldDifficulty) {
+        this.defaultWorldDifficulty = GCModDifficulty.fromName(defaultWorldDifficulty).getSerializedName();
+    }
+
+    @Override
+    public boolean showDifficultyPromptOnNewWorld() {
+        return this.showDifficultyPromptOnNewWorld;
+    }
+
+    public void setShowDifficultyPromptOnNewWorld(boolean showDifficultyPromptOnNewWorld) {
+        this.showDifficultyPromptOnNewWorld = showDifficultyPromptOnNewWorld;
     }
 
     @Override
@@ -1048,6 +1069,35 @@ public class ConfigImpl implements Config {
             // --- DIFFICULTY CONFIG ---
 
             ConfigCategory difficulty = b.getOrCreateCategory(Component.translatable(Translations.Config.DIFFICULTY));
+
+            difficulty.addEntry(ConfigEntryBuilder.create()
+                    .startEnumSelector(
+                            label.apply(Translations.Config.DEFAULT_WORLD_DIFFICULTY),
+                            GCModDifficulty.class,
+                            GCModDifficulty.fromName(config.defaultWorldDifficulty())
+                    )
+                    .setEnumNameProvider(e -> Component.translatable(((GCModDifficulty) e).translationKey()))
+                    .setTooltip(tooltipWithDesc.apply(
+                            Translations.Config.DEFAULT_WORLD_DIFFICULTY,
+                            Translations.Config.DEFAULT_WORLD_DIFFICULTY_DESC
+                    ))
+                    .setSaveConsumer(val -> config.setDefaultWorldDifficulty(val.getSerializedName()))
+                    .setDefaultValue(GCModDifficulty.NORMAL)
+                    .build()
+            );
+
+            difficulty.addEntry(new BooleanToggleBuilder(
+                    Component.translatable(Translations.Config.RESET),
+                    label.apply(Translations.Config.SHOW_DIFFICULTY_PROMPT),
+                    config.showDifficultyPromptOnNewWorld())
+                    .setTooltip(tooltipWithDesc.apply(
+                            Translations.Config.SHOW_DIFFICULTY_PROMPT,
+                            Translations.Config.SHOW_DIFFICULTY_PROMPT_DESC
+                    ))
+                    .setSaveConsumer(config::setShowDifficultyPromptOnNewWorld)
+                    .setDefaultValue(true)
+                    .build()
+            );
 
             difficulty.addEntry(new FloatFieldBuilder(
                     Component.translatable(Translations.Config.RESET),

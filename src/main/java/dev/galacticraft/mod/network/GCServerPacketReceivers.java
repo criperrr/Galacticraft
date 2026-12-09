@@ -70,6 +70,7 @@ public class GCServerPacketReceivers {
         registerPacket(GravityNormalizerConfigPayload.TYPE);
         registerPacket(StationControllerActionPayload.TYPE);
         registerPacket(BeamReceiverConfigPayload.TYPE);
+        registerPacket(SelectDifficultyPayload.TYPE);
     }
 
     public static <P extends C2SPayload> void registerPacket(CustomPacketPayload.Type<P> type) {

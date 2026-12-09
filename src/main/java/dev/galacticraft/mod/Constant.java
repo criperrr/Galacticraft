@@ -1912,6 +1912,7 @@ public interface Constant {
         String MULTIBLOCK_LINKS = "multiblock_links";
         String MANUAL_READER = "manual_reader";
         String GRAVITY_FIELDS = "gravity_fields";
+        String PLAYER_ENVIRONMENT = "player_environment";
     }
 
     interface Teleporters {

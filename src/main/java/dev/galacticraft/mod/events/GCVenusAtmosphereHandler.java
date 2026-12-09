@@ -25,6 +25,7 @@ package dev.galacticraft.mod.events;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.entity.damage.GCDamageTypes;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.environment.PlayerEnvironmentManager;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import dev.galacticraft.mod.world.gen.feature.PlanetaryVolcanoFeature;
 import dev.galacticraft.mod.world.gen.noise.DensityCellular2D;
@@ -35,8 +36,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -44,14 +43,25 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collections;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 public class GCVenusAtmosphereHandler {
     private static final EquipmentSlot[] ARMOR_SLOTS = new EquipmentSlot[]{
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
-    private static int venusRainTimer = 1200;
-    private static boolean venusRaining = false;
+    private static final Map<ServerLevel, RainCycleState> RAIN_STATES = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static final class RainCycleState {
+        int timer = 1200;
+        boolean raining = false;
+    }
+
+    public static void clearServerCaches() {
+        RAIN_STATES.clear();
+    }
 
     public static boolean isProtected(ServerPlayer player) {
         if (player.isCreative() || player.isSpectator()) return true;
@@ -79,15 +89,20 @@ public class GCVenusAtmosphereHandler {
         if (!level.dimension().equals(GCDimensions.VENUS)) return;
 
         // Replicates GC4 WorldProviderVenus.updateWeatherOverride():
-        // Independent sulfuric acid rain cycle on Venus (1000..4600 ticks raining, 1000..3000 ticks dry)
-        if (--venusRainTimer <= 0) {
-            venusRaining = !venusRaining;
-            if (venusRaining) {
-                venusRainTimer = level.random.nextInt(3600) + 1000;
-                level.setWeatherParameters(0, venusRainTimer, true, false);
+        // Independent sulfuric acid rain cycle on Venus (1000..4600 ticks raining, 1000..3000 ticks dry),
+        // scoped per ServerLevel to avoid cross-world static state leakage.
+        RainCycleState rainState;
+        synchronized (RAIN_STATES) {
+            rainState = RAIN_STATES.computeIfAbsent(level, ignored -> new RainCycleState());
+        }
+        if (--rainState.timer <= 0) {
+            rainState.raining = !rainState.raining;
+            if (rainState.raining) {
+                rainState.timer = level.random.nextInt(3600) + 1000;
+                level.setWeatherParameters(0, rainState.timer, true, false);
             } else {
-                venusRainTimer = level.random.nextInt(2000) + 1000;
-                level.setWeatherParameters(venusRainTimer, 0, false, false);
+                rainState.timer = level.random.nextInt(2000) + 1000;
+                level.setWeatherParameters(rainState.timer, 0, false, false);
             }
         }
 
@@ -104,7 +119,7 @@ public class GCVenusAtmosphereHandler {
             if (!level.hasChunkAt(pos)) continue;
 
             boolean exposedToSky = level.canSeeSky(pos);
-            boolean breathable = level.isBreathable(pos);
+            boolean sheltered = level.isBreathable(pos.above()) || PlayerEnvironmentManager.isInsidePressurizedCabin(player);
             boolean protectedPlayer = isProtected(player);
 
             // Ported from TFCVolcanoes (TremorEvent.trySpawnSurfaceSmoke & TFCVHelpers.spawnSmoke):
@@ -115,7 +130,7 @@ public class GCVenusAtmosphereHandler {
 
             // Supercritical Fluid Drag on the Surface (Y < 180)
             // Supercritical CO2 fluid has density ~65 kg/m3. Apply subtle fluid drag when moving on the ground.
-            if (player.getY() < 180.0 && player.onGround() && !breathable) {
+            if (player.getY() < 180.0 && player.onGround() && !sheltered) {
                 Vec3 delta = player.getDeltaMovement();
                 if (Math.abs(delta.x) > 0.001 || Math.abs(delta.z) > 0.001) {
                     player.setDeltaMovement(delta.x * 0.94, delta.y, delta.z * 0.94);
@@ -128,19 +143,19 @@ public class GCVenusAtmosphereHandler {
 
             // Cloud Layer Super-Rotation Jet Stream (Y >= 220)
             // At high altitudes when exposed to sky, apply westward (-X) wind drift acceleration simulating 360 km/h winds.
-            if (player.getY() >= 220.0 && exposedToSky && !player.getAbilities().flying) {
+            if (player.getY() >= 220.0 && exposedToSky && !sheltered && !player.getAbilities().flying) {
                 Vec3 delta = player.getDeltaMovement();
                 double newX = Math.max(delta.x - 0.025, -0.6);
                 player.setDeltaMovement(newX, delta.y, delta.z);
                 player.hurtMarked = true;
             }
 
-            // If player is protected (SHIELD_CONTROLLER or full ISOTHERMAL_PADDING),
-            // they are completely immune to acid, heat, and crushing pressure!
-            if (protectedPlayer) continue;
+            // If player is protected (SHIELD_CONTROLLER, full ISOTHERMAL_PADDING, or inside sealed habitat/pressurized cabin),
+            // they are immune to acid, vapor corrosion, and volcanic hotspot ignition!
+            if (protectedPlayer || sheltered) continue;
 
             // Ambient corrosive vapor at Y < 180 corrodes unshielded armor durability (1 dura every 40 ticks)
-            if (tick40 && !breathable && player.getY() < 180.0) {
+            if (tick40 && player.getY() < 180.0) {
                 for (EquipmentSlot slot : ARMOR_SLOTS) {
                     ItemStack armor = player.getItemBySlot(slot);
                     if (!armor.isEmpty() && armor.isDamageableItem()) {
@@ -149,18 +164,10 @@ public class GCVenusAtmosphereHandler {
                 }
             }
 
-            // 20-tick atmospheric hazards
+            // 20-tick atmospheric hazards (hyperbaric crush and hyperthermia are delegated to PlayerEnvironmentManager)
             if (tick20) {
-                // Hyperbaric Pressure System:
-                // Surface/crust (Y < 200): If player is not protected, apply barometric crushing damage (2.0F)
-                // every 20 ticks and slowness effect (MobEffects.MOVEMENT_SLOWDOWN).
-                // Geoffrey Landis Cloud Layer (Y >= 200): Ambient pressure is 1.0 bar (Earth standard!).
-                // NO crushing damage at Y >= 200!
-                if (!breathable && player.getY() < 200.0) {
-                    player.hurt(level.damageSources().generic(), 2.0F);
-                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
-
-                    // Extra geothermal heat in hot zones or when standing on scorching volcanic blocks
+                // Geothermal scorching block ignition in volcanic hotspots at Y < 200
+                if (player.getY() < 200.0) {
                     double hotspot = DensityCellular2D.sampleThermalHotspot(level.getSeed(), pos.getX(), pos.getZ());
                     BlockState belowState = level.getBlockState(pos.below());
                     if (hotspot > 0.65 || belowState.is(Blocks.MAGMA_BLOCK) || belowState.is(GCBlocks.SCORCHED_VENUS_ROCK) || belowState.is(GCBlocks.VOLCANIC_ROCK)) {

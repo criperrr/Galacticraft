@@ -27,7 +27,9 @@ import dev.galacticraft.api.rocket.entity.Rocket;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.machinelib.client.api.event.MachineStatusEvents;
 import dev.galacticraft.mod.client.GCKeyBinds;
+import dev.galacticraft.mod.client.difficulty.ClientDifficultyState;
 import dev.galacticraft.mod.client.gui.overlay.CountdownOverlay;
+import dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay;
 import dev.galacticraft.mod.client.gui.overlay.LanderOverlay;
 import dev.galacticraft.mod.client.gui.overlay.OxygenOverlay;
 import dev.galacticraft.mod.client.gui.overlay.RocketOverlay;
@@ -62,6 +64,7 @@ public class ClientEventHandler {
         ClientTickEvents.END_WORLD_TICK.register(ClientEventHandler::tickFootprints);
         MachineStatusEvents.MACHINE_STATUS_CHANGED.register(GCSoundManager::onStatusChanged);
         HudRenderCallback.EVENT.register(OxygenOverlay::onHudRender);
+        HudRenderCallback.EVENT.register(EnvironmentHudOverlay::onHudRender);
         HudRenderCallback.EVENT.register(RocketOverlay::onHudRender);
         HudRenderCallback.EVENT.register(LanderOverlay::onRenderHud);
         HudRenderCallback.EVENT.register(CountdownOverlay::renderCountdown);
@@ -91,6 +94,7 @@ public class ClientEventHandler {
     public static void clientTick(Minecraft client) {
         OxygenOverlay.clientTick();
         LanderOverlay.clientTick();
+        ClientDifficultyState.clientTick(client);
         GCKeyBinds.handleKeybinds(client);
     }
 

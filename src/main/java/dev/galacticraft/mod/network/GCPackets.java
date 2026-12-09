@@ -42,6 +42,8 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(SyncLaunchDestinationsPayload.TYPE, SyncLaunchDestinationsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(GravityFieldsSyncPayload.TYPE, GravityFieldsSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(StationControllerSyncPayload.TYPE, StationControllerSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(SyncDifficultyPayload.TYPE, SyncDifficultyPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(PlayerEnvironmentSyncPayload.TYPE, PlayerEnvironmentSyncPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(BubbleMaxPayload.TYPE, BubbleMaxPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(BubbleVisibilityPayload.TYPE, BubbleVisibilityPayload.STREAM_CODEC);
@@ -81,5 +83,6 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(GravityNormalizerConfigPayload.TYPE, GravityNormalizerConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(StationControllerActionPayload.TYPE, StationControllerActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(BeamReceiverConfigPayload.TYPE, BeamReceiverConfigPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SelectDifficultyPayload.TYPE, SelectDifficultyPayload.STREAM_CODEC);
     }
 }

@@ -237,6 +237,10 @@ public interface Translations {
         String CANNOT_EAT_WITH_MASK = "config.galacticraft.lifesupport.cannot_eat_with_mask";
 
         String DIFFICULTY = "config.galacticraft.difficulty";
+        String DEFAULT_WORLD_DIFFICULTY = "config.galacticraft.difficulty.default_world_difficulty";
+        String DEFAULT_WORLD_DIFFICULTY_DESC = "config.galacticraft.difficulty.default_world_difficulty.desc";
+        String SHOW_DIFFICULTY_PROMPT = "config.galacticraft.difficulty.show_prompt_on_new_world";
+        String SHOW_DIFFICULTY_PROMPT_DESC = "config.galacticraft.difficulty.show_prompt_on_new_world.desc";
         String METEOR_SPAWN_MULTIPLIER = "config.galacticraft.difficulty.meteor_spawn_multiplier";
         String BOSS_HEALTH_MODIFIER = "config.galacticraft.difficulty.dungeon_boss_health_multiplier";
         String BOSS_HEALTH_MODIFIER_DESC = "config.galacticraft.difficulty.dungeon_boss_health_multiplier.desc";
@@ -624,5 +628,58 @@ public interface Translations {
         String UPGRADE_TITANIUM_DESCRIPTION = "smithing_template.galacticraft.titanium_upgrade.description";
         String UPGRADE_TITANIUM_BASE_SLOT_DESCRIPTION = "smithing_template.galacticraft.titanium_upgrade.base_slot_description";
         String UPGRADE_TITANIUM_ADDITIONS_SLOT_DESCRIPTON = "smithing_template.galacticraft.titanium_upgrade.additions_slot_description";
+    }
+
+    interface Difficulty {
+        String EASY = "difficulty.galacticraft.easy";
+        String NORMAL = "difficulty.galacticraft.normal";
+        String HARDCORE = "difficulty.galacticraft.hardcore";
+        String SCREEN_TITLE = "screen.galacticraft.difficulty.title";
+        String SCREEN_SUBTITLE = "screen.galacticraft.difficulty.subtitle";
+        String SCREEN_FOOTER_HINT = "screen.galacticraft.difficulty.footer_hint";
+        String SCREEN_CONFIRM = "screen.galacticraft.difficulty.confirm";
+        String SCREEN_SELECT = "screen.galacticraft.difficulty.select";
+        String SCREEN_SELECTED = "screen.galacticraft.difficulty.selected";
+        String METRIC_TEMPERATURE = "screen.galacticraft.difficulty.metric.temperature";
+        String METRIC_PRESSURE = "screen.galacticraft.difficulty.metric.pressure";
+        String METRIC_RADIATION = "screen.galacticraft.difficulty.metric.radiation";
+        String METRIC_WEAR = "screen.galacticraft.difficulty.metric.wear";
+        String EASY_ROLE = "screen.galacticraft.difficulty.easy.role";
+        String EASY_TEMP = "screen.galacticraft.difficulty.easy.temp";
+        String EASY_PRESSURE = "screen.galacticraft.difficulty.easy.pressure";
+        String EASY_RAD = "screen.galacticraft.difficulty.easy.rad";
+        String EASY_WEAR = "screen.galacticraft.difficulty.easy.wear";
+        String NORMAL_ROLE = "screen.galacticraft.difficulty.normal.role";
+        String NORMAL_TEMP = "screen.galacticraft.difficulty.normal.temp";
+        String NORMAL_PRESSURE = "screen.galacticraft.difficulty.normal.pressure";
+        String NORMAL_RAD = "screen.galacticraft.difficulty.normal.rad";
+        String NORMAL_WEAR = "screen.galacticraft.difficulty.normal.wear";
+        String HARDCORE_ROLE = "screen.galacticraft.difficulty.hardcore.role";
+        String HARDCORE_TEMP = "screen.galacticraft.difficulty.hardcore.temp";
+        String HARDCORE_PRESSURE = "screen.galacticraft.difficulty.hardcore.pressure";
+        String HARDCORE_RAD = "screen.galacticraft.difficulty.hardcore.rad";
+        String HARDCORE_WEAR = "screen.galacticraft.difficulty.hardcore.wear";
+        String COMMAND_CURRENT = "commands.galacticraft.difficulty.current";
+        String COMMAND_SET = "commands.galacticraft.difficulty.set";
+        String COMMAND_INVALID = "commands.galacticraft.difficulty.invalid";
+    }
+
+    interface Environment {
+        String HUD_TITLE = "hud.galacticraft.environment.title";
+        String HUD_SEALED = "hud.galacticraft.environment.sealed";
+        String HUD_EXPOSED = "hud.galacticraft.environment.exposed";
+        String HUD_SAFE = "hud.galacticraft.environment.safe";
+        String HUD_ALERT = "hud.galacticraft.environment.alert";
+        String HUD_DANGER = "hud.galacticraft.environment.danger";
+        String HUD_TEMP_SHORT = "hud.galacticraft.environment.temp_short";
+        String HUD_PRES_SHORT = "hud.galacticraft.environment.pres_short";
+        String HUD_RAD_SHORT = "hud.galacticraft.environment.rad_short";
+        String HUD_DOSE = "hud.galacticraft.environment.dose";
+        String HUD_BREACH_IN = "hud.galacticraft.environment.breach_in";
+        String HUD_BREACH_ACTIVE = "hud.galacticraft.environment.breach_active";
+        String HUD_BODY_SHORT = "hud.galacticraft.environment.body_short";
+        String HUD_VACUUM = "hud.galacticraft.environment.vacuum";
+        String HUD_HYPERBARIC = "hud.galacticraft.environment.hyperbaric";
+        String HUD_NOMINAL = "hud.galacticraft.environment.nominal";
     }
 }

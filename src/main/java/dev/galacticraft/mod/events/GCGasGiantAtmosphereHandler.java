@@ -33,8 +33,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.Level;
@@ -240,9 +238,7 @@ public final class GCGasGiantAtmosphereHandler {
         long gameTime = level.getGameTime();
         boolean tick10 = (gameTime % 10L == 0L);
         boolean tick20 = (gameTime % 20L == 0L);
-        boolean tick40 = (gameTime % 40L == 0L);
         boolean hasStormLightning = dimension.equals(GCDimensions.JUPITER) || dimension.equals(GCDimensions.SATURN);
-        boolean ultraCryoIceGiant = dimension.equals(GCDimensions.URANUS) || dimension.equals(GCDimensions.NEPTUNE);
 
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) {
@@ -287,40 +283,7 @@ public final class GCGasGiantAtmosphereHandler {
                     spawnCloudLightning(level, player);
                 }
             }
-
-            if (player.isCreative()) {
-                continue;
-            }
-
-            // 3. Cryogenic Cold (all altitudes outside sealed habitats without thermal padding)
-            if (!breathable && !hasThermalColdProtection(player)) {
-                int freezeStep = ultraCryoIceGiant ? 5 : 3;
-                player.setTicksFrozen(Math.min(player.getTicksRequiredToFreeze() + 40, player.getTicksFrozen() + freezeStep));
-                if (tick40 && player.isFullyFrozen()) {
-                    float coldDamage = ultraCryoIceGiant ? 2.0F : 1.0F;
-                    player.hurt(level.damageSources().freeze(), coldDamage);
-                }
-            }
-
-            // 4. Progressive Hyperbaric Crushing Pressure below Y = 175
-            if (tick20 && !breathable && y < HYPERBARIC_HAZARD_Y) {
-                double pressureBar = computePressureBar(dimension, y);
-                if (!isProtectedFromPressure(player, y)) {
-                    float damage = computeHyperbaricDamage(pressureBar);
-                    // Partial protection in the abyssal core halves damage to signal BOTH shield + isothermal are required
-                    if (y < ABYSSAL_CORE_THRESHOLD_Y && (hasShieldController(player) || hasFullIsothermalPadding(player))) {
-                        damage *= 0.5F;
-                    }
-                    if (damage > 0.0F) {
-                        player.hurt(level.damageSources().generic(), damage);
-                        int slowAmp = pressureBar >= 80.0D ? 2 : (pressureBar >= 15.0D ? 1 : 0);
-                        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, slowAmp));
-                        if (y < ABYSSAL_CORE_THRESHOLD_Y) {
-                            player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 40, 1));
-                        }
-                    }
-                }
-            }
+            // Note: Cryogenic cold and hyperbaric crushing damage are delegated to PlayerEnvironmentManager.
         }
     }
 

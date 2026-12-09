@@ -1,5 +1,10 @@
 {
   "values": [
-    "galacticraft:suffocation"
+    "galacticraft:suffocation",
+    "galacticraft:hypothermia",
+    "galacticraft:hyperthermia",
+    "galacticraft:decompression",
+    "galacticraft:hyperbaric_crush",
+    "galacticraft:radiation"
   ]
 }

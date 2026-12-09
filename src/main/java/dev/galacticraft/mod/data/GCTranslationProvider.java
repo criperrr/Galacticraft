@@ -1562,6 +1562,16 @@ public class GCTranslationProvider extends TranslationProvider {
                 "%s was dissolved by sulfuric acid while trying to escape %s");
         this.deathBy(GCDamageTypes.VINE_POISON, "%s succumbed to the poison of some vines",
                 "%s succumbed to the poison of some vines while trying to escape %s");
+        this.deathBy(GCDamageTypes.HYPOTHERMIA, "%s froze in extreme planetary cold",
+                "%s froze in extreme planetary cold while trying to escape %s");
+        this.deathBy(GCDamageTypes.HYPERTHERMIA, "%s succumbed to extreme planetary heat",
+                "%s succumbed to extreme planetary heat while trying to escape %s");
+        this.deathBy(GCDamageTypes.DECOMPRESSION, "%s suffered explosive decompression in vacuum",
+                "%s suffered explosive decompression while trying to escape %s");
+        this.deathBy(GCDamageTypes.HYPERBARIC_CRUSH, "%s was crushed by hyperbaric atmospheric pressure",
+                "%s was crushed by hyperbaric pressure while trying to escape %s");
+        this.deathBy(GCDamageTypes.RADIATION, "%s received a lethal dose of ionizing radiation",
+                "%s received a lethal dose of radiation while trying to escape %s");
 
     }
 
@@ -1717,6 +1727,10 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Config.CANNOT_EAT_WITH_MASK, "Cannot Eat With Mask Except From Cans");
 
         this.add(Config.DIFFICULTY, "Difficulty");
+        this.add(Config.DEFAULT_WORLD_DIFFICULTY, "Default World Difficulty");
+        this.add(Config.DEFAULT_WORLD_DIFFICULTY_DESC, "Fallback Galacticraft survival profile (Easy, Normal, Hardcore) for newly created worlds.");
+        this.add(Config.SHOW_DIFFICULTY_PROMPT, "Show Difficulty Prompt on New World");
+        this.add(Config.SHOW_DIFFICULTY_PROMPT_DESC, "Automatically displays the Difficulty Selection screen the first time you join a new world.");
         this.add(Config.METEOR_SPAWN_MULTIPLIER, "Meteor Spawn Multiplier");
         this.add(Config.BOSS_HEALTH_MODIFIER, "Boss Health Modifier");
         this.add(Config.BOSS_HEALTH_MODIFIER_DESC, "Multiplies All GC5 Bosses Health By This Value");
@@ -2430,6 +2444,56 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.recipe_index.h1", "Cross-Linked Aerospace Index");
         this.add("manual.galacticraft.entry.recipe_index.body1", "Type in the top-right search bar to filter every chapter, machine, alloy, and planet instantaneously (accent-insensitive). Click any item icon anywhere in the manual to jump to its chapter, or use the EMI/REI button to inspect full crafting trees.");
         this.add("manual.galacticraft.entry.recipe_index.tip1", "Press [Shift + G] in-game to collapse or expand your Pinned Mission HUD card.");
+
+        // Difficulty profiles, selection screen, command & environmental HUD
+        this.add(Difficulty.EASY, "EASY");
+        this.add(Difficulty.NORMAL, "NORMAL");
+        this.add(Difficulty.HARDCORE, "HARDCORE");
+        this.add(Difficulty.SCREEN_TITLE, "SELECT SURVIVAL DIFFICULTY");
+        this.add(Difficulty.SCREEN_SUBTITLE, "Applies to all dimensions. Change via /galacticraft difficulty");
+        this.add(Difficulty.SCREEN_FOOTER_HINT, "HUD adapts automatically to profile");
+        this.add(Difficulty.SCREEN_CONFIRM, "CONFIRM PROFILE");
+        this.add(Difficulty.SCREEN_SELECT, "SELECT");
+        this.add(Difficulty.SCREEN_SELECTED, "[ SELECTED ]");
+        this.add(Difficulty.METRIC_TEMPERATURE, "TEMPERATURE");
+        this.add(Difficulty.METRIC_PRESSURE, "PRESSURE");
+        this.add(Difficulty.METRIC_RADIATION, "RADIATION");
+        this.add(Difficulty.METRIC_WEAR, "PART WEAR");
+        this.add(Difficulty.EASY_ROLE, "Explorer / Arcade");
+        this.add(Difficulty.EASY_TEMP, "0.25x - Mild");
+        this.add(Difficulty.EASY_PRESSURE, "10s grace, 0.35x");
+        this.add(Difficulty.EASY_RAD, "0.35x, fast decay");
+        this.add(Difficulty.EASY_WEAR, "OFF (0.0x)");
+        this.add(Difficulty.NORMAL_ROLE, "Recommended");
+        this.add(Difficulty.NORMAL_TEMP, "1.0x - Realistic");
+        this.add(Difficulty.NORMAL_PRESSURE, "8s grace, 1.0x");
+        this.add(Difficulty.NORMAL_RAD, "1.0x, slow decay");
+        this.add(Difficulty.NORMAL_WEAR, "1.0x (1x module)");
+        this.add(Difficulty.HARDCORE_ROLE, "Aerospace Sim");
+        this.add(Difficulty.HARDCORE_TEMP, "2.0x - Extreme");
+        this.add(Difficulty.HARDCORE_PRESSURE, "2s grace, 2.0x");
+        this.add(Difficulty.HARDCORE_RAD, "1.6x, persistent");
+        this.add(Difficulty.HARDCORE_WEAR, "1.75x (manual)");
+        this.add(Difficulty.COMMAND_CURRENT, "Current Galacticraft difficulty: %s");
+        this.add(Difficulty.COMMAND_SET, "Galacticraft difficulty set to %s");
+        this.add(Difficulty.COMMAND_INVALID, "Invalid difficulty '%s'. Use easy, normal, or hardcore.");
+
+        this.add(Environment.HUD_TITLE, "ENV TELEMETRY");
+        this.add(Environment.HUD_SEALED, "SEALED");
+        this.add(Environment.HUD_EXPOSED, "EXPOSED");
+        this.add(Environment.HUD_SAFE, "SAFE");
+        this.add(Environment.HUD_ALERT, "ALERT");
+        this.add(Environment.HUD_DANGER, "DANGER");
+        this.add(Environment.HUD_TEMP_SHORT, "TEMP");
+        this.add(Environment.HUD_PRES_SHORT, "PRES");
+        this.add(Environment.HUD_RAD_SHORT, "RAD");
+        this.add(Environment.HUD_DOSE, "DOSE");
+        this.add(Environment.HUD_BREACH_IN, "BREACH IN %s");
+        this.add(Environment.HUD_BREACH_ACTIVE, "BREACH ACTIVE");
+        this.add(Environment.HUD_BODY_SHORT, "BODY %s");
+        this.add(Environment.HUD_VACUUM, "VACUUM");
+        this.add(Environment.HUD_HYPERBARIC, "HYPERB.");
+        this.add(Environment.HUD_NOMINAL, "NOMINAL");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

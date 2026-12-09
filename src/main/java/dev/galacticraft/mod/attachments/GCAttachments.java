@@ -60,6 +60,13 @@ public final class GCAttachments {
             builder -> builder.initializer(dev.galacticraft.mod.gravity.GravityFieldStorage::new)
     );
 
+    public static final AttachmentType<PlayerEnvironmentAttachment> PLAYER_ENVIRONMENT = AttachmentRegistry.create(
+            Constant.id(Attachments.PLAYER_ENVIRONMENT),
+            builder -> builder
+                    .initializer(() -> PlayerEnvironmentAttachment.DEFAULT)
+                    .persistent(PlayerEnvironmentAttachment.CODEC)
+    );
+
     public static void init() {
     }
 }
