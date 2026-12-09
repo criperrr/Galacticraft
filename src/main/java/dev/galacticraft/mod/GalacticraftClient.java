@@ -190,6 +190,14 @@ public class GalacticraftClient implements ClientModInitializer {
                 );
             }
         };
+        dev.galacticraft.mod.network.s2c.SyncDifficultyPayload.CLIENT_HANDLER =
+                dev.galacticraft.mod.client.difficulty.ClientDifficultyState::onSync;
+        dev.galacticraft.mod.network.s2c.PlayerEnvironmentSyncPayload.CLIENT_HANDLER =
+                dev.galacticraft.mod.client.environment.ClientEnvironmentState::onSync;
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            dev.galacticraft.mod.client.difficulty.ClientDifficultyState.reset();
+            dev.galacticraft.mod.client.environment.ClientEnvironmentState.reset();
+        });
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);
         MenuScreens.register(GCMenuTypes.HANGAR_TERMINAL, HangarTerminalScreen::new);

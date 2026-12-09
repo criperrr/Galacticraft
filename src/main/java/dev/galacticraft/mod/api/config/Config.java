@@ -97,6 +97,10 @@ public interface Config {
 
     double bossHealthMultiplier();
 
+    String defaultWorldDifficulty();
+
+    boolean showDifficultyPromptOnNewWorld();
+
     boolean enableGcHouston();
 
     boolean enableCreativeGearInv();

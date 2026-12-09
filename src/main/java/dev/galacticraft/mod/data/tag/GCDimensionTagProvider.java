@@ -44,6 +44,8 @@ public class GCDimensionTagProvider extends FabricTagProvider<DimensionType> {
                 .add(GCDimensionTypes.MOON);
         this.tag(GCDimensionTypeTags.SPACE)
                 .add(GCDimensionTypes.MOON)
+                .add(GCDimensionTypes.MARS)
+                .add(GCDimensionTypes.MERCURY)
                 .add(GCDimensionTypes.VENUS)
                 .add(GCDimensionTypes.ASTEROID)
                 .add(GCDimensionTypes.JUPITER)
@@ -63,6 +65,7 @@ public class GCDimensionTagProvider extends FabricTagProvider<DimensionType> {
                 .add(GCDimensionTypes.TRITON);
         this.tag(GCDimensionTypeTags.VACUUM)
                 .add(GCDimensionTypes.MOON)
+                .add(GCDimensionTypes.MERCURY)
                 .add(GCDimensionTypes.ASTEROID)
                 .add(GCDimensionTypes.PHOBOS)
                 .add(GCDimensionTypes.DEIMOS)
@@ -76,6 +79,7 @@ public class GCDimensionTagProvider extends FabricTagProvider<DimensionType> {
                 .add(GCDimensionTypes.TRITON);
         this.tag(GCDimensionTypeTags.NO_WEATHER)
                 .add(GCDimensionTypes.MOON)
+                .add(GCDimensionTypes.MERCURY)
                 .add(GCDimensionTypes.ASTEROID)
                 .add(GCDimensionTypes.JUPITER)
                 .add(GCDimensionTypes.SATURN)

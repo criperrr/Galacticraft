@@ -27,7 +27,11 @@ import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.machinelib.api.util.StorageHelper;
 import dev.galacticraft.machinelib.client.api.util.GraphicsUtil;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
+import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
 import dev.galacticraft.mod.content.entity.vehicle.LanderEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -77,7 +81,14 @@ public class OxygenOverlay {
                     GraphicsUtil.drawCapacitor(graphics, x, y, capacity, amount, true);
                 }
 
-                if (nonBreathable && !((hasMaskAndGear && hasOxygen) || mc.level.isBreathable(mc.player.blockPosition().above()))) {
+                boolean inPressurizedCabin = (mc.player.getVehicle() instanceof ModularVehicleEntity vehicle && vehicle.isPressurizedCabin())
+                        || mc.player.getVehicle() instanceof ModularRocketFlightEntity
+                        || mc.player.isInCryoSleep()
+                        || mc.player.getInBlockState().getBlock() instanceof CryogenicChamberBlock
+                        || mc.player.getInBlockState().getBlock() instanceof CryogenicChamberPart;
+                boolean breathableHere = inPressurizedCabin || mc.level.isBreathable(mc.player.blockPosition().above());
+
+                if (nonBreathable && !((hasMaskAndGear && hasOxygen) || breathableHere)) {
                     final Window scaledresolution = mc.getWindow();
                     final int width = scaledresolution.getGuiScaledWidth();
                     final int height = scaledresolution.getGuiScaledHeight();

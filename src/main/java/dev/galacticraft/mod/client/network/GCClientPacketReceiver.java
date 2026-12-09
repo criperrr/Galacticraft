@@ -43,6 +43,8 @@ public class GCClientPacketReceiver {
         register(SyncLaunchDestinationsPayload.TYPE);
         register(GravityFieldsSyncPayload.TYPE);
         register(StationControllerSyncPayload.TYPE);
+        register(SyncDifficultyPayload.TYPE);
+        register(PlayerEnvironmentSyncPayload.TYPE);
     }
 
     public static <P extends S2CPayload> void register(CustomPacketPayload.Type<P> type) {

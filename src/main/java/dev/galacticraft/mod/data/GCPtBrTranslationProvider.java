@@ -440,6 +440,72 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.docking.no_port_hover", "[ESPERA ORBITAL] Nenhuma porta livre — estacionando com segurança a 32m");
         builder.add("tooltip.galacticraft.station_module.footprint", "Espaço no Foguete: %sx%s slots");
         builder.add("tooltip.galacticraft.station_module.core", "Lance no porão de um foguete para implantar o núcleo da estação orbital em 0g.");
+
+        // Difficulty profiles, selection screen, command, config & environmental HUD (pt_br)
+        builder.add(Translations.Config.DEFAULT_WORLD_DIFFICULTY, "Dificuldade Padrão de Novos Mundos");
+        builder.add(Translations.Config.DEFAULT_WORLD_DIFFICULTY_DESC, "Perfil padrão de sobrevivência do Galacticraft (Fácil, Normal, Hardcore) para novos mundos.");
+        builder.add(Translations.Config.SHOW_DIFFICULTY_PROMPT, "Mostrar Tela de Dificuldade em Mundo Novo");
+        builder.add(Translations.Config.SHOW_DIFFICULTY_PROMPT_DESC, "Abre automaticamente o seletor de dificuldade na primeira entrada em um mundo novo.");
+
+        builder.add(Translations.Difficulty.EASY, "FÁCIL");
+        builder.add(Translations.Difficulty.NORMAL, "NORMAL");
+        builder.add(Translations.Difficulty.HARDCORE, "HARDCORE");
+        builder.add(Translations.Difficulty.SCREEN_TITLE, "SELECIONE A DIFICULDADE");
+        builder.add(Translations.Difficulty.SCREEN_SUBTITLE, "Vale para todo o mundo. Altere com /galacticraft difficulty");
+        builder.add(Translations.Difficulty.SCREEN_FOOTER_HINT, "HUD adapta-se ao perfil escolhido");
+        builder.add(Translations.Difficulty.SCREEN_CONFIRM, "CONFIRMAR PERFIL");
+        builder.add(Translations.Difficulty.SCREEN_SELECT, "SELECIONAR");
+        builder.add(Translations.Difficulty.SCREEN_SELECTED, "[ SELECIONADO ]");
+        builder.add(Translations.Difficulty.METRIC_TEMPERATURE, "TEMPERATURA");
+        builder.add(Translations.Difficulty.METRIC_PRESSURE, "PRESSÃO");
+        builder.add(Translations.Difficulty.METRIC_RADIATION, "RADIAÇÃO");
+        builder.add(Translations.Difficulty.METRIC_WEAR, "DESGASTE");
+        builder.add(Translations.Difficulty.EASY_ROLE, "Explorador / Arcade");
+        builder.add(Translations.Difficulty.EASY_TEMP, "0.25x - Leve");
+        builder.add(Translations.Difficulty.EASY_PRESSURE, "10s aviso, 0.35x");
+        builder.add(Translations.Difficulty.EASY_RAD, "0.35x, cai rápido");
+        builder.add(Translations.Difficulty.EASY_WEAR, "DESLIGADO (0.0x)");
+        builder.add(Translations.Difficulty.NORMAL_ROLE, "Recomendado");
+        builder.add(Translations.Difficulty.NORMAL_TEMP, "1.0x - Realista");
+        builder.add(Translations.Difficulty.NORMAL_PRESSURE, "8s aviso, 1.0x");
+        builder.add(Translations.Difficulty.NORMAL_RAD, "1.0x, cai lento");
+        builder.add(Translations.Difficulty.NORMAL_WEAR, "1.0x (1 módulo)");
+        builder.add(Translations.Difficulty.HARDCORE_ROLE, "Simulação Real");
+        builder.add(Translations.Difficulty.HARDCORE_TEMP, "2.0x - Extremo");
+        builder.add(Translations.Difficulty.HARDCORE_PRESSURE, "2s aviso, 2.0x");
+        builder.add(Translations.Difficulty.HARDCORE_RAD, "1.6x, persistente");
+        builder.add(Translations.Difficulty.HARDCORE_WEAR, "1.75x (manual)");
+        builder.add(Translations.Difficulty.COMMAND_CURRENT, "Dificuldade atual do Galacticraft: %s");
+        builder.add(Translations.Difficulty.COMMAND_SET, "Dificuldade do Galacticraft definida para %s");
+        builder.add(Translations.Difficulty.COMMAND_INVALID, "Dificuldade inválida '%s'. Use easy, normal ou hardcore.");
+
+        builder.add(Translations.Environment.HUD_TITLE, "TELEMETRIA AMB.");
+        builder.add(Translations.Environment.HUD_SEALED, "SELADO");
+        builder.add(Translations.Environment.HUD_EXPOSED, "EXPOSTO");
+        builder.add(Translations.Environment.HUD_SAFE, "SEGURO");
+        builder.add(Translations.Environment.HUD_ALERT, "ALERTA");
+        builder.add(Translations.Environment.HUD_DANGER, "PERIGO");
+        builder.add(Translations.Environment.HUD_TEMP_SHORT, "TEMP");
+        builder.add(Translations.Environment.HUD_PRES_SHORT, "PRES");
+        builder.add(Translations.Environment.HUD_RAD_SHORT, "RAD");
+        builder.add(Translations.Environment.HUD_DOSE, "DOSE");
+        builder.add(Translations.Environment.HUD_BREACH_IN, "BRECHA EM %s");
+        builder.add(Translations.Environment.HUD_BREACH_ACTIVE, "BRECHA ATIVA");
+        builder.add(Translations.Environment.HUD_BODY_SHORT, "CORPO %s");
+        builder.add(Translations.Environment.HUD_VACUUM, "VÁCUO");
+        builder.add(Translations.Environment.HUD_HYPERBARIC, "HIPERB.");
+        builder.add(Translations.Environment.HUD_NOMINAL, "NOMINAL");
+
+        builder.add("death.attack.hypothermia", "%s congelou no frio extremo planetário");
+        builder.add("death.attack.hypothermia.player", "%s congelou no frio extremo enquanto fugia de %s");
+        builder.add("death.attack.hyperthermia", "%s sucumbiu ao calor extremo planetário");
+        builder.add("death.attack.hyperthermia.player", "%s sucumbiu ao calor extremo enquanto fugia de %s");
+        builder.add("death.attack.decompression", "%s sofreu descompressão explosiva no vácuo");
+        builder.add("death.attack.decompression.player", "%s sofreu descompressão no vácuo enquanto fugia de %s");
+        builder.add("death.attack.hyperbaric_crush", "%s foi esmagado pela pressão hiperbárica");
+        builder.add("death.attack.hyperbaric_crush.player", "%s foi esmagado pela pressão hiperbárica enquanto fugia de %s");
+        builder.add("death.attack.radiation", "%s recebeu uma dose letal de radiação ionizante");
+        builder.add("death.attack.radiation.player", "%s recebeu uma dose letal de radiação enquanto fugia de %s");
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

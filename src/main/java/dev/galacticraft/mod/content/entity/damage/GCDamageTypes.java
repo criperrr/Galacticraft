@@ -36,6 +36,11 @@ public class GCDamageTypes {
     public static final ResourceKey<DamageType> SUFFOCATION = Constant.key(Registries.DAMAGE_TYPE, "suffocation");
     public static final ResourceKey<DamageType> SULFURIC_ACID = Constant.key(Registries.DAMAGE_TYPE, "sulfuric_acid");
     public static final ResourceKey<DamageType> VINE_POISON = Constant.key(Registries.DAMAGE_TYPE, "vine_poison");
+    public static final ResourceKey<DamageType> HYPOTHERMIA = Constant.key(Registries.DAMAGE_TYPE, "hypothermia");
+    public static final ResourceKey<DamageType> HYPERTHERMIA = Constant.key(Registries.DAMAGE_TYPE, "hyperthermia");
+    public static final ResourceKey<DamageType> DECOMPRESSION = Constant.key(Registries.DAMAGE_TYPE, "decompression");
+    public static final ResourceKey<DamageType> HYPERBARIC_CRUSH = Constant.key(Registries.DAMAGE_TYPE, "hyperbaric_crush");
+    public static final ResourceKey<DamageType> RADIATION = Constant.key(Registries.DAMAGE_TYPE, "radiation");
 
     public static void bootstrapRegistries(BootstrapContext<DamageType> context) {
         context.register(CRASH_LANDING, new DamageType("crash_landing", DamageScaling.ALWAYS, 0.1f));
@@ -44,5 +49,10 @@ public class GCDamageTypes {
         context.register(SUFFOCATION, new DamageType("suffocation", 0.0f));
         context.register(SULFURIC_ACID, new DamageType("sulfuric_acid", 0.0f));
         context.register(VINE_POISON, new DamageType("vine_poison", 0.0f));
+        context.register(HYPOTHERMIA, new DamageType("hypothermia", 0.0f));
+        context.register(HYPERTHERMIA, new DamageType("hyperthermia", 0.0f));
+        context.register(DECOMPRESSION, new DamageType("decompression", 0.0f));
+        context.register(HYPERBARIC_CRUSH, new DamageType("hyperbaric_crush", 0.0f));
+        context.register(RADIATION, new DamageType("radiation", 0.0f));
     }
 }

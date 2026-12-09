@@ -37,6 +37,8 @@ import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.FallingMeteorEntity;
 import dev.galacticraft.mod.content.entity.orbital.FlightTelemetryEngine;
 import dev.galacticraft.mod.content.entity.orbital.ReactiveSampleContainmentHandler;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
+import dev.galacticraft.mod.environment.PlayerEnvironmentManager;
 import dev.galacticraft.mod.misc.cape.ServerCapeManager;
 import dev.galacticraft.mod.misc.footprint.FootprintManager;
 import dev.galacticraft.mod.network.c2s.CapeSelectionPayload;
@@ -44,6 +46,7 @@ import dev.galacticraft.mod.network.s2c.FootprintRemovedPacket;
 import dev.galacticraft.mod.util.Translations;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
@@ -78,6 +81,13 @@ public class GCEventHandlers {
         GCInteractionEventHandlers.init();
 
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(GCEventHandlers::onPlayerChangeWorld);
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            if (alive) {
+                PlayerEnvironmentManager.onPlayerChangeWorld(newPlayer);
+            } else {
+                PlayerEnvironmentManager.onPlayerRespawn(newPlayer);
+            }
+        });
         ServerTickEvents.END_WORLD_TICK.register(GCEventHandlers::onWorldTick);
         ServerTickEvents.END_SERVER_TICK.register(GCEventHandlers::onServerTick);
 
@@ -86,6 +96,8 @@ public class GCEventHandlers {
             CapeSelectionPayload.sendCapeSnapshot(handler.player);
             dev.galacticraft.mod.research.ResearchManager.syncToPlayer(handler.player);
             dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(handler.player);
+            DifficultyProfileSavedData.syncToPlayer(handler.player);
+            PlayerEnvironmentManager.onPlayerJoin(handler.player);
             ServerLevel joinLevel = handler.player.serverLevel();
             Holder<CelestialBody<?, ?>> joinBody = joinLevel.galacticraft$getCelestialBody();
             if (joinBody != null && joinBody.value().isSatellite()) {
@@ -103,10 +115,15 @@ public class GCEventHandlers {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerCapeManager.remove(handler.player);
             ReactiveSampleContainmentHandler.clearPlayer(handler.player.getUUID());
+            PlayerEnvironmentManager.onPlayerDisconnect(handler.player.getUUID());
             CapeSelectionPayload.broadcastCapeSnapshot(server);
         });
 
-        ServerLifecycleEvents.SERVER_STOPPED.register(GCConfigUtil::clearServer);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            GCConfigUtil.clearServer(server);
+            PlayerEnvironmentManager.clearServerCaches();
+            GCVenusAtmosphereHandler.clearServerCaches();
+        });
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -182,6 +199,7 @@ public class GCEventHandlers {
         GearInvPayload packet = new GearInvPayload(player.getId(), stacks);
         ServerPlayNetworking.send(player, packet);
         dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(player);
+        PlayerEnvironmentManager.onPlayerChangeWorld(player);
         Holder<CelestialBody<?, ?>> destBody = destination.galacticraft$getCelestialBody();
         if (destBody != null && destBody.value().isSatellite()) {
             destination.getChunk(0, 0);
@@ -213,6 +231,7 @@ public class GCEventHandlers {
         dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper.tickOrbitalSafetyEnvelope(level);
         GCVenusAtmosphereHandler.onWorldTick(level);
         GCGasGiantAtmosphereHandler.onWorldTick(level);
+        PlayerEnvironmentManager.onWorldTick(level);
         ReactiveSampleContainmentHandler.tickWorld(level);
     }
 
