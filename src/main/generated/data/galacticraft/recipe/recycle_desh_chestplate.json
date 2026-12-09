@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "galacticraft:desh_chestplate"
+    }
+  ],
+  "result": {
+    "count": 5,
+    "id": "galacticraft:desh_ingot"
+  }
+}

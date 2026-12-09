@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "galacticraft:isothermal_fabric"
+    },
+    "M": {
+      "item": "galacticraft:thermal_regulator_mk1"
+    },
+    "T": {
+      "item": "galacticraft:ambient_thermal_controller"
+    }
+  },
+  "pattern": [
+    "ITI",
+    "IMI",
+    "III"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:thermal_regulator_mk2"
+  }
+}

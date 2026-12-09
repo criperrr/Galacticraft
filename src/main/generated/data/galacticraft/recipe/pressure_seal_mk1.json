@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "V": {
+      "item": "galacticraft:atmospheric_valve"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "AVA",
+    "AWW",
+    "AAA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:pressure_seal_mk1"
+  }
+}

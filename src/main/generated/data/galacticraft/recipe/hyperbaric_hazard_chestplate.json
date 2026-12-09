@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "galacticraft:ablative_heat_tile"
+    },
+    "L": {
+      "item": "galacticraft:isothermal_fabric"
+    },
+    "S": {
+      "item": "galacticraft:compressed_titanium"
+    }
+  },
+  "pattern": [
+    "S S",
+    "LCL",
+    "SLS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:hyperbaric_hazard_chestplate"
+  }
+}

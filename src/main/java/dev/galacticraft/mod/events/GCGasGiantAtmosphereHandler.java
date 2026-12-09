@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.events;
 
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -199,6 +200,10 @@ public final class GCGasGiantAtmosphereHandler {
         if (player.isCreative() || player.isSpectator() || hasShieldController(player) || hasFullIsothermalPadding(player)) {
             return true;
         }
+        var suitProfile = SuitProtectionCalculator.calculate(player, player.level().dimension(), player.getY());
+        if (suitProfile.minSafeTempC() <= -180.0F) {
+            return true;
+        }
         Container thermal = player.galacticraft$getThermalArmor();
         if (thermal != null && thermal.getContainerSize() >= 4) {
             return (thermal.getItem(0).is(GCItems.THERMAL_PADDING_HELMET) || thermal.getItem(0).is(GCItems.ISOTHERMAL_PADDING_HELMET))
@@ -213,12 +218,17 @@ public final class GCGasGiantAtmosphereHandler {
      * Checks whether a player is protected from hyperbaric crushing pressure at altitude {@code y}:
      * <ul>
      *   <li>{@code Y >= 175}: safe aerostatic/exosphere zone (always protected from crushing pressure).</li>
-     *   <li>{@code 0 <= Y < 175}: cloud decks (protected by {@code SHIELD_CONTROLLER} OR full {@code ISOTHERMAL_PADDING}).</li>
-     *   <li>{@code Y < 0}: abyssal core (&gt;= 80–200+ bar), requiring BOTH {@code SHIELD_CONTROLLER} AND full {@code ISOTHERMAL_PADDING}.</li>
+     *   <li>{@code 0 <= Y < 175}: cloud decks (protected by rated Space Suit, {@code SHIELD_CONTROLLER}, OR full {@code ISOTHERMAL_PADDING}).</li>
+     *   <li>{@code Y < 0}: abyssal core (&gt;= 80–200+ bar), requiring EVA Mk.IV Deep-Space, reinforced EVA Hyperbaric, OR {@code SHIELD_CONTROLLER} + full {@code ISOTHERMAL_PADDING}.</li>
      * </ul>
      */
     public static boolean isProtectedFromPressure(ServerPlayer player, double y) {
         if (player.isCreative() || player.isSpectator() || y >= HYPERBARIC_HAZARD_Y) {
+            return true;
+        }
+        var suitProfile = SuitProtectionCalculator.calculate(player, player.level().dimension(), y);
+        double pressureBar = computePressureBar(player.level().dimension(), y);
+        if (pressureBar > 0.0D && suitProfile.isProtectedFromHyperbaric((float) pressureBar)) {
             return true;
         }
         boolean shield = hasShieldController(player);

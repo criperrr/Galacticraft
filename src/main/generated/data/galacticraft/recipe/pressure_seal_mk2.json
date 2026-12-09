@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": {
+      "item": "galacticraft:pressure_seal_mk1"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TWT",
+    "TMT",
+    "TTT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:pressure_seal_mk2"
+  }
+}

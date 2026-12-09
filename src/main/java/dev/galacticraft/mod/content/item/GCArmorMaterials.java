@@ -43,6 +43,14 @@ public class GCArmorMaterials {
     public static final Holder<ArmorMaterial> DESH = register(Constant.id("desh"), 4, 7, 9, 4, 42, 12, SoundEvents.ARMOR_EQUIP_IRON, 3.0F, 2.0F, () -> Ingredient.of(GCItems.DESH_INGOT));
     public static final Holder<ArmorMaterial> TITANIUM = register(Constant.id("titanium"), 5, 7, 10, 5, 26, 20, SoundEvents.ARMOR_EQUIP_IRON, 1.0F, 0.0F, () -> Ingredient.of(GCItems.COMPRESSED_TITANIUM));
 
+    // Dual-line 3D Space Suits (2 IVA + 4 EVA)
+    public static final Holder<ArmorMaterial> IVA_FLIGHT = register(Constant.id("iva_flight"), 2, 4, 3, 2, 16, 10, SoundEvents.ARMOR_EQUIP_LEATHER, 0.5F, 0.0F, () -> Ingredient.of(GCItems.CANVAS));
+    public static final Holder<ArmorMaterial> IVA_ATMOSPHERIC = register(Constant.id("iva_atmos"), 2, 5, 4, 2, 20, 12, SoundEvents.ARMOR_EQUIP_LEATHER, 1.0F, 0.0F, () -> Ingredient.of(GCItems.THERMAL_CLOTH));
+    public static final Holder<ArmorMaterial> EVA_ORBITAL = register(Constant.id("eva_orbital"), 3, 6, 5, 3, 26, 12, SoundEvents.ARMOR_EQUIP_IRON, 1.5F, 0.05F, () -> Ingredient.of(GCItems.COMPRESSED_ALUMINUM));
+    public static final Holder<ArmorMaterial> EVA_CRYO_THERMAL = register(Constant.id("cryo_thermal"), 4, 7, 6, 3, 32, 14, SoundEvents.ARMOR_EQUIP_IRON, 2.0F, 0.08F, () -> Ingredient.of(GCItems.DESH_INGOT));
+    public static final Holder<ArmorMaterial> EVA_HYPERBARIC_HAZARD = register(Constant.id("hyperbaric_hazard"), 4, 8, 7, 4, 40, 16, SoundEvents.ARMOR_EQUIP_NETHERITE, 3.0F, 0.15F, () -> Ingredient.of(GCItems.COMPRESSED_TITANIUM));
+    public static final Holder<ArmorMaterial> EVA_MK4_DEEP_SPACE = register(Constant.id("mk4_deep_space"), 5, 9, 8, 5, 48, 20, SoundEvents.ARMOR_EQUIP_NETHERITE, 4.0F, 0.20F, () -> Ingredient.of(GCItems.CARBON_FIBER_PLATE));
+
     private static Holder<ArmorMaterial> register(ResourceLocation id,
                                                   int helmet,
                                                   int chest,

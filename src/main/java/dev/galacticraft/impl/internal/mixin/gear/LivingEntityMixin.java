@@ -27,10 +27,12 @@ import dev.galacticraft.api.accessor.GearInventoryProvider;
 import dev.galacticraft.api.entity.attribute.GcApiEntityAttributes;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.item.Accessory;
+import dev.galacticraft.api.suit.SpaceSuitPiece;
 import dev.galacticraft.impl.internal.fabric.GalacticraftAPI;
 import dev.galacticraft.impl.network.s2c.GearInvPayload;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
+import dev.galacticraft.mod.attachments.PlayerVisorAttachment;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
 import dev.galacticraft.mod.content.entity.vehicle.LanderEntity;
@@ -135,7 +137,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"), cancellable = true)
     protected void galacticraft$addOxygenSetupData(CompoundTag tag, CallbackInfo ci) {
-        tag.putBoolean(Constant.Nbt.HAS_MASK, this.galacticraft$hasMask());
+        tag.putBoolean(Constant.Nbt.HAS_MASK, this.entityData.get(DATA_HAS_MASK_ID));
         tag.putBoolean(Constant.Nbt.HAS_GEAR, this.galacticraft$hasGear());
         tag.putString(Constant.Nbt.OXYGEN_TANK_1, this.galacticraft$tankSize(0));
         tag.putString(Constant.Nbt.OXYGEN_TANK_2, this.galacticraft$tankSize(1));
@@ -206,9 +208,8 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
             cir.setReturnValue(this.increaseAirSupply(air));
         } else if (this.galacticraft$hasMaskAndGear()) {
             InventoryStorage tankInv = InventoryStorage.of(this.galacticraft$getOxygenTanks(), null);
-            for (int i = 1; i < tankInv.getSlotCount(); i++) {
-                ItemStack stack = tankInv.getSlot(i).getResource().toStack();
-                if (stack.getItem() instanceof InfiniteOxygenTankItem) {
+            for (int i = 0; i < tankInv.getSlotCount(); i++) {
+                if (tankInv.getSlot(i).getResource().getItem() instanceof InfiniteOxygenTankItem) {
                     this.lastHurtBySuffocationTimestamp = this.tickCount;
                     cir.setReturnValue(this.increaseAirSupply(air));
                     return;
@@ -360,7 +361,12 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
 
     @Override
     public boolean galacticraft$hasMask() {
-        return this.entityData.get(DATA_HAS_MASK_ID);
+        if (this.entityData.get(DATA_HAS_MASK_ID)) {
+            return true;
+        }
+        LivingEntity self = (LivingEntity) (Object) this;
+        ItemStack head = self.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+        return head.getItem() instanceof SpaceSuitPiece && !PlayerVisorAttachment.isVisorOpen(self);
     }
 
     @Override

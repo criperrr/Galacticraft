@@ -682,4 +682,48 @@ public interface Translations {
         String HUD_HYPERBARIC = "hud.galacticraft.environment.hyperbaric";
         String HUD_NOMINAL = "hud.galacticraft.environment.nominal";
     }
+
+    interface Suit {
+        String CLASS_IVA = "tooltip.galacticraft.suit.class.iva";
+        String CLASS_EVA = "tooltip.galacticraft.suit.class.eva";
+        String TOOLTIP_TEMP = "tooltip.galacticraft.suit.temp";
+        String TOOLTIP_PRESSURE_VACUUM = "tooltip.galacticraft.suit.pressure_vacuum";
+        String TOOLTIP_PRESSURE_IVA = "tooltip.galacticraft.suit.pressure_iva";
+        String TOOLTIP_RADIATION = "tooltip.galacticraft.suit.radiation";
+        String TOOLTIP_ACID_PARTIAL = "tooltip.galacticraft.suit.acid_partial";
+        String TOOLTIP_ACID_FULL = "tooltip.galacticraft.suit.acid_full";
+        String TOOLTIP_WEIGHT_IVA = "tooltip.galacticraft.suit.weight_iva";
+        String TOOLTIP_WEIGHT_EVA = "tooltip.galacticraft.suit.weight_eva";
+        String TOOLTIP_VISOR_HINT = "tooltip.galacticraft.suit.visor_hint";
+        String MODULE_BAY_PRESSURE = "tooltip.galacticraft.suit.module.bay_pressure";
+        String MODULE_BAY_THERMAL = "tooltip.galacticraft.suit.module.bay_thermal";
+        String MODULE_BAY_RADIATION = "tooltip.galacticraft.suit.module.bay_radiation";
+        String MODULE_BAY_AUXILIARY = "tooltip.galacticraft.suit.module.bay_auxiliary";
+        String MODULE_BONUS_PRESSURE = "tooltip.galacticraft.suit.module.bonus_pressure";
+        String MODULE_BONUS_BAILOUT = "tooltip.galacticraft.suit.module.bonus_bailout";
+        String MODULE_BONUS_THERMAL_BOTH = "tooltip.galacticraft.suit.module.bonus_thermal_both";
+        String MODULE_BONUS_COLD = "tooltip.galacticraft.suit.module.bonus_cold";
+        String MODULE_BONUS_RADIATION = "tooltip.galacticraft.suit.module.bonus_radiation";
+        String MODULE_BONUS_ACID = "tooltip.galacticraft.suit.module.bonus_acid";
+        String MODULE_BONUS_WEAR = "tooltip.galacticraft.suit.module.bonus_wear";
+        String TOOLTIP_RAD_REDUCTION = "tooltip.galacticraft.suit.rad_reduction";
+        String TOOLTIP_RAD_CLEAR_DEBUFFS = "tooltip.galacticraft.suit.rad_clear_debuffs";
+        String VISOR_OPENED = "hud.galacticraft.suit.visor_opened";
+        String VISOR_CLOSED = "hud.galacticraft.suit.visor_closed";
+        String VISOR_AUTO_ON = "hud.galacticraft.suit.visor_auto_on";
+        String VISOR_AUTO_OFF = "hud.galacticraft.suit.visor_auto_off";
+        String RAD_TREATED = "hud.galacticraft.suit.rad_treated";
+        String GUI_TITLE = "ui.galacticraft.suit_inventory.title";
+        String GUI_MODULES = "ui.galacticraft.suit_inventory.modules";
+        String GUI_LIFE_SUPPORT = "ui.galacticraft.suit_inventory.life_support";
+        String GUI_ACCESSORIES = "ui.galacticraft.suit_inventory.accessories";
+        String GUI_TELEMETRY = "ui.galacticraft.suit_inventory.telemetry";
+        String GUI_VISOR_SEALED = "ui.galacticraft.suit_inventory.visor_sealed";
+        String GUI_VISOR_OPEN = "ui.galacticraft.suit_inventory.visor_open";
+        String GUI_NO_SUIT = "ui.galacticraft.suit_inventory.no_suit";
+        String GUI_SEAL_HERMETIC = "ui.galacticraft.suit_inventory.seal_hermetic";
+        String GUI_SEAL_BAILOUT = "ui.galacticraft.suit_inventory.seal_bailout";
+        String GUI_SEAL_BREACHED = "ui.galacticraft.suit_inventory.seal_breached";
+        String GUI_WEIGHT = "ui.galacticraft.suit_inventory.weight";
+    }
 }

@@ -26,6 +26,7 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.entity.damage.GCDamageTypes;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.environment.PlayerEnvironmentManager;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import dev.galacticraft.mod.world.gen.feature.PlanetaryVolcanoFeature;
 import dev.galacticraft.mod.world.gen.noise.DensityCellular2D;
@@ -65,6 +66,12 @@ public class GCVenusAtmosphereHandler {
 
     public static boolean isProtected(ServerPlayer player) {
         if (player.isCreative() || player.isSpectator()) return true;
+
+        var suitProfile = SuitProtectionCalculator.calculate(player, player.level().dimension(), player.getY());
+        boolean upperCloudLayer = player.getY() >= 200.0D;
+        if (suitProfile.isProtectedFromAcid(upperCloudLayer)) {
+            return true;
+        }
 
         Container accessories = player.galacticraft$getAccessories();
         if (accessories != null) {

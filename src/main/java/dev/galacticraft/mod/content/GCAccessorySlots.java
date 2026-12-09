@@ -40,6 +40,10 @@ public class GCAccessorySlots {
     public static final int ACCESSORY_SLOT_END = 7;
     public static final int THERMAL_ARMOR_SLOT_START = 8;
     public static final int THERMAL_ARMOR_SLOT_END = 11;
+    public static final int SUIT_MODULE_PRESSURE_SLOT = 8;
+    public static final int SUIT_MODULE_THERMAL_SLOT = 9;
+    public static final int SUIT_MODULE_RADIATION_SLOT = 10;
+    public static final int SUIT_MODULE_AUXILIARY_SLOT = 11;
     public static final int PET_THERMAL_SLOT = 3;
     public static final List<TagKey<Item>> SLOT_TAGS = new ArrayList<>();
     public static final List<ResourceLocation> SLOT_SPRITES = new ArrayList<>();
@@ -53,10 +57,10 @@ public class GCAccessorySlots {
         SLOT_TAGS.add(GCItemTags.ACCESSORIES);
         SLOT_TAGS.add(GCItemTags.ACCESSORIES);
         SLOT_TAGS.add(GCItemTags.ACCESSORIES);
-        SLOT_TAGS.add(GCItemTags.THERMAL_HEAD);
-        SLOT_TAGS.add(GCItemTags.THERMAL_CHEST);
-        SLOT_TAGS.add(GCItemTags.THERMAL_PANTS);
-        SLOT_TAGS.add(GCItemTags.THERMAL_BOOTS);
+        SLOT_TAGS.add(GCItemTags.SUIT_MODULES_PRESSURE);
+        SLOT_TAGS.add(GCItemTags.SUIT_MODULES_THERMAL);
+        SLOT_TAGS.add(GCItemTags.SUIT_MODULES_RADIATION);
+        SLOT_TAGS.add(GCItemTags.SUIT_MODULES_AUXILIARY);
 
         SLOT_SPRITES.add(Constant.SlotSprite.OXYGEN_MASK);
         SLOT_SPRITES.add(Constant.SlotSprite.OXYGEN_GEAR);
@@ -66,9 +70,9 @@ public class GCAccessorySlots {
         SLOT_SPRITES.add(Constant.SlotSprite.GENERIC_ACCESSORY);
         SLOT_SPRITES.add(Constant.SlotSprite.GENERIC_ACCESSORY);
         SLOT_SPRITES.add(Constant.SlotSprite.GENERIC_ACCESSORY);
-        SLOT_SPRITES.add(Constant.SlotSprite.THERMAL_HEAD);
-        SLOT_SPRITES.add(Constant.SlotSprite.THERMAL_CHEST);
-        SLOT_SPRITES.add(Constant.SlotSprite.THERMAL_PANTS);
-        SLOT_SPRITES.add(Constant.SlotSprite.THERMAL_BOOTS);
+        SLOT_SPRITES.add(Constant.SlotSprite.SUIT_MODULE_PRESSURE);
+        SLOT_SPRITES.add(Constant.SlotSprite.SUIT_MODULE_THERMAL);
+        SLOT_SPRITES.add(Constant.SlotSprite.SUIT_MODULE_RADIATION);
+        SLOT_SPRITES.add(Constant.SlotSprite.SUIT_MODULE_AUXILIARY);
     }
 }

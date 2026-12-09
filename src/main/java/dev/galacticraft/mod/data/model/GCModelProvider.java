@@ -1109,7 +1109,7 @@ public class GCModelProvider extends FabricModelProvider {
 
         // ARMOR
         for (var item : BuiltInRegistries.ITEM.asLookup().filterElements(item -> BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(Constant.MOD_ID)).listElements().map(Holder::value).toList()) {
-            if (item == GCItems.SENSOR_GLASSES) {
+            if (item == GCItems.SENSOR_GLASSES || item instanceof dev.galacticraft.mod.content.item.SpaceSuitArmorItem) {
                 continue;
             }
             if (item instanceof ArmorItem armorItem) {
@@ -1118,6 +1118,45 @@ public class GCModelProvider extends FabricModelProvider {
         }
 
         generator.generateFlatItem(GCItems.SENSOR_GLASSES, ModelTemplates.FLAT_ITEM);
+
+        // DUAL-LINE 3D SPACE SUITS (2 IVA + 4 EVA)
+        generator.generateFlatItem(GCItems.IVA_FLIGHT_HELMET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_FLIGHT_CHESTPLATE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_FLIGHT_LEGGINGS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_FLIGHT_BOOTS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_ATMOS_HELMET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_ATMOS_CHESTPLATE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_ATMOS_LEGGINGS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.IVA_ATMOS_BOOTS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EVA_ORBITAL_HELMET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EVA_ORBITAL_CHESTPLATE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EVA_ORBITAL_LEGGINGS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EVA_ORBITAL_BOOTS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.CRYO_THERMAL_HELMET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.CRYO_THERMAL_CHESTPLATE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.CRYO_THERMAL_LEGGINGS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.CRYO_THERMAL_BOOTS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.HYPERBARIC_HAZARD_HELMET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.HYPERBARIC_HAZARD_CHESTPLATE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.HYPERBARIC_HAZARD_LEGGINGS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.HYPERBARIC_HAZARD_BOOTS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.MK4_DEEP_SPACE_HELMET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.MK4_DEEP_SPACE_CHESTPLATE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.MK4_DEEP_SPACE_LEGGINGS, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.MK4_DEEP_SPACE_BOOTS, ModelTemplates.FLAT_ITEM);
+
+        // SPACE SUIT MODULES & ANTI-RADIATION MEDICAL ITEMS
+        generator.generateFlatItem(GCItems.PRESSURE_SEAL_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PRESSURE_SEAL_MK2, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.THERMAL_REGULATOR_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.THERMAL_REGULATOR_MK2, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.CRYO_HEATER_MODULE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.RADIATION_SHIELD_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.RADIATION_SHIELD_MK2, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ACID_NEUTRALIZER_MODULE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.SUIT_CAPACITOR_MODULE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ANTI_RADIATION_PILL, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.RAD_AWAY_INJECTOR, ModelTemplates.FLAT_ITEM);
 
         // TOOLS + WEAPONS
         generator.generateFlatItem(GCItems.HEAVY_DUTY_SWORD, ModelTemplates.FLAT_HANDHELD_ITEM);

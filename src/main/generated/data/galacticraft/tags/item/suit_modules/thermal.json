@@ -1,0 +1,8 @@
+{
+  "values": [
+    "galacticraft:thermal_regulator_mk1",
+    "galacticraft:thermal_regulator_mk2",
+    "galacticraft:cryo_heater_module",
+    "#galacticraft:thermal/chest"
+  ]
+}

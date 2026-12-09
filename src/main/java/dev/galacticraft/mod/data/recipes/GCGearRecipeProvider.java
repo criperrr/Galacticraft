@@ -38,6 +38,7 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.SmithingTransformRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 
@@ -53,130 +54,158 @@ public class GCGearRecipeProvider extends FabricRecipeProvider {
 
     @Override
     public void buildRecipes(RecipeOutput output) {
-        // Armor
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.HEAVY_DUTY_HELMET)
-                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
-                .pattern("PPP")
-                .pattern("P P")
-                .unlockedBy(getHasName(GCItems.TIER_1_HEAVY_DUTY_PLATE), has(GCItems.TIER_1_HEAVY_DUTY_PLATE))
+        // Dual-Line Space Suits (2 IVA + 4 EVA)
+        addSuitSetRecipes(output,
+                GCItems.IVA_FLIGHT_HELMET, GCItems.IVA_FLIGHT_CHESTPLATE, GCItems.IVA_FLIGHT_LEGGINGS, GCItems.IVA_FLIGHT_BOOTS,
+                GCItems.CANVAS, GCItems.COMPRESSED_ALUMINUM, GCItems.BASIC_WAFER, Items.GLASS_PANE);
+        addSuitSetRecipes(output,
+                GCItems.IVA_ATMOS_HELMET, GCItems.IVA_ATMOS_CHESTPLATE, GCItems.IVA_ATMOS_LEGGINGS, GCItems.IVA_ATMOS_BOOTS,
+                GCItems.THERMAL_CLOTH, GCItems.COMPRESSED_STEEL, GCItems.ADVANCED_WAFER, Items.ORANGE_STAINED_GLASS_PANE);
+        addSuitSetRecipes(output,
+                GCItems.EVA_ORBITAL_HELMET, GCItems.EVA_ORBITAL_CHESTPLATE, GCItems.EVA_ORBITAL_LEGGINGS, GCItems.EVA_ORBITAL_BOOTS,
+                GCItems.TIER_1_HEAVY_DUTY_PLATE, GCItems.COMPRESSED_ALUMINUM, GCItems.OXYGEN_VENT, Items.TINTED_GLASS);
+        addSuitSetRecipes(output,
+                GCItems.CRYO_THERMAL_HELMET, GCItems.CRYO_THERMAL_CHESTPLATE, GCItems.CRYO_THERMAL_LEGGINGS, GCItems.CRYO_THERMAL_BOOTS,
+                GCItems.DESH_INGOT, GCItems.THERMAL_CLOTH, GCItems.ADVANCED_WAFER, Items.GOLD_INGOT);
+        addSuitSetRecipes(output,
+                GCItems.HYPERBARIC_HAZARD_HELMET, GCItems.HYPERBARIC_HAZARD_CHESTPLATE, GCItems.HYPERBARIC_HAZARD_LEGGINGS, GCItems.HYPERBARIC_HAZARD_BOOTS,
+                GCItems.COMPRESSED_TITANIUM, GCItems.ISOTHERMAL_FABRIC, GCItems.ABLATIVE_HEAT_TILE, GCItems.LEAD_INGOT);
+        addSuitSetRecipes(output,
+                GCItems.MK4_DEEP_SPACE_HELMET, GCItems.MK4_DEEP_SPACE_CHESTPLATE, GCItems.MK4_DEEP_SPACE_LEGGINGS, GCItems.MK4_DEEP_SPACE_BOOTS,
+                GCItems.CARBON_FIBER_PLATE, GCItems.COMPRESSED_TITANIUM, GCItems.SUPERCONDUCTING_COIL, GCItems.COMPRESSED_PALLADIUM);
+
+        // Space Suit Upgrade Modules (Gear Inventory slots 8..11)
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PRESSURE_SEAL_MK1)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('V', GCItems.ATMOSPHERIC_VALVE)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("AVA")
+                .pattern("AWW")
+                .pattern("AAA")
+                .unlockedBy(getHasName(GCItems.ATMOSPHERIC_VALVE), has(GCItems.ATMOSPHERIC_VALVE))
                 .emiDefaultRecipe(true)
                 .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.HEAVY_DUTY_CHESTPLATE)
-                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
-                .pattern("P P")
-                .pattern("PPP")
-                .pattern("PPP")
-                .unlockedBy(getHasName(GCItems.TIER_1_HEAVY_DUTY_PLATE), has(GCItems.TIER_1_HEAVY_DUTY_PLATE))
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PRESSURE_SEAL_MK2)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('M', GCItems.PRESSURE_SEAL_MK1)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern("TWT")
+                .pattern("TMT")
+                .pattern("TTT")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_TITANIUM), has(GCItems.COMPRESSED_TITANIUM))
                 .emiDefaultRecipe(true)
                 .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.HEAVY_DUTY_LEGGINGS)
-                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
-                .pattern("PPP")
-                .pattern("P P")
-                .pattern("P P")
-                .unlockedBy(getHasName(GCItems.TIER_1_HEAVY_DUTY_PLATE), has(GCItems.TIER_1_HEAVY_DUTY_PLATE))
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_REGULATOR_MK1)
+                .define('C', GCItems.THERMAL_CLOTH)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("CSC")
+                .pattern("CWC")
+                .pattern("CSC")
+                .unlockedBy(getHasName(GCItems.THERMAL_CLOTH), has(GCItems.THERMAL_CLOTH))
                 .emiDefaultRecipe(true)
                 .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.HEAVY_DUTY_BOOTS)
-                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
-                .pattern("P P")
-                .pattern("P P")
-                .unlockedBy(getHasName(GCItems.TIER_1_HEAVY_DUTY_PLATE), has(GCItems.TIER_1_HEAVY_DUTY_PLATE))
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_REGULATOR_MK2)
+                .define('I', GCItems.ISOTHERMAL_FABRIC)
+                .define('M', GCItems.THERMAL_REGULATOR_MK1)
+                .define('T', GCItems.AMBIENT_THERMAL_CONTROLLER)
+                .pattern("ITI")
+                .pattern("IMI")
+                .pattern("III")
+                .unlockedBy(getHasName(GCItems.ISOTHERMAL_FABRIC), has(GCItems.ISOTHERMAL_FABRIC))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.CRYO_HEATER_MODULE)
+                .define('C', GCItems.THERMAL_CLOTH)
+                .define('B', GCItems.BATTERY)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .pattern("DCD")
+                .pattern("CBC")
+                .pattern("DCD")
+                .unlockedBy(getHasName(GCItems.THERMAL_CLOTH), has(GCItems.THERMAL_CLOTH))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.RADIATION_SHIELD_MK1)
+                .define('L', GCItems.LEAD_INGOT)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("LSL")
+                .pattern("LWL")
+                .pattern("LSL")
+                .unlockedBy(getHasName(GCItems.LEAD_INGOT), has(GCItems.LEAD_INGOT))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.RADIATION_SHIELD_MK2)
+                .define('L', GCItems.LEAD_INGOT)
+                .define('M', GCItems.RADIATION_SHIELD_MK1)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .pattern("TLT")
+                .pattern("LML")
+                .pattern("TLT")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_TITANIUM), has(GCItems.COMPRESSED_TITANIUM))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ACID_NEUTRALIZER_MODULE)
+                .define('I', GCItems.ISOTHERMAL_FABRIC)
+                .define('A', GCItems.ABLATIVE_HEAT_TILE)
+                .define('V', GCItems.ATMOSPHERIC_VALVE)
+                .pattern("AIA")
+                .pattern("IVI")
+                .pattern("AIA")
+                .unlockedBy(getHasName(GCItems.ISOTHERMAL_FABRIC), has(GCItems.ISOTHERMAL_FABRIC))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.SUIT_CAPACITOR_MODULE)
+                .define('B', GCItems.BATTERY)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .pattern("AWA")
+                .pattern("ABA")
+                .pattern("AWA")
+                .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.DESH_HELMET)
-                .define('D', GCItems.DESH_INGOT)
-                .pattern("DDD")
-                .pattern("D D")
-                .unlockedBy(getHasName(GCItems.DESH_INGOT), has(GCItems.DESH_INGOT))
+        // Anti-Radiation Medical Consumables
+        GCShapelessRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ANTI_RADIATION_PILL, 4)
+                .requires(Items.KELP)
+                .requires(Items.SUGAR)
+                .requires(GCItems.SILICON)
+                .unlockedBy(getHasName(GCItems.SILICON), has(GCItems.SILICON))
                 .emiDefaultRecipe(true)
                 .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.DESH_CHESTPLATE)
-                .define('D', GCItems.DESH_INGOT)
-                .pattern("D D")
-                .pattern("DDD")
-                .pattern("DDD")
-                .unlockedBy(getHasName(GCItems.DESH_INGOT), has(GCItems.DESH_INGOT))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.DESH_LEGGINGS)
-                .define('D', GCItems.DESH_INGOT)
-                .pattern("DDD")
-                .pattern("D D")
-                .pattern("D D")
-                .unlockedBy(getHasName(GCItems.DESH_INGOT), has(GCItems.DESH_INGOT))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, GCItems.DESH_BOOTS)
-                .define('D', GCItems.DESH_INGOT)
-                .pattern("D D")
-                .pattern("D D")
-                .unlockedBy(getHasName(GCItems.DESH_INGOT), has(GCItems.DESH_INGOT))
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.RAD_AWAY_INJECTOR)
+                .define('P', GCItems.ANTI_RADIATION_PILL)
+                .define('G', Items.GOLDEN_APPLE)
+                .define('C', GCItems.TIN_CANISTER)
+                .pattern(" C ")
+                .pattern("PGP")
+                .pattern(" P ")
+                .unlockedBy(getHasName(GCItems.ANTI_RADIATION_PILL), has(GCItems.ANTI_RADIATION_PILL))
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_PADDING_HELMET)
-                .define('C', GCItems.THERMAL_CLOTH)
-                .pattern("CCC")
-                .pattern("C C")
-                .unlockedBy(getHasName(GCItems.THERMAL_CLOTH), has(GCItems.THERMAL_CLOTH))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_PADDING_CHESTPIECE)
-                .define('C', GCItems.THERMAL_CLOTH)
-                .pattern("C C")
-                .pattern("CCC")
-                .pattern("CCC")
-                .unlockedBy(getHasName(GCItems.THERMAL_CLOTH), has(GCItems.THERMAL_CLOTH))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_PADDING_LEGGINGS)
-                .define('C', GCItems.THERMAL_CLOTH)
-                .pattern("CCC")
-                .pattern("C C")
-                .pattern("C C")
-                .unlockedBy(getHasName(GCItems.THERMAL_CLOTH), has(GCItems.THERMAL_CLOTH))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.THERMAL_PADDING_BOOTS)
-                .define('C', GCItems.THERMAL_CLOTH)
-                .pattern("C C")
-                .pattern("C C")
-                .unlockedBy(getHasName(GCItems.THERMAL_CLOTH), has(GCItems.THERMAL_CLOTH))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ISOTHERMAL_PADDING_HELMET)
-                .define('C', GCItems.ISOTHERMAL_FABRIC)
-                .pattern("CCC")
-                .pattern("C C")
-                .unlockedBy(getHasName(GCItems.ISOTHERMAL_FABRIC), has(GCItems.ISOTHERMAL_FABRIC))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ISOTHERMAL_PADDING_CHESTPIECE)
-                .define('C', GCItems.ISOTHERMAL_FABRIC)
-                .pattern("C C")
-                .pattern("CCC")
-                .pattern("CCC")
-                .unlockedBy(getHasName(GCItems.ISOTHERMAL_FABRIC), has(GCItems.ISOTHERMAL_FABRIC))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ISOTHERMAL_PADDING_LEGGINGS)
-                .define('C', GCItems.ISOTHERMAL_FABRIC)
-                .pattern("CCC")
-                .pattern("C C")
-                .pattern("C C")
-                .unlockedBy(getHasName(GCItems.ISOTHERMAL_FABRIC), has(GCItems.ISOTHERMAL_FABRIC))
-                .emiDefaultRecipe(true)
-                .save(output);
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ISOTHERMAL_PADDING_BOOTS)
-                .define('C', GCItems.ISOTHERMAL_FABRIC)
-                .pattern("C C")
-                .pattern("C C")
-                .unlockedBy(getHasName(GCItems.ISOTHERMAL_FABRIC), has(GCItems.ISOTHERMAL_FABRIC))
-                .emiDefaultRecipe(true)
-                .save(output);
+        // Optional Legacy Recycling Recipes (world-safe salvage for pre-Phase 2 armors and paddings)
+        addRecycleRecipe(output, GCItems.HEAVY_DUTY_HELMET, GCItems.TIER_1_HEAVY_DUTY_PLATE, 3, "recycle_heavy_duty_helmet");
+        addRecycleRecipe(output, GCItems.HEAVY_DUTY_CHESTPLATE, GCItems.TIER_1_HEAVY_DUTY_PLATE, 5, "recycle_heavy_duty_chestplate");
+        addRecycleRecipe(output, GCItems.HEAVY_DUTY_LEGGINGS, GCItems.TIER_1_HEAVY_DUTY_PLATE, 4, "recycle_heavy_duty_leggings");
+        addRecycleRecipe(output, GCItems.HEAVY_DUTY_BOOTS, GCItems.TIER_1_HEAVY_DUTY_PLATE, 2, "recycle_heavy_duty_boots");
+        addRecycleRecipe(output, GCItems.DESH_HELMET, GCItems.DESH_INGOT, 3, "recycle_desh_helmet");
+        addRecycleRecipe(output, GCItems.DESH_CHESTPLATE, GCItems.DESH_INGOT, 5, "recycle_desh_chestplate");
+        addRecycleRecipe(output, GCItems.DESH_LEGGINGS, GCItems.DESH_INGOT, 4, "recycle_desh_leggings");
+        addRecycleRecipe(output, GCItems.DESH_BOOTS, GCItems.DESH_INGOT, 2, "recycle_desh_boots");
+        addRecycleRecipe(output, GCItems.TITANIUM_HELMET, GCItems.COMPRESSED_TITANIUM, 2, "recycle_titanium_helmet");
+        addRecycleRecipe(output, GCItems.TITANIUM_CHESTPLATE, GCItems.COMPRESSED_TITANIUM, 3, "recycle_titanium_chestplate");
+        addRecycleRecipe(output, GCItems.TITANIUM_LEGGINGS, GCItems.COMPRESSED_TITANIUM, 2, "recycle_titanium_leggings");
+        addRecycleRecipe(output, GCItems.TITANIUM_BOOTS, GCItems.COMPRESSED_TITANIUM, 1, "recycle_titanium_boots");
+        addRecycleRecipe(output, GCItems.THERMAL_PADDING_HELMET, GCItems.THERMAL_CLOTH, 3, "recycle_thermal_padding_helmet");
+        addRecycleRecipe(output, GCItems.THERMAL_PADDING_CHESTPIECE, GCItems.THERMAL_CLOTH, 4, "recycle_thermal_padding_chestpiece");
+        addRecycleRecipe(output, GCItems.THERMAL_PADDING_LEGGINGS, GCItems.THERMAL_CLOTH, 3, "recycle_thermal_padding_leggings");
+        addRecycleRecipe(output, GCItems.THERMAL_PADDING_BOOTS, GCItems.THERMAL_CLOTH, 2, "recycle_thermal_padding_boots");
+        addRecycleRecipe(output, GCItems.ISOTHERMAL_PADDING_HELMET, GCItems.ISOTHERMAL_FABRIC, 3, "recycle_isothermal_padding_helmet");
+        addRecycleRecipe(output, GCItems.ISOTHERMAL_PADDING_CHESTPIECE, GCItems.ISOTHERMAL_FABRIC, 4, "recycle_isothermal_padding_chestpiece");
+        addRecycleRecipe(output, GCItems.ISOTHERMAL_PADDING_LEGGINGS, GCItems.ISOTHERMAL_FABRIC, 3, "recycle_isothermal_padding_leggings");
+        addRecycleRecipe(output, GCItems.ISOTHERMAL_PADDING_BOOTS, GCItems.ISOTHERMAL_FABRIC, 2, "recycle_isothermal_padding_boots");
 
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.SENSOR_GLASSES)
                 .define('D', ConventionalItemTags.DIAMOND_GEMS)
@@ -284,11 +313,7 @@ public class GCGearRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        // Smithing Recipes
-        titaniumSmithing(output, RecipeCategory.COMBAT, GCItems.DESH_CHESTPLATE, GCItems.TITANIUM_CHESTPLATE);
-        titaniumSmithing(output, RecipeCategory.COMBAT, GCItems.DESH_LEGGINGS, GCItems.TITANIUM_LEGGINGS);
-        titaniumSmithing(output, RecipeCategory.COMBAT, GCItems.DESH_HELMET, GCItems.TITANIUM_HELMET);
-        titaniumSmithing(output, RecipeCategory.COMBAT, GCItems.DESH_BOOTS, GCItems.TITANIUM_BOOTS);
+        // Smithing Recipes (Tools only; legacy armor sets retired in favor of 3D Space Suits)
         titaniumSmithing(output, RecipeCategory.COMBAT, GCItems.DESH_SWORD, GCItems.TITANIUM_SWORD);
         titaniumSmithing(output, RecipeCategory.TOOLS, GCItems.DESH_AXE, GCItems.TITANIUM_AXE);
         titaniumSmithing(output, RecipeCategory.TOOLS, GCItems.DESH_PICKAXE, GCItems.TITANIUM_PICKAXE);
@@ -347,6 +372,63 @@ public class GCGearRecipeProvider extends FabricRecipeProvider {
                 .unlockedBy(getHasName(GCItems.TIN_CANISTER), has(GCItemTags.TIN_CANISTERS))
                 .emiDefaultRecipe(true)
                 .save(output);
+    }
+
+    private static void addSuitSetRecipes(
+            RecipeOutput output,
+            Item helmet,
+            Item chestplate,
+            Item leggings,
+            Item boots,
+            ItemLike shell,
+            ItemLike liner,
+            ItemLike core,
+            ItemLike visor
+    ) {
+        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, helmet)
+                .define('S', shell)
+                .define('V', visor)
+                .define('C', core)
+                .pattern("SSS")
+                .pattern("SVS")
+                .pattern(" C ")
+                .unlockedBy(getHasName(shell), has(shell))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, chestplate)
+                .define('S', shell)
+                .define('L', liner)
+                .define('C', core)
+                .pattern("S S")
+                .pattern("LCL")
+                .pattern("SLS")
+                .unlockedBy(getHasName(shell), has(shell))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, leggings)
+                .define('S', shell)
+                .define('L', liner)
+                .pattern("SLS")
+                .pattern("S S")
+                .pattern("L L")
+                .unlockedBy(getHasName(shell), has(shell))
+                .emiDefaultRecipe(true)
+                .save(output);
+        GCShapedRecipeBuilder.crafting(RecipeCategory.COMBAT, boots)
+                .define('S', shell)
+                .define('L', liner)
+                .pattern("L L")
+                .pattern("S S")
+                .unlockedBy(getHasName(shell), has(shell))
+                .emiDefaultRecipe(true)
+                .save(output);
+    }
+
+    private static void addRecycleRecipe(RecipeOutput output, Item legacyItem, ItemLike material, int count, String id) {
+        GCShapelessRecipeBuilder.crafting(RecipeCategory.MISC, material, count)
+                .requires(legacyItem)
+                .unlockedBy(getHasName(legacyItem), has(legacyItem))
+                .save(output, dev.galacticraft.mod.Constant.id(id));
     }
 
     private static void titaniumSmithing(RecipeOutput output, RecipeCategory category, Item input, Item result) {

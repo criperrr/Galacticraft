@@ -842,34 +842,53 @@ public class GCCreativeModeTabs {
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createAutonomousPreset(VehicleRegistry.CHASSIS_LIGHT_HELICOPTER)));
                 output.accept(VehicleCrateItem.createCrate(VehicleRegistry.createAutonomousPreset(VehicleRegistry.CHASSIS_LIGHT_AIRPLANE)));
 
-                // ARMOR
-                output.accept(HEAVY_DUTY_HELMET);
-                output.accept(HEAVY_DUTY_CHESTPLATE);
-                output.accept(HEAVY_DUTY_LEGGINGS);
-                output.accept(HEAVY_DUTY_BOOTS);
+                // DUAL-LINE 3D SPACE SUITS (2 IVA + 4 EVA)
+                output.accept(IVA_FLIGHT_HELMET);
+                output.accept(IVA_FLIGHT_CHESTPLATE);
+                output.accept(IVA_FLIGHT_LEGGINGS);
+                output.accept(IVA_FLIGHT_BOOTS);
 
-                output.accept(DESH_HELMET);
-                output.accept(DESH_CHESTPLATE);
-                output.accept(DESH_LEGGINGS);
-                output.accept(DESH_BOOTS);
+                output.accept(IVA_ATMOS_HELMET);
+                output.accept(IVA_ATMOS_CHESTPLATE);
+                output.accept(IVA_ATMOS_LEGGINGS);
+                output.accept(IVA_ATMOS_BOOTS);
 
-                output.accept(TITANIUM_HELMET);
-                output.accept(TITANIUM_CHESTPLATE);
-                output.accept(TITANIUM_LEGGINGS);
-                output.accept(TITANIUM_BOOTS);
+                output.accept(EVA_ORBITAL_HELMET);
+                output.accept(EVA_ORBITAL_CHESTPLATE);
+                output.accept(EVA_ORBITAL_LEGGINGS);
+                output.accept(EVA_ORBITAL_BOOTS);
+
+                output.accept(CRYO_THERMAL_HELMET);
+                output.accept(CRYO_THERMAL_CHESTPLATE);
+                output.accept(CRYO_THERMAL_LEGGINGS);
+                output.accept(CRYO_THERMAL_BOOTS);
+
+                output.accept(HYPERBARIC_HAZARD_HELMET);
+                output.accept(HYPERBARIC_HAZARD_CHESTPLATE);
+                output.accept(HYPERBARIC_HAZARD_LEGGINGS);
+                output.accept(HYPERBARIC_HAZARD_BOOTS);
+
+                output.accept(MK4_DEEP_SPACE_HELMET);
+                output.accept(MK4_DEEP_SPACE_CHESTPLATE);
+                output.accept(MK4_DEEP_SPACE_LEGGINGS);
+                output.accept(MK4_DEEP_SPACE_BOOTS);
 
                 output.accept(SENSOR_GLASSES);
 
-                // THERMAL PADDING
-                output.accept(THERMAL_PADDING_HELMET);
-                output.accept(THERMAL_PADDING_CHESTPIECE);
-                output.accept(THERMAL_PADDING_LEGGINGS);
-                output.accept(THERMAL_PADDING_BOOTS);
+                // SPACE SUIT MODULES (GEAR SLOTS 8..11)
+                output.accept(PRESSURE_SEAL_MK1);
+                output.accept(PRESSURE_SEAL_MK2);
+                output.accept(THERMAL_REGULATOR_MK1);
+                output.accept(THERMAL_REGULATOR_MK2);
+                output.accept(CRYO_HEATER_MODULE);
+                output.accept(RADIATION_SHIELD_MK1);
+                output.accept(RADIATION_SHIELD_MK2);
+                output.accept(ACID_NEUTRALIZER_MODULE);
+                output.accept(SUIT_CAPACITOR_MODULE);
 
-                output.accept(ISOTHERMAL_PADDING_HELMET);
-                output.accept(ISOTHERMAL_PADDING_CHESTPIECE);
-                output.accept(ISOTHERMAL_PADDING_LEGGINGS);
-                output.accept(ISOTHERMAL_PADDING_BOOTS);
+                // ANTI-RADIATION MEDICAL SUPPLIES
+                output.accept(ANTI_RADIATION_PILL);
+                output.accept(RAD_AWAY_INJECTOR);
 
                 // LEGACY MUSIC DISCS
                 output.accept(LEGACY_MUSIC_DISC_MARS);

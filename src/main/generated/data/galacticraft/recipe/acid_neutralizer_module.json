@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:ablative_heat_tile"
+    },
+    "I": {
+      "item": "galacticraft:isothermal_fabric"
+    },
+    "V": {
+      "item": "galacticraft:atmospheric_valve"
+    }
+  },
+  "pattern": [
+    "AIA",
+    "IVI",
+    "AIA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:acid_neutralizer_module"
+  }
+}

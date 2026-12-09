@@ -2,6 +2,12 @@
   "values": [
     "galacticraft:heavy_duty_boots",
     "galacticraft:desh_boots",
-    "galacticraft:titanium_boots"
+    "galacticraft:titanium_boots",
+    "galacticraft:iva_flight_boots",
+    "galacticraft:iva_atmos_boots",
+    "galacticraft:eva_orbital_boots",
+    "galacticraft:cryo_thermal_boots",
+    "galacticraft:hyperbaric_hazard_boots",
+    "galacticraft:mk4_deep_space_boots"
   ]
 }

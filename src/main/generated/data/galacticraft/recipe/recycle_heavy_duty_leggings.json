@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "galacticraft:heavy_duty_leggings"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "id": "galacticraft:heavy_plating"
+  }
+}

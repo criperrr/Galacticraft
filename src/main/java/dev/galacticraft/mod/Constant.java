@@ -770,6 +770,44 @@ public interface Constant {
         String TITANIUM_LEGGINGS = "titanium_leggings";
         String TITANIUM_BOOTS = "titanium_boots";
         String SENSOR_GLASSES = "sensor_glasses";
+        // SPACE SUITS (DUAL-LINE: 2 IVA + 4 EVA)
+        String IVA_FLIGHT_HELMET = "iva_flight_helmet";
+        String IVA_FLIGHT_CHESTPLATE = "iva_flight_chestplate";
+        String IVA_FLIGHT_LEGGINGS = "iva_flight_leggings";
+        String IVA_FLIGHT_BOOTS = "iva_flight_boots";
+        String IVA_ATMOS_HELMET = "iva_atmos_helmet";
+        String IVA_ATMOS_CHESTPLATE = "iva_atmos_chestplate";
+        String IVA_ATMOS_LEGGINGS = "iva_atmos_leggings";
+        String IVA_ATMOS_BOOTS = "iva_atmos_boots";
+        String EVA_ORBITAL_HELMET = "eva_orbital_helmet";
+        String EVA_ORBITAL_CHESTPLATE = "eva_orbital_chestplate";
+        String EVA_ORBITAL_LEGGINGS = "eva_orbital_leggings";
+        String EVA_ORBITAL_BOOTS = "eva_orbital_boots";
+        String CRYO_THERMAL_HELMET = "cryo_thermal_helmet";
+        String CRYO_THERMAL_CHESTPLATE = "cryo_thermal_chestplate";
+        String CRYO_THERMAL_LEGGINGS = "cryo_thermal_leggings";
+        String CRYO_THERMAL_BOOTS = "cryo_thermal_boots";
+        String HYPERBARIC_HAZARD_HELMET = "hyperbaric_hazard_helmet";
+        String HYPERBARIC_HAZARD_CHESTPLATE = "hyperbaric_hazard_chestplate";
+        String HYPERBARIC_HAZARD_LEGGINGS = "hyperbaric_hazard_leggings";
+        String HYPERBARIC_HAZARD_BOOTS = "hyperbaric_hazard_boots";
+        String MK4_DEEP_SPACE_HELMET = "mk4_deep_space_helmet";
+        String MK4_DEEP_SPACE_CHESTPLATE = "mk4_deep_space_chestplate";
+        String MK4_DEEP_SPACE_LEGGINGS = "mk4_deep_space_leggings";
+        String MK4_DEEP_SPACE_BOOTS = "mk4_deep_space_boots";
+        // SPACE SUIT MODULES (GEAR INVENTORY SLOTS 8..11)
+        String PRESSURE_SEAL_MK1 = "pressure_seal_mk1";
+        String PRESSURE_SEAL_MK2 = "pressure_seal_mk2";
+        String THERMAL_REGULATOR_MK1 = "thermal_regulator_mk1";
+        String THERMAL_REGULATOR_MK2 = "thermal_regulator_mk2";
+        String CRYO_HEATER_MODULE = "cryo_heater_module";
+        String RADIATION_SHIELD_MK1 = "radiation_shield_mk1";
+        String RADIATION_SHIELD_MK2 = "radiation_shield_mk2";
+        String ACID_NEUTRALIZER_MODULE = "acid_neutralizer_module";
+        String SUIT_CAPACITOR_MODULE = "suit_capacitor_module";
+        // ANTI-RADIATION MEDICAL CONSUMABLES
+        String ANTI_RADIATION_PILL = "anti_radiation_pill";
+        String RAD_AWAY_INJECTOR = "rad_away_injector";
         //TOOLS + WEAPONS
         String HEAVY_DUTY_SWORD = "heavy_duty_sword";
         String HEAVY_DUTY_SHOVEL = "heavy_duty_shovel";
@@ -1483,6 +1521,10 @@ public interface Constant {
         ResourceLocation THERMAL_CHEST = id("slot/thermal_chestpiece");
         ResourceLocation THERMAL_PANTS = id("slot/thermal_leggings");
         ResourceLocation THERMAL_BOOTS = id("slot/thermal_boots");
+        ResourceLocation SUIT_MODULE_PRESSURE = id("slot/suit_module_pressure");
+        ResourceLocation SUIT_MODULE_THERMAL = id("slot/suit_module_thermal");
+        ResourceLocation SUIT_MODULE_RADIATION = id("slot/suit_module_radiation");
+        ResourceLocation SUIT_MODULE_AUXILIARY = id("slot/suit_module_auxiliary");
         ResourceLocation WOLF_ARMOR = id("slot/wolf_armor");
 
         ResourceLocation ROCKET_CONE = id("slot/rocket_cone");
@@ -1913,6 +1955,7 @@ public interface Constant {
         String MANUAL_READER = "manual_reader";
         String GRAVITY_FIELDS = "gravity_fields";
         String PLAYER_ENVIRONMENT = "player_environment";
+        String PLAYER_VISOR = "player_visor";
     }
 
     interface Teleporters {

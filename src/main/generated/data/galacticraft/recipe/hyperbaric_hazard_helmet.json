@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "galacticraft:ablative_heat_tile"
+    },
+    "S": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "V": {
+      "item": "galacticraft:lead_ingot"
+    }
+  },
+  "pattern": [
+    "SSS",
+    "SVS",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:hyperbaric_hazard_helmet"
+  }
+}

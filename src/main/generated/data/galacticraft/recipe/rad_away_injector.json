@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "galacticraft:tin_canister"
+    },
+    "G": {
+      "item": "minecraft:golden_apple"
+    },
+    "P": {
+      "item": "galacticraft:anti_radiation_pill"
+    }
+  },
+  "pattern": [
+    " C ",
+    "PGP",
+    " P "
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:rad_away_injector"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:recycle_thermal_padding_leggings"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_thermal_padding_leggings": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:thermal_padding_leggings"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_thermal_padding_leggings"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:recycle_thermal_padding_leggings"
+    ]
+  }
+}

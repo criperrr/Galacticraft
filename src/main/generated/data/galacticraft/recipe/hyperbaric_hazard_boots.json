@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": {
+      "item": "galacticraft:isothermal_fabric"
+    },
+    "S": {
+      "item": "galacticraft:compressed_titanium"
+    }
+  },
+  "pattern": [
+    "L L",
+    "S S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:hyperbaric_hazard_boots"
+  }
+}

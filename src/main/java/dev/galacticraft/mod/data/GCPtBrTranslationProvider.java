@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.data;
 
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.util.Translations;
 import dev.galacticraft.mod.world.biome.GCBiomes;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
@@ -506,6 +507,92 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("death.attack.hyperbaric_crush.player", "%s foi esmagado pela pressão hiperbárica enquanto fugia de %s");
         builder.add("death.attack.radiation", "%s recebeu uma dose letal de radiação ionizante");
         builder.add("death.attack.radiation.player", "%s recebeu uma dose letal de radiação enquanto fugia de %s");
+
+        // Trajes Espaciais (Linha Dupla: 2 IVA + 4 EVA)
+        builder.add(GCItems.IVA_FLIGHT_HELMET, "Capacete de Voo IVA");
+        builder.add(GCItems.IVA_FLIGHT_CHESTPLATE, "Traje de Voo IVA (Torso)");
+        builder.add(GCItems.IVA_FLIGHT_LEGGINGS, "Calças de Voo IVA");
+        builder.add(GCItems.IVA_FLIGHT_BOOTS, "Botas de Voo IVA");
+        builder.add(GCItems.IVA_ATMOS_HELMET, "Capacete Atmosférico IVA");
+        builder.add(GCItems.IVA_ATMOS_CHESTPLATE, "Traje Atmosférico IVA (Torso)");
+        builder.add(GCItems.IVA_ATMOS_LEGGINGS, "Calças Atmosféricas IVA");
+        builder.add(GCItems.IVA_ATMOS_BOOTS, "Botas Atmosféricas IVA");
+        builder.add(GCItems.EVA_ORBITAL_HELMET, "Capacete Orbital EVA");
+        builder.add(GCItems.EVA_ORBITAL_CHESTPLATE, "Torso Orbital EVA (PLSS)");
+        builder.add(GCItems.EVA_ORBITAL_LEGGINGS, "Calças Orbitais EVA");
+        builder.add(GCItems.EVA_ORBITAL_BOOTS, "Botas Orbitais EVA");
+        builder.add(GCItems.CRYO_THERMAL_HELMET, "Capacete Crio-Térmico EVA");
+        builder.add(GCItems.CRYO_THERMAL_CHESTPLATE, "Torso Crio-Térmico EVA");
+        builder.add(GCItems.CRYO_THERMAL_LEGGINGS, "Calças Crio-Térmicas EVA");
+        builder.add(GCItems.CRYO_THERMAL_BOOTS, "Botas Crio-Térmicas EVA");
+        builder.add(GCItems.HYPERBARIC_HAZARD_HELMET, "Capacete Hiperbárico EVA");
+        builder.add(GCItems.HYPERBARIC_HAZARD_CHESTPLATE, "Exoesqueleto Hiperbárico EVA");
+        builder.add(GCItems.HYPERBARIC_HAZARD_LEGGINGS, "Calças Hiperbáricas EVA");
+        builder.add(GCItems.HYPERBARIC_HAZARD_BOOTS, "Botas Hiperbáricas EVA");
+        builder.add(GCItems.MK4_DEEP_SPACE_HELMET, "Capacete Espaço Profundo Mk.IV");
+        builder.add(GCItems.MK4_DEEP_SPACE_CHESTPLATE, "Armadura Espaço Profundo Mk.IV");
+        builder.add(GCItems.MK4_DEEP_SPACE_LEGGINGS, "Calças Espaço Profundo Mk.IV");
+        builder.add(GCItems.MK4_DEEP_SPACE_BOOTS, "Botas Espaço Profundo Mk.IV");
+
+        builder.add(GCItems.PRESSURE_SEAL_MK1, "Módulo de Vedação de Pressão Mk.I");
+        builder.add(GCItems.PRESSURE_SEAL_MK2, "Módulo de Vedação de Pressão Mk.II");
+        builder.add(GCItems.THERMAL_REGULATOR_MK1, "Regulador Térmico Mk.I");
+        builder.add(GCItems.THERMAL_REGULATOR_MK2, "Regulador Térmico Mk.II");
+        builder.add(GCItems.CRYO_HEATER_MODULE, "Módulo Aquecedor Criogênico");
+        builder.add(GCItems.RADIATION_SHIELD_MK1, "Blindagem de Radiação Mk.I");
+        builder.add(GCItems.RADIATION_SHIELD_MK2, "Blindagem de Radiação Mk.II");
+        builder.add(GCItems.ACID_NEUTRALIZER_MODULE, "Módulo Neutralizador de Ácido");
+        builder.add(GCItems.SUIT_CAPACITOR_MODULE, "Módulo Capacitor de Traje");
+        builder.add(GCItems.ANTI_RADIATION_PILL, "Pílula Anti-Radiação");
+        builder.add(GCItems.RAD_AWAY_INJECTOR, "Injetor Rad-Away");
+
+        builder.add("tag.item.galacticraft.suit_modules.pressure", "Módulos de Pressão do Traje");
+        builder.add("tag.item.galacticraft.suit_modules.thermal", "Módulos Térmicos do Traje");
+        builder.add("tag.item.galacticraft.suit_modules.radiation", "Módulos de Radiação do Traje");
+        builder.add("tag.item.galacticraft.suit_modules.auxiliary", "Módulos Auxiliares do Traje");
+
+        builder.add("key.galacticraft.toggle_suit_visor", "Abrir/Fechar Visor do Traje (Shift: Auto)");
+        builder.add(Translations.Suit.CLASS_IVA, "[IVA] Traje de Voo e Pressão Atmosférica");
+        builder.add(Translations.Suit.CLASS_EVA, "[EVA] Traje Pressurizado de Exploração a Vácuo");
+        builder.add(Translations.Suit.TOOLTIP_TEMP, "Envelope Térmico: %s a %s");
+        builder.add(Translations.Suit.TOOLTIP_PRESSURE_VACUUM, "Pressão: Vácuo (0.0 atm) até %s");
+        builder.add(Translations.Suit.TOOLTIP_PRESSURE_IVA, "Pressão: %s-%s atm (Emergência Vácuo %sx)");
+        builder.add(Translations.Suit.TOOLTIP_RADIATION, "Blindagem de Radiação: %s%%");
+        builder.add(Translations.Suit.TOOLTIP_ACID_PARTIAL, "Resistência a Ácido: Parcial (Nuvens Altas)");
+        builder.add(Translations.Suit.TOOLTIP_ACID_FULL, "Resistência a Ácido: Total (Superfície Sulfúrica)");
+        builder.add(Translations.Suit.TOOLTIP_WEIGHT_IVA, "Mobilidade: 100%% Velocidade (Sem Peso)");
+        builder.add(Translations.Suit.TOOLTIP_WEIGHT_EVA, "Peso: -%s%% em 1.0g (0%% em 0g)");
+        builder.add(Translations.Suit.TOOLTIP_VISOR_HINT, "Pressione [V] para Abrir/Fechar Visor (Shift+V: Auto)");
+        builder.add(Translations.Suit.MODULE_BAY_PRESSURE, "Baia do Traje: Vedação de Pressão (Slot 1)");
+        builder.add(Translations.Suit.MODULE_BAY_THERMAL, "Baia do Traje: Regulador Térmico (Slot 2)");
+        builder.add(Translations.Suit.MODULE_BAY_RADIATION, "Baia do Traje: Blindagem Radiação (Slot 3)");
+        builder.add(Translations.Suit.MODULE_BAY_AUXILIARY, "Baia do Traje: Sistemas Auxiliares (Slot 4)");
+        builder.add(Translations.Suit.MODULE_BONUS_PRESSURE, "Pressão Máxima: %s");
+        builder.add(Translations.Suit.MODULE_BONUS_BAILOUT, "Emergência Vácuo IVA: %s");
+        builder.add(Translations.Suit.MODULE_BONUS_THERMAL_BOTH, "Faixa Térmica: %s / %s");
+        builder.add(Translations.Suit.MODULE_BONUS_COLD, "Proteção Criogênica: %s");
+        builder.add(Translations.Suit.MODULE_BONUS_RADIATION, "Atenuação de Radiação: +%s%%");
+        builder.add(Translations.Suit.MODULE_BONUS_ACID, "Eleva Proteção contra Ácido Sulfúrico (+1 Nível)");
+        builder.add(Translations.Suit.MODULE_BONUS_WEAR, "Redução de Desgaste do Traje: -%s%%");
+        builder.add(Translations.Suit.TOOLTIP_RAD_REDUCTION, "Remove até %s mSv de radiação acumulada");
+        builder.add(Translations.Suit.TOOLTIP_RAD_CLEAR_DEBUFFS, "Cura efeitos de envenenamento por radiação");
+        builder.add(Translations.Suit.VISOR_OPENED, "[TRAJE] Visor do Capacete ABERTO (Despressurizado)");
+        builder.add(Translations.Suit.VISOR_CLOSED, "[TRAJE] Visor do Capacete FECHADO (Hermético)");
+        builder.add(Translations.Suit.VISOR_AUTO_ON, "[TRAJE] Visor Automático ATIVADO");
+        builder.add(Translations.Suit.VISOR_AUTO_OFF, "[TRAJE] Visor Automático DESATIVADO");
+        builder.add(Translations.Suit.RAD_TREATED, "[MED] Radiação removida %s (Dose: %s)");
+        builder.add(Translations.Suit.GUI_TITLE, "EQUIPAMENTO EVA / IVA");
+        builder.add(Translations.Suit.GUI_MODULES, "MÓDULOS");
+        builder.add(Translations.Suit.GUI_LIFE_SUPPORT, "O2 / SUP.");
+        builder.add(Translations.Suit.GUI_ACCESSORIES, "ACESS.");
+        builder.add(Translations.Suit.GUI_TELEMETRY, "TELEMETRIA");
+        builder.add(Translations.Suit.GUI_VISOR_SEALED, "VISOR: SELADO");
+        builder.add(Translations.Suit.GUI_VISOR_OPEN, "VISOR: ABERTO");
+        builder.add(Translations.Suit.GUI_NO_SUIT, "SEM TRAJE");
+        builder.add(Translations.Suit.GUI_SEAL_HERMETIC, "HERMÉTICO");
+        builder.add(Translations.Suit.GUI_SEAL_BAILOUT, "EMERG. %sx");
+        builder.add(Translations.Suit.GUI_SEAL_BREACHED, "ABERTO");
+        builder.add(Translations.Suit.GUI_WEIGHT, "PESO: -%s%% (1g)");
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

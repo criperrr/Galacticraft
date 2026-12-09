@@ -120,19 +120,43 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
         this.tag(ItemTags.HEAD_ARMOR)
                 .add(GCItems.HEAVY_DUTY_HELMET)
                 .add(GCItems.DESH_HELMET)
-                .add(GCItems.TITANIUM_HELMET);
+                .add(GCItems.TITANIUM_HELMET)
+                .add(GCItems.IVA_FLIGHT_HELMET)
+                .add(GCItems.IVA_ATMOS_HELMET)
+                .add(GCItems.EVA_ORBITAL_HELMET)
+                .add(GCItems.CRYO_THERMAL_HELMET)
+                .add(GCItems.HYPERBARIC_HAZARD_HELMET)
+                .add(GCItems.MK4_DEEP_SPACE_HELMET);
         this.tag(ItemTags.CHEST_ARMOR)
                 .add(GCItems.HEAVY_DUTY_CHESTPLATE)
                 .add(GCItems.DESH_CHESTPLATE)
-                .add(GCItems.TITANIUM_CHESTPLATE);
+                .add(GCItems.TITANIUM_CHESTPLATE)
+                .add(GCItems.IVA_FLIGHT_CHESTPLATE)
+                .add(GCItems.IVA_ATMOS_CHESTPLATE)
+                .add(GCItems.EVA_ORBITAL_CHESTPLATE)
+                .add(GCItems.CRYO_THERMAL_CHESTPLATE)
+                .add(GCItems.HYPERBARIC_HAZARD_CHESTPLATE)
+                .add(GCItems.MK4_DEEP_SPACE_CHESTPLATE);
         this.tag(ItemTags.LEG_ARMOR)
                 .add(GCItems.HEAVY_DUTY_LEGGINGS)
                 .add(GCItems.DESH_LEGGINGS)
-                .add(GCItems.TITANIUM_LEGGINGS);
+                .add(GCItems.TITANIUM_LEGGINGS)
+                .add(GCItems.IVA_FLIGHT_LEGGINGS)
+                .add(GCItems.IVA_ATMOS_LEGGINGS)
+                .add(GCItems.EVA_ORBITAL_LEGGINGS)
+                .add(GCItems.CRYO_THERMAL_LEGGINGS)
+                .add(GCItems.HYPERBARIC_HAZARD_LEGGINGS)
+                .add(GCItems.MK4_DEEP_SPACE_LEGGINGS);
         this.tag(ItemTags.FOOT_ARMOR)
                 .add(GCItems.HEAVY_DUTY_BOOTS)
                 .add(GCItems.DESH_BOOTS)
-                .add(GCItems.TITANIUM_BOOTS);
+                .add(GCItems.TITANIUM_BOOTS)
+                .add(GCItems.IVA_FLIGHT_BOOTS)
+                .add(GCItems.IVA_ATMOS_BOOTS)
+                .add(GCItems.EVA_ORBITAL_BOOTS)
+                .add(GCItems.CRYO_THERMAL_BOOTS)
+                .add(GCItems.HYPERBARIC_HAZARD_BOOTS)
+                .add(GCItems.MK4_DEEP_SPACE_BOOTS);
 
         this.tag(GCItemTags.ACID_RESISTANT)
                 .add(Items.DIAMOND)
@@ -146,9 +170,17 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
                 .add(Items.DIAMOND_CHESTPLATE)
                 .add(Items.DIAMOND_LEGGINGS)
                 .add(Items.DIAMOND_BOOTS)
-                .add(Items.DIAMOND_HORSE_ARMOR);
+                .add(Items.DIAMOND_HORSE_ARMOR)
+                .add(GCItems.HYPERBARIC_HAZARD_HELMET)
+                .add(GCItems.HYPERBARIC_HAZARD_CHESTPLATE)
+                .add(GCItems.HYPERBARIC_HAZARD_LEGGINGS)
+                .add(GCItems.HYPERBARIC_HAZARD_BOOTS)
+                .add(GCItems.MK4_DEEP_SPACE_HELMET)
+                .add(GCItems.MK4_DEEP_SPACE_CHESTPLATE)
+                .add(GCItems.MK4_DEEP_SPACE_LEGGINGS)
+                .add(GCItems.MK4_DEEP_SPACE_BOOTS);
 
-        // Thermal armor
+        // Thermal armor & Space Suit Modules
         this.tag(ItemTags.FREEZE_IMMUNE_WEARABLES)
                 .add(GCItems.THERMAL_PADDING_BOOTS)
                 .add(GCItems.THERMAL_PADDING_LEGGINGS)
@@ -157,7 +189,31 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
                 .add(GCItems.ISOTHERMAL_PADDING_BOOTS)
                 .add(GCItems.ISOTHERMAL_PADDING_LEGGINGS)
                 .add(GCItems.ISOTHERMAL_PADDING_CHESTPIECE)
-                .add(GCItems.ISOTHERMAL_PADDING_HELMET);
+                .add(GCItems.ISOTHERMAL_PADDING_HELMET)
+                .add(GCItems.THERMAL_REGULATOR_MK1)
+                .add(GCItems.THERMAL_REGULATOR_MK2)
+                .add(GCItems.CRYO_HEATER_MODULE)
+                .add(GCItems.EVA_ORBITAL_CHESTPLATE)
+                .add(GCItems.CRYO_THERMAL_CHESTPLATE)
+                .add(GCItems.HYPERBARIC_HAZARD_CHESTPLATE)
+                .add(GCItems.MK4_DEEP_SPACE_CHESTPLATE);
+        this.tag(GCItemTags.SUIT_MODULES_PRESSURE)
+                .add(GCItems.PRESSURE_SEAL_MK1)
+                .add(GCItems.PRESSURE_SEAL_MK2)
+                .addTag(GCItemTags.THERMAL_HEAD);
+        this.tag(GCItemTags.SUIT_MODULES_THERMAL)
+                .add(GCItems.THERMAL_REGULATOR_MK1)
+                .add(GCItems.THERMAL_REGULATOR_MK2)
+                .add(GCItems.CRYO_HEATER_MODULE)
+                .addTag(GCItemTags.THERMAL_CHEST);
+        this.tag(GCItemTags.SUIT_MODULES_RADIATION)
+                .add(GCItems.RADIATION_SHIELD_MK1)
+                .add(GCItems.RADIATION_SHIELD_MK2)
+                .addTag(GCItemTags.THERMAL_PANTS);
+        this.tag(GCItemTags.SUIT_MODULES_AUXILIARY)
+                .add(GCItems.ACID_NEUTRALIZER_MODULE)
+                .add(GCItems.SUIT_CAPACITOR_MODULE)
+                .addTag(GCItemTags.THERMAL_BOOTS);
         this.tag(GCItemTags.THERMAL_HEAD)
                 .add(GCItems.THERMAL_PADDING_HELMET)
                 .add(GCItems.ISOTHERMAL_PADDING_HELMET);

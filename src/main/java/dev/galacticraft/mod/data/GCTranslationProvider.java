@@ -2494,6 +2494,92 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Environment.HUD_VACUUM, "VACUUM");
         this.add(Environment.HUD_HYPERBARIC, "HYPERB.");
         this.add(Environment.HUD_NOMINAL, "NOMINAL");
+
+        // Space Suits (Dual-Line: 2 IVA + 4 EVA)
+        this.item(GCItems.IVA_FLIGHT_HELMET, "IVA Flight Helmet");
+        this.item(GCItems.IVA_FLIGHT_CHESTPLATE, "IVA Flight Suit Torso");
+        this.item(GCItems.IVA_FLIGHT_LEGGINGS, "IVA Flight Trousers");
+        this.item(GCItems.IVA_FLIGHT_BOOTS, "IVA Flight Boots");
+        this.item(GCItems.IVA_ATMOS_HELMET, "IVA Atmospheric Helmet");
+        this.item(GCItems.IVA_ATMOS_CHESTPLATE, "IVA Atmospheric Torso");
+        this.item(GCItems.IVA_ATMOS_LEGGINGS, "IVA Atmospheric Leggings");
+        this.item(GCItems.IVA_ATMOS_BOOTS, "IVA Atmospheric Boots");
+        this.item(GCItems.EVA_ORBITAL_HELMET, "EVA Orbital Helmet");
+        this.item(GCItems.EVA_ORBITAL_CHESTPLATE, "EVA Orbital Torso (PLSS)");
+        this.item(GCItems.EVA_ORBITAL_LEGGINGS, "EVA Orbital Leggings");
+        this.item(GCItems.EVA_ORBITAL_BOOTS, "EVA Orbital Boots");
+        this.item(GCItems.CRYO_THERMAL_HELMET, "Cryo-Thermal EVA Helmet");
+        this.item(GCItems.CRYO_THERMAL_CHESTPLATE, "Cryo-Thermal EVA Torso");
+        this.item(GCItems.CRYO_THERMAL_LEGGINGS, "Cryo-Thermal EVA Leggings");
+        this.item(GCItems.CRYO_THERMAL_BOOTS, "Cryo-Thermal EVA Boots");
+        this.item(GCItems.HYPERBARIC_HAZARD_HELMET, "Hyperbaric Hazard Helmet");
+        this.item(GCItems.HYPERBARIC_HAZARD_CHESTPLATE, "Hyperbaric Hazard Hard-Shell");
+        this.item(GCItems.HYPERBARIC_HAZARD_LEGGINGS, "Hyperbaric Hazard Leggings");
+        this.item(GCItems.HYPERBARIC_HAZARD_BOOTS, "Hyperbaric Hazard Boots");
+        this.item(GCItems.MK4_DEEP_SPACE_HELMET, "Mk.IV Deep-Space Helmet");
+        this.item(GCItems.MK4_DEEP_SPACE_CHESTPLATE, "Mk.IV Deep-Space Rig");
+        this.item(GCItems.MK4_DEEP_SPACE_LEGGINGS, "Mk.IV Deep-Space Leggings");
+        this.item(GCItems.MK4_DEEP_SPACE_BOOTS, "Mk.IV Deep-Space Boots");
+
+        this.item(GCItems.PRESSURE_SEAL_MK1, "Pressure Seal Module Mk.I");
+        this.item(GCItems.PRESSURE_SEAL_MK2, "Pressure Seal Module Mk.II");
+        this.item(GCItems.THERMAL_REGULATOR_MK1, "Thermal Regulator Mk.I");
+        this.item(GCItems.THERMAL_REGULATOR_MK2, "Thermal Regulator Mk.II");
+        this.item(GCItems.CRYO_HEATER_MODULE, "Cryogenic Heater Module");
+        this.item(GCItems.RADIATION_SHIELD_MK1, "Radiation Shield Liner Mk.I");
+        this.item(GCItems.RADIATION_SHIELD_MK2, "Radiation Shield Liner Mk.II");
+        this.item(GCItems.ACID_NEUTRALIZER_MODULE, "Acid Neutralizer Module");
+        this.item(GCItems.SUIT_CAPACITOR_MODULE, "Suit Capacitor Module");
+        this.item(GCItems.ANTI_RADIATION_PILL, "Anti-Radiation Pill");
+        this.item(GCItems.RAD_AWAY_INJECTOR, "Rad-Away Injector");
+
+        this.tag(GCItemTags.SUIT_MODULES_PRESSURE, "Suit Pressure Modules");
+        this.tag(GCItemTags.SUIT_MODULES_THERMAL, "Suit Thermal Modules");
+        this.tag(GCItemTags.SUIT_MODULES_RADIATION, "Suit Radiation Modules");
+        this.tag(GCItemTags.SUIT_MODULES_AUXILIARY, "Suit Auxiliary Modules");
+
+        this.add("key.galacticraft.toggle_suit_visor", "Toggle Suit Visor (Shift: Auto)");
+        this.add(Suit.CLASS_IVA, "[IVA] Flight & Atmospheric Pressure Suit");
+        this.add(Suit.CLASS_EVA, "[EVA] Pressurized Vacuum Exploration Suit");
+        this.add(Suit.TOOLTIP_TEMP, "Thermal Envelope: %s to %s");
+        this.add(Suit.TOOLTIP_PRESSURE_VACUUM, "Pressure Rating: Vacuum (0.0 atm) to %s");
+        this.add(Suit.TOOLTIP_PRESSURE_IVA, "Pressure: %s-%s atm (Vacuum Bailout %sx)");
+        this.add(Suit.TOOLTIP_RADIATION, "Radiation Shielding: %s%%");
+        this.add(Suit.TOOLTIP_ACID_PARTIAL, "Acid Resistance: Partial (Upper Clouds)");
+        this.add(Suit.TOOLTIP_ACID_FULL, "Acid Resistance: Full (Sulfuric Surface)");
+        this.add(Suit.TOOLTIP_WEIGHT_IVA, "Mobility: 100% Speed (Zero Weight Penalty)");
+        this.add(Suit.TOOLTIP_WEIGHT_EVA, "Weight Penalty: -%s%% at 1.0g (0%% in 0g)");
+        this.add(Suit.TOOLTIP_VISOR_HINT, "Press [V] to Open/Close Visor (Shift+V: Auto)");
+        this.add(Suit.MODULE_BAY_PRESSURE, "Suit Bay: Pressure Seal (Slot 1)");
+        this.add(Suit.MODULE_BAY_THERMAL, "Suit Bay: Thermal Regulator (Slot 2)");
+        this.add(Suit.MODULE_BAY_RADIATION, "Suit Bay: Radiation Shield (Slot 3)");
+        this.add(Suit.MODULE_BAY_AUXILIARY, "Suit Bay: Auxiliary Systems (Slot 4)");
+        this.add(Suit.MODULE_BONUS_PRESSURE, "Max Pressure: %s");
+        this.add(Suit.MODULE_BONUS_BAILOUT, "IVA Vacuum Bailout: %s");
+        this.add(Suit.MODULE_BONUS_THERMAL_BOTH, "Thermal Range: %s / %s");
+        this.add(Suit.MODULE_BONUS_COLD, "Cryo Cold Protection: %s");
+        this.add(Suit.MODULE_BONUS_RADIATION, "Radiation Attenuation: +%s%%");
+        this.add(Suit.MODULE_BONUS_ACID, "Upgrades Sulfuric Acid Protection (+1 Stage)");
+        this.add(Suit.MODULE_BONUS_WEAR, "Suit Wear Reduction: -%s%%");
+        this.add(Suit.TOOLTIP_RAD_REDUCTION, "Removes up to %s mSv radiation dose");
+        this.add(Suit.TOOLTIP_RAD_CLEAR_DEBUFFS, "Purges radiation sickness debuffs");
+        this.add(Suit.VISOR_OPENED, "[SUIT] Helmet Visor OPEN (Unsealed)");
+        this.add(Suit.VISOR_CLOSED, "[SUIT] Helmet Visor CLOSED (Hermetic)");
+        this.add(Suit.VISOR_AUTO_ON, "[SUIT] Auto-Visor ENABLED");
+        this.add(Suit.VISOR_AUTO_OFF, "[SUIT] Auto-Visor DISABLED");
+        this.add(Suit.RAD_TREATED, "[MED] Radiation purged %s (Dose: %s)");
+        this.add(Suit.GUI_TITLE, "EVA / IVA SUIT RIG");
+        this.add(Suit.GUI_MODULES, "MODULES");
+        this.add(Suit.GUI_LIFE_SUPPORT, "O2 / RIG");
+        this.add(Suit.GUI_ACCESSORIES, "GEAR");
+        this.add(Suit.GUI_TELEMETRY, "SUIT TELEMETRY");
+        this.add(Suit.GUI_VISOR_SEALED, "VISOR: SEALED");
+        this.add(Suit.GUI_VISOR_OPEN, "VISOR: OPEN");
+        this.add(Suit.GUI_NO_SUIT, "NO SUIT");
+        this.add(Suit.GUI_SEAL_HERMETIC, "HERMETIC");
+        this.add(Suit.GUI_SEAL_BAILOUT, "BAILOUT %sx");
+        this.add(Suit.GUI_SEAL_BREACHED, "UNSEALED");
+        this.add(Suit.GUI_WEIGHT, "WT: -%s%% (1g)");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "item": "galacticraft:lead_ingot"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "LSL",
+    "LWL",
+    "LSL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:radiation_shield_mk1"
+  }
+}

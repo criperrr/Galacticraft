@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "B": {
+      "item": "galacticraft:battery"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "AWA",
+    "ABA",
+    "AWA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:suit_capacitor_module"
+  }
+}
