@@ -249,6 +249,7 @@ public class GalacticraftClient implements ClientModInitializer {
         dev.galacticraft.mod.client.render.vehicle.VehicleDrivingHud.registerEvents();
         ModularVehicleRenderer.registerWorldEvents();
         registerFeatureRenderers();
+        SpaceSuitArmorRenderer.registerAll();
         GalacticraftRocketPartRenderers.register();
         GCKeyBinds.register();
         dev.galacticraft.mod.client.gui.screen.manual.ManualTooltipAndKeyBridge.init();

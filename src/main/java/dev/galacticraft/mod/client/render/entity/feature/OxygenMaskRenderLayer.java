@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.render.entity.feature;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.galacticraft.api.suit.SpaceSuitPiece;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.mixin.client.AnimalModelAgeableListModel;
 import net.minecraft.client.model.EndermanModel;
@@ -43,6 +44,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import org.jetbrains.annotations.Nullable;
@@ -98,11 +100,14 @@ public class OxygenMaskRenderLayer<T extends LivingEntity, M extends EntityModel
             matrices.translate(0.0F, 1.0F, 0.0F);
         }
 
-        if (this.mask != null && entity.galacticraft$hasMask()) {
+        boolean wearingSuitHelmet = entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof SpaceSuitPiece;
+        boolean wearingEvaChest = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof SpaceSuitPiece piece && piece.getSuitTier().isEva();
+
+        if (this.mask != null && entity.galacticraft$hasMask() && !wearingSuitHelmet) {
             this.mask.copyFrom(this.head);
             this.mask.render(matrices, vertexConsumer, light, OverlayTexture.NO_OVERLAY);
         }
-        if (this.pipe != null && entity.galacticraft$hasGear()) {
+        if (this.pipe != null && entity.galacticraft$hasGear() && !wearingEvaChest) {
             this.pipe.copyFrom(this.body);
             this.pipe.render(matrices, vertexConsumer, light, OverlayTexture.NO_OVERLAY);
         }

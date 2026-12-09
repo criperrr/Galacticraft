@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.render.entity.feature;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.galacticraft.api.suit.SpaceSuitPiece;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.mixin.client.AnimalModelAgeableListModel;
 import net.minecraft.client.model.EndermanModel;
@@ -47,6 +48,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import org.jetbrains.annotations.Nullable;
@@ -96,6 +98,10 @@ public class OxygenTanksRenderLayer<T extends LivingEntity, M extends EntityMode
     @Override
     public void render(PoseStack matrices, MultiBufferSource vertexConsumers, int light, T entity, float limbAngle, float limbDistance, float tickDelta, float animationProgress, float headYaw, float headPitch) {
         if (this.tanks == null) return;
+        // EVA chestplates feature an integrated 3D PLSS backpack — hide legacy floating oxygen tanks
+        if (entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof SpaceSuitPiece piece && piece.getSuitTier().isEva()) {
+            return;
+        }
 
         VertexConsumer vertexConsumer = vertexConsumers.getBuffer(RenderType.entityCutoutNoCull(this.getTextureLocation(entity), true));
 

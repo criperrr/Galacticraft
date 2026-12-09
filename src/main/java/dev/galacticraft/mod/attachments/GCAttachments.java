@@ -67,6 +67,15 @@ public final class GCAttachments {
                     .persistent(PlayerEnvironmentAttachment.CODEC)
     );
 
+    public static final AttachmentType<PlayerVisorAttachment> PLAYER_VISOR = AttachmentRegistry.create(
+            Constant.id(Attachments.PLAYER_VISOR),
+            builder -> builder
+                    .initializer(() -> PlayerVisorAttachment.DEFAULT)
+                    .persistent(PlayerVisorAttachment.CODEC)
+                    .copyOnDeath()
+                    .syncWith(PlayerVisorAttachment.STREAM_CODEC, AttachmentSyncPredicate.all())
+    );
+
     public static void init() {
     }
 }

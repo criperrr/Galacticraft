@@ -71,6 +71,7 @@ public class GCServerPacketReceivers {
         registerPacket(StationControllerActionPayload.TYPE);
         registerPacket(BeamReceiverConfigPayload.TYPE);
         registerPacket(SelectDifficultyPayload.TYPE);
+        registerPacket(ToggleVisorPayload.TYPE);
     }
 
     public static <P extends C2SPayload> void registerPacket(CustomPacketPayload.Type<P> type) {

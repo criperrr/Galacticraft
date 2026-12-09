@@ -32,7 +32,13 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public class GCPlayerInventoryMenu extends AbstractContainerMenu {
-    public static final int[] COLUMNS = {80, 98, 8};
+    // Columns aligned 1:1 with verified GCPlayerInventoryScreen v4 layout (248x194):
+    // slots 0..3 (O2) at x=92, slots 4..7 (Accessories) at x=112, slots 8..11 (Suit Modules) at x=10
+    public static final int[] COLUMNS = {92, 112, 10};
+    public static final int GEAR_SLOT_START_Y = 31;
+    public static final int PLAYER_INV_X = 43;
+    public static final int PLAYER_INV_Y = 112;
+    public static final int PLAYER_HOTBAR_Y = 170;
 
     public final Container inventory;
 
@@ -44,21 +50,21 @@ public class GCPlayerInventoryMenu extends AbstractContainerMenu {
         this.player = player;
         this.inventory = player.galacticraft$getGearInv();
 
-        // Galacticraft inv
+        // Galacticraft inv (strictly 12 slots: 0-3 O2, 4-7 Accessories, 8-11 Suit Modules)
         for (int i = 0; i < 12; ++i) {
-            this.addSlot(new AccessorySlot(inventory, player, i, COLUMNS[i / 4], 8 + (i % 4) * 18, GCAccessorySlots.SLOT_TAGS.get(i), GCAccessorySlots.SLOT_SPRITES.get(i)));
+            this.addSlot(new AccessorySlot(inventory, player, i, COLUMNS[i / 4], GEAR_SLOT_START_Y + (i % 4) * 18, GCAccessorySlots.SLOT_TAGS.get(i), GCAccessorySlots.SLOT_SPRITES.get(i)));
         }
 
-        // Player main inv
+        // Player main inv (centered inside 248x194 aerospace chassis)
         for (int slotY = 0; slotY < 3; ++slotY) {
             for (int slotX = 0; slotX < 9; ++slotX) {
-                this.addSlot(new Slot(playerInventory, slotX + (slotY + 1) * 9, 8 + slotX * 18, 84 + slotY * 18));
+                this.addSlot(new Slot(playerInventory, slotX + (slotY + 1) * 9, PLAYER_INV_X + slotX * 18, PLAYER_INV_Y + slotY * 18));
             }
         }
 
         // Player hotbar
         for (int slotY = 0; slotY < 9; ++slotY) {
-            this.addSlot(new Slot(playerInventory, slotY, 8 + slotY * 18, 142));
+            this.addSlot(new Slot(playerInventory, slotY, PLAYER_INV_X + slotY * 18, PLAYER_HOTBAR_Y));
         }
     }
 

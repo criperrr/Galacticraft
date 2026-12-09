@@ -23,10 +23,14 @@
 package dev.galacticraft.mod.environment;
 
 import dev.galacticraft.api.difficulty.GCModDifficulty;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
+import dev.galacticraft.api.suit.SpaceSuitPiece;
+import dev.galacticraft.api.suit.SuitProtectionProfile;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.attachments.GCAttachments;
 import dev.galacticraft.mod.attachments.PlayerEnvironmentAttachment;
+import dev.galacticraft.mod.attachments.PlayerVisorAttachment;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
@@ -38,6 +42,7 @@ import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.events.GCGasGiantAtmosphereHandler;
 import dev.galacticraft.mod.network.s2c.PlayerEnvironmentSyncPayload;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import dev.galacticraft.mod.world.gen.noise.DensityCellular2D;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -48,7 +53,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -56,7 +60,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -89,6 +92,7 @@ public final class PlayerEnvironmentManager {
     private static final AttributeModifier RADIATION_MAX_HEALTH_MODIFIER = new AttributeModifier(
             RADIATION_MAX_HEALTH_MODIFIER_ID, -6.0D, AttributeModifier.Operation.ADD_VALUE
     );
+    public static final ResourceLocation SUIT_WEIGHT_MODIFIER_ID = Constant.id("suit_weight_penalty");
 
     private static final Map<UUID, PlayerEnvironmentSyncPayload> LAST_SYNCED = new ConcurrentHashMap<>();
     private static final ThreadLocal<BlockPos.MutableBlockPos> SCRATCH_POS = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
@@ -122,7 +126,7 @@ public final class PlayerEnvironmentManager {
         GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
         EnvironmentSnapshot snapshot = evaluateEnvironment(level, player);
         PlayerEnvironmentAttachment state = getState(player);
-        syncToClient(player, snapshot, state, difficulty, true);
+        syncToClient(player, snapshot, state, difficulty, difficulty.pressureGraceTicks(), true);
     }
 
     public static void onPlayerChangeWorld(@NotNull ServerPlayer player) {
@@ -131,18 +135,19 @@ public final class PlayerEnvironmentManager {
         GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
         EnvironmentSnapshot snapshot = evaluateEnvironment(level, player);
         PlayerEnvironmentAttachment state = getState(player);
-        syncToClient(player, snapshot, state, difficulty, true);
+        syncToClient(player, snapshot, state, difficulty, difficulty.pressureGraceTicks(), true);
     }
 
     public static void onPlayerRespawn(@NotNull ServerPlayer player) {
         // Attachment has no copyOnDeath, explicitly ensure clean reset and remove hardcore rad penalty
         player.setAttached(GCAttachments.PLAYER_ENVIRONMENT, PlayerEnvironmentAttachment.DEFAULT);
         removeRadiationHealthPenalty(player);
+        removeSuitWeightPenalty(player);
         LAST_SYNCED.remove(player.getUUID());
         ServerLevel level = player.serverLevel();
         GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
         EnvironmentSnapshot snapshot = evaluateEnvironment(level, player);
-        syncToClient(player, snapshot, PlayerEnvironmentAttachment.DEFAULT, difficulty, true);
+        syncToClient(player, snapshot, PlayerEnvironmentAttachment.DEFAULT, difficulty, difficulty.pressureGraceTicks(), true);
     }
 
     public static void onPlayerDisconnect(@NotNull UUID playerId) {
@@ -279,30 +284,34 @@ public final class PlayerEnvironmentManager {
 
         if (immune) {
             removeRadiationHealthPenalty(player);
+            removeSuitWeightPenalty(player);
             if (!prev.equals(PlayerEnvironmentAttachment.DEFAULT)) {
                 player.setAttached(GCAttachments.PLAYER_ENVIRONMENT, PlayerEnvironmentAttachment.DEFAULT);
             }
-            syncToClient(player, snapshot, PlayerEnvironmentAttachment.DEFAULT, difficulty, false);
+            syncToClient(player, snapshot, PlayerEnvironmentAttachment.DEFAULT, difficulty, difficulty.pressureGraceTicks(), false);
             return PlayerEnvironmentAttachment.DEFAULT;
         }
 
-        GearProtection protection = computeGearProtection(player, level.dimension(), player.getY());
+        // Auto-visor management: closes automatically in hazardous/unbreathable zones, opens when safe
+        updateAutoVisor(player, snapshot);
+
+        SuitProtectionProfile protection = SuitProtectionCalculator.calculate(player, level.dimension(), player.getY());
+        applySuitWeightPenalty(level, player, protection);
 
         // 1. Thermal simulation (direct bodyTempC tracking, independent of vanilla ticksFrozen)
         float bodyTempC = prev.bodyTempC();
         float ambientC = snapshot.ambientTempC();
-        boolean tempProtected = snapshot.sheltered()
-                || (ambientC >= protection.minSafeTempC && ambientC <= protection.maxSafeTempC);
+        boolean tempProtected = snapshot.sheltered() || protection.isProtectedFromTemperature(ambientC);
 
         if (tempProtected) {
             bodyTempC = moveTowards(bodyTempC, PlayerEnvironmentAttachment.NORMAL_BODY_TEMP_C, 0.35F);
-        } else if (ambientC < protection.minSafeTempC) {
-            float excess = protection.minSafeTempC - ambientC;
+        } else if (ambientC < protection.minSafeTempC()) {
+            float excess = protection.minSafeTempC() - ambientC;
             float severity = Mth.clamp(excess / 120.0F, 0.20F, 1.80F);
             float delta = 0.45F * severity * (0.45F + 0.55F * difficulty.tempDamageScale());
             bodyTempC = Math.max(PlayerEnvironmentAttachment.MIN_BODY_TEMP_C, bodyTempC - delta);
         } else {
-            float excess = ambientC - protection.maxSafeTempC;
+            float excess = ambientC - protection.maxSafeTempC();
             float severity = Mth.clamp(excess / 120.0F, 0.20F, 1.80F);
             float delta = 0.45F * severity * (0.45F + 0.55F * difficulty.tempDamageScale());
             bodyTempC = Math.min(PlayerEnvironmentAttachment.MAX_BODY_TEMP_C, bodyTempC + delta);
@@ -332,19 +341,24 @@ public final class PlayerEnvironmentManager {
             }
         }
 
-        // 2. Barometric pressure simulation (vacuum decompression and hyperbaric crushing)
+        // 2. Barometric pressure simulation (vacuum decompression + IVA emergency bailout + hyperbaric crushing)
         int graceTicks = prev.pressureGraceTicks();
         boolean pressureHazard = !snapshot.sheltered() && (snapshot.vacuum() || snapshot.hyperbaric());
         boolean pressureProtected = !pressureHazard
-                || (snapshot.hyperbaric() && snapshot.pressureAtm() <= protection.maxSafePressureAtm)
-                || (snapshot.vacuum() && protection.vacuumSealed);
+                || (snapshot.hyperbaric() && protection.isProtectedFromHyperbaric(snapshot.pressureAtm()))
+                || (snapshot.vacuum() && protection.isProtectedFromVacuum());
+
+        int effectiveGraceMax = difficulty.pressureGraceTicks();
+        if (snapshot.vacuum() && !pressureProtected && protection.vacuumBailoutMultiplier() > 1.0F) {
+            effectiveGraceMax = Math.round(difficulty.pressureGraceTicks() * protection.vacuumBailoutMultiplier());
+        }
 
         if (pressureProtected) {
             graceTicks = Math.max(0, graceTicks - 20);
         } else {
-            graceTicks = Math.min(difficulty.pressureGraceTicks() + 40, graceTicks + TICK_INTERVAL);
+            graceTicks = Math.min(effectiveGraceMax + 40, graceTicks + TICK_INTERVAL);
             // Staggered phase 1 (mod 3) so pressure hurt() never collides with thermal (0) or radiation (2)
-            if (graceTicks >= difficulty.pressureGraceTicks() && Math.floorMod(stepIndex, 3) == 1) {
+            if (graceTicks >= effectiveGraceMax && Math.floorMod(stepIndex, 3) == 1) {
                 if (snapshot.vacuum()) {
                     float dmg = Math.max(0.5F, 2.0F * difficulty.pressureDamageScale());
                     player.hurt(level.damageSources().source(GCDamageTypes.DECOMPRESSION), dmg);
@@ -354,7 +368,7 @@ public final class PlayerEnvironmentManager {
                     }
                 } else {
                     float baseDmg = Math.max(2.0F, GCGasGiantAtmosphereHandler.computeHyperbaricDamage(snapshot.pressureAtm()));
-                    if (protection.partialAbyssalProtection) {
+                    if (protection.partialAbyssalProtection()) {
                         baseDmg *= 0.5F;
                     }
                     float dmg = Math.max(0.5F, baseDmg * difficulty.pressureDamageScale());
@@ -369,7 +383,7 @@ public final class PlayerEnvironmentManager {
         }
 
         // 3. Ionizing radiation simulation (mSv/h -> dose in [0..1000 mSv])
-        float effectiveRadMSvH = snapshot.radiationMSvPerHour() * (1.0F - protection.radiationShielding) * difficulty.radiationScale();
+        float effectiveRadMSvH = snapshot.radiationMSvPerHour() * (1.0F - protection.radiationShielding()) * difficulty.radiationScale();
         float doseMSv = prev.accumulatedDoseMSv();
         if (effectiveRadMSvH >= 0.5F) {
             // 1 MC hour = 50 s -> 0.5 s step = 0.01 MC hours
@@ -405,8 +419,107 @@ public final class PlayerEnvironmentManager {
         if (!next.equals(prev)) {
             player.setAttached(GCAttachments.PLAYER_ENVIRONMENT, next);
         }
-        syncToClient(player, snapshot, next, difficulty, false);
+        syncToClient(player, snapshot, next, difficulty, effectiveGraceMax, false);
         return next;
+    }
+
+    /**
+     * Applies medical anti-radiation treatment (Anti-Radiation Pill or Rad-Away Injector),
+     * reducing accumulated radiation dose and optionally purging radiation sickness debuffs.
+     *
+     * @return actual mSv dose removed
+     */
+    public static float applyRadiationTreatment(
+            @NotNull ServerPlayer player,
+            float doseReductionMSv,
+            boolean clearDebuffs
+    ) {
+        PlayerEnvironmentAttachment prev = getState(player);
+        float before = prev.accumulatedDoseMSv();
+        float after = Math.max(0.0F, before - Math.max(0.0F, doseReductionMSv));
+        PlayerEnvironmentAttachment next = PlayerEnvironmentAttachment.clamped(prev.bodyTempC(), prev.pressureGraceTicks(), after);
+        if (!next.equals(prev)) {
+            player.setAttached(GCAttachments.PLAYER_ENVIRONMENT, next);
+        }
+        if (clearDebuffs || after < RAD_DEBUFF_THRESHOLD_MSV) {
+            player.removeEffect(MobEffects.WEAKNESS);
+            player.removeEffect(MobEffects.CONFUSION);
+        }
+        if (after <= RAD_DAMAGE_THRESHOLD_HARDCORE_MSV) {
+            removeRadiationHealthPenalty(player);
+        }
+        if (player.level() instanceof ServerLevel serverLevel) {
+            GCModDifficulty diff = DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+            EnvironmentSnapshot snap = evaluateEnvironment(serverLevel, player);
+            syncToClient(player, snap, next, diff, diff.pressureGraceTicks(), true);
+        }
+        return before - after;
+    }
+
+    private static void updateAutoVisor(@NotNull ServerPlayer player, @NotNull EnvironmentSnapshot snapshot) {
+        if (!(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof SpaceSuitPiece)) {
+            return;
+        }
+        PlayerVisorAttachment visor = PlayerVisorAttachment.get(player);
+        if (!visor.autoVisor()) {
+            return;
+        }
+        boolean hazardous = !snapshot.sheltered() && (
+                snapshot.vacuum()
+                        || snapshot.hyperbaric()
+                        || snapshot.ambientTempC() < BASE_COMFORT_MIN_C
+                        || snapshot.ambientTempC() > BASE_COMFORT_MAX_C
+                        || snapshot.radiationMSvPerHour() >= 1.0F
+        );
+        boolean shouldOpen = !hazardous;
+        if (visor.visorOpen() != shouldOpen) {
+            player.setAttached(GCAttachments.PLAYER_VISOR, visor.withVisorOpen(shouldOpen));
+        }
+    }
+
+    private static void applySuitWeightPenalty(
+            @NotNull ServerLevel level,
+            @NotNull ServerPlayer player,
+            @NotNull SuitProtectionProfile profile
+    ) {
+        AttributeInstance inst = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (inst == null) {
+            return;
+        }
+        float basePenalty = profile.weightPenaltyAt1G();
+        if (basePenalty <= 0.0001F) {
+            if (inst.hasModifier(SUIT_WEIGHT_MODIFIER_ID)) {
+                inst.removeModifier(SUIT_WEIGHT_MODIFIER_ID);
+            }
+            return;
+        }
+        float gravity = GravityFieldLookup.getEffectiveGravity(level, player.getX(), player.getY(), player.getZ());
+        double scaledPenalty = -((double) basePenalty * Mth.clamp(gravity, 0.0F, 1.0F));
+        if (Math.abs(scaledPenalty) < 0.001D) {
+            if (inst.hasModifier(SUIT_WEIGHT_MODIFIER_ID)) {
+                inst.removeModifier(SUIT_WEIGHT_MODIFIER_ID);
+            }
+            return;
+        }
+        AttributeModifier existing = inst.getModifier(SUIT_WEIGHT_MODIFIER_ID);
+        if (existing != null && Math.abs(existing.amount() - scaledPenalty) < 0.002D) {
+            return;
+        }
+        if (existing != null) {
+            inst.removeModifier(SUIT_WEIGHT_MODIFIER_ID);
+        }
+        inst.addTransientModifier(new AttributeModifier(
+                SUIT_WEIGHT_MODIFIER_ID,
+                scaledPenalty,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+        ));
+    }
+
+    private static void removeSuitWeightPenalty(@NotNull ServerPlayer player) {
+        AttributeInstance inst = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (inst != null && inst.hasModifier(SUIT_WEIGHT_MODIFIER_ID)) {
+            inst.removeModifier(SUIT_WEIGHT_MODIFIER_ID);
+        }
     }
 
     private static void syncToClient(
@@ -414,12 +527,13 @@ public final class PlayerEnvironmentManager {
             @NotNull EnvironmentSnapshot snapshot,
             @NotNull PlayerEnvironmentAttachment state,
             @NotNull GCModDifficulty difficulty,
+            int effectiveGraceMax,
             boolean force
     ) {
         if (player.connection == null) {
             return;
         }
-        byte flags = computeStatusFlags(player, snapshot, state, difficulty);
+        byte flags = computeStatusFlags(player, snapshot, state, effectiveGraceMax);
         PlayerEnvironmentSyncPayload payload = new PlayerEnvironmentSyncPayload(
                 snapshot.ambientTempC(),
                 state.bodyTempC(),
@@ -427,7 +541,7 @@ public final class PlayerEnvironmentManager {
                 snapshot.radiationMSvPerHour(),
                 state.accumulatedDoseMSv(),
                 state.pressureGraceTicks(),
-                difficulty.pressureGraceTicks(),
+                effectiveGraceMax,
                 flags
         );
 
@@ -443,7 +557,7 @@ public final class PlayerEnvironmentManager {
             @NotNull ServerPlayer player,
             @NotNull EnvironmentSnapshot snapshot,
             @NotNull PlayerEnvironmentAttachment state,
-            @NotNull GCModDifficulty difficulty
+            int effectiveGraceMax
     ) {
         byte flags = 0;
         if (snapshot.sheltered()) {
@@ -456,7 +570,7 @@ public final class PlayerEnvironmentManager {
             flags |= PlayerEnvironmentSyncPayload.FLAG_TEMP_ALERT;
         }
 
-        if (state.pressureGraceTicks() >= difficulty.pressureGraceTicks()) {
+        if (state.pressureGraceTicks() >= effectiveGraceMax) {
             flags |= PlayerEnvironmentSyncPayload.FLAG_PRES_DANGER;
         } else if (state.pressureGraceTicks() > 0 || (!snapshot.sheltered() && (snapshot.vacuum() || snapshot.hyperbaric()))) {
             flags |= PlayerEnvironmentSyncPayload.FLAG_PRES_ALERT;
@@ -571,91 +685,6 @@ public final class PlayerEnvironmentManager {
             }
         }
         return false;
-    }
-
-    private record GearProtection(
-            float minSafeTempC,
-            float maxSafeTempC,
-            float maxSafePressureAtm,
-            boolean vacuumSealed,
-            float radiationShielding,
-            boolean partialAbyssalProtection
-    ) {
-    }
-
-    /**
-     * Evaluates thermal, pressure, and radiation protection from currently equipped GC5 accessories
-     * and thermal padding (bridging Phase 1 until Phase 2 introduces the 4-tier 3D Space Suit API).
-     */
-    private static GearProtection computeGearProtection(
-            @NotNull ServerPlayer player, @NotNull ResourceKey<Level> dimension, double y
-    ) {
-        boolean shield = GCGasGiantAtmosphereHandler.hasShieldController(player);
-        boolean fullIsothermal = GCGasGiantAtmosphereHandler.hasFullIsothermalPadding(player);
-        boolean hasMaskAndGear = player.galacticraft$hasMaskAndGear();
-
-        int thermalPieces = 0;
-        int isoPieces = 0;
-        Container thermal = player.galacticraft$getThermalArmor();
-        if (thermal != null) {
-            int size = Math.min(4, thermal.getContainerSize());
-            for (int i = 0; i < size; i++) {
-                ItemStack stack = thermal.getItem(i);
-                if (stack.is(GCItems.ISOTHERMAL_PADDING_HELMET)
-                        || stack.is(GCItems.ISOTHERMAL_PADDING_CHESTPIECE)
-                        || stack.is(GCItems.ISOTHERMAL_PADDING_LEGGINGS)
-                        || stack.is(GCItems.ISOTHERMAL_PADDING_BOOTS)) {
-                    isoPieces++;
-                    thermalPieces++;
-                } else if (stack.is(GCItems.THERMAL_PADDING_HELMET)
-                        || stack.is(GCItems.THERMAL_PADDING_CHESTPIECE)
-                        || stack.is(GCItems.THERMAL_PADDING_LEGGINGS)
-                        || stack.is(GCItems.THERMAL_PADDING_BOOTS)) {
-                    thermalPieces++;
-                }
-            }
-        }
-
-        float minTemp = BASE_COMFORT_MIN_C;
-        float maxTemp = BASE_COMFORT_MAX_C;
-        float maxPressure = EnvironmentSnapshot.HYPERBARIC_THRESHOLD_ATM;
-        boolean vacuumSealed = shield || fullIsothermal || (hasMaskAndGear && thermalPieces >= 4);
-        float radShield = 0.0F;
-        boolean partialAbyssal = false;
-
-        if (thermalPieces > 0) {
-            float frac = thermalPieces / 4.0F;
-            minTemp = Math.min(minTemp, Mth.lerp(frac, BASE_COMFORT_MIN_C, -220.0F));
-            maxTemp = Math.max(maxTemp, Mth.lerp(frac, BASE_COMFORT_MAX_C, 150.0F));
-            radShield = Math.max(radShield, 0.15F * frac);
-        }
-        if (isoPieces > 0) {
-            float frac = isoPieces / 4.0F;
-            minTemp = Math.min(minTemp, Mth.lerp(frac, BASE_COMFORT_MIN_C, -250.0F));
-            maxTemp = Math.max(maxTemp, Mth.lerp(frac, BASE_COMFORT_MAX_C, 520.0F));
-            if (fullIsothermal) {
-                maxPressure = Math.max(maxPressure, 100.0F);
-            }
-            radShield = Math.max(radShield, 0.40F * frac);
-        }
-        if (shield) {
-            minTemp = -270.0F;
-            maxTemp = 700.0F;
-            maxPressure = Math.max(maxPressure, 250.0F);
-            radShield = Math.max(radShield, 0.75F);
-        }
-
-        // Preserve Gas Giant abyssal core invariant (Y < 0 requires BOTH shield controller AND full isothermal padding)
-        if (GCGasGiantAtmosphereHandler.isGasGiant(dimension) && y < GCGasGiantAtmosphereHandler.ABYSSAL_CORE_THRESHOLD_Y) {
-            if (shield && fullIsothermal) {
-                maxPressure = 500.0F;
-            } else {
-                maxPressure = EnvironmentSnapshot.HYPERBARIC_THRESHOLD_ATM;
-                partialAbyssal = shield || fullIsothermal;
-            }
-        }
-
-        return new GearProtection(minTemp, maxTemp, maxPressure, vacuumSealed, Mth.clamp(radShield, 0.0F, 0.995F), partialAbyssal);
     }
 
     private static void applyRadiationHealthPenalty(@NotNull ServerPlayer player) {

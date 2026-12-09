@@ -37,6 +37,10 @@ public class GCItemTags {
     public static final TagKey<Item> THERMAL_CHEST = galacticraftTag("thermal/chest");
     public static final TagKey<Item> THERMAL_PANTS = galacticraftTag("thermal/pants");
     public static final TagKey<Item> THERMAL_BOOTS = galacticraftTag("thermal/boots");
+    public static final TagKey<Item> SUIT_MODULES_PRESSURE = galacticraftTag("suit_modules/pressure");
+    public static final TagKey<Item> SUIT_MODULES_THERMAL = galacticraftTag("suit_modules/thermal");
+    public static final TagKey<Item> SUIT_MODULES_RADIATION = galacticraftTag("suit_modules/radiation");
+    public static final TagKey<Item> SUIT_MODULES_AUXILIARY = galacticraftTag("suit_modules/auxiliary");
     public static final TagKey<Item> OXYGEN_MASKS = galacticraftTag("oxygen/mask");
     public static final TagKey<Item> OXYGEN_GEAR = galacticraftTag("oxygen/gear");
     public static final TagKey<Item> OXYGEN_TANKS = galacticraftTag("oxygen/tank");

@@ -36,6 +36,7 @@ import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.network.c2s.ModularRocketControlPayload;
 import dev.galacticraft.mod.network.c2s.OpenRocketPayload;
+import dev.galacticraft.mod.network.c2s.ToggleVisorPayload;
 import dev.galacticraft.mod.network.c2s.UpdateManualStatePayload;
 import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -57,6 +58,7 @@ public class GCKeyBinds {
     public static final KeyMapping CYCLE_ROCKET_SYMMETRY = new KeyMapping("key.galacticraft.cycle_rocket_symmetry", GLFW.GLFW_KEY_R, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_LES_ABORT = new KeyMapping("key.galacticraft.rocket_les_abort", GLFW.GLFW_KEY_BACKSPACE, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_LANDING_GEAR = new KeyMapping("key.galacticraft.rocket_landing_gear", GLFW.GLFW_KEY_V, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping TOGGLE_SUIT_VISOR = new KeyMapping("key.galacticraft.toggle_suit_visor", GLFW.GLFW_KEY_V, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_ENGINE_CUTOFF = new KeyMapping("key.galacticraft.rocket_engine_cutoff", GLFW.GLFW_KEY_X, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_DEPLOY_PAYLOAD = new KeyMapping("key.galacticraft.rocket_deploy_payload", GLFW.GLFW_KEY_J, CATEGORY_GALACTICRAFT);
     public static final KeyMapping OPEN_VEHICLE_PANEL = new KeyMapping("key.galacticraft.vehicle_panel", GLFW.GLFW_KEY_P, CATEGORY_GALACTICRAFT);
@@ -78,6 +80,7 @@ public class GCKeyBinds {
         KeyBindingHelper.registerKeyBinding(CYCLE_ROCKET_SYMMETRY);
         KeyBindingHelper.registerKeyBinding(ROCKET_LES_ABORT);
         KeyBindingHelper.registerKeyBinding(ROCKET_LANDING_GEAR);
+        KeyBindingHelper.registerKeyBinding(TOGGLE_SUIT_VISOR);
         KeyBindingHelper.registerKeyBinding(ROCKET_ENGINE_CUTOFF);
         KeyBindingHelper.registerKeyBinding(ROCKET_DEPLOY_PAYLOAD);
         KeyBindingHelper.registerKeyBinding(OPEN_VEHICLE_PANEL);
@@ -107,6 +110,8 @@ public class GCKeyBinds {
                 while (ROCKET_LES_ABORT.consumeClick()) {
                 }
                 while (ROCKET_LANDING_GEAR.consumeClick()) {
+                }
+                while (TOGGLE_SUIT_VISOR.consumeClick()) {
                 }
                 while (ROCKET_ENGINE_CUTOFF.consumeClick()) {
                 }
@@ -141,6 +146,15 @@ public class GCKeyBinds {
                         ClientPlayNetworking.send(new ModularRocketControlPayload(
                                 modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_TOGGLE_LANDING_GEAR));
                     }
+                    if (TOGGLE_SUIT_VISOR.same(ROCKET_LANDING_GEAR)) {
+                        while (TOGGLE_SUIT_VISOR.consumeClick()) {
+                            ClientPlayNetworking.send(new ModularRocketControlPayload(
+                                    modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_TOGGLE_LANDING_GEAR));
+                        }
+                    } else {
+                        while (TOGGLE_SUIT_VISOR.consumeClick()) {
+                        }
+                    }
                     while (ROCKET_ENGINE_CUTOFF.consumeClick()) {
                         ClientPlayNetworking.send(new ModularRocketControlPayload(
                                 modularRocket.getId(), 0.0F, 0.0F, 0.0F, ModularRocketControlPayload.FLAG_ENGINE_CUTOFF));
@@ -171,6 +185,9 @@ public class GCKeyBinds {
                     while (ROCKET_ENGINE_CUTOFF.consumeClick()) {
                     }
                     while (ROCKET_DEPLOY_PAYLOAD.consumeClick()) {
+                    }
+                    while (TOGGLE_SUIT_VISOR.consumeClick()) {
+                        ClientPlayNetworking.send(new ToggleVisorPayload(Screen.hasShiftDown()));
                     }
                 }
                 while (OPEN_VEHICLE_PANEL.consumeClick()) {
