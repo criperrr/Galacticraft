@@ -35,6 +35,7 @@ import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
 import dev.galacticraft.api.util.StreamCodecs;
 import dev.galacticraft.api.vehicle.VehicleConfiguration;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionConfig;
+import dev.galacticraft.api.wear.PartWear;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -116,6 +117,9 @@ public class GCDataComponents {
     public static final DataComponentType<String> LINKED_DRONE_UUID = register("linked_drone_uuid", b -> b
             .persistent(Codec.STRING)
             .networkSynchronized(ByteBufCodecs.STRING_UTF8));
+    public static final DataComponentType<PartWear> PART_WEAR = register("part_wear", b -> b
+            .persistent(PartWear.CODEC)
+            .networkSynchronized(PartWear.STREAM_CODEC));
 
     private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> op) {
         return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, APIConstants.id(id), op.apply(DataComponentType.builder()).build());

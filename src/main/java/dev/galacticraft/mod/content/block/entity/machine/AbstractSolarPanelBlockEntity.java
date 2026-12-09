@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.content.block.entity.machine;
 
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
@@ -29,7 +30,9 @@ import dev.galacticraft.machinelib.api.machine.MachineStatuses;
 import dev.galacticraft.machinelib.api.storage.StorageSpec;
 import dev.galacticraft.machinelib.api.util.EnergySource;
 import dev.galacticraft.mod.api.block.entity.SolarPanel;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.machine.GCMachineStatuses;
+import dev.galacticraft.mod.wear.MachineMaintenanceHost;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -98,8 +101,43 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
         if (this.blocked >= 9) return GCMachineStatuses.BLOCKED;
         if (this.energyStorage().isFull()) return MachineStatuses.CAPACITOR_FULL;
         MachineStatus status = null;
-        double multiplier = this.blocked == 0 ? 1 : (9.0 - this.blocked) / 9.0;
-        if (this.blocked > 0) status = GCMachineStatuses.PARTIALLY_GENERATING;
+        double multiplier;
+        GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
+        if (this instanceof MachineMaintenanceHost host && host.gc$getMaintenanceSpec() != null && difficulty != GCModDifficulty.EASY) {
+            host.gc$ensureComponentsInitialized(difficulty);
+            if (host.gc$isHardcoreComponentLayout()) {
+                double effectiveCells = 0.0;
+                double installedHealthyCells = 0.0;
+                for (int i = 0; i < 9; i++) {
+                    float cellEff = host.gc$getSlotEfficiency(i, difficulty);
+                    installedHealthyCells += cellEff;
+                    if (!this.blockage[i]) {
+                        effectiveCells += cellEff;
+                    }
+                }
+                if (installedHealthyCells <= 0.001) {
+                    this.currentEnergyGeneration = 0;
+                    return GCMachineStatuses.MISSING_COMPONENTS;
+                }
+                multiplier = effectiveCells / 9.0;
+                if (effectiveCells < 8.999) {
+                    status = GCMachineStatuses.PARTIALLY_GENERATING;
+                }
+            } else {
+                float maintEff = host.gc$getMaintenanceEfficiency(difficulty);
+                if (maintEff <= 0.001F) {
+                    this.currentEnergyGeneration = 0;
+                    return GCMachineStatuses.MISSING_COMPONENTS;
+                }
+                multiplier = (this.blocked == 0 ? 1.0 : (9.0 - this.blocked) / 9.0) * maintEff;
+                if (this.blocked > 0 || maintEff < 0.999F) {
+                    status = GCMachineStatuses.PARTIALLY_GENERATING;
+                }
+            }
+        } else {
+            multiplier = this.blocked == 0 ? 1.0 : (9.0 - this.blocked) / 9.0;
+            if (this.blocked > 0) status = GCMachineStatuses.PARTIALLY_GENERATING;
+        }
         if (level.isThundering()) {
             if (status == null) status = GCMachineStatuses.PARTIALLY_GENERATING;
             multiplier *= 0.1;
@@ -116,13 +154,16 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
                 multiplier *= 1.5;
             }
         }
-        long time = level.getDayTime() % this.dayLength;
-        // Don't use this.isDay() because it returns false when it is thundering
-        if (time > this.dayLength / 2) status = GCMachineStatuses.NOT_GENERATING;
+        long time = this.dayLength > 0 ? Math.floorMod(level.getDayTime(), this.dayLength) : 0L;
+        // Align day/night status directly with sun elevation cos(sunAngle) so HUD, sky, and gJ/t always match 1:1
+        double sunCos = Math.cos(level.getSunAngle(1.0F));
+        if (sunCos <= 0.0) {
+            status = GCMachineStatuses.NOT_GENERATING;
+        }
         if (time > this.dayLength / 4) time = this.dayLength / 2 - time;
 
         profiler.push("transaction");
-        this.currentEnergyGeneration = this.calculateEnergyProduction(time, multiplier);
+        this.currentEnergyGeneration = sunCos <= 0.0 ? 0L : this.calculateEnergyProduction(time, multiplier);
         this.energyStorage().insert(this.currentEnergyGeneration);
         profiler.pop();
         return status == null ? GCMachineStatuses.GENERATING : status;
@@ -172,8 +213,8 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
     @Override
     public SolarPanelSource getSource() {
         if (this.level.dimensionType().hasCeiling()) return SolarPanelSource.NO_LIGHT_SOURCE;
-        // Don't use this.isDay() because it returns false when it is thundering
-        if ((this.level.getDayTime() % this.dayLength) > this.dayLength / 2) return SolarPanelSource.NIGHT;
+        // Match calculateEnergyProduction: night whenever Sun is below horizon (cos(sunAngle) <= 0)
+        if (Math.cos(this.level.getSunAngle(1.0F)) <= 0.0) return SolarPanelSource.NIGHT;
         if (this.level.isThundering()) return SolarPanelSource.STORMY;
         if (this.level.isRaining()) return SolarPanelSource.OVERCAST;
         return SolarPanelSource.DAY;

@@ -24,6 +24,7 @@ package dev.galacticraft.mod.content.item;
 
 import dev.galacticraft.api.suit.SpaceSuitModule;
 import dev.galacticraft.api.suit.SuitModuleType;
+import dev.galacticraft.api.wear.PartWearService;
 import dev.galacticraft.mod.util.Translations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -166,5 +167,6 @@ public class SuitModuleItem extends AccessoryItem implements SpaceSuitModule {
                     Math.round((1.0F - this.wearReductionFactor) * 100.0F)
             ).withStyle(ChatFormatting.GREEN));
         }
+        PartWearService.appendWearTooltip(stack, tooltip, false);
     }
 }

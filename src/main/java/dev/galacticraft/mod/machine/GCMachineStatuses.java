@@ -143,6 +143,7 @@ public final class GCMachineStatuses {
     public static final MachineStatus REFURBISHING = MachineStatus.create(Translations.MachineStatus.REFURBISHING, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
     public static final MachineStatus APPLYING_COATING = MachineStatus.create(Translations.MachineStatus.APPLYING_COATING, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
     public static final MachineStatus PART_ALREADY_NOMINAL = MachineStatus.create(Translations.MachineStatus.PART_ALREADY_NOMINAL, ChatFormatting.YELLOW, MachineStatus.Type.OTHER);
+    public static final MachineStatus MISSING_COMPONENTS = MachineStatus.create(Translations.MachineStatus.MISSING_COMPONENTS, ChatFormatting.RED, MachineStatus.Type.MISSING_ITEMS);
 
     public static void register() {
     }

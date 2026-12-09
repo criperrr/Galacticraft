@@ -22,17 +22,22 @@
 
 package dev.galacticraft.mod.suit;
 
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.suit.AcidProtection;
 import dev.galacticraft.api.suit.SpaceSuitModule;
 import dev.galacticraft.api.suit.SpaceSuitPiece;
 import dev.galacticraft.api.suit.SpaceSuitTier;
 import dev.galacticraft.api.suit.SuitClass;
 import dev.galacticraft.api.suit.SuitProtectionProfile;
+import dev.galacticraft.api.wear.PartWearService;
+import dev.galacticraft.api.wear.WearState;
 import dev.galacticraft.mod.attachments.PlayerVisorAttachment;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.environment.EnvironmentSnapshot;
 import dev.galacticraft.mod.events.GCGasGiantAtmosphereHandler;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -41,6 +46,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 /**
  * Evaluates a player's combined thermal, barometric, vacuum, radiation, acid, wear, and weight
@@ -57,8 +64,28 @@ public final class SuitProtectionCalculator {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
     private static final float[] PIECE_SCALING = {0.00F, 0.20F, 0.45F, 0.70F, 1.00F};
+    private static volatile Supplier<GCModDifficulty> clientDifficultySupplier = () -> GCModDifficulty.NORMAL;
 
     private SuitProtectionCalculator() {
+    }
+
+    /**
+     * Registers a client-only supplier for resolving active difficulty on logical clients without
+     * referencing client classes from common/server code.
+     */
+    public static void setClientDifficultySupplier(@NotNull Supplier<GCModDifficulty> supplier) {
+        clientDifficultySupplier = supplier;
+    }
+
+    public static @NotNull GCModDifficulty resolveDifficulty(@Nullable Level level) {
+        if (level instanceof ServerLevel serverLevel) {
+            return DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+        }
+        if (level != null && level.isClientSide) {
+            GCModDifficulty clientDiff = clientDifficultySupplier.get();
+            return clientDiff != null ? clientDiff : GCModDifficulty.NORMAL;
+        }
+        return GCModDifficulty.NORMAL;
     }
 
     public static float pieceScalingFactor(int pieces) {
@@ -66,13 +93,22 @@ public final class SuitProtectionCalculator {
     }
 
     public static @NotNull SuitProtectionProfile calculate(@NotNull LivingEntity entity) {
-        return calculate(entity, entity.level().dimension(), entity.getY());
+        return calculate(entity, entity.level().dimension(), entity.getY(), resolveDifficulty(entity.level()));
     }
 
     public static @NotNull SuitProtectionProfile calculate(
             @NotNull LivingEntity entity,
             @Nullable ResourceKey<Level> dimension,
             double y
+    ) {
+        return calculate(entity, dimension, y, resolveDifficulty(entity.level()));
+    }
+
+    public static @NotNull SuitProtectionProfile calculate(
+            @NotNull LivingEntity entity,
+            @Nullable ResourceKey<Level> dimension,
+            double y,
+            @NotNull GCModDifficulty difficulty
     ) {
         int equippedPieces = 0;
         int evaPieces = 0;
@@ -85,6 +121,7 @@ public final class SuitProtectionCalculator {
         float weightPenaltyAt1G = 0.0F;
 
         boolean allVacuumRated = true;
+        boolean anyHardcoreCriticalLeak = false;
         float minMaxPressure = Float.POSITIVE_INFINITY;
         float maxMinPressure = 0.0F;
         int minBailoutMult = Integer.MAX_VALUE;
@@ -96,6 +133,10 @@ public final class SuitProtectionCalculator {
             ItemStack stack = entity.getItemBySlot(slot);
             if (stack.getItem() instanceof SpaceSuitPiece piece) {
                 SpaceSuitTier tier = piece.getSuitTier();
+                float pieceEff = PartWearService.getEfficiency(stack, difficulty);
+                if (difficulty == GCModDifficulty.HARDCORE && PartWearService.getState(stack) == WearState.CRITICAL) {
+                    anyHardcoreCriticalLeak = true;
+                }
                 equippedPieces++;
                 if (tier.isEva()) {
                     evaPieces++;
@@ -108,27 +149,29 @@ public final class SuitProtectionCalculator {
                 if (weakestTier == null || tier.ordinal() < weakestTier.ordinal()) {
                     weakestTier = tier;
                 }
-                sumMinTemp += tier.minTempC();
-                sumMaxTemp += tier.maxTempC();
-                sumRad += tier.radiationShielding();
+                sumMinTemp += Mth.lerp(pieceEff, BASE_COMFORT_MIN_C, tier.minTempC());
+                sumMaxTemp += Mth.lerp(pieceEff, BASE_COMFORT_MAX_C, tier.maxTempC());
+                sumRad += tier.radiationShielding() * pieceEff;
                 sumWear += tier.wearMultiplier();
                 weightPenaltyAt1G += tier.weightPenaltyAt1G() * 0.25F;
 
-                allVacuumRated &= tier.vacuumRated();
-                minMaxPressure = Math.min(minMaxPressure, tier.maxPressureAtm());
+                allVacuumRated &= tier.vacuumRated() && !anyHardcoreCriticalLeak;
+                float effectiveMaxPressure = Mth.lerp(pieceEff, BASE_MAX_PRESSURE_ATM, tier.maxPressureAtm());
+                minMaxPressure = Math.min(minMaxPressure, effectiveMaxPressure);
                 maxMinPressure = Math.max(maxMinPressure, tier.minPressureAtm());
                 if (!tier.vacuumRated()) {
                     minBailoutMult = Math.min(minBailoutMult, tier.vacuumBailoutMultiplier());
                 }
-                if (tier.acidProtection().ordinal() < minAcid.ordinal()) {
-                    minAcid = tier.acidProtection();
+                AcidProtection pieceAcid = pieceEff <= 0.0F ? AcidProtection.NONE : tier.acidProtection();
+                if (pieceAcid.ordinal() < minAcid.ordinal()) {
+                    minAcid = pieceAcid;
                 }
             }
         }
 
         boolean visorClosed = hasSuitHelmet && !PlayerVisorAttachment.isVisorOpen(entity);
         boolean fullSuit = equippedPieces == 4;
-        boolean hermeticSeal = fullSuit && visorClosed;
+        boolean hermeticSeal = fullSuit && visorClosed && !anyHardcoreCriticalLeak;
 
         SuitClass dominantClass = null;
         if (equippedPieces > 0) {
@@ -196,15 +239,16 @@ public final class SuitProtectionCalculator {
                     continue;
                 }
                 if (stack.getItem() instanceof SpaceSuitModule module) {
-                    moduleExtraCold += module.getExtraColdProtectionC();
-                    moduleExtraHeat += module.getExtraHeatProtectionC();
-                    moduleExtraPressure += module.getExtraMaxPressureAtm();
-                    moduleBailoutBonus += module.getExtraVacuumBailoutBonus();
-                    moduleExtraRad += module.getExtraRadiationShielding();
-                    if (module.upgradesAcidProtection()) {
+                    float modEff = PartWearService.getEfficiency(stack, difficulty);
+                    moduleExtraCold += module.getExtraColdProtectionC() * modEff;
+                    moduleExtraHeat += module.getExtraHeatProtectionC() * modEff;
+                    moduleExtraPressure += module.getExtraMaxPressureAtm() * modEff;
+                    moduleBailoutBonus += module.getExtraVacuumBailoutBonus() * modEff;
+                    moduleExtraRad += module.getExtraRadiationShielding() * modEff;
+                    if (module.upgradesAcidProtection() && modEff > 0.0F) {
                         moduleUpgradesAcid = true;
                     }
-                    moduleWearFactor *= module.getWearReductionFactor();
+                    moduleWearFactor *= Mth.lerp(modEff, 1.0F, module.getWearReductionFactor());
                 } else if (stack.is(GCItems.ISOTHERMAL_PADDING_HELMET)
                         || stack.is(GCItems.ISOTHERMAL_PADDING_CHESTPIECE)
                         || stack.is(GCItems.ISOTHERMAL_PADDING_LEGGINGS)

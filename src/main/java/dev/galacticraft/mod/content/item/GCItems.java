@@ -173,6 +173,12 @@ public class GCItems {
     public static final Item ATMOSPHERIC_VALVE = registerGeneric(Constant.Item.ATMOSPHERIC_VALVE);
     public static final Item FLUID_MANIPULATOR = registerGeneric(Constant.Item.FLUID_MANIPULATOR);
     public static final Item AMBIENT_THERMAL_CONTROLLER = registerGeneric(Constant.Item.AMBIENT_THERMAL_CONTROLLER);
+    public static final Item THERMAL_HEATING_COIL = registerGeneric(Constant.Item.THERMAL_HEATING_COIL);
+    public static final Item ACTUATOR_MODULE = registerGeneric(Constant.Item.ACTUATOR_MODULE);
+    public static final AerospaceRepairKitItem AEROSPACE_REPAIR_KIT = ITEMS.register(
+            Constant.Item.AEROSPACE_REPAIR_KIT,
+            new AerospaceRepairKitItem(new Item.Properties().rarity(Rarity.UNCOMMON))
+    );
     public static final Item ORION_DRIVE = registerGeneric(Constant.Item.ORION_DRIVE);
 
     // BENCH-SPECIFIC LABORATORY UPGRADES (UNIQUE PER BENCH)

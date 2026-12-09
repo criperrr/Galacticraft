@@ -1035,6 +1035,9 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.ORION_DRIVE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ATMOSPHERIC_VALVE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.AMBIENT_THERMAL_CONTROLLER, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.THERMAL_HEATING_COIL, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.ACTUATOR_MODULE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.AEROSPACE_REPAIR_KIT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RADIOISOTOPE_CORE, ModelTemplates.FLAT_ITEM);
 
         // BENCH-SPECIFIC LABORATORY UPGRADES

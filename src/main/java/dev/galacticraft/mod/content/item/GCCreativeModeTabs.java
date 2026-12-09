@@ -642,6 +642,8 @@ public class GCCreativeModeTabs {
                 output.accept(ATMOSPHERIC_VALVE);
                 output.accept(FLUID_MANIPULATOR);
                 output.accept(AMBIENT_THERMAL_CONTROLLER);
+                output.accept(THERMAL_HEATING_COIL);
+                output.accept(ACTUATOR_MODULE);
                 output.accept(ORION_DRIVE);
 
                 // BENCH-SPECIFIC LABORATORY UPGRADES
@@ -770,6 +772,7 @@ public class GCCreativeModeTabs {
                 output.accept(TITANIUM_HOE);
 
                 output.accept(STANDARD_WRENCH);
+                output.accept(AEROSPACE_REPAIR_KIT);
                 output.accept(GRAPPLE_HOOK);
                 output.accept(AEROSPACE_MANUAL);
 

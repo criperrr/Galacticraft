@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
+import dev.galacticraft.api.wear.WearState;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.api.block.entity.SolarPanel;
@@ -33,16 +34,25 @@ import dev.galacticraft.mod.api.solarpanel.SolarPanelRegistry;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.network.c2s.SwapMachinePartPayload;
 import dev.galacticraft.mod.screen.SolarPanelMenu;
 import dev.galacticraft.mod.util.DrawableUtil;
 import dev.galacticraft.mod.util.Translations;
+import dev.galacticraft.mod.wear.MachineMaintenanceSnapshot;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +85,8 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
     private static final Component MISSING_SOURCE = Component.translatable(Translations.SolarPanel.MISSING_SOURCE).setStyle(Constant.Text.RED_STYLE);
 
     private final Map<SolarPanelSource, LightSource> lightSources;
-    private final List<Component> lightSourceTooltip = new ArrayList<>(3);
+    private final List<Component> lightSourceTooltip = new ArrayList<>(5);
+    private final List<Component> cellTooltipBuffer = new ArrayList<>(4);
 
     public SolarPanelScreen(Menu menu, Inventory inv, Component title) {
         super(menu, title);
@@ -93,17 +104,29 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
     }
 
     @Override
+    protected boolean showMaintenanceSideTab() {
+        // Solar panels expose their photovoltaic wafers directly inside the central 3x3 matrix.
+        return false;
+    }
+
+    @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         SolarPanelSource source = this.menu.getSource();
         long gen = this.menu.getCurrentEnergyGeneration();
         boolean generating = gen > 0;
-        boolean alert = source == SolarPanelSource.NO_LIGHT_SOURCE || source == SolarPanelSource.STORMY || this.hasBlockedCells();
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty();
+        boolean hardcoreGrid = interactiveParts && maintSnap.hardcoreLayout() && maintSnap.slots().size() >= 9;
+        boolean alert = source == SolarPanelSource.NO_LIGHT_SOURCE
+                || source == SolarPanelSource.STORMY
+                || this.hasBlockedCells()
+                || (interactiveParts && !maintSnap.wearDisabled() && maintSnap.installedCount() == 0);
         boolean advanced = this.menu.followsSun();
 
         // Exact edge-to-edge energy conduit from wafer matrix left edge (34) into capacitor right edge (24)
         GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 24, this.topPos + 48, 10, GCGuiTheme.AMBER_HOT, generating, animSeconds, true);
 
-        // 1. 3x3 Chamfered Sapphire Wafer Matrix
+        // 1. 3x3 Chamfered Sapphire Wafer Matrix (directly interactive replaceable wafer slots!)
         int sx = this.leftPos + GRID_X;
         int sy = this.topPos + GRID_Y;
         graphics.blit(GCGuiSprites.SOLAR_WAFER_GRID, sx, sy, 0, 0, 66, 66, 66, 66);
@@ -111,33 +134,87 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
         boolean[] blockage = this.menu.getBlockage();
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
+                int idx = row * 3 + col;
                 int cx = sx + CELL_OFFSET + col * CELL_STRIDE;
                 int cy = sy + CELL_OFFSET + row * CELL_STRIDE;
-                boolean blocked = blockage[row * 3 + col];
+                boolean blocked = blockage[idx];
+                MachineMaintenanceSnapshot.SlotSnapshot slot = interactiveParts
+                        ? maintSnap.slots().get(hardcoreGrid ? idx : 0)
+                        : null;
+                boolean installed = slot == null || slot.installed();
+
+                if (!installed) {
+                    // Recessed dark empty wafer bay with dimmed ghost wafer icon
+                    graphics.fill(cx, cy, cx + CELL_SIZE, cy + CELL_SIZE, 0xFF0B111C);
+                    GCGuiTheme.drawOutline(graphics, cx, cy, CELL_SIZE, CELL_SIZE, 0xFF283444);
+                    Item expectedItem = BuiltInRegistries.ITEM.get(slot.expectedItemId());
+                    RenderSystem.enableBlend();
+                    RenderSystem.setShaderColor(0.55F, 0.60F, 0.72F, 0.34F);
+                    graphics.renderItem(new ItemStack(expectedItem), cx + 1, cy + 1);
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    RenderSystem.disableBlend();
+                } else {
+                    if (slot != null && !maintSnap.wearDisabled()) {
+                        WearState ws = slot.wearState();
+                        if (ws == WearState.WORN) {
+                            graphics.fill(cx, cy, cx + CELL_SIZE, cy + CELL_SIZE, 0x48F5A623);
+                        } else if (ws == WearState.CRITICAL) {
+                            graphics.fill(cx, cy, cx + CELL_SIZE, cy + CELL_SIZE, 0x78A82228);
+                        }
+                    }
+                    if (!blocked && generating && (slot == null || maintSnap.wearDisabled() || slot.integrityPct() > 0 || !hardcoreGrid)) {
+                        int pY = Math.floorMod(Math.round(animSeconds * 24.0F + row * 7 + col * 5), 15);
+                        graphics.fill(cx + 5, cy + 1 + pY, cx + 6, cy + 3 + pY, 0xFFFFF29C);
+                        graphics.fill(cx + 12, cy + 1 + ((pY + 8) % 15), cx + 13, cy + 3 + ((pY + 8) % 15), 0xFFFFF29C);
+                    }
+                    // Bottom 2px integrity micro-bar inside each installed cell
+                    if (slot != null && !maintSnap.wearDisabled()) {
+                        int barX = cx + 2;
+                        int barY = cy + CELL_SIZE - 3;
+                        int barW = CELL_SIZE - 4;
+                        graphics.fill(barX, barY, barX + barW, barY + 2, 0xCC090E16);
+                        int fillW = Math.max(1, Math.round(barW * (slot.integrityPct() / 100.0F)));
+                        graphics.fill(barX, barY, barX + fillW, barY + 2, slot.wearState().argbColor());
+                    }
+                }
+
                 if (blocked) {
                     graphics.fill(cx, cy, cx + CELL_SIZE, cy + CELL_SIZE, 0x70F24848);
                     GCGuiTheme.drawOutline(graphics, cx + 1, cy + 1, CELL_SIZE - 2, CELL_SIZE - 2, 0xFFFF6B6B);
-                } else if (generating) {
-                    int pY = Math.floorMod(Math.round(animSeconds * 24.0F + row * 7 + col * 5), 15);
-                    graphics.fill(cx + 5, cy + 1 + pY, cx + 6, cy + 3 + pY, 0xFFFFF29C);
-                    graphics.fill(cx + 12, cy + 1 + ((pY + 8) % 15), cx + 13, cy + 3 + ((pY + 8) % 15), 0xFFFFF29C);
                 }
                 if (DrawableUtil.mouseIn(mouseX, mouseY, cx, cy, CELL_SIZE, CELL_SIZE)) {
                     graphics.fill(cx, cy, cx + CELL_SIZE, cy + CELL_SIZE, 0x38FFFFFF);
-                    GCGuiTheme.drawOutline(graphics, cx, cy, CELL_SIZE, CELL_SIZE, blocked ? GCGuiTheme.CORAL : GCGuiTheme.CYAN);
+                    int hoverBorder = (blocked || !installed) ? GCGuiTheme.CORAL : GCGuiTheme.CYAN;
+                    GCGuiTheme.drawOutline(graphics, cx, cy, CELL_SIZE, CELL_SIZE, hoverBorder);
                 }
             }
         }
 
-        // Compact tracking status badge under 3x3 wafer matrix
-        int badgeX = sx + 10;
+        // Compact tracking status badge + [ALL] quick-fill button under 3x3 wafer matrix (matches verified layout 1:1)
         int badgeY = sy + 69;
-        graphics.fill(badgeX, badgeY, badgeX + 46, badgeY + 11, 0xFF18202C);
-        GCGuiTheme.drawOutline(graphics, badgeX, badgeY, 46, 11, 0xFF3D4E66);
         int ledColor = alert ? GCGuiTheme.CORAL : (generating ? GCGuiTheme.EMERALD : 0xFF425268);
-        graphics.fill(badgeX + 3, badgeY + 4, badgeX + 6, badgeY + 7, ledColor);
         Component modeLabel = Component.translatable(advanced ? Translations.Ui.SOLAR_TRACKER_MPPT : Translations.Ui.SOLAR_TRACKER_FIXED);
-        GCGuiTheme.drawScaledText(graphics, this.font, modeLabel, badgeX + 26, badgeY + 3, GCGuiTheme.TEXT_PRIMARY, 0.72F, 1);
+        if (interactiveParts && !maintSnap.wearDisabled()) {
+            int badgeX = sx;
+            int badgeW = 40;
+            graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, 0xFF18202C);
+            GCGuiTheme.drawOutline(graphics, badgeX, badgeY, badgeW, 11, 0xFF3D4E66);
+            graphics.fill(badgeX + 3, badgeY + 4, badgeX + 6, badgeY + 7, ledColor);
+            GCGuiTheme.drawScaledText(graphics, this.font, modeLabel, badgeX + 23, badgeY + 3, GCGuiTheme.TEXT_PRIMARY, 0.70F, 1, 30);
+
+            int allX = sx + 42;
+            int allW = 24;
+            boolean allHovered = DrawableUtil.mouseIn(mouseX, mouseY, allX, badgeY, allW, 11);
+            GCGuiTheme.drawAerospaceButton(graphics, allX, badgeY, allW, 11, allHovered, false, GCGuiTheme.CYAN);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.maintenance.all_short"),
+                    allX + allW / 2, badgeY + 3, allHovered ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, 20);
+        } else {
+            int badgeX = sx + 10;
+            graphics.fill(badgeX, badgeY, badgeX + 46, badgeY + 11, 0xFF18202C);
+            GCGuiTheme.drawOutline(graphics, badgeX, badgeY, 46, 11, 0xFF3D4E66);
+            graphics.fill(badgeX + 3, badgeY + 4, badgeX + 6, badgeY + 7, ledColor);
+            GCGuiTheme.drawScaledText(graphics, this.font, modeLabel, badgeX + 26, badgeY + 3, GCGuiTheme.TEXT_PRIMARY, 0.72F, 1);
+        }
 
         // 2. Right-hand Multi-Band Atmospheric Sky Dome + Articulated Miniature Solar Wing Tracker
         int dx = this.leftPos + DOME_X;
@@ -151,21 +228,61 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
 
         // Bottom telemetry strip inside Sky Dome OLED
         graphics.fill(dx + 1, dy + 1 + SKY_H, dx + DOME_W - 1, dy + 2 + SKY_H, 0xFF263952);
-        int unblockedCount = this.countUnblockedCells();
-        int efficiencyPct = Math.round((unblockedCount / 9.0F) * 100.0F);
+        int displayPct = (interactiveParts && !maintSnap.wearDisabled())
+                ? maintSnap.averageIntegrityPct()
+                : Math.round((this.countUnblockedCells() / 9.0F) * 100.0F);
+        int pctColor = (interactiveParts && !maintSnap.wearDisabled())
+                ? (displayPct <= 0 ? GCGuiTheme.CORAL : WearState.fromIntegrity(displayPct).argbColor())
+                : GCGuiTheme.AMBER_HOT;
         GCGuiTheme.drawScaledText(graphics, this.font,
                 Component.literal((gen > 0 ? "+" : "") + gen + " gJ/t"),
                 dx + 5, dy + 61,
                 alert ? GCGuiTheme.CORAL : (generating ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED),
                 0.78F, 0);
         GCGuiTheme.drawScaledText(graphics, this.font,
-                Component.literal(efficiencyPct + "%"),
+                Component.literal(displayPct + "%"),
                 dx + DOME_W - 5, dy + 61,
-                GCGuiTheme.AMBER_HOT,
+                pctColor,
                 0.78F, 2);
         LightSource lightSource = this.lightSources.get(source);
         if (lightSource != null) {
             GCGuiTheme.drawScaledText(graphics, this.font, lightSource.name(), dx + 5, dy + 71, GCGuiTheme.TEXT_MUTED, 0.68F, 0, DOME_W - 10);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty();
+        if (interactiveParts) {
+            boolean hardcoreGrid = maintSnap.hardcoreLayout() && maintSnap.slots().size() >= 9;
+            int sx = this.leftPos + GRID_X;
+            int sy = this.topPos + GRID_Y;
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 3; col++) {
+                    int cx = sx + CELL_OFFSET + col * CELL_STRIDE;
+                    int cy = sy + CELL_OFFSET + row * CELL_STRIDE;
+                    if (DrawableUtil.mouseIn(mouseX, mouseY, cx, cy, CELL_SIZE, CELL_SIZE)) {
+                        int slotIdx = hardcoreGrid ? (row * 3 + col) : 0;
+                        boolean quickExtract = hasShiftDown() || button == 1;
+                        ClientPlayNetworking.send(new SwapMachinePartPayload(this.menu.be.getBlockPos(), slotIdx, quickExtract));
+                        this.playUiClick();
+                        return true;
+                    }
+                }
+            }
+            if (!maintSnap.wearDisabled() && DrawableUtil.mouseIn(mouseX, mouseY, sx + 42, sy + 69, 24, 11)) {
+                ClientPlayNetworking.send(new SwapMachinePartPayload(this.menu.be.getBlockPos(), -1, false));
+                this.playUiClick();
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private void playUiClick() {
+        if (this.minecraft != null) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         }
     }
 
@@ -312,13 +429,18 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
         int sx = this.leftPos + GRID_X;
         int sy = this.topPos + GRID_Y;
         boolean[] blockage = this.menu.getBlockage();
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        boolean interactiveParts = maintSnap.supported() && !maintSnap.slots().isEmpty();
+        boolean hardcoreGrid = interactiveParts && maintSnap.hardcoreLayout() && maintSnap.slots().size() >= 9;
+
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
+                int idx = row * 3 + col;
                 int cx = sx + CELL_OFFSET + col * CELL_STRIDE;
                 int cy = sy + CELL_OFFSET + row * CELL_STRIDE;
                 if (DrawableUtil.mouseIn(mouseX, mouseY, cx, cy, CELL_SIZE, CELL_SIZE)) {
                     Component statusComp;
-                    if (blockage[row * 3 + col]) {
+                    if (blockage[idx]) {
                         statusComp = BLOCKED;
                     } else {
                         statusComp = switch (this.menu.getSource()) {
@@ -329,10 +451,33 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
                             case NO_LIGHT_SOURCE -> MISSING_SOURCE;
                         };
                     }
-                    graphics.renderTooltip(this.font, Component.translatable(Translations.SolarPanel.STATUS).setStyle(Constant.Text.GRAY_STYLE).append(statusComp), mouseX, mouseY);
+                    this.cellTooltipBuffer.clear();
+                    this.cellTooltipBuffer.add(Component.translatable(Translations.SolarPanel.STATUS).setStyle(Constant.Text.GRAY_STYLE).append(statusComp));
+                    if (interactiveParts) {
+                        MachineMaintenanceSnapshot.SlotSnapshot slot = maintSnap.slots().get(hardcoreGrid ? idx : 0);
+                        Item expected = BuiltInRegistries.ITEM.get(slot.expectedItemId());
+                        this.cellTooltipBuffer.add(expected.getDescription().copy().withStyle(ChatFormatting.WHITE));
+                        if (!slot.installed()) {
+                            this.cellTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.slot_empty").withStyle(ChatFormatting.RED));
+                            this.cellTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.click_install").withStyle(ChatFormatting.DARK_GRAY));
+                        } else {
+                            WearState ws = slot.wearState();
+                            Component stateComp = Component.translatable(ws.translationKey()).withStyle(ws.chatFormatting());
+                            this.cellTooltipBuffer.add(Component.translatable("tooltip.galacticraft.part_wear", slot.integrityPct(), stateComp).withStyle(ChatFormatting.GRAY));
+                            if (!maintSnap.wearDisabled()) {
+                                this.cellTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.click_swap").withStyle(ChatFormatting.DARK_GRAY));
+                            }
+                        }
+                    }
+                    graphics.renderComponentTooltip(this.font, this.cellTooltipBuffer, mouseX, mouseY);
                     return;
                 }
             }
+        }
+
+        if (interactiveParts && !maintSnap.wearDisabled() && DrawableUtil.mouseIn(mouseX, mouseY, sx + 42, sy + 69, 24, 11)) {
+            graphics.renderTooltip(this.font, Component.translatable("ui.galacticraft.maintenance.swap_all_tip"), mouseX, mouseY);
+            return;
         }
 
         if (DrawableUtil.mouseIn(mouseX, mouseY, this.leftPos + DOME_X, this.topPos + DOME_Y, DOME_W, DOME_H)) {
@@ -342,6 +487,10 @@ public class SolarPanelScreen<Machine extends MachineBlockEntity & SolarPanel, M
                 this.lightSourceTooltip.add(Component.translatable(Translations.SolarPanel.LIGHT_SOURCE).setStyle(Constant.Text.AQUA_STYLE).append(source.name()));
                 this.lightSourceTooltip.add(Component.translatable(Translations.SolarPanel.STRENGTH, source.strength()).setStyle(Constant.Text.GREEN_STYLE));
                 this.lightSourceTooltip.add(Component.translatable(Translations.SolarPanel.ATMOSPHERIC_INTERFERENCE, source.atmosphericInterference()).setStyle(Constant.Text.LIGHT_PURPLE_STYLE));
+                if (interactiveParts && !maintSnap.wearDisabled()) {
+                    this.lightSourceTooltip.add(Component.translatable("ui.galacticraft.maintenance.tooltip_integrity", maintSnap.averageIntegrityPct()).withStyle(ChatFormatting.GRAY));
+                    this.lightSourceTooltip.add(Component.translatable("ui.galacticraft.maintenance.tooltip_eff", maintSnap.efficiencyPct()).withStyle(ChatFormatting.YELLOW));
+                }
                 graphics.renderComponentTooltip(this.font, this.lightSourceTooltip, mouseX, mouseY);
             }
         }

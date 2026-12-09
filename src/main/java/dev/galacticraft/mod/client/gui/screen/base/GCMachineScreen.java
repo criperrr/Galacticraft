@@ -26,6 +26,7 @@ import com.google.common.collect.Lists;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.galacticraft.api.wear.WearState;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
 import dev.galacticraft.machinelib.api.machine.configuration.AccessLevel;
@@ -43,12 +44,17 @@ import dev.galacticraft.machinelib.impl.compat.vanilla.StorageSlot;
 import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.network.c2s.SwapMachinePartPayload;
 import dev.galacticraft.mod.util.Translations;
+import dev.galacticraft.mod.wear.MachineMaintenanceMenuHost;
+import dev.galacticraft.mod.wear.MachineMaintenanceSnapshot;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.renderer.v1.model.WrapperBakedModel;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -56,11 +62,14 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.SkullBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
@@ -86,6 +95,8 @@ import static dev.galacticraft.machinelib.impl.Constant.TextureCoordinate.*;
 public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu extends MachineMenu<Machine>> extends MachineScreen<Machine, Menu> {
     protected static final int UPG_DRAWER_WIDTH = 96;
     protected static final int UPG_DRAWER_HEIGHT = 122;
+    protected static final int MNT_DRAWER_WIDTH = 104;
+    protected static final int MNT_DRAWER_HEIGHT = 126;
 
     // Exact MachineLib internal control positions so checkConfigurationPanelClick and handleSlotHighlight match 1:1
     private static final int REDSTONE_IGNORE_X = 14;
@@ -144,10 +155,12 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     private @Nullable BlockState gcPreviousState;
 
     protected boolean upgradeDrawerOpen = false;
+    protected boolean maintenanceDrawerOpen = false;
     private float smoothedEnergyRatio = -1.0F;
     protected float lastAnimSeconds = 0.0F;
     private final List<Component> energyTooltipBuffer = new ArrayList<>(4);
     private final List<Component> upgradeTooltipBuffer = new ArrayList<>(3);
+    private final List<Component> maintenanceTooltipBuffer = new ArrayList<>(5);
 
     protected GCMachineScreen(@NotNull Menu menu, @NotNull Component title) {
         super(menu, title, GCGuiSprites.TRANSPARENT);
@@ -387,6 +400,28 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         return y;
     }
 
+    private int getMaintenanceTabY() {
+        int y = this.topPos + SPACING;
+        y += (Tab.REDSTONE.isOpen() ? PANEL_HEIGHT : TAB_HEIGHT) + SPACING;
+        y += (Tab.CONFIGURATION.isOpen() ? PANEL_HEIGHT : TAB_HEIGHT) + SPACING;
+        return y;
+    }
+
+    protected @NotNull MachineMaintenanceSnapshot getMaintenanceSnapshot() {
+        if (this.menu instanceof MachineMaintenanceMenuHost host) {
+            return host.gc$getMaintenanceSnapshot();
+        }
+        return MachineMaintenanceSnapshot.EMPTY;
+    }
+
+    /**
+     * Subclasses such as {@code SolarPanelScreen} can embed component interaction directly into
+     * their primary machine canvas and suppress the redundant left-rail {@code PARTS} drawer.
+     */
+    protected boolean showMaintenanceSideTab() {
+        return true;
+    }
+
     @Override
     protected void drawConfigurationPanels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
         PoseStack poseStack = graphics.pose();
@@ -426,6 +461,24 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         } else {
             this.drawAerospaceTabShell(graphics, rightX, upgY, TAB_WIDTH, TAB_HEIGHT, false, false, GCGuiTheme.AMBER_HOT);
             graphics.blit(GCGuiSprites.TAB_UPGRADE, rightX + 6, upgY + 6, 0, 0, 10, 10, 10, 10);
+        }
+
+        // Draw Left-Rail Maintenance (MNT) Tab / Interactive Component Drawer (zero impact on center 54 OLED layouts!)
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        if (this.showMaintenanceSideTab() && maintSnap.supported()) {
+            int mntY = this.getMaintenanceTabY();
+            if (this.maintenanceDrawerOpen) {
+                this.drawMaintenanceDrawer(graphics, leftX - MNT_DRAWER_WIDTH, mntY, mouseX, mouseY, maintSnap);
+            } else {
+                int mntAccent = maintSnap.hasAttentionNeeded()
+                        ? (maintSnap.efficiencyPct() <= 0 ? GCGuiTheme.CORAL : GCGuiTheme.AMBER)
+                        : GCGuiTheme.EMERALD;
+                this.drawAerospaceTabShell(graphics, leftX - TAB_WIDTH, mntY, TAB_WIDTH, TAB_HEIGHT, true, false, mntAccent);
+                graphics.blit(GCGuiSprites.TAB_MAINTENANCE, leftX - TAB_WIDTH + 6, mntY + 6, 0, 0, 10, 10, 10, 10);
+                if (maintSnap.hasAttentionNeeded()) {
+                    GCGuiTheme.drawStatusLed(graphics, leftX - 6, mntY + 3, mntAccent, this.lastAnimSeconds);
+                }
+            }
         }
 
         // Draw open MachineLib drawer contents in local coordinates matching MachineLib click bounds 1:1
@@ -620,6 +673,108 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("1.0x SPD  1.0x EFF"), pcbX + pcbW / 2, barY + 2, GCGuiTheme.EMERALD, 0.7F, 1);
     }
 
+    /**
+     * Renders the left-rail interactive Maintenance &amp; Replaceable Components drawer.
+     * Coordinates match the validated {@code GCMachineScreen_MaintenanceDrawer_3x3} layout spec 1:1.
+     */
+    private void drawMaintenanceDrawer(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int mouseX,
+            int mouseY,
+            MachineMaintenanceSnapshot snap
+    ) {
+        int avgIntegrity = snap.averageIntegrityPct();
+        int accent = snap.efficiencyPct() <= 0 || snap.installedCount() < snap.slots().size()
+                ? GCGuiTheme.CORAL
+                : WearState.fromIntegrity(avgIntegrity).argbColor();
+
+        // Outer metallic housing + header
+        graphics.fill(x, y, x + MNT_DRAWER_WIDTH, y + MNT_DRAWER_HEIGHT, GCGuiTheme.CHASSIS_OUTLINE);
+        graphics.fillGradient(x + 1, y + 1, x + MNT_DRAWER_WIDTH, y + MNT_DRAWER_HEIGHT - 1, GCGuiTheme.CHASSIS_TOP, GCGuiTheme.CHASSIS_BOT);
+        graphics.fill(x + 1, y + 1, x + MNT_DRAWER_WIDTH, y + 17, GCGuiTheme.HEADER_BG);
+        graphics.fill(x + 1, y + 17, x + MNT_DRAWER_WIDTH, y + 18, accent);
+
+        graphics.blit(GCGuiSprites.TAB_MAINTENANCE, x + 5, y + 4, 0, 0, 10, 10, 10, 10);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.maintenance.title"), x + 18, y + 5, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, 52);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(avgIntegrity + "%"), x + MNT_DRAWER_WIDTH - 5, y + 5, accent, 0.78F, 2, 30);
+
+        // Recessed Dark-OLED component bay
+        GCGuiTheme.drawOledPanel(graphics, x + 6, y + 20, MNT_DRAWER_WIDTH - 12, 81, GCGuiTheme.OLED_BORDER, true);
+
+        int count = snap.slots().size();
+        int cols = Math.max(1, snap.gridCols());
+        int rows = Math.max(1, snap.gridRows());
+        int cellSize = (cols == 3 && rows == 3) ? 22 : (count == 1 ? 30 : 24);
+        int gap = (cols == 3 && rows == 3) ? 4 : 5;
+        int gridW = cols * cellSize + (cols - 1) * gap;
+        int gridH = rows * cellSize + (rows - 1) * gap;
+        int startX = x + (MNT_DRAWER_WIDTH - gridW) / 2;
+        int startY = y + 20 + (81 - gridH) / 2;
+
+        for (int i = 0; i < count; i++) {
+            int col = i % cols;
+            int row = i / cols;
+            int cx = startX + col * (cellSize + gap);
+            int cy = startY + row * (cellSize + gap);
+            MachineMaintenanceSnapshot.SlotSnapshot slot = snap.slots().get(i);
+            boolean hovered = mouseIn(mouseX, mouseY, cx, cy, cellSize, cellSize);
+
+            int borderCol;
+            int bgCol;
+            if (!slot.installed()) {
+                borderCol = hovered ? GCGuiTheme.CYAN : GCGuiTheme.CORAL;
+                bgCol = hovered ? 0xFF281820 : 0xFF170E14;
+            } else {
+                WearState ws = slot.wearState();
+                borderCol = hovered ? GCGuiTheme.CYAN : ws.argbColor();
+                bgCol = hovered ? 0xFF1A2838 : 0xFF0E1622;
+            }
+            graphics.fill(cx, cy, cx + cellSize, cy + cellSize, bgCol);
+            GCGuiTheme.drawOutline(graphics, cx, cy, cellSize, cellSize, borderCol);
+
+            // Render item icon (full opacity if installed, dimmed ghost icon if empty)
+            Item displayItem = BuiltInRegistries.ITEM.get(slot.installed() ? slot.installedItemId() : slot.expectedItemId());
+            int iconX = cx + (cellSize - 16) / 2;
+            int iconY = cy + (cellSize - 16) / 2 - 1;
+            if (slot.installed()) {
+                graphics.renderItem(new ItemStack(displayItem), iconX, iconY);
+            } else {
+                RenderSystem.enableBlend();
+                RenderSystem.setShaderColor(0.55F, 0.55F, 0.65F, 0.42F);
+                graphics.renderItem(new ItemStack(displayItem), iconX, iconY);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                RenderSystem.disableBlend();
+            }
+
+            // Bottom micro integrity bar inside cell
+            int barX = cx + 2;
+            int barY2 = cy + cellSize - 3;
+            int barW = cellSize - 4;
+            graphics.fill(barX, barY2, barX + barW, barY2 + 2, 0xFF090E16);
+            if (slot.installed()) {
+                int fillW = Math.max(1, Math.round(barW * (slot.integrityPct() / 100.0F)));
+                graphics.fill(barX, barY2, barX + fillW, barY2 + 2, slot.wearState().argbColor());
+            }
+        }
+
+        if (snap.wearDisabled()) {
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.maintenance.easy_mode"),
+                    x + MNT_DRAWER_WIDTH / 2, y + 89, GCGuiTheme.EMERALD, 0.66F, 1, MNT_DRAWER_WIDTH - 14);
+        }
+
+        // Bottom [INSTALL / SWAP ALL] aerospace button
+        int btnX = x + 8;
+        int btnY = y + 104;
+        int btnW = MNT_DRAWER_WIDTH - 16;
+        int btnH = 16;
+        boolean btnHovered = mouseIn(mouseX, mouseY, btnX, btnY, btnW, btnH);
+        GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, btnH, btnHovered, false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.maintenance.swap_all"),
+                btnX + btnW / 2, btnY + 5, btnHovered ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, btnW - 6);
+    }
+
     private ResourceLocation getTabIcon(Tab tab) {
         return switch (tab) {
             case REDSTONE -> GCGuiSprites.TAB_REDSTONE;
@@ -663,10 +818,67 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
             return true;
         }
 
+        // Left-rail Maintenance (MNT) drawer click handling
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        if (this.showMaintenanceSideTab() && maintSnap.supported()) {
+            int leftX = this.leftPos;
+            int mntY = this.getMaintenanceTabY();
+            if (this.maintenanceDrawerOpen) {
+                int dx = leftX - MNT_DRAWER_WIDTH;
+                if (mouseIn(mouseX, mouseY, dx, mntY, MNT_DRAWER_WIDTH, 18)) {
+                    this.maintenanceDrawerOpen = false;
+                    this.playButtonSound();
+                    return true;
+                }
+                if (mouseIn(mouseX, mouseY, dx, mntY, MNT_DRAWER_WIDTH, MNT_DRAWER_HEIGHT)) {
+                    // Check [INSTALL / SWAP ALL] button
+                    if (mouseIn(mouseX, mouseY, dx + 8, mntY + 104, MNT_DRAWER_WIDTH - 16, 16)) {
+                        ClientPlayNetworking.send(new SwapMachinePartPayload(this.menu.be.getBlockPos(), -1, false));
+                        this.playButtonSound();
+                        return true;
+                    }
+                    // Check individual interactive grid cells
+                    int count = maintSnap.slots().size();
+                    int cols = Math.max(1, maintSnap.gridCols());
+                    int rows = Math.max(1, maintSnap.gridRows());
+                    int cellSize = (cols == 3 && rows == 3) ? 22 : (count == 1 ? 30 : 24);
+                    int gap = (cols == 3 && rows == 3) ? 4 : 5;
+                    int gridW = cols * cellSize + (cols - 1) * gap;
+                    int gridH = rows * cellSize + (rows - 1) * gap;
+                    int startX = dx + (MNT_DRAWER_WIDTH - gridW) / 2;
+                    int startY = mntY + 20 + (81 - gridH) / 2;
+                    for (int i = 0; i < count; i++) {
+                        int cx = startX + (i % cols) * (cellSize + gap);
+                        int cy = startY + (i / cols) * (cellSize + gap);
+                        if (mouseIn(mouseX, mouseY, cx, cy, cellSize, cellSize)) {
+                            boolean allowExtract = hasShiftDown() || button == 1;
+                            ClientPlayNetworking.send(new SwapMachinePartPayload(this.menu.be.getBlockPos(), i, allowExtract));
+                            this.playButtonSound();
+                            return true;
+                        }
+                    }
+                    return true;
+                }
+            } else if (mouseIn(mouseX, mouseY, leftX - TAB_WIDTH, mntY, TAB_WIDTH, TAB_HEIGHT)) {
+                if (Tab.REDSTONE.isOpen()) {
+                    Tab.REDSTONE.toggle();
+                }
+                if (Tab.CONFIGURATION.isOpen()) {
+                    Tab.CONFIGURATION.toggle();
+                }
+                this.maintenanceDrawerOpen = true;
+                this.playButtonSound();
+                return true;
+            }
+        }
+
         boolean wasSecurityOpen = Tab.SECURITY.isOpen();
         boolean handled = super.checkConfigurationPanelClick(mouseX, mouseY, button);
         if (Tab.STATS.isOpen() || Tab.SECURITY.isOpen()) {
             this.upgradeDrawerOpen = false;
+        }
+        if (Tab.REDSTONE.isOpen() || Tab.CONFIGURATION.isOpen()) {
+            this.maintenanceDrawerOpen = false;
         }
         return handled || (!wasSecurityOpen && Tab.SECURITY.isOpen());
     }
@@ -674,6 +886,59 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     @Override
     protected void drawConfigurationPanelTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         super.drawConfigurationPanelTooltips(graphics, mouseX, mouseY);
+
+        // Maintenance drawer tooltips
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        if (this.showMaintenanceSideTab() && maintSnap.supported()) {
+            int leftX = this.leftPos;
+            int mntY = this.getMaintenanceTabY();
+            if (!this.maintenanceDrawerOpen) {
+                if (mouseIn(mouseX, mouseY, leftX - TAB_WIDTH, mntY, TAB_WIDTH, TAB_HEIGHT)) {
+                    this.maintenanceTooltipBuffer.clear();
+                    this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.tooltip_title").withStyle(ChatFormatting.AQUA));
+                    this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.tooltip_integrity", maintSnap.averageIntegrityPct()).withStyle(ChatFormatting.GRAY));
+                    this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.tooltip_eff", maintSnap.efficiencyPct()).withStyle(ChatFormatting.GRAY));
+                    graphics.renderComponentTooltip(this.font, this.maintenanceTooltipBuffer, mouseX, mouseY);
+                    return;
+                }
+            } else {
+                int dx = leftX - MNT_DRAWER_WIDTH;
+                int count = maintSnap.slots().size();
+                int cols = Math.max(1, maintSnap.gridCols());
+                int rows = Math.max(1, maintSnap.gridRows());
+                int cellSize = (cols == 3 && rows == 3) ? 22 : (count == 1 ? 30 : 24);
+                int gap = (cols == 3 && rows == 3) ? 4 : 5;
+                int gridW = cols * cellSize + (cols - 1) * gap;
+                int gridH = rows * cellSize + (rows - 1) * gap;
+                int startX = dx + (MNT_DRAWER_WIDTH - gridW) / 2;
+                int startY = mntY + 20 + (81 - gridH) / 2;
+                for (int i = 0; i < count; i++) {
+                    int cx = startX + (i % cols) * (cellSize + gap);
+                    int cy = startY + (i / cols) * (cellSize + gap);
+                    if (mouseIn(mouseX, mouseY, cx, cy, cellSize, cellSize)) {
+                        MachineMaintenanceSnapshot.SlotSnapshot slot = maintSnap.slots().get(i);
+                        Item expected = BuiltInRegistries.ITEM.get(slot.expectedItemId());
+                        this.maintenanceTooltipBuffer.clear();
+                        this.maintenanceTooltipBuffer.add(expected.getDescription().copy().withStyle(ChatFormatting.WHITE));
+                        if (!slot.installed()) {
+                            this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.slot_empty").withStyle(ChatFormatting.RED));
+                            this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.click_install").withStyle(ChatFormatting.DARK_GRAY));
+                        } else {
+                            WearState ws = slot.wearState();
+                            Component stateComp = Component.translatable(ws.translationKey()).withStyle(ws.chatFormatting());
+                            this.maintenanceTooltipBuffer.add(Component.translatable("tooltip.galacticraft.part_wear", slot.integrityPct(), stateComp).withStyle(ChatFormatting.GRAY));
+                            this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.click_swap").withStyle(ChatFormatting.DARK_GRAY));
+                        }
+                        graphics.renderComponentTooltip(this.font, this.maintenanceTooltipBuffer, mouseX, mouseY);
+                        return;
+                    }
+                }
+                if (mouseIn(mouseX, mouseY, dx + 8, mntY + 104, MNT_DRAWER_WIDTH - 16, 16)) {
+                    graphics.renderTooltip(this.font, Component.translatable("ui.galacticraft.maintenance.swap_all_tip"), mouseX, mouseY);
+                    return;
+                }
+            }
+        }
 
         int rightX = this.leftPos + this.imageWidth;
         int upgY = this.getUpgradeTabY();
@@ -712,6 +977,13 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                 this.upgradeDrawerOpen ? UPG_DRAWER_WIDTH : TAB_WIDTH,
                 this.upgradeDrawerOpen ? UPG_DRAWER_HEIGHT : TAB_HEIGHT
         ));
+        MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
+        if (this.showMaintenanceSideTab() && maintSnap.supported()) {
+            int mntY = this.getMaintenanceTabY();
+            int mntW = this.maintenanceDrawerOpen ? MNT_DRAWER_WIDTH : TAB_WIDTH;
+            int mntH = this.maintenanceDrawerOpen ? MNT_DRAWER_HEIGHT : TAB_HEIGHT;
+            areas.add(new Rect2i(this.getX() - mntW, mntY, mntW, mntH));
+        }
         return areas;
     }
 }

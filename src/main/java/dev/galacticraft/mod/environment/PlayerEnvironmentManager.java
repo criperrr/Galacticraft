@@ -24,9 +24,12 @@ package dev.galacticraft.mod.environment;
 
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.gravity.GravityFieldLookup;
+import dev.galacticraft.api.suit.AcidProtection;
+import dev.galacticraft.api.suit.SpaceSuitModule;
 import dev.galacticraft.api.suit.SpaceSuitPiece;
 import dev.galacticraft.api.suit.SuitProtectionProfile;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
+import dev.galacticraft.api.wear.PartWearService;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.attachments.GCAttachments;
 import dev.galacticraft.mod.attachments.PlayerEnvironmentAttachment;
@@ -53,9 +56,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -65,6 +71,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.UUID;
@@ -295,8 +302,9 @@ public final class PlayerEnvironmentManager {
         // Auto-visor management: closes automatically in hazardous/unbreathable zones, opens when safe
         updateAutoVisor(player, snapshot);
 
-        SuitProtectionProfile protection = SuitProtectionCalculator.calculate(player, level.dimension(), player.getY());
+        SuitProtectionProfile protection = SuitProtectionCalculator.calculate(player, level.dimension(), player.getY(), difficulty);
         applySuitWeightPenalty(level, player, protection);
+        applySuitEnvironmentalWear(player, level.dimension(), player.getY(), snapshot, protection, difficulty);
 
         // 1. Thermal simulation (direct bodyTempC tracking, independent of vanilla ticksFrozen)
         float bodyTempC = prev.bodyTempC();
@@ -702,6 +710,98 @@ public final class PlayerEnvironmentManager {
         if (inst != null && inst.hasModifier(RADIATION_MAX_HEALTH_MODIFIER_ID)) {
             inst.removeModifier(RADIATION_MAX_HEALTH_MODIFIER_ID);
         }
+    }
+
+    private static final EquipmentSlot[] SUIT_ARMOR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+    private static final Map<UUID, Float> SUIT_WEAR_ACCUMULATOR = new java.util.WeakHashMap<>();
+
+    /**
+     * Applies slow, difficulty-scaled environmental wear to equipped {@link SpaceSuitPiece} armor and
+     * active {@link SpaceSuitModule} bays strictly under active hazard exposure.
+     * Accumulates fractional stress and commits whole {@code 1%} integer steps so suit/module components
+     * never churn NBT on sub-percent ticks. Guaranteed zero wear on safe Earth, inside sheltered
+     * habitats/pressurized vehicles, or in {@code EASY}.
+     */
+    public static float applySuitEnvironmentalWear(
+            @NotNull LivingEntity entity,
+            @Nullable ResourceKey<Level> dimension,
+            double y,
+            @NotNull EnvironmentSnapshot snapshot,
+            @NotNull SuitProtectionProfile protection,
+            @NotNull GCModDifficulty difficulty
+    ) {
+        if (snapshot.sheltered() || difficulty.partWearMultiplier() <= 0.0F || protection.equippedSuitPieces() <= 0) {
+            return 0.0F;
+        }
+        float stress = 0.0F;
+
+        // 1. Extreme thermal stress (below -80C or above +80C)
+        float ambientC = snapshot.ambientTempC();
+        if (ambientC < -200.0F || ambientC > 250.0F) {
+            stress += 0.025F;
+        } else if (ambientC < -80.0F || ambientC > 80.0F) {
+            stress += 0.012F;
+        }
+
+        // 2. Barometric stress (vacuum or hyperbaric)
+        if (snapshot.hyperbaric()) {
+            stress += snapshot.pressureAtm() >= 50.0F ? 0.032F : 0.018F;
+        } else if (snapshot.vacuum()) {
+            stress += 0.005F;
+        }
+
+        // 3. Heavy ionizing radiation (Io, Europa, Ganymede, Jupiter, etc.)
+        if (snapshot.radiationMSvPerHour() >= 1.0F) {
+            stress += Mth.clamp(snapshot.radiationMSvPerHour() / 400.0F, 0.008F, 0.045F);
+        }
+
+        // 4. Venusian sulfuric acid surface/cloud exposure
+        if (GCDimensions.VENUS.equals(dimension)) {
+            float acidBase = y < 200.0D ? 0.045F : 0.014F;
+            if (protection.acidProtection() == AcidProtection.FULL) {
+                acidBase *= 0.35F;
+            } else if (protection.acidProtection() == AcidProtection.PARTIAL) {
+                acidBase *= 0.65F;
+            }
+            stress += acidBase;
+        }
+
+        if (stress <= 0.0F) {
+            return 0.0F;
+        }
+
+        float stepWear = stress * protection.wearMultiplier() * difficulty.partWearMultiplier();
+        UUID id = entity.getUUID();
+        float total = SUIT_WEAR_ACCUMULATOR.getOrDefault(id, 0.0F) + stepWear;
+        int wholePts = (int) Math.floor(total);
+        SUIT_WEAR_ACCUMULATOR.put(id, total - wholePts);
+        if (wholePts <= 0) {
+            return stepWear;
+        }
+
+        for (EquipmentSlot slot : SUIT_ARMOR_SLOTS) {
+            net.minecraft.world.item.ItemStack stack = entity.getItemBySlot(slot);
+            if (!stack.isEmpty() && stack.getItem() instanceof SpaceSuitPiece) {
+                float next = Math.max(0.0F, PartWearService.getIntegrity(stack) - wholePts);
+                PartWearService.setIntegrity(stack, next);
+            }
+        }
+
+        Container modules = entity.galacticraft$getThermalArmor();
+        if (modules != null) {
+            int modulePts = Math.max(1, Math.round(wholePts * 0.65F));
+            int size = Math.min(4, modules.getContainerSize());
+            for (int i = 0; i < size; i++) {
+                net.minecraft.world.item.ItemStack stack = modules.getItem(i);
+                if (!stack.isEmpty() && stack.getItem() instanceof SpaceSuitModule) {
+                    float next = Math.max(0.0F, PartWearService.getIntegrity(stack) - modulePts);
+                    PartWearService.setIntegrity(stack, next);
+                }
+            }
+        }
+        return stepWear;
     }
 
     private static float moveTowards(float current, float target, float maxDelta) {

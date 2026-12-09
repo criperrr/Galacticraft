@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.content.entity.vehicle;
 
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.entity.ControllableEntity;
 import dev.galacticraft.api.entity.IgnoreShift;
 import dev.galacticraft.api.vehicle.HardpointType;
@@ -40,15 +41,21 @@ import dev.galacticraft.api.vehicle.ai.ControlCommand;
 import dev.galacticraft.api.vehicle.ai.VehicleAiState;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionConfig;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionRole;
+import dev.galacticraft.api.wear.PartWear;
+import dev.galacticraft.api.wear.PartWearService;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.data.GCEntityDataSerializers;
+import dev.galacticraft.mod.content.item.AerospaceRepairKitItem;
 import dev.galacticraft.mod.content.item.DroneRemoteControllerItem;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.content.item.StandardWrenchItem;
 import dev.galacticraft.mod.content.item.VehicleCrateItem;
 import dev.galacticraft.mod.content.item.VehiclePartItem;
 import dev.galacticraft.mod.content.item.VehicleWrenchItem;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.content.vehicle.ai.VehicleMissionController;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -88,7 +95,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Modular planetary vehicle entity supporting physical hardpoint assembly in-world,
@@ -873,11 +882,15 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
                 if (value.isBlank()) {
                     ResourceLocation prev = cfg.getPart(targetSlot);
                     if (prev != null) {
+                        float prevIntegrity = cfg.getPartIntegrity(targetSlot);
                         this.setConfiguration(cfg.withoutPart(targetSlot));
                         if (!player.getAbilities().instabuild) {
                             ItemStack ret = GCItems.createVehiclePartStack(prev);
-                            if (!ret.isEmpty() && !player.getInventory().add(ret)) {
-                                this.spawnAtLocation(ret);
+                            if (!ret.isEmpty()) {
+                                PartWearService.setIntegrity(ret, prevIntegrity);
+                                if (!player.getInventory().add(ret)) {
+                                    this.spawnAtLocation(ret);
+                                }
                             }
                         }
                     }
@@ -889,6 +902,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
                         if (nextId.equals(prev)) {
                             return;
                         }
+                        float incomingIntegrity = PartWear.MAX_INTEGRITY;
                         if (!player.getAbilities().instabuild) {
                             ItemStack needed = GCItems.createVehiclePartStack(nextId);
                             int slotIdx = -1;
@@ -903,15 +917,20 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
                                 player.displayClientMessage(Component.translatable("message.galacticraft.vehicle.missing_gauge_item", needed.getHoverName()), true);
                                 return;
                             }
-                            player.getInventory().getItem(slotIdx).shrink(1);
+                            ItemStack incomingStack = player.getInventory().getItem(slotIdx);
+                            incomingIntegrity = PartWearService.getIntegrity(incomingStack);
+                            incomingStack.shrink(1);
                             if (prev != null) {
                                 ItemStack ret = GCItems.createVehiclePartStack(prev);
-                                if (!ret.isEmpty() && !player.getInventory().add(ret)) {
-                                    this.spawnAtLocation(ret);
+                                if (!ret.isEmpty()) {
+                                    PartWearService.setIntegrity(ret, cfg.getPartIntegrity(targetSlot));
+                                    if (!player.getInventory().add(ret)) {
+                                        this.spawnAtLocation(ret);
+                                    }
                                 }
                             }
                         }
-                        this.setConfiguration(cfg.withPart(targetSlot, nextId));
+                        this.setConfiguration(cfg.withPart(targetSlot, nextId, incomingIntegrity));
                         this.level().playSound(null, this.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.NEUTRAL, 0.6F, 1.2F);
                     }
                 }
@@ -1140,6 +1159,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (!this.level().isClientSide) {
             if (this.level() instanceof ServerLevel serverLevel) {
                 this.tickErectionSequence(serverLevel);
+                this.tickOperationalWear(serverLevel);
             }
             this.tickPowerGeneration();
             for (VehiclePartEntity child : this.childHitboxes) {
@@ -1360,7 +1380,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
 
     private void applyAutonomousRotorcraftControl(@NotNull ControlCommand cmd) {
         PlanetaryEnvironment env = this.resolveEnvironment();
-        double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm());
+        double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm()) * this.getVehicleWearEfficiency();
         boolean vacuumBlocked = this.derivedStats.isBlockedByVacuum(env.pressureAtm());
         boolean canLift = !cmd.spoolDownRotors() && this.isEngineRunning() && !this.isParkingBrakeOn()
                 && this.derivedStats.isDrivable() && !vacuumBlocked && twr >= 1.0 && this.hasAvailablePower();
@@ -1477,7 +1497,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         boolean vacuumBlocked = this.derivedStats.isBlockedByVacuum(env.pressureAtm());
         boolean canHoverVtol = this.derivedStats.canHoverIn(env.gravityG(), env.pressureAtm());
         double stallSpeed = this.derivedStats.computeStallSpeedBlocksPerTick(env.gravityG(), env.pressureAtm());
-        double maxSpeed = Math.max(0.55, this.derivedStats.maxSpeedBlocksPerTick());
+        double maxSpeed = Math.max(0.55, this.derivedStats.maxSpeedBlocksPerTick()) * this.getVehicleWearEfficiency();
 
         this.localThrottle = canOperate ? Mth.lerp(0.25F, this.localThrottle, Mth.clamp(cmd.throttle(), 0.0F, 1.0F))
                 : Math.max(0.0F, this.localThrottle - 0.08F);
@@ -1611,7 +1631,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         boolean hasRemotePilot = !hasSeatedPilot && this.remoteHoldTicks > 0;
         boolean hasAnyPilot = hasSeatedPilot || hasRemotePilot;
 
-        double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm());
+        double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm()) * this.getVehicleWearEfficiency();
         boolean vacuumBlocked = this.derivedStats.isBlockedByVacuum(env.pressureAtm());
         boolean canLift = hasAnyPilot && this.isEngineRunning() && !this.isParkingBrakeOn()
                 && this.derivedStats.isDrivable() && !vacuumBlocked && twr >= 1.0 && this.hasAvailablePower();
@@ -1806,7 +1826,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         PlanetaryEnvironment env = this.resolveEnvironment();
         LivingEntity pilot = this.getControllingPassenger();
         boolean hasPilot = pilot != null;
-        double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm());
+        double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm()) * this.getVehicleWearEfficiency();
         boolean vacuumBlocked = this.derivedStats.isBlockedByVacuum(env.pressureAtm());
         boolean canLift = hasPilot && this.isEngineRunning() && !this.isParkingBrakeOn()
                 && this.derivedStats.isDrivable() && !vacuumBlocked && twr >= 1.0 && this.hasAvailablePower();
@@ -1891,7 +1911,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         boolean vacuumBlocked = this.derivedStats.isBlockedByVacuum(env.pressureAtm());
         boolean canHoverVtol = this.derivedStats.canHoverIn(env.gravityG(), env.pressureAtm());
         double stallSpeed = this.derivedStats.computeStallSpeedBlocksPerTick(env.gravityG(), env.pressureAtm());
-        double maxSpeed = Math.max(0.55, this.derivedStats.maxSpeedBlocksPerTick());
+        double maxSpeed = Math.max(0.55, this.derivedStats.maxSpeedBlocksPerTick()) * this.getVehicleWearEfficiency();
 
         // 1. Electric throttle quadrant (retains pilot's lever setting from 0% to 100%; W/R/+ increases, S/C/- decreases, X cuts to 0%)
         if (canOperate) {
@@ -2061,7 +2081,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         double gravityStep = 0.08 * Math.clamp(env.gravityG(), 0.0, 2.5);
         double vy = this.getDeltaMovement().y;
         if (vtolHoverActive) {
-            double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm());
+            double twr = this.derivedStats.computeRotorTwr(env.gravityG(), env.pressureAtm()) * this.getVehicleWearEfficiency();
             double maxClimb = Math.clamp(0.28 + Math.min(twr, 4.0) * 0.06, 0.28, 0.52);
             double climbAccel = Math.clamp((twr - 1.0) * 0.04 + 0.036, 0.028, 0.082);
             if (targetElevator > 0.05F) {
@@ -2249,9 +2269,10 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         }
         this.steeringAngle = Mth.lerp(0.32F, this.steeringAngle, targetSteer);
 
-        // Acceleration & braking
-        double accel = this.derivedStats.computeGroundAcceleration(env.gravityG());
-        double maxSpeed = this.derivedStats.maxSpeedBlocksPerTick();
+        // Acceleration & braking (scaled by unified part wear efficiency)
+        float wearEff = this.getVehicleWearEfficiency();
+        double accel = this.derivedStats.computeGroundAcceleration(env.gravityG()) * wearEff;
+        double maxSpeed = this.derivedStats.maxSpeedBlocksPerTick() * wearEff;
         if (canDrive) {
             if (this.inputForward) {
                 this.forwardSpeed = Math.min(maxSpeed, this.forwardSpeed + accel);
@@ -2347,6 +2368,136 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             long nextEnergy = Math.min(cap, cfg.storedEnergy() + gain);
             this.entityData.set(DATA_CONFIG, cfg.withResources(nextEnergy, cfg.storedFuel()));
         }
+    }
+
+    private double wearLastX = Double.NaN;
+    private double wearLastY = Double.NaN;
+    private double wearLastZ = Double.NaN;
+    private float accumulatedTravelBlocks = 0.0F;
+    private final Map<String, Float> wearRemainders = new LinkedHashMap<>();
+
+    /**
+     * Returns the current propulsion wear efficiency multiplier in {@code [0.0, 1.0]} for this vehicle.
+     */
+    public float getVehicleWearEfficiency() {
+        GCModDifficulty diff = SuitProtectionCalculator.resolveDifficulty(this.level());
+        return this.getConfiguration().computeAverageWearEfficiency(diff);
+    }
+
+    private void tickOperationalWear(@NotNull ServerLevel serverLevel) {
+        double cx = this.getX();
+        double cy = this.getY();
+        double cz = this.getZ();
+        if (!Double.isNaN(this.wearLastX)) {
+            double dx = cx - this.wearLastX;
+            double dy = cy - this.wearLastY;
+            double dz = cz - this.wearLastZ;
+            double distSq = dx * dx + dy * dy + dz * dz;
+            if (distSq > 0.0004D && distSq < 400.0D) {
+                this.accumulatedTravelBlocks += (float) Math.sqrt(distSq);
+            }
+        }
+        this.wearLastX = cx;
+        this.wearLastY = cy;
+        this.wearLastZ = cz;
+
+        if (this.tickCount % 20 != 10) {
+            return;
+        }
+        if (this.accumulatedTravelBlocks < 0.25F) {
+            return;
+        }
+        float distance = this.accumulatedTravelBlocks;
+        this.accumulatedTravelBlocks = 0.0F;
+        GCModDifficulty diff = DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+        this.applyOperationalWear(distance, diff);
+    }
+
+    /**
+     * Applies distance-scaled operational wear to installed wheels, motors, rotors, and powerplants.
+     * Accumulates fractional wear per hardpoint and commits whole integer percentage drops so detached
+     * parts with equal displayed {@code %} always share identical {@code PartWear} and stack cleanly.
+     * In {@link GCModDifficulty#EASY} ({@code 0.0x}), this is a guaranteed no-op.
+     *
+     * @return {@code true} if any installed hardpoint integrity changed
+     */
+    public boolean applyOperationalWear(float distanceBlocks, @NotNull GCModDifficulty difficulty) {
+        float diffMult = difficulty.partWearMultiplier();
+        if (distanceBlocks <= 0.0F || diffMult <= 0.0F) {
+            return false;
+        }
+        VehicleConfiguration cfg = this.getConfiguration();
+        if (cfg.installedParts().isEmpty()) {
+            return false;
+        }
+        Map<String, Float> nextWear = null;
+        boolean changed = false;
+        for (Map.Entry<String, ResourceLocation> entry : cfg.installedParts().entrySet()) {
+            String hpId = entry.getKey();
+            VehiclePartDefinition def = VehicleRegistry.getPart(entry.getValue());
+            if (def == null) {
+                continue;
+            }
+            float baseRate = switch (def.type()) {
+                case LOCOMOTION, LANDING_GEAR -> 0.015F;
+                case MOTOR, ROTOR, PROPELLER -> 0.012F;
+                case POWERPLANT -> 0.008F;
+                case MINING_TOOL -> 0.014F;
+                default -> 0.0F;
+            };
+            if (baseRate <= 0.0F) {
+                continue;
+            }
+            float total = this.wearRemainders.getOrDefault(hpId, 0.0F) + (distanceBlocks * baseRate * diffMult);
+            int wholePts = (int) Math.floor(total);
+            this.wearRemainders.put(hpId, total - wholePts);
+            if (wholePts <= 0) {
+                continue;
+            }
+            float current = cfg.getPartIntegrity(hpId);
+            float next = Math.max(0.0F, current - wholePts);
+            if (Math.abs(next - current) > 0.0001F) {
+                if (nextWear == null) {
+                    nextWear = new LinkedHashMap<>(cfg.partWear());
+                }
+                nextWear.put(hpId, next);
+                changed = true;
+            }
+        }
+        if (changed && nextWear != null) {
+            this.setConfiguration(cfg.withPartWearMap(nextWear));
+        }
+        return changed;
+    }
+
+    /**
+     * Performs an in-field repair ({@code +40%}, cap {@code 85%}) on the most worn installed hardpoint.
+     *
+     * @return the repaired hardpoint ID, or {@code null} if all installed parts are already at or above {@code 85%}
+     */
+    public @Nullable String tryFieldRepairMostWornPart(@NotNull Player player) {
+        VehicleConfiguration cfg = this.getConfiguration();
+        String targetHp = null;
+        float lowest = PartWearService.FIELD_REPAIR_CAP - PartWear.PRISTINE_EPSILON;
+        for (String hpId : cfg.installedParts().keySet()) {
+            float integrity = cfg.getPartIntegrity(hpId);
+            if (integrity < lowest) {
+                lowest = integrity;
+                targetHp = hpId;
+            }
+        }
+        if (targetHp == null) {
+            return null;
+        }
+        float next = Math.min(PartWearService.FIELD_REPAIR_CAP, lowest + PartWearService.FIELD_REPAIR_DELTA);
+        this.setConfiguration(cfg.withPartWear(targetHp, next));
+        this.level().playSound(null, this.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.55F, 1.35F);
+        player.displayClientMessage(
+                Component.translatable("message.galacticraft.repair_kit.repaired_vehicle", targetHp, Math.round(lowest), Math.round(next))
+                        .withStyle(ChatFormatting.GREEN),
+                true
+        );
+        return targetHp;
     }
 
     private boolean hasAvailablePower() {
@@ -2613,8 +2764,26 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
 
-        // 2. Wrench: Shift+Right-Click packs into VehicleCrateItem; Right-Click detaches aimed part
-        if (held.getItem() instanceof VehicleWrenchItem) {
+        // 1c. Field repair kit: repairs most worn installed hardpoint (+40%, cap 85%)
+        if (held.getItem() instanceof AerospaceRepairKitItem) {
+            if (!this.level().isClientSide) {
+                String repairedHp = this.tryFieldRepairMostWornPart(player);
+                if (repairedHp != null) {
+                    AerospaceRepairKitItem.consumeCharge(player, hand, held);
+                    return InteractionResult.CONSUME;
+                }
+                player.displayClientMessage(
+                        Component.translatable("message.galacticraft.repair_kit.cap_reached", Math.round(PartWearService.FIELD_REPAIR_CAP))
+                                .withStyle(ChatFormatting.GOLD),
+                        true
+                );
+                return InteractionResult.CONSUME;
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        // 2. Wrench: Shift+Right-Click packs into VehicleCrateItem; Right-Click detaches aimed part (preserving wear)
+        if (held.getItem() instanceof VehicleWrenchItem || held.getItem() instanceof StandardWrenchItem) {
             if (!this.level().isClientSide) {
                 if (player.isShiftKeyDown()) {
                     return this.packIntoCrate(player);
@@ -2701,7 +2870,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             return InteractionResult.CONSUME;
         }
 
-        VehicleConfiguration updated = current.withPart(bestTarget.id(), partId);
+        float incomingIntegrity = PartWearService.getIntegrity(stack);
+        VehicleConfiguration updated = current.withPart(bestTarget.id(), partId, incomingIntegrity);
         // Fully charge newly installed electric powerplant (or motor buffer) so hand-assembled vehicles work immediately
         if (part.type() == HardpointType.POWERPLANT || part.type() == HardpointType.MOTOR) {
             long newCap = this.derivedStats.energyCapacity() + part.energyCapacity();
@@ -2738,9 +2908,11 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (targetHp == null || targetPartId == null) {
             return InteractionResult.PASS;
         }
+        float detachedIntegrity = current.getPartIntegrity(targetHp);
         this.setConfiguration(current.withoutPart(targetHp));
         ItemStack partStack = GCItems.createVehiclePartStack(targetPartId);
         if (!partStack.isEmpty()) {
+            PartWearService.setIntegrity(partStack, detachedIntegrity);
             if (!player.getInventory().add(partStack)) {
                 this.spawnAtLocation(partStack);
             }

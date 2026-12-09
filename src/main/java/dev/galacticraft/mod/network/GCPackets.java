@@ -85,5 +85,6 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(BeamReceiverConfigPayload.TYPE, BeamReceiverConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SelectDifficultyPayload.TYPE, SelectDifficultyPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ToggleVisorPayload.TYPE, ToggleVisorPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SwapMachinePartPayload.TYPE, SwapMachinePartPayload.STREAM_CODEC);
     }
 }

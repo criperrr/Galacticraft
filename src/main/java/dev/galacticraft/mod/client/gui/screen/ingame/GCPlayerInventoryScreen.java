@@ -26,6 +26,8 @@ import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.suit.AcidProtection;
 import dev.galacticraft.api.suit.SuitClass;
 import dev.galacticraft.api.suit.SuitProtectionProfile;
+import dev.galacticraft.api.wear.PartWearService;
+import dev.galacticraft.api.wear.WearState;
 import dev.galacticraft.mod.attachments.PlayerVisorAttachment;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.GCAccessorySlots;
@@ -335,12 +337,27 @@ public class GCPlayerInventoryScreen extends AbstractContainerScreen<GCPlayerInv
         String radStr = String.format(Locale.ROOT, "RAD: %d%%", Math.round(profile.radiationShielding() * 100.0F));
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(radStr), tx, ty + 45, GCGuiTheme.INDIGO, 0.72F, 0, maxW);
 
-        // Line 5: Acid protection
+        // Line 5: Acid protection + live suit integrity % (compact right-aligned)
         String acidVal = profile.acidProtection() == AcidProtection.FULL ? "FULL"
                 : (profile.acidProtection() == AcidProtection.PARTIAL ? "PART." : "NONE");
         int acidCol = profile.acidProtection() == AcidProtection.FULL ? GCGuiTheme.EMERALD
                 : (profile.acidProtection() == AcidProtection.PARTIAL ? GCGuiTheme.AMBER : GCGuiTheme.TEXT_MUTED);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ACID: " + acidVal), tx, ty + 56, acidCol, 0.72F, 0, maxW);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ACID: " + acidVal), tx, ty + 56, acidCol, 0.70F, 0, maxW / 2 + 6);
+        if (profile.equippedSuitPieces() > 0 && this.minecraft != null && this.minecraft.player != null) {
+            float sumInt = 0.0F;
+            int count = 0;
+            for (ItemStack armor : this.minecraft.player.getArmorSlots()) {
+                if (!armor.isEmpty() && armor.getItem() instanceof dev.galacticraft.api.suit.SpaceSuitPiece) {
+                    sumInt += PartWearService.getIntegrity(armor);
+                    count++;
+                }
+            }
+            if (count > 0) {
+                int avgPct = Math.round(sumInt / count);
+                WearState ws = WearState.fromIntegrity(sumInt / count);
+                GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(avgPct + "%"), tx + maxW, ty + 56, ws.argbColor(), 0.70F, 2, 24);
+            }
+        }
 
         // Line 6: Weight penalty at 1.0g
         int wtPct = Math.round(profile.weightPenaltyAt1G() * 100.0F);

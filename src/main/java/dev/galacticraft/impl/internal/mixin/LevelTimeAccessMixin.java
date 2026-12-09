@@ -47,8 +47,11 @@ public interface LevelTimeAccessMixin extends LevelTimeAccess {
             if (holder != null && level.galacticraft$hasDimensionTypeTag(GCDimensionTypeTags.SPACE)) {
                 long worldTime = this.dayTime();
                 long dayLength = holder.value().dayLength();
-                int j = (int) (worldTime % dayLength);
-                float f1 = (j + partialTicks) / dayLength - 0.25F;
+                if (dayLength <= 0L) {
+                    return;
+                }
+                long j = Math.floorMod(worldTime, dayLength);
+                float f1 = (j + partialTicks) / (float) dayLength - 0.25F;
 
                 if (f1 < 0.0F) {
                     ++f1;

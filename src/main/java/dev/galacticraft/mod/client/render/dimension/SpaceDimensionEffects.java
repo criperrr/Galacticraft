@@ -35,7 +35,7 @@ public class SpaceDimensionEffects extends GalacticDimensionEffects {
     public static final SpaceDimensionEffects INSTANCE = new SpaceDimensionEffects();
 
     public SpaceDimensionEffects() {
-        super(Float.NaN, false, SkyType.NORMAL, true, true);
+        super(Float.NaN, false, SkyType.NORMAL, false, false);
     }
 
     public SpaceDimensionEffects(float cloudLevel, boolean hasGround, SkyType skyType, boolean forceBrightLightmap, boolean constantAmbientLight) {

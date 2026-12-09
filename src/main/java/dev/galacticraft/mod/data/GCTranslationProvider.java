@@ -2580,6 +2580,35 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Suit.GUI_SEAL_BAILOUT, "BAILOUT %sx");
         this.add(Suit.GUI_SEAL_BREACHED, "UNSEALED");
         this.add(Suit.GUI_WEIGHT, "WT: -%s%% (1g)");
+
+        // Phase 3: Unified Part Wear, Replaceable Machine Components & Repair
+        this.item(GCItems.THERMAL_HEATING_COIL, "Thermal Heating Coil");
+        this.item(GCItems.ACTUATOR_MODULE, "Servo Actuator Module");
+        this.item(GCItems.AEROSPACE_REPAIR_KIT, "Aerospace Field Repair Kit");
+        this.add(MachineStatus.MISSING_COMPONENTS, "Missing Internal Parts");
+        this.add("wear.galacticraft.state.nominal", "Nominal");
+        this.add("wear.galacticraft.state.worn", "Worn");
+        this.add("wear.galacticraft.state.critical", "Critical");
+        this.add("tooltip.galacticraft.part_wear", "Integrity: %s%% (%s)");
+        this.add("tooltip.galacticraft.repair_kit.charges", "Field Charges: %s/%s");
+        this.add("tooltip.galacticraft.repair_kit.desc", "Restores +%s%% integrity in the field (max %s%%)");
+        this.add("message.galacticraft.repair_kit.repaired", "[REPAIR] %s restored: %s%% -> %s%%");
+        this.add("message.galacticraft.repair_kit.repaired_vehicle", "[REPAIR] Vehicle hardpoint '%s': %s%% -> %s%%");
+        this.add("message.galacticraft.repair_kit.cap_reached", "[REPAIR] Field repair cap (%s%%) reached - use Aerospace Refurbishment Bench for 100%%");
+        this.add("message.galacticraft.repair_kit.nothing_to_repair", "[REPAIR] No worn gear or parts below 85%% found");
+        this.add("message.galacticraft.maintenance.installed", "[PARTS] Installed %s (Slot %s/%s)");
+        this.add("message.galacticraft.maintenance.swapped", "[PARTS] Swapped %s (Slot %s/%s)");
+        this.add("ui.galacticraft.maintenance.title", "PARTS");
+        this.add("ui.galacticraft.maintenance.tooltip_title", "Internal Components & Wear");
+        this.add("ui.galacticraft.maintenance.tooltip_integrity", "Avg Integrity: %s%%");
+        this.add("ui.galacticraft.maintenance.tooltip_eff", "Efficiency: %s%%");
+        this.add("ui.galacticraft.maintenance.slot_empty", "Empty - Not Installed (0%)");
+        this.add("ui.galacticraft.maintenance.click_install", "Click with part or empty hand to install");
+        this.add("ui.galacticraft.maintenance.click_swap", "Click: pick up / swap | Shift/Right-click: quick extract");
+        this.add("ui.galacticraft.maintenance.swap_all", "SWAP ALL");
+        this.add("ui.galacticraft.maintenance.all_short", "ALL");
+        this.add("ui.galacticraft.maintenance.swap_all_tip", "Install missing parts & replace worn components from inventory");
+        this.add("ui.galacticraft.maintenance.easy_mode", "EASY (0x WEAR)");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

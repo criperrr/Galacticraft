@@ -738,6 +738,9 @@ public interface Constant {
         String ORION_DRIVE = "orion_drive";
         String ATMOSPHERIC_VALVE = "atmospheric_valve";
         String AMBIENT_THERMAL_CONTROLLER = "ambient_thermal_controller";
+        String THERMAL_HEATING_COIL = "thermal_heating_coil";
+        String ACTUATOR_MODULE = "actuator_module";
+        String AEROSPACE_REPAIR_KIT = "aerospace_repair_kit";
         String LIQUID_CANISTER = "liquid_canister";
         //FOOD
         String MOON_CHEESE_WHEEL = "moon_cheese_wheel";

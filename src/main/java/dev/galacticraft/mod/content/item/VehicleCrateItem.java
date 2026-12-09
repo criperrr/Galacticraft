@@ -30,6 +30,7 @@ import dev.galacticraft.api.vehicle.VehicleDerivedStats;
 import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.api.vehicle.VehicleSizeClass;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionConfig;
+import dev.galacticraft.api.wear.WearState;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import net.minecraft.ChatFormatting;
@@ -136,5 +137,15 @@ public class VehicleCrateItem extends Item implements SpatialCargoItem {
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.galacticraft.vehicle_crate.mass", Math.round(stats.totalMassKg()))
                 .withStyle(ChatFormatting.GRAY));
+        if (!cfg.partWear().isEmpty() && !cfg.installedParts().isEmpty()) {
+            float sum = 0.0F;
+            for (String hp : cfg.installedParts().keySet()) {
+                sum += cfg.getPartIntegrity(hp);
+            }
+            int avgPct = Math.round(sum / cfg.installedParts().size());
+            WearState state = WearState.fromIntegrity(avgPct);
+            Component stateLabel = Component.translatable(state.translationKey()).withStyle(state.chatFormatting());
+            tooltip.add(Component.translatable("tooltip.galacticraft.part_wear", avgPct, stateLabel).withStyle(ChatFormatting.GRAY));
+        }
     }
 }
