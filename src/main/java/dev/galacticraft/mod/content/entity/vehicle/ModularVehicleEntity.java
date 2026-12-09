@@ -2491,9 +2491,13 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         }
         float next = Math.min(PartWearService.FIELD_REPAIR_CAP, lowest + PartWearService.FIELD_REPAIR_DELTA);
         this.setConfiguration(cfg.withPartWear(targetHp, next));
-        this.level().playSound(null, this.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.55F, 1.35F);
+        this.level().playSound(null, this.blockPosition(), dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.PLAYERS, 0.65F, 1.05F);
+        ResourceLocation partId = cfg.installedParts().get(targetHp);
+        Component partLabel = (partId != null && VehicleRegistry.getPart(partId) != null)
+                ? Component.translatable(VehicleRegistry.getPart(partId).translationKey())
+                : Component.literal(targetHp);
         player.displayClientMessage(
-                Component.translatable("message.galacticraft.repair_kit.repaired_vehicle", targetHp, Math.round(lowest), Math.round(next))
+                Component.translatable("message.galacticraft.repair_kit.repaired_vehicle", partLabel, Math.round(lowest), Math.round(next))
                         .withStyle(ChatFormatting.GREEN),
                 true
         );

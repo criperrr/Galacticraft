@@ -264,14 +264,22 @@ public final class SuitProtectionCalculator {
             }
         }
 
-        // Accessories slots 4..7: Shield Controller
-        boolean shieldController = false;
-        Container accessories = entity.galacticraft$getAccessories();
-        if (accessories != null) {
-            for (int i = 0; i < accessories.getContainerSize(); i++) {
-                if (accessories.getItem(i).is(GCItems.SHIELD_CONTROLLER)) {
-                    shieldController = true;
-                    break;
+        // Accessories slots 4..7: Powered Shield Controller (active electromagnetic/thermal boost)
+        boolean shieldController = dev.galacticraft.mod.content.item.ShieldControllerItem.hasPoweredShield(entity);
+
+        // Gravity-scaled Oxygen Tank mass (0% in EASY; light on LARGE in NORMAL; MEDIUM + LARGE in HARDCORE)
+        if (difficulty != GCModDifficulty.EASY) {
+            Container tanks = entity.galacticraft$getOxygenTanks();
+            if (tanks != null) {
+                for (int i = 0, size = tanks.getContainerSize(); i < size; i++) {
+                    ItemStack tStack = tanks.getItem(i);
+                    if (tStack.getItem() instanceof dev.galacticraft.mod.content.item.OxygenTankItem tank && tank.weightPenaltyAt1G > 0.0F) {
+                        if (difficulty == GCModDifficulty.HARDCORE) {
+                            weightPenaltyAt1G += tank.weightPenaltyAt1G;
+                        } else if (tank.maxPressureBar >= dev.galacticraft.mod.content.item.OxygenTankItem.PRESSURE_LARGE_BAR) {
+                            weightPenaltyAt1G += tank.weightPenaltyAt1G * 0.60F; // -1.5% at 1g in NORMAL
+                        }
+                    }
                 }
             }
         }
@@ -291,9 +299,19 @@ public final class SuitProtectionCalculator {
                     acid = acid.upgradeOneStep();
                 }
             }
+            // Active powered Shield Controller supplements equipped Space Suit (never replaces vacuum sealing naked!)
+            if (shieldController) {
+                minTemp -= dev.galacticraft.mod.content.item.ShieldControllerItem.EXTRA_COLD_C;
+                maxTemp += dev.galacticraft.mod.content.item.ShieldControllerItem.EXTRA_HEAT_C;
+                radShield += dev.galacticraft.mod.content.item.ShieldControllerItem.EXTRA_RADIATION_SHIELDING;
+                if (hermeticSeal) {
+                    maxPressure += dev.galacticraft.mod.content.item.ShieldControllerItem.EXTRA_PRESSURE_ATM;
+                    acid = acid.upgradeOneStep();
+                }
+            }
         }
 
-        // Backward compatibility for legacy thermal/isothermal padding and Shield Controller
+        // Backward compatibility for legacy thermal/isothermal padding (still honored for pre-Plan 14 saves)
         boolean fullLegacyIso = legacyIsoPieces >= 4;
         boolean hasLegacyMaskAndGear = entity.galacticraft$hasMaskAndGear();
         if (legacyThermalPieces > 0) {
@@ -312,33 +330,36 @@ public final class SuitProtectionCalculator {
             }
             radShield = Math.max(radShield, 0.40F * frac);
         }
-        if (shieldController) {
-            minTemp = Math.min(minTemp, -270.0F);
-            maxTemp = Math.max(maxTemp, 700.0F);
+        if (shieldController && fullLegacyIso) {
             maxPressure = Math.max(maxPressure, 250.0F);
             radShield = Math.max(radShield, 0.75F);
             acid = AcidProtection.FULL;
         }
 
-        boolean legacyVacuumSeal = shieldController || fullLegacyIso || (hasLegacyMaskAndGear && legacyThermalPieces >= 4);
+        boolean legacyVacuumSeal = fullLegacyIso || (hasLegacyMaskAndGear && legacyThermalPieces >= 4);
         boolean finalHermetic = hermeticSeal || legacyVacuumSeal;
         boolean finalVacuumRated = (hermeticSeal && vacuumRated) || legacyVacuumSeal;
 
         // Gas Giant abyssal core invariant (Y < 0):
-        // Satisfied by (EVA Mk.IV 4/4 closed) OR (EVA Hyperbaric 4/4 closed + Pressure Module/Shield) OR (legacy Shield + Full Isothermal)
+        // Satisfied by (EVA Mk.IV 4/4 closed) OR (EVA Hyperbaric 4/4 closed + Pressure Module/Powered Shield) OR (Powered Shield + Full Isothermal)
         boolean partialAbyssal = false;
         if (GCGasGiantAtmosphereHandler.isGasGiant(dimension) && y < GCGasGiantAtmosphereHandler.ABYSSAL_CORE_THRESHOLD_Y) {
             boolean mk4Full = hermeticSeal && weakestTier == SpaceSuitTier.EVA_MK4_DEEP_SPACE;
             boolean hyperbaricReinforced = hermeticSeal
                     && weakestTier == SpaceSuitTier.EVA_HYPERBARIC_HAZARD
-                    && (shieldController || moduleExtraPressure >= 100.0F);
+                    && (shieldController || moduleExtraPressure >= 60.0F);
             boolean legacyCombo = shieldController && fullLegacyIso;
             if (mk4Full || hyperbaricReinforced || legacyCombo) {
                 maxPressure = Math.max(maxPressure, 500.0F);
             } else {
-                maxPressure = Math.min(maxPressure, BASE_MAX_PRESSURE_ATM);
-                partialAbyssal = shieldController || fullLegacyIso
-                        || (hermeticSeal && weakestTier == SpaceSuitTier.EVA_HYPERBARIC_HAZARD);
+                // Smoothly degrade rather than dropping from 500 atm straight to 2.5 atm
+                if (hermeticSeal && weakestTier == SpaceSuitTier.EVA_HYPERBARIC_HAZARD) {
+                    maxPressure = Math.min(maxPressure, 80.0F);
+                    partialAbyssal = true;
+                } else {
+                    maxPressure = Math.min(maxPressure, BASE_MAX_PRESSURE_ATM);
+                    partialAbyssal = (shieldController && equippedPieces > 0) || fullLegacyIso;
+                }
             }
         }
 

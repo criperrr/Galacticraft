@@ -44,6 +44,7 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(StationControllerSyncPayload.TYPE, StationControllerSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SyncDifficultyPayload.TYPE, SyncDifficultyPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(PlayerEnvironmentSyncPayload.TYPE, PlayerEnvironmentSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(SensorMachineTelemetrySyncPayload.TYPE, SensorMachineTelemetrySyncPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(BubbleMaxPayload.TYPE, BubbleMaxPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(BubbleVisibilityPayload.TYPE, BubbleVisibilityPayload.STREAM_CODEC);
@@ -86,5 +87,8 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(SelectDifficultyPayload.TYPE, SelectDifficultyPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ToggleVisorPayload.TYPE, ToggleVisorPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SwapMachinePartPayload.TYPE, SwapMachinePartPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(DumpMachineTankPayload.TYPE, DumpMachineTankPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RcsThrustPayload.TYPE, RcsThrustPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SensorMachineTelemetryProbePayload.TYPE, SensorMachineTelemetryProbePayload.STREAM_CODEC);
     }
 }

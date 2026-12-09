@@ -127,7 +127,6 @@ public class GCVenusAtmosphereHandler {
 
             boolean exposedToSky = level.canSeeSky(pos);
             boolean sheltered = level.isBreathable(pos.above()) || PlayerEnvironmentManager.isInsidePressurizedCabin(player);
-            boolean protectedPlayer = isProtected(player);
 
             // Ported from TFCVolcanoes (TremorEvent.trySpawnSurfaceSmoke & TFCVHelpers.spawnSmoke):
             // Spawn server-side volcanic smoke plumes & geothermal heat effects around active volcano centers and hot zones
@@ -157,9 +156,8 @@ public class GCVenusAtmosphereHandler {
                 player.hurtMarked = true;
             }
 
-            // If player is protected (SHIELD_CONTROLLER, full ISOTHERMAL_PADDING, or inside sealed habitat/pressurized cabin),
-            // they are immune to acid, vapor corrosion, and volcanic hotspot ignition!
-            if (protectedPlayer || sheltered) continue;
+            // Pass 1 perf fix: only evaluate SuitProtectionCalculator on hazard cadence ticks (tick20 / tick40)
+            if (sheltered || (!tick20 && !tick40) || isProtected(player)) continue;
 
             // Ambient corrosive vapor at Y < 180 corrodes unshielded armor durability (1 dura every 40 ticks)
             if (tick40 && player.getY() < 180.0) {

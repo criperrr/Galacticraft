@@ -22,10 +22,13 @@
 
 package dev.galacticraft.mod.mixin;
 
+import dev.galacticraft.machinelib.api.block.MachineBlock;
+import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.content.item.StandardWrenchItem;
 import dev.galacticraft.mod.misc.footprint.Footprint;
 import dev.galacticraft.mod.misc.footprint.FootprintManager;
 import dev.galacticraft.mod.tag.GCBlockTags;
+import dev.galacticraft.mod.wear.MachineMaintenanceHost;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -37,6 +40,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -54,6 +58,26 @@ import java.util.List;
 public abstract class BlockBehaviourMixin {
     @Shadow
     public abstract boolean is(TagKey<Block> tag);
+
+    @Shadow
+    public abstract Block getBlock();
+
+    @Shadow
+    public abstract boolean is(Block block);
+
+    @Inject(method = "onRemove", at = @At("HEAD"))
+    private void gc$dropHardcoreMachinePartsOnRemove(Level level, BlockPos pos, BlockState newState, boolean movedByPiston, CallbackInfo ci) {
+        if (level.isClientSide || this.is(newState.getBlock()) || !(this.getBlock() instanceof MachineBlock)) {
+            return;
+        }
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof MachineBlockEntity machine
+                && !machine.areDropsDisabled()
+                && be instanceof MachineMaintenanceHost host
+                && host.gc$isHardcoreComponentLayout()) {
+            host.gc$dropInstalledComponents(level, pos);
+        }
+    }
 
     @Inject(method = "onRemove", at = @At("TAIL"))
     private void handleFootprints(Level level, BlockPos pos, BlockState newState, boolean movedByPiston, CallbackInfo ci) {

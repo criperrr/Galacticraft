@@ -71,6 +71,7 @@ public class GCBlockEntityRenderer {
 
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_COLLECTOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_COMPRESSOR, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.GAS_COMPRESSOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_DECOMPRESSOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_STORAGE_MODULE, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_SEALER, GCMachineAnimationRenderer::new);

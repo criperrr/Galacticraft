@@ -292,11 +292,11 @@ public final class ClientRocketRemoteController {
         }
         gKeyWasDown = gDown;
 
-        boolean lDown = isKeyDown(window, GLFW.GLFW_KEY_L);
-        if (lDown && !lKeyWasDown) {
+        boolean gearDown = isKeyDown(window, GLFW.GLFW_KEY_N) || isKeyDown(window, GLFW.GLFW_KEY_L);
+        if (gearDown && !lKeyWasDown) {
             flags |= ModularRocketControlPayload.FLAG_TOGGLE_LANDING_GEAR;
         }
-        lKeyWasDown = lDown;
+        lKeyWasDown = gearDown;
 
         boolean xDown = isKeyDown(window, GLFW.GLFW_KEY_X);
         if (xDown && !xKeyWasDown) {
@@ -383,7 +383,7 @@ public final class ClientRocketRemoteController {
         // Bottom controls bar
         String hint = rocket.getFlightPhase() == ModularRocketFlightEntity.FlightPhase.LANDED
                 ? "[Espaço] Decolar Remotamente  |  [V] Câmera  |  [ESC] Desconectar"
-                : "[WASD] Atitude  [Espaço/Ctrl] Empuxo  [X] Corte  [L] Trem  [G] Estágio  [Shift+G] Auto  [V] Câm  [ESC] Sair";
+                : "[WASD] Atitude  [Espaço/Ctrl] Empuxo  [X] Corte  [N] Trem  [G] Estágio  [Shift+G] Auto  [V] Câm  [ESC] Sair";
         int hintW = font.width(hint) + 16;
         int hx = (w - hintW) / 2;
         int hy = h - 22;

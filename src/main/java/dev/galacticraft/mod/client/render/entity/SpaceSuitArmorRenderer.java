@@ -186,7 +186,7 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
                     model.applyChestAnimations(anim.wingDeploy);
                 }
                 if (model.rcsPod != null) {
-                    model.rcsPod.visible = inZeroG;
+                    model.rcsPod.visible = !dev.galacticraft.mod.content.item.EvaRcsTankItem.findEquippedRcsTank(entity).isEmpty();
                 }
 
                 // PASS 1: Opaque torso, PLSS, and arms
@@ -357,8 +357,13 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
         vc.addVertex(mat, x0, y0, z).setColor(255, 255, 255, 255).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0.0F, 0.0F, -1.0F);
     }
 
+    private static final ThreadLocal<net.minecraft.core.BlockPos.MutableBlockPos> RENDER_POS =
+            ThreadLocal.withInitial(net.minecraft.core.BlockPos.MutableBlockPos::new);
+
     private static boolean isEntityInBreathableAir(@NotNull LivingEntity entity) {
-        if (entity.level().isBreathable(entity.blockPosition().above())) {
+        net.minecraft.core.BlockPos.MutableBlockPos cursor = RENDER_POS.get();
+        cursor.set(Mth.floor(entity.getX()), Mth.floor(entity.getY()) + 1, Mth.floor(entity.getZ()));
+        if (entity.level().isBreathable(cursor)) {
             return true;
         }
         Minecraft mc = Minecraft.getInstance();

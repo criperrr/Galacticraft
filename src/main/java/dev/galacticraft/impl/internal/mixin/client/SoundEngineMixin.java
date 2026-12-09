@@ -26,9 +26,13 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.audio.Listener;
 import dev.galacticraft.impl.accessor.SoundSystemAccessor;
+import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.sounds.DiegeticSuitSound;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Final;
@@ -36,6 +40,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SoundEngine.class)
 @Environment(EnvType.CLIENT)
@@ -45,12 +52,52 @@ public abstract class SoundEngineMixin implements SoundSystemAccessor {
     private Listener listener;
     @Unique
     private float multiplier = 1.0f;
+    @Unique
+    private boolean gc$playingDiegeticSuitSound = false;
 
     @Shadow
     public abstract void updateCategoryVolume(SoundSource soundCategory, float volume);
 
+    @Unique
+    private static boolean gc$isDiegetic(SoundInstance instance) {
+        if (instance instanceof DiegeticSuitSound) {
+            return true;
+        }
+        ResourceLocation loc = instance != null ? instance.getLocation() : null;
+        return loc != null
+                && Constant.MOD_ID.equals(loc.getNamespace())
+                && loc.getPath().startsWith("suit.");
+    }
+
+    @Inject(method = "play", at = @At("HEAD"))
+    private void gc$markDiegeticSuitSoundStart(SoundInstance instance, CallbackInfo ci) {
+        this.gc$playingDiegeticSuitSound = gc$isDiegetic(instance);
+    }
+
+    @Inject(method = "play", at = @At("RETURN"))
+    private void gc$markDiegeticSuitSoundEnd(SoundInstance instance, CallbackInfo ci) {
+        this.gc$playingDiegeticSuitSound = false;
+    }
+
+    @Inject(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F", at = @At("HEAD"))
+    private void gc$markDiegeticTickStart(SoundInstance instance, CallbackInfoReturnable<Float> cir) {
+        if (gc$isDiegetic(instance)) {
+            this.gc$playingDiegeticSuitSound = true;
+        }
+    }
+
+    @Inject(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F", at = @At("RETURN"))
+    private void gc$markDiegeticTickEnd(SoundInstance instance, CallbackInfoReturnable<Float> cir) {
+        if (gc$isDiegetic(instance)) {
+            this.gc$playingDiegeticSuitSound = false;
+        }
+    }
+
     @ModifyReturnValue(method = "calculateVolume(FLnet/minecraft/sounds/SoundSource;)F", at = @At("RETURN"))
     private float galacticraft_adjustVolumeToAtmosphere(float original, float f, SoundSource soundSource) {
+        if (this.gc$playingDiegeticSuitSound) {
+            return original;
+        }
         if (this.multiplier != 1.0f && soundSource != SoundSource.MASTER) {
             return Mth.clamp(original * this.multiplier, 0.0f, 2.0f);
         }
@@ -59,6 +106,9 @@ public abstract class SoundEngineMixin implements SoundSystemAccessor {
 
     @ModifyExpressionValue(method = "play", at = @At(value = "INVOKE", target = "Ljava/util/List;isEmpty()Z"))
     private boolean galacticraft_hideSubtitles(boolean original) {
+        if (this.gc$playingDiegeticSuitSound) {
+            return original;
+        }
         return original || this.multiplier < 0.01f;
     }
 

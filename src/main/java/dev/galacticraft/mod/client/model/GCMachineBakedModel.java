@@ -83,7 +83,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             "composite_autoclave", "electrolytic_separator", "atmospheric_fractionator",
             "sabatier_chemical_reactor", "aero_refurbishment_bench",
             "chassis_bench", "electric_motor_bench", "wheel_locomotion_bench", "vehicle_accessories_bench",
-            "oxygen_collector", "oxygen_compressor", "oxygen_decompressor", "oxygen_storage_module",
+            "oxygen_collector", "oxygen_compressor", "gas_compressor", "oxygen_decompressor", "oxygen_storage_module",
             "oxygen_sealer", "oxygen_bubble_distributor", "oxygen_detector", "cryogenic_chamber",
             "research_workbench", "observatory_telescope", "geological_analyzer",
             "environmental_test_chamber", "zero_g_research_chamber", "aerospace_rd_terminal",

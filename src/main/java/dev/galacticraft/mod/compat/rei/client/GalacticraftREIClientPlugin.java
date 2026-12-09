@@ -52,6 +52,7 @@ import dev.galacticraft.mod.compat.rei.client.category.IsruProcessCategory;
 import dev.galacticraft.mod.compat.rei.client.category.MetallurgyProcessCategory;
 import dev.galacticraft.mod.compat.rei.client.display.CompressingDisplayVisibilityPredicate;
 import dev.galacticraft.mod.compat.rei.client.filler.EmergencyKitRecipeFiller;
+import dev.galacticraft.mod.compat.rei.client.filler.RcsRefillRecipeFiller;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.*;
 import dev.galacticraft.mod.content.GCBlocks;
@@ -103,6 +104,7 @@ import java.util.stream.Collectors;
 public class GalacticraftREIClientPlugin implements REIClientPlugin {
     private static final CraftingRecipeFiller<?>[] CRAFTING_RECIPE_FILLERS = new CraftingRecipeFiller[]{
             new EmergencyKitRecipeFiller(),
+            new RcsRefillRecipeFiller(),
     };
 
     @Override
@@ -122,6 +124,7 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.add(new MetallurgyProcessCategory(GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE, GCBlocks.COMPOSITE_AUTOCLAVE, Component.translatable(GCBlocks.COMPOSITE_AUTOCLAVE.getDescriptionId())));
         registry.add(new IsruProcessCategory(GalacticraftREIServerPlugin.ELECTROLYTIC, GCBlocks.ELECTROLYTIC_SEPARATOR, Component.translatable(GCBlocks.ELECTROLYTIC_SEPARATOR.getDescriptionId())));
         registry.add(new IsruProcessCategory(GalacticraftREIServerPlugin.SABATIER, GCBlocks.SABATIER_CHEMICAL_REACTOR, Component.translatable(GCBlocks.SABATIER_CHEMICAL_REACTOR.getDescriptionId())));
+        registry.add(new IsruProcessCategory(GalacticraftREIServerPlugin.GAS_PRESSURIZATION, GCBlocks.ATMOSPHERIC_FRACTIONATOR, Component.translatable("category.galacticraft.gas_pressurization")));
 
         registry.addWorkstations(GalacticraftREIServerPlugin.FABRICATION, EntryStacks.of(GCBlocks.CIRCUIT_FABRICATOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.COMPRESSING, EntryStacks.of(GCBlocks.COMPRESSOR));
@@ -138,6 +141,7 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.addWorkstations(GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE, EntryStacks.of(GCBlocks.COMPOSITE_AUTOCLAVE));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTROLYTIC, EntryStacks.of(GCBlocks.ELECTROLYTIC_SEPARATOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.SABATIER, EntryStacks.of(GCBlocks.SABATIER_CHEMICAL_REACTOR));
+        registry.addWorkstations(GalacticraftREIServerPlugin.GAS_PRESSURIZATION, EntryStacks.of(GCBlocks.GAS_COMPRESSOR), EntryStacks.of(GCBlocks.ATMOSPHERIC_FRACTIONATOR), EntryStacks.of(GCBlocks.OXYGEN_COMPRESSOR));
         registry.addWorkstations(BuiltinPlugin.FUEL, EntryStacks.of(GCBlocks.COMPRESSOR));
 
         for (CraftingRecipeFiller<?> filler : CRAFTING_RECIPE_FILLERS) {
@@ -175,6 +179,29 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
                 java.util.List.of(Helium3ProcessDisplay.gasAndCanister(Gases.SOLAR_VOLATILE_GAS, 50L), EntryIngredients.of(GCItems.SUPERCONDUCTING_COIL)),
                 java.util.List.of(Helium3ProcessDisplay.gasAndCanister(Gases.HELIUM_3, 20L), Helium3ProcessDisplay.gasAndCanister(Gases.HELIUM, 30L)),
                 "40k RPM | 20mB 3He + 30mB 4He"
+        ));
+
+        // Direct machine gas pressurization displays for Gas Compressor, EVA RCS Pack & Auxiliary Nitrogen Tank
+        registry.add(new IsruProcessDisplay(
+                GalacticraftREIServerPlugin.GAS_PRESSURIZATION,
+                java.util.List.of(EntryIngredients.of(GCItems.EVA_RCS_TANK), IsruProcessDisplay.pureFluid(Gases.NITROGEN, 2000L)),
+                java.util.List.of(EntryIngredients.of(dev.galacticraft.mod.content.item.EvaRcsTankItem.createFilledTank(GCItems.EVA_RCS_TANK, Gases.NITROGEN))),
+                "Gas Compressor | N2 100% Isp",
+                false
+        ));
+        registry.add(new IsruProcessDisplay(
+                GalacticraftREIServerPlugin.GAS_PRESSURIZATION,
+                java.util.List.of(EntryIngredients.of(GCItems.NITROGEN_TANK), IsruProcessDisplay.pureFluid(Gases.NITROGEN, 2000L)),
+                java.util.List.of(EntryIngredients.of(dev.galacticraft.mod.content.item.NitrogenTankItem.createFilled())),
+                "Gas Compressor | 224 bar N2",
+                false
+        ));
+        registry.add(new IsruProcessDisplay(
+                GalacticraftREIServerPlugin.GAS_PRESSURIZATION,
+                java.util.List.of(EntryIngredients.of(GCItems.EVA_RCS_TANK), IsruProcessDisplay.pureFluid(Gases.OXYGEN, 2000L)),
+                java.util.List.of(EntryIngredients.of(dev.galacticraft.mod.content.item.EvaRcsTankItem.createFilledTank(GCItems.EVA_RCS_TANK, Gases.OXYGEN))),
+                "Gas / O2 Compressor | O2 70% Isp",
+                false
         ));
 
         registry.registerDisplayGenerator(GalacticraftREIServerPlugin.CANNING, new CanningDisplayGenerator());

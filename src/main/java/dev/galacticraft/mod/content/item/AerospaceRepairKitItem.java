@@ -28,7 +28,6 @@ import dev.galacticraft.api.wear.PartWear;
 import dev.galacticraft.api.wear.PartWearService;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -81,15 +80,35 @@ public class AerospaceRepairKitItem extends Item {
 
         ItemStack target = findBestFieldRepairTarget(player, hand);
         if (target.isEmpty()) {
-            player.displayClientMessage(
-                    Component.translatable("message.galacticraft.repair_kit.nothing_to_repair").withStyle(ChatFormatting.YELLOW),
-                    true
-            );
+            // Distinguish between "all parts already at >= 85% field cap" vs "nothing worn at all"
+            boolean hasPartAboveFieldCap = hasAnyPartBetweenCapAndPristine(player, hand);
+            if (hasPartAboveFieldCap) {
+                player.displayClientMessage(
+                        Component.translatable("message.galacticraft.repair_kit.cap_reached", Math.round(PartWearService.FIELD_REPAIR_CAP))
+                                .withStyle(ChatFormatting.GOLD),
+                        true
+                );
+            } else {
+                player.displayClientMessage(
+                        Component.translatable("message.galacticraft.repair_kit.nothing_to_repair").withStyle(ChatFormatting.YELLOW),
+                        true
+                );
+            }
             return InteractionResultHolder.pass(kit);
         }
 
-        float before = PartWearService.getIntegrity(target);
-        if (!PartWearService.repairField(target)) {
+        // Prevent 1 charge from repairing an entire stack of 16 worn parts: split 1 unit if count > 1
+        ItemStack repairedItem = target;
+        boolean splitFromStack = target.getCount() > 1;
+        if (splitFromStack) {
+            repairedItem = target.split(1);
+        }
+
+        float before = PartWearService.getIntegrity(repairedItem);
+        if (!PartWearService.repairField(repairedItem)) {
+            if (splitFromStack) {
+                target.grow(1);
+            }
             player.displayClientMessage(
                     Component.translatable("message.galacticraft.repair_kit.cap_reached", Math.round(PartWearService.FIELD_REPAIR_CAP))
                             .withStyle(ChatFormatting.GOLD),
@@ -98,15 +117,57 @@ public class AerospaceRepairKitItem extends Item {
             return InteractionResultHolder.pass(kit);
         }
 
-        float after = PartWearService.getIntegrity(target);
+        if (splitFromStack && !player.getInventory().add(repairedItem)) {
+            player.drop(repairedItem, false);
+        }
+        // Sync GearInventory if a SpaceSuitModule or Accessory was repaired
+        if (repairedItem.getItem() instanceof SpaceSuitModule || repairedItem.getItem() instanceof EvaRcsTankItem) {
+            player.galacticraft$getGearInv().setChanged();
+        }
+
+        float after = PartWearService.getIntegrity(repairedItem);
         consumeCharge(player, hand, kit);
-        level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.55F, 1.35F);
+        level.playSound(null, player.blockPosition(), dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.PLAYERS, 0.65F, 1.05F);
         player.displayClientMessage(
-                Component.translatable("message.galacticraft.repair_kit.repaired", target.getHoverName(), Math.round(before), Math.round(after))
+                Component.translatable("message.galacticraft.repair_kit.repaired", repairedItem.getHoverName(), Math.round(before), Math.round(after))
                         .withStyle(ChatFormatting.GREEN),
                 true
         );
         return InteractionResultHolder.consume(kit);
+    }
+
+    private static boolean hasAnyPartBetweenCapAndPristine(@NotNull Player player, @NotNull InteractionHand kitHand) {
+        float cap = PartWearService.FIELD_REPAIR_CAP - PartWear.PRISTINE_EPSILON;
+        float pristine = PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON;
+        InteractionHand otherHand = kitHand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        ItemStack other = player.getItemInHand(otherHand);
+        if (PartWearService.isWearablePart(other)) {
+            float i = PartWearService.getIntegrity(other);
+            if (i >= cap && i < pristine) return true;
+        }
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack st = player.getItemBySlot(slot);
+            if (!st.isEmpty() && st.getItem() instanceof SpaceSuitPiece) {
+                float i = PartWearService.getIntegrity(st);
+                if (i >= cap && i < pristine) return true;
+            }
+        }
+        Container gear = player.galacticraft$getGearInv();
+        for (int idx = 0; idx < gear.getContainerSize(); idx++) {
+            ItemStack st = gear.getItem(idx);
+            if (!st.isEmpty() && PartWearService.isWearablePart(st)) {
+                float i = PartWearService.getIntegrity(st);
+                if (i >= cap && i < pristine) return true;
+            }
+        }
+        for (int idx = 0; idx < player.getInventory().items.size(); idx++) {
+            ItemStack st = player.getInventory().items.get(idx);
+            if (!st.isEmpty() && PartWearService.isWearablePart(st)) {
+                float i = PartWearService.getIntegrity(st);
+                if (i >= cap && i < pristine) return true;
+            }
+        }
+        return false;
     }
 
     /**

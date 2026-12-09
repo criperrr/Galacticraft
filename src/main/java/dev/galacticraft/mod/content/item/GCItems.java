@@ -272,7 +272,7 @@ public class GCItems {
     public static final Item TITANIUM_LEGGINGS = ITEMS.register(Constant.Item.TITANIUM_LEGGINGS, new ArmorItem(GCArmorMaterials.TITANIUM, ArmorItem.Type.LEGGINGS, new Item.Properties().stacksTo(1)));
     public static final Item TITANIUM_BOOTS = ITEMS.register(Constant.Item.TITANIUM_BOOTS, new ArmorItem(GCArmorMaterials.TITANIUM, ArmorItem.Type.BOOTS, new Item.Properties().stacksTo(1)));
 
-    public static final Item SENSOR_GLASSES = ITEMS.register(Constant.Item.SENSOR_GLASSES, new ArmorItem(GCArmorMaterials.SENSOR_GLASSES, ArmorItem.Type.HELMET, new Item.Properties().stacksTo(1)));
+    public static final Item SENSOR_GLASSES = ITEMS.register(Constant.Item.SENSOR_GLASSES, new SensorGlassesItem(GCArmorMaterials.SENSOR_GLASSES, new Item.Properties().stacksTo(1)));
 
     // SPACE SUITS — IVA LINE (2 TIERS, SLIM SKIN-ALIGNED, 0% WEIGHT PENALTY)
     public static final Item IVA_FLIGHT_HELMET = ITEMS.register(Constant.Item.IVA_FLIGHT_HELMET, new SpaceSuitArmorItem(dev.galacticraft.api.suit.SpaceSuitTier.IVA_FLIGHT, GCArmorMaterials.IVA_FLIGHT, ArmorItem.Type.HELMET, 18, new Item.Properties().stacksTo(1)));
@@ -338,16 +338,19 @@ public class GCItems {
     public static final Item ATOMIC_BATTERY = ITEMS.register(Constant.Item.ATOMIC_BATTERY, new AtomicBatteryItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
 
     // GALACTICRAFT INVENTORY
-    public static final Item SMALL_OXYGEN_TANK = ITEMS.register(Constant.Item.SMALL_OXYGEN_TANK, new OxygenTankItem(new Item.Properties(), (int) Galacticraft.CONFIG.smallOxygenTankCapacity()));
-    public static final Item MEDIUM_OXYGEN_TANK = ITEMS.register(Constant.Item.MEDIUM_OXYGEN_TANK, new OxygenTankItem(new Item.Properties(), (int) Galacticraft.CONFIG.mediumOxygenTankCapacity()));
-    public static final Item LARGE_OXYGEN_TANK = ITEMS.register(Constant.Item.LARGE_OXYGEN_TANK, new OxygenTankItem(new Item.Properties(), (int) Galacticraft.CONFIG.largeOxygenTankCapacity()));
+    public static final Item SMALL_OXYGEN_TANK = ITEMS.register(Constant.Item.SMALL_OXYGEN_TANK, new OxygenTankItem(new Item.Properties(), (int) Galacticraft.CONFIG.smallOxygenTankCapacity(), OxygenTankItem.PRESSURE_SMALL_BAR, 0.0F));
+    public static final Item MEDIUM_OXYGEN_TANK = ITEMS.register(Constant.Item.MEDIUM_OXYGEN_TANK, new OxygenTankItem(new Item.Properties(), (int) Galacticraft.CONFIG.mediumOxygenTankCapacity(), OxygenTankItem.PRESSURE_MEDIUM_BAR, 0.01F));
+    public static final Item LARGE_OXYGEN_TANK = ITEMS.register(Constant.Item.LARGE_OXYGEN_TANK, new OxygenTankItem(new Item.Properties(), (int) Galacticraft.CONFIG.largeOxygenTankCapacity(), OxygenTankItem.PRESSURE_LARGE_BAR, 0.025F));
     public static final Item INFINITE_OXYGEN_TANK = ITEMS.register(Constant.Item.INFINITE_OXYGEN_TANK, new InfiniteOxygenTankItem(new Item.Properties().rarity(Rarity.EPIC)));
+    public static final Item EVA_RCS_TANK = ITEMS.register(Constant.Item.EVA_RCS_TANK, new EvaRcsTankItem(new Item.Properties(), EvaRcsTankItem.DEFAULT_CAPACITY, false));
+    public static final Item INFINITE_RCS_TANK = ITEMS.register(Constant.Item.INFINITE_RCS_TANK, new EvaRcsTankItem(new Item.Properties().rarity(Rarity.EPIC), EvaRcsTankItem.DEFAULT_CAPACITY, true));
+    public static final Item NITROGEN_TANK = ITEMS.register(Constant.Item.NITROGEN_TANK, new NitrogenTankItem(new Item.Properties(), NitrogenTankItem.DEFAULT_CAPACITY));
 
-    public static final Item OXYGEN_MASK = ITEMS.register(Constant.Item.OXYGEN_MASK, new AccessoryItem(new Item.Properties()));
-    public static final Item OXYGEN_GEAR = ITEMS.register(Constant.Item.OXYGEN_GEAR, new AccessoryItem(new Item.Properties()));
+    public static final Item OXYGEN_MASK = ITEMS.register(Constant.Item.OXYGEN_MASK, new OxygenMaskItem(new Item.Properties()));
+    public static final Item OXYGEN_GEAR = ITEMS.register(Constant.Item.OXYGEN_GEAR, new OxygenGearItem(new Item.Properties()));
 
-    public static final Item FREQUENCY_MODULE = ITEMS.register(Constant.Item.FREQUENCY_MODULE, new AccessoryItem(new Item.Properties()));
-    public static final Item SHIELD_CONTROLLER = ITEMS.register(Constant.Item.SHIELD_CONTROLLER, new AccessoryItem(new Item.Properties()));
+    public static final Item FREQUENCY_MODULE = ITEMS.register(Constant.Item.FREQUENCY_MODULE, new FrequencyModuleItem(new Item.Properties()));
+    public static final Item SHIELD_CONTROLLER = ITEMS.register(Constant.Item.SHIELD_CONTROLLER, new ShieldControllerItem(new Item.Properties()));
 
     public static final ParachuteItem PARACHUTE = ITEMS.register(Constant.Item.PARACHUTE, new ParachuteItem(null, new Item.Properties().stacksTo(16)));
     public static final GCRegistry.ColorSet<ParachuteItem> DYED_PARACHUTES = ITEMS.registerColored(Constant.Item.PARACHUTE, color -> new ParachuteItem(color, new Item.Properties().stacksTo(16)));

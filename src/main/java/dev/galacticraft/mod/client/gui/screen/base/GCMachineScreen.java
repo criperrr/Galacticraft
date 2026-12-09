@@ -44,6 +44,7 @@ import dev.galacticraft.machinelib.impl.compat.vanilla.StorageSlot;
 import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.network.c2s.DumpMachineTankPayload;
 import dev.galacticraft.mod.network.c2s.SwapMachinePartPayload;
 import dev.galacticraft.mod.util.Translations;
 import dev.galacticraft.mod.wear.MachineMaintenanceMenuHost;
@@ -52,6 +53,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.renderer.v1.model.WrapperBakedModel;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.minecraft.ChatFormatting;
@@ -158,9 +160,13 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     protected boolean maintenanceDrawerOpen = false;
     private float smoothedEnergyRatio = -1.0F;
     protected float lastAnimSeconds = 0.0F;
+    private static final int TANK_DUMP_HEIGHT = 6;
+    private static final Component TANK_DUMP_LABEL = Component.translatable("ui.galacticraft.tank.dump_short");
+
     private final List<Component> energyTooltipBuffer = new ArrayList<>(4);
     private final List<Component> upgradeTooltipBuffer = new ArrayList<>(3);
     private final List<Component> maintenanceTooltipBuffer = new ArrayList<>(5);
+    private final List<Component> dumpTooltipBuffer = new ArrayList<>(3);
 
     protected GCMachineScreen(@NotNull Menu menu, @NotNull Component title) {
         super(menu, title, GCGuiSprites.TRANSPARENT);
@@ -208,6 +214,14 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         }
         MachineStatus status = this.menu.state.getStatus();
         return status != null && status.getType().isActive();
+    }
+
+    /**
+     * {@return whether the energy capacitor specifically is in a starved/missing-energy state}
+     */
+    protected boolean isEnergyAlert() {
+        MachineStatus status = this.menu.state.getStatus();
+        return status != null && status.getType() == MachineStatus.Type.MISSING_ENERGY;
     }
 
     /**
@@ -341,7 +355,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
             this.smoothedEnergyRatio = GCGuiAnimator.smooth(this.smoothedEnergyRatio, targetRatio, 0.22F);
         }
 
-        GCGuiTheme.drawCapacitor(graphics, x, y, OVERLAY_WIDTH, this.capacitorHeight, this.smoothedEnergyRatio, this.isMachineAlert(), this.isMachineActive(), this.lastAnimSeconds);
+        GCGuiTheme.drawCapacitor(graphics, x, y, OVERLAY_WIDTH, this.capacitorHeight, this.smoothedEnergyRatio, this.isEnergyAlert(), this.isMachineActive(), this.lastAnimSeconds);
 
         if (mouseIn(mouseX, mouseY, x - 1, y - 1, OVERLAY_WIDTH + 2, this.capacitorHeight + 2)) {
             this.energyTooltipBuffer.clear();
@@ -390,7 +404,147 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                 RenderSystem.enableDepthTest();
                 this.setTooltipForNextRenderPass(Lists.transform(tank.getTooltip(), Component::getVisualOrderText));
             }
+
+            if (this.showTankDumpButtons()) {
+                this.drawTankDumpButton(graphics, tank, tx, ty, tw, th, mouseX, mouseY);
+            }
         }
+    }
+
+    /**
+     * Subclasses may override this to hide the compact per-tank {@code DUMP} buttons.
+     */
+    protected boolean showTankDumpButtons() {
+        return true;
+    }
+
+    private int resolveTankDumpY(Tank tank, int bx, int bw) {
+        int ty = this.topPos + tank.getY();
+        int th = tank.getHeight();
+        int invTrayTop = this.findPlayerInventoryTrayTop();
+
+        // Preferred position: directly underneath the tank frame
+        int yBelowTank = ty + th + 2;
+        Slot blockingBelowTank = this.findIntersectingSlot(bx, yBelowTank, bw, TANK_DUMP_HEIGHT);
+        if (blockingBelowTank == null && yBelowTank + TANK_DUMP_HEIGHT <= invTrayTop) {
+            return yBelowTank;
+        }
+
+        // If a canister/bucket slot sits right beneath the tank, tuck cleanly below that slot
+        if (blockingBelowTank != null && blockingBelowTank.container != this.menu.playerInventory) {
+            int yBelowSlot = this.topPos + blockingBelowTank.y + 18;
+            if (yBelowSlot + TANK_DUMP_HEIGHT <= invTrayTop
+                    && this.findIntersectingSlot(bx, yBelowSlot, bw, TANK_DUMP_HEIGHT) == null) {
+                return yBelowSlot;
+            }
+            int yTightBelowSlot = this.topPos + blockingBelowTank.y + 17;
+            if (yTightBelowSlot + TANK_DUMP_HEIGHT <= invTrayTop + 1
+                    && this.findIntersectingSlot(bx, yTightBelowSlot, bw, TANK_DUMP_HEIGHT) == null) {
+                return yTightBelowSlot;
+            }
+        }
+
+        // Fallback: above the tank if bottom region is completely occupied
+        int yAboveTank = ty - TANK_DUMP_HEIGHT - 2;
+        if (yAboveTank >= this.topPos + 17
+                && this.findIntersectingSlot(bx, yAboveTank, bw, TANK_DUMP_HEIGHT) == null) {
+            return yAboveTank;
+        }
+
+        return ty + th - TANK_DUMP_HEIGHT;
+    }
+
+    private int findPlayerInventoryTrayTop() {
+        for (Slot slot : this.menu.slots) {
+            if (slot.container == this.menu.playerInventory && slot.getContainerSlot() == 9) {
+                return this.topPos + slot.y - 3;
+            }
+        }
+        return this.topPos + this.imageHeight - 4;
+    }
+
+    private @Nullable Slot findIntersectingSlot(int rx, int ry, int rw, int rh) {
+        for (Slot slot : this.menu.slots) {
+            int sx = this.leftPos + slot.x - 1;
+            int sy = this.topPos + slot.y - 1;
+            if (rx < sx + 18 && rx + rw > sx && ry < sy + 18 && ry + rh > sy) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    private void drawTankDumpButton(GuiGraphics graphics, Tank tank, int tx, int ty, int tw, int th, int mouseX, int mouseY) {
+        int bx = tx - 1;
+        int bw = tw + 2;
+        int by = this.resolveTankDumpY(tank, bx, bw);
+        boolean hasContent = tank.getAmount() > 0L;
+        boolean dumpHovered = mouseIn(mouseX, mouseY, bx, by, bw, TANK_DUMP_HEIGHT);
+
+        int bgColor;
+        int borderColor;
+        int textColor;
+        if (!hasContent) {
+            bgColor = 0xFF131821;
+            borderColor = 0xFF273140;
+            textColor = 0xFF475468;
+        } else if (dumpHovered) {
+            bgColor = 0xFF471822;
+            borderColor = GCGuiTheme.CORAL;
+            textColor = 0xFFFFFFFF;
+        } else {
+            bgColor = 0xFF1E1821;
+            borderColor = 0xFF6B3540;
+            textColor = 0xFFE08C8C;
+        }
+
+        graphics.fill(bx + 1, by + 1, bx + bw - 1, by + TANK_DUMP_HEIGHT - 1, bgColor);
+        GCGuiTheme.drawOutline(graphics, bx, by, bw, TANK_DUMP_HEIGHT, borderColor);
+        GCGuiTheme.drawScaledText(graphics, this.font, TANK_DUMP_LABEL,
+                bx + bw / 2, by + 1, textColor, 0.48F, 1, bw - 2);
+
+        if (dumpHovered) {
+            this.dumpTooltipBuffer.clear();
+            this.dumpTooltipBuffer.add(Component.translatable("ui.galacticraft.tank.dump_title")
+                    .withStyle(hasContent ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
+            if (hasContent) {
+                FluidVariant variant = tank.createVariant();
+                long mb = Math.max(1L, (tank.getAmount() * 1000L) / FluidConstants.BUCKET);
+                this.dumpTooltipBuffer.add(FluidVariantAttributes.getName(variant).copy()
+                        .append(Component.literal(" (" + mb + " mB)"))
+                        .withStyle(ChatFormatting.GRAY));
+                this.dumpTooltipBuffer.add(Component.translatable("ui.galacticraft.tank.dump_hint")
+                        .withStyle(ChatFormatting.YELLOW));
+            } else {
+                this.dumpTooltipBuffer.add(Component.translatable("ui.galacticraft.tank.dump_empty")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+            this.setTooltipForNextRenderPass(Lists.transform(this.dumpTooltipBuffer, Component::getVisualOrderText));
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.showTankDumpButtons()) {
+            for (Tank tank : this.menu.tanks) {
+                int tw = tank.getWidth();
+                int th = tank.getHeight();
+                if (tw <= 0 || th <= 0) {
+                    continue;
+                }
+                int bx = this.leftPos + tank.getX() - 1;
+                int bw = tw + 2;
+                int by = this.resolveTankDumpY(tank, bx, bw);
+                if (mouseIn(mouseX, mouseY, bx, by, bw, TANK_DUMP_HEIGHT)) {
+                    if (tank.getAmount() > 0L) {
+                        ClientPlayNetworking.send(new DumpMachineTankPayload(this.menu.be.getBlockPos(), tank.getIndex()));
+                        this.playButtonSound();
+                    }
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private int getUpgradeTabY() {
@@ -927,7 +1081,9 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                             WearState ws = slot.wearState();
                             Component stateComp = Component.translatable(ws.translationKey()).withStyle(ws.chatFormatting());
                             this.maintenanceTooltipBuffer.add(Component.translatable("tooltip.galacticraft.part_wear", slot.integrityPct(), stateComp).withStyle(ChatFormatting.GRAY));
-                            this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.click_swap").withStyle(ChatFormatting.DARK_GRAY));
+                            if (!maintSnap.wearDisabled()) {
+                                this.maintenanceTooltipBuffer.add(Component.translatable("ui.galacticraft.maintenance.click_swap").withStyle(ChatFormatting.DARK_GRAY));
+                            }
                         }
                         graphics.renderComponentTooltip(this.font, this.maintenanceTooltipBuffer, mouseX, mouseY);
                         return;

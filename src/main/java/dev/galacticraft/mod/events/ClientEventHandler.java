@@ -63,8 +63,10 @@ public class ClientEventHandler {
         WorldRenderEvents.AFTER_TRANSLUCENT.register(RocketPartPlacementPreviewRenderer::render);
         ClientTickEvents.END_WORLD_TICK.register(ClientEventHandler::tickFootprints);
         MachineStatusEvents.MACHINE_STATUS_CHANGED.register(GCSoundManager::onStatusChanged);
+        HudRenderCallback.EVENT.register(dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay::onHudRender);
         HudRenderCallback.EVENT.register(OxygenOverlay::onHudRender);
         HudRenderCallback.EVENT.register(EnvironmentHudOverlay::onHudRender);
+        HudRenderCallback.EVENT.register(dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay::onHudRender);
         HudRenderCallback.EVENT.register(RocketOverlay::onHudRender);
         HudRenderCallback.EVENT.register(LanderOverlay::onRenderHud);
         HudRenderCallback.EVENT.register(CountdownOverlay::renderCountdown);
@@ -85,6 +87,11 @@ public class ClientEventHandler {
         PlatformHologramRenderer.clearCache();
         HangarTerminalBlockEntity.clearClientTerminals();
         dev.galacticraft.mod.client.gui.screen.manual.AerospaceTabletAnimator.reset();
+        dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
+        dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
+        dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
+        dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
+        dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
         Holder<CelestialBody<?, ?>> holder = level.galacticraft$getCelestialBody();
         if (holder != null && holder.value().isSatellite()) {
             DimensionRenderingRegistry.registerSkyRenderer(level.dimension(), SatelliteSkyRenderer.INSTANCE);
@@ -95,6 +102,9 @@ public class ClientEventHandler {
         OxygenOverlay.clientTick();
         LanderOverlay.clientTick();
         ClientDifficultyState.clientTick(client);
+        dev.galacticraft.mod.client.sounds.ClientAcousticController.clientTick(client);
+        dev.galacticraft.mod.client.sounds.ClientHazardAudioController.clientTick(client);
+        dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.clientTick(client);
         GCKeyBinds.handleKeybinds(client);
     }
 

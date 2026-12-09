@@ -262,7 +262,11 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
         this.tag(GCItemTags.ACCESSORIES)
                 .addTag(GCItemTags.FREQUENCY_MODULES)
                 .addTag(GCItemTags.PARACHUTES)
-                .addTag(GCItemTags.SHIELD_CONTROLLERS);
+                .addTag(GCItemTags.SHIELD_CONTROLLERS)
+                .add(GCItems.EVA_RCS_TANK)
+                .add(GCItems.INFINITE_RCS_TANK)
+                .add(GCItems.NITROGEN_TANK)
+                .add(GCItems.SENSOR_GLASSES);
 
         this.tag(GCItemTags.BATTERIES)
                 .add(GCItems.BATTERY)

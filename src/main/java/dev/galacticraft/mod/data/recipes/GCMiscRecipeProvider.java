@@ -30,6 +30,7 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.data.EmiDefaultRecipeProvider;
 import dev.galacticraft.mod.recipe.EmergencyKitRecipe;
+import dev.galacticraft.mod.recipe.RcsRefillRecipe;
 import dev.galacticraft.mod.tag.GCItemTags;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
@@ -270,6 +271,7 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
 
         SpecialRecipeBuilder.special(EmergencyKitRecipe::new).save(output, Constant.Item.EMERGENCY_KIT);
         EmiDefaultRecipeProvider.add(Constant.id("/" + Constant.Recipe.Serializer.EMERGENCY_KIT));
+        SpecialRecipeBuilder.special(RcsRefillRecipe::new).save(output, "rcs_refill");
 
 
         // Misc crafting materials

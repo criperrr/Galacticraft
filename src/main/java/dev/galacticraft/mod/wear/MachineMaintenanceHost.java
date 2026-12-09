@@ -75,6 +75,8 @@ public interface MachineMaintenanceHost {
 
     void gc$dropInstalledComponents(@NotNull Level level, @NotNull BlockPos pos);
 
+    void gc$clearInstalledComponents();
+
     /**
      * Advances fractional throttle accumulator for non-solar machines operating below 100% efficiency.
      *

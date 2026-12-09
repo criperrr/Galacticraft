@@ -312,5 +312,76 @@
         "stream": false
       }
     ]
+  },
+  "suit.geiger_click": {
+    "subtitle": "subtitles.galacticraft.suit.geiger_click",
+    "sounds": [
+      "galacticraft:suit/geiger_click1",
+      "galacticraft:suit/geiger_click2",
+      "galacticraft:suit/geiger_click3"
+    ]
+  },
+  "suit.decompression_alarm": {
+    "subtitle": "subtitles.galacticraft.suit.decompression_alarm",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/decompression_alarm",
+        "stream": false
+      }
+    ]
+  },
+  "suit.thermal_alert": {
+    "subtitle": "subtitles.galacticraft.suit.thermal_alert",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/thermal_alert",
+        "stream": false
+      }
+    ]
+  },
+  "suit.repair_tool": {
+    "subtitle": "subtitles.galacticraft.suit.repair_tool",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/repair_tool",
+        "stream": false
+      }
+    ]
+  },
+  "suit.visor_seal": {
+    "subtitle": "subtitles.galacticraft.suit.visor_seal",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/visor_seal",
+        "stream": false
+      }
+    ]
+  },
+  "suit.rcs_thruster": {
+    "subtitle": "subtitles.galacticraft.suit.rcs_thruster",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/rcs_thruster",
+        "stream": false
+      }
+    ]
+  },
+  "suit.oxygen_low": {
+    "subtitle": "subtitles.galacticraft.suit.oxygen_low",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/oxygen_low",
+        "stream": false
+      }
+    ]
+  },
+  "suit.shield_overload": {
+    "subtitle": "subtitles.galacticraft.suit.shield_overload",
+    "sounds": [
+      {
+        "name": "galacticraft:suit/shield_overload",
+        "stream": false
+      }
+    ]
   }
 }

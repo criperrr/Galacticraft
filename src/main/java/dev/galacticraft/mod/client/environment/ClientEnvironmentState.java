@@ -53,4 +53,8 @@ public final class ClientEnvironmentState {
     public static boolean shouldShowHud() {
         return latest != null && latest.hasFlag(PlayerEnvironmentSyncPayload.FLAG_SHOW_HUD);
     }
+
+    public static float getAccumulatedDoseMSv() {
+        return latest != null ? latest.accumulatedDoseMSv() : 0.0F;
+    }
 }

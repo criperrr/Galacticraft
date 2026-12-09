@@ -57,8 +57,10 @@ public class GCKeyBinds {
     public static final KeyMapping OPEN_AEROSPACE_MANUAL = new KeyMapping(Translations.Keybindings.OPEN_AEROSPACE_MANUAL, GLFW.GLFW_KEY_G, CATEGORY_GALACTICRAFT);
     public static final KeyMapping CYCLE_ROCKET_SYMMETRY = new KeyMapping("key.galacticraft.cycle_rocket_symmetry", GLFW.GLFW_KEY_R, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_LES_ABORT = new KeyMapping("key.galacticraft.rocket_les_abort", GLFW.GLFW_KEY_BACKSPACE, CATEGORY_GALACTICRAFT);
-    public static final KeyMapping ROCKET_LANDING_GEAR = new KeyMapping("key.galacticraft.rocket_landing_gear", GLFW.GLFW_KEY_V, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping ROCKET_LANDING_GEAR = new KeyMapping("key.galacticraft.rocket_landing_gear", GLFW.GLFW_KEY_N, CATEGORY_GALACTICRAFT);
     public static final KeyMapping TOGGLE_SUIT_VISOR = new KeyMapping("key.galacticraft.toggle_suit_visor", GLFW.GLFW_KEY_V, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping TOGGLE_EVA_RCS = new KeyMapping("key.galacticraft.toggle_eva_rcs", GLFW.GLFW_KEY_H, CATEGORY_GALACTICRAFT);
+    public static final KeyMapping RCS_STABILIZE = new KeyMapping("key.galacticraft.rcs_stabilize", GLFW.GLFW_KEY_Z, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_ENGINE_CUTOFF = new KeyMapping("key.galacticraft.rocket_engine_cutoff", GLFW.GLFW_KEY_X, CATEGORY_GALACTICRAFT);
     public static final KeyMapping ROCKET_DEPLOY_PAYLOAD = new KeyMapping("key.galacticraft.rocket_deploy_payload", GLFW.GLFW_KEY_J, CATEGORY_GALACTICRAFT);
     public static final KeyMapping OPEN_VEHICLE_PANEL = new KeyMapping("key.galacticraft.vehicle_panel", GLFW.GLFW_KEY_P, CATEGORY_GALACTICRAFT);
@@ -81,6 +83,8 @@ public class GCKeyBinds {
         KeyBindingHelper.registerKeyBinding(ROCKET_LES_ABORT);
         KeyBindingHelper.registerKeyBinding(ROCKET_LANDING_GEAR);
         KeyBindingHelper.registerKeyBinding(TOGGLE_SUIT_VISOR);
+        KeyBindingHelper.registerKeyBinding(TOGGLE_EVA_RCS);
+        KeyBindingHelper.registerKeyBinding(RCS_STABILIZE);
         KeyBindingHelper.registerKeyBinding(ROCKET_ENGINE_CUTOFF);
         KeyBindingHelper.registerKeyBinding(ROCKET_DEPLOY_PAYLOAD);
         KeyBindingHelper.registerKeyBinding(OPEN_VEHICLE_PANEL);
@@ -112,6 +116,8 @@ public class GCKeyBinds {
                 while (ROCKET_LANDING_GEAR.consumeClick()) {
                 }
                 while (TOGGLE_SUIT_VISOR.consumeClick()) {
+                }
+                while (TOGGLE_EVA_RCS.consumeClick()) {
                 }
                 while (ROCKET_ENGINE_CUTOFF.consumeClick()) {
                 }
@@ -153,6 +159,7 @@ public class GCKeyBinds {
                         }
                     } else {
                         while (TOGGLE_SUIT_VISOR.consumeClick()) {
+                            ClientPlayNetworking.send(new ToggleVisorPayload(Screen.hasShiftDown()));
                         }
                     }
                     while (ROCKET_ENGINE_CUTOFF.consumeClick()) {
@@ -188,6 +195,12 @@ public class GCKeyBinds {
                     }
                     while (TOGGLE_SUIT_VISOR.consumeClick()) {
                         ClientPlayNetworking.send(new ToggleVisorPayload(Screen.hasShiftDown()));
+                    }
+                    while (TOGGLE_EVA_RCS.consumeClick()) {
+                        ClientPlayNetworking.send(new dev.galacticraft.mod.network.c2s.RcsThrustPayload(
+                                dev.galacticraft.mod.network.c2s.RcsThrustPayload.MODE_TOGGLE,
+                                1.0F
+                        ));
                     }
                 }
                 while (OPEN_VEHICLE_PANEL.consumeClick()) {

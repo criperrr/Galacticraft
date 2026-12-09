@@ -622,6 +622,145 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.maintenance.all_short", "TUDO");
         builder.add("ui.galacticraft.maintenance.swap_all_tip", "Instala peças ausentes e substitui peças gastas do inventário");
         builder.add("ui.galacticraft.maintenance.easy_mode", "FÁCIL (0x DESG.)");
+
+        // Fase 4: EVA RCS (SAFER), Acessórios Realistas, Legendas de Áudio Diegético, Óculos de Sensor & Manual 3D
+        builder.add(GCItems.EVA_RCS_TANK, "Propulsor EVA RCS (SAFER)");
+        builder.add(GCItems.INFINITE_RCS_TANK, "Propulsor EVA RCS Infinito");
+        builder.add(GCItems.NITROGEN_TANK, "Tanque Auxiliar de Nitrogênio (N2)");
+        builder.add("tooltip.galacticraft.nitrogen_tank.amount", "Nitrogênio (N2): %s (%s/%s bar)");
+        builder.add("tooltip.galacticraft.nitrogen_tank.usage", "Equipe nos Acessórios (slots 4-7) junto ao EVA RCS como reserva extra de N2 (100% Isp)");
+        builder.add(GCBlocks.GAS_COMPRESSOR, "Compressor de Gás");
+        builder.add(GCBlocks.GAS_COMPRESSOR.getDescriptionId() + ".description", "Compressor universal de gases pressurizados. Aceita qualquer gás por tubulação ou canisters e abastece tanques compatíveis (O2, N2, EVA RCS e futuros cilindros).");
+        builder.add(Translations.MachineStatus.COMPRESSING_GAS, "Comprimindo Gás");
+        builder.add(Translations.MachineStatus.NOT_ENOUGH_GAS, "Gás Insuficiente");
+        builder.add(Translations.MachineStatus.MISSING_GAS_TANK, "Sem Tanque de Gás");
+        builder.add(Translations.MachineStatus.INCOMPATIBLE_GAS, "Gás Incompatível");
+        builder.add("tooltip.galacticraft.nitrogen_tank.refill", "Recarregue no Compressor de Gás, Fracionador Atmosférico ou na Bancada com Canister de Nitrogênio");
+        builder.add("category.galacticraft.gas_pressurization", "Pressurização de Gás (Compressor de Gás)");
+        builder.add("jei.galacticraft.rcs_refill_info", "Use o Compressor de Gás (insira qualquer gás via tubulação ou Canister de Fluido e coloque o tanque no slot de abastecimento) para pressurizar o Propulsor EVA RCS (N2 100% Isp / O2 70% Isp), Tanque Auxiliar de Nitrogênio, Tanques de O2 ou futuros cilindros. Também recarregável na Bancada com Canister de N2/O2.");
+        builder.add("key.galacticraft.toggle_eva_rcs", "Ativar/Desativar Propulsor EVA RCS");
+        builder.add("key.galacticraft.rcs_stabilize", "Freio Inercial EVA RCS");
+        builder.add("tooltip.galacticraft.rcs.propellant", "Propelente: %s");
+        builder.add("tooltip.galacticraft.rcs.pressure_gas", "Pressão: %s/%s bar [%s]");
+        builder.add("tooltip.galacticraft.rcs.usage_hint", "Acessórios + Peitoral EVA | [H] Liga/Desliga | 0g 6-DOF e Baixa Gravidade (<=0,45g) Espaço | [Z] Freio");
+        builder.add("message.galacticraft.rcs.missing_hardware", "O EVA RCS exige um Peitoral EVA e o Propulsor EVA RCS nos slots de Acessórios (4-7).");
+        builder.add("message.galacticraft.rcs.disabled", "EVA RCS: DESLIGADO [Pressione H para ativar]");
+        builder.add("message.galacticraft.rcs.enabled_zerog", "EVA RCS: ATIVO [0g 6-DOF | WASD + Espaço/Shift | Z Freio]");
+        builder.add("message.galacticraft.rcs.enabled_lowg", "EVA RCS: ATIVO [Baixa Gravidade | Segure Espaço no ar | Z Amortecer]");
+        builder.add("message.galacticraft.rcs.enabled_highg", "EVA RCS: ARMADO [Gravidade alta >0,45g — opera em 0g e baixa gravidade]");
+        builder.add("ui.galacticraft.suit.tab_gear", "EQUIPAMENTO");
+        builder.add("ui.galacticraft.suit.tab_plss", "MOCHILA %s/4");
+        builder.add("ui.galacticraft.suit.rotate_hint", "Inverter Frente / Costas (ou arraste para girar 360°)");
+        builder.add("ui.galacticraft.suit.creative_btn", "TRAJE / PLSS");
+        builder.add("ui.galacticraft.tank.dump_short", "DUMP");
+        builder.add("ui.galacticraft.tank.dump_title", "Esvaziar Tanque");
+        builder.add("ui.galacticraft.tank.dump_hint", "Clique para limpar este tanque");
+        builder.add("ui.galacticraft.tank.dump_empty", "Tanque já está vazio");
+        builder.add("tooltip.galacticraft.shield_controller.depleted", "Status: DESCARREGADO (Recarregue no Módulo de Energia)");
+        builder.add("tooltip.galacticraft.shield_controller.active_bonuses", "Campo Ativo: -60/+120°C | +100 atm | +25% Rad | +1 Ácido");
+        builder.add("tooltip.galacticraft.shield_controller.requires_suit", "Amplifica o Traje Espacial equipado (0 gJ em espera; drena só sob perigo)");
+        builder.add("message.galacticraft.shield_controller.collapsed", "[ESCUDO] Campo ativo colapsou (0 gJ) - recarregue o Controlador de Escudo!");
+        builder.add("tooltip.galacticraft.frequency_module.channel", "Canal de Rádio UHF: %s");
+        builder.add("tooltip.galacticraft.frequency_module.desc", "Restaura áudio externo no vácuo via sensores acústicos");
+        builder.add("tooltip.galacticraft.frequency_module.scan_hint", "Shift + Botão Direito: Alterna canal e varre beacons próximos (256-512m)");
+        builder.add("message.galacticraft.frequency_module.beacon_locked", "[UHF %s] Sinal Detectado: %s - %sm %s");
+        builder.add("message.galacticraft.frequency_module.no_beacon", "[UHF %s] Nenhum beacon detectado em %sm");
+        builder.add("tooltip.galacticraft.oxygen_mask.role", "Vedação facial respiratória para exploração IVA ou sem capacete");
+        builder.add("tooltip.galacticraft.oxygen_mask.suit_note", "Opcional com capacete de Traje Espacial fechado (visor integrado)");
+        builder.add("tooltip.galacticraft.oxygen_gear.role", "Regulador umbilical de O2 (obrigatório em IVA / sem traje)");
+        builder.add("tooltip.galacticraft.oxygen_gear.eva_scrubber", "Upgrade EVA: Scrubber CO2 Circuito Fechado (-30% gasto O2)");
+        builder.add("tooltip.galacticraft.oxygen_tank.pressure_duration", "Pressão: %s/%s bar | EVA Est.: ~%s");
+        builder.add("tooltip.galacticraft.oxygen_tank.mass_1g", "Peso em 1,0g: -%s%% velocidade (0%% em 0g / Fácil)");
+        builder.add("tooltip.galacticraft.oxygen_tank.hud_bar_time", "%s bar (~%s restantes)");
+        builder.add("tooltip.galacticraft.sensor_glasses.inspect", "HUD de Engenheiro Aeroespacial: inspeciona energia, fluido e desgaste ao olhar");
+        builder.add("tooltip.galacticraft.sensor_glasses.hardcore", "Upgrade Hardcore: desbloqueia telemetria numérica de temp/pressão/rad");
+        builder.add("tooltip.galacticraft.sensor_glasses.slot_hint", "Cabe no slot de Capacete ou nos slots de Acessórios (4-7)");
+        builder.add("tooltip.galacticraft.infinite", "INFINITO");
+        builder.add("tooltip.galacticraft.suit.visor_button.toggle", "Clique: Abrir/Fechar Visor (V)");
+        builder.add("tooltip.galacticraft.suit.visor_button.auto_on", "Shift+Clique: Auto-Visor [LIGADO]");
+        builder.add("tooltip.galacticraft.suit.visor_button.auto_off", "Shift+Clique: Auto-Visor [DESLIGADO]");
+        builder.add("ui.galacticraft.suit.visor_none", "VISOR --");
+        builder.add("ui.galacticraft.suit.telemetry_rad", "RAD: %s%%");
+        builder.add("ui.galacticraft.suit.acid_full", "ÁCIDO: TOTAL");
+        builder.add("ui.galacticraft.suit.acid_part", "ÁCIDO: PARC.");
+        builder.add("ui.galacticraft.suit.acid_none", "ÁCIDO: NENHUM");
+        builder.add("tooltip.galacticraft.refurbish.part_input.title", "Entrada de Peça Aeroespacial (4 Domínios)");
+        builder.add("tooltip.galacticraft.refurbish.part_input.desc", "Insira Trajes, Módulos, Peças de Veículos, Máquinas ou Foguetes gastos");
+        builder.add("tooltip.galacticraft.refurbish.mat_input.title", "Material de Reparo ou Revestimento");
+        builder.add("tooltip.galacticraft.refurbish.mat_input.repair", "Reparo: Chapas Alumínio/Aço/Titânio, Nióbio, Placa Ablativa");
+        builder.add("tooltip.galacticraft.refurbish.mat_input.coat", "Revestimento Foguete: Chumbo, Ablativa, SOFI, Lonsdaleíta, C-103");
+        builder.add("message.galacticraft.antirad.no_dose", "[MED] Dose de radiação já está nominal (0 mSv)");
+        builder.add("message.galacticraft.rocket.landing_gear.deployed", "[TREM DE POUSO] Estendido");
+        builder.add("message.galacticraft.rocket.landing_gear.retracted", "[TREM DE POUSO] Recolhido");
+        builder.add("message.galacticraft.rocket.landing_gear.missing", "[TREM DE POUSO] Módulo landing_gear não equipado neste foguete.");
+
+        // Legendas de Áudio Diegético do Traje
+        builder.add("subtitles.galacticraft.suit.geiger_click", "Estalos do contador Geiger");
+        builder.add("subtitles.galacticraft.suit.decompression_alarm", "Alarme de descompressão do traje");
+        builder.add("subtitles.galacticraft.suit.thermal_alert", "Alerta térmico do traje");
+        builder.add("subtitles.galacticraft.suit.repair_tool", "Ferramenta de reparo aeroespacial");
+        builder.add("subtitles.galacticraft.suit.visor_seal", "Visor do capacete trava");
+        builder.add("subtitles.galacticraft.suit.rcs_thruster", "Propulsores RCS de gás frio disparam");
+        builder.add("subtitles.galacticraft.suit.oxygen_low", "Alerta de oxigênio baixo");
+        builder.add("subtitles.galacticraft.suit.shield_overload", "Campo do escudo ativo colapsa");
+
+        // Manual 3D — Entradas da Fase 4 (Dificuldades, Perigos Ambientais, Trajes/RCS/Acessórios, Desgaste Unificado)
+        builder.add("manual.galacticraft.entry.difficulty_profiles.title", "Perfis de Dificuldade (Fácil / Normal / Hardcore)");
+        builder.add("manual.galacticraft.entry.difficulty_profiles.h1", "Escolha o Nível de Simulação Aeroespacial");
+        builder.add("manual.galacticraft.entry.difficulty_profiles.body1", "O Galacticraft 5 adapta sobrevivência planetária, HUD telemétrico, consumo metabólico de O2 e desgaste de peças em três perfis alteráveis a qualquer momento via /galacticraft difficulty: FÁCIL (HUD guiado completo, 0x desgaste, perigos suaves), NORMAL (telemetria essencial, sobrevivência realista equilibrada, 1 peça pré-instalada por máquina) e HARDCORE (HUD minimalista desbloqueável com Óculos de Sensor, dose de radiação persistente, montagem manual 3x3 de células e 1,75x desgaste).");
+        builder.add("manual.galacticraft.entry.difficulty_profiles.info1", "Dica: Equipe os Óculos de Sensor em um slot de Acessório no modo Hardcore para inspecionar máquinas ao vivo e restaurar a telemetria numérica ambiental.");
+
+        builder.add("manual.galacticraft.entry.planetary_hazards.title", "Perigos Planetários e Medicina Anti-Radiação");
+        builder.add("manual.galacticraft.entry.planetary_hazards.h1", "Temperatura, Pressão e Radiação Ionizante");
+        builder.add("manual.galacticraft.entry.planetary_hazards.body1", "Cada corpo celeste simula temperaturas reais NASA/JPL sincronizadas 1:1 com o ângulo solar do planeta, pressão barométrica (vácuo 0 atm, Vênus 92 atm e núcleos abissais de Gigantes Gasosos até 211+ atm) e radiação ionizante (até 500 mSv/h em Io e 225 mSv/h em Europa, enquanto Calisto fica segura fora dos cinturões de Júpiter!). Habitats selados, rovers pressurizados, foguetes e cavernas profundas neutralizam os perigos.");
+        builder.add("manual.galacticraft.entry.planetary_hazards.warn1", "Monitore sua temperatura corporal (37C nominal) e dose acumulada (0-1000 mSv). Carregar um Núcleo Radioisotópico sem blindagem adiciona +12 mSv/h locais.");
+        builder.add("manual.galacticraft.entry.planetary_hazards.h2", "Contramedidas e Descontaminação");
+        builder.add("manual.galacticraft.entry.planetary_hazards.body2", "No modo Normal a radiação decai lentamente em abrigo; no Hardcore a dose acumulada é persistente e exige tratamento médico. Leve Pílulas Anti-Radiação (-250 mSv) e Injetores Rad-Away (-600 mSv + cura de debuffs) em missões jovianas.");
+        builder.add("manual.galacticraft.entry.planetary_hazards.tip2", "Preste atenção nos alertas diegéticos do capacete: o contador Geiger acelera com a taxa mSv/h e vinhetas sutis de geada/calor/estática avisam antes do dano começar.");
+
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.title", "Trajes 3D IVA/EVA, Propulsor RCS e Acessórios");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.h1", "Linha Dupla IVA vs. EVA e Vedação do Visor");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.body1", "Os trajes espaciais dividem-se em 2 Tiers IVA leves (0% peso, 3x-4x tempo de fuga no vácuo) e 4 Tiers EVA pesados (Orbital, Crio-Térmico, Hiperbárico, Mk.IV Espaço Profundo) com mochila PLSS 3D e visor animado (tecla V; Shift+V alterna Auto-Visor). Capacetes fechados integram vedação facial, peitorais EVA integram roteamento PLSS básico e os slots 8-11 recebem 4 módulos de melhoria (Pressão, Térmico, Radiação e Auxiliar).");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.tip1", "A proteção escala por peças equipadas (1/4=20%, 2/4=45%, 3/4=70%, 4/4=100% hermético). Abrir o visor permite comer, mas quebra a vedação no vácuo!");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.flow_title", "Progressão de Trajes Espaciais");
+        builder.add("manual.galacticraft.flow.suit.s1", "IVA Voo / Atmosférico");
+        builder.add("manual.galacticraft.flow.suit.d1", "0% peso, cabines pressurizadas, Titã e nuvens de Vênus");
+        builder.add("manual.galacticraft.flow.suit.s2", "Tier 1: EVA Orbital");
+        builder.add("manual.galacticraft.flow.suit.d2", "Vácuo contínuo (-120..+120C), Lua, Marte, Órbita e Asteroides");
+        builder.add("manual.galacticraft.flow.suit.s3", "Tier 2: Crio-Térmico");
+        builder.add("manual.galacticraft.flow.suit.d3", "-220..+280C, 55% Rad, Mercúrio, Calisto, Encélado e Titã");
+        builder.add("manual.galacticraft.flow.suit.s4", "Tier 3: Hiperbárico");
+        builder.add("manual.galacticraft.flow.suit.d4", "250 atm + Ácido Total, -250..+520C, Superfície de Vênus e Saturno");
+        builder.add("manual.galacticraft.flow.suit.s5", "Tier 4: Mk.IV Profundo");
+        builder.add("manual.galacticraft.flow.suit.d5", "500 atm, 98% Rad, -270..+700C, Io, Europa e Gigantes Gasosos");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.flow_cap", "Combine qualquer tier com Selo de Pressão, Regulador Térmico, Blindagem Anti-Rad e Neutralizador de Ácido.");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.h2", "Propulsor EVA RCS (SAFER), Escudo Ativo e Suporte de Vida");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.body2", "Equipe o Propulsor EVA RCS em Acessórios (slots 4-7) com qualquer peitoral EVA para manobrar livremente em vácuo 0g (WASD + Espaço/Shift; segure Z para freio inercial). Recarregue com Nitrogênio N2 (100% Isp) ou Oxigênio O2 (70% Isp no Compressor de Oxigênio). O Equipamento de O2 atua como Scrubber CO2 (-30% gasto O2) em trajes EVA; o Controlador de Escudo (120k gJ) amplifica o traje apenas sob perigo; o Módulo de Frequência restaura som no vácuo e varre beacons (Shift+Dir.); os Óculos de Sensor adicionam HUD de inspeção estilo engenharia.");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.info2", "Tanques de O2 COPV (150/220/300 bar) consomem conforme esforço metabólico e emitem alerta sonoro ao alternar do Tanque 1 para o Tanque 2 de reserva (SOP).");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.craft_rcs", "Propulsor EVA RCS (SAFER)");
+        builder.add("manual.galacticraft.entry.spacesuits_and_gear.craft_rcs_cap", "Fabricado com Alumínio Comprimido, Válvulas Atmosféricas, Tanques Pequenos de O2 e Wafer Básico.");
+
+        builder.add("manual.galacticraft.entry.part_wear.title", "Desgaste Unificado e Manutenção Aeroespacial");
+        builder.add("manual.galacticraft.entry.part_wear.h1", "4 Domínios, Zero Quebra Permanente");
+        builder.add("manual.galacticraft.entry.part_wear.body1", "Trajes e módulos, peças de veículos, componentes internos de máquinas e estágios de foguetes usam uma escala única de 0-100% (NOMINAL 50-100%, DESGASTADA 15-49%, CRÍTICA 0-14%). Nenhuma peça desaparece ao atingir 0%: apenas perde eficiência até ser reparada. No Normal, máquinas vêm pré-montadas com 1 módulo; no Hardcore, nascem vazias (0/N) e exigem instalação individual (ex.: 9 Wafers Solares 3x3 no Painel Solar) por clique direito ou pela aba lateral PEÇAS.");
+        builder.add("manual.galacticraft.entry.part_wear.tip1", "Use o Kit de Reparo Aeroespacial em campo (+40% até teto de 85%) e restaure qualquer peça dos 4 domínios a 100% NOMINAL na Bancada de Recondicionamento.");
+        builder.add("manual.galacticraft.entry.part_wear.craft_kit", "Kit de Reparo Aeroespacial");
+        builder.add("manual.galacticraft.entry.part_wear.craft_kit_cap", "8 cargas de campo, recarregáveis na bigorna com Alumínio, Aço ou Estanho Comprimido.");
+
+        // Checklists & hints parity (Mars / Venus / Aerostatic Giants)
+        builder.add("manual.galacticraft.hint.lunar_deep_sky", "Instale um Telescópio de Observatório na Lua (vácuo natural) para mapear Marte, Vênus, Mercúrio e Asteroides.");
+        builder.add("manual.galacticraft.hint.venus_hyperbaric", "Execute um ensaio hiperbárico de 92 atm em uma Câmara de Testes Ambientais em Vênus para certificar trajes hiperbáricos e cascos de chumbo.");
+        builder.add("manual.galacticraft.hint.outer_ephemeris", "Construa um Telescópio de Observatório em Marte, Órbita ou Asteroides para mapear Júpiter, Saturno, Urano e Netuno.");
+        builder.add("manual.galacticraft.check.oxygen_mask", "Máscara de Oxigênio (ou Capacete EVA Fechado)");
+        builder.add("manual.galacticraft.check.oxygen_tank", "Tanque de Oxigênio Pressurizado");
+        builder.add("manual.galacticraft.check.thermal_suit", "Traje Espacial EVA/IVA (Orbital / Crio-Térmico)");
+        builder.add("manual.galacticraft.check.isothermal_t2", "Traje EVA Hiperbárico / Espaço Profundo (T3-T4)");
+        builder.add("manual.galacticraft.check.lead_shielding", "Blindagem Anti-Ácido de Chumbo / Lonsdaleíta");
+        builder.add("manual.galacticraft.check.data_drive", "Unidade de Dados Virgem (Telemetria de Voo)");
+        builder.add("manual.galacticraft.entry.mars_checklist.title", "Checklist da Expedição a Marte");
+        builder.add("manual.galacticraft.entry.mars_checklist.check_title", "Verificação ao Vivo para Missão em Marte");
+        builder.add("manual.galacticraft.entry.venus_checklist.title", "Checklist Hiperbárico de Vênus (92 atm)");
+        builder.add("manual.galacticraft.entry.venus_checklist.check_title", "Verificação Anti-Ácido e Pressão em Vênus");
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

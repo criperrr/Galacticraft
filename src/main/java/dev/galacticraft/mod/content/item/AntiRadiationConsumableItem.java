@@ -42,12 +42,19 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.DoubleSupplier;
 
 /**
  * Medical anti-radiation consumable (Anti-Radiation Pill or Rad-Away Injector) that purges
  * accumulated ionizing radiation dose in mSv and optionally clears radiation sickness debuffs.
  */
 public class AntiRadiationConsumableItem extends Item {
+    /**
+     * Client-side hook wired by {@code GalacticraftClient} so the client mirrors the server's
+     * {@code < 1.0 mSv} guard without importing client-only classes in common code.
+     */
+    public static volatile DoubleSupplier CLIENT_DOSE_SUPPLIER = () -> Double.MAX_VALUE;
+
     private final float doseReductionMSv;
     private final boolean clearsDebuffs;
     private final int useDurationTicks;
@@ -79,7 +86,7 @@ public class AntiRadiationConsumableItem extends Item {
 
     @Override
     public @NotNull UseAnim getUseAnimation(@NotNull ItemStack stack) {
-        return this.clearsDebuffs ? UseAnim.BOW : UseAnim.DRINK;
+        return this.clearsDebuffs ? UseAnim.DRINK : UseAnim.EAT;
     }
 
     @Override
@@ -88,8 +95,23 @@ public class AntiRadiationConsumableItem extends Item {
             @NotNull Player player,
             @NotNull InteractionHand hand
     ) {
+        ItemStack held = player.getItemInHand(hand);
+        if (level.isClientSide) {
+            if (CLIENT_DOSE_SUPPLIER.getAsDouble() < 1.0D) {
+                return InteractionResultHolder.pass(held);
+            }
+        } else if (player instanceof ServerPlayer serverPlayer) {
+            float dose = PlayerEnvironmentManager.getState(serverPlayer).accumulatedDoseMSv();
+            if (dose < 1.0F) {
+                serverPlayer.displayClientMessage(
+                        Component.translatable("message.galacticraft.antirad.no_dose").withStyle(ChatFormatting.GRAY),
+                        true
+                );
+                return InteractionResultHolder.pass(held);
+            }
+        }
         player.startUsingItem(hand);
-        return InteractionResultHolder.consume(player.getItemInHand(hand));
+        return InteractionResultHolder.consume(held);
     }
 
     @Override
@@ -102,8 +124,9 @@ public class AntiRadiationConsumableItem extends Item {
             float removed = PlayerEnvironmentManager.applyRadiationTreatment(serverPlayer, this.doseReductionMSv, this.clearsDebuffs);
             float remaining = PlayerEnvironmentManager.getState(serverPlayer).accumulatedDoseMSv();
             level.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
-                    this.clearsDebuffs ? SoundEvents.BREWING_STAND_BREW : SoundEvents.GENERIC_DRINK,
-                    SoundSource.PLAYERS, 0.7F, this.clearsDebuffs ? 1.35F : 1.15F);
+                    this.clearsDebuffs ? dev.galacticraft.mod.content.GCSounds.SUIT_VISOR_SEAL : SoundEvents.GENERIC_EAT,
+                    SoundSource.PLAYERS, 0.65F, this.clearsDebuffs ? 1.35F : 1.05F);
+            serverPlayer.getCooldowns().addCooldown(this, 20);
             serverPlayer.displayClientMessage(
                     Component.translatable(
                             Translations.Suit.RAD_TREATED,

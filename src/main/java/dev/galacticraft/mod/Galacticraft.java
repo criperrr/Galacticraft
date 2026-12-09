@@ -113,6 +113,7 @@ public class Galacticraft implements ModInitializer {
         GCAttachments.init();
         dev.galacticraft.mod.gravity.GravityFieldManager.init();
         dev.galacticraft.mod.content.station.OrbitalArrivalHandler.init();
+        dev.galacticraft.mod.content.entity.orbital.EvaRcsPropulsionProvider.register();
         GCFeatures.register();
         GCOrePlacedFeatures.register();
         GCPlacedFeatures.register();

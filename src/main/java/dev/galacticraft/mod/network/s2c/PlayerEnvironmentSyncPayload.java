@@ -45,16 +45,17 @@ public record PlayerEnvironmentSyncPayload(
         float accumulatedDoseMSv,
         int pressureGraceTicks,
         int pressureGraceMaxTicks,
-        byte statusFlags
+        int statusFlags
 ) implements S2CPayload {
-    public static final byte FLAG_SHELTERED = 1 << 0;
-    public static final byte FLAG_TEMP_ALERT = 1 << 1;
-    public static final byte FLAG_TEMP_DANGER = 1 << 2;
-    public static final byte FLAG_PRES_ALERT = 1 << 3;
-    public static final byte FLAG_PRES_DANGER = 1 << 4;
-    public static final byte FLAG_RAD_ALERT = 1 << 5;
-    public static final byte FLAG_RAD_DANGER = 1 << 6;
-    public static final byte FLAG_SHOW_HUD = (byte) (1 << 7);
+    public static final int FLAG_SHELTERED = 1 << 0;
+    public static final int FLAG_TEMP_ALERT = 1 << 1;
+    public static final int FLAG_TEMP_DANGER = 1 << 2;
+    public static final int FLAG_PRES_ALERT = 1 << 3;
+    public static final int FLAG_PRES_DANGER = 1 << 4;
+    public static final int FLAG_RAD_ALERT = 1 << 5;
+    public static final int FLAG_RAD_DANGER = 1 << 6;
+    public static final int FLAG_SHOW_HUD = 1 << 7;
+    public static final int FLAG_SHIELD_ACTIVE = 1 << 8;
 
     public static final ResourceLocation ID = Constant.id("player_environment_sync");
     public static final Type<PlayerEnvironmentSyncPayload> TYPE = new Type<>(ID);
@@ -70,7 +71,7 @@ public record PlayerEnvironmentSyncPayload(
                 buf.writeFloat(payload.accumulatedDoseMSv);
                 buf.writeVarInt(payload.pressureGraceTicks);
                 buf.writeVarInt(payload.pressureGraceMaxTicks);
-                buf.writeByte(payload.statusFlags);
+                buf.writeVarInt(payload.statusFlags);
             },
             buf -> new PlayerEnvironmentSyncPayload(
                     buf.readFloat(),
@@ -80,11 +81,11 @@ public record PlayerEnvironmentSyncPayload(
                     buf.readFloat(),
                     buf.readVarInt(),
                     buf.readVarInt(),
-                    buf.readByte()
+                    buf.readVarInt()
             )
     );
 
-    public boolean hasFlag(byte flag) {
+    public boolean hasFlag(int flag) {
         return (this.statusFlags & flag) != 0;
     }
 

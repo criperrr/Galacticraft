@@ -41,16 +41,20 @@ import java.util.Optional;
  */
 public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MISSION_OVERVIEW = Constant.id("mission/getting_started");
+    public static final ResourceLocation ENTRY_DIFFICULTY_PROFILES = Constant.id("mission/difficulty_profiles");
+    public static final ResourceLocation ENTRY_PLANETARY_HAZARDS = Constant.id("mission/planetary_hazards");
     public static final ResourceLocation ENTRY_LAUNCH_CHECKLIST_MOON = Constant.id("mission/lunar_checklist");
     public static final ResourceLocation ENTRY_LAUNCH_CHECKLIST_MARS = Constant.id("mission/mars_checklist");
     public static final ResourceLocation ENTRY_LAUNCH_CHECKLIST_VENUS = Constant.id("mission/venus_checklist");
 
     public static final ResourceLocation ENTRY_MATERIALS_SIMULATOR = Constant.id("materials/flight_simulator");
+    public static final ResourceLocation ENTRY_SPACESUITS_AND_GEAR = Constant.id("materials/spacesuits_and_gear");
     public static final ResourceLocation ENTRY_MATERIALS_EARLY_ALLOYS = Constant.id("materials/early_alloys");
     public static final ResourceLocation ENTRY_MATERIALS_ADVANCED_COMPOSITES = Constant.id("materials/advanced_composites");
     public static final ResourceLocation ENTRY_MATERIALS_EXOTIC_OUTER = Constant.id("materials/exotic_outer_alloys");
 
     public static final ResourceLocation ENTRY_MULTIBLOCK_LAUNCH_PAD = Constant.id("machines/launch_pad_3d");
+    public static final ResourceLocation ENTRY_PART_WEAR_MAINTENANCE = Constant.id("machines/part_wear_maintenance");
     public static final ResourceLocation ENTRY_MULTIBLOCK_AIRLOCK = Constant.id("machines/airlock_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_SOLAR = Constant.id("machines/solar_panel_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_CRYO = Constant.id("machines/cryogenic_chamber_3d");
@@ -136,6 +140,54 @@ public final class ManualCatalog {
         ));
 
         list.add(new ManualEntry(
+                ENTRY_DIFFICULTY_PROFILES,
+                ManualTab.MISSION, 1, 12,
+                "manual.galacticraft.entry.difficulty_profiles.title",
+                Constant.id("sensor_glasses"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("sensor_glasses"), Constant.id("aerospace_repair_kit"), Constant.id("blue_solar_wafer")),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.difficulty_profiles.h1",
+                                "manual.galacticraft.entry.difficulty_profiles.body1",
+                                "info",
+                                "manual.galacticraft.entry.difficulty_profiles.info1",
+                                List.of(Constant.id("sensor_glasses"), Constant.id("eva_orbital_helmet"), Constant.id("aerospace_repair_kit"), Constant.id("blue_solar_wafer")),
+                                List.of(ENTRY_PLANETARY_HAZARDS, ENTRY_SPACESUITS_AND_GEAR, ENTRY_PART_WEAR_MAINTENANCE)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_PLANETARY_HAZARDS,
+                ManualTab.MISSION, 1, 15,
+                "manual.galacticraft.entry.planetary_hazards.title",
+                Constant.id("rad_away_injector"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("anti_radiation_pill"), Constant.id("rad_away_injector"), Constant.id("radiation_shield_mk1"), Constant.id("thermal_regulator_mk1"), Constant.id("oxygen_sealer")),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.planetary_hazards.h1",
+                                "manual.galacticraft.entry.planetary_hazards.body1",
+                                "warn",
+                                "manual.galacticraft.entry.planetary_hazards.warn1",
+                                List.of(Constant.id("oxygen_sealer"), Constant.id("anti_radiation_pill"), Constant.id("rad_away_injector"), Constant.id("radioisotope_core")),
+                                List.of(ENTRY_SPACESUITS_AND_GEAR, ENTRY_ATLAS_MOON, ENTRY_ATLAS_VENUS, ENTRY_ATLAS_IO, ENTRY_ATLAS_CALLISTO)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.planetary_hazards.h2",
+                                "manual.galacticraft.entry.planetary_hazards.body2",
+                                "tip",
+                                "manual.galacticraft.entry.planetary_hazards.tip2",
+                                List.of(Constant.id("anti_radiation_pill"), Constant.id("rad_away_injector")),
+                                List.of(ENTRY_DIFFICULTY_PROFILES)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
                 ENTRY_LAUNCH_CHECKLIST_MOON,
                 ManualTab.MISSION, 1, 20,
                 "manual.galacticraft.entry.lunar_checklist.title",
@@ -188,7 +240,7 @@ public final class ManualCatalog {
                 Constant.id("compressed_desh"),
                 Optional.of(ResearchCatalog.LUNAR_DEEP_SKY_SURVEY),
                 "manual.galacticraft.hint.lunar_deep_sky",
-                List.of(Constant.id("thermal_padding_chestpiece"), Constant.id("geological_analyzer"), Constant.id("blank_data_drive")),
+                List.of(Constant.id("eva_orbital_chestplate"), Constant.id("cryo_thermal_chestplate"), Constant.id("geological_analyzer"), Constant.id("blank_data_drive")),
                 List.of(
                         new ManualPage.LaunchChecklistPage(
                                 "manual.galacticraft.entry.mars_checklist.check_title",
@@ -196,7 +248,7 @@ public final class ManualCatalog {
                                 List.of(
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.oxygen_mask",
-                                                List.of(Constant.id("oxygen_mask")), 1, true
+                                                List.of(Constant.id("eva_orbital_helmet"), Constant.id("cryo_thermal_helmet"), Constant.id("hyperbaric_hazard_helmet"), Constant.id("mk4_deep_space_helmet"), Constant.id("oxygen_mask")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.oxygen_tank",
@@ -204,7 +256,7 @@ public final class ManualCatalog {
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.thermal_suit",
-                                                List.of(Constant.id("thermal_padding_chestpiece"), Constant.id("isothermal_padding_chestpiece")), 1, true
+                                                List.of(Constant.id("eva_orbital_chestplate"), Constant.id("cryo_thermal_chestplate"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("thermal_padding_chestpiece")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.data_drive",
@@ -219,10 +271,10 @@ public final class ManualCatalog {
                 ENTRY_LAUNCH_CHECKLIST_VENUS,
                 ManualTab.MISSION, 4, 40,
                 "manual.galacticraft.entry.venus_checklist.title",
-                Constant.id("isothermal_padding_chestpiece"),
+                Constant.id("hyperbaric_hazard_chestplate"),
                 Optional.of(ResearchCatalog.VENUS_HYPERBARIC_HULLS),
                 "manual.galacticraft.hint.venus_hyperbaric",
-                List.of(Constant.id("isothermal_padding_chestpiece"), Constant.id("lead_ingot"), Constant.id("shield_controller")),
+                List.of(Constant.id("hyperbaric_hazard_chestplate"), Constant.id("acid_neutralizer_module"), Constant.id("lead_ingot"), Constant.id("shield_controller")),
                 List.of(
                         new ManualPage.LaunchChecklistPage(
                                 "manual.galacticraft.entry.venus_checklist.check_title",
@@ -230,7 +282,7 @@ public final class ManualCatalog {
                                 List.of(
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.isothermal_t2",
-                                                List.of(Constant.id("isothermal_padding_chestpiece")), 1, true
+                                                List.of(Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("isothermal_padding_chestpiece")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.lead_shielding",
@@ -252,23 +304,82 @@ public final class ManualCatalog {
                 ENTRY_MATERIALS_SIMULATOR,
                 ManualTab.MATERIALS, 1, 10,
                 "manual.galacticraft.entry.flight_simulator.title",
-                Constant.id("part_assembler"),
+                Constant.id("rocket_workbench"),
                 Optional.empty(),
                 "manual.galacticraft.hint.default",
-                List.of(Constant.id("part_assembler"), Constant.id("rocket_workbench"), Constant.id("aero_refurbishment_bench")),
+                List.of(Constant.id("rocket_workbench"), Constant.id("aero_refurbishment_bench")),
                 List.of(
                         new ManualPage.TextPage(
                                 "manual.galacticraft.entry.flight_simulator.h1",
                                 "manual.galacticraft.entry.flight_simulator.body1",
                                 "info",
                                 "manual.galacticraft.entry.flight_simulator.info1",
-                                List.of(Constant.id("part_assembler"), Constant.id("aero_refurbishment_bench")),
+                                List.of(Constant.id("rocket_workbench"), Constant.id("aero_refurbishment_bench")),
                                 List.of(ENTRY_MATERIALS_EARLY_ALLOYS, ENTRY_MATERIALS_ADVANCED_COMPOSITES)
                         ),
                         new ManualPage.PartMaterialPage(
                                 "manual.galacticraft.entry.flight_simulator.calc_title",
                                 List.of(),
                                 true
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_SPACESUITS_AND_GEAR,
+                ManualTab.MATERIALS, 1, 15,
+                "manual.galacticraft.entry.spacesuits_and_gear.title",
+                Constant.id("eva_orbital_helmet"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(
+                        Constant.id("iva_flight_chestplate"),
+                        Constant.id("iva_atmos_chestplate"),
+                        Constant.id("eva_orbital_chestplate"),
+                        Constant.id("cryo_thermal_chestplate"),
+                        Constant.id("hyperbaric_hazard_chestplate"),
+                        Constant.id("mk4_deep_space_chestplate"),
+                        Constant.id("eva_rcs_tank"),
+                        Constant.id("nitrogen_tank"),
+                        Constant.id("gas_compressor"),
+                        Constant.id("shield_controller"),
+                        Constant.id("frequency_module"),
+                        Constant.id("sensor_glasses"),
+                        Constant.id("oxygen_gear"),
+                        Constant.id("large_oxygen_tank")
+                ),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.spacesuits_and_gear.h1",
+                                "manual.galacticraft.entry.spacesuits_and_gear.body1",
+                                "tip",
+                                "manual.galacticraft.entry.spacesuits_and_gear.tip1",
+                                List.of(Constant.id("iva_flight_helmet"), Constant.id("eva_orbital_helmet"), Constant.id("cryo_thermal_helmet"), Constant.id("hyperbaric_hazard_helmet"), Constant.id("mk4_deep_space_helmet")),
+                                List.of(ENTRY_PLANETARY_HAZARDS, ENTRY_PART_WEAR_MAINTENANCE)
+                        ),
+                        new ManualPage.FlowchartPage(
+                                "manual.galacticraft.entry.spacesuits_and_gear.flow_title",
+                                List.of(
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("iva_flight_chestplate"), "manual.galacticraft.flow.suit.s1", "manual.galacticraft.flow.suit.d1", 0xFF3AD984),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("eva_orbital_chestplate"), "manual.galacticraft.flow.suit.s2", "manual.galacticraft.flow.suit.d2", 0xFF38D9F5),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("cryo_thermal_chestplate"), "manual.galacticraft.flow.suit.s3", "manual.galacticraft.flow.suit.d3", 0xFFF5A623),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("hyperbaric_hazard_chestplate"), "manual.galacticraft.flow.suit.s4", "manual.galacticraft.flow.suit.d4", 0xFFE5A91A),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("mk4_deep_space_chestplate"), "manual.galacticraft.flow.suit.s5", "manual.galacticraft.flow.suit.d5", 0xFF8F82FF)
+                                ),
+                                "manual.galacticraft.entry.spacesuits_and_gear.flow_cap"
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.spacesuits_and_gear.h2",
+                                "manual.galacticraft.entry.spacesuits_and_gear.body2",
+                                "info",
+                                "manual.galacticraft.entry.spacesuits_and_gear.info2",
+                                List.of(Constant.id("eva_rcs_tank"), Constant.id("shield_controller"), Constant.id("frequency_module"), Constant.id("sensor_glasses"), Constant.id("oxygen_gear")),
+                                List.of(ENTRY_DIFFICULTY_PROFILES)
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.spacesuits_and_gear.craft_rcs",
+                                Constant.id("eva_rcs_tank"),
+                                "manual.galacticraft.entry.spacesuits_and_gear.craft_rcs_cap"
                         )
                 )
         ));
@@ -369,6 +480,31 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.launch_pad_3d.recipe",
                                 Constant.id("rocket_launch_pad"),
                                 "manual.galacticraft.entry.launch_pad_3d.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_PART_WEAR_MAINTENANCE,
+                ManualTab.MACHINES, 1, 15,
+                "manual.galacticraft.entry.part_wear.title",
+                Constant.id("aerospace_repair_kit"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("aerospace_repair_kit"), Constant.id("aero_refurbishment_bench"), Constant.id("blue_solar_wafer"), Constant.id("oxygen_fan"), Constant.id("thermal_heating_coil"), Constant.id("actuator_module")),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.part_wear.h1",
+                                "manual.galacticraft.entry.part_wear.body1",
+                                "tip",
+                                "manual.galacticraft.entry.part_wear.tip1",
+                                List.of(Constant.id("aerospace_repair_kit"), Constant.id("aero_refurbishment_bench"), Constant.id("blue_solar_wafer"), Constant.id("thermal_heating_coil"), Constant.id("actuator_module")),
+                                List.of(ENTRY_DIFFICULTY_PROFILES, ENTRY_SPACESUITS_AND_GEAR, ENTRY_MULTIBLOCK_SOLAR)
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.part_wear.craft_kit",
+                                Constant.id("aerospace_repair_kit"),
+                                "manual.galacticraft.entry.part_wear.craft_kit_cap"
                         )
                 )
         ));
@@ -777,7 +913,7 @@ public final class ManualCatalog {
                 Constant.id("ilmenite_ore"),
                 Optional.empty(),
                 "manual.galacticraft.hint.lunar_deep_sky",
-                List.of(Constant.id("asteroid_rock_2"), Constant.id("asteroid_rock_1"), Constant.id("meteoric_iron_block"), Constant.id("ilmenite_ore"), Constant.id("dense_ice")),
+                List.of(Constant.id("asteroid_rock_block_2"), Constant.id("asteroid_rock_block_1"), Constant.id("meteoric_iron_block"), Constant.id("ilmenite_ore"), Constant.id("dense_ice")),
                 List.of(
                         new ManualPage.TextPage(
                                 "manual.galacticraft.entry.asteroid_taxonomy.h1",
@@ -797,7 +933,7 @@ public final class ManualCatalog {
                 Constant.id("atmospheric_fractionator"),
                 Optional.empty(),
                 "manual.galacticraft.hint.outer_ephemeris",
-                List.of(Constant.id("atmospheric_fractionator"), Constant.id("shield_controller"), Constant.id("isothermal_padding_chestpiece"), Constant.id("helium3_cell")),
+                List.of(Constant.id("atmospheric_fractionator"), Constant.id("shield_controller"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("helium3_cell")),
                 List.of(
                         new ManualPage.TextPage(
                                 "manual.galacticraft.entry.aerostatic_giants.h1",
@@ -1159,7 +1295,7 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.recipe_index.body1",
                                 "tip",
                                 "manual.galacticraft.entry.recipe_index.tip1",
-                                List.of(Constant.id("compressor"), Constant.id("circuit_fabricator"), Constant.id("part_assembler"), Constant.id("telemetry_analyzer")),
+                                List.of(Constant.id("compressor"), Constant.id("circuit_fabricator"), Constant.id("rocket_workbench"), Constant.id("telemetry_analyzer")),
                                 List.of(ENTRY_MISSION_OVERVIEW, ENTRY_MATERIALS_SIMULATOR, ENTRY_MULTIBLOCK_LAUNCH_PAD)
                         )
                 )

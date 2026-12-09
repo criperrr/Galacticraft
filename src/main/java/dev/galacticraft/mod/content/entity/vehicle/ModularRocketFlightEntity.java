@@ -274,6 +274,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private boolean vacuumFailureChecked = false;
     private boolean crashed = false;
     private boolean suborbitalAscentAttempt = false;
+    private boolean manualLandingGearOverride = false;
     private double lastVerticalSpeedBlocksPerTick = 0.0;
 
     public ModularRocketFlightEntity(EntityType<?> entityType, Level level) {
@@ -561,7 +562,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     }
 
     public void setFlightPhase(@NotNull FlightPhase phase) {
+        FlightPhase prev = this.getFlightPhase();
         this.entityData.set(FLIGHT_PHASE, phase.ordinal());
+        if (prev != phase && (phase == FlightPhase.ASCENT || phase == FlightPhase.RETRO_DESCENT)) {
+            this.manualLandingGearOverride = false;
+        }
     }
 
     public float getThrottle() {
@@ -1265,6 +1270,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                         true
                 );
             }
+            if (toggleLandingGear) {
+                this.handleManualLandingGearToggle(pilot);
+            }
             if (requestUndock) {
                 this.beginUndocking(pilot);
             }
@@ -1282,6 +1290,9 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
         // Re-launch directly from a unified landed rocket when pilot holds Space!
         if (this.getFlightPhase() == FlightPhase.LANDED) {
+            if (toggleLandingGear) {
+                this.handleManualLandingGearToggle(pilot);
+            }
             if (throttleDelta > 0.01F || retroBurn) {
                 RocketAssemblyGraph graph = this.getAssemblyGraph();
                 RocketStageNode active = graph.activeStage();
@@ -1297,6 +1308,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                     this.entityData.set(THROTTLE, 1.0F);
                     this.entityData.set(AUTOPILOT_ENABLED, true);
                     this.entityData.set(LANDING_GEAR_DEPLOYED, false);
+                    this.manualLandingGearOverride = false;
                     this.entityData.set(PARACHUTES_DEPLOYED, false);
                     this.suborbitalAscentAttempt = true;
                     this.setFlightPhase(FlightPhase.ASCENT);
@@ -1318,18 +1330,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.entityData.set(THROTTLE, 0.0F);
             this.entityData.set(MANUAL_OVERRIDE_ACTIVE, false);
             if (toggleLandingGear) {
-                if (this.getAssemblyGraph().hasLandingGear()) {
-                    boolean next = !this.isLandingGearDeployed();
-                    this.entityData.set(LANDING_GEAR_DEPLOYED, next);
-                    this.level().playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 0.8F, next ? 0.9F : 1.2F);
-                    pilot.displayClientMessage(
-                            Component.literal("[TREM DE POUSO] " + (next ? "ESTENDIDO" : "RECOLHIDO"))
-                                    .withStyle(next ? ChatFormatting.GREEN : ChatFormatting.YELLOW),
-                            true
-                    );
-                } else {
-                    pilot.displayClientMessage(Component.literal("[TREM DE POUSO] Módulo landing_gear não equipado.").withStyle(ChatFormatting.YELLOW), true);
-                }
+                this.handleManualLandingGearToggle(pilot);
             }
             return;
         }
@@ -1363,21 +1364,29 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             );
         }
         if (toggleLandingGear) {
-            if (this.getAssemblyGraph().hasLandingGear()) {
-                boolean next = !this.isLandingGearDeployed();
-                this.entityData.set(LANDING_GEAR_DEPLOYED, next);
-                this.level().playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 0.8F, next ? 0.9F : 1.2F);
-                pilot.displayClientMessage(
-                        Component.literal("[TREM DE POUSO] " + (next ? "ESTENDIDO" : "RECOLHIDO"))
-                                .withStyle(next ? ChatFormatting.GREEN : ChatFormatting.YELLOW),
-                        true
-                );
-            } else {
-                pilot.displayClientMessage(Component.literal("[TREM DE POUSO] Módulo landing_gear não equipado.").withStyle(ChatFormatting.YELLOW), true);
-            }
+            this.handleManualLandingGearToggle(pilot);
         }
         if (manualStage && this.level() instanceof ServerLevel serverLevel) {
             this.triggerManualStage(serverLevel, pilot);
+        }
+    }
+
+    private void handleManualLandingGearToggle(ServerPlayer pilot) {
+        if (this.getAssemblyGraph().hasLandingGear()) {
+            boolean next = !this.isLandingGearDeployed();
+            this.manualLandingGearOverride = true;
+            this.entityData.set(LANDING_GEAR_DEPLOYED, next);
+            this.level().playSound(null, this.blockPosition(), GCSounds.VEHICLE_GEAR_HYDRAULICS, SoundSource.NEUTRAL, 0.8F, next ? 0.9F : 1.2F);
+            pilot.displayClientMessage(
+                    Component.translatable(next ? "message.galacticraft.rocket.landing_gear.deployed" : "message.galacticraft.rocket.landing_gear.retracted")
+                            .withStyle(next ? ChatFormatting.GREEN : ChatFormatting.YELLOW),
+                    true
+            );
+        } else {
+            pilot.displayClientMessage(
+                    Component.translatable("message.galacticraft.rocket.landing_gear.missing").withStyle(ChatFormatting.YELLOW),
+                    true
+            );
         }
     }
 
@@ -1958,7 +1967,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.entityData.set(CAMERA_SHAKE, 0.0F);
             this.entityData.set(CURRENT_TWR, 0.0F);
             this.entityData.set(CURRENT_G_LOAD, 0.0F);
-            if (graph.hasLandingGear() && agl <= 120.0 && !this.isLandingGearDeployed()) {
+            if (graph.hasLandingGear() && agl <= 120.0 && !this.isLandingGearDeployed() && !this.manualLandingGearOverride) {
                 this.entityData.set(LANDING_GEAR_DEPLOYED, true);
             }
             this.setDeltaMovement(vel.x * 0.90, Math.max(nextVy, -0.20), vel.z * 0.90);
@@ -1996,7 +2005,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         // Determine effective throttle: manual minigame (full 0..100% + X cutoff) vs optional Autopilot (Shift+G)
         float effectiveThrottle;
         if (this.isAutopilotEnabled()) {
-            if (graph.hasLandingGear() && agl <= 120.0 && !this.isLandingGearDeployed()) {
+            if (graph.hasLandingGear() && agl <= 120.0 && !this.isLandingGearDeployed() && !this.manualLandingGearOverride) {
                 this.entityData.set(LANDING_GEAR_DEPLOYED, true);
             }
             if (!hasRetroPropellant) {
@@ -2134,7 +2143,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 );
             }
             if (this.isParachutesDeployed()) {
-                if (this.getAssemblyGraph().hasLandingGear() && agl <= 120.0) {
+                if (this.getAssemblyGraph().hasLandingGear() && agl <= 120.0 && !this.manualLandingGearOverride) {
                     this.entityData.set(LANDING_GEAR_DEPLOYED, true);
                 }
                 nextVx *= 0.92;

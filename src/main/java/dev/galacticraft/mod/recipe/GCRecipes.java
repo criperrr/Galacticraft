@@ -60,6 +60,7 @@ public class GCRecipes {
     public static final CentrifugeRecipe.Serializer CENTRIFUGE_SERIALIZER = CentrifugeRecipe.Serializer.INSTANCE;
     public static final TelemetryAnalysisRecipe.Serializer TELEMETRY_ANALYSIS_SERIALIZER = TelemetryAnalysisRecipe.Serializer.INSTANCE;
     public static final RecipeSerializer<EmergencyKitRecipe> EMERGENCY_KIT_SERIALIZER = new SimpleCraftingRecipeSerializer<>(EmergencyKitRecipe::new);
+    public static final RecipeSerializer<RcsRefillRecipe> RCS_REFILL_SERIALIZER = new SimpleCraftingRecipeSerializer<>(RcsRefillRecipe::new);
 
     public static void register() {
         Registry.register(BuiltInRegistries.RECIPE_TYPE, Constant.id(Constant.Recipe.FABRICATION), FABRICATION_TYPE);
@@ -91,5 +92,6 @@ public class GCRecipes {
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Constant.id(Constant.Recipe.Serializer.CENTRIFUGE), CENTRIFUGE_SERIALIZER);
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Constant.id(Constant.Recipe.Serializer.TELEMETRY_ANALYSIS), TELEMETRY_ANALYSIS_SERIALIZER);
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Constant.id(Constant.Recipe.Serializer.EMERGENCY_KIT), EMERGENCY_KIT_SERIALIZER);
+        Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Constant.id(Constant.Recipe.Serializer.RCS_REFILL), RCS_REFILL_SERIALIZER);
     }
 }

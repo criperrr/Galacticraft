@@ -22,291 +22,102 @@
 
 package dev.galacticraft.mod.mixin.client;
 
-import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
 import dev.galacticraft.mod.accessor.GCCreativeGuiSlots;
-import dev.galacticraft.mod.client.gui.widget.RadioButton;
-import dev.galacticraft.mod.content.GCAccessorySlots;
-import dev.galacticraft.mod.network.c2s.CreativeGcTransferItemPayload;
-import dev.galacticraft.mod.screen.slot.AccessorySlot;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.network.c2s.OpenGcInventoryPayload;
+import dev.galacticraft.mod.util.DrawableUtil;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.SimpleContainer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
-import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/**
+ * Replaces the legacy Creative gear overlay with a clean Aerospace Dark-OLED {@code EVA / PLSS}
+ * quick-launch button on the Creative Inventory tab that opens the unified 2-tab 3D
+ * {@code GCPlayerInventoryScreen} directly.
+ */
 @Mixin(CreativeModeInventoryScreen.class)
 public abstract class CreativeScreenMixin extends EffectRenderingInventoryScreen implements GCCreativeGuiSlots {
-
-    @Unique private static final ResourceLocation GC_GUIBG_TEX = Constant.id("textures/gui/creative_tab_inventory.png");
-
-    @Shadow private static CreativeModeTab selectedTab;
-
-    @Shadow protected abstract void selectTab(CreativeModeTab group);
-
-    @Shadow @Nullable private Slot destroyItemSlot;
-    @Shadow @Final private static SimpleContainer CONTAINER;
-    @Unique private final List<CreativeModeInventoryScreen.SlotWrapper> gc$slots = new ArrayList<>();
-
-    @Unique private RadioButton creativeSwitchButton;
+    @Shadow
+    private static CreativeModeTab selectedTab;
 
     @Unique
-    private boolean bGCInventory = false;
-
+    private static final int GC_BTN_W = 54;
     @Unique
-    public boolean isGCInventoryEnabled() {
-        return bGCInventory;
-    }
-
-    @Unique
-    private boolean isCreativeGearInvAllowed() {
-        return Galacticraft.CONFIG.enableCreativeGearInv();
-    }
+    private static final int GC_BTN_H = 14;
 
     private CreativeScreenMixin(AbstractContainerMenu abstractContainerMenu, Inventory inventory, Component component) {
         super(null, null, null);
     }
 
-    @ModifyArg(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V"), index = 0)
-    private ResourceLocation gc$changeBackground(ResourceLocation original) {
-        return isGCInventoryEnabled() ? GC_GUIBG_TEX : original;
+    @Unique
+    private boolean gc$showModernButton() {
+        return Galacticraft.CONFIG.enableCreativeGearInv()
+                && selectedTab != null
+                && selectedTab.getType() == CreativeModeTab.Type.INVENTORY;
     }
 
-    @ModifyArg(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/InventoryScreen;renderEntityInInventoryFollowsMouse(Lnet/minecraft/client/gui/GuiGraphics;IIIIIFFFLnet/minecraft/world/entity/LivingEntity;)V"), index = 1)
-    private int gc$shiftEntityLeft(int original) {
-        return isGCInventoryEnabled() ? leftPos + 55 : original;
+    @Unique
+    private int gc$btnX() {
+        return this.leftPos + this.imageWidth - GC_BTN_W - 6;
     }
 
-    @Inject(method = "init", at = @At("HEAD"))
-    private void init(CallbackInfo ci) {
-        creativeSwitchButton = new RadioButton(0, 0);
+    @Unique
+    private int gc$btnY() {
+        return this.topPos + 6;
     }
 
-    @Inject(method = "selectTab", at = @At(value = "HEAD"))
-    private void gc$selectTab(CreativeModeTab group, CallbackInfo ci) {
-        if (group.getType() == CreativeModeTab.Type.INVENTORY) {
-            if (isCreativeGearInvAllowed()) {
-                creativeSwitchButton.setX(leftPos + 11);
-                creativeSwitchButton.setY(topPos + 18);
-                creativeSwitchButton.visible = true;
-                creativeSwitchButton.radioButtonOnClick = () -> {
-                    bGCInventory = creativeSwitchButton.getIsBottomButtonActive();
-                    regenerateSlots();
-                };
-                addRenderableWidget(creativeSwitchButton);
-            } else {
-                creativeSwitchButton.visible = false;
-                creativeSwitchButton.radioButtonOnClick = null;
-            }
-        } else {
-            removeWidget(creativeSwitchButton);
-            bGCInventory = false;
-            gc$slots.clear();
-            creativeSwitchButton.visible = false;
-            creativeSwitchButton.setIsBottomButtonActive(false);
+    @Inject(method = "renderBg", at = @At("TAIL"))
+    private void gc$renderModernSuitButton(GuiGraphics graphics, float delta, int mouseX, int mouseY, CallbackInfo ci) {
+        if (!gc$showModernButton()) {
+            return;
         }
-    }
-
-    @Inject(method = "resize", at = @At(value = "TAIL"))
-    private void resize(Minecraft client, int width, int height, CallbackInfo ci) {
-        if (isGCInventoryEnabled()) {
-            regenerateSlots();
-            creativeSwitchButton.setIsBottomButtonActive(true);
-        }
+        int bx = gc$btnX();
+        int by = gc$btnY();
+        boolean hovered = DrawableUtil.mouseIn(mouseX, mouseY, bx, by, GC_BTN_W, GC_BTN_H);
+        graphics.fill(bx, by, bx + GC_BTN_W, by + GC_BTN_H, hovered ? 0xEE142638 : 0xDD0A1320);
+        GCGuiTheme.drawOutline(graphics, bx, by, GC_BTN_W, GC_BTN_H, hovered ? GCGuiTheme.CYAN : 0xFF345675);
+        graphics.fill(bx + 1, by + 1, bx + 3, by + GC_BTN_H - 1, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(
+                graphics,
+                this.font,
+                Component.translatable("ui.galacticraft.suit.creative_btn"),
+                bx + GC_BTN_W / 2 + 1,
+                by + 4,
+                hovered ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY,
+                0.68F,
+                1,
+                GC_BTN_W - 6
+        );
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-    private void onMouseClicked(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
-        if (isGCInventoryEnabled() && selectedTab.getType() == CreativeModeTab.Type.INVENTORY) {
-            Slot slot = gc$findSlot(mouseX, mouseY);
-            if (slot != null) {
-                ItemStack carried = getMenu().getCarried();
-
-                if (this.minecraft.options.keyPickItem.matchesMouse(button) && this.minecraft.gameMode.hasInfiniteItems()) {
-                    // Item duplication support
-                    if (carried.isEmpty()) {
-                        ItemStack itemStack = slot.getItem();
-                        getMenu().setCarried(itemStack.copyWithCount(itemStack.getMaxStackSize()));
-                    }
-                } else if (Screen.hasShiftDown()) {
-                    gcTryQuickStackToPlayerInv(slot);
-                } else if (carried.isEmpty() || slot.mayPlace(carried)) {
-                    getMenu().setCarried(slot.getItem());
-                    slot.set(carried);
-                    slot.setChanged();
-                    ClientPlayNetworking.send(new CreativeGcTransferItemPayload(1, slot.getContainerSlot(), carried.isEmpty() ? 0 : 1, carried));
-                }
-
-                cir.setReturnValue(true);
+    private void gc$onModernSuitButtonClick(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
+        if (button == 0 && gc$showModernButton() && DrawableUtil.mouseIn(mouseX, mouseY, gc$btnX(), gc$btnY(), GC_BTN_W, GC_BTN_H)) {
+            if (this.minecraft != null) {
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
             }
+            ClientPlayNetworking.send(OpenGcInventoryPayload.INSTANCE);
+            cir.setReturnValue(true);
         }
-    }
-
-    @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
-    private void onSlotClicked(Slot slot, int slotId, int button, ClickType clickType, CallbackInfo ci) {
-        if (isGCInventoryEnabled() && selectedTab.getType() == CreativeModeTab.Type.INVENTORY) {
-            if (clickType == ClickType.QUICK_MOVE) {
-                if (gcTryQuickStackToGCInv(slot)) {
-                    ci.cancel();
-                }
-            } else if (slot != null && slot.container == this.minecraft.player.galacticraft$getGearInv()) {
-                if (clickType == ClickType.THROW && slot.hasItem()) {
-                    ItemStack dropped = slot.remove(button == 0 ? 1 : slot.getItem().getMaxStackSize());
-                    ItemStack remaining = slot.getItem();
-                    this.minecraft.player.drop(dropped, true);
-                    this.minecraft.gameMode.handleCreativeModeItemDrop(dropped);
-                    ClientPlayNetworking.send(new CreativeGcTransferItemPayload(1, slot.getContainerSlot(), remaining.isEmpty() ? 0 : 1, remaining));
-                    ci.cancel();
-                }
-            }
-        }
-    }
-
-    @Unique
-    private void regenerateSlots() {
-        gc$slots.clear();
-        getMenu().slots.clear();
-        if (isGCInventoryEnabled()) {
-            generatePlayerInventorySlots();
-            generateGCSlots();
-        } else {
-            selectTab(BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.INVENTORY));
-        }
-    }
-
-    @Nullable
-    @Unique
-    private Slot gc$findSlot(double x, double y) {
-        for (int i = 0; i < gc$slots.size(); ++i) {
-            Slot slot = gc$slots.get(i);
-            if (isHovering(slot.x, slot.y, 16, 16, x, y) && slot.isActive()) {
-                return slot;
-            }
-        }
-        return null;
-    }
-
-    @Unique
-    private void generateGCSlots() {
-        int yOffset = 6;
-
-        for (int i = 0; i < 8; i++) {
-            int column = i % 4;
-            int row = 1 - (i / 4);
-            generateGCSlot(99 + column * 18, yOffset + row * 27, i);
-        }
-
-        for (int i = 0; i < 4; i++) {
-            int column = i / 2;
-            int row = i % 2;
-            generateGCSlot(27 + column * 18, yOffset + row * 27, i + 8);
-        }
-    }
-
-    @Unique
-    private void generateGCSlot(int x, int y, int idx) {
-        gc$slots.add(new CreativeModeInventoryScreen.SlotWrapper(
-                new AccessorySlot(
-                        minecraft.player.galacticraft$getGearInv(),
-                        minecraft.player,
-                        idx,
-                        x,
-                        y,
-                        GCAccessorySlots.SLOT_TAGS.get(idx),
-                        GCAccessorySlots.SLOT_SPRITES.get(idx)
-                ),
-                idx,
-                x,
-                y
-        ));
-    }
-
-    @Unique
-    private boolean gcTryQuickStackToGCInv(Slot playerSlot) {
-        if (playerSlot == null) {
-            return false;
-        }
-
-        for (int i = 0; i < gc$slots.size(); i++) {
-            Slot targetSlot = gc$slots.get(i);
-            if (targetSlot.mayPlace(playerSlot.getItem()) && targetSlot.getItem().isEmpty()) {
-                ItemStack newItem = playerSlot.getItem().copy();
-                ClientPlayNetworking.send(new CreativeGcTransferItemPayload(1, targetSlot.getContainerSlot(), 1, newItem));
-                playerSlot.set(ItemStack.EMPTY);
-                playerSlot.setChanged();
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Unique
-    private void gcTryQuickStackToPlayerInv(Slot gcSlot) {
-        if (gcSlot == null) {
-            return;
-        }
-
-        var playerInv = minecraft.player.getInventory();
-
-        for (int i = 0; i <= 35; ++i) {
-            if (playerInv.getItem(i).isEmpty()) {
-                ItemStack newStack = gcSlot.getItem().copy();
-                ClientPlayNetworking.send(new CreativeGcTransferItemPayload(1, gcSlot.getContainerSlot(), 0, ItemStack.EMPTY));
-                ClientPlayNetworking.send(new CreativeGcTransferItemPayload(0, i, 1, newStack));
-                playerInv.setItem(i, newStack);
-                gcSlot.set(ItemStack.EMPTY);
-                gcSlot.setChanged();
-                minecraft.player.inventoryMenu.broadcastChanges();
-                return;
-            }
-        }
-    }
-
-    @Unique
-    private void generatePlayerInventorySlots() {
-        AbstractContainerMenu abstractContainerMenu = minecraft.player.inventoryMenu;
-        for (int i = 0; i < abstractContainerMenu.slots.size(); ++i) {
-            boolean hidden = i < 9 || i == 45;
-            int x = hidden ? -2000 : 9 + ((i - 9) % 9) * 18;
-            int y = hidden ? -2000 : (i >= 36 ? 112 : 54 + ((i - 9) / 9) * 18);
-            getMenu().slots.add(new CreativeModeInventoryScreen.SlotWrapper(abstractContainerMenu.slots.get(i), i, x, y));
-        }
-        destroyItemSlot = new Slot(CONTAINER, 0, 173, 112);
-        getMenu().slots.add(destroyItemSlot);
     }
 
     @Override
     public void gc$renderGcSlots(GuiGraphics graphics, int mouseX, int mouseY) {
-        for (Slot slot : gc$slots) {
-            renderSlot(graphics, slot);
-            if (isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY) && slot.isActive()) {
-                hoveredSlot = slot;
-                if (slot.isHighlightable()) {
-                    CreativeModeInventoryScreen.renderSlotHighlight(graphics, slot.x, slot.y, 0);
-                }
-            }
-        }
+        // Legacy inline Creative slots retired in favor of the unified 2-tab 3D GCPlayerInventoryScreen
     }
 }

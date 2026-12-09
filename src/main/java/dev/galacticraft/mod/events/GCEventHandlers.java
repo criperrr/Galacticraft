@@ -116,6 +116,8 @@ public class GCEventHandlers {
             ServerCapeManager.remove(handler.player);
             ReactiveSampleContainmentHandler.clearPlayer(handler.player.getUUID());
             PlayerEnvironmentManager.onPlayerDisconnect(handler.player.getUUID());
+            dev.galacticraft.mod.network.c2s.RcsThrustPayload.clearPlayer(handler.player.getUUID());
+            dev.galacticraft.mod.network.c2s.SensorMachineTelemetryProbePayload.clearPlayer(handler.player.getUUID());
             CapeSelectionPayload.broadcastCapeSnapshot(server);
         });
 
@@ -123,6 +125,8 @@ public class GCEventHandlers {
             GCConfigUtil.clearServer(server);
             PlayerEnvironmentManager.clearServerCaches();
             GCVenusAtmosphereHandler.clearServerCaches();
+            dev.galacticraft.mod.network.c2s.RcsThrustPayload.clearAll();
+            dev.galacticraft.mod.network.c2s.SensorMachineTelemetryProbePayload.clearAll();
         });
     }
 

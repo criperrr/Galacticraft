@@ -85,6 +85,20 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> extends EntityM
         if (entity.getPose() == Pose.SWIMMING || entity.getSwimAmount(1.0F) > 0.01F) {
             return;
         }
+        if (!entity.onGround()
+                && !entity.isPassenger()
+                && dev.galacticraft.mod.content.item.EvaRcsTankItem.isWearingEvaChestplate(entity)
+                && GravityFieldLookup.isZeroGravity(entity.level(), entity.getX(), entity.getY() + 0.5D, entity.getZ())) {
+            // Calm upright weightless NASA EVA hover posture (gentle floating arms & relaxed knees)
+            float sway = Mth.sin(h * 0.07F) * 0.08F;
+            this.leftArm.xRot = -0.22F + sway;
+            this.rightArm.xRot = -0.22F - sway;
+            this.leftArm.zRot = -0.18F - sway * 0.4F;
+            this.rightArm.zRot = 0.18F + sway * 0.4F;
+            this.leftLeg.xRot = 0.10F + sway * 0.6F;
+            this.rightLeg.xRot = -0.06F - sway * 0.6F;
+            return;
+        }
         if (GravityFieldLookup.getEffectiveGravity(entity.level(), entity.getX(), entity.getY(), entity.getZ()) < 0.8F) {
             float angularSwingArm = Mth.cos(f * 0.1162F) * 2.0F * g;
             this.leftArm.xRot = angularSwingArm;

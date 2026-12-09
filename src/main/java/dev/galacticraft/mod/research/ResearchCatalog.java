@@ -479,16 +479,16 @@ public final class ResearchCatalog {
                 List.of(LUNAR_OLIVINE_OPTICS), ResearchLocationRequirement.forBody(GCCelestialBodies.MARS.location(), "Mars Desh"), "Geological Analyzer",
                 "Martian Desh Alloys & Valves",
                 "Elastic iron-titanium Desh mineralogy unlocks high-shock armor, tools and precision valves.",
-                List.of("Desh Armor & Tools", "Atmospheric Valve", "Fluid Manipulator", "Isothermal Fabric"),
+                List.of("Cryo-Thermal EVA Suit", "Atmospheric Valve", "Fluid Manipulator", "Isothermal Fabric"),
                 Constant.id("compressed_desh")
         ));
         register(new ResearchNode(
                 THERMAL_EXOSUIT_SYSTEMS, 3, ResearchBranch.SUITS_TOOLS, ResearchDomain.THERMODYNAMICS,
                 390, 140, null, -9, 3,
                 List.of(PRECISION_SPECTROSCOPY_OPTICS, MARTIAN_DESH_ELASTOMERS), ResearchLocationRequirement.forBody(GCCelestialBodies.MARS.location(), "Mars / Orbit"), "Environmental Test Chamber",
-                "Active Thermal Control Padding",
-                "Multi-layer radiant foil and active coolant weave regulate body heat from -200C to +450C.",
-                List.of("Thermal Padding T1", "Cryo Mass Spectrometer", "Isotopic Decay Counter"),
+                "Active Thermal Control Modules",
+                "Multi-layer radiant foil and active coolant regulators keep body heat nominal from -220C to +520C.",
+                List.of("Thermal Regulator Mk.I/II", "Cryo Heater Module", "Cryo Mass Spectrometer"),
                 Constant.id("isothermal_fabric")
         ));
         register(new ResearchNode(
@@ -496,8 +496,8 @@ public final class ResearchCatalog {
                 530, 185, ResearchMilestone.ZERO_G_LEVITATION_CERTIFIED, -10, 1,
                 List.of(THERMAL_EXOSUIT_SYSTEMS), ResearchLocationRequirement.ZERO_G, "Geological Analyzer",
                 "Asteroid Ilmenite Titanium Grade",
-                "Metallic M-type asteroid ilmenite cuts aerospace dry weight by 40% with titanium armor and COPVs.",
-                List.of("Titanium Armor & Tools", "Composite Autoclave", "COPV Pressure Vessels"),
+                "Metallic M-type asteroid ilmenite cuts aerospace dry weight by 40% with titanium EVA armor and COPVs.",
+                List.of("Hyperbaric Hazard EVA Suit", "Composite Autoclave", "COPV Pressure Vessels"),
                 Constant.id("compressed_titanium")
         ));
         register(new ResearchNode(
@@ -505,8 +505,8 @@ public final class ResearchCatalog {
                 670, 235, ResearchMilestone.VENUS_92ATM_CERTIFIED, -11, 4,
                 List.of(THERMAL_EXOSUIT_SYSTEMS, ASTEROID_TITANIUM_COMPOSITES), ResearchLocationRequirement.VENUS_HYPERBARIC, "Environmental Test Chamber",
                 "92 atm Hyperbaric & Acid Armor",
-                "Live Venusian 92 atm sulfuric acid chamber trials certify lead anti-acid plating and T2 isothermal suits.",
-                List.of("Lead Anti-Acid Coatings", "Isothermal Padding T2", "Hyperbaric Capsules", "Geothermal Gen"),
+                "Live Venusian 92 atm sulfuric acid chamber trials certify lead anti-acid plating and hyperbaric EVA suits.",
+                List.of("Lead Anti-Acid Coatings", "Acid Neutralizer Module", "Hyperbaric EVA Suit", "Geothermal Gen"),
                 Constant.id("lead_ingot")
         ));
         register(new ResearchNode(

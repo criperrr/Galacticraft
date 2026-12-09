@@ -24,6 +24,7 @@ package dev.galacticraft.impl.internal.mixin.gear;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.galacticraft.api.accessor.GearInventoryProvider;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.entity.attribute.GcApiEntityAttributes;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.item.Accessory;
@@ -36,8 +37,11 @@ import dev.galacticraft.mod.attachments.PlayerVisorAttachment;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
 import dev.galacticraft.mod.content.entity.vehicle.LanderEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.content.item.InfiniteOxygenTankItem;
+import dev.galacticraft.mod.content.item.OxygenGearItem;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import dev.galacticraft.mod.tag.GCFluidTags;
 import dev.galacticraft.mod.tag.GCItemTags;
 import dev.galacticraft.mod.world.inventory.GearInventory;
@@ -49,20 +53,23 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -111,7 +118,42 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
         super(type, world);
     }
 
+    @Unique
+    private static final FluidVariant GC$OXYGEN_VARIANT = FluidVariant.of(Gases.OXYGEN);
+    @Unique
+    private static final ThreadLocal<BlockPos.MutableBlockPos> GC$EYE_POS = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
+
     private int lastHurtBySuffocationTimestamp;
+    @Unique
+    private long gc$lastGearSyncTick = Long.MIN_VALUE;
+    @Unique
+    private final Item[] gc$lastSyncedItems = new Item[12];
+    @Unique
+    private final int[] gc$lastSyncedCounts = new int[12];
+    @Unique
+    private boolean gc$suppressImmediateGearSync = false;
+
+    @Unique
+    private boolean gc$isInsidePressurizedCabin(LivingEntity entity) {
+        if (entity instanceof Player p && p.isInCryoSleep()) {
+            return true;
+        }
+        var block = entity.getInBlockState().getBlock();
+        if (block instanceof CryogenicChamberBlock || block instanceof CryogenicChamberPart) {
+            return true;
+        }
+        Entity vehicle = entity.getVehicle();
+        return (vehicle instanceof ModularVehicleEntity mv && mv.isPressurizedCabin())
+                || vehicle instanceof ModularRocketFlightEntity
+                || vehicle instanceof LanderEntity;
+    }
+
+    @Unique
+    private boolean gc$isEyeBreathable(LivingEntity entity) {
+        BlockPos.MutableBlockPos pos = GC$EYE_POS.get();
+        pos.set(Mth.floor(entity.getX()), Mth.floor(entity.getY()) + (int) Math.floor(entity.getEyeHeight(entity.getPose())), Mth.floor(entity.getZ()));
+        return entity.level().isBreathable(pos);
+    }
 
     @Shadow
     protected abstract int increaseAirSupply(int air);
@@ -138,7 +180,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"), cancellable = true)
     protected void galacticraft$addOxygenSetupData(CompoundTag tag, CallbackInfo ci) {
         tag.putBoolean(Constant.Nbt.HAS_MASK, this.entityData.get(DATA_HAS_MASK_ID));
-        tag.putBoolean(Constant.Nbt.HAS_GEAR, this.galacticraft$hasGear());
+        tag.putBoolean(Constant.Nbt.HAS_GEAR, this.entityData.get(DATA_HAS_GEAR_ID));
         tag.putString(Constant.Nbt.OXYGEN_TANK_1, this.galacticraft$tankSize(0));
         tag.putString(Constant.Nbt.OXYGEN_TANK_2, this.galacticraft$tankSize(1));
     }
@@ -147,13 +189,13 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
     private void galacticraft_oxygenCheck(CallbackInfo ci) {
         LivingEntity entity = ((LivingEntity) (Object) this);
         if (entity.galacticraft$oxygenConsumptionRate() == 0) return;
-        if (entity.getVehicle() instanceof ModularVehicleEntity vehicle && vehicle.isPressurizedCabin()) {
+        if (this.gc$isInsidePressurizedCabin(entity)) {
             this.lastHurtBySuffocationTimestamp = this.tickCount;
             entity.setAirSupply(this.increaseAirSupply(entity.getAirSupply()));
             return;
         }
         AttributeInstance attribute = entity.getAttribute(GcApiEntityAttributes.CAN_BREATHE_IN_SPACE);
-        if (!entity.level().isBreathable(entity.blockPosition().relative(Direction.UP, (int) Math.floor(entity.getEyeHeight(entity.getPose())))) && !(attribute != null && attribute.getValue() >= 0.99D)) {
+        if (!this.gc$isEyeBreathable(entity) && !(attribute != null && attribute.getValue() >= 0.99D)) {
             if (!entity.isEyeInFluid(GCFluidTags.NON_BREATHABLE) && !(entity instanceof Player player && player.getAbilities().invulnerable)) {
                 entity.setAirSupply(this.decreaseAirSupply(entity.getAirSupply()));
                 if (entity.getAirSupply() == -20) {
@@ -173,14 +215,11 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
     private boolean galacticraft_testForBreathability(boolean original) {
         LivingEntity entity = (LivingEntity) (Object) this;
         if (entity.galacticraft$oxygenConsumptionRate() == 0) return false;
-        if ((entity.getVehicle() instanceof LanderEntity)
-                || (entity.getVehicle() instanceof ModularVehicleEntity vehicle && vehicle.isPressurizedCabin())
-                || (entity.getInBlockState().getBlock() instanceof CryogenicChamberBlock)
-                || (entity.getInBlockState().getBlock() instanceof CryogenicChamberPart)) {
+        if (this.gc$isInsidePressurizedCabin(entity)) {
             this.lastHurtBySuffocationTimestamp = this.tickCount;
             return false;
         }
-        return original || this.isEyeInFluid(GCFluidTags.NON_BREATHABLE) || !entity.level().isBreathable(entity.blockPosition().relative(Direction.UP, (int) Math.floor(this.getEyeHeight(entity.getPose()))));
+        return original || this.isEyeInFluid(GCFluidTags.NON_BREATHABLE) || !this.gc$isEyeBreathable(entity);
     }
 
     @ModifyExpressionValue(method = "baseTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;canBreatheUnderwater()Z"))
@@ -192,9 +231,9 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
     @Inject(method = "decreaseAirSupply", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttribute(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;"), cancellable = true)
     private void galacticraft_modifyAirLevel(int air, CallbackInfoReturnable<Integer> cir) {
         LivingEntity entity = ((LivingEntity) (Object) this);
-        long rate = entity.galacticraft$oxygenConsumptionRate();
-        if (rate == 0) return;
-        if (entity.getVehicle() instanceof ModularVehicleEntity vehicle && vehicle.isPressurizedCabin()) {
+        long baseRate = entity.galacticraft$oxygenConsumptionRate();
+        if (baseRate == 0) return;
+        if (this.gc$isInsidePressurizedCabin(entity)) {
             this.lastHurtBySuffocationTimestamp = this.tickCount;
             cir.setReturnValue(this.increaseAirSupply(air));
             return;
@@ -202,7 +241,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
         AttributeInstance attribute = entity.getAttribute(GcApiEntityAttributes.CAN_BREATHE_IN_SPACE);
         if (!this.isEyeInFluid(GCFluidTags.NON_BREATHABLE) && (
                 (attribute != null && attribute.getValue() >= 0.99D) ||
-                entity.level().isBreathable(entity.blockPosition().relative(Direction.UP, (int) Math.floor(entity.getEyeHeight(entity.getPose()))))
+                this.gc$isEyeBreathable(entity)
         )) {
             this.lastHurtBySuffocationTimestamp = this.tickCount;
             cir.setReturnValue(this.increaseAirSupply(air));
@@ -215,20 +254,51 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
                     return;
                 }
             }
+            // Realistic metabolic exertion burn scaled by difficulty + closed-loop CO2 scrubber (-30% on EVA + O2 Gear)
+            long rate = this.gc$computeEffectiveOxygenBurn(entity, baseRate);
             for (int i = 0; i < tankInv.getSlotCount(); i++) {
                 Storage<FluidVariant> storage = ContainerItemContext.ofSingleSlot(tankInv.getSlot(i)).find(FluidStorage.ITEM);
                 if (storage != null) {
+                    this.gc$suppressImmediateGearSync = true;
                     try (Transaction transaction = Transaction.openOuter()) {
-                        if (storage.extract(FluidVariant.of(Gases.OXYGEN), rate, transaction) > 0) {
+                        long extracted = storage.extract(GC$OXYGEN_VARIANT, rate, transaction);
+                        if (extracted > 0) {
                             transaction.commit();
                             this.lastHurtBySuffocationTimestamp = this.tickCount;
                             cir.setReturnValue(this.increaseAirSupply(air));
                             return;
                         }
+                    } finally {
+                        this.gc$suppressImmediateGearSync = false;
                     }
                 }
             }
         }
+    }
+
+    @Unique
+    private long gc$computeEffectiveOxygenBurn(LivingEntity entity, long baseRate) {
+        double mult = 1.0D;
+        if (entity instanceof Player) {
+            GCModDifficulty diff = SuitProtectionCalculator.resolveDifficulty(entity.level());
+            if (diff != GCModDifficulty.EASY) {
+                double horizSpeedSq = entity.getDeltaMovement().horizontalDistanceSqr();
+                boolean heavyExertion = entity.isSprinting() || entity.swinging || (!entity.onGround() && !entity.isPassenger() && entity.getDeltaMovement().y > 0.08D);
+                boolean resting = !heavyExertion && (entity.isCrouching() || horizSpeedSq < 0.0004D);
+                if (heavyExertion) {
+                    mult *= (diff == GCModDifficulty.HARDCORE ? 1.75D : 1.35D);
+                } else if (resting) {
+                    mult *= 0.90D;
+                }
+            }
+            // Closed-loop CO2 scrubber: wearing Oxygen Gear alongside an EVA chestplate cuts O2 consumption by 30%
+            if (this.entityData.get(DATA_HAS_GEAR_ID)
+                    && entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof SpaceSuitPiece piece
+                    && piece.getSuitTier().isEva()) {
+                mult *= OxygenGearItem.EVA_SCRUBBER_OXYGEN_MULTIPLIER;
+            }
+        }
+        return Math.max(1L, Math.round(baseRate * mult));
     }
 
     @Inject(method = "tick", at = @At(value = "RETURN"))
@@ -295,6 +365,26 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
         if (this.level().isClientSide) {
             return;
         }
+
+        // Pass 2 perf fix: during continuous O2 droplet extraction, throttle GearInvPayload broadcasts
+        // to 2 Hz (every 10 ticks) unless an item type/count actually changed (instant sync on swap!).
+        boolean itemChanged = false;
+        int invSize = Math.min(inventory.getContainerSize(), this.gc$lastSyncedItems.length);
+        for (int i = 0; i < invSize; i++) {
+            ItemStack st = inventory.getItem(i);
+            Item it = st.getItem();
+            int cnt = st.getCount();
+            if (this.gc$lastSyncedItems[i] != it || this.gc$lastSyncedCounts[i] != cnt) {
+                itemChanged = true;
+                this.gc$lastSyncedItems[i] = it;
+                this.gc$lastSyncedCounts[i] = cnt;
+            }
+        }
+        long now = this.level().getGameTime();
+        if (this.gc$suppressImmediateGearSync && !itemChanged && (now - this.gc$lastGearSyncTick) < 10L) {
+            return;
+        }
+        this.gc$lastGearSyncTick = now;
 
         this.entityData.set(DATA_HAS_MASK_ID, inventory.getItem(0).is(GCItemTags.OXYGEN_MASKS));
         this.entityData.set(DATA_HAS_GEAR_ID, inventory.getItem(1).is(GCItemTags.OXYGEN_GEAR));
@@ -371,7 +461,13 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
 
     @Override
     public boolean galacticraft$hasGear() {
-        return this.entityData.get(DATA_HAS_GEAR_ID);
+        if (this.entityData.get(DATA_HAS_GEAR_ID)) {
+            return true;
+        }
+        // Any EVA chestplate integrates basic PLSS oxygen routing (without poisoning DATA_HAS_GEAR_ID NBT)
+        LivingEntity self = (LivingEntity) (Object) this;
+        ItemStack chest = self.getItemBySlot(EquipmentSlot.CHEST);
+        return chest.getItem() instanceof SpaceSuitPiece piece && piece.getSuitTier().isEva();
     }
 
     @Override
