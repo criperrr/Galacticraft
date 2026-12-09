@@ -1,0 +1,42 @@
+{
+  "icon_item": "galacticraft:aerospace_repair_kit",
+  "id": "galacticraft:machines/part_wear_maintenance",
+  "order": 15,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.part_wear.body1",
+      "callout": "manual.galacticraft.entry.part_wear.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.part_wear.h1",
+      "link_entries": [
+        "galacticraft:mission/difficulty_profiles",
+        "galacticraft:materials/spacesuits_and_gear",
+        "galacticraft:machines/solar_panel_3d"
+      ],
+      "showcase_items": [
+        "galacticraft:aerospace_repair_kit",
+        "galacticraft:aero_refurbishment_bench",
+        "galacticraft:blue_solar_wafer",
+        "galacticraft:thermal_heating_coil",
+        "galacticraft:actuator_module"
+      ]
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.part_wear.craft_kit_cap",
+      "recipe_id": "galacticraft:aerospace_repair_kit",
+      "title": "manual.galacticraft.entry.part_wear.craft_kit"
+    }
+  ],
+  "related_items": [
+    "galacticraft:aerospace_repair_kit",
+    "galacticraft:aero_refurbishment_bench",
+    "galacticraft:blue_solar_wafer",
+    "galacticraft:oxygen_fan",
+    "galacticraft:thermal_heating_coil",
+    "galacticraft:actuator_module"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.part_wear.title"
+}

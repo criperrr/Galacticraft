@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "C": {
+      "item": "galacticraft:fluid_canister"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "V": {
+      "item": "galacticraft:atmospheric_valve"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "SVS",
+    "ACA",
+    "SWS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:gas_compressor"
+  }
+}

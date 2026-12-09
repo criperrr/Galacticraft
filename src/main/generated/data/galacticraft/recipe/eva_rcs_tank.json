@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "T": {
+      "item": "galacticraft:small_oxygen_tank"
+    },
+    "V": {
+      "item": "galacticraft:atmospheric_valve"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "VAV",
+    "TWT",
+    "VAV"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:eva_rcs_tank"
+  }
+}

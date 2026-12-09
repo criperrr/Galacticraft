@@ -1,6 +1,6 @@
 {
   "era": 4,
-  "icon_item": "galacticraft:isothermal_padding_chestpiece",
+  "icon_item": "galacticraft:hyperbaric_hazard_chestplate",
   "id": "galacticraft:mission/venus_checklist",
   "lock_hint_key": "manual.galacticraft.hint.venus_hyperbaric",
   "order": 40,
@@ -10,6 +10,8 @@
       "requirements": [
         {
           "accepted_items": [
+            "galacticraft:hyperbaric_hazard_chestplate",
+            "galacticraft:mk4_deep_space_chestplate",
             "galacticraft:isothermal_padding_chestpiece"
           ],
           "label": "manual.galacticraft.check.isothermal_t2"
@@ -34,7 +36,8 @@
     }
   ],
   "related_items": [
-    "galacticraft:isothermal_padding_chestpiece",
+    "galacticraft:hyperbaric_hazard_chestplate",
+    "galacticraft:acid_neutralizer_module",
     "galacticraft:lead_ingot",
     "galacticraft:shield_controller"
   ],

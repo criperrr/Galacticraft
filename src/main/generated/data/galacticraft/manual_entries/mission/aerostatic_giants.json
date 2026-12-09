@@ -29,7 +29,8 @@
   "related_items": [
     "galacticraft:atmospheric_fractionator",
     "galacticraft:shield_controller",
-    "galacticraft:isothermal_padding_chestpiece",
+    "galacticraft:hyperbaric_hazard_chestplate",
+    "galacticraft:mk4_deep_space_chestplate",
     "galacticraft:helium3_cell"
   ],
   "tab": "mission",

@@ -17,7 +17,7 @@
       "showcase_items": [
         "galacticraft:compressor",
         "galacticraft:circuit_fabricator",
-        "galacticraft:part_assembler",
+        "galacticraft:rocket_workbench",
         "galacticraft:telemetry_analyzer"
       ]
     }

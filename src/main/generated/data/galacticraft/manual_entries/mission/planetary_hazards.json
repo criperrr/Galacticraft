@@ -1,0 +1,50 @@
+{
+  "icon_item": "galacticraft:rad_away_injector",
+  "id": "galacticraft:mission/planetary_hazards",
+  "order": 15,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.planetary_hazards.body1",
+      "callout": "manual.galacticraft.entry.planetary_hazards.warn1",
+      "callout_style": "warn",
+      "heading": "manual.galacticraft.entry.planetary_hazards.h1",
+      "link_entries": [
+        "galacticraft:materials/spacesuits_and_gear",
+        "galacticraft:atlas/moon",
+        "galacticraft:atlas/venus",
+        "galacticraft:atlas/io",
+        "galacticraft:atlas/callisto"
+      ],
+      "showcase_items": [
+        "galacticraft:oxygen_sealer",
+        "galacticraft:anti_radiation_pill",
+        "galacticraft:rad_away_injector",
+        "galacticraft:radioisotope_core"
+      ]
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.planetary_hazards.body2",
+      "callout": "manual.galacticraft.entry.planetary_hazards.tip2",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.planetary_hazards.h2",
+      "link_entries": [
+        "galacticraft:mission/difficulty_profiles"
+      ],
+      "showcase_items": [
+        "galacticraft:anti_radiation_pill",
+        "galacticraft:rad_away_injector"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:anti_radiation_pill",
+    "galacticraft:rad_away_injector",
+    "galacticraft:radiation_shield_mk1",
+    "galacticraft:thermal_regulator_mk1",
+    "galacticraft:oxygen_sealer"
+  ],
+  "tab": "mission",
+  "title_key": "manual.galacticraft.entry.planetary_hazards.title"
+}
