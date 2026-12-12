@@ -199,19 +199,31 @@ public record VehicleConfiguration(
                     .forGetter(VehicleConfiguration::partWear)
     ).apply(instance, VehicleConfiguration::new));
 
+    private static final int MAX_MAP_ENTRIES = 128;
+
     public static final StreamCodec<ByteBuf, VehicleConfiguration> STREAM_CODEC = StreamCodec.of(
             (buf, cfg) -> {
                 ResourceLocation.STREAM_CODEC.encode(buf, cfg.chassisId);
-                ByteBufCodecs.VAR_INT.encode(buf, cfg.installedParts.size());
+                int partCount = Math.min(cfg.installedParts.size(), MAX_MAP_ENTRIES);
+                ByteBufCodecs.VAR_INT.encode(buf, partCount);
+                int written = 0;
                 for (Map.Entry<String, ResourceLocation> entry : cfg.installedParts.entrySet()) {
+                    if (written++ >= partCount) {
+                        break;
+                    }
                     ByteBufCodecs.STRING_UTF8.encode(buf, entry.getKey());
                     ResourceLocation.STREAM_CODEC.encode(buf, entry.getValue());
                 }
                 ByteBufCodecs.INT.encode(buf, cfg.paintColor);
                 ByteBufCodecs.VAR_LONG.encode(buf, cfg.storedEnergy);
                 ByteBufCodecs.VAR_LONG.encode(buf, cfg.storedFuel);
-                ByteBufCodecs.VAR_INT.encode(buf, cfg.partWear.size());
+                int wearCount = Math.min(cfg.partWear.size(), MAX_MAP_ENTRIES);
+                ByteBufCodecs.VAR_INT.encode(buf, wearCount);
+                written = 0;
                 for (Map.Entry<String, Float> entry : cfg.partWear.entrySet()) {
+                    if (written++ >= wearCount) {
+                        break;
+                    }
                     ByteBufCodecs.STRING_UTF8.encode(buf, entry.getKey());
                     ByteBufCodecs.FLOAT.encode(buf, entry.getValue());
                 }
@@ -219,6 +231,9 @@ public record VehicleConfiguration(
             buf -> {
                 ResourceLocation chassisId = ResourceLocation.STREAM_CODEC.decode(buf);
                 int count = ByteBufCodecs.VAR_INT.decode(buf);
+                if (count < 0 || count > MAX_MAP_ENTRIES) {
+                    throw new io.netty.handler.codec.DecoderException("Invalid VehicleConfiguration part count: " + count);
+                }
                 Map<String, ResourceLocation> parts = new LinkedHashMap<>(count);
                 for (int i = 0; i < count; i++) {
                     String hp = ByteBufCodecs.STRING_UTF8.decode(buf);
@@ -229,6 +244,9 @@ public record VehicleConfiguration(
                 long energy = ByteBufCodecs.VAR_LONG.decode(buf);
                 long fuel = ByteBufCodecs.VAR_LONG.decode(buf);
                 int wearCount = ByteBufCodecs.VAR_INT.decode(buf);
+                if (wearCount < 0 || wearCount > MAX_MAP_ENTRIES) {
+                    throw new io.netty.handler.codec.DecoderException("Invalid VehicleConfiguration wear count: " + wearCount);
+                }
                 Map<String, Float> wear = wearCount > 0 ? new LinkedHashMap<>(wearCount) : Map.of();
                 for (int i = 0; i < wearCount; i++) {
                     String hp = ByteBufCodecs.STRING_UTF8.decode(buf);

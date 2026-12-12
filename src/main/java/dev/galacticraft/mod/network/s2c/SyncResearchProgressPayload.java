@@ -22,11 +22,9 @@
 
 package dev.galacticraft.mod.network.s2c;
 
-import dev.galacticraft.impl.client.accessor.ClientResearchAccessor;
 import dev.galacticraft.impl.network.s2c.S2CPayload;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.research.AstroDiscovery;
-import dev.galacticraft.mod.research.ClientResearchCache;
 import dev.galacticraft.mod.research.ExperimentRecord;
 import dev.galacticraft.mod.research.ResearchDomain;
 import io.netty.buffer.ByteBuf;
@@ -38,8 +36,8 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * S2C synchronization snapshot for the KSP+ planetary laboratory research economy:
@@ -63,6 +61,8 @@ public record SyncResearchProgressPayload(
 ) implements S2CPayload {
     public static final ResourceLocation ID = Constant.id("sync_research_progress");
     public static final Type<SyncResearchProgressPayload> TYPE = new Type<>(ID);
+    public static volatile Consumer<SyncResearchProgressPayload> CLIENT_HANDLER = payload -> {
+    };
 
     public static final StreamCodec<ByteBuf, SyncResearchProgressPayload> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -203,33 +203,7 @@ public record SyncResearchProgressPayload(
 
     @Override
     public Runnable handle(ClientPlayNetworking.@NotNull Context context) {
-        return () -> {
-            List<ResourceLocation> newlyUnlocked = ClientResearchCache.applySnapshot(
-                    this.sciencePoints,
-                    this.totalScienceEarned,
-                    this.quantumArchiveBoost,
-                    this.unlockedNodes,
-                    this.domainPoints,
-                    this.completedMilestones,
-                    this.mappedBodies,
-                    this.scienceArchives,
-                    this.astroAtlas,
-                    this.activeRelayCount,
-                    this.networkBonusPct,
-                    this.relaySummaries,
-                    this.experimentLog
-            );
-            if (context.player() != null && (Object) context.player() instanceof ClientResearchAccessor accessor) {
-                accessor.galacticraft$applyResearchSnapshot(
-                        new LinkedHashSet<>(this.unlockedNodes),
-                        ClientResearchCache.domainPointsById(),
-                        new LinkedHashSet<>(this.mappedBodies)
-                );
-            }
-            if (!newlyUnlocked.isEmpty()) {
-                dev.galacticraft.mod.manual.ManualClientBridge.onResearchNodesUnlocked(newlyUnlocked);
-            }
-        };
+        return () -> CLIENT_HANDLER.accept(this);
     }
 
     @Override

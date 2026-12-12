@@ -54,7 +54,7 @@ public record VehicleAiConfigPayload(int entityId, @NotNull VehicleMissionConfig
     public void handle(ServerPlayNetworking.@NotNull Context context) {
         var player = context.player();
         Entity entity = player.level().getEntity(this.entityId);
-        if (!(entity instanceof ModularVehicleEntity vehicle)) {
+        if (!(entity instanceof ModularVehicleEntity vehicle) || !vehicle.isAlive()) {
             return;
         }
         if (player.distanceToSqr(vehicle) > 4096.0 && player.getVehicle() != vehicle) {
@@ -63,7 +63,15 @@ public record VehicleAiConfigPayload(int entityId, @NotNull VehicleMissionConfig
         if (!vehicle.getDerivedStats().hasAiCore()) {
             return;
         }
-        vehicle.setMissionConfig(this.config);
+        int clampedPatrol = Math.max(4, Math.min(256, this.config.patrolRadius()));
+        double rawEscort = this.config.escortOffsetBlocks();
+        double clampedEscort = Double.isFinite(rawEscort) ? Math.max(2.0D, Math.min(32.0D, rawEscort)) : 6.0D;
+        int normalizedHeading = Math.floorMod(this.config.runwayHeadingDeg(), 360);
+        VehicleMissionConfig sanitized = this.config
+                .withPatrolRadius(clampedPatrol)
+                .withEscortOffsetBlocks(clampedEscort)
+                .withRunwayHeadingDeg(normalizedHeading);
+        vehicle.setMissionConfig(sanitized);
         player.level().playSound(null, vehicle.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.NEUTRAL, 0.55F, 1.35F);
     }
 

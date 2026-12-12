@@ -58,7 +58,7 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
     @Shadow
     @Final
     Level level;
-    private @Unique short dirtySections = 0b0;
+    private @Unique long dirtySections = 0L;
 
     private LevelChunkMixin(ChunkPos pos, UpgradeData upgradeData, LevelHeightAccessor heightLimitView, Registry<Biome> biome, long inhabitedTime, @Nullable LevelChunkSection[] sectionArrayInitializer, @Nullable BlendingData blendingData) {
         super(pos, upgradeData, heightLimitView, biome, inhabitedTime, sectionArrayInitializer, blendingData);
@@ -66,16 +66,26 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
 
     @Override
     public boolean galacticraft$isInverted(int x, int y, int z) {
-        return ((ChunkSectionOxygenAccessor) this.sections[this.getSectionIndex(y)]).galacticraft$isInverted(x, y & 15, z);
+        int sectionIdx = this.getSectionIndex(y);
+        if (sectionIdx < 0 || sectionIdx >= this.sections.length) {
+            return false;
+        }
+        return ((ChunkSectionOxygenAccessor) this.sections[sectionIdx]).galacticraft$isInverted(x, y & 15, z);
     }
 
     @Override
     public void galacticraft$setInverted(int x, int y, int z, boolean inverted) {
-        var accessor = ((ChunkSectionOxygenAccessor) this.sections[this.getSectionIndex(y)]);
+        int sectionIdx = this.getSectionIndex(y);
+        if (sectionIdx < 0 || sectionIdx >= this.sections.length) {
+            return;
+        }
+        var accessor = ((ChunkSectionOxygenAccessor) this.sections[sectionIdx]);
         if (inverted != accessor.galacticraft$isInverted(x, y & 15, z)) {
             if (!this.level.isClientSide) {
                 this.unsaved = true;
-                this.dirtySections |= (short) (0b1 << this.getSectionIndex(y));
+                if (sectionIdx < Long.SIZE) {
+                    this.dirtySections |= (1L << sectionIdx);
+                }
             }
             accessor.galacticraft$setInverted(x, y & 15, z, inverted);
         }
@@ -84,10 +94,11 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
     @Override
     public @Nullable OxygenUpdatePayload.OxygenData[] galacticraft$syncOxygenPacketsToClient() {
         assert !this.level.isClientSide;
-        if (this.dirtySections != 0b0) {
+        if (this.dirtySections != 0L) {
+            int maxSections = Math.min(this.sections.length, Long.SIZE);
             int count = 0;
-            for (int i = 0; i < this.sections.length; i++) {
-                if ((this.dirtySections & (0b1 << i)) != 0) {
+            for (int i = 0; i < maxSections; i++) {
+                if ((this.dirtySections & (1L << i)) != 0L) {
                     count++;
                 }
             }
@@ -95,13 +106,14 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
             OxygenUpdatePayload.OxygenData[] data = new OxygenUpdatePayload.OxygenData[count];
 
             int idx = 0;
-            for (byte i = 0; i < this.sections.length; i++) {
-                if ((this.dirtySections & (0b1 << i)) != 0) {
+            for (int i = 0; i < maxSections; i++) {
+                if ((this.dirtySections & (1L << i)) != 0L) {
                     BitSet data1 = ((ChunkSectionOxygenAccessor) this.sections[i]).galacticraft$getBits();
-                    data[idx++] = new OxygenUpdatePayload.OxygenData(i, data1 == null ? new BitSet(0) : data1);
+                    BitSet snapshot = data1 == null ? new BitSet(0) : (BitSet) data1.clone();
+                    data[idx++] = new OxygenUpdatePayload.OxygenData((byte) i, snapshot);
                 }
             }
-            this.dirtySections = 0;
+            this.dirtySections = 0L;
             return data;
         }
         return null;
@@ -110,7 +122,10 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
     @Override
     public void galacticraft$readOxygenUpdate(@NotNull OxygenUpdatePayload.OxygenData[] buf) {
         for (OxygenUpdatePayload.@NotNull OxygenData oxygenData : buf) {
-            ((ChunkSectionOxygenAccessor) this.sections[oxygenData.section()]).galacticraft$setBits(oxygenData.data());
+            int sectionIdx = Byte.toUnsignedInt(oxygenData.section());
+            if (sectionIdx >= 0 && sectionIdx < this.sections.length) {
+                ((ChunkSectionOxygenAccessor) this.sections[sectionIdx]).galacticraft$setBits(oxygenData.data());
+            }
         }
     }
 

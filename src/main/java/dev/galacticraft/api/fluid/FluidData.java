@@ -30,6 +30,15 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 public record FluidData(FluidVariant variant, long amount) {
+    public FluidData {
+        if (variant == null) {
+            variant = FluidVariant.blank();
+        }
+        if (amount < 0L) {
+            amount = 0L;
+        }
+    }
+
     public static final Codec<FluidData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             FluidVariant.CODEC.fieldOf("variant").forGetter(FluidData::variant),
             Codec.LONG.fieldOf("amount").forGetter(FluidData::amount)

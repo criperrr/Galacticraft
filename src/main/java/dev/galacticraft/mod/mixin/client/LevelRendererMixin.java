@@ -196,17 +196,33 @@ public class LevelRendererMixin {
         original.call(instance, viewMatrix, projectionMatrix, program);
     }
 
+    @Unique
+    private boolean gc$cloudAlphaModified = false;
+
     @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
     public void gc$preventCloudRendering(PoseStack matrices, Matrix4f matrix4f, Matrix4f matrix4f2, float tickDelta, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
+        this.gc$cloudAlphaModified = false;
         Player player = Minecraft.getInstance().player;
         if (player != null) {
             double playerY = player.getVehicle() != null ? player.getVehicle().getY() : player.getY();
+            if (playerY > Constant.CLOUD_LIMIT) {
+                ci.cancel();
+                return;
+            }
             if (playerY > Constant.CLOUD_HEIGHT) {
                 // Have clouds slowly fade out
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, normalize((float) playerY, Constant.CLOUD_HEIGHT, Constant.CLOUD_LIMIT, 1, 0F));
-                if (playerY > Constant.CLOUD_LIMIT)
-                    ci.cancel();
+                float alpha = net.minecraft.util.Mth.clamp(normalize((float) playerY, Constant.CLOUD_HEIGHT, Constant.CLOUD_LIMIT, 1.0F, 0.0F), 0.0F, 1.0F);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+                this.gc$cloudAlphaModified = true;
             }
+        }
+    }
+
+    @Inject(method = "renderClouds", at = @At("RETURN"))
+    public void gc$restoreCloudShaderColor(PoseStack matrices, Matrix4f matrix4f, Matrix4f matrix4f2, float tickDelta, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
+        if (this.gc$cloudAlphaModified) {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            this.gc$cloudAlphaModified = false;
         }
     }
 

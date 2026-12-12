@@ -35,9 +35,6 @@ public final class GCAttachments {
             .copyOnDeath()
             .buildAndRegister(Constant.id(Attachments.SERVER_PLAYER));
 
-    public static final AttachmentType<GCClientPlayer> CLIENT_PLAYER = AttachmentRegistry.<GCClientPlayer>builder()
-            .buildAndRegister(Constant.id(Attachments.CLIENT_PLAYER));
-
     public static final AttachmentType<MultiblockLinksAttachment> MULTIBLOCK_LINKS = AttachmentRegistry.create(
             Constant.id("multiblock_links"),
             builder -> builder

@@ -116,6 +116,7 @@ public class GalacticraftClient implements ClientModInitializer {
     public void onInitializeClient() {
         long startInitTime = System.currentTimeMillis();
         Constant.LOGGER.info("Starting client initialization.");
+        dev.galacticraft.mod.network.s2c.ClientPayloadHandlers.registerAll();
         ClientEventHandler.init();
         dev.galacticraft.mod.suit.SuitProtectionCalculator.setClientDifficultySupplier(dev.galacticraft.mod.client.difficulty.ClientDifficultyState::getCurrentDifficulty);
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {

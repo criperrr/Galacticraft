@@ -25,8 +25,6 @@ package dev.galacticraft.mod.network.s2c;
 import dev.galacticraft.api.util.StreamCodecs;
 import dev.galacticraft.impl.network.s2c.S2CPayload;
 import dev.galacticraft.mod.Constant;
-import dev.galacticraft.mod.misc.footprint.Footprint;
-import dev.galacticraft.mod.misc.footprint.FootprintManager;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -35,10 +33,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.function.Consumer;
 
 public record FootprintRemovedPacket(long chunk, BlockPos pos) implements S2CPayload {
+    public static volatile Consumer<FootprintRemovedPacket> CLIENT_HANDLER = payload -> {
+    };
     public static final StreamCodec<ByteBuf, FootprintRemovedPacket> STREAM_CODEC = StreamCodec.composite(
             StreamCodecs.LONG,
             p -> p.chunk,
@@ -51,25 +50,7 @@ public record FootprintRemovedPacket(long chunk, BlockPos pos) implements S2CPay
 
     @Override
     public Runnable handle(ClientPlayNetworking.@NotNull Context context) {
-        return () -> {
-            BlockPos pos = pos();
-            FootprintManager manager = context.player().level().galacticraft$getFootprintManager();
-            List<Footprint> footprintList = manager.getFootprints().get(this.chunk);
-            List<Footprint> toRemove = new ArrayList<>();
-
-            if (footprintList != null) {
-                for (Footprint footprint : footprintList) {
-                    if (footprint.position.x > pos.getX() && footprint.position.x < pos.getX() + 1 && footprint.position.z > pos.getZ() && footprint.position.z < pos.getZ() + 1) {
-                        toRemove.add(footprint);
-                    }
-                }
-            }
-
-            if (!toRemove.isEmpty()) {
-                footprintList.removeAll(toRemove);
-                manager.getFootprints().put(this.chunk, footprintList);
-            }
-        };
+        return () -> CLIENT_HANDLER.accept(this);
     }
 
     @Override

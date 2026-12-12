@@ -60,10 +60,29 @@ public record ControlEntityPayload(float leftImpulse, float forwardImpulse, bool
     public static final ResourceLocation ID = Constant.id("control_entity");
     public static final CustomPacketPayload.Type<ControlEntityPayload> TYPE = new CustomPacketPayload.Type<>(ID);
 
+    private static float finiteClamp(float value, float min, float max) {
+        if (!Float.isFinite(value)) {
+            return 0.0F;
+        }
+        return Math.max(min, Math.min(max, value));
+    }
+
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
-        if (context.player().isPassenger() && context.player().getVehicle() instanceof ControllableEntity controllable) {
-            controllable.inputTick(leftImpulse(), forwardImpulse(), up(), down(), left(), right(), jumping(), shiftKeyDown(), invertControls());
+        var player = context.player();
+        var vehicle = player.getVehicle();
+        if (player.isPassenger() && vehicle instanceof ControllableEntity controllable && vehicle.getFirstPassenger() == player) {
+            controllable.inputTick(
+                    finiteClamp(leftImpulse(), -1.0F, 1.0F),
+                    finiteClamp(forwardImpulse(), -1.0F, 1.0F),
+                    up(),
+                    down(),
+                    left(),
+                    right(),
+                    jumping(),
+                    shiftKeyDown(),
+                    invertControls()
+            );
         }
     }
 

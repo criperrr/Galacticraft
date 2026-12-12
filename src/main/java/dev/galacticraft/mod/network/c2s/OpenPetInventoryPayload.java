@@ -47,7 +47,14 @@ public record OpenPetInventoryPayload(int petId) implements C2SPayload {
 
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
-        context.player().openMenu(new ExtendedScreenHandlerFactory<>() {
+        ServerPlayer sender = context.player();
+        if (!(sender.level().getEntity(this.petId) instanceof TamableAnimal pet)
+                || !pet.isAlive()
+                || !pet.isOwnedBy(sender)
+                || sender.distanceToSqr(pet) > 64.0D) {
+            return;
+        }
+        sender.openMenu(new ExtendedScreenHandlerFactory<>() {
             @Override
             public Integer getScreenOpeningData(ServerPlayer player) {
                 return petId;
@@ -55,7 +62,12 @@ public record OpenPetInventoryPayload(int petId) implements C2SPayload {
 
             @Override
             public AbstractContainerMenu createMenu(int syncId, Inventory inventory, Player player) {
-                return new GCPetInventoryMenu(syncId, inventory, player, (TamableAnimal) player.level().getEntity(petId));
+                if (!(player.level().getEntity(petId) instanceof TamableAnimal resolved)
+                        || !resolved.isAlive()
+                        || !resolved.isOwnedBy(player)) {
+                    return null;
+                }
+                return new GCPetInventoryMenu(syncId, inventory, player, resolved);
             }
 
             @Override

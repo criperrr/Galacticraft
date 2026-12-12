@@ -113,8 +113,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
 
     private static volatile List<SyncActiveUnmannedRocketsPayload.Entry> activeUnmannedRockets = List.of();
 
-    static {
-        SyncActiveUnmannedRocketsPayload.CLIENT_HANDLER = list -> activeUnmannedRockets = List.copyOf(list);
+    public static void setActiveUnmannedRockets(List<SyncActiveUnmannedRocketsPayload.Entry> list) {
+        activeUnmannedRockets = List.copyOf(list);
     }
 
     // Simulation-tab 3-column layout (388x258)

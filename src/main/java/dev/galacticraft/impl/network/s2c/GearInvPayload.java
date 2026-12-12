@@ -22,7 +22,6 @@
 
 package dev.galacticraft.impl.network.s2c;
 
-import dev.galacticraft.api.accessor.GearInventoryProvider;
 import dev.galacticraft.api.util.StreamCodecs;
 import dev.galacticraft.mod.Constant;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -31,13 +30,16 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.function.Consumer;
 
 public record GearInvPayload(int entityId, ItemStack[] items) implements S2CPayload {
     public static final ResourceLocation ID = Constant.id("gear_inv");
     public static final Type<GearInvPayload> TYPE = new Type<>(ID);
+    public static volatile Consumer<GearInvPayload> CLIENT_HANDLER = payload -> {
+    };
     public static final StreamCodec<RegistryFriendlyByteBuf, GearInvPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT,
             GearInvPayload::entityId,
@@ -53,13 +55,6 @@ public record GearInvPayload(int entityId, ItemStack[] items) implements S2CPayl
 
     @Override
     public Runnable handle(ClientPlayNetworking.@NotNull Context context) {
-        return () -> {
-            if (context.client().level.getEntity(this.entityId) instanceof GearInventoryProvider provider && provider != null) {
-                Container container = provider.galacticraft$getGearInv();
-                for (int i = 0; i < this.items.length; i++) {
-                    container.setItem(i, this.items[i]);
-                }
-            }
-        };
+        return () -> CLIENT_HANDLER.accept(this);
     }
 }

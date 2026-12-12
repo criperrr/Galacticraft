@@ -62,12 +62,14 @@ public class ParachestEntity extends Entity {
         this.cargo = NonNullList.withSize(cargo.size(), ItemStack.EMPTY);
         Collections.copy(this.cargo, cargo);
         this.placedChest = false;
-        this.fuelLevel = fuelLevel;
-        this.color = color;
+        this.fuelLevel = Math.max(0L, fuelLevel);
+        this.color = color == null ? DyeColor.WHITE : color;
+        this.entityData.set(COLOR, (byte) this.color.getId());
     }
 
     public ParachestEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
+        this.cargo = NonNullList.withSize(56, ItemStack.EMPTY);
     }
 
     public DyeColor getColor() {
@@ -94,11 +96,15 @@ public class ParachestEntity extends Entity {
 
         if (tag.contains("color")) {
             this.color = DyeColor.byId(tag.getInt("color"));
+            this.entityData.set(COLOR, (byte) this.color.getId());
         }
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        if (this.cargo == null) {
+            this.cargo = NonNullList.withSize(56, ItemStack.EMPTY);
+        }
         tag.putInt("CargoLength", this.cargo.size());
         ContainerHelper.saveAllItems(tag, this.cargo, this.level().registryAccess());
 
@@ -139,8 +145,10 @@ public class ParachestEntity extends Entity {
 
                 if (this.cargo != null) {
                     for (final ItemStack stack : this.cargo) {
-                        final ItemEntity e = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
-                        this.level().addFreshEntity(e);
+                        if (!stack.isEmpty()) {
+                            final ItemEntity e = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
+                            this.level().addFreshEntity(e);
+                        }
                     }
                 }
 
@@ -181,14 +189,18 @@ public class ParachestEntity extends Entity {
 
                     Collections.copy(chest.getItems(), this.cargo);
 
-                    try (Transaction tx = Transaction.openOuter()) {
-                        chest.tank.insert(FluidVariant.of(GCFluids.FUEL), this.fuelLevel, tx);
-                        tx.commit();
+                    if (this.fuelLevel > 0L) {
+                        try (Transaction tx = Transaction.openOuter()) {
+                            chest.tank.insert(FluidVariant.of(GCFluids.FUEL), this.fuelLevel, tx);
+                            tx.commit();
+                        }
                     }
                 } else {
                     for (ItemStack stack : this.cargo) {
-                        final ItemEntity e = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
-                        this.level().addFreshEntity(e);
+                        if (!stack.isEmpty()) {
+                            final ItemEntity e = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
+                            this.level().addFreshEntity(e);
+                        }
                     }
                 }
             }

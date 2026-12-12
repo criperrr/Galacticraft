@@ -24,6 +24,7 @@ package dev.galacticraft.mod.mixin;
 
 import dev.galacticraft.api.entity.IgnoreShift;
 import dev.galacticraft.api.rocket.RocketData;
+import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.accessor.ServerPlayerAccessor;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import net.minecraft.core.BlockPos;
@@ -105,9 +106,9 @@ public abstract class ServerPlayerMixin extends LivingEntityMixin implements Ser
         nbt.putBoolean("CelestialActive", this.celestialActive);
 
         if (this.rocketData != null) {
-            CompoundTag nbt1 = new CompoundTag();
-            RocketData.CODEC.encode(this.rocketData, NbtOps.INSTANCE, nbt1);
-            nbt.put("CelestialState", nbt1);
+            RocketData.CODEC.encodeStart(NbtOps.INSTANCE, this.rocketData)
+                    .resultOrPartial(err -> Constant.LOGGER.warn("Failed to encode CelestialState for player: {}", err))
+                    .ifPresent(tag -> nbt.put("CelestialState", tag));
         }
     }
 
@@ -121,8 +122,12 @@ public abstract class ServerPlayerMixin extends LivingEntityMixin implements Ser
                             NbtOps.INSTANCE,
                             nbt.getCompound("CelestialState")
                     )
-                    .getOrThrow()
-                    .getFirst();
+                    .resultOrPartial(err -> Constant.LOGGER.warn("Failed to decode CelestialState for player: {}", err))
+                    .map(com.mojang.datafixers.util.Pair::getFirst)
+                    .orElse(null);
+            if (this.rocketData == null) {
+                this.celestialActive = false;
+            }
         }
 
         /*

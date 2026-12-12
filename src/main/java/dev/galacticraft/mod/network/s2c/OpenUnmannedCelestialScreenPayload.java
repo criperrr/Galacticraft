@@ -39,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Server-to-client payload opening {@code CelestialSelectionScreen} in unmanned remote dispatch
@@ -49,6 +50,9 @@ public record OpenUnmannedCelestialScreenPayload(
         Holder<CelestialBody<?, ?>> celestialBody,
         List<ResourceLocation> disabledDestinations
 ) implements S2CPayload {
+    public static volatile Consumer<OpenUnmannedCelestialScreenPayload> CLIENT_HANDLER = payload -> {
+    };
+
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenUnmannedCelestialScreenPayload> STREAM_CODEC = StreamCodec.composite(
             StreamCodecs.ofNullable(RocketData.STREAM_CODEC),
             OpenUnmannedCelestialScreenPayload::data,
@@ -69,6 +73,6 @@ public record OpenUnmannedCelestialScreenPayload(
 
     @Override
     public Runnable handle(ClientPlayNetworking.@NotNull Context context) {
-        return () -> ClientPayloadHandlers.openUnmannedCelestialScreen(this);
+        return () -> CLIENT_HANDLER.accept(this);
     }
 }
