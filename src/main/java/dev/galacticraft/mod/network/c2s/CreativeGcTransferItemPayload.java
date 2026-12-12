@@ -82,6 +82,9 @@ public record CreativeGcTransferItemPayload(int containerType, int slotIndex, in
             Container gcInv = player.galacticraft$getGearInv();
             Container playerInv = player.getInventory();
             if (containerType == 1) {
+                if (slotIndex < 0 || slotIndex >= gcInv.getContainerSize()) {
+                    return;
+                }
                 if (action == 0) {
                     gcInv.setItem(slotIndex, ItemStack.EMPTY);
                 } else if (action == 1) {
@@ -94,6 +97,9 @@ public record CreativeGcTransferItemPayload(int containerType, int slotIndex, in
                     }
                 }
             } else if (containerType == 0) {
+                if (slotIndex < 0 || slotIndex >= playerInv.getContainerSize()) {
+                    return;
+                }
                 if (action == 0) {
                     playerInv.setItem(slotIndex, ItemStack.EMPTY);
                 } else if (action == 1) {

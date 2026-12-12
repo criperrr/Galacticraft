@@ -109,7 +109,7 @@ public abstract class LevelChunkSectionMixin implements ChunkSectionOxygenAccess
 
     @Override
     public void galacticraft$readOxygenPacket(@NotNull FriendlyByteBuf buf) {
-        byte[] bytes = buf.readByteArray();
+        byte[] bytes = buf.readByteArray(512);
         if (bytes.length != 0) {
             this.bits = BitSet.valueOf(bytes);
         } else {

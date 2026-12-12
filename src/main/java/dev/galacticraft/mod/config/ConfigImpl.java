@@ -330,12 +330,15 @@ public class ConfigImpl implements Config {
         return this.squareCannedFood;
     }
 
+    public static volatile Runnable CLIENT_RESOURCE_RELOAD_HOOK = () -> {
+    };
+
     public void setSquareCannedFood(boolean squareCannedFood) {
         boolean reload = this.squareCannedFood != squareCannedFood;
         this.squareCannedFood = squareCannedFood;
         if (reload) {
             Constant.LOGGER.info("Reload resource packs");
-            Minecraft.getInstance().reloadResourcePacks();
+            CLIENT_RESOURCE_RELOAD_HOOK.run();
         }
     }
 

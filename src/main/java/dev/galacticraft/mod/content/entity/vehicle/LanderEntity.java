@@ -85,6 +85,8 @@ public class LanderEntity extends AbstractLanderEntity implements Container, Sca
 
     public LanderEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
+        this.inventory = NonNullList.withSize(3, ItemStack.EMPTY);
+        this.storage = InventoryStorage.of(this, null);
     }
 
     public LanderEntity(ServerPlayer player) {
@@ -175,13 +177,19 @@ public class LanderEntity extends AbstractLanderEntity implements Container, Sca
             }
         }
 
-        if (!level.isClientSide) {
-            ContainerItemContext context = ContainerItemContext.ofSingleSlot(InventoryStorage.of(this, null).getSlot(this.inventory.size() - 1));
+        if (!level.isClientSide && this.inventory != null && !this.inventory.isEmpty()) {
+            if (this.storage == null) {
+                this.storage = InventoryStorage.of(this, null);
+            }
+            ContainerItemContext context = ContainerItemContext.ofSingleSlot(this.storage.getSlot(this.inventory.size() - 1));
             Storage<FluidVariant> fluidStorage = context.find(FluidStorage.ITEM);
             if (fluidStorage != null && !tank.isResourceBlank() && tank.getAmount() > 0) {
                 try (Transaction tx = Transaction.openOuter()) {
-                    tank.extract(tank.getResource(), fluidStorage.insert(tank.getResource(), tank.getAmount(), tx), tx);
-                    tx.commit();
+                    long inserted = fluidStorage.insert(tank.getResource(), tank.getAmount(), tx);
+                    if (inserted > 0L) {
+                        tank.extract(tank.getResource(), inserted, tx);
+                        tx.commit();
+                    }
                 }
             }
         }

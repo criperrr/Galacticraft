@@ -199,7 +199,10 @@ public record VehicleMissionConfig(
         public @NotNull VehicleMissionConfig decode(@NotNull ByteBuf buf) {
             boolean enabled = ByteBufCodecs.BOOL.decode(buf);
             VehicleMissionRole role = VehicleMissionRole.STREAM_CODEC.decode(buf);
-            int wpCount = Math.clamp(ByteBufCodecs.VAR_INT.decode(buf), 0, MAX_WAYPOINTS);
+            int wpCount = ByteBufCodecs.VAR_INT.decode(buf);
+            if (wpCount < 0 || wpCount > MAX_WAYPOINTS) {
+                throw new io.netty.handler.codec.DecoderException("Invalid VehicleMissionConfig waypoint count: " + wpCount);
+            }
             List<BlockPos> waypoints = new ArrayList<>(wpCount);
             for (int i = 0; i < wpCount; i++) {
                 waypoints.add(BlockPos.STREAM_CODEC.decode(buf));
@@ -221,9 +224,10 @@ public record VehicleMissionConfig(
         public void encode(@NotNull ByteBuf buf, @NotNull VehicleMissionConfig value) {
             ByteBufCodecs.BOOL.encode(buf, value.enabled());
             VehicleMissionRole.STREAM_CODEC.encode(buf, value.role());
-            ByteBufCodecs.VAR_INT.encode(buf, value.waypoints().size());
-            for (BlockPos wp : value.waypoints()) {
-                BlockPos.STREAM_CODEC.encode(buf, wp);
+            int wpCount = Math.min(value.waypoints().size(), MAX_WAYPOINTS);
+            ByteBufCodecs.VAR_INT.encode(buf, wpCount);
+            for (int i = 0; i < wpCount; i++) {
+                BlockPos.STREAM_CODEC.encode(buf, value.waypoints().get(i));
             }
             ByteBufCodecs.BOOL.encode(buf, value.homeChargerPos().isPresent());
             value.homeChargerPos().ifPresent(pos -> BlockPos.STREAM_CODEC.encode(buf, pos));

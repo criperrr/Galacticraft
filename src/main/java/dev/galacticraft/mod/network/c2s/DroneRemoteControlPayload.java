@@ -73,22 +73,43 @@ public record DroneRemoteControlPayload(
             )
     );
 
+    private static float finiteClamp(float value, float min, float max) {
+        if (!Float.isFinite(value)) {
+            return 0.0F;
+        }
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static boolean holdsLinkedController(net.minecraft.server.level.ServerPlayer player, java.util.UUID droneUuid) {
+        var main = player.getMainHandItem();
+        if (main.getItem() instanceof dev.galacticraft.mod.content.item.DroneRemoteControllerItem
+                && droneUuid.equals(dev.galacticraft.mod.content.item.DroneRemoteControllerItem.getLinkedDroneUuid(main))) {
+            return true;
+        }
+        var off = player.getOffhandItem();
+        return off.getItem() instanceof dev.galacticraft.mod.content.item.DroneRemoteControllerItem
+                && droneUuid.equals(dev.galacticraft.mod.content.item.DroneRemoteControllerItem.getLinkedDroneUuid(off));
+    }
+
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
         var player = context.player();
         Entity entity = player.level().getEntity(this.entityId);
-        if (!(entity instanceof ModularVehicleEntity vehicle) || !vehicle.isRemoteControllableDrone()) {
+        if (!(entity instanceof ModularVehicleEntity vehicle) || !vehicle.isAlive() || !vehicle.isRemoteControllableDrone()) {
             return;
         }
         if (player.distanceToSqr(vehicle) > MAX_RANGE_BLOCKS * MAX_RANGE_BLOCKS) {
             return;
         }
+        if (!holdsLinkedController(player, vehicle.getUUID())) {
+            return;
+        }
         vehicle.applyRemoteControlInput(
                 player,
-                this.forward,
-                this.strafe,
-                this.yawDelta,
-                this.collective,
+                finiteClamp(this.forward, -1.0F, 1.0F),
+                finiteClamp(this.strafe, -1.0F, 1.0F),
+                finiteClamp(this.yawDelta, -1.0F, 1.0F),
+                finiteClamp(this.collective, -1.0F, 1.0F),
                 this.toggleLights,
                 this.toggleEngine
         );

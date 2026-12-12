@@ -214,6 +214,7 @@ public class GasCompressorBlockEntity extends MachineBlockEntity {
                 return MachineStatuses.NOT_ENOUGH_ENERGY;
             }
             long transferCap = Math.min(space, COMPRESSION_RATE);
+            long acceptedGas = 0L;
             try (Transaction tx = Transaction.openOuter()) {
                 long extractedGas = gasTank.extract(gasFluid, components, transferCap, tx);
                 if (extractedGas <= 0L) {
@@ -223,23 +224,30 @@ public class GasCompressorBlockEntity extends MachineBlockEntity {
                 if (insertedGas <= 0L) {
                     return GCMachineStatuses.GAS_TANK_FULL;
                 }
-                if (insertedGas < extractedGas) {
-                    // Re-run with exact accepted amount so zero gas is lost
-                    try (Transaction exactTx = Transaction.openOuter()) {
-                        long exactExtracted = gasTank.extract(gasFluid, components, insertedGas, exactTx);
-                        long exactInserted = targetTank.insert(gasVariant, exactExtracted, exactTx);
-                        if (exactInserted == exactExtracted && exactInserted > 0L) {
-                            this.energyStorage().extract(energyCost, exactTx);
-                            exactTx.commit();
-                            return GCMachineStatuses.COMPRESSING_GAS;
-                        }
-                    }
-                    return GCMachineStatuses.GAS_TANK_FULL;
+                if (insertedGas == extractedGas) {
+                    this.energyStorage().extract(energyCost, tx);
+                    tx.commit();
+                    return GCMachineStatuses.COMPRESSING_GAS;
                 }
-                this.energyStorage().extract(energyCost, tx);
-                tx.commit();
-                return GCMachineStatuses.COMPRESSING_GAS;
+                // Abort outer transaction cleanly before opening a sequential transaction
+                // for the exact accepted amount so zero gas is lost and no nested outer tx crashes.
+                acceptedGas = insertedGas;
             }
+            if (acceptedGas > 0L) {
+                try (Transaction exactTx = Transaction.openOuter()) {
+                    long exactExtracted = gasTank.extract(gasFluid, components, acceptedGas, exactTx);
+                    if (exactExtracted <= 0L) {
+                        return GCMachineStatuses.NOT_ENOUGH_GAS;
+                    }
+                    long exactInserted = targetTank.insert(gasVariant, exactExtracted, exactTx);
+                    if (exactInserted == exactExtracted && exactInserted > 0L) {
+                        this.energyStorage().extract(energyCost, exactTx);
+                        exactTx.commit();
+                        return GCMachineStatuses.COMPRESSING_GAS;
+                    }
+                }
+            }
+            return GCMachineStatuses.GAS_TANK_FULL;
         } finally {
             profiler.pop();
         }

@@ -107,7 +107,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -738,7 +737,12 @@ public class RocketEntity extends AdvancedVehicle implements Rocket, IgnoreShift
                         gcPlayer.setLaunchpadStack(new ItemStack(GCBlocks.ROCKET_LAUNCH_PAD, 9));
                     }
 
-                    this.linkedPad.setDockedEntity(null);
+                    if (this.linkedPad == null && this.level().getBlockEntity(dockPos) instanceof FuelDock dock) {
+                        this.linkedPad = dock;
+                    }
+                    if (this.linkedPad != null) {
+                        this.linkedPad.setDockedEntity(null);
+                    }
 
                     if (level().getBlockState(dockPos).getBlock() == GCBlocks.ROCKET_LAUNCH_PAD
                             && level().getBlockState(dockPos).getValue(AbstractLaunchPad.PART) != AbstractLaunchPad.Part.NONE) {
@@ -774,7 +778,14 @@ public class RocketEntity extends AdvancedVehicle implements Rocket, IgnoreShift
                             FlightTelemetryEngine.onRocketReachOrbit(serverLevel, serverPlayer);
                         }
                         GCServerPlayer gcPlayer = GCServerPlayer.get(serverPlayer);
-                        gcPlayer.setRocketStacks(NonNullList.withSize(2, ItemStack.EMPTY)); // TODO un-hardcode this
+                        NonNullList<ItemStack> carriedStacks = NonNullList.withSize(Math.max(2, this.cargoGrid.getContainerSize()), ItemStack.EMPTY);
+                        for (int i = 0; i < this.cargoGrid.getContainerSize(); i++) {
+                            ItemStack stack = this.cargoGrid.getItem(i);
+                            if (!stack.isEmpty()) {
+                                carriedStacks.set(i, stack.copy());
+                            }
+                        }
+                        gcPlayer.setRocketStacks(carriedStacks);
                         gcPlayer.setFuel(this.tank.getAmount());
 
                         var rocket = new ItemStack(GCItems.ROCKET);
@@ -783,16 +794,13 @@ public class RocketEntity extends AdvancedVehicle implements Rocket, IgnoreShift
                         gcPlayer.setRocketItem(rocket);
 
                         serverPlayer.galacticraft$openCelestialScreen(d);
-                        try (Level level = this.level()) {
-                            ServerPlayNetworking.send(serverPlayer, new OpenCelestialScreenPayload(
-                                    this.getRocketData(),
-                                    level.galacticraft$getCelestialBody(),
-                                    Galacticraft.CONFIG.enableSpaceStationCreation(),
-                                    GCConfigUtil.disabledCelestialScreenDestinations(serverPlayer.getServer())
-                            ));
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
+                        Level level = this.level();
+                        ServerPlayNetworking.send(serverPlayer, new OpenCelestialScreenPayload(
+                                this.getRocketData(),
+                                level.galacticraft$getCelestialBody(),
+                                Galacticraft.CONFIG.enableSpaceStationCreation(),
+                                GCConfigUtil.disabledCelestialScreenDestinations(serverPlayer.getServer())
+                        ));
 
                         remove(RemovalReason.UNLOADED_WITH_PLAYER);
                         break;

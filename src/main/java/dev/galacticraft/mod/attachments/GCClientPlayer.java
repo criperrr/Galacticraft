@@ -22,14 +22,24 @@
 
 package dev.galacticraft.mod.attachments;
 
+import dev.galacticraft.mod.Constant;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.player.LocalPlayer;
 
+@Environment(EnvType.CLIENT)
+@SuppressWarnings("UnstableApiUsage")
 public class GCClientPlayer {
+    public static final AttachmentType<GCClientPlayer> ATTACHMENT = AttachmentRegistry.<GCClientPlayer>builder()
+            .buildAndRegister(Constant.id(Constant.Attachments.CLIENT_PLAYER));
+
     private CameraType cameraType = CameraType.FIRST_PERSON;
 
     public static GCClientPlayer get(LocalPlayer player) {
-        return player.getAttachedOrCreate(GCAttachments.CLIENT_PLAYER, GCClientPlayer::new);
+        return player.getAttachedOrCreate(ATTACHMENT, GCClientPlayer::new);
     }
 
     public CameraType getCameraType() {

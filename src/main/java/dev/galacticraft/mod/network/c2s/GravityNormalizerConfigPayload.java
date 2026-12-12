@@ -62,7 +62,13 @@ public record GravityNormalizerConfigPayload(
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
         ServerPlayer player = context.player();
+        if (!Float.isFinite(this.targetGravity) || !Float.isFinite(this.requestedRadius)) {
+            return;
+        }
         if (player.distanceToSqr(this.pos.getX() + 0.5D, this.pos.getY() + 0.5D, this.pos.getZ() + 0.5D) > 64.0D) {
+            return;
+        }
+        if (!player.serverLevel().isLoaded(this.pos)) {
             return;
         }
         if (player.serverLevel().getBlockEntity(this.pos) instanceof GravityNormalizerBlockEntity be) {

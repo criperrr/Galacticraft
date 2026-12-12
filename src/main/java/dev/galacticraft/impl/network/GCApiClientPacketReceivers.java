@@ -22,15 +22,60 @@
 
 package dev.galacticraft.impl.network;
 
+import dev.galacticraft.api.accessor.GearInventoryProvider;
+import dev.galacticraft.impl.internal.accessor.ChunkSectionOxygenAccessor;
 import dev.galacticraft.impl.network.s2c.*;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * Handles client-bound (S2C) packets.
  */
+@Environment(EnvType.CLIENT)
 public class GCApiClientPacketReceivers {
     public static void register() {
+        GearInvPayload.CLIENT_HANDLER = payload -> {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level == null) {
+                return;
+            }
+            if (level.getEntity(payload.entityId()) instanceof GearInventoryProvider provider) {
+                Container container = provider.galacticraft$getGearInv();
+                int limit = Math.min(payload.items().length, container.getContainerSize());
+                for (int i = 0; i < limit; i++) {
+                    container.setItem(i, payload.items()[i]);
+                }
+            }
+        };
+
+        OxygenUpdatePayload.CLIENT_HANDLER = payload -> {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level == null) {
+                return;
+            }
+            int cx = ChunkPos.getX(payload.chunk());
+            int cz = ChunkPos.getZ(payload.chunk());
+            if (!level.hasChunk(cx, cz)) {
+                return;
+            }
+            LevelChunk chunk = level.getChunk(cx, cz);
+            int sectionCount = chunk.getSectionsCount();
+            for (OxygenUpdatePayload.OxygenData datum : payload.data()) {
+                int sectionIdx = Byte.toUnsignedInt(datum.section());
+                if (sectionIdx >= 0 && sectionIdx < sectionCount) {
+                    ChunkSectionOxygenAccessor accessor = (ChunkSectionOxygenAccessor) chunk.getSection(sectionIdx);
+                    accessor.galacticraft$setBits(datum.data());
+                }
+            }
+        };
+
         registerPacket(AddSatellitePayload.TYPE);
         registerPacket(GearInvPayload.TYPE);
         registerPacket(OxygenUpdatePayload.TYPE);

@@ -109,13 +109,16 @@ public class FogRendererMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.Unique
+    private static final Vector3f GC_ZERO_LOOK = new Vector3f(0.0F, 0.0F, 0.0F);
+
     @ModifyExpressionValue(method = "setupColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getLookVector()Lorg/joml/Vector3f;"))
     private static Vector3f gc$getSunriseColor(Vector3f original, @Local ClientLevel clientLevel) {
         Player player = Minecraft.getInstance().player;
         if (player != null && clientLevel.dimension() == Level.OVERWORLD) {
             double playerY = player.getVehicle() != null ? player.getVehicle().getY() : player.getY();
             if (playerY > Constant.OVERWORLD_SKYPROVIDER_STARTHEIGHT) {
-                return original.zero();
+                return GC_ZERO_LOOK;
             }
         }
         return original;
@@ -124,6 +127,9 @@ public class FogRendererMixin {
     @Inject(method = "setupColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/FogRenderer;getPriorityFogFunction(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/FogRenderer$MobEffectFogFunction;"))
     private static void gc$setupFluidFog(Camera camera, float partialTicks, ClientLevel clientLevel, int renderDistanceChunks, float bossColorModifier, CallbackInfo ci) {
         Player player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
         if (player.isEyeInFluid(GCFluidTags.OIL)) {
             fogRed = 0.0F;
             fogGreen = 0.0F;
@@ -143,6 +149,9 @@ public class FogRendererMixin {
     private static float gc$setShaderFogStart(float start, @Local FogType fogType) {
         Player player = Minecraft.getInstance().player;
         if (fogType != FogType.NONE) {
+            if (player == null) {
+                return start;
+            }
             if (player.isEyeInFluid(GCFluidTags.OIL)) {
                 return -8.0F;
             } else if (player.isEyeInFluid(GCFluidTags.FUEL)) {
@@ -176,6 +185,9 @@ public class FogRendererMixin {
     private static float gc$setShaderFogEnd(float end, @Local FogType fogType) {
         Player player = Minecraft.getInstance().player;
         if (fogType != FogType.NONE) {
+            if (player == null) {
+                return end;
+            }
             if (player.isEyeInFluid(GCFluidTags.OIL)) {
                 return 8.0F;
             } else if (player.isEyeInFluid(GCFluidTags.FUEL)) {

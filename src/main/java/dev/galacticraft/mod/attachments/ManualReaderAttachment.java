@@ -65,29 +65,40 @@ public record ManualReaderAttachment(
                 Codec.BOOL.optionalFieldOf("collapsed", false).forGetter(PinnedMission::collapsed)
         ).apply(instance, PinnedMission::new));
 
+        private static final int MAX_PIN_LINES = 32;
+        private static final int MAX_TRACKED_ITEMS = 32;
+
         public static final StreamCodec<RegistryFriendlyByteBuf, PinnedMission> STREAM_CODEC = StreamCodec.of(
                 (buf, val) -> {
                     ResourceLocation.STREAM_CODEC.encode(buf, val.entryId);
                     ByteBufCodecs.STRING_UTF8.encode(buf, val.title);
-                    ByteBufCodecs.VAR_INT.encode(buf, val.lines.size());
-                    for (String line : val.lines) {
-                        ByteBufCodecs.STRING_UTF8.encode(buf, line);
+                    int lineCount = Math.min(MAX_PIN_LINES, val.lines.size());
+                    ByteBufCodecs.VAR_INT.encode(buf, lineCount);
+                    for (int i = 0; i < lineCount; i++) {
+                        ByteBufCodecs.STRING_UTF8.encode(buf, val.lines.get(i));
                     }
-                    ByteBufCodecs.VAR_INT.encode(buf, val.trackedItems.size());
-                    for (ResourceLocation item : val.trackedItems) {
-                        ResourceLocation.STREAM_CODEC.encode(buf, item);
+                    int itemCount = Math.min(MAX_TRACKED_ITEMS, val.trackedItems.size());
+                    ByteBufCodecs.VAR_INT.encode(buf, itemCount);
+                    for (int i = 0; i < itemCount; i++) {
+                        ResourceLocation.STREAM_CODEC.encode(buf, val.trackedItems.get(i));
                     }
                     ByteBufCodecs.BOOL.encode(buf, val.collapsed);
                 },
                 buf -> {
                     ResourceLocation entryId = ResourceLocation.STREAM_CODEC.decode(buf);
                     String title = ByteBufCodecs.STRING_UTF8.decode(buf);
-                    int lineCount = Math.min(32, Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)));
+                    int lineCount = ByteBufCodecs.VAR_INT.decode(buf);
+                    if (lineCount < 0 || lineCount > MAX_PIN_LINES) {
+                        throw new io.netty.handler.codec.DecoderException("Invalid PinnedMission line count: " + lineCount);
+                    }
                     List<String> lines = new ArrayList<>(lineCount);
                     for (int i = 0; i < lineCount; i++) {
                         lines.add(ByteBufCodecs.STRING_UTF8.decode(buf));
                     }
-                    int itemCount = Math.min(32, Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)));
+                    int itemCount = ByteBufCodecs.VAR_INT.decode(buf);
+                    if (itemCount < 0 || itemCount > MAX_TRACKED_ITEMS) {
+                        throw new io.netty.handler.codec.DecoderException("Invalid PinnedMission tracked item count: " + itemCount);
+                    }
                     List<ResourceLocation> items = new ArrayList<>(itemCount);
                     for (int i = 0; i < itemCount; i++) {
                         items.add(ResourceLocation.STREAM_CODEC.decode(buf));
@@ -114,26 +125,44 @@ public record ManualReaderAttachment(
             pin
     )));
 
+    private static final int MAX_ENTRIES = 512;
+
     public static final StreamCodec<RegistryFriendlyByteBuf, ManualReaderAttachment> STREAM_CODEC = StreamCodec.of(
             (buf, val) -> {
-                ByteBufCodecs.VAR_INT.encode(buf, val.readEntries.size());
+                int readCount = Math.min(MAX_ENTRIES, val.readEntries.size());
+                ByteBufCodecs.VAR_INT.encode(buf, readCount);
+                int written = 0;
                 for (ResourceLocation id : val.readEntries) {
+                    if (written++ >= readCount) {
+                        break;
+                    }
                     ResourceLocation.STREAM_CODEC.encode(buf, id);
                 }
-                ByteBufCodecs.VAR_INT.encode(buf, val.favoriteEntries.size());
+                int favCount = Math.min(MAX_ENTRIES, val.favoriteEntries.size());
+                ByteBufCodecs.VAR_INT.encode(buf, favCount);
+                written = 0;
                 for (ResourceLocation id : val.favoriteEntries) {
+                    if (written++ >= favCount) {
+                        break;
+                    }
                     ResourceLocation.STREAM_CODEC.encode(buf, id);
                 }
                 ByteBufCodecs.BOOL.encode(buf, val.pinnedMission.isPresent());
                 val.pinnedMission.ifPresent(pin -> PinnedMission.STREAM_CODEC.encode(buf, pin));
             },
             buf -> {
-                int readCount = Math.min(512, Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)));
+                int readCount = ByteBufCodecs.VAR_INT.decode(buf);
+                if (readCount < 0 || readCount > MAX_ENTRIES) {
+                    throw new io.netty.handler.codec.DecoderException("Invalid ManualReaderAttachment read count: " + readCount);
+                }
                 Set<ResourceLocation> reads = new LinkedHashSet<>(readCount);
                 for (int i = 0; i < readCount; i++) {
                     reads.add(ResourceLocation.STREAM_CODEC.decode(buf));
                 }
-                int favCount = Math.min(512, Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)));
+                int favCount = ByteBufCodecs.VAR_INT.decode(buf);
+                if (favCount < 0 || favCount > MAX_ENTRIES) {
+                    throw new io.netty.handler.codec.DecoderException("Invalid ManualReaderAttachment favorite count: " + favCount);
+                }
                 Set<ResourceLocation> favs = new LinkedHashSet<>(favCount);
                 for (int i = 0; i < favCount; i++) {
                     favs.add(ResourceLocation.STREAM_CODEC.decode(buf));

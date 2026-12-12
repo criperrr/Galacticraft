@@ -44,8 +44,8 @@ public class GCServerPlayer {
 
     public static final Codec<GCServerPlayer> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             RocketData.CODEC.optionalFieldOf("rocket_data").forGetter(o -> Optional.ofNullable(o.rocketData)),
-            Codec.LONG.fieldOf("fuel").forGetter(GCServerPlayer::getFuel),
-            ItemStack.OPTIONAL_CODEC.listOf().fieldOf("rocket_stacks").forGetter(GCServerPlayer::getRocketStacks),
+            Codec.LONG.optionalFieldOf("fuel", 0L).forGetter(GCServerPlayer::getFuel),
+            ItemStack.OPTIONAL_CODEC.listOf().optionalFieldOf("rocket_stacks", List.of()).forGetter(GCServerPlayer::getRocketStacks),
             RocketAssemblyGraph.CODEC.optionalFieldOf("modular_rocket_graph").forGetter(o -> Optional.ofNullable(o.modularRocketGraph)),
             Codec.LONG.optionalFieldOf("modular_rocket_energy", 0L).forGetter(GCServerPlayer::getModularRocketEnergy),
             Codec.LONG.optionalFieldOf("modular_rocket_oxygen", 0L).forGetter(GCServerPlayer::getModularRocketOxygen)
@@ -73,8 +73,13 @@ public class GCServerPlayer {
             long modularRocketOxygen
     ) {
         this.rocketData = data;
-        this.fuel = fuel;
-        this.stacks = NonNullList.of(ItemStack.EMPTY, stacks.toArray(ItemStack[]::new));
+        this.fuel = Math.max(0L, fuel);
+        int size = Math.max(2, stacks.size());
+        this.stacks = NonNullList.withSize(size, ItemStack.EMPTY);
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack s = stacks.get(i);
+            this.stacks.set(i, s == null ? ItemStack.EMPTY : s);
+        }
         this.modularRocketGraph = modularRocketGraph;
         this.modularRocketEnergy = Math.max(0L, modularRocketEnergy);
         this.modularRocketOxygen = Math.max(0L, modularRocketOxygen);

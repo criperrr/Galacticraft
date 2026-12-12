@@ -97,6 +97,17 @@ public record ModularRocketRemoteLinkPayload(int entityId, boolean connect) impl
             return;
         }
 
+        var currentOperator = rocket.getRemoteOperatorUuid();
+        if (currentOperator != null && !currentOperator.equals(player.getUUID()) && !player.hasPermissions(2)) {
+            if (serverLevel.getServer().getPlayerList().getPlayer(currentOperator) != null) {
+                player.displayClientMessage(
+                        Component.literal("[REMOTO] Este foguete já está sob controle remoto de outro operador.").withStyle(ChatFormatting.YELLOW),
+                        true
+                );
+                return;
+            }
+        }
+
         rocket.setRemoteOperator(player.getUUID());
         ServerPlayNetworking.send(player, new StartRocketRemotePayload(rocket.getId()));
     }

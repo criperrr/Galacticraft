@@ -44,20 +44,33 @@ public record VehicleControlActionPayload(int entityId, @NotNull String action, 
 
     public static final StreamCodec<ByteBuf, VehicleControlActionPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, VehicleControlActionPayload::entityId,
-            ByteBufCodecs.STRING_UTF8, VehicleControlActionPayload::action,
-            ByteBufCodecs.STRING_UTF8, VehicleControlActionPayload::targetSlot,
-            ByteBufCodecs.STRING_UTF8, VehicleControlActionPayload::value,
+            ByteBufCodecs.stringUtf8(64), VehicleControlActionPayload::action,
+            ByteBufCodecs.stringUtf8(64), VehicleControlActionPayload::targetSlot,
+            ByteBufCodecs.stringUtf8(128), VehicleControlActionPayload::value,
             VehicleControlActionPayload::new
     );
+
+    private static boolean requiresSeatedDriver(@NotNull String action) {
+        return switch (action) {
+            case "set_throttle", "rocket_dock_action", "rocket_tilt_toggle" -> true;
+            default -> false;
+        };
+    }
 
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
         var player = context.player();
         Entity entity = player.level().getEntity(this.entityId);
-        if (!(entity instanceof ModularVehicleEntity vehicle)) {
+        if (!(entity instanceof ModularVehicleEntity vehicle) || !vehicle.isAlive()) {
             return;
         }
-        if (player.distanceToSqr(vehicle) > 64.0 && player.getVehicle() != vehicle) {
+        boolean seated = player.getVehicle() == vehicle;
+        if (!seated && player.distanceToSqr(vehicle) > 64.0) {
+            return;
+        }
+        if (!seated && requiresSeatedDriver(this.action)
+                && !vehicle.isRemoteControllableDrone()
+                && !vehicle.getDerivedStats().seats().isEmpty()) {
             return;
         }
         vehicle.handlePanelAction(player, this.action, this.targetSlot, this.value);

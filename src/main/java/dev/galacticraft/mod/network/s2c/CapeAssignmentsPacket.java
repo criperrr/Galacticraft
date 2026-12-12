@@ -25,7 +25,7 @@ package dev.galacticraft.mod.network.s2c;
 import dev.galacticraft.impl.network.s2c.S2CPayload;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.misc.cape.CapeMode;
-import dev.galacticraft.mod.misc.cape.CapesClientState;
+import io.netty.handler.codec.DecoderException;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -34,12 +34,15 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
+import java.util.function.Consumer;
 
 public record CapeAssignmentsPacket(List<Entry> entries) implements S2CPayload {
+    private static final int MAX_ENTRIES = 1024;
     public static final ResourceLocation ID = Constant.id("cape_assignments");
     public static final Type<CapeAssignmentsPacket> TYPE = new Type<>(ID);
+    public static volatile Consumer<CapeAssignmentsPacket> CLIENT_HANDLER = payload -> {
+    };
 
     public static final class Entry {
         public final String uuid;
@@ -56,21 +59,26 @@ public record CapeAssignmentsPacket(List<Entry> entries) implements S2CPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, CapeAssignmentsPacket> STREAM_CODEC =
             StreamCodec.of(
                     (buf, msg) -> {
-                        buf.writeVarInt(msg.entries.size());
-                        for (Entry e : msg.entries) {
-                            buf.writeUtf(e.uuid);
+                        int count = Math.min(msg.entries.size(), MAX_ENTRIES);
+                        buf.writeVarInt(count);
+                        for (int i = 0; i < count; i++) {
+                            Entry e = msg.entries.get(i);
+                            buf.writeUtf(e.uuid, 64);
                             buf.writeEnum(e.mode);
                             buf.writeBoolean(e.gcCapeId != null);
-                            if (e.gcCapeId != null) buf.writeUtf(e.gcCapeId);
+                            if (e.gcCapeId != null) buf.writeUtf(e.gcCapeId, 128);
                         }
                     },
                     buf -> {
                         int n = buf.readVarInt();
+                        if (n < 0 || n > MAX_ENTRIES) {
+                            throw new DecoderException("Invalid CapeAssignmentsPacket entry count: " + n);
+                        }
                         List<Entry> list = new ArrayList<>(n);
                         for (int i = 0; i < n; i++) {
-                            String uuid = buf.readUtf();
+                            String uuid = buf.readUtf(64);
                             CapeMode mode = buf.readEnum(CapeMode.class);
-                            String id = buf.readBoolean() ? buf.readUtf() : null;
+                            String id = buf.readBoolean() ? buf.readUtf(128) : null;
                             list.add(new Entry(uuid, mode, id));
                         }
                         return new CapeAssignmentsPacket(list);
@@ -79,18 +87,7 @@ public record CapeAssignmentsPacket(List<Entry> entries) implements S2CPayload {
 
     @Override
     public Runnable handle(@NotNull ClientPlayNetworking.Context context) {
-        return () -> {
-            var map = new HashMap<String, CapesClientState.Entry>(entries.size());
-
-            for (var e : entries) {
-                map.put(
-                        e.uuid.toLowerCase(java.util.Locale.ROOT),
-                        new CapesClientState.Entry(e.mode, e.gcCapeId)
-                );
-            }
-
-            CapesClientState.apply(map);
-        };
+        return () -> CLIENT_HANDLER.accept(this);
     }
 
     @Override

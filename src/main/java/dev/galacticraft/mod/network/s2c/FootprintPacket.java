@@ -25,7 +25,6 @@ package dev.galacticraft.mod.network.s2c;
 import dev.galacticraft.api.util.StreamCodecs;
 import dev.galacticraft.impl.network.s2c.S2CPayload;
 import dev.galacticraft.mod.Constant;
-import dev.galacticraft.mod.client.render.FootprintRenderer;
 import dev.galacticraft.mod.misc.footprint.Footprint;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -36,8 +35,11 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public record FootprintPacket(long chunk, List<Footprint> footprints) implements S2CPayload {
+    public static volatile Consumer<FootprintPacket> CLIENT_HANDLER = payload -> {
+    };
     public static final StreamCodec<ByteBuf, FootprintPacket> STREAM_CODEC = StreamCodec.composite(
             StreamCodecs.LONG,
             p -> p.chunk,
@@ -50,7 +52,7 @@ public record FootprintPacket(long chunk, List<Footprint> footprints) implements
 
     @Override
     public Runnable handle(ClientPlayNetworking.@NotNull Context context) {
-        return () -> FootprintRenderer.setFootprints(this.chunk, this.footprints);
+        return () -> CLIENT_HANDLER.accept(this);
     }
 
     @Override

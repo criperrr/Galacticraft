@@ -39,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public record OpenCelestialScreenPayload(
         @Nullable RocketData data,
@@ -47,6 +48,9 @@ public record OpenCelestialScreenPayload(
         List<ResourceLocation> disabledDestinations,
         int rocketStationCoreCount
 ) implements S2CPayload {
+    public static volatile Consumer<OpenCelestialScreenPayload> CLIENT_HANDLER = payload -> {
+    };
+
     public OpenCelestialScreenPayload(
             @Nullable RocketData data,
             Holder<CelestialBody<?, ?>> celestialBody,
@@ -80,6 +84,6 @@ public record OpenCelestialScreenPayload(
 
     @Override
     public Runnable handle(ClientPlayNetworking.@NotNull Context context) {
-        return () -> ClientPayloadHandlers.openCelestialScreen(this);
+        return () -> CLIENT_HANDLER.accept(this);
     }
 }

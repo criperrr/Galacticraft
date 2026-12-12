@@ -52,8 +52,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -104,14 +106,29 @@ public abstract class MinecraftServerMixin implements SatelliteAccessor {
         ListTag nbt = new ListTag();
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, this.registryAccess());
         for (Map.Entry<ResourceLocation, CelestialBody<SatelliteConfig, SatelliteType>> entry : this.satellites.entrySet()) {
-            CompoundTag compound = (CompoundTag) SatelliteConfig.CODEC.encode(entry.getValue().config(), ops, new CompoundTag()).getOrThrow();
-            compound.putString("id", entry.getKey().toString());
-            nbt.add(compound);
+            try {
+                DataResult<Tag> encoded = SatelliteConfig.CODEC.encode(entry.getValue().config(), ops, new CompoundTag());
+                if (encoded.error().isPresent() || !(encoded.result().orElse(null) instanceof CompoundTag compound)) {
+                    Constant.LOGGER.error("Failed to encode satellite '{}': {}", entry.getKey(), encoded.error().map(DataResult.Error::message).orElse("non-compound"));
+                    continue;
+                }
+                compound.putString("id", entry.getKey().toString());
+                nbt.add(compound);
+            } catch (Throwable ex) {
+                Constant.LOGGER.error("Exception while encoding satellite '{}'", entry.getKey(), ex);
+            }
         }
         CompoundTag compound = new CompoundTag();
         compound.put("satellites", nbt);
+        Path target = path.resolve("satellites.dat");
+        Path tmp = path.resolve("satellites.dat.tmp");
         try {
-            NbtIo.writeCompressed(compound, path.resolve("satellites.dat"));
+            NbtIo.writeCompressed(compound, tmp);
+            try {
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Throwable exception) {
             Constant.LOGGER.fatal("Failed to write satellite data!", exception);
         }
@@ -171,10 +188,6 @@ public abstract class MinecraftServerMixin implements SatelliteAccessor {
                 }
 
                 SatelliteConfig config = decode.getOrThrow().getFirst();
-                if (config.getGravity() > 0.0f) {
-                    Constant.LOGGER.info("Migrating legacy space station '{}' gravity from {}g to 0.0g.", id, config.getGravity());
-                    config.setGravity(0.0f);
-                }
                 if (config.getParent().isPresent()
                         && config.getPosition().config() instanceof dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig orbital
                         && (orbital.orbitTime() >= 500.0D || (orbital.distance() <= 10.05D && Math.abs(orbital.phaseShift()) < 1.0E-4D))) {
@@ -201,21 +214,31 @@ public abstract class MinecraftServerMixin implements SatelliteAccessor {
                     continue;
                 }
 
-                this.galacticraft$addSatellite(satellite, false);
+                try {
+                    this.galacticraft$addSatellite(satellite, false);
 
-                LevelStem levelStem = satellite.config().getOptions();
+                    LevelStem levelStem = satellite.config().getOptions();
 
-                dynamicDimensionLoader.loadDynamicDimension(
-                        id,
-                        levelStem.generator(),
-                        levelStem.type().value()
-                );
+                    dynamicDimensionLoader.loadDynamicDimension(
+                            id,
+                            levelStem.generator(),
+                            levelStem.type().value()
+                    );
+                } catch (Throwable perSatEx) {
+                    Constant.LOGGER.error("Failed to load satellite '{}'; skipping to protect world startup.", id, perSatEx);
+                }
             }
         } catch (Throwable exception) {
-            throw new RuntimeException(
-                    "Failed to read satellite data!",
-                    exception
-            );
+            Path dataFile = worldFile.resolve("satellites.dat");
+            Path backupFile = worldFile.resolve("satellites.dat.corrupt.bak");
+            Constant.LOGGER.error("Failed to read satellites.dat; backing up corrupt file to {} and continuing startup.", backupFile, exception);
+            try {
+                if (Files.exists(dataFile)) {
+                    Files.move(dataFile, backupFile, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (Throwable moveEx) {
+                Constant.LOGGER.error("Failed to move corrupt satellites.dat to backup!", moveEx);
+            }
         }
     }
 }

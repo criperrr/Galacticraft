@@ -26,13 +26,16 @@ package dev.galacticraft.api.util;
 import com.mojang.datafixers.util.*;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -338,10 +341,20 @@ public interface StreamCodecs {
         };
     }
 
+    int MAX_ARRAY_LENGTH = 4096;
+
     @Contract(value = "_, _ -> new", pure = true)
     static <B extends ByteBuf, T> @NotNull StreamCodec<B, T[]> array(StreamCodec<B, T> codec, IntFunction<T[]> constructor) {
+        return array(codec, constructor, MAX_ARRAY_LENGTH);
+    }
+
+    @Contract(value = "_, _, _ -> new", pure = true)
+    static <B extends ByteBuf, T> @NotNull StreamCodec<B, T[]> array(StreamCodec<B, T> codec, IntFunction<T[]> constructor, int maxLength) {
         return StreamCodec.of(
                 (b, a) -> {
+                    if (a.length > maxLength) {
+                        throw new IllegalArgumentException("Array length " + a.length + " exceeds maximum " + maxLength);
+                    }
                     VarInt.write(b, a.length);
                     for (T t : a) {
                         codec.encode(b, t);
@@ -349,6 +362,9 @@ public interface StreamCodecs {
                 },
                 b -> {
                     int len = VarInt.read(b);
+                    if (len < 0 || len > maxLength) {
+                        throw new DecoderException("Invalid array length " + len + " (max " + maxLength + ")");
+                    }
                     T[] a = constructor.apply(len);
                     for (int i = 0; i < len; i++) {
                         a[i] = codec.decode(b);
@@ -359,13 +375,32 @@ public interface StreamCodecs {
     }
 
     static <E extends Enum<E>> StreamCodec<ByteBuf, E> ofEnum(E[] values) {
-        return StreamCodec.of((b, e) -> b.writeByte(e.ordinal()), b -> values[b.readByte()]);
+        return StreamCodec.of(
+                (b, e) -> b.writeByte(e.ordinal()),
+                b -> {
+                    int ordinal = Byte.toUnsignedInt(b.readByte());
+                    if (ordinal >= values.length) {
+                        throw new DecoderException("Invalid enum ordinal " + ordinal + " (length " + values.length + ")");
+                    }
+                    return values[ordinal];
+                }
+        );
     }
 
     static <T> StreamCodec<RegistryFriendlyByteBuf, T> wrapCodec(Codec<T> codec) {
         return StreamCodec.of(
-                (b, v) -> b.writeNbt(codec.encode(v, NbtOps.INSTANCE, new CompoundTag()).getOrThrow()),
-                b -> codec.decode(NbtOps.INSTANCE, b.readNbt()).getOrThrow().getFirst()
+                (b, v) -> {
+                    RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, b.registryAccess());
+                    b.writeNbt(codec.encode(v, ops, new CompoundTag()).getOrThrow());
+                },
+                b -> {
+                    Tag tag = b.readNbt();
+                    if (tag == null) {
+                        throw new DecoderException("Null NBT payload in wrapCodec");
+                    }
+                    RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, b.registryAccess());
+                    return codec.decode(ops, tag).getOrThrow(DecoderException::new).getFirst();
+                }
         );
     }
 }

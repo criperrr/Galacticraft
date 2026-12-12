@@ -231,6 +231,48 @@ public final class UnmannedOrbitalDispatchManager {
         return false;
     }
 
+    public static void refundCargoItemForOwner(@NotNull MinecraftServer server, @NotNull UUID ownerUuid, @NotNull net.minecraft.world.item.Item item) {
+        OrbitStorage data = storage(server);
+        Integer selectedId = ACTIVE_OPERATOR_SELECTION.get(ownerUuid);
+        if (selectedId != null) {
+            OrbitingUnmannedRocket selected = data.get(selectedId);
+            if (selected != null && refundToStacks(selected.cargoStacks(), item)) {
+                data.setDirty();
+                return;
+            }
+        }
+        for (OrbitingUnmannedRocket rocket : data.all()) {
+            if ((rocket.ownerUuid() == null || rocket.ownerUuid().equals(ownerUuid))
+                    && refundToStacks(rocket.cargoStacks(), item)) {
+                data.setDirty();
+                return;
+            }
+        }
+    }
+
+    private static boolean refundToStacks(NonNullList<ItemStack> stacks, net.minecraft.world.item.Item item) {
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack stack = stacks.get(i);
+            if (!stack.isEmpty() && stack.is(item) && stack.getCount() < stack.getMaxStackSize()) {
+                stack.grow(1);
+                return true;
+            }
+        }
+        for (int i = 0; i < stacks.size(); i++) {
+            if (stacks.get(i).isEmpty()) {
+                stacks.set(i, new ItemStack(item));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean canOperate(@NotNull ServerPlayer operator, @NotNull OrbitingUnmannedRocket entry) {
+        return entry.ownerUuid() == null
+                || entry.ownerUuid().equals(operator.getUUID())
+                || operator.hasPermissions(2);
+    }
+
     /**
      * Re-opens the unmanned orbital dispatch map for an already-orbiting rocket selected from the
      * Hangar Terminal {@code Remoto} tab.
@@ -246,6 +288,9 @@ public final class UnmannedOrbitalDispatchManager {
                     Component.literal("[ÓRBITA] Foguete orbital não encontrado ou já despachado.").withStyle(ChatFormatting.RED),
                     true
             );
+            return false;
+        }
+        if (!canOperate(operator, entry)) {
             return false;
         }
         ACTIVE_OPERATOR_SELECTION.put(operator.getUUID(), orbitId);
@@ -281,7 +326,7 @@ public final class UnmannedOrbitalDispatchManager {
         }
         OrbitStorage data = storage(server);
         OrbitingUnmannedRocket flight = data.get(orbitId);
-        if (flight == null) {
+        if (flight == null || !canOperate(operator, flight)) {
             return false;
         }
 

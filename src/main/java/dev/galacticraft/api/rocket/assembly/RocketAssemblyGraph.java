@@ -361,10 +361,13 @@ public record RocketAssemblyGraph(
             Codec.BOOL.optionalFieldOf("has_fairing", false).forGetter(RocketAssemblyGraph::hasFairing)
     ).apply(instance, RocketAssemblyGraph::new));
 
+    private static final int MAX_STAGES = 64;
+    private static final int MAX_CREW_SEATS = 64;
+
     public static final StreamCodec<ByteBuf, RocketAssemblyGraph> STREAM_CODEC = StreamCodec.of(
             (buf, graph) -> {
-                RocketStageNode.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, graph.stages);
-                LocalSeatOffset.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, graph.crewSeats);
+                RocketStageNode.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_STAGES)).encode(buf, graph.stages);
+                LocalSeatOffset.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_CREW_SEATS)).encode(buf, graph.crewSeats);
                 ByteBufCodecs.VAR_INT.encode(buf, graph.totalHeightBlocks);
                 ByteBufCodecs.DOUBLE.encode(buf, graph.maxRadiusBlocks);
                 ByteBufCodecs.BOOL.encode(buf, graph.hasLandingGear);
@@ -372,8 +375,8 @@ public record RocketAssemblyGraph(
                 ByteBufCodecs.BOOL.encode(buf, graph.hasFairing);
             },
             buf -> new RocketAssemblyGraph(
-                    RocketStageNode.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf),
-                    LocalSeatOffset.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf),
+                    RocketStageNode.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_STAGES)).decode(buf),
+                    LocalSeatOffset.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_CREW_SEATS)).decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.DOUBLE.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf),
