@@ -73,6 +73,7 @@ public final class ClientRocketRemoteController {
     private static boolean lKeyWasDown = false;
     private static boolean xKeyWasDown = false;
     private static boolean jKeyWasDown = false;
+    private static boolean wasSendingInput = false;
 
     private ClientRocketRemoteController() {
     }
@@ -109,6 +110,8 @@ public final class ClientRocketRemoteController {
         gKeyWasDown = false;
         lKeyWasDown = false;
         xKeyWasDown = false;
+        jKeyWasDown = false;
+        wasSendingInput = false;
         mc.setScreen(null);
         mc.mouseHandler.grabMouse();
         KeyMapping.releaseAll();
@@ -122,6 +125,7 @@ public final class ClientRocketRemoteController {
         int prevId = rocketEntityId;
         active = false;
         rocketEntityId = -1;
+        wasSendingInput = false;
         KeyMapping.releaseAll();
         Minecraft mc = Minecraft.getInstance();
         if (prevId >= 0 && mc.getConnection() != null) {
@@ -310,13 +314,20 @@ public final class ClientRocketRemoteController {
         }
         jKeyWasDown = jDown;
 
-        ClientPlayNetworking.send(new ModularRocketControlPayload(
-                rocket.getId(),
-                pitchInput,
-                yawInput,
-                throttleDelta,
-                flags
-        ));
+        boolean hasActiveInput = Math.abs(pitchInput) > 0.01F
+                || Math.abs(yawInput) > 0.01F
+                || Math.abs(throttleDelta) > 0.01F
+                || flags != 0;
+        if (hasActiveInput || wasSendingInput) {
+            ClientPlayNetworking.send(new ModularRocketControlPayload(
+                    rocket.getId(),
+                    pitchInput,
+                    yawInput,
+                    throttleDelta,
+                    flags
+            ));
+            wasSendingInput = hasActiveInput;
+        }
     }
 
     private static void onRenderHud(GuiGraphics graphics, DeltaTracker deltaTracker) {

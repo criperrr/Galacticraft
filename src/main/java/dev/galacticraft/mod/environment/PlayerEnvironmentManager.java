@@ -498,7 +498,7 @@ public final class PlayerEnvironmentManager {
         if (!next.equals(prev)) {
             player.setAttached(GCAttachments.PLAYER_ENVIRONMENT, next);
         }
-        syncToClient(player, snapshot, next, difficulty, effectiveGraceMax, shieldActive, false);
+        syncToClient(player, snapshot, next, difficulty, effectiveGraceMax, shieldActive, protection, false);
         return next;
     }
 
@@ -553,7 +553,7 @@ public final class PlayerEnvironmentManager {
             if (snap.vacuum() && !prof.isProtectedFromVacuum() && prof.vacuumBailoutMultiplier() > 1.0F) {
                 graceMax = Math.round(diff.pressureGraceTicks() * prof.vacuumBailoutMultiplier());
             }
-            syncToClient(player, snap, next, diff, graceMax, false, true);
+            syncToClient(player, snap, next, diff, graceMax, false, prof, true);
         }
         return removed;
     }
@@ -636,10 +636,23 @@ public final class PlayerEnvironmentManager {
             boolean shieldActive,
             boolean force
     ) {
+        syncToClient(player, snapshot, state, difficulty, effectiveGraceMax, shieldActive, null, force);
+    }
+
+    private static void syncToClient(
+            @NotNull ServerPlayer player,
+            @NotNull EnvironmentSnapshot snapshot,
+            @NotNull PlayerEnvironmentAttachment state,
+            @NotNull GCModDifficulty difficulty,
+            int effectiveGraceMax,
+            boolean shieldActive,
+            @Nullable SuitProtectionProfile cachedProtection,
+            boolean force
+    ) {
         if (player.connection == null) {
             return;
         }
-        int flags = computeStatusFlags(player, snapshot, state, difficulty, effectiveGraceMax, shieldActive);
+        int flags = computeStatusFlags(player, snapshot, state, difficulty, effectiveGraceMax, shieldActive, cachedProtection);
         PlayerEnvironmentSyncPayload payload = new PlayerEnvironmentSyncPayload(
                 snapshot.ambientTempC(),
                 state.bodyTempC(),
@@ -665,9 +678,12 @@ public final class PlayerEnvironmentManager {
             @NotNull PlayerEnvironmentAttachment state,
             @NotNull GCModDifficulty difficulty,
             int effectiveGraceMax,
-            boolean shieldActive
+            boolean shieldActive,
+            @Nullable SuitProtectionProfile cachedProtection
     ) {
-        SuitProtectionProfile prot = SuitProtectionCalculator.calculate(player, player.level().dimension(), player.getY(), difficulty);
+        SuitProtectionProfile prot = cachedProtection != null
+                ? cachedProtection
+                : SuitProtectionCalculator.calculate(player, player.level().dimension(), player.getY(), difficulty);
         int flags = 0;
         if (snapshot.sheltered()) {
             flags |= PlayerEnvironmentSyncPayload.FLAG_SHELTERED;

@@ -113,8 +113,15 @@ public class ChemicalLeachingPlantBlockEntity extends MachineBlockEntity {
             )
     );
 
+    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
+
     private final RecipeManager.CachedCheck<ChemicalLeachingRecipe.Input, ChemicalLeachingRecipe> quickCheck =
             RecipeManager.createCheck(GCRecipes.CHEMICAL_LEACHING_TYPE);
+    private @Nullable Item cachedOreItem;
+    private @Nullable Fluid cachedTankFluid;
+    private long cachedFailedDroplets = -1L;
+    private @Nullable ChemicalLeachingRecipe cachedRecipe;
+    private long cachedRecipeTick = Long.MIN_VALUE;
     private int progress = 0;
     private int maxProgress = 120;
 
@@ -147,19 +154,11 @@ public class ChemicalLeachingPlantBlockEntity extends MachineBlockEntity {
         Fluid tankFluid = acidTank.getResource();
         long tankDroplets = acidTank.getAmount();
 
-        ChemicalLeachingRecipe.Input recipeInput = new ChemicalLeachingRecipe.Input(
-                new ItemStack(oreItem, 1),
-                tankFluid,
-                tankDroplets
-        );
-        Optional<RecipeHolder<ChemicalLeachingRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
-
-        if (match.isEmpty()) {
+        ChemicalLeachingRecipe recipe = this.resolveLeachingRecipe(level, oreItem, tankFluid, tankDroplets);
+        if (recipe == null) {
             this.progress = 0;
             return MachineStatuses.INVALID_RECIPE;
         }
-
-        ChemicalLeachingRecipe recipe = match.get().value();
         this.maxProgress = Math.max(1, recipe.getProcessingTime());
 
         ItemStack primary = recipe.getPrimaryOutput();
@@ -223,6 +222,34 @@ public class ChemicalLeachingPlantBlockEntity extends MachineBlockEntity {
 
         this.progress++;
         return GCMachineStatuses.LEACHING;
+    }
+
+    private @Nullable ChemicalLeachingRecipe resolveLeachingRecipe(ServerLevel level, Item oreItem, Fluid tankFluid, long tankDroplets) {
+        long gameTime = level.getGameTime();
+        boolean cacheFresh = this.cachedRecipeTick != Long.MIN_VALUE
+                && (gameTime - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS
+                && oreItem == this.cachedOreItem
+                && tankFluid == this.cachedTankFluid;
+        if (cacheFresh) {
+            if (this.cachedRecipe != null && tankDroplets >= this.cachedRecipe.getFluidAmountDroplets()) {
+                return this.cachedRecipe;
+            }
+            if (this.cachedRecipe == null && tankDroplets <= this.cachedFailedDroplets) {
+                return null;
+            }
+        }
+        ChemicalLeachingRecipe.Input recipeInput = new ChemicalLeachingRecipe.Input(
+                new ItemStack(oreItem, 1),
+                tankFluid,
+                tankDroplets
+        );
+        Optional<RecipeHolder<ChemicalLeachingRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
+        this.cachedOreItem = oreItem;
+        this.cachedTankFluid = tankFluid;
+        this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
+        this.cachedFailedDroplets = this.cachedRecipe == null ? tankDroplets : -1L;
+        this.cachedRecipeTick = gameTime;
+        return this.cachedRecipe;
     }
 
     public int getProgress() {

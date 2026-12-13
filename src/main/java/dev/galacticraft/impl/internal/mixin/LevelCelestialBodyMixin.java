@@ -27,9 +27,7 @@ import dev.galacticraft.api.registry.AddonRegistries;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.universe.celestialbody.landable.Landable;
 import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -51,9 +49,8 @@ public abstract class LevelCelestialBodyMixin implements LevelBodyAccessor {
     @Unique
     private Holder<CelestialBody<?, ?>> celestialBody = null;
 
-    @Shadow public abstract RegistryAccess registryAccess();
-
-    @Shadow public abstract DimensionType dimensionType();
+    @Shadow
+    public abstract Holder<DimensionType> dimensionTypeRegistration();
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/storage/WritableLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/Holder;Ljava/util/function/Supplier;ZZJI)V", at = @At("RETURN"))
     private void init(WritableLevelData writableLevelData,
@@ -77,7 +74,6 @@ public abstract class LevelCelestialBodyMixin implements LevelBodyAccessor {
 
     @Override
     public boolean galacticraft$hasDimensionTypeTag(TagKey<DimensionType> tag) {
-        Registry<DimensionType> dimensionTypeRegistry = this.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE);
-        return dimensionTypeRegistry.getHolder(dimensionTypeRegistry.getId(this.dimensionType())).map(reference -> reference.is(tag)).orElse(false);
+        return this.dimensionTypeRegistration().is(tag);
     }
 }

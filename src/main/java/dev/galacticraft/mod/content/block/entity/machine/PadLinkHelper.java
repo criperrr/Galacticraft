@@ -58,6 +58,8 @@ public final class PadLinkHelper {
             Direction.DOWN
     };
 
+    private static final ThreadLocal<BlockPos.MutableBlockPos> SCAN_POS = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
+
     private PadLinkHelper() {
     }
 
@@ -181,8 +183,13 @@ public final class PadLinkHelper {
      * either directly adjacent or via a linked pad/proxy tile in {@link MultiblockLinkManager}.
      */
     public static @Nullable ModularPadHost findAdjacentPadHost(@NotNull Level level, @NotNull BlockPos pos) {
-        for (Direction dir : SCAN_ORDER) {
-            BlockPos neighbor = pos.relative(dir);
+        BlockPos.MutableBlockPos neighbor = SCAN_POS.get();
+        int px = pos.getX();
+        int py = pos.getY();
+        int pz = pos.getZ();
+        for (int i = 0; i < SCAN_ORDER.length; i++) {
+            Direction dir = SCAN_ORDER[i];
+            neighbor.set(px + dir.getStepX(), py + dir.getStepY(), pz + dir.getStepZ());
             if (!level.isLoaded(neighbor)) {
                 continue;
             }
@@ -207,8 +214,13 @@ public final class PadLinkHelper {
      * terminals, then falling back to legacy {@link LaunchPadBlockEntity}).
      */
     public static @Nullable LinkedCargoTarget findAdjacentTarget(@NotNull Level level, @NotNull BlockPos machinePos) {
-        for (Direction dir : SCAN_ORDER) {
-            BlockPos neighbor = machinePos.relative(dir);
+        BlockPos.MutableBlockPos neighbor = SCAN_POS.get();
+        int px = machinePos.getX();
+        int py = machinePos.getY();
+        int pz = machinePos.getZ();
+        for (int i = 0; i < SCAN_ORDER.length; i++) {
+            Direction dir = SCAN_ORDER[i];
+            neighbor.set(px + dir.getStepX(), py + dir.getStepY(), pz + dir.getStepZ());
             if (!level.isLoaded(neighbor)) {
                 continue;
             }

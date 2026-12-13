@@ -84,7 +84,9 @@ public class OxygenCollectorBlockEntity extends MachineBlockEntity {
     );
 
     private final FluidSource fluidSource = new FluidSource(this);
+    private final BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
     public int collectionAmount = 0;
+    private int cachedLeafCollection = -1;
     private boolean oxygenWorld = false;
 
     public OxygenCollectorBlockEntity(BlockPos pos, BlockState state) {
@@ -95,6 +97,7 @@ public class OxygenCollectorBlockEntity extends MachineBlockEntity {
     public void setLevel(Level level) {
         super.setLevel(level);
         this.oxygenWorld = level.getDefaultBreathable();
+        this.cachedLeafCollection = -1;
     }
 
     private int collectOxygen(@NotNull ServerLevel level, @NotNull BlockPos pos) {
@@ -102,25 +105,36 @@ public class OxygenCollectorBlockEntity extends MachineBlockEntity {
         long amountCollected = Galacticraft.CONFIG.oxygenCollectorProductionLimit();
 
         if (!this.oxygenWorld) {
-            int minX = pos.getX() - 5;
-            int minY = pos.getY() - 5;
-            int minZ = pos.getZ() - 5;
-            int maxX = pos.getX() + 5;
-            int maxY = pos.getY() + 5;
-            int maxZ = pos.getZ() + 5;
+            if (this.cachedLeafCollection < 0 || (level.getGameTime() + pos.asLong()) % 20L == 0L) {
+                int minX = pos.getX() - 5;
+                int minY = pos.getY() - 5;
+                int minZ = pos.getZ() - 5;
+                int maxX = pos.getX() + 5;
+                int maxY = pos.getY() + 5;
+                int maxZ = pos.getZ() + 5;
 
-            float leafBlocks = 0.0F;
+                float leafBlocks = 0.0F;
+                BlockPos.MutableBlockPos cursor = this.scanPos;
 
-            for (BlockPos pos1 : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-                BlockState state = level.getBlockState(pos1);
-                if (state.isAir()) {
-                    continue;
+                for (int x = minX; x <= maxX; x++) {
+                    for (int z = minZ; z <= maxZ; z++) {
+                        if (!level.hasChunk(x >> 4, z >> 4)) {
+                            continue;
+                        }
+                        for (int y = minY; y <= maxY; y++) {
+                            cursor.set(x, y, z);
+                            BlockState state = level.getBlockState(cursor);
+                            if (state.isAir()) {
+                                continue;
+                            }
+                            leafBlocks += OxygenBlockDataManager.getOxygen(level, cursor, state);
+                        }
+                    }
                 }
 
-                leafBlocks += OxygenBlockDataManager.getOxygen(level, pos1, state);
+                this.cachedLeafCollection = (int) Math.min(amountCollected, ((long) Math.floor(leafBlocks / 16.0F)) * FluidUtil.MILLIBUCKET);
             }
-
-            amountCollected = Math.min(amountCollected, ((long) Math.floor(leafBlocks / 16.0F)) * FluidUtil.MILLIBUCKET);
+            return this.cachedLeafCollection;
         }
 
         return (int) amountCollected;

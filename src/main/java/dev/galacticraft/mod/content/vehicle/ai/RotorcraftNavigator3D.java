@@ -29,11 +29,14 @@ import dev.galacticraft.api.vehicle.ai.VehicleNavigator;
 import dev.galacticraft.mod.content.entity.vehicle.GCVehicle;
 import dev.galacticraft.mod.content.entity.vehicle.VehiclePartEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -447,9 +450,17 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
     }
 
     /**
-     * Compact 3D coarse occupancy grid ({@code cellSize} = 2 or 4 blocks) with 3D Bresenham LOS.
+     * Compact 3D coarse occupancy grid ({@code cellSize} = 2 or 4 blocks) with lazy on-demand
+     * block sampling, empty-section fast-skip, start-anchored directional bounds, and 3D Bresenham LOS.
      */
     public static final class CoarseGrid3D {
+        public static final int MAX_SIZE_XZ = 48;
+        public static final int MAX_SIZE_Y = 24;
+
+        private static final byte CELL_UNKNOWN = 0;
+        private static final byte CELL_FREE = 1;
+        private static final byte CELL_BLOCKED = 2;
+
         private final int originX;
         private final int originY;
         private final int originZ;
@@ -457,9 +468,23 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
         private final int sizeX;
         private final int sizeY;
         private final int sizeZ;
-        private final boolean[] free;
+        private final byte[] cellState;
+        private final @Nullable ServerLevel level;
+        private final int safetyMargin;
+        private final BlockPos.MutableBlockPos sampleCursor = new BlockPos.MutableBlockPos();
 
-        private CoarseGrid3D(int originX, int originY, int originZ, int cellSize, int sizeX, int sizeY, int sizeZ, boolean[] free) {
+        private CoarseGrid3D(
+                int originX,
+                int originY,
+                int originZ,
+                int cellSize,
+                int sizeX,
+                int sizeY,
+                int sizeZ,
+                byte[] cellState,
+                @Nullable ServerLevel level,
+                int safetyMargin
+        ) {
             this.originX = originX;
             this.originY = originY;
             this.originZ = originZ;
@@ -467,7 +492,9 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
             this.sizeX = sizeX;
             this.sizeY = sizeY;
             this.sizeZ = sizeZ;
-            this.free = free;
+            this.cellState = cellState;
+            this.level = level;
+            this.safetyMargin = safetyMargin;
         }
 
         public static @NotNull CoarseGrid3D fromSynthetic(
@@ -480,7 +507,40 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
                 int sizeZ,
                 boolean[] free
         ) {
-            return new CoarseGrid3D(originX, originY, originZ, cellSize, sizeX, sizeY, sizeZ, Arrays.copyOf(free, free.length));
+            byte[] states = new byte[free.length];
+            for (int i = 0; i < free.length; i++) {
+                states[i] = free[i] ? CELL_FREE : CELL_BLOCKED;
+            }
+            return new CoarseGrid3D(originX, originY, originZ, cellSize, sizeX, sizeY, sizeZ, states, null, 0);
+        }
+
+        /**
+         * Computes a start-anchored 1D coarse-grid axis window {@code [origin, size]} so that
+         * when {@code |goal - start|} exceeds {@code maxCells * cellSize}, the grid always remains
+         * anchored on {@code start} and extends maximally toward {@code goal} in all directions
+         * (including West/North/Down where {@code goal < start}).
+         */
+        public static int[] computeAnchoredAxisBounds(
+                int startCoord,
+                int goalCoord,
+                int padMin,
+                int padMax,
+                int cellSize,
+                int maxCells
+        ) {
+            int rawMin = Math.min(startCoord, goalCoord) - padMin;
+            int rawMax = Math.max(startCoord, goalCoord) + padMax;
+            int rawSize = Math.max(1, (rawMax - rawMin) / cellSize + 1);
+            if (rawSize <= maxCells) {
+                return new int[]{rawMin, rawSize};
+            }
+            int span = (maxCells - 1) * cellSize;
+            int effPadMin = Mth.clamp(padMin, 0, span);
+            int effPadMax = Mth.clamp(padMax, 0, span);
+            int origin = goalCoord < startCoord
+                    ? (startCoord + effPadMax) - span
+                    : startCoord - effPadMin;
+            return new int[]{origin, maxCells};
         }
 
         public static @NotNull CoarseGrid3D buildFromLevel(
@@ -495,54 +555,29 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
                 long gameTime
         ) {
             int padXZ = Math.max(8, cellSize * 3);
-            int minWx = Math.min(start.getX(), goal.getX()) - padXZ;
-            int maxWx = Math.max(start.getX(), goal.getX()) + padXZ;
-            int minWz = Math.min(start.getZ(), goal.getZ()) - padXZ;
-            int maxWz = Math.max(start.getZ(), goal.getZ()) + padXZ;
-            int minWy = Math.max(level.getMinBuildHeight() + 2, Math.min(start.getY(), goal.getY()) - cellSize * 2);
-            int maxWy = Math.min(level.getMaxBuildHeight() - 4, Math.max(cruiseBandY + 12, Math.max(start.getY(), goal.getY()) + 16));
+            int[] xBounds = computeAnchoredAxisBounds(start.getX(), goal.getX(), padXZ, padXZ, cellSize, MAX_SIZE_XZ);
+            int[] zBounds = computeAnchoredAxisBounds(start.getZ(), goal.getZ(), padXZ, padXZ, cellSize, MAX_SIZE_XZ);
 
-            int sizeX = Math.max(1, (maxWx - minWx) / cellSize + 1);
-            int sizeY = Math.max(1, (maxWy - minWy) / cellSize + 1);
-            int sizeZ = Math.max(1, (maxWz - minWz) / cellSize + 1);
+            int padYBelow = cellSize * 2;
+            int padYAbove = Math.max(16, Math.max(cruiseBandY + 12, Math.max(start.getY(), goal.getY()) + 16) - Math.max(start.getY(), goal.getY()));
+            int[] yBounds = computeAnchoredAxisBounds(start.getY(), goal.getY(), padYBelow, padYAbove, cellSize, MAX_SIZE_Y);
 
-            // Cap grid dimensions to avoid excessive memory on extreme distances
-            sizeX = Math.min(sizeX, 48);
-            sizeY = Math.min(sizeY, 24);
-            sizeZ = Math.min(sizeZ, 48);
-
-            boolean[] free = new boolean[sizeX * sizeY * sizeZ];
-            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-            int margin = Math.min(1, safetyMarginBlocks);
-
-            for (int gx = 0; gx < sizeX; gx++) {
-                int baseX = minWx + gx * cellSize;
-                for (int gy = 0; gy < sizeY; gy++) {
-                    int baseY = minWy + gy * cellSize;
-                    for (int gz = 0; gz < sizeZ; gz++) {
-                        int baseZ = minWz + gz * cellSize;
-                        boolean cellClear = true;
-                        for (int ox = -margin; ox < cellSize + margin && cellClear; ox++) {
-                            for (int oy = 0; oy < cellSize + margin && cellClear; oy++) {
-                                for (int oz = -margin; oz < cellSize + margin; oz++) {
-                                    cursor.set(baseX + ox, baseY + oy, baseZ + oz);
-                                    if (!level.isLoaded(cursor)) {
-                                        continue;
-                                    }
-                                    BlockState st = level.getBlockState(cursor);
-                                    if (!st.getFluidState().isEmpty() || !st.getCollisionShape(level, cursor).isEmpty()) {
-                                        cellClear = false;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        free[(gx * sizeY + gy) * sizeZ + gz] = cellClear;
-                    }
-                }
+            int minWx = xBounds[0];
+            int sizeX = xBounds[1];
+            int minWz = zBounds[0];
+            int sizeZ = zBounds[1];
+            int minBuildY = level.getMinBuildHeight() + 2;
+            int maxBuildY = level.getMaxBuildHeight() - 4;
+            int sizeY = yBounds[1];
+            int minWy = Mth.clamp(yBounds[0], minBuildY, Math.max(minBuildY, maxBuildY - (sizeY - 1) * cellSize));
+            if (minWy + (sizeY - 1) * cellSize > maxBuildY) {
+                sizeY = Math.max(1, (maxBuildY - minWy) / cellSize + 1);
             }
 
-            // Mark macro-cells occupied by other vehicles (e.g. parked/hovering aircraft) as blocked
+            byte[] cellState = new byte[sizeX * sizeY * sizeZ];
+            int margin = Math.min(1, safetyMarginBlocks);
+
+            // Pre-mark macro-cells occupied by other vehicles (e.g. parked/hovering aircraft) as blocked
             AABB airBounds = new AABB(minWx, minWy, minWz, minWx + sizeX * cellSize, minWy + sizeY * cellSize, minWz + sizeZ * cellSize);
             List<Entity> otherVehicles = level.getEntities(selfEntity, airBounds, e ->
                     !e.isRemoved()
@@ -551,16 +586,16 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
             );
             for (Entity other : otherVehicles) {
                 AABB bb = other.getBoundingBox().inflate(margin);
-                int gx0 = Mth.clamp((Mth.floor(bb.minX) - minWx) / cellSize, 0, sizeX - 1);
-                int gx1 = Mth.clamp((Mth.floor(bb.maxX) - minWx) / cellSize, 0, sizeX - 1);
-                int gy0 = Mth.clamp((Mth.floor(bb.minY) - minWy) / cellSize, 0, sizeY - 1);
-                int gy1 = Mth.clamp((Mth.floor(bb.maxY) - minWy) / cellSize, 0, sizeY - 1);
-                int gz0 = Mth.clamp((Mth.floor(bb.minZ) - minWz) / cellSize, 0, sizeZ - 1);
-                int gz1 = Mth.clamp((Mth.floor(bb.maxZ) - minWz) / cellSize, 0, sizeZ - 1);
+                int gx0 = Mth.clamp(Math.floorDiv(Mth.floor(bb.minX) - minWx, cellSize), 0, sizeX - 1);
+                int gx1 = Mth.clamp(Math.floorDiv(Mth.floor(bb.maxX) - minWx, cellSize), 0, sizeX - 1);
+                int gy0 = Mth.clamp(Math.floorDiv(Mth.floor(bb.minY) - minWy, cellSize), 0, sizeY - 1);
+                int gy1 = Mth.clamp(Math.floorDiv(Mth.floor(bb.maxY) - minWy, cellSize), 0, sizeY - 1);
+                int gz0 = Mth.clamp(Math.floorDiv(Mth.floor(bb.minZ) - minWz, cellSize), 0, sizeZ - 1);
+                int gz1 = Mth.clamp(Math.floorDiv(Mth.floor(bb.maxZ) - minWz, cellSize), 0, sizeZ - 1);
                 for (int gx = gx0; gx <= gx1; gx++) {
                     for (int gy = gy0; gy <= gy1; gy++) {
                         for (int gz = gz0; gz <= gz1; gz++) {
-                            free[(gx * sizeY + gy) * sizeZ + gz] = false;
+                            cellState[(gx * sizeY + gy) * sizeZ + gz] = CELL_BLOCKED;
                         }
                     }
                 }
@@ -571,27 +606,130 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
                     continue;
                 }
                 BlockPos bp = entry.getKey();
-                int gx = (bp.getX() - minWx) / cellSize;
-                int gy = (bp.getY() - minWy) / cellSize;
-                int gz = (bp.getZ() - minWz) / cellSize;
+                int gx = Math.floorDiv(bp.getX() - minWx, cellSize);
+                int gy = Math.floorDiv(bp.getY() - minWy, cellSize);
+                int gz = Math.floorDiv(bp.getZ() - minWz, cellSize);
                 if (gx >= 0 && gx < sizeX && gy >= 0 && gy < sizeY && gz >= 0 && gz < sizeZ) {
-                    free[(gx * sizeY + gy) * sizeZ + gz] = false;
+                    cellState[(gx * sizeY + gy) * sizeZ + gz] = CELL_BLOCKED;
                 }
             }
 
-            return new CoarseGrid3D(minWx, minWy, minWz, cellSize, sizeX, sizeY, sizeZ, free);
+            return new CoarseGrid3D(minWx, minWy, minWz, cellSize, sizeX, sizeY, sizeZ, cellState, level, margin);
+        }
+
+        private boolean sampleCell(int gx, int gy, int gz) {
+            ServerLevel lvl = this.level;
+            if (lvl == null) {
+                return false;
+            }
+            int baseX = this.originX + gx * this.cellSize;
+            int baseY = this.originY + gy * this.cellSize;
+            int baseZ = this.originZ + gz * this.cellSize;
+            int minBx = baseX - this.safetyMargin;
+            int maxBx = baseX + this.cellSize + this.safetyMargin - 1;
+            int minBy = baseY;
+            int maxBy = baseY + this.cellSize + this.safetyMargin - 1;
+            int minBz = baseZ - this.safetyMargin;
+            int maxBz = baseZ + this.cellSize + this.safetyMargin - 1;
+
+            // Fast-path: if the entire cell + margin fits in one chunk & one air-only section, skip block sampling.
+            int cx0 = SectionPos.blockToSectionCoord(minBx);
+            int cx1 = SectionPos.blockToSectionCoord(maxBx);
+            int cz0 = SectionPos.blockToSectionCoord(minBz);
+            int cz1 = SectionPos.blockToSectionCoord(maxBz);
+            int sy0 = SectionPos.blockToSectionCoord(minBy) - lvl.getMinSection();
+            int sy1 = SectionPos.blockToSectionCoord(maxBy) - lvl.getMinSection();
+
+            if (cx0 == cx1 && cz0 == cz1) {
+                if (!lvl.hasChunk(cx0, cz0)) {
+                    return true;
+                }
+                LevelChunk chunk = lvl.getChunk(cx0, cz0);
+                LevelChunkSection[] sections = chunk.getSections();
+                boolean allAir = true;
+                for (int sy = sy0; sy <= sy1; sy++) {
+                    if (sy >= 0 && sy < sections.length && !sections[sy].hasOnlyAir()) {
+                        allAir = false;
+                        break;
+                    }
+                }
+                if (allAir) {
+                    return true;
+                }
+                BlockPos.MutableBlockPos cursor = this.sampleCursor;
+                for (int bx = minBx; bx <= maxBx; bx++) {
+                    for (int by = minBy; by <= maxBy; by++) {
+                        for (int bz = minBz; bz <= maxBz; bz++) {
+                            cursor.set(bx, by, bz);
+                            BlockState st = chunk.getBlockState(cursor);
+                            if (!st.isAir() && (!st.getFluidState().isEmpty() || !st.getCollisionShape(lvl, cursor).isEmpty())) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+
+            BlockPos.MutableBlockPos cursor = this.sampleCursor;
+            for (int bx = minBx; bx <= maxBx; bx++) {
+                for (int bz = minBz; bz <= maxBz; bz++) {
+                    int cx = SectionPos.blockToSectionCoord(bx);
+                    int cz = SectionPos.blockToSectionCoord(bz);
+                    if (!lvl.hasChunk(cx, cz)) {
+                        continue;
+                    }
+                    LevelChunk chunk = lvl.getChunk(cx, cz);
+                    for (int by = minBy; by <= maxBy; by++) {
+                        cursor.set(bx, by, bz);
+                        BlockState st = chunk.getBlockState(cursor);
+                        if (!st.isAir() && (!st.getFluidState().isEmpty() || !st.getCollisionShape(lvl, cursor).isEmpty())) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        public int originX() {
+            return this.originX;
+        }
+
+        public int originY() {
+            return this.originY;
+        }
+
+        public int originZ() {
+            return this.originZ;
+        }
+
+        public int sizeX() {
+            return this.sizeX;
+        }
+
+        public int sizeY() {
+            return this.sizeY;
+        }
+
+        public int sizeZ() {
+            return this.sizeZ;
+        }
+
+        public int cellSize() {
+            return this.cellSize;
         }
 
         public int toCellX(int wx) {
-            return Mth.clamp((wx - this.originX) / this.cellSize, 0, this.sizeX - 1);
+            return Mth.clamp(Math.floorDiv(wx - this.originX, this.cellSize), 0, this.sizeX - 1);
         }
 
         public int toCellY(int wy) {
-            return Mth.clamp((wy - this.originY) / this.cellSize, 0, this.sizeY - 1);
+            return Mth.clamp(Math.floorDiv(wy - this.originY, this.cellSize), 0, this.sizeY - 1);
         }
 
         public int toCellZ(int wz) {
-            return Mth.clamp((wz - this.originZ) / this.cellSize, 0, this.sizeZ - 1);
+            return Mth.clamp(Math.floorDiv(wz - this.originZ, this.cellSize), 0, this.sizeZ - 1);
         }
 
         public Vec3 cellCenter(int gx, int gy, int gz) {
@@ -608,7 +746,16 @@ public final class RotorcraftNavigator3D implements VehicleNavigator {
         }
 
         public boolean isFree(int gx, int gy, int gz) {
-            return inBounds(gx, gy, gz) && this.free[index(gx, gy, gz)];
+            if (!inBounds(gx, gy, gz)) {
+                return false;
+            }
+            int idx = index(gx, gy, gz);
+            byte st = this.cellState[idx];
+            if (st == CELL_UNKNOWN) {
+                st = this.sampleCell(gx, gy, gz) ? CELL_FREE : CELL_BLOCKED;
+                this.cellState[idx] = st;
+            }
+            return st == CELL_FREE;
         }
 
         public boolean hasLineOfSight3D(int x0, int y0, int z0, int x1, int y1, int z1) {

@@ -53,6 +53,7 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -124,10 +125,16 @@ public class RegolithThermalDesorberBlockEntity extends MachineBlockEntity {
     );
 
     private static final int[] INPUT_SLOTS = {INPUT_SLOT_1, INPUT_SLOT_2};
+    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
 
     private final FluidSource fluidSource = new FluidSource(this);
     private final RecipeManager.CachedCheck<SingleRecipeInput, ThermalDesorptionRecipe> quickCheck =
             RecipeManager.createCheck(GCRecipes.THERMAL_DESORPTION_TYPE);
+    private @Nullable Item cachedSlot1Item;
+    private @Nullable Item cachedSlot2Item;
+    private int cachedActiveSlot = -1;
+    private @Nullable ThermalDesorptionRecipe cachedRecipe;
+    private long cachedRecipeTick = Long.MIN_VALUE;
     private int temperature = AMBIENT_TEMPERATURE;
     private int vacuumPercent = 0;
     private int progress = 0;
@@ -150,22 +157,37 @@ public class RegolithThermalDesorberBlockEntity extends MachineBlockEntity {
         this.fluidSource.trySpreadFluids(level, pos, state);
         profiler.pop();
 
-        int activeInputSlot = -1;
-        ThermalDesorptionRecipe activeRecipe = null;
+        ItemResourceSlot slot1 = this.itemStorage().slot(INPUT_SLOT_1);
+        ItemResourceSlot slot2 = this.itemStorage().slot(INPUT_SLOT_2);
+        Item item1 = slot1.isEmpty() ? null : slot1.getResource();
+        Item item2 = slot2.isEmpty() ? null : slot2.getResource();
 
-        for (int slotIdx : INPUT_SLOTS) {
-            ItemResourceSlot slot = this.itemStorage().slot(slotIdx);
-            if (!slot.isEmpty()) {
-                ItemStack candidate = new ItemStack(slot.getResource(), 1);
-                Optional<RecipeHolder<ThermalDesorptionRecipe>> found = this.quickCheck
-                        .getRecipeFor(new SingleRecipeInput(candidate), level);
-                if (found.isPresent()) {
-                    activeInputSlot = slotIdx;
-                    activeRecipe = found.get().value();
-                    break;
+        long gameTime = level.getGameTime();
+        if (this.cachedRecipeTick == Long.MIN_VALUE
+                || (gameTime - this.cachedRecipeTick) >= RECIPE_CACHE_TTL_TICKS
+                || item1 != this.cachedSlot1Item
+                || item2 != this.cachedSlot2Item) {
+            this.cachedSlot1Item = item1;
+            this.cachedSlot2Item = item2;
+            this.cachedActiveSlot = -1;
+            this.cachedRecipe = null;
+            for (int slotIdx : INPUT_SLOTS) {
+                Item item = slotIdx == INPUT_SLOT_1 ? item1 : item2;
+                if (item != null) {
+                    Optional<RecipeHolder<ThermalDesorptionRecipe>> found = this.quickCheck
+                            .getRecipeFor(new SingleRecipeInput(new ItemStack(item, 1)), level);
+                    if (found.isPresent()) {
+                        this.cachedActiveSlot = slotIdx;
+                        this.cachedRecipe = found.get().value();
+                        break;
+                    }
                 }
             }
+            this.cachedRecipeTick = gameTime;
         }
+
+        int activeInputSlot = this.cachedActiveSlot;
+        ThermalDesorptionRecipe activeRecipe = this.cachedRecipe;
 
         if (activeRecipe == null) {
             this.progress = 0;

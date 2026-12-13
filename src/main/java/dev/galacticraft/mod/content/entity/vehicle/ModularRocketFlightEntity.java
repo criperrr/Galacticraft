@@ -169,6 +169,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     private static final EntityDataAccessor<RocketAssemblyGraph> ASSEMBLY_GRAPH = SynchedEntityData.defineId(
             ModularRocketFlightEntity.class, GCEntityDataSerializers.ROCKET_ASSEMBLY_GRAPH);
+    private static final EntityDataAccessor<Long> ACTIVE_STAGE_FUEL_DROPLETS = SynchedEntityData.defineId(
+            ModularRocketFlightEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Integer> FLIGHT_PHASE = SynchedEntityData.defineId(
             ModularRocketFlightEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> THROTTLE = SynchedEntityData.defineId(
@@ -285,6 +287,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(ASSEMBLY_GRAPH, RocketAssemblyGraph.EMPTY);
+        builder.define(ACTIVE_STAGE_FUEL_DROPLETS, 0L);
         builder.define(FLIGHT_PHASE, FlightPhase.ASCENT.ordinal());
         builder.define(THROTTLE, 1.0F);
         builder.define(PITCH_DEG, 0.0F);
@@ -544,15 +547,39 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.refreshDimensions();
     }
 
+    private @Nullable RocketAssemblyGraph serverAssemblyGraph = null;
+
     public @NotNull RocketAssemblyGraph getAssemblyGraph() {
+        if (!this.level().isClientSide && this.serverAssemblyGraph != null) {
+            return this.serverAssemblyGraph;
+        }
         return this.entityData.get(ASSEMBLY_GRAPH);
     }
 
     public void setAssemblyGraph(@NotNull RocketAssemblyGraph graph) {
+        if (!this.level().isClientSide) {
+            this.serverAssemblyGraph = graph;
+        }
         this.entityData.set(ASSEMBLY_GRAPH, graph);
+        RocketStageNode active = graph.activeStage();
+        this.entityData.set(ACTIVE_STAGE_FUEL_DROPLETS, active != null ? active.totalCurrentFuelDroplets() : 0L);
         this.entityData.set(TOTAL_HEIGHT_BLOCKS, (float) Math.max(2, graph.totalHeightBlocks()));
         this.entityData.set(MAX_RADIUS_BLOCKS, (float) Math.max(0.75, graph.maxRadiusBlocks()));
         this.refreshDimensions();
+    }
+
+    private void setAssemblyGraphFuelOnly(@NotNull RocketAssemblyGraph graph) {
+        this.serverAssemblyGraph = graph;
+        RocketStageNode active = graph.activeStage();
+        this.entityData.set(ACTIVE_STAGE_FUEL_DROPLETS, active != null ? active.totalCurrentFuelDroplets() : 0L);
+    }
+
+    public long getActiveStageFuelDroplets() {
+        if (!this.level().isClientSide && this.serverAssemblyGraph != null) {
+            RocketStageNode active = this.serverAssemblyGraph.activeStage();
+            return active != null ? active.totalCurrentFuelDroplets() : 0L;
+        }
+        return Math.max(0L, this.entityData.get(ACTIVE_STAGE_FUEL_DROPLETS));
     }
 
     public @NotNull FlightPhase getFlightPhase() {
@@ -861,11 +888,18 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
     public float getTotalFuelPercent() {
         RocketAssemblyGraph graph = this.getAssemblyGraph();
+        RocketStageNode activeStage = this.level().isClientSide ? graph.activeStage() : null;
+        long liveActiveFuel = this.level().isClientSide ? this.getActiveStageFuelDroplets() : 0L;
         long cap = 0L;
         long cur = 0L;
         for (RocketStageNode stage : graph.activeStages()) {
-            cap += stage.totalFuelCapacityDroplets();
-            cur += stage.totalCurrentFuelDroplets();
+            long stageCap = stage.totalFuelCapacityDroplets();
+            cap += stageCap;
+            if (activeStage != null && stage == activeStage) {
+                cur += Math.min(stageCap, liveActiveFuel);
+            } else {
+                cur += stage.totalCurrentFuelDroplets();
+            }
         }
         if (cap <= 0L) {
             return 100.0F;
@@ -1745,7 +1779,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 isHotStaging
         );
         graph = graph.withUpdatedStage(propRes.updatedStage());
-        this.setAssemblyGraph(graph);
+        this.setAssemblyGraphFuelOnly(graph);
 
         // If hot-staging, add upper stage pre-ignition thrust so acceleration stays >= +1.0G
         double effectiveThrustKn = propRes.totalThrustKn();
@@ -2024,7 +2058,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
 
         if (effectiveThrottle > 0.005F && hasRetroPropellant && activeStage != null) {
             ModularFlightPhysics.PropulsionTickResult res = ModularFlightPhysics.stepStagePropulsion(activeStage, ambientPa, effectiveThrottle, false);
-            this.setAssemblyGraph(graph.withUpdatedStage(res.updatedStage()));
+            this.setAssemblyGraphFuelOnly(graph.withUpdatedStage(res.updatedStage()));
             this.entityData.set(THROTTLE, effectiveThrottle);
             this.entityData.set(CAMERA_SHAKE, effectiveThrottle * 0.28F);
 
@@ -2102,7 +2136,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             if (activeStage != null && activeStage.totalCurrentFuelDroplets() > 0L) {
                 ModularFlightPhysics.PropulsionTickResult res = ModularFlightPhysics.stepStagePropulsion(
                         activeStage, ambientPa, visualThrottle * 0.25F, false);
-                this.setAssemblyGraph(graph.withUpdatedStage(res.updatedStage()));
+                this.setAssemblyGraphFuelOnly(graph.withUpdatedStage(res.updatedStage()));
             }
             this.entityData.set(THROTTLE, visualThrottle);
             this.entityData.set(CAMERA_SHAKE, visualThrottle * 0.22F);
@@ -2234,7 +2268,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                     }
                 }
                 long leak = LaunchFailureEngine.computeFuelLeakDropletsPerTick(minTankI, this.getDeltaMovement().length() * 20.0, 45.0);
-                this.setAssemblyGraph(graph.withUpdatedStage(stage.withCoreFuel(Math.max(0L, stage.currentFuelDroplets() - leak))));
+                this.setAssemblyGraphFuelOnly(graph.withUpdatedStage(stage.withCoreFuel(Math.max(0L, stage.currentFuelDroplets() - leak))));
                 if ((this.flightTicks % 2) == 0) {
                     serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 2.0, this.getZ(), 4, 0.4, 0.4, 0.4, 0.05);
                 }

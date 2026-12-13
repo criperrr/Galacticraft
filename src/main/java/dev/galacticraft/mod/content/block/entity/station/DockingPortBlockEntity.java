@@ -167,6 +167,9 @@ public class DockingPortBlockEntity extends BlockEntity {
 
         for (int cx = centerChunkX - chunkRadius; cx <= centerChunkX + chunkRadius; cx++) {
             for (int cz = centerChunkZ - chunkRadius; cz <= centerChunkZ + chunkRadius; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    continue;
+                }
                 LevelChunk chunk = level.getChunk(cx, cz);
                 // Use getBlockEntitiesPos() + IMMEDIATE so freshly generated chunks promote pending BEs on 1st visit!
                 for (BlockPos bePos : chunk.getBlockEntitiesPos()) {
@@ -203,6 +206,9 @@ public class DockingPortBlockEntity extends BlockEntity {
         int count = 0;
         for (int cx = centerChunkX - chunkRadius; cx <= centerChunkX + chunkRadius; cx++) {
             for (int cz = centerChunkZ - chunkRadius; cz <= centerChunkZ + chunkRadius; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    continue;
+                }
                 LevelChunk chunk = level.getChunk(cx, cz);
                 for (BlockPos bePos : chunk.getBlockEntitiesPos()) {
                     if (chunk.getBlockEntity(bePos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof DockingPortBlockEntity) {

@@ -69,6 +69,8 @@ public final class ClientDroneRemoteController {
     private static boolean vKeyWasDown = false;
     private static boolean lKeyWasDown = false;
     private static boolean mKeyWasDown = false;
+    private static boolean wasSendingInput = false;
+    private static int idleKeepaliveTicks = 0;
 
     private ClientDroneRemoteController() {
     }
@@ -97,6 +99,8 @@ public final class ClientDroneRemoteController {
         vKeyWasDown = false;
         lKeyWasDown = false;
         mKeyWasDown = false;
+        wasSendingInput = false;
+        idleKeepaliveTicks = 0;
         mc.setScreen(null);
         mc.mouseHandler.grabMouse();
         KeyMapping.releaseAll();
@@ -110,6 +114,8 @@ public final class ClientDroneRemoteController {
         active = false;
         droneEntityId = -1;
         pendingYawDelta = 0.0F;
+        wasSendingInput = false;
+        idleKeepaliveTicks = 0;
         KeyMapping.releaseAll();
         Minecraft mc = Minecraft.getInstance();
         if (savedCameraType != null) {
@@ -254,9 +260,20 @@ public final class ClientDroneRemoteController {
         float yawDelta = Mth.clamp(pendingYawDelta + keyYaw, -16.0F, 16.0F);
         pendingYawDelta = 0.0F;
 
-        ClientPlayNetworking.send(new DroneRemoteControlPayload(
-                drone.getId(), forward, strafe, yawDelta, collective, toggleLights, toggleEngine
-        ));
+        boolean hasActiveInput = Math.abs(forward) > 0.01F
+                || Math.abs(strafe) > 0.01F
+                || Math.abs(yawDelta) > 0.01F
+                || Math.abs(collective) > 0.01F
+                || toggleLights
+                || toggleEngine;
+        boolean sendKeepalive = !hasActiveInput && !wasSendingInput && (++idleKeepaliveTicks >= 10);
+        if (hasActiveInput || wasSendingInput || sendKeepalive) {
+            ClientPlayNetworking.send(new DroneRemoteControlPayload(
+                    drone.getId(), forward, strafe, yawDelta, collective, toggleLights, toggleEngine
+            ));
+            wasSendingInput = hasActiveInput;
+            idleKeepaliveTicks = 0;
+        }
     }
 
     private static void onRenderHud(GuiGraphics g, DeltaTracker deltaTracker) {

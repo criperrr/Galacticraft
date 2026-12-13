@@ -58,6 +58,8 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
     public static final int CHARGE_SLOT = 0;
     protected final boolean[] blockage = new boolean[9];
     protected int blocked = 0;
+    private boolean blockageInitialized = false;
+    private final BlockPos.MutableBlockPos skyCheckPos = new BlockPos.MutableBlockPos();
     private final EnergySource energySource = new EnergySource(this);
     public long currentEnergyGeneration = 0;
     private long dayLength = 24000;
@@ -70,6 +72,7 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
+        this.blockageInitialized = false;
         Holder<CelestialBody<?, ?>> holder = level.galacticraft$getCelestialBody();
         if (holder != null) {
             this.dayLength = holder.value().dayLength();
@@ -81,12 +84,20 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
         profiler.push("charge");
         this.drainPowerToSlot(CHARGE_SLOT);
         profiler.popPush("blockage");
-        this.blocked = 0;
-        for (int x = -1; x < 2; x++) { //todo: cache?
-            for (int z = -1; z < 2; z++) {
-                //noinspection AssignmentUsedAsCondition
-                if (this.blockage[(z + 1) * 3 + (x + 1)] = !level.canSeeSky(pos.offset(x, 2, z))) {
-                    this.blocked++;
+        if (!this.blockageInitialized || (level.getGameTime() + pos.asLong()) % 20L == 0L) {
+            this.blockageInitialized = true;
+            this.blocked = 0;
+            int px = pos.getX();
+            int py = pos.getY() + 2;
+            int pz = pos.getZ();
+            BlockPos.MutableBlockPos cursor = this.skyCheckPos;
+            for (int x = -1; x < 2; x++) {
+                for (int z = -1; z < 2; z++) {
+                    cursor.set(px + x, py, pz + z);
+                    //noinspection AssignmentUsedAsCondition
+                    if (this.blockage[(z + 1) * 3 + (x + 1)] = !level.canSeeSky(cursor)) {
+                        this.blocked++;
+                    }
                 }
             }
         }
@@ -98,8 +109,14 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
         profiler.push("push_energy");
         this.energySource.trySpreadEnergy(level, pos, state);
         profiler.pop();
-        if (this.blocked >= 9) return GCMachineStatuses.BLOCKED;
-        if (this.energyStorage().isFull()) return MachineStatuses.CAPACITOR_FULL;
+        if (this.blocked >= 9) {
+            this.currentEnergyGeneration = 0;
+            return GCMachineStatuses.BLOCKED;
+        }
+        if (this.energyStorage().isFull()) {
+            this.currentEnergyGeneration = 0;
+            return MachineStatuses.CAPACITOR_FULL;
+        }
         MachineStatus status = null;
         double multiplier;
         GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();

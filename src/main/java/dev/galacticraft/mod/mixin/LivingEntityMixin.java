@@ -78,6 +78,14 @@ public abstract class LivingEntityMixin extends Entity implements CryogenicAcces
     public abstract void setYHeadRot(float f);
 
     @Unique
+    private static final Direction[] GC$HORIZONTAL_DIRECTIONS = {
+            Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
+    };
+
+    @Unique
+    private final BlockPos.MutableBlockPos gc$climbCheckPos = new BlockPos.MutableBlockPos();
+
+    @Unique
     public int cryogenicChamberCooldown;
 
     public LivingEntityMixin(EntityType<?> entityType, Level level) {
@@ -187,7 +195,9 @@ public abstract class LivingEntityMixin extends Entity implements CryogenicAcces
         Holder<CelestialBody<?, ?>> holder = this.level().galacticraft$getCelestialBody();
         if (holder != null) {
             float drag = holder.value().atmosphere().pressure() / 2000.0F;
-            return original.multiply(1.0F - drag, 1.0F - drag * 2.0F, 1.0F - drag);
+            if (drag != 0.0F) {
+                return original.multiply(1.0F - drag, 1.0F - drag * 2.0F, 1.0F - drag);
+            }
         }
         return original;
     }
@@ -209,10 +219,19 @@ public abstract class LivingEntityMixin extends Entity implements CryogenicAcces
 
     @Inject(method = "onClimbable", at = @At("TAIL"), cancellable = true)
     private void galacticraft$onClimbable(CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() || this.isSpectator()) {
+            return;
+        }
         // Make the back side of tin ladders climbable
         BlockPos blockPos = this.blockPosition();
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            BlockState blockState = this.level().getBlockState(blockPos.relative(direction));
+        int bx = blockPos.getX();
+        int by = blockPos.getY();
+        int bz = blockPos.getZ();
+        BlockPos.MutableBlockPos cursor = this.gc$climbCheckPos;
+        for (int i = 0; i < GC$HORIZONTAL_DIRECTIONS.length; i++) {
+            Direction direction = GC$HORIZONTAL_DIRECTIONS[i];
+            cursor.set(bx + direction.getStepX(), by, bz + direction.getStepZ());
+            BlockState blockState = this.level().getBlockState(cursor);
             if (blockState.is(GCBlocks.TIN_LADDER) && blockState.getValue(TinLadderBlock.FACING) == direction) {
                 ((LivingEntityAccessor) this).setLastClimbablePos(Optional.of(blockPos));
                 cir.setReturnValue(true);

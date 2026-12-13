@@ -145,6 +145,14 @@ public class VacuumMetallurgicInfuserBlockEntity extends MachineBlockEntity {
         }
     }
 
+    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
+
+    private @Nullable Item cachedBaseItem;
+    private @Nullable String cachedInfusionType;
+    private int cachedFailedInfusionAmount = -1;
+    private @Nullable MetallurgicInfusingRecipe cachedRecipe;
+    private long cachedRecipeTick = Long.MIN_VALUE;
+
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         ItemResourceSlot baseSlot = this.itemStorage().slot(BASE_METAL_SLOT);
@@ -159,16 +167,11 @@ public class VacuumMetallurgicInfuserBlockEntity extends MachineBlockEntity {
         }
 
         Item baseItem = baseSlot.getResource();
-        ItemStack baseStack = new ItemStack(baseItem, 1);
-        MetallurgicInfusingRecipe.Input recipeInput = new MetallurgicInfusingRecipe.Input(baseStack, this.infusionType, this.infusionAmount);
-        Optional<RecipeHolder<MetallurgicInfusingRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
-
-        if (match.isEmpty()) {
+        MetallurgicInfusingRecipe recipe = this.resolveInfusingRecipe(level, baseItem, this.infusionType, this.infusionAmount);
+        if (recipe == null) {
             this.progress = 0;
             return MachineStatuses.INVALID_RECIPE;
         }
-
-        MetallurgicInfusingRecipe recipe = match.get().value();
         this.maxProgress = Math.max(1, recipe.getProcessingTime());
 
         ItemStack result = recipe.getResult();
@@ -216,6 +219,39 @@ public class VacuumMetallurgicInfuserBlockEntity extends MachineBlockEntity {
 
         this.progress++;
         return GCMachineStatuses.INFUSING;
+    }
+
+    private @Nullable MetallurgicInfusingRecipe resolveInfusingRecipe(
+            ServerLevel level,
+            Item baseItem,
+            String infusionType,
+            int infusionAmount
+    ) {
+        long gameTime = level.getGameTime();
+        boolean cacheFresh = this.cachedRecipeTick != Long.MIN_VALUE
+                && (gameTime - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS
+                && baseItem == this.cachedBaseItem
+                && infusionType.equals(this.cachedInfusionType);
+        if (cacheFresh) {
+            if (this.cachedRecipe != null && infusionAmount >= this.cachedRecipe.getInfusionAmount()) {
+                return this.cachedRecipe;
+            }
+            if (this.cachedRecipe == null && infusionAmount <= this.cachedFailedInfusionAmount) {
+                return null;
+            }
+        }
+        MetallurgicInfusingRecipe.Input recipeInput = new MetallurgicInfusingRecipe.Input(
+                new ItemStack(baseItem, 1),
+                infusionType,
+                infusionAmount
+        );
+        Optional<RecipeHolder<MetallurgicInfusingRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
+        this.cachedBaseItem = baseItem;
+        this.cachedInfusionType = infusionType;
+        this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
+        this.cachedFailedInfusionAmount = this.cachedRecipe == null ? infusionAmount : -1;
+        this.cachedRecipeTick = gameTime;
+        return this.cachedRecipe;
     }
 
     public static @Nullable InfusionAgentSpec resolveAgent(@Nullable Item item) {

@@ -47,6 +47,11 @@ public interface ChunkSectionOxygenAccessor {
 
     @Nullable BitSet galacticraft$getBits();
 
+    default byte @Nullable [] galacticraft$toByteArray() {
+        BitSet bits = this.galacticraft$getBits();
+        return (bits == null || bits.isEmpty()) ? null : bits.toByteArray();
+    }
+
     void galacticraft$setBits(@Nullable BitSet set);
 
     void galacticraft$writeOxygenPacket(@NotNull FriendlyByteBuf buf);

@@ -48,6 +48,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class OxygenDetectorBlockEntity extends MachineBlockEntity {
+    private static final Direction[] DIRECTIONS = Direction.values();
+
+    private final BlockPos.MutableBlockPos checkPos = new BlockPos.MutableBlockPos();
     private boolean andMode = false;
     private boolean oxygenWorld = false;
 
@@ -99,15 +102,16 @@ public class OxygenDetectorBlockEntity extends MachineBlockEntity {
     }
 
     private boolean isOxygenPresent(Direction direction) {
-        BlockPos pos = this.worldPosition.relative(direction);
-        boolean isFree = !this.level.getBlockState(pos).isSolidRender(this.level, pos);
+        this.checkPos.setWithOffset(this.worldPosition, direction);
+        boolean isFree = !this.level.getBlockState(this.checkPos).isSolidRender(this.level, this.checkPos);
 
-        return isFree && (oxygenWorld || this.level.isBreathable(pos));
+        return isFree && (oxygenWorld || this.level.isBreathable(this.checkPos));
     }
 
     private boolean isOxygenPresent() {
         boolean isAnyActive = false;
-        for (Direction direction : Direction.values()) {
+        for (int i = 0; i < DIRECTIONS.length; i++) {
+            Direction direction = DIRECTIONS[i];
             if (!isFaceActive(direction)) continue;
             isAnyActive = true; // For preventing unnecessary call
 

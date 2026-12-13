@@ -158,9 +158,16 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity {
             )
     );
 
+    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
+
     private final FluidSource fluidSource = new FluidSource(this);
     private final RecipeManager.CachedCheck<ElectrolyticRecipe.Input, ElectrolyticRecipe> quickCheck =
             RecipeManager.createCheck(GCRecipes.ELECTROLYTIC_TYPE);
+    private @Nullable Item cachedIceItem;
+    private @Nullable Fluid cachedFluid;
+    private long cachedFailedFluidAmt = -1L;
+    private @Nullable ElectrolyticRecipe cachedRecipe;
+    private long cachedRecipeTick = Long.MIN_VALUE;
     private int progress = 0;
     private int maxProgress = 20;
     private int electrodeAmps = 0;
@@ -193,27 +200,16 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity {
         FluidResourceSlot d2Tank = this.fluidStorage().slot(DEUTERIUM_OUTPUT_TANK);
 
         // Prefer solid ice feedstock when present (so Dense Ice always produces Deuterium), else fluid water
-        Optional<RecipeHolder<ElectrolyticRecipe>> match = Optional.empty();
-        if (!iceSlot.isEmpty()) {
-            ElectrolyticRecipe.Input solidInput = new ElectrolyticRecipe.Input(
-                    Fluids.EMPTY, 0L, new ItemStack(iceSlot.getResource(), 1)
-            );
-            match = this.quickCheck.getRecipeFor(solidInput, level);
-        }
-        if (match.isEmpty() && !waterTank.isEmpty()) {
-            ElectrolyticRecipe.Input fluidInput = new ElectrolyticRecipe.Input(
-                    waterTank.getResource(), waterTank.getAmount(), ItemStack.EMPTY
-            );
-            match = this.quickCheck.getRecipeFor(fluidInput, level);
-        }
+        Item iceItem = iceSlot.isEmpty() ? null : iceSlot.getResource();
+        Fluid tankFluid = waterTank.isEmpty() ? Fluids.EMPTY : waterTank.getResource();
+        long tankAmt = waterTank.getAmount();
+        ElectrolyticRecipe recipe = this.resolveElectrolyticRecipe(level, iceItem, tankFluid, tankAmt);
 
-        if (match.isEmpty()) {
+        if (recipe == null) {
             this.progress = 0;
             this.rampDownCell();
             return iceSlot.isEmpty() && waterTank.isEmpty() ? GCMachineStatuses.MISSING_FEEDSTOCK : MachineStatuses.INVALID_RECIPE;
         }
-
-        ElectrolyticRecipe recipe = match.get().value();
         this.maxProgress = Math.max(1, recipe.getProcessingTime());
         long energyCost = Math.max(1L, recipe.getEnergyPerTick());
 
@@ -285,6 +281,45 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity {
         this.progress++;
         this.rampUpCell();
         return GCMachineStatuses.ELECTROLYZING;
+    }
+
+    private @Nullable ElectrolyticRecipe resolveElectrolyticRecipe(
+            ServerLevel level,
+            @Nullable Item iceItem,
+            Fluid tankFluid,
+            long tankAmt
+    ) {
+        long gameTime = level.getGameTime();
+        boolean cacheFresh = this.cachedRecipeTick != Long.MIN_VALUE
+                && (gameTime - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS
+                && iceItem == this.cachedIceItem
+                && tankFluid == this.cachedFluid;
+        if (cacheFresh) {
+            if (this.cachedRecipe != null) {
+                if (this.cachedRecipe.usesSolidInput() || tankAmt >= this.cachedRecipe.getInputFluidDroplets()) {
+                    return this.cachedRecipe;
+                }
+            } else if (tankAmt <= this.cachedFailedFluidAmt) {
+                return null;
+            }
+        }
+        Optional<RecipeHolder<ElectrolyticRecipe>> match = Optional.empty();
+        if (iceItem != null) {
+            match = this.quickCheck.getRecipeFor(
+                    new ElectrolyticRecipe.Input(Fluids.EMPTY, 0L, new ItemStack(iceItem, 1)), level
+            );
+        }
+        if (match.isEmpty() && tankFluid != Fluids.EMPTY && tankAmt > 0L) {
+            match = this.quickCheck.getRecipeFor(
+                    new ElectrolyticRecipe.Input(tankFluid, tankAmt, ItemStack.EMPTY), level
+            );
+        }
+        this.cachedIceItem = iceItem;
+        this.cachedFluid = tankFluid;
+        this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
+        this.cachedFailedFluidAmt = this.cachedRecipe == null ? tankAmt : -1L;
+        this.cachedRecipeTick = gameTime;
+        return this.cachedRecipe;
     }
 
     @Override

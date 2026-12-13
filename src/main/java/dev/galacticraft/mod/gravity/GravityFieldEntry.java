@@ -50,6 +50,8 @@ public final class GravityFieldEntry {
     public static final int MIN_VOLUME = 512;
     public static final int MAX_VOLUME = 3072;
     public static final double BASE_VOLUME_AT_1G = 1536.0D;
+    /** Maximum Chebyshev reach from origin for sealed flood-fill so the serialized BitSet stays strictly below 64 KB. */
+    public static final int MAX_FLOOD_FILL_REACH = 32;
 
     public static final StreamCodec<FriendlyByteBuf, GravityFieldEntry> STREAM_CODEC = new StreamCodec<>() {
         @Override

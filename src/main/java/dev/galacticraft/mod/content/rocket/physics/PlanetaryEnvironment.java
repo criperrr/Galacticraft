@@ -26,6 +26,7 @@ import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.impl.universe.celestialbody.config.PlanetConfig;
 import dev.galacticraft.impl.universe.position.config.OrbitalCelestialPositionConfig;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.accessor.GCLevelAccessor;
 import dev.galacticraft.mod.content.GCCelestialBodies;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
@@ -216,15 +217,27 @@ public record PlanetaryEnvironment(
         if (level == null) {
             return EARTH;
         }
+        if (level instanceof GCLevelAccessor accessor) {
+            PlanetaryEnvironment cached = accessor.galacticraft$getCachedPlanetaryEnvironment();
+            if (cached != null) {
+                return cached;
+            }
+        }
+        PlanetaryEnvironment resolved;
         Holder<CelestialBody<?, ?>> holder = level.galacticraft$getCelestialBody();
         if (holder != null && holder.isBound()) {
             ResourceLocation id = holder.unwrapKey()
                     .map(k -> k.location())
                     .orElse(level.dimension().location());
-            return fromCelestialBody(id, holder.value());
+            resolved = fromCelestialBody(id, holder.value());
+        } else {
+            PlanetaryEnvironment byDim = byId(level.dimension().location());
+            resolved = byDim != null ? byDim : EARTH;
         }
-        PlanetaryEnvironment byDim = byId(level.dimension().location());
-        return byDim != null ? byDim : EARTH;
+        if (level instanceof GCLevelAccessor accessor) {
+            accessor.galacticraft$setCachedPlanetaryEnvironment(resolved);
+        }
+        return resolved;
     }
 
     /**

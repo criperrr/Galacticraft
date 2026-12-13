@@ -39,21 +39,38 @@ import java.util.BitSet;
 
 @Mixin(LevelChunkSection.class)
 public abstract class LevelChunkSectionMixin implements ChunkSectionOxygenAccessor {
-    private @Unique
-    @Nullable BitSet bits = null;
+    private @Unique final Object gc$oxygenLock = new Object();
+    private @Unique volatile @Nullable BitSet bits = null;
 
     @Override
     public boolean galacticraft$isInverted(int pos) {
-        return this.bits != null && this.bits.get(pos);
+        if (this.bits == null) {
+            return false;
+        }
+        synchronized (this.gc$oxygenLock) {
+            BitSet b = this.bits;
+            return b != null && b.get(pos);
+        }
     }
 
     @Override
     public void galacticraft$setInverted(int pos, boolean value) {
-        if (value) {
-            if (this.bits == null) this.bits = new BitSet(pos);
-            this.bits.set(pos);
-        } else if (this.bits != null) {
-            this.bits.clear(pos);
+        synchronized (this.gc$oxygenLock) {
+            BitSet b = this.bits;
+            if (value) {
+                if (b == null) {
+                    b = new BitSet(pos + 1);
+                    b.set(pos);
+                    this.bits = b;
+                } else {
+                    b.set(pos);
+                }
+            } else if (b != null) {
+                b.clear(pos);
+                if (b.isEmpty()) {
+                    this.bits = null;
+                }
+            }
         }
     }
 
@@ -61,9 +78,16 @@ public abstract class LevelChunkSectionMixin implements ChunkSectionOxygenAccess
     private void increaseChunkPacketSize(CallbackInfoReturnable<Integer> cir) {
         if (this.bits == null) {
             cir.setReturnValue(cir.getReturnValueI() + VarInt.getByteSize(0));
-        } else {
-            byte[] byteArray = this.bits.toByteArray();
-            cir.setReturnValue(cir.getReturnValueI() + (VarInt.getByteSize(byteArray.length) + byteArray.length));
+            return;
+        }
+        synchronized (this.gc$oxygenLock) {
+            BitSet b = this.bits;
+            if (b == null || b.isEmpty()) {
+                cir.setReturnValue(cir.getReturnValueI() + VarInt.getByteSize(0));
+            } else {
+                int byteLen = (b.length() + 7) >>> 3;
+                cir.setReturnValue(cir.getReturnValueI() + (VarInt.getByteSize(byteLen) + byteLen));
+            }
         }
     }
 
@@ -84,7 +108,13 @@ public abstract class LevelChunkSectionMixin implements ChunkSectionOxygenAccess
 
     @Override
     public boolean galacticraft$isEmpty() {
-        return this.bits == null || this.bits.isEmpty();
+        if (this.bits == null) {
+            return true;
+        }
+        synchronized (this.gc$oxygenLock) {
+            BitSet b = this.bits;
+            return b == null || b.isEmpty();
+        }
     }
 
     @Override
@@ -93,14 +123,27 @@ public abstract class LevelChunkSectionMixin implements ChunkSectionOxygenAccess
     }
 
     @Override
+    public byte @Nullable [] galacticraft$toByteArray() {
+        if (this.bits == null) {
+            return null;
+        }
+        synchronized (this.gc$oxygenLock) {
+            BitSet b = this.bits;
+            return (b == null || b.isEmpty()) ? null : b.toByteArray();
+        }
+    }
+
+    @Override
     public void galacticraft$setBits(@Nullable BitSet set) {
-        this.bits = set;
+        synchronized (this.gc$oxygenLock) {
+            this.bits = (set == null || set.isEmpty()) ? null : set;
+        }
     }
 
     @Override
     public void galacticraft$writeOxygenPacket(@NotNull FriendlyByteBuf buf) {
-        if (this.bits != null) {
-            byte[] bytes = this.bits.toByteArray();
+        byte[] bytes = this.galacticraft$toByteArray();
+        if (bytes != null && bytes.length > 0) {
             buf.writeByteArray(bytes);
         } else {
             buf.writeVarInt(0);
@@ -110,10 +153,13 @@ public abstract class LevelChunkSectionMixin implements ChunkSectionOxygenAccess
     @Override
     public void galacticraft$readOxygenPacket(@NotNull FriendlyByteBuf buf) {
         byte[] bytes = buf.readByteArray(512);
-        if (bytes.length != 0) {
-            this.bits = BitSet.valueOf(bytes);
-        } else {
-            this.bits = null;
+        synchronized (this.gc$oxygenLock) {
+            if (bytes.length != 0) {
+                BitSet parsed = BitSet.valueOf(bytes);
+                this.bits = parsed.isEmpty() ? null : parsed;
+            } else {
+                this.bits = null;
+            }
         }
     }
 }

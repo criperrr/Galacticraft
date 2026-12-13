@@ -331,7 +331,7 @@ public class RocketOverlay {
                 }
             }
             long cap = activeStage.totalFuelCapacityDroplets();
-            long cur = activeStage.totalCurrentFuelDroplets();
+            long cur = rocket.getActiveStageFuelDroplets();
             fuelFrac = cap > 0L ? Mth.clamp((float) cur / (float) cap, 0.0F, 1.0F) : 0.0F;
             stageLine = String.format(Locale.ROOT, "STG %d [%s]  Bst:%d  %.0f%%",
                     activeStage.stageIndex(),

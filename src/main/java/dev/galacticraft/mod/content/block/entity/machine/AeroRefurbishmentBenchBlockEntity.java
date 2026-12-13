@@ -56,6 +56,7 @@ import dev.galacticraft.mod.tag.GCItemTags;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -74,6 +75,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -147,6 +149,16 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
     private int inputIntegrityPct = 100;
     private int activeCoatingId = COATING_NONE;
 
+    private @Nullable Item cachedPartItem;
+    private @Nullable DataComponentPatch cachedPartComponents;
+    private @Nullable Item cachedMatItem;
+    private @Nullable DataComponentPatch cachedMatComponents;
+    private @Nullable RefurbishPlan cachedPlan;
+    private boolean cachedPartWearable;
+    private boolean cachedPartAlreadyNominal;
+    private int cachedIntegrityPct = 100;
+    private boolean planCacheValid = false;
+
     public AeroRefurbishmentBenchBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.AERO_REFURBISHMENT_BENCH, pos, state, SPEC);
     }
@@ -164,48 +176,78 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
         ItemResourceSlot outputSlot = this.itemStorage().slot(OUTPUT_SLOT);
 
         if (partSlot.isEmpty()) {
+            this.planCacheValid = false;
             this.resetIdle(100);
             return MachineStatuses.INVALID_RECIPE;
         }
 
-        ItemStack partStack = ItemStackUtil.create(partSlot);
-        if (partStack.isEmpty() || !PartWearService.isWearablePart(partStack)) {
+        Item partItem = partSlot.getResource();
+        DataComponentPatch partComponents = partSlot.getComponents();
+        Item matItem = matSlot.isEmpty() ? null : matSlot.getResource();
+        DataComponentPatch matComponents = matSlot.isEmpty() ? null : matSlot.getComponents();
+
+        if (!this.planCacheValid
+                || partItem != this.cachedPartItem
+                || !Objects.equals(partComponents, this.cachedPartComponents)
+                || matItem != this.cachedMatItem
+                || !Objects.equals(matComponents, this.cachedMatComponents)) {
+            this.cachedPartItem = partItem;
+            this.cachedPartComponents = partComponents;
+            this.cachedMatItem = matItem;
+            this.cachedMatComponents = matComponents;
+            this.cachedPlan = null;
+            this.cachedPartAlreadyNominal = false;
+
+            ItemStack partStack = ItemStackUtil.create(partSlot);
+            this.cachedPartWearable = !partStack.isEmpty() && PartWearService.isWearablePart(partStack);
+            if (this.cachedPartWearable) {
+                boolean isRocketPart = partStack.getItem() instanceof ModularRocketPartBlockItem;
+                double curIntegrity;
+                double maxIntegrity;
+                if (isRocketPart) {
+                    PartIntegrity currentIntegrity = partStack.get(GCDataComponents.PART_INTEGRITY);
+                    maxIntegrity = currentIntegrity != null && currentIntegrity.maxIntegrity() > 0.0
+                            ? currentIntegrity.maxIntegrity()
+                            : PartIntegrity.DEFAULT_MAX_INTEGRITY;
+                    curIntegrity = currentIntegrity != null ? currentIntegrity.currentIntegrity() : maxIntegrity;
+                    this.cachedIntegrityPct = (int) Math.round(Math.clamp(curIntegrity / Math.max(1.0, maxIntegrity), 0.0, 1.0) * 100.0);
+                } else {
+                    maxIntegrity = PartWear.MAX_INTEGRITY;
+                    curIntegrity = PartWearService.getIntegrity(partStack);
+                    this.cachedIntegrityPct = Math.round((float) curIntegrity);
+                }
+                this.cachedPartAlreadyNominal = curIntegrity >= maxIntegrity - 0.01
+                        && !(partStack.isDamageableItem() && partStack.getDamageValue() > 0);
+                if (matItem != null) {
+                    ItemStack materialStack = ItemStackUtil.create(matSlot);
+                    this.cachedPlan = evaluatePlan(partStack, materialStack);
+                }
+            } else {
+                this.cachedIntegrityPct = 100;
+            }
+            this.planCacheValid = true;
+        }
+
+        if (!this.cachedPartWearable) {
             this.resetIdle(100);
             return MachineStatuses.INVALID_RECIPE;
         }
 
-        boolean isRocketPart = partStack.getItem() instanceof ModularRocketPartBlockItem;
-        double curIntegrity;
-        double maxIntegrity;
-        if (isRocketPart) {
-            PartIntegrity currentIntegrity = partStack.get(GCDataComponents.PART_INTEGRITY);
-            maxIntegrity = currentIntegrity != null && currentIntegrity.maxIntegrity() > 0.0
-                    ? currentIntegrity.maxIntegrity()
-                    : PartIntegrity.DEFAULT_MAX_INTEGRITY;
-            curIntegrity = currentIntegrity != null ? currentIntegrity.currentIntegrity() : maxIntegrity;
-            this.inputIntegrityPct = (int) Math.round(Math.clamp(curIntegrity / Math.max(1.0, maxIntegrity), 0.0, 1.0) * 100.0);
-        } else {
-            maxIntegrity = PartWear.MAX_INTEGRITY;
-            curIntegrity = PartWearService.getIntegrity(partStack);
-            this.inputIntegrityPct = Math.round((float) curIntegrity);
-        }
+        this.inputIntegrityPct = this.cachedIntegrityPct;
 
-        if (matSlot.isEmpty()) {
+        if (matItem == null) {
             this.progress = 0;
             this.operationMode = MODE_IDLE;
             this.activeCoatingId = COATING_NONE;
             return MachineStatuses.INVALID_RECIPE;
         }
 
-        ItemStack materialStack = ItemStackUtil.create(matSlot);
-        RefurbishPlan plan = evaluatePlan(partStack, materialStack);
+        RefurbishPlan plan = this.cachedPlan;
         if (plan == null) {
             this.progress = 0;
             this.operationMode = MODE_IDLE;
             this.activeCoatingId = COATING_NONE;
-            boolean alreadyNominal = curIntegrity >= maxIntegrity - 0.01
-                    && !(partStack.isDamageableItem() && partStack.getDamageValue() > 0);
-            return alreadyNominal ? GCMachineStatuses.PART_ALREADY_NOMINAL : MachineStatuses.INVALID_RECIPE;
+            return this.cachedPartAlreadyNominal ? GCMachineStatuses.PART_ALREADY_NOMINAL : MachineStatuses.INVALID_RECIPE;
         }
 
         this.operationMode = plan.mode();
@@ -223,11 +265,11 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
                 if (usedEnergy < ENERGY_CONSUMPTION) {
                     return MachineStatuses.NOT_ENOUGH_ENERGY;
                 }
-                long extractedPart = partSlot.extract(partStack.getItem(), partStack.getComponentsPatch(), 1L, tx);
+                long extractedPart = partSlot.extract(partItem, partComponents, 1L, tx);
                 if (extractedPart < 1L) {
                     return MachineStatuses.INVALID_RECIPE;
                 }
-                long extractedMat = matSlot.extract(materialStack.getItem(), materialStack.getComponentsPatch(), 1L, tx);
+                long extractedMat = matSlot.extract(matItem, matComponents, 1L, tx);
                 if (extractedMat < 1L) {
                     return MachineStatuses.INVALID_RECIPE;
                 }
@@ -238,6 +280,7 @@ public class AeroRefurbishmentBenchBlockEntity extends MachineBlockEntity {
                 tx.commit();
             }
             this.progress = 0;
+            this.planCacheValid = false;
             this.setChanged();
             level.playSound(null, pos, dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, net.minecraft.sounds.SoundSource.BLOCKS, 0.55F, 1.05F);
             return plan.mode() == MODE_COAT ? GCMachineStatuses.APPLYING_COATING : GCMachineStatuses.REFURBISHING;
