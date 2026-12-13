@@ -25,53 +25,41 @@ package dev.galacticraft.mod.compat.emi;
 import dev.emi.emi.api.recipe.BasicEmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
-import dev.emi.emi.api.widget.TextWidget.Alignment;
 import dev.emi.emi.api.widget.WidgetHolder;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
+import dev.galacticraft.mod.util.Translations.RecipeCategory;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 
-import java.util.List;
-
-import static dev.galacticraft.mod.Constant.ElectricFurnace.*;
-import static dev.galacticraft.mod.util.Translations.RecipeCategory.EMI_TIME;
-import static dev.galacticraft.mod.util.Translations.RecipeCategory.EMI_XP;
-
 public class ElectricSmeltingEmiRecipe extends BasicEmiRecipe {
-    private static final int PROGRESS_BAR_X = PROGRESS_X - EMI_X;
-    private static final int PROGRESS_BAR_Y = PROGRESS_Y - EMI_Y;
-
     public final int time;
     public final float experience;
 
     public ElectricSmeltingEmiRecipe(RecipeHolder<SmeltingRecipe> holder) {
-        super(GalacticraftEmiPlugin.ELECTRIC_SMELTING, holder.id().withPrefix("/electric_"), EMI_WIDTH, EMI_HEIGHT);
+        super(GalacticraftEmiPlugin.ELECTRIC_SMELTING, holder.id().withPrefix("/electric_"), AerospaceRecipeCard.FURN_W, AerospaceRecipeCard.FURN_H);
         SmeltingRecipe recipe = holder.value();
         for (Ingredient ingredient : recipe.getIngredients()) {
             this.inputs.add(EmiIngredient.of(ingredient));
         }
         this.outputs.add(EmiStack.of(recipe.getResultItem(null)));
-        this.time = (int) (recipe.getCookingTime() / 1.5F);
+        this.time = Math.max(1, (int) (recipe.getCookingTime() / 1.5F));
         this.experience = recipe.getExperience();
     }
 
     @Override
     public void addWidgets(WidgetHolder widgets) {
-        // Add the background texture
-        widgets.addTexture(SCREEN_TEXTURE, PROGRESS_BAR_X, PROGRESS_BAR_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V);
+        Component title = Component.translatable(RecipeCategory.ELECTRIC_FURNACE);
+        widgets.addDrawable(0, 0, this.width, this.height, (graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawElectricFurnaceCard(graphics, 0, 0, title, this.time, this.experience, false, 0)
+        );
 
-        widgets.addAnimatedTexture(SCREEN_TEXTURE, PROGRESS_BAR_X - 1, PROGRESS_BAR_Y, PROGRESS_WIDTH + 2, PROGRESS_HEIGHT, PROGRESS_U - 1, PROGRESS_V, this.time * 50, true, false, false)
-                .tooltip((mx, my) -> List.of(ClientTooltipComponent.create(Component.translatable(EMI_TIME, this.time / 20.0F).getVisualOrderText())));
-
-        widgets.addText(Component.translatable(EMI_XP, this.experience), PROGRESS_BAR_X + PROGRESS_WIDTH / 2, 28, -1, true).horizontalAlign(Alignment.CENTER);
-
-        widgets.addSlot(this.inputs.getFirst(), INPUT_X - EMI_X - 1, INPUT_Y - EMI_Y - 1);
-
-        // Adds an output slot on the right
-        // Note that output slots need to call `recipeContext` to inform EMI about their recipe context
-        // This includes being able to resolve recipe trees, favorite stacks with recipe context, and more
-        widgets.addSlot(this.outputs.getFirst(), OUTPUT_X - EMI_X - 5, OUTPUT_Y - EMI_Y - 5).large(true).recipeContext(this);
+        if (!this.inputs.isEmpty()) {
+            widgets.addSlot(this.inputs.getFirst(), AerospaceRecipeCard.FURN_IN_X - 1, AerospaceRecipeCard.FURN_IN_Y - 1).drawBack(false);
+        }
+        if (!this.outputs.isEmpty()) {
+            widgets.addSlot(this.outputs.getFirst(), AerospaceRecipeCard.FURN_OUT_X - 1, AerospaceRecipeCard.FURN_OUT_Y - 1).drawBack(false).recipeContext(this);
+        }
     }
 }

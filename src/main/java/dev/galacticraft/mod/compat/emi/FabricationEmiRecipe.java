@@ -26,17 +26,18 @@ import dev.emi.emi.api.recipe.BasicEmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.recipe.FabricationRecipe;
+import dev.galacticraft.mod.util.Translations.RecipeCategory;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
-
-import static dev.galacticraft.mod.Constant.CircuitFabricator.*;
 
 public class FabricationEmiRecipe extends BasicEmiRecipe {
     public final int processingTime;
 
     public FabricationEmiRecipe(RecipeHolder<FabricationRecipe> holder) {
-        super(GalacticraftEmiPlugin.FABRICATION, holder.id(), RECIPE_VIEWER_WIDTH, RECIPE_VIEWER_HEIGHT);
+        super(GalacticraftEmiPlugin.FABRICATION, holder.id(), AerospaceRecipeCard.FAB_W, AerospaceRecipeCard.FAB_H);
         FabricationRecipe recipe = holder.value();
         for (Ingredient ingredient : recipe.getIngredients()) {
             this.inputs.add(EmiIngredient.of(ingredient));
@@ -47,19 +48,17 @@ public class FabricationEmiRecipe extends BasicEmiRecipe {
 
     @Override
     public void addWidgets(WidgetHolder widgets) {
-        // Add the background texture
-        widgets.addTexture(SCREEN_TEXTURE, PROGRESS_X - RECIPE_VIEWER_X, PROGRESS_Y - RECIPE_VIEWER_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V);
-        widgets.add(new FabricationProgressEmiWidget(PROGRESS_X - RECIPE_VIEWER_X, PROGRESS_Y - RECIPE_VIEWER_Y, this.processingTime));
+        Component title = Component.translatable(RecipeCategory.CIRCUIT_FABRICATOR);
+        widgets.addDrawable(0, 0, this.width, this.height, (graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawCircuitFabricatorCard(graphics, 0, 0, title, this.processingTime)
+        );
 
-        widgets.addSlot(this.inputs.get(0), DIAMOND_X - RECIPE_VIEWER_X - 1, DIAMOND_Y - RECIPE_VIEWER_Y - 1);
-        widgets.addSlot(this.inputs.get(1), SILICON_X_1 - RECIPE_VIEWER_X - 1, SILICON_Y_1 - RECIPE_VIEWER_Y - 1);
-        widgets.addSlot(this.inputs.get(2), SILICON_X_2 - RECIPE_VIEWER_X - 1, SILICON_Y_2 - RECIPE_VIEWER_Y - 1);
-        widgets.addSlot(this.inputs.get(3), REDSTONE_X - RECIPE_VIEWER_X - 1, REDSTONE_Y - RECIPE_VIEWER_Y - 1);
-        widgets.addSlot(this.inputs.get(4), INGREDIENT_X - RECIPE_VIEWER_X - 1, INGREDIENT_Y - RECIPE_VIEWER_Y - 1);
+        widgets.addSlot(this.inputs.get(0), AerospaceRecipeCard.FAB_DIAMOND_X - 1, AerospaceRecipeCard.FAB_DIAMOND_Y - 1).drawBack(false);
+        widgets.addSlot(this.inputs.get(1), AerospaceRecipeCard.FAB_SILICON1_X - 1, AerospaceRecipeCard.FAB_SILICON1_Y - 1).drawBack(false);
+        widgets.addSlot(this.inputs.get(2), AerospaceRecipeCard.FAB_SILICON2_X - 1, AerospaceRecipeCard.FAB_SILICON2_Y - 1).drawBack(false);
+        widgets.addSlot(this.inputs.get(3), AerospaceRecipeCard.FAB_REDSTONE_X - 1, AerospaceRecipeCard.FAB_REDSTONE_Y - 1).drawBack(false);
+        widgets.addSlot(this.inputs.get(4), AerospaceRecipeCard.FAB_EXTRA_X - 1, AerospaceRecipeCard.FAB_EXTRA_Y - 1).drawBack(false);
 
-        // Adds an output slot on the right
-        // Note that output slots need to call `recipeContext` to inform EMI about their recipe context
-        // This includes being able to resolve recipe trees, favorite stacks with recipe context, and more
-        widgets.addSlot(this.outputs.getFirst(), OUTPUT_X - RECIPE_VIEWER_X - 1, OUTPUT_Y - RECIPE_VIEWER_Y - 1).recipeContext(this);
+        widgets.addSlot(this.outputs.getFirst(), AerospaceRecipeCard.FAB_OUT_X - 1, AerospaceRecipeCard.FAB_OUT_Y - 1).drawBack(false).recipeContext(this);
     }
 }

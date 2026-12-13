@@ -24,6 +24,7 @@ package dev.galacticraft.mod.compat.rei.client.category;
 
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.ElectricArcFurnaceDisplay;
 import dev.galacticraft.mod.util.Translations;
@@ -43,17 +44,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-import static dev.galacticraft.mod.Constant.ElectricArcFurnace.*;
 import static dev.galacticraft.mod.content.GCBlocks.ELECTRIC_ARC_FURNACE;
 
 @Environment(EnvType.CLIENT)
 public class ElectricArcFurnaceCategory implements DisplayCategory<ElectricArcFurnaceDisplay> {
-    private static final DecimalFormat FORMAT = new DecimalFormat("###.##");
-
     @Override
     public CategoryIdentifier<? extends ElectricArcFurnaceDisplay> getCategoryIdentifier() {
         return GalacticraftREIServerPlugin.ELECTRIC_BLASTING;
@@ -71,39 +68,49 @@ public class ElectricArcFurnaceCategory implements DisplayCategory<ElectricArcFu
 
     @Override
     public @NotNull List<Widget> setupDisplay(ElectricArcFurnaceDisplay recipeDisplay, Rectangle bounds) {
-        final Point startPoint = new Point(bounds.x + (bounds.width - REI_WIDTH) / 2 - REI_X, bounds.y - REI_Y + 5);
-
         List<Widget> widgets = new ArrayList<>();
-        widgets.add(Widgets.createRecipeBase(bounds));
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT));
-
-        double processingTime = recipeDisplay.getProcessingTime() * 50.0D;
-        widgets.add(new CustomArrowWidget(SCREEN_TEXTURE, new Rectangle(startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT), PROGRESS_U, PROGRESS_V, processingTime));
-        widgets.add(Widgets.createLabel(new Point(bounds.getCenterX(), bounds.y + 5),
-                Component.translatable(Translations.RecipeCategory.REI_TIME_AND_XP, FORMAT.format(recipeDisplay.getXp()), FORMAT.format(processingTime / 1000.0D))).noShadow().centered().color(0xFF404040, 0xFFBBBBBB));
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + INPUT_X, startPoint.y + INPUT_Y)).markInput().entries(recipeDisplay.getInputEntries().getFirst()));
-
-        EntryIngredient entryIngredient = recipeDisplay.getOutputEntries().getFirst();
-        Point outputPoint = new Point(startPoint.x + OUTPUT_X_1, startPoint.y + OUTPUT_Y_1);
-        widgets.add(Widgets.createResultSlotBackground(outputPoint));
-        widgets.add(Widgets.createSlot(outputPoint).disableBackground().markOutput().entries(entryIngredient));
-
-        outputPoint = new Point(startPoint.x + OUTPUT_X_2, startPoint.y + OUTPUT_Y_2);
-        widgets.add(Widgets.createResultSlotBackground(outputPoint));
-        Slot bonusSlot = Widgets.createSlot(outputPoint).disableBackground().markOutput();
+        int ticks = recipeDisplay.getProcessingTime();
+        float xp = recipeDisplay.getXp();
         float bonusChance = Galacticraft.CONFIG.electricArcFurnaceBonusChance();
-        if (bonusChance > 0.0F) {
-            Component component = Component.translatable(Translations.RecipeCategory.ELECTRIC_ARC_FURNACE_BONUS_CHANCE, Math.round(bonusChance * 100)).setStyle(Constant.Text.GOLD_STYLE);
-            bonusSlot.entries(entryIngredient.<ItemStack>castAsList().stream().map(
-                    entry -> EntryStacks.of(entry.getValue().copyWithCount(1)).tooltip(component)
-            ).toList());
+        int bonusPct = Math.round(bonusChance * 100.0F);
+        Component title = this.getTitle();
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawElectricFurnaceCard(graphics, bounds.x, bounds.y, title, ticks, xp, true, bonusPct)
+        ));
+
+        var inputs = recipeDisplay.getInputEntries();
+        if (!inputs.isEmpty()) {
+            widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FURN_IN_X, bounds.y + AerospaceRecipeCard.FURN_IN_Y))
+                    .disableBackground().markInput().entries(inputs.getFirst()));
         }
-        widgets.add(bonusSlot);
+
+        var outputs = recipeDisplay.getOutputEntries();
+        if (!outputs.isEmpty()) {
+            EntryIngredient entryIngredient = outputs.getFirst();
+            widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.ARC_OUT1_X, bounds.y + AerospaceRecipeCard.ARC_OUT1_Y))
+                    .disableBackground().markOutput().entries(entryIngredient));
+
+            Slot bonusSlot = Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.ARC_OUT2_X, bounds.y + AerospaceRecipeCard.ARC_OUT2_Y))
+                    .disableBackground().markOutput();
+            if (bonusChance > 0.0F) {
+                Component component = Component.translatable(Translations.RecipeCategory.ELECTRIC_ARC_FURNACE_BONUS_CHANCE, bonusPct)
+                        .setStyle(Constant.Text.GOLD_STYLE);
+                bonusSlot.entries(entryIngredient.<ItemStack>castAsList().stream().map(
+                        entry -> EntryStacks.of(entry.getValue().copyWithCount(1)).tooltip(component)
+                ).toList());
+            }
+            widgets.add(bonusSlot);
+        }
         return widgets;
     }
 
     @Override
+    public int getDisplayWidth(ElectricArcFurnaceDisplay display) {
+        return AerospaceRecipeCard.FURN_W;
+    }
+
+    @Override
     public int getDisplayHeight() {
-        return REI_HEIGHT + 10;
+        return AerospaceRecipeCard.FURN_H;
     }
 }

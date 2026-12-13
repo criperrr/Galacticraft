@@ -45,15 +45,23 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
     public static final CategoryIdentifier<DefaultCanningDisplay> CANNING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.CANNING);
 //    public static final CategoryIdentifier<DefaultCompressingDisplay> COAL_GENERATOR_FUEL = CategoryIdentifier.of(Constant.MOD_ID, "plugins/coal_generator_fuel");
     public static final CategoryIdentifier<DefaultRocketDisplay> ROCKET = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.ROCKET);
-    public static final CategoryIdentifier<Helium3ProcessDisplay> THERMAL_DESORPTION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.THERMAL_DESORPTION);
-    public static final CategoryIdentifier<Helium3ProcessDisplay> ISOTOPIC_SEPARATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/isotopic_separation");
-    public static final CategoryIdentifier<Helium3ProcessDisplay> MHD_FUSION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.FUSION_REACTOR);
-    public static final CategoryIdentifier<MetallurgyProcessDisplay> METALLURGIC_INFUSING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.METALLURGIC_INFUSING);
-    public static final CategoryIdentifier<MetallurgyProcessDisplay> CHEMICAL_LEACHING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.CHEMICAL_LEACHING);
-    public static final CategoryIdentifier<MetallurgyProcessDisplay> COMPOSITE_AUTOCLAVE = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.COMPOSITE_AUTOCLAVE);
-    public static final CategoryIdentifier<IsruProcessDisplay> ELECTROLYTIC = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.ELECTROLYTIC);
-    public static final CategoryIdentifier<IsruProcessDisplay> SABATIER = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.SABATIER);
-    public static final CategoryIdentifier<IsruProcessDisplay> GAS_PRESSURIZATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/gas_pressurization");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> THERMAL_DESORPTION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.THERMAL_DESORPTION);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> ISOTOPIC_SEPARATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/isotopic_separation");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> MHD_FUSION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.FUSION_REACTOR);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> METALLURGIC_INFUSING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.METALLURGIC_INFUSING);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> CHEMICAL_LEACHING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.CHEMICAL_LEACHING);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> COMPOSITE_AUTOCLAVE = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.COMPOSITE_AUTOCLAVE);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> ELECTROLYTIC = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.ELECTROLYTIC);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> SABATIER = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.SABATIER);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> GAS_PRESSURIZATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/gas_pressurization");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> REFINING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/refining");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> WATER_PURIFICATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/water_purification");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> ATMOSPHERIC_FRACTIONATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/atmospheric_fractionation");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> PART_ASSEMBLER = CategoryIdentifier.of(Constant.MOD_ID, "plugins/part_assembler");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> TELEMETRY_ANALYSIS = CategoryIdentifier.of(Constant.MOD_ID, "plugins/telemetry_analysis");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> VEHICLE_FABRICATOR = CategoryIdentifier.of(Constant.MOD_ID, "plugins/vehicle_fabricator");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> AERO_REFURBISHMENT = CategoryIdentifier.of(Constant.MOD_ID, "plugins/aero_refurbishment");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> ZERO_G_RESEARCH = CategoryIdentifier.of(Constant.MOD_ID, "plugins/zero_g_research");
 
     @Override
     public void registerDisplaySerializer(DisplaySerializerRegistry registry) {

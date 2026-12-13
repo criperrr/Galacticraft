@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.compat.rei.client.category;
 
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.ElectricFurnaceDisplay;
 import dev.galacticraft.mod.util.Translations;
@@ -39,17 +40,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-import static dev.galacticraft.mod.Constant.ElectricFurnace.*;
 import static dev.galacticraft.mod.content.GCBlocks.ELECTRIC_FURNACE;
 
 @Environment(EnvType.CLIENT)
 public class ElectricFurnaceCategory implements DisplayCategory<ElectricFurnaceDisplay> {
-    private static final DecimalFormat FORMAT = new DecimalFormat("###.##");
-
     @Override
     public CategoryIdentifier<? extends ElectricFurnaceDisplay> getCategoryIdentifier() {
         return GalacticraftREIServerPlugin.ELECTRIC_SMELTING;
@@ -67,26 +64,34 @@ public class ElectricFurnaceCategory implements DisplayCategory<ElectricFurnaceD
 
     @Override
     public @NotNull List<Widget> setupDisplay(ElectricFurnaceDisplay recipeDisplay, Rectangle bounds) {
-        final Point startPoint = new Point(bounds.x + (bounds.width - REI_WIDTH) / 2 - REI_X, bounds.y - REI_Y + 5);
-
         List<Widget> widgets = new ArrayList<>();
-        widgets.add(Widgets.createRecipeBase(bounds));
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT));
+        int ticks = recipeDisplay.getProcessingTime();
+        float xp = recipeDisplay.getXp();
+        Component title = this.getTitle();
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawElectricFurnaceCard(graphics, bounds.x, bounds.y, title, ticks, xp, false, 0)
+        ));
 
-        double processingTime = recipeDisplay.getProcessingTime() * 50.0D;
-        widgets.add(new CustomArrowWidget(SCREEN_TEXTURE, new Rectangle(startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT), PROGRESS_U, PROGRESS_V, processingTime));
-        widgets.add(Widgets.createLabel(new Point(bounds.getCenterX(), bounds.y + 5),
-                Component.translatable(Translations.RecipeCategory.REI_TIME_AND_XP, FORMAT.format(recipeDisplay.getXp()), FORMAT.format(processingTime / 1000.0D))).noShadow().centered().color(0xFF404040, 0xFFBBBBBB));
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + INPUT_X, startPoint.y + INPUT_Y)).markInput().entries(recipeDisplay.getInputEntries().getFirst()));
-
-        final Point outputPoint = new Point(startPoint.x + OUTPUT_X, startPoint.y + OUTPUT_Y);
-        widgets.add(Widgets.createResultSlotBackground(outputPoint));
-        widgets.add(Widgets.createSlot(outputPoint).disableBackground().markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
+        var inputs = recipeDisplay.getInputEntries();
+        var outputs = recipeDisplay.getOutputEntries();
+        if (!inputs.isEmpty()) {
+            widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FURN_IN_X, bounds.y + AerospaceRecipeCard.FURN_IN_Y))
+                    .disableBackground().markInput().entries(inputs.getFirst()));
+        }
+        if (!outputs.isEmpty()) {
+            widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FURN_OUT_X, bounds.y + AerospaceRecipeCard.FURN_OUT_Y))
+                    .disableBackground().markOutput().entries(outputs.getFirst()));
+        }
         return widgets;
     }
 
     @Override
+    public int getDisplayWidth(ElectricFurnaceDisplay display) {
+        return AerospaceRecipeCard.FURN_W;
+    }
+
+    @Override
     public int getDisplayHeight() {
-        return REI_HEIGHT + 10;
+        return AerospaceRecipeCard.FURN_H;
     }
 }

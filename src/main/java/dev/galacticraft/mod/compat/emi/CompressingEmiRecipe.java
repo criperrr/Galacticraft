@@ -27,30 +27,24 @@ import dev.emi.emi.api.render.EmiTexture;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.ShapedCompressingRecipe;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import dev.galacticraft.mod.util.Translations.RecipeCategory;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
-
-import java.util.List;
-
-import static dev.galacticraft.mod.Constant.Compressor.*;
-import static dev.galacticraft.mod.util.Translations.RecipeCategory.EMI_TIME;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 
 public class CompressingEmiRecipe extends BasicEmiRecipe {
-    private static final int PROGRESS_BAR_X = PROGRESS_X - RECIPE_VIEWER_X;
-    private static final int PROGRESS_BAR_Y = PROGRESS_Y - RECIPE_VIEWER_Y;
-
     public final boolean shapeless;
-    public final int width;
-    public final int height;
+    public final int gridWidth;
+    public final int gridHeight;
     public final int time;
     private static final EmiIngredient EMPTY = EmiIngredient.of(Ingredient.EMPTY);
 
     public CompressingEmiRecipe(RecipeHolder<CompressingRecipe> holder) {
-        super(GalacticraftEmiPlugin.COMPRESSING, holder.id(), RECIPE_VIEWER_WIDTH, RECIPE_VIEWER_HEIGHT);
+        super(GalacticraftEmiPlugin.COMPRESSING, holder.id(), AerospaceRecipeCard.COMP_W, AerospaceRecipeCard.COMP_H);
         CompressingRecipe recipe = holder.value();
         for (Ingredient ingredient : recipe.getIngredients()) {
             this.inputs.add(EmiIngredient.of(ingredient));
@@ -58,40 +52,40 @@ public class CompressingEmiRecipe extends BasicEmiRecipe {
         this.outputs.add(EmiStack.of(recipe.getResultItem(null)));
         if (recipe instanceof ShapedCompressingRecipe shapedRecipe) {
             this.shapeless = false;
-            this.width = shapedRecipe.getWidth();
-            this.height = shapedRecipe.getHeight();
+            this.gridWidth = shapedRecipe.getWidth();
+            this.gridHeight = shapedRecipe.getHeight();
         } else {
             this.shapeless = true;
-            this.width = 3;
-            this.height = 3;
+            this.gridWidth = 3;
+            this.gridHeight = 3;
         }
         this.time = recipe.getTime();
     }
 
     @Override
     public void addWidgets(WidgetHolder widgets) {
-        // Add the background texture
-        widgets.addTexture(SCREEN_TEXTURE, PROGRESS_BAR_X, PROGRESS_BAR_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V);
+        Component title = Component.translatable(RecipeCategory.COMPRESSOR);
+        widgets.addDrawable(0, 0, this.width, this.height, (graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawCompressorCard(graphics, 0, 0, title, this.time)
+        );
 
-        if (shapeless) {
-            widgets.addTexture(EmiTexture.SHAPELESS, OUTPUT_X - RECIPE_VIEWER_X, 0);
+        if (this.shapeless) {
+            widgets.addTexture(EmiTexture.SHAPELESS, AerospaceRecipeCard.COMP_W - 18, 22);
         }
-
-        widgets.addAnimatedTexture(EmiTexture.FULL_FLAME, FIRE_X - RECIPE_VIEWER_X, FIRE_Y - RECIPE_VIEWER_Y, 4000, false, true, true);
-        widgets.addAnimatedTexture(SCREEN_TEXTURE, PROGRESS_BAR_X - 1, PROGRESS_BAR_Y, PROGRESS_WIDTH + 2, PROGRESS_HEIGHT, PROGRESS_U - 1, PROGRESS_V, this.time * 50, true, false, false)
-                .tooltip((mx, my) -> List.of(ClientTooltipComponent.create(Component.translatable(EMI_TIME, this.time / 20.0F).getVisualOrderText())));
 
         for (int y = 0; y < 3; y++) {
             for (int x = 0; x < 3; x++) {
-                int i = x + this.width * y;
-                EmiIngredient ingredient = (x < this.width && y < this.height && i < this.inputs.size()) ? this.inputs.get(i) : EMPTY;
-                widgets.addSlot(ingredient, GRID_X - RECIPE_VIEWER_X - 1 + (x * 18), GRID_Y - RECIPE_VIEWER_Y - 1 + (y * 18));
+                int i = x + this.gridWidth * y;
+                EmiIngredient ingredient = (x < this.gridWidth && y < this.gridHeight && i < this.inputs.size()) ? this.inputs.get(i) : EMPTY;
+                widgets.addSlot(ingredient, AerospaceRecipeCard.COMP_GRID_X - 1 + (x * 18), AerospaceRecipeCard.COMP_GRID_Y - 1 + (y * 18)).drawBack(false);
             }
         }
 
-        // Adds an output slot on the right
-        // Note that output slots need to call `recipeContext` to inform EMI about their recipe context
-        // This includes being able to resolve recipe trees, favorite stacks with recipe context, and more
-        widgets.addSlot(this.outputs.getFirst(), OUTPUT_X - RECIPE_VIEWER_X - 5, OUTPUT_Y - RECIPE_VIEWER_Y - 5).large(true).recipeContext(this);
+        EmiIngredient fuels = EmiIngredient.of(
+                AbstractFurnaceBlockEntity.getFuel().keySet().stream().map(EmiStack::of).toList()
+        );
+        widgets.addSlot(fuels, AerospaceRecipeCard.COMP_FUEL_X - 1, AerospaceRecipeCard.COMP_FUEL_Y - 1).drawBack(false);
+
+        widgets.addSlot(this.outputs.getFirst(), AerospaceRecipeCard.COMP_OUT_X - 1, AerospaceRecipeCard.COMP_OUT_Y - 1).drawBack(false).recipeContext(this);
     }
 }

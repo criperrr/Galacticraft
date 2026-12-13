@@ -27,13 +27,14 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.item.CannedFoodItem;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.util.Translations.RecipeCategory;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-
-import static dev.galacticraft.mod.Constant.FoodCanner.*;
 
 public class CanningEmiRecipe extends BasicEmiRecipe {
     private static final EmiIngredient EMPTY = EmiIngredient.of(Ingredient.EMPTY);
@@ -43,7 +44,7 @@ public class CanningEmiRecipe extends BasicEmiRecipe {
     }
 
     public CanningEmiRecipe(ItemStack cannedFood) {
-        super(GalacticraftEmiPlugin.CANNING, canningSyntheticId(cannedFood), RECIPE_VIEWER_WIDTH, RECIPE_VIEWER_HEIGHT);
+        super(GalacticraftEmiPlugin.CANNING, canningSyntheticId(cannedFood), AerospaceRecipeCard.CAN_W, AerospaceRecipeCard.CAN_H);
         this.inputs.add(EmiStack.of(GCItems.EMPTY_CAN.getDefaultInstance()));
         for (ItemStack itemStack : CannedFoodItem.getContents(cannedFood)) {
             this.inputs.add(EmiStack.of(itemStack));
@@ -53,24 +54,24 @@ public class CanningEmiRecipe extends BasicEmiRecipe {
 
     @Override
     public void addWidgets(WidgetHolder widgets) {
-        // Add the background texture
-        widgets.addTexture(SCREEN_TEXTURE, PROGRESS_X - RECIPE_VIEWER_X, PROGRESS_Y - RECIPE_VIEWER_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V);
+        Component title = Component.translatable(RecipeCategory.CANNING);
+        widgets.addDrawable(0, 0, this.width, this.height, (graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawFoodCannerCard(graphics, 0, 0, title)
+        );
 
-        int n = this.inputs.size() - 1;
-        CanningProgressEmiWidget progressWidget = new CanningProgressEmiWidget(PROGRESS_X - RECIPE_VIEWER_X, PROGRESS_Y - RECIPE_VIEWER_Y, n);
-        widgets.add(progressWidget);
+        int n = Math.max(0, this.inputs.size() - 1);
 
         for (int i = 0; i < 16; i++) {
-            widgets.addSlot(i < n ? this.inputs.get(i + 1) : EMPTY, GRID_X + 18 * (i % 4) - RECIPE_VIEWER_X - 1, GRID_Y + 18 * (i / 4) - RECIPE_VIEWER_Y - 1);
+            widgets.addSlot(
+                    i < n ? this.inputs.get(i + 1) : EMPTY,
+                    AerospaceRecipeCard.CAN_GRID_X - 1 + 18 * (i % 4),
+                    AerospaceRecipeCard.CAN_GRID_Y - 1 + 18 * (i / 4)
+            ).drawBack(false);
         }
 
-        widgets.addSlot(this.inputs.getFirst(), INPUT_X - RECIPE_VIEWER_X - 1, INPUT_Y - RECIPE_VIEWER_Y - 1);
-        widgets.add(progressWidget.getSlotWidget(
-                this.outputs.getFirst(),
-                EmiStack.of(GCItems.CANNED_FOOD.getDefaultInstance()),
-                CURRENT_X - RECIPE_VIEWER_X - 1,
-                CURRENT_Y - RECIPE_VIEWER_Y - 1
-        ));
-        widgets.addSlot(this.outputs.getFirst(), OUTPUT_X - RECIPE_VIEWER_X - 1, OUTPUT_Y - RECIPE_VIEWER_Y - 1).recipeContext(this);
+        widgets.addSlot(this.inputs.getFirst(), AerospaceRecipeCard.CAN_EMPTY_X - 1, AerospaceRecipeCard.CAN_EMPTY_Y - 1).drawBack(false);
+        EmiIngredient previewCycle = EmiIngredient.of(java.util.List.of(EmiStack.of(GCItems.EMPTY_CAN), this.outputs.getFirst()));
+        widgets.addSlot(previewCycle, AerospaceRecipeCard.CAN_PREVIEW_X - 1, AerospaceRecipeCard.CAN_PREVIEW_Y - 1).drawBack(false);
+        widgets.addSlot(this.outputs.getFirst(), AerospaceRecipeCard.CAN_OUT_X - 1, AerospaceRecipeCard.CAN_OUT_Y - 1).drawBack(false).recipeContext(this);
     }
 }
