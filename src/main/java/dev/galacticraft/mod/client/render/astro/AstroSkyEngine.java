@@ -48,6 +48,7 @@ public class AstroSkyEngine implements SimpleSynchronousResourceReloadListener {
     private static int lastTS = Integer.MIN_VALUE;
     private static long lastSeed = Long.MIN_VALUE;
     private static String lastDimension = "";
+    private static final Random SCRATCH_RANDOM = new Random();
 
     @Override
     public ResourceLocation getFabricId() {
@@ -56,6 +57,11 @@ public class AstroSkyEngine implements SimpleSynchronousResourceReloadListener {
 
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
+        AstroStarRenderer.closeBuffers();
+        PlanetaryRingSkyRenderer.closeBuffers();
+        lastTS = Integer.MIN_VALUE;
+        lastSeed = Long.MIN_VALUE;
+        lastDimension = "";
         ModelManager.clearModelData();
 
         for (ResourceLocation id : manager.listResources("astro/planet_models", path -> path.getPath().endsWith(".json")).keySet()) {
@@ -222,8 +228,16 @@ public class AstroSkyEngine implements SimpleSynchronousResourceReloadListener {
         return ((BiomeManagerAccessor) world.getBiomeManager()).galacticraft$getBiomeZoomSeed();
     }
 
+    public static void resetSession() {
+        lastTS = Integer.MIN_VALUE;
+        lastSeed = Long.MIN_VALUE;
+        lastDimension = "";
+        AstroStarRenderer.clearSession();
+        PlanetaryRingSkyRenderer.closeBuffers();
+    }
+
     public static double getRandomAngle(long seed) {
-        Random rand = new Random(getSeed() + seed);
-        return rand.nextDouble() * 360.0;
+        SCRATCH_RANDOM.setSeed(getSeed() + seed);
+        return SCRATCH_RANDOM.nextDouble() * 360.0;
     }
 }

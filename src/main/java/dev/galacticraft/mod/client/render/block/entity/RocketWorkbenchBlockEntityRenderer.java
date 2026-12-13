@@ -22,7 +22,6 @@
 
 package dev.galacticraft.mod.client.render.block.entity;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -32,6 +31,7 @@ import dev.galacticraft.mod.content.block.entity.RocketWorkbenchBlockEntity;
 import dev.galacticraft.mod.content.block.special.RocketWorkbench;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -41,14 +41,30 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import org.joml.Quaternionf;
 
 @Environment(EnvType.CLIENT)
 public class RocketWorkbenchBlockEntityRenderer implements BlockEntityRenderer<RocketWorkbenchBlockEntity> {
     private static final ResourceLocation TEXTURE = Constant.id("textures/model/rocket_workbench.png");
+    private static final Quaternionf ROT_DISPLAY_Z = Axis.ZP.rotationDegrees(202.5F);
+    private static final Quaternionf ROT_Y_NEG_90 = Axis.YP.rotationDegrees(-90.0F);
+    private static final Quaternionf ROT_Y_POS_90 = Axis.YP.rotationDegrees(90.0F);
+    private static final String[] BAR_TEXT_CACHE = new String[101];
+
+    static {
+        for (int p = 0; p <= 100; p++) {
+            int bars = Mth.clamp(p / 10, 0, 10);
+            BAR_TEXT_CACHE[p] = "[" + "=".repeat(bars) + " ".repeat(10 - bars) + "] " + p + "%";
+        }
+    }
+
+    private final BlockPos.MutableBlockPos scratchLightPos = new BlockPos.MutableBlockPos();
+    private final Quaternionf scratchFacingRot = new Quaternionf();
     private final ModelPart top;
     private final ModelPart plierArm, plierSmallArm;
     private final ModelPart drillArm, drillTool, drillBit;
@@ -94,22 +110,28 @@ public class RocketWorkbenchBlockEntityRenderer implements BlockEntityRenderer<R
     @Override
     public void render(RocketWorkbenchBlockEntity blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         Level level = blockEntity.getLevel();
-        light = LevelRenderer.getLightColor(level, blockEntity.getBlockPos().relative(Direction.UP, 1));
+        if (level != null) {
+            BlockPos pos = blockEntity.getBlockPos();
+            this.scratchLightPos.set(pos.getX(), pos.getY() + 1, pos.getZ());
+            light = LevelRenderer.getLightColor(level, this.scratchLightPos);
+        }
         Direction facing = blockEntity.getBlockState().getValue(RocketWorkbench.FACING);
         boolean active = blockEntity.getBlockState().getValue(RocketWorkbench.ACTIVE);
 
+        float time = (level != null ? (float) Math.floorMod(level.getGameTime(), 72_000L) : 0.0F) + tickDelta;
+        float dtTicks = Mth.clamp(Minecraft.getInstance().getTimer().getGameTimeDeltaTicks(), 0.0F, 2.0F);
+
         float targetBlend = active ? 1.0F : 0.0F;
-        blockEntity.animationBlend = Mth.lerp(0.08F, blockEntity.animationBlend, targetBlend);
+        float lerpAlpha = 1.0F - (float) Math.pow(0.76, dtTicks);
+        blockEntity.animationBlend = Mth.lerp(lerpAlpha, blockEntity.animationBlend, targetBlend);
         if (Math.abs(blockEntity.animationBlend - targetBlend) < 0.001F) {
             blockEntity.animationBlend = targetBlend;
         }
         float blend = blockEntity.animationBlend;
-        float time = (level != null ? (float) level.getGameTime() : 0.0F) + tickDelta;
 
         matrices.pushPose();
         matrices.translate(0.0F, 1.0F, 0.0F);
-        matrices.rotateAround(Axis.YP.rotationDegrees(90.0F - facing.toYRot()), 0.5F, 0.0F, 0.5F);
-        RenderSystem.setShaderTexture(0, RocketWorkbenchBlockEntityRenderer.TEXTURE);
+        matrices.rotateAround(this.scratchFacingRot.rotationY((90.0F - facing.toYRot()) * Mth.DEG_TO_RAD), 0.5F, 0.0F, 0.5F);
         VertexConsumer vertexConsumer = vertexConsumers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 
         if (blend <= 0.001F) {
@@ -135,19 +157,18 @@ public class RocketWorkbenchBlockEntityRenderer implements BlockEntityRenderer<R
         String statusText = active ? "[ FABRICATING ]" : "[ STANDBY ]";
         int statusColor = active ? 0x00FF66 : 0x33AA33;
 
-        int pct = (int) (alpha * 100.0F);
-        int bars = Mth.clamp(pct / 10, 0, 10);
-        String barText = "[" + "=".repeat(bars) + " ".repeat(10 - bars) + "] " + pct + "%";
+        int pct = Mth.clamp((int) (alpha * 100.0F), 0, 100);
+        String barText = BAR_TEXT_CACHE[pct];
         int barColor = active ? 0x66FF99 : 0x448844;
 
         matrices.pushPose();
         matrices.translate(1.0F, 0.0F, 0.5F);
-        matrices.mulPose(Axis.ZP.rotationDegrees(202.5F));
+        matrices.mulPose(ROT_DISPLAY_Z);
 
         // Inner screen face (facing workbench center, x = 1/16 + 0.002 = 0.0645F, y = -3/16 = -0.1875F)
         matrices.pushPose();
         matrices.translate(0.0645F, -0.1875F, 0.0F);
-        matrices.mulPose(Axis.YP.rotationDegrees(-90.0F));
+        matrices.mulPose(ROT_Y_NEG_90);
         matrices.scale(0.0042F, 0.0042F, 0.0042F);
         this.font.drawInBatch(statusText, -this.font.width(statusText) / 2.0F, -9.0F, statusColor, false, matrices.last().pose(), vertexConsumers, Font.DisplayMode.NORMAL, 0, 0xF000F0);
         this.font.drawInBatch(barText, -this.font.width(barText) / 2.0F, 1.0F, barColor, false, matrices.last().pose(), vertexConsumers, Font.DisplayMode.NORMAL, 0, 0xF000F0);
@@ -156,7 +177,7 @@ public class RocketWorkbenchBlockEntityRenderer implements BlockEntityRenderer<R
         // Outer display face (facing outward, x = -0.002F, y = -3/16 = -0.1875F)
         matrices.pushPose();
         matrices.translate(-0.002F, -0.1875F, 0.0F);
-        matrices.mulPose(Axis.YP.rotationDegrees(90.0F));
+        matrices.mulPose(ROT_Y_POS_90);
         matrices.scale(0.0042F, 0.0042F, 0.0042F);
         this.font.drawInBatch(statusText, -this.font.width(statusText) / 2.0F, -9.0F, statusColor, false, matrices.last().pose(), vertexConsumers, Font.DisplayMode.NORMAL, 0, 0xF000F0);
         this.font.drawInBatch(barText, -this.font.width(barText) / 2.0F, 1.0F, barColor, false, matrices.last().pose(), vertexConsumers, Font.DisplayMode.NORMAL, 0, 0xF000F0);

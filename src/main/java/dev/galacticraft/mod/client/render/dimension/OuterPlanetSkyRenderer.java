@@ -233,6 +233,7 @@ public class OuterPlanetSkyRenderer extends SpaceSkyRenderer implements Dimensio
         // 5b. Opaque Banded Planetary Cloud-Ocean Lower Hemisphere & Luminous Horizon Veil:
         // Masks all stars/void below the horizon with an infinite, animated swirling ocean of planetary clouds!
         if (spaceProgress < 0.99F) {
+            RenderSystem.depthMask(false);
             double animSec = ((context.world().getGameTime() & 0x3FFFFL) + partialTicks) * 0.05D;
             renderPlanetaryCloudHorizonDome(matrices.last().pose(), rSky, gSky, bSky, 1.0F - spaceProgress, opticalTransmittance, animSec);
         }
@@ -240,6 +241,7 @@ public class OuterPlanetSkyRenderer extends SpaceSkyRenderer implements Dimensio
         // 5c. Smooth Beer-Lambert cloud extinction veil over upper sky when descending below upper cloud tops
         if (opticalTransmittance < 0.98F && spaceProgress < 0.05F) {
             float cloudVeilAlpha = Mth.clamp((1.0F - opticalTransmittance) * 0.96F, 0.0F, 0.96F);
+            RenderSystem.depthMask(false);
             RenderSystem.disableCull();
             RenderSystem.enableBlend();
             RenderSystem.blendFuncSeparate(
@@ -251,6 +253,8 @@ public class OuterPlanetSkyRenderer extends SpaceSkyRenderer implements Dimensio
             RenderSystem.setShaderColor(rSky, gSky, bSky, cloudVeilAlpha);
             buffer.drawWithShader(matrices.last().pose(), context.projectionMatrix(), GameRenderer.getPositionShader());
             VertexBuffer.unbind();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.defaultBlendFunc();
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
         }

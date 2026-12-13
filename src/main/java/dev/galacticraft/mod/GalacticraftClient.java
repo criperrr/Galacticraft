@@ -109,7 +109,6 @@ import static dev.galacticraft.api.component.GCDataComponents.FLUID_DATA;
 @Environment(EnvType.CLIENT)
 public class GalacticraftClient implements ClientModInitializer {
 
-    private boolean colorsInitialized = false;
     private static final Map<FluidVariant, Integer> FLUID_CANISTER_COLOR_CACHE = new HashMap<>();
 
     @Override
@@ -220,6 +219,14 @@ public class GalacticraftClient implements ClientModInitializer {
             dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
             dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
             dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
+            dev.galacticraft.mod.client.render.astro.AstroSkyEngine.resetSession();
+            dev.galacticraft.mod.client.render.dimension.PlanetUnderPlayerRenderer.clearCache();
+            dev.galacticraft.mod.client.render.entity.rocket.DetachedStageEntityRenderer.clearCache();
+            dev.galacticraft.mod.client.render.entity.rocket.ModularRocketFlightEntityRenderer.clearCache();
+            dev.galacticraft.mod.client.render.entity.SpaceSuitArmorRenderer.clearSession();
+            dev.galacticraft.mod.client.render.vehicle.VehicleClientEffects.clearSession();
+            dev.galacticraft.mod.client.render.vehicle.VehicleInstrumentRenderer.clearCache();
+            dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard.clearSession();
         });
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);

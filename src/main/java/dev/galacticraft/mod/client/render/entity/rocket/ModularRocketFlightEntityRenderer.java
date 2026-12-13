@@ -31,6 +31,7 @@ import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.api.rocket.assembly.RocketStageNode;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
+import dev.galacticraft.mod.client.model.GCRenderTypes;
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartMeshRenderer;
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartModelCache;
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartRuntimeModel;
@@ -80,9 +81,28 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
     private static final double LOD_DISTANCE_SQ = 72.0 * 72.0;
     private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     private static final Map<Integer, CachedRocketRenderPlan> STAGE_CACHE = new ConcurrentHashMap<>();
+    private static final BlockPos.MutableBlockPos SCRATCH_LIGHT_POS = new BlockPos.MutableBlockPos();
+    private static final int[] OUTER_RP1 = {255, 165, 45, 200};
+    private static final int[] OUTER_METHALOX = {115, 145, 255, 195};
+    private static final int[] OUTER_HYDROLOX = {160, 230, 255, 155};
+    private static final int[] OUTER_SOLID = {255, 232, 160, 225};
+    private static final int[] OUTER_NERVA = {85, 240, 255, 205};
+    private static final int[] OUTER_XENON = {185, 105, 255, 185};
+    private static final int[] OUTER_MONO = {255, 140, 80, 170};
+    private static final int[] CORE_RP1 = {255, 245, 195, 240};
+    private static final int[] CORE_METHALOX = {215, 235, 255, 240};
+    private static final int[] CORE_HYDROLOX = {235, 250, 255, 210};
+    private static final int[] CORE_SOLID = {255, 255, 240, 250};
+    private static final int[] CORE_NERVA = {205, 255, 255, 245};
+    private static final int[] CORE_XENON = {235, 195, 255, 235};
+    private static final int[] CORE_MONO = {255, 220, 170, 220};
 
     static {
         ModularRocketFlightEntity.CLIENT_REMOVAL_HOOK = STAGE_CACHE::remove;
+    }
+
+    public static void clearCache() {
+        STAGE_CACHE.clear();
     }
 
     public ModularRocketFlightEntityRenderer(EntityRendererProvider.Context context) {
@@ -258,11 +278,11 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
         if (level == null) {
             return fallback;
         }
-        BlockPos samplePos = BlockPos.containing(entity.getX(), entity.getY() + localStageY, entity.getZ());
-        if (!level.isInWorldBounds(samplePos)) {
+        SCRATCH_LIGHT_POS.set(entity.getX(), entity.getY() + localStageY, entity.getZ());
+        if (!level.isInWorldBounds(SCRATCH_LIGHT_POS)) {
             return LightTexture.FULL_BRIGHT;
         }
-        int sampled = LevelRenderer.getLightColor(level, samplePos);
+        int sampled = LevelRenderer.getLightColor(level, SCRATCH_LIGHT_POS);
         int block = Math.max(LightTexture.block(fallback), LightTexture.block(sampled));
         int sky = Math.max(LightTexture.sky(fallback), LightTexture.sky(sampled));
         return LightTexture.pack(block, sky);
@@ -290,7 +310,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
         int[] outerRgba = outerPlumeColor(propellant);
         int[] coreRgba = corePlumeColor(propellant);
 
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = bufferSource.getBuffer(GCRenderTypes.entityTranslucentNoDepthWrite(WHITE_TEX));
         Matrix4f mat = poseStack.last().pose();
 
         // Outer luminous exhaust sheath (8-sided tapered cone pointing -Y)
@@ -300,7 +320,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
     }
 
     private static void renderHotStagingVents(PoseStack poseStack, MultiBufferSource bufferSource, float radius, float timeSec) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = bufferSource.getBuffer(GCRenderTypes.entityTranslucentNoDepthWrite(WHITE_TEX));
         float pulse = 0.85F + 0.15F * Mth.sin(timeSec * 55.0F);
         float jetLen = radius * 1.4F * pulse;
         for (int i = 0; i < 4; i++) {
@@ -320,7 +340,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
         }
         poseStack.pushPose();
         poseStack.translate(0.0F, yPos, 0.0F);
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = bufferSource.getBuffer(GCRenderTypes.entityTranslucentNoDepthWrite(WHITE_TEX));
         emitPlumeCone(vc, poseStack.last().pose(), radius * 0.35F, radius * 1.35F, -radius * 1.15F, 225, 244, 255, a);
         poseStack.popPose();
     }
@@ -370,25 +390,25 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
 
     private static int[] outerPlumeColor(PropellantType type) {
         return switch (type) {
-            case RP1 -> new int[]{255, 165, 45, 200};
-            case METHALOX -> new int[]{115, 145, 255, 195};
-            case HYDROLOX -> new int[]{160, 230, 255, 155};
-            case SOLID -> new int[]{255, 232, 160, 225};
-            case NERVA -> new int[]{85, 240, 255, 205};
-            case XENON_ELECTRIC -> new int[]{185, 105, 255, 185};
-            case MONOPROPELLANT -> new int[]{255, 140, 80, 170};
+            case RP1 -> OUTER_RP1;
+            case METHALOX -> OUTER_METHALOX;
+            case HYDROLOX -> OUTER_HYDROLOX;
+            case SOLID -> OUTER_SOLID;
+            case NERVA -> OUTER_NERVA;
+            case XENON_ELECTRIC -> OUTER_XENON;
+            case MONOPROPELLANT -> OUTER_MONO;
         };
     }
 
     private static int[] corePlumeColor(PropellantType type) {
         return switch (type) {
-            case RP1 -> new int[]{255, 245, 195, 240};
-            case METHALOX -> new int[]{215, 235, 255, 240};
-            case HYDROLOX -> new int[]{235, 250, 255, 210};
-            case SOLID -> new int[]{255, 255, 240, 250};
-            case NERVA -> new int[]{205, 255, 255, 245};
-            case XENON_ELECTRIC -> new int[]{235, 195, 255, 235};
-            case MONOPROPELLANT -> new int[]{255, 220, 170, 220};
+            case RP1 -> CORE_RP1;
+            case METHALOX -> CORE_METHALOX;
+            case HYDROLOX -> CORE_HYDROLOX;
+            case SOLID -> CORE_SOLID;
+            case NERVA -> CORE_NERVA;
+            case XENON_ELECTRIC -> CORE_XENON;
+            case MONOPROPELLANT -> CORE_MONO;
         };
     }
 

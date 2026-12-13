@@ -83,6 +83,22 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
 
     // Pre-allocated single render-thread scratch state -> ZERO heap allocations per frame.
     private static final EvalScratch SCRATCH = new EvalScratch();
+    private static final java.util.IdentityHashMap<net.minecraft.world.level.block.Block, @Nullable MachineAnimSpec> SPEC_CACHE = new java.util.IdentityHashMap<>();
+    private static int[] translucentIndices = new int[32];
+
+    public static void clearSpecCache() {
+        SPEC_CACHE.clear();
+    }
+
+    private static @Nullable MachineAnimSpec getCachedSpec(net.minecraft.world.level.block.Block block) {
+        if (SPEC_CACHE.containsKey(block)) {
+            return SPEC_CACHE.get(block);
+        }
+        String id = BuiltInRegistries.BLOCK.getKey(block).getPath();
+        MachineAnimSpec spec = GCMachineAnimRegistry.INSTANCE.get(id);
+        SPEC_CACHE.put(block, spec);
+        return spec;
+    }
 
     public GCMachineAnimationRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -94,8 +110,7 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
 
     @Override
     public boolean shouldRenderOffScreen(T blockEntity) {
-        String id = BuiltInRegistries.BLOCK.getKey(blockEntity.getBlockState().getBlock()).getPath();
-        MachineAnimSpec spec = GCMachineAnimRegistry.INSTANCE.get(id);
+        MachineAnimSpec spec = getCachedSpec(blockEntity.getBlockState().getBlock());
         return spec != null && spec.isMultiblock();
     }
 
@@ -122,8 +137,7 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
                 && state.getValue(VehiclePartFabricatorBlock.PART) == BedPart.HEAD) {
             return;
         }
-        String machineId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        MachineAnimSpec spec = GCMachineAnimRegistry.INSTANCE.get(machineId);
+        MachineAnimSpec spec = getCachedSpec(state.getBlock());
         if (spec == null || spec.cuboids().length == 0 || spec.fullBer() || spec.solarUpper()) {
             return;
         }
@@ -192,10 +206,10 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
             byte @Nullable [] solarCellStates
     ) {
         AnimCuboid[] cuboids = spec.cuboids();
-        boolean anyTranslucent = false;
+        int translucentCount = 0;
         boolean hasSolarWear = solarCellStates != null && solarCellStates.length > 0;
 
-        // Pass 1: Opaque cuboids
+        // Pass 1: Opaque cuboids (record translucent indices to avoid re-evaluating opaque cuboids in Pass 2)
         VertexConsumer opaqueConsumer = null;
         PoseStack.Pose pose = poseStack.last();
         for (int i = 0; i < cuboids.length; i++) {
@@ -210,7 +224,10 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
                 continue;
             }
             if (SCRATCH.alpha < 0.99F) {
-                anyTranslucent = true;
+                if (translucentCount >= translucentIndices.length) {
+                    translucentIndices = java.util.Arrays.copyOf(translucentIndices, translucentIndices.length * 2);
+                }
+                translucentIndices[translucentCount++] = i;
                 continue;
             }
             if (opaqueConsumer == null) {
@@ -220,20 +237,14 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
         }
 
         // Pass 2: Translucent cuboids (borosilicate glass, plasma, air wisps, holograms, UV beams)
-        if (anyTranslucent) {
-            VertexConsumer transConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(ATLAS_TEX));
-            for (int i = 0; i < cuboids.length; i++) {
-                AnimCuboid c = cuboids[i];
-                if (!c.isVisible(machineState, stage)) {
-                    continue;
-                }
+        if (translucentCount > 0) {
+            VertexConsumer transConsumer = bufferSource.getBuffer(dev.galacticraft.mod.client.model.GCRenderTypes.entityTranslucentNoDepthWrite(ATLAS_TEX));
+            for (int t = 0; t < translucentCount; t++) {
+                AnimCuboid c = cuboids[translucentIndices[t]];
                 if (!evaluateCuboid(c, machineState, tSec, animate, solarTiltOverrideDeg, useSolarTiltOverride, SCRATCH)) {
                     continue;
                 }
                 if (hasSolarWear && !applySolarCellWearVisual(c, solarCellStates, SCRATCH)) {
-                    continue;
-                }
-                if (SCRATCH.alpha >= 0.99F) {
                     continue;
                 }
                 emitEvaluatedBox(pose, transConsumer, SCRATCH, SCRATCH.emissive ? LightTexture.FULL_BRIGHT : packedLight);
@@ -380,9 +391,6 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
                 case APPROACHING -> "approaching";
                 case IDLE -> "idle";
             };
-        }
-        if (state.hasProperty(CryogenicChamberBlock.OCCUPIED)) {
-            return state.getValue(CryogenicChamberBlock.OCCUPIED) ? "active" : "idle";
         }
         if (state.hasProperty(FuelLoaderBlock.CONNECTED)) {
             boolean active = (state.hasProperty(MachineBlock.ACTIVE) && state.getValue(MachineBlock.ACTIVE))
@@ -1041,6 +1049,15 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
             return;
         }
 
+        if (s.hasRot && s.rotAngle != 0.0F) {
+            float rad = s.rotAngle * Mth.DEG_TO_RAD;
+            s.rotCos = Mth.cos(rad);
+            s.rotSin = Mth.sin(rad);
+        } else {
+            s.rotCos = 1.0F;
+            s.rotSin = 0.0F;
+        }
+
         // 8 corners in block space [0..1]
         setCorner(s, 0, x0, y0, z0);
         setCorner(s, 1, x1, y0, z0);
@@ -1080,9 +1097,8 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
 
     private static void setCorner(EvalScratch s, int idx, float px, float py, float pz) {
         if (s.hasRot && s.rotAngle != 0.0F) {
-            float rad = s.rotAngle * (float) (Math.PI / 180.0);
-            float cos = Mth.cos(rad);
-            float sin = Mth.sin(rad);
+            float cos = s.rotCos;
+            float sin = s.rotSin;
             float ox = s.rotOrigin[0];
             float oy = s.rotOrigin[1];
             float oz = s.rotOrigin[2];
@@ -1132,9 +1148,8 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
             tnz = 0.0F;
         } else {
             if (s.hasRot && s.rotAngle != 0.0F) {
-                float rad = s.rotAngle * (float) (Math.PI / 180.0);
-                float cos = Mth.cos(rad);
-                float sin = Mth.sin(rad);
+                float cos = s.rotCos;
+                float sin = s.rotSin;
                 float rx = nx, ry = ny, rz = nz;
                 if (s.rotAxis == 0) {
                     ny = ry * cos - rz * sin;
@@ -1193,5 +1208,7 @@ public class GCMachineAnimationRenderer<T extends BlockEntity> implements BlockE
         boolean hasRot;
         int rotAxis;
         float rotAngle;
+        float rotCos;
+        float rotSin;
     }
 }

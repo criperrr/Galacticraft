@@ -44,6 +44,7 @@ public class AstroSkyRenderer {
     private static PoseStack.Pose horizontal;
     private static PoseStack.Pose equatorial;
     private static double spyglassAngleLock = Double.NaN;
+    private static final PoseStack SCRATCH_SKY_STACK = new PoseStack();
 
     public static void calcPositionMatrices(PoseStack matrices) {
         matrices.pushPose();
@@ -149,6 +150,9 @@ public class AstroSkyRenderer {
         MeteorRenderer.render(getEquatorialMatrix());
         if (AstroSkyEngine.CONFIG.enableAurora && getHorizontalMatrix() != null) {
             AuroraRenderer.render(getHorizontalMatrix());
+            // Restore vanilla sky-pass state for LevelRenderer.renderSky (stars + darkBuffer follow)
+            RenderSystem.depthMask(false);
+            RenderSystem.enableBlend();
         }
     }
 
@@ -168,10 +172,16 @@ public class AstroSkyRenderer {
         AstroSkyEngine.ensureUpToDate();
 
         AstroLightingManager.pushSpaceOverride(starVisibilityScale);
+        boolean glModified = false;
         try {
-            PoseStack skyStack = new PoseStack();
-            skyStack.mulPose(basePoseStack.last().pose());
-            calcPositionMatrices(skyStack);
+            SCRATCH_SKY_STACK.pushPose();
+            try {
+                SCRATCH_SKY_STACK.setIdentity();
+                SCRATCH_SKY_STACK.mulPose(basePoseStack.last().pose());
+                calcPositionMatrices(SCRATCH_SKY_STACK);
+            } finally {
+                SCRATCH_SKY_STACK.popPose();
+            }
 
             Matrix4f eqMatrix = getEquatorialMatrix();
             if (eqMatrix == null) {
@@ -181,6 +191,7 @@ public class AstroSkyRenderer {
             FogRenderer.setupNoFog();
             RenderSystem.depthMask(false);
             RenderSystem.enableBlend();
+            glModified = true;
 
             RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 1.0F);
             RenderSystem.colorMask(false, false, false, true);
@@ -210,11 +221,13 @@ public class AstroSkyRenderer {
                 RenderSystem.setShaderColor(starVis, starVis, starVis, starVis);
                 AstroStarRenderer.drawAll(eqMatrix, projectionMatrix, GameRenderer.getPositionColorShader());
             }
-
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableBlend();
         } finally {
+            if (glModified) {
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.disableBlend();
+                RenderSystem.depthMask(true);
+            }
             AstroLightingManager.popSpaceOverride();
         }
     }

@@ -37,12 +37,16 @@ import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.material.BlendMode;
 import net.fabricmc.fabric.api.renderer.v1.material.MaterialFinder;
 import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
+import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
+import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel;
+import net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
@@ -58,7 +62,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -115,13 +122,24 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
 
     private static final Object MATERIAL_LOCK = new Object();
     private static volatile boolean materialsInitialized = false;
+    private static @Nullable RenderMaterial standardMaterial;
     private static @Nullable RenderMaterial emissiveSolidMaterial;
     private static @Nullable RenderMaterial translucentMaterial;
     private static @Nullable RenderMaterial emissiveTranslucentMaterial;
     private static @Nullable RenderMaterial cutoutPortMaterial;
+    private static volatile @Nullable TextureAtlas cachedIoAtlas;
+    private static final Map<ResourceLocation, TextureAtlasSprite> IO_SPRITE_CACHE = new ConcurrentHashMap<>();
+
+    private volatile @Nullable Mesh cachedPhaseAMesh;
+    private volatile boolean phaseABakeAttempted;
 
     public GCMachineBakedModel(BakedModel wrapped) {
         this.wrapped = wrapped;
+    }
+
+    public static void clearStaticCaches() {
+        cachedIoAtlas = null;
+        IO_SPRITE_CACHE.clear();
     }
 
     private static void ensureMaterials() {
@@ -137,6 +155,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
                 return;
             }
             MaterialFinder finder = renderer.materialFinder();
+            standardMaterial = finder.clear().find();
             emissiveSolidMaterial = finder.clear()
                     .blendMode(BlendMode.SOLID)
                     .emissive(true)
@@ -159,6 +178,60 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
         }
     }
 
+    private @Nullable Mesh getOrBakePhaseAMesh(TextureAtlas atlas) {
+        if (this.phaseABakeAttempted) {
+            return this.cachedPhaseAMesh;
+        }
+        if (!(this.wrapped instanceof net.minecraft.client.resources.model.SimpleBakedModel)) {
+            this.phaseABakeAttempted = true;
+            return null;
+        }
+        synchronized (this) {
+            if (this.phaseABakeAttempted) {
+                return this.cachedPhaseAMesh;
+            }
+            Renderer renderer = RendererAccess.INSTANCE.getRenderer();
+            if (renderer == null || !materialsInitialized || standardMaterial == null) {
+                return null;
+            }
+            MeshBuilder builder = renderer.meshBuilder();
+            QuadEmitter emitter = builder.getEmitter();
+            SpriteFinder spriteFinder = SpriteFinder.get(atlas);
+            RandomSource rand = RandomSource.create(42L);
+
+            for (Direction side : DIRECTIONS) {
+                bakeSideQuads(emitter, this.wrapped.getQuads(null, side, rand), side, spriteFinder);
+            }
+            bakeSideQuads(emitter, this.wrapped.getQuads(null, null, rand), null, spriteFinder);
+
+            Mesh mesh = builder.build();
+            this.cachedPhaseAMesh = mesh;
+            this.phaseABakeAttempted = true;
+            return mesh;
+        }
+    }
+
+    private static void bakeSideQuads(QuadEmitter emitter, List<BakedQuad> quads, @Nullable Direction cullFace, SpriteFinder spriteFinder) {
+        for (int i = 0; i < quads.size(); i++) {
+            BakedQuad quad = quads.get(i);
+            emitter.fromVanilla(quad, standardMaterial, cullFace);
+            applyMaterialOverrides(emitter, spriteFinder);
+            emitter.emit();
+        }
+    }
+
+    private static TextureAtlasSprite getCachedIoSprite(TextureAtlas atlas, ResourceLocation portId) {
+        if (cachedIoAtlas != atlas) {
+            synchronized (MATERIAL_LOCK) {
+                if (cachedIoAtlas != atlas) {
+                    IO_SPRITE_CACHE.clear();
+                    cachedIoAtlas = atlas;
+                }
+            }
+        }
+        return IO_SPRITE_CACHE.computeIfAbsent(portId, atlas::getSprite);
+    }
+
     @Override
     public boolean isVanillaAdapter() {
         return false;
@@ -168,12 +241,19 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
     public void emitBlockQuads(BlockAndTintGetter blockView, BlockState state, BlockPos pos, Supplier<RandomSource> randomSupplier, RenderContext context) {
         ensureMaterials();
         TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
-        var spriteFinder = net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder.get(atlas);
 
-        context.pushTransform(quad -> applyMaterialOverrides(quad, spriteFinder));
-        super.emitBlockQuads(blockView, state, pos, randomSupplier, context);
-        context.popTransform();
+        // Phase A: Pre-baked static geometry with _emissive / _glass materials (zero SpriteFinder per chunk rebuild)
+        Mesh phaseAMesh = getOrBakePhaseAMesh(atlas);
+        if (phaseAMesh != null) {
+            phaseAMesh.outputTo(context.getEmitter());
+        } else {
+            SpriteFinder spriteFinder = SpriteFinder.get(atlas);
+            context.pushTransform(quad -> applyMaterialOverrides(quad, spriteFinder));
+            super.emitBlockQuads(blockView, state, pos, randomSupplier, context);
+            context.popTransform();
+        }
 
+        // Phase B: Dynamic per-BlockPos MachineLib IOConfig flush port overlays
         if (state.getBlock() instanceof MachineBlock && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
             Object data = blockView.getBlockEntityRenderData(pos);
             if (data instanceof MachineRenderData renderData) {
@@ -190,14 +270,20 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
     public void emitItemQuads(ItemStack stack, Supplier<RandomSource> randomSupplier, RenderContext context) {
         ensureMaterials();
         TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
-        var spriteFinder = net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder.get(atlas);
 
-        context.pushTransform(quad -> applyMaterialOverrides(quad, spriteFinder));
-        super.emitItemQuads(stack, randomSupplier, context);
-        context.popTransform();
+        // Phase A: Pre-baked static mesh (eliminates 300-900 SpriteFinder lookups per frame in GUI/hand)
+        Mesh phaseAMesh = getOrBakePhaseAMesh(atlas);
+        if (phaseAMesh != null) {
+            phaseAMesh.outputTo(context.getEmitter());
+        } else {
+            SpriteFinder spriteFinder = SpriteFinder.get(atlas);
+            context.pushTransform(quad -> applyMaterialOverrides(quad, spriteFinder));
+            super.emitItemQuads(stack, randomSupplier, context);
+            context.popTransform();
+        }
     }
 
-    private static boolean applyMaterialOverrides(MutableQuadView quad, net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder spriteFinder) {
+    private static boolean applyMaterialOverrides(MutableQuadView quad, SpriteFinder spriteFinder) {
         if (!materialsInitialized) {
             return true;
         }
@@ -242,7 +328,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             if (portId == null) {
                 continue;
             }
-            TextureAtlasSprite portSprite = atlas.getSprite(portId);
+            TextureAtlasSprite portSprite = getCachedIoSprite(atlas, portId);
 
             float left = rect.left();
             float bottom = rect.bottom();

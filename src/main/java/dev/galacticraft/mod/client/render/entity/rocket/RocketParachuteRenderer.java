@@ -577,6 +577,12 @@ public final class RocketParachuteRenderer {
      * Emits a 3D double-crossed cable ribbon between {@code (x0, y0, z0)} and {@code (x1, y1, z1)}
      * so suspension lines and risers remain crisp from every camera angle without GL line aliasing.
      */
+    private static final Vector3f SCRATCH_DIR = new Vector3f();
+    private static final Vector3f SCRATCH_REF = new Vector3f();
+    private static final Vector3f SCRATCH_PERP_A = new Vector3f();
+    private static final Vector3f SCRATCH_PERP_B = new Vector3f();
+    private static final Vector3f SCRATCH_NORM = new Vector3f();
+
     private static void emitCable(
             VertexConsumer vc,
             Matrix4f mat,
@@ -594,26 +600,37 @@ public final class RocketParachuteRenderer {
         if (len < 1.0E-4F) {
             return;
         }
-        Vector3f dir = new Vector3f(dx / len, dy / len, dz / len);
-        Vector3f ref = Math.abs(dir.y) < 0.92F ? new Vector3f(0.0F, 1.0F, 0.0F) : new Vector3f(1.0F, 0.0F, 0.0F);
-        Vector3f perpA = new Vector3f(dir).cross(ref).normalize().mul(halfWidth);
-        Vector3f perpB = new Vector3f(dir).cross(perpA).normalize().mul(halfWidth);
+        SCRATCH_DIR.set(dx / len, dy / len, dz / len);
+        if (Math.abs(SCRATCH_DIR.y) < 0.92F) {
+            SCRATCH_REF.set(0.0F, 1.0F, 0.0F);
+        } else {
+            SCRATCH_REF.set(1.0F, 0.0F, 0.0F);
+        }
+        SCRATCH_PERP_A.set(SCRATCH_DIR).cross(SCRATCH_REF).normalize().mul(halfWidth);
+        SCRATCH_PERP_B.set(SCRATCH_DIR).cross(SCRATCH_PERP_A).normalize().mul(halfWidth);
+
+        float ax = SCRATCH_PERP_A.x;
+        float ay = SCRATCH_PERP_A.y;
+        float az = SCRATCH_PERP_A.z;
+        float bx = SCRATCH_PERP_B.x;
+        float by = SCRATCH_PERP_B.y;
+        float bz = SCRATCH_PERP_B.z;
 
         emitLitQuad(
                 vc, mat, nmat,
-                x0 - perpA.x, y0 - perpA.y, z0 - perpA.z,
-                x0 + perpA.x, y0 + perpA.y, z0 + perpA.z,
-                x1 + perpA.x, y1 + perpA.y, z1 + perpA.z,
-                x1 - perpA.x, y1 - perpA.y, z1 - perpA.z,
+                x0 - ax, y0 - ay, z0 - az,
+                x0 + ax, y0 + ay, z0 + az,
+                x1 + ax, y1 + ay, z1 + az,
+                x1 - ax, y1 - ay, z1 - az,
                 0.0F, 0.0F, 1.0F, 1.0F,
                 r, g, b, light
         );
         emitLitQuad(
                 vc, mat, nmat,
-                x0 - perpB.x, y0 - perpB.y, z0 - perpB.z,
-                x0 + perpB.x, y0 + perpB.y, z0 + perpB.z,
-                x1 + perpB.x, y1 + perpB.y, z1 + perpB.z,
-                x1 - perpB.x, y1 - perpB.y, z1 - perpB.z,
+                x0 - bx, y0 - by, z0 - bz,
+                x0 + bx, y0 + by, z0 + bz,
+                x1 + bx, y1 + by, z1 + bz,
+                x1 - bx, y1 - by, z1 - bz,
                 0.0F, 0.0F, 1.0F, 1.0F,
                 r, g, b, light
         );
@@ -651,11 +668,11 @@ public final class RocketParachuteRenderer {
             ny = 1.0F;
             nz = 0.0F;
         }
-        Vector3f n = new Vector3f(nx, ny, nz).mul(nmat).normalize();
+        SCRATCH_NORM.set(nx, ny, nz).mul(nmat).normalize();
 
-        vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, 255).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n.x, n.y, n.z);
-        vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, 255).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n.x, n.y, n.z);
-        vc.addVertex(mat, x2, y2, z2).setColor(r, g, b, 255).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n.x, n.y, n.z);
-        vc.addVertex(mat, x3, y3, z3).setColor(r, g, b, 255).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n.x, n.y, n.z);
+        vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, 255).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(SCRATCH_NORM.x, SCRATCH_NORM.y, SCRATCH_NORM.z);
+        vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, 255).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(SCRATCH_NORM.x, SCRATCH_NORM.y, SCRATCH_NORM.z);
+        vc.addVertex(mat, x2, y2, z2).setColor(r, g, b, 255).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(SCRATCH_NORM.x, SCRATCH_NORM.y, SCRATCH_NORM.z);
+        vc.addVertex(mat, x3, y3, z3).setColor(r, g, b, 255).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(SCRATCH_NORM.x, SCRATCH_NORM.y, SCRATCH_NORM.z);
     }
 }

@@ -30,8 +30,8 @@ import dev.galacticraft.mod.client.render.dimension.star.data.PlanetData;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3d;
+import net.minecraft.client.renderer.ShaderInstance;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -40,6 +40,19 @@ import java.util.List;
  */
 public class PlanetRenderer2D implements CelestialBodyRenderer {
     private final GeographicalSolarPosition cameraRenderPosition = GeographicalSolarPosition.getInstance();
+    private @Nullable VertexBuffer quadBuffer = null;
+
+    public void close() {
+        if (this.quadBuffer != null) {
+            VertexBuffer toClose = this.quadBuffer;
+            this.quadBuffer = null;
+            if (RenderSystem.isOnRenderThread()) {
+                toClose.close();
+            } else {
+                RenderSystem.recordRenderCall(toClose::close);
+            }
+        }
+    }
 
     @Override
     public void setupBufferPositions(List<CelestialBody> bodies) {
@@ -53,93 +66,92 @@ public class PlanetRenderer2D implements CelestialBodyRenderer {
             return;
         }
 
-        // Get camera position
-        Vec3 cameraPos = new Vec3(cameraRenderPosition.getX(), cameraRenderPosition.getY(), cameraRenderPosition.getZ());
-
         // Calculate planet position relative to camera
-        double x = planet.getX() - cameraPos.x;
-        double y = planet.getY() - cameraPos.y;
-        double z = planet.getZ() - cameraPos.z;
-        double planetSize = planet.getSize();
+        double x = planet.getX() - cameraRenderPosition.getX();
+        double y = planet.getY() - cameraRenderPosition.getY();
+        double z = planet.getZ() - cameraRenderPosition.getZ();
+        double distSq = x * x + y * y + z * z;
+        if (distSq < 1.0E-8) {
+            return;
+        }
+        double invDist = 1.0 / Math.sqrt(distSq);
+        double nx = x * invDist;
+        double ny = y * invDist;
+        double nz = z * invDist;
 
-        // Set up rendering
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, planet.getTexture());
-        RenderSystem.enableBlend();
-        RenderSystem.disableCull();
-        FogRenderer.setupNoFog();
-
-        // Create buffer for this planet
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-
-        // Calculate vectors for billboarding
-        Vec3 planetToCamera = new Vec3(x, y, z);
-        Vec3 planetToCameraNormalized = planetToCamera.normalize();
-
-        // Calculate right and up vectors for billboarding
-        Vec3 right = planetToCameraNormalized.cross(new Vec3(0, 1, 0)).normalize();
-        Vec3 up = right.cross(planetToCameraNormalized).normalize();
+        // Calculate right = normalize(n x (0, 1, 0)) = normalize(-nz, 0, nx)
+        double rx = -nz;
+        double rz = nx;
+        double rLenSq = rx * rx + rz * rz;
+        if (rLenSq < 1.0E-8) {
+            rx = 1.0;
+            rz = 0.0;
+        } else {
+            double invRLen = 1.0 / Math.sqrt(rLenSq);
+            rx *= invRLen;
+            rz *= invRLen;
+        }
+        // up = right x n
+        double ux = -rz * ny;
+        double uy = rz * nx - rx * nz;
+        double uz = rx * ny;
+        double invULen = 1.0 / Math.max(1.0E-8, Math.sqrt(ux * ux + uy * uy + uz * uz));
+        ux *= invULen;
+        uy *= invULen;
+        uz *= invULen;
 
         // Apply rotation
         double angle = Math.toRadians(planet.getRotation());
         double cos = Math.cos(angle);
         double sin = Math.sin(angle);
 
-        // Compute rotated right and up vectors
-        Vector3d rotatedRight = new Vector3d(
-                cos * right.x - sin * up.x,
-                cos * right.y - sin * up.y,
-                cos * right.z - sin * up.z
-        ).normalize();
+        double rrx = (cos * rx - sin * ux) * planet.getSize();
+        double rry = (-sin * uy) * planet.getSize();
+        double rrz = (cos * rz - sin * uz) * planet.getSize();
 
-        Vector3d rotatedUp = new Vector3d(
-                sin * right.x + cos * up.x,
-                sin * right.y + cos * up.y,
-                sin * right.z + cos * up.z
-        ).normalize();
+        double rux = (sin * rx + cos * ux) * planet.getSize();
+        double ruy = (cos * uy) * planet.getSize();
+        double ruz = (sin * rz + cos * uz) * planet.getSize();
 
-        // Define vertices of the quad (billboard) with texture coordinates
-        buffer.addVertex(
-                (float) (planetToCamera.x - rotatedRight.x * planetSize - rotatedUp.x * planetSize),
-                (float) (planetToCamera.y - rotatedRight.y * planetSize - rotatedUp.y * planetSize),
-                (float) (planetToCamera.z - rotatedRight.z * planetSize - rotatedUp.z * planetSize)
-        ).setUv(0.0F, 0.0F);
+        // Create buffer for this planet
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.addVertex((float) (x - rrx - rux), (float) (y - rry - ruy), (float) (z - rrz - ruz)).setUv(0.0F, 0.0F);
+        buffer.addVertex((float) (x + rrx - rux), (float) (y + rry - ruy), (float) (z + rrz - ruz)).setUv(1.0F, 0.0F);
+        buffer.addVertex((float) (x + rrx + rux), (float) (y + rry + ruy), (float) (z + rrz + ruz)).setUv(1.0F, 1.0F);
+        buffer.addVertex((float) (x - rrx + rux), (float) (y - rry + ruy), (float) (z - rrz + ruz)).setUv(0.0F, 1.0F);
 
-        buffer.addVertex(
-                (float) (planetToCamera.x + rotatedRight.x * planetSize - rotatedUp.x * planetSize),
-                (float) (planetToCamera.y + rotatedRight.y * planetSize - rotatedUp.y * planetSize),
-                (float) (planetToCamera.z + rotatedRight.z * planetSize - rotatedUp.z * planetSize)
-        ).setUv(1.0F, 0.0F);
+        MeshData mesh = buffer.build();
+        if (mesh == null) {
+            return;
+        }
+        ShaderInstance shader = GameRenderer.getPositionTexShader();
+        if (shader == null) {
+            mesh.close();
+            return;
+        }
 
-        buffer.addVertex(
-                (float) (planetToCamera.x + rotatedRight.x * planetSize + rotatedUp.x * planetSize),
-                (float) (planetToCamera.y + rotatedRight.y * planetSize + rotatedUp.y * planetSize),
-                (float) (planetToCamera.z + rotatedRight.z * planetSize + rotatedUp.z * planetSize)
-        ).setUv(1.0F, 1.0F);
+        if (this.quadBuffer == null) {
+            this.quadBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+        }
 
-        buffer.addVertex(
-                (float) (planetToCamera.x - rotatedRight.x * planetSize + rotatedUp.x * planetSize),
-                (float) (planetToCamera.y - rotatedRight.y * planetSize + rotatedUp.y * planetSize),
-                (float) (planetToCamera.z - rotatedRight.z * planetSize + rotatedUp.z * planetSize)
-        ).setUv(0.0F, 1.0F);
-
-        // Draw the planet
-        PoseStack matrices = new PoseStack();
-        matrices.mulPose(worldRenderContext.positionMatrix());
-
-        // Create a temporary VertexBuffer to draw with shader
-        VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-        vertexBuffer.bind();
-        vertexBuffer.upload(buffer.build());
-
-        vertexBuffer.drawWithShader(
-                matrices.last().pose(),
-                worldRenderContext.projectionMatrix(),
-                GameRenderer.getPositionTexShader()
-        );
-
-        VertexBuffer.unbind();
-        RenderSystem.enableCull();
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShaderTexture(0, planet.getTexture());
+        RenderSystem.enableBlend();
+        RenderSystem.disableCull();
+        FogRenderer.setupNoFog();
+        try {
+            this.quadBuffer.bind();
+            this.quadBuffer.upload(mesh);
+            this.quadBuffer.drawWithShader(
+                    worldRenderContext.positionMatrix(),
+                    worldRenderContext.projectionMatrix(),
+                    shader
+            );
+            VertexBuffer.unbind();
+        } finally {
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

@@ -22,7 +22,6 @@
 
 package dev.galacticraft.mod.client.particle;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.galacticraft.mod.particle.LaunchSmokeParticleOption;
 import net.minecraft.client.Camera;
@@ -31,6 +30,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.util.Mth;
 
 public class LaunchSmokeParticle extends LaunchParticle {
     float smokeParticleScale;
@@ -72,23 +72,9 @@ public class LaunchSmokeParticle extends LaunchParticle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        RenderSystem.depthMask(false);
-        RenderSystem.disableDepthTest();
-        float var8 = (this.age + partialTicks) / this.lifetime * 32.0F;
-
-        if (var8 < 0.0F) {
-            var8 = 0.0F;
-        }
-
-        if (var8 > 1.0F) {
-            var8 = 1.0F;
-        }
-
-        this.quadSize = this.smokeParticleScale * var8;
+        float scale = Mth.clamp((this.age + partialTicks) / this.lifetime * 32.0F, 0.0F, 1.0F);
+        this.quadSize = this.smokeParticleScale * scale;
         super.render(buffer, camera, partialTicks);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
     }
 
     @Override
