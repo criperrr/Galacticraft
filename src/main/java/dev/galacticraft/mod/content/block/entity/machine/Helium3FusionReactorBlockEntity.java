@@ -159,6 +159,8 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     );
 
     private final EnergySource energySource = new EnergySource(this);
+    private final BlockPos.MutableBlockPos structureScanPos = new BlockPos.MutableBlockPos();
+    private int structureCheckCooldown = 0;
     private int validStructureBlocks = 0;
     private boolean multiblockFormed = false;
     private int plasmaTempMk = 0;
@@ -233,18 +235,28 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
         }
 
         int valid = 0;
+        int coreX = core.getX();
+        int coreY = core.getY();
+        int coreZ = core.getZ();
+        int ctrlX = controllerPos.getX();
+        int ctrlY = controllerPos.getY();
+        int ctrlZ = controllerPos.getZ();
+        BlockPos.MutableBlockPos cursor = this.structureScanPos;
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) {
                         continue;
                     }
-                    BlockPos p = core.offset(dx, dy, dz);
-                    if (p.equals(controllerPos)) {
+                    int px = coreX + dx;
+                    int py = coreY + dy;
+                    int pz = coreZ + dz;
+                    if (px == ctrlX && py == ctrlY && pz == ctrlZ) {
                         valid++;
                         continue;
                     }
-                    BlockState bs = level.getBlockState(p);
+                    cursor.set(px, py, pz);
+                    BlockState bs = level.getBlockState(cursor);
                     if (dy != 0) {
                         if (dx == 0 && dz == 0) {
                             if (bs.is(GCBlocks.FUSION_MAGNET_COIL)) valid++;
@@ -272,6 +284,7 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     }
 
     public void unformMultiblock(Level level) {
+        this.structureCheckCooldown = 0;
         if (this.multiblockFormed) {
             this.multiblockFormed = false;
             this.validStructureBlocks = 0;
@@ -320,7 +333,12 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         profiler.push("multiblock");
-        this.validateMultiblock(level, pos, state);
+        if (this.structureCheckCooldown <= 0) {
+            this.validateMultiblock(level, pos, state);
+            this.structureCheckCooldown = 20;
+        } else {
+            this.structureCheckCooldown--;
+        }
         profiler.pop();
 
         profiler.push("energy_spread");

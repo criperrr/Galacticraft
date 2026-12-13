@@ -123,7 +123,8 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
     @Unique
     private static final ThreadLocal<BlockPos.MutableBlockPos> GC$EYE_POS = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
-    private int lastHurtBySuffocationTimestamp;
+    @Unique
+    private int gc$lastHurtBySuffocationTimestamp;
     @Unique
     private long gc$lastGearSyncTick = Long.MIN_VALUE;
     @Unique
@@ -190,7 +191,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
         LivingEntity entity = ((LivingEntity) (Object) this);
         if (entity.galacticraft$oxygenConsumptionRate() == 0) return;
         if (this.gc$isInsidePressurizedCabin(entity)) {
-            this.lastHurtBySuffocationTimestamp = this.tickCount;
+            this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
             entity.setAirSupply(this.increaseAirSupply(entity.getAirSupply()));
             return;
         }
@@ -200,11 +201,11 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
                 entity.setAirSupply(this.decreaseAirSupply(entity.getAirSupply()));
                 if (entity.getAirSupply() == -20) {
                     entity.setAirSupply(0);
-                    this.lastHurtBySuffocationTimestamp = this.tickCount;
+                    this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
                     entity.hurt(this.damageSources().source(SUFFOCATION), 2.0f);
-                } else if (this.tickCount - this.lastHurtBySuffocationTimestamp > 20) {
+                } else if (this.tickCount - this.gc$lastHurtBySuffocationTimestamp > 20) {
                     // A small amount of depressurization damage
-                    this.lastHurtBySuffocationTimestamp = this.tickCount;
+                    this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
                     entity.hurt(this.damageSources().source(SUFFOCATION), 1.0f);
                 }
             }
@@ -216,7 +217,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
         LivingEntity entity = (LivingEntity) (Object) this;
         if (entity.galacticraft$oxygenConsumptionRate() == 0) return false;
         if (this.gc$isInsidePressurizedCabin(entity)) {
-            this.lastHurtBySuffocationTimestamp = this.tickCount;
+            this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
             return false;
         }
         return original || this.isEyeInFluid(GCFluidTags.NON_BREATHABLE) || !this.gc$isEyeBreathable(entity);
@@ -234,7 +235,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
         long baseRate = entity.galacticraft$oxygenConsumptionRate();
         if (baseRate == 0) return;
         if (this.gc$isInsidePressurizedCabin(entity)) {
-            this.lastHurtBySuffocationTimestamp = this.tickCount;
+            this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
             cir.setReturnValue(this.increaseAirSupply(air));
             return;
         }
@@ -243,13 +244,13 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
                 (attribute != null && attribute.getValue() >= 0.99D) ||
                 this.gc$isEyeBreathable(entity)
         )) {
-            this.lastHurtBySuffocationTimestamp = this.tickCount;
+            this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
             cir.setReturnValue(this.increaseAirSupply(air));
         } else if (this.galacticraft$hasMaskAndGear()) {
             InventoryStorage tankInv = InventoryStorage.of(this.galacticraft$getOxygenTanks(), null);
             for (int i = 0; i < tankInv.getSlotCount(); i++) {
                 if (tankInv.getSlot(i).getResource().getItem() instanceof InfiniteOxygenTankItem) {
-                    this.lastHurtBySuffocationTimestamp = this.tickCount;
+                    this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
                     cir.setReturnValue(this.increaseAirSupply(air));
                     return;
                 }
@@ -264,7 +265,7 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
                         long extracted = storage.extract(GC$OXYGEN_VARIANT, rate, transaction);
                         if (extracted > 0) {
                             transaction.commit();
-                            this.lastHurtBySuffocationTimestamp = this.tickCount;
+                            this.gc$lastHurtBySuffocationTimestamp = this.tickCount;
                             cir.setReturnValue(this.increaseAirSupply(air));
                             return;
                         }
@@ -303,9 +304,14 @@ public abstract class LivingEntityMixin extends Entity implements GearInventoryP
 
     @Inject(method = "tick", at = @At(value = "RETURN"))
     private void tickAccessories(CallbackInfo ci) {
+        Container accessories = this.galacticraft$getAccessories();
+        if (accessories == GalacticraftAPI.EMPTY_INV || accessories.getContainerSize() == 0) {
+            return;
+        }
         LivingEntity thisEntity = ((LivingEntity) (Object) this);
-        for (int i = 0; i < this.galacticraft$getAccessories().getContainerSize(); i++) {
-            ItemStack stack = this.galacticraft$getAccessories().getItem(i);
+        int size = accessories.getContainerSize();
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = accessories.getItem(i);
             if (stack.getItem() instanceof Accessory accessory) {
                 accessory.tick(thisEntity);
             }

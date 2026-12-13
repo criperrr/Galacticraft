@@ -68,7 +68,12 @@ public abstract class LevelMixin implements LevelOxygenAccessor, InternalLevelOx
     @Override
     public boolean isBreathable(int x, int y, int z) {
         if (this.validPosition(x, y, z)) {
-            return this.isBreathableChunk(this.getChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z)), x & 15, y, z & 15);
+            int cx = SectionPos.blockToSectionCoord(x);
+            int cz = SectionPos.blockToSectionCoord(z);
+            if (!this.hasChunk(cx, cz)) {
+                return this.breathable;
+            }
+            return this.isBreathableChunk(this.getChunk(cx, cz), x & 15, y, z & 15);
         }
         return this.breathable/* && y < this.getMaxBuildHeight() * 2*/;
     }
@@ -85,7 +90,12 @@ public abstract class LevelMixin implements LevelOxygenAccessor, InternalLevelOx
     @Override
     public void setBreathable(int x, int y, int z, boolean value) {
         if (withinWorldSize(x, z) && y >= this.getMinBuildHeight() && y < this.getMaxBuildHeight()) {
-            this.setBreathableChunk(this.getChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z)), x & 15, y, z & 15, value);
+            int cx = SectionPos.blockToSectionCoord(x);
+            int cz = SectionPos.blockToSectionCoord(z);
+            if (!this.hasChunk(cx, cz)) {
+                return;
+            }
+            this.setBreathableChunk(this.getChunk(cx, cz), x & 15, y, z & 15, value);
         }
     }
 
@@ -93,8 +103,14 @@ public abstract class LevelMixin implements LevelOxygenAccessor, InternalLevelOx
     public void setBreathableChunk(LevelChunk chunk, int x, int y, int z, boolean value) {
         assert x >= 0 && x < 16 && z >= 0 && z < 16;
         if (y < this.getMinBuildHeight() || y >= this.getMaxBuildHeight()) return;
-        ((ChunkOxygenAccessor) chunk).galacticraft$setInverted(x, y, z, this.breathable ^ value);
-        if (!value) {
+        ChunkOxygenAccessor accessor = (ChunkOxygenAccessor) chunk;
+        boolean prevInverted = accessor.galacticraft$isInverted(x, y, z);
+        boolean wasBreathable = this.breathable ^ prevInverted;
+        boolean nextInverted = this.breathable ^ value;
+        if (prevInverted != nextInverted) {
+            accessor.galacticraft$setInverted(x, y, z, nextInverted);
+        }
+        if (wasBreathable && !value) {
             BlockPos blockPos = chunk.getPos().getBlockAt(x, y, z);
             GCEventHandlers.extinguishBlock((Level) (Object) this, blockPos, this.getBlockState(blockPos));
         }

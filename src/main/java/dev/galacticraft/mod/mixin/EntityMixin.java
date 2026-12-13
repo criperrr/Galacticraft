@@ -29,6 +29,7 @@ import dev.galacticraft.mod.accessor.EntityAccessor;
 import dev.galacticraft.mod.content.entity.damage.GCDamageTypes;
 import dev.galacticraft.mod.events.GCEventHandlers;
 import dev.galacticraft.mod.misc.footprint.Footprint;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import dev.galacticraft.mod.tag.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -44,6 +45,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -54,6 +56,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
@@ -72,6 +77,11 @@ public abstract class EntityMixin implements EntityAccessor {
     private @Unique double distanceSinceLastStep;
     private @Unique int lastStep = -1;
     private @Unique int timeInAcid = 0;
+    private @Unique byte gc$lastCustomFluidMask = 0;
+    private @Unique final BlockPos.MutableBlockPos gc$fluidScanPos = new BlockPos.MutableBlockPos();
+
+    @Shadow
+    public abstract AABB getBoundingBox();
 
     @Shadow
     public abstract Vec3 getDeltaMovement();
@@ -155,25 +165,88 @@ public abstract class EntityMixin implements EntityAccessor {
     @Final
     protected abstract void discard();
 
+    @Unique
+    private static final byte GC$FLUID_OIL = 1;
+    @Unique
+    private static final byte GC$FLUID_FUEL = 2;
+    @Unique
+    private static final byte GC$FLUID_ACID = 4;
+
+    @Unique
+    private byte gc$scanCustomFluidsInBox() {
+        AABB box = this.getBoundingBox().deflate(0.001D);
+        int minX = Mth.floor(box.minX);
+        int maxX = Mth.ceil(box.maxX);
+        int minY = Mth.floor(box.minY);
+        int maxY = Mth.ceil(box.maxY);
+        int minZ = Mth.floor(box.minZ);
+        int maxZ = Mth.ceil(box.maxZ);
+        if (!this.level.hasChunksAt(minX, minZ, maxX, maxZ)) {
+            return 0;
+        }
+        byte mask = 0;
+        BlockPos.MutableBlockPos cursor = this.gc$fluidScanPos;
+        for (int x = minX; x < maxX; x++) {
+            for (int y = minY; y < maxY; y++) {
+                for (int z = minZ; z < maxZ; z++) {
+                    cursor.set(x, y, z);
+                    FluidState fs = this.level.getFluidState(cursor);
+                    if (fs.isEmpty()) {
+                        continue;
+                    }
+                    Fluid type = fs.getType();
+                    if (type == Fluids.WATER || type == Fluids.FLOWING_WATER || type == Fluids.LAVA || type == Fluids.FLOWING_LAVA) {
+                        continue;
+                    }
+                    if ((mask & GC$FLUID_OIL) == 0 && fs.is(GCFluidTags.OIL)) {
+                        mask |= GC$FLUID_OIL;
+                    }
+                    if ((mask & GC$FLUID_FUEL) == 0 && fs.is(GCFluidTags.FUEL)) {
+                        mask |= GC$FLUID_FUEL;
+                    }
+                    if ((mask & GC$FLUID_ACID) == 0 && fs.is(GCFluidTags.SULFURIC_ACID)) {
+                        mask |= GC$FLUID_ACID;
+                    }
+                    if (mask == (GC$FLUID_OIL | GC$FLUID_FUEL | GC$FLUID_ACID)) {
+                        return mask;
+                    }
+                }
+            }
+        }
+        return mask;
+    }
+
     @Inject(method = "updateInWaterStateAndDoWaterCurrentPushing", at = @At("TAIL"))
     private void checkWaterStateGC(CallbackInfo ci) {
-        Player player = level.getPlayerByUUID(uuid);
-        boolean invulnerable = player != null && player.getAbilities().invulnerable;
-        if (this.updateFluidHeightAndDoFluidPushing(GCFluidTags.OIL, 0.0028d) || this.updateFluidHeightAndDoFluidPushing(GCFluidTags.FUEL, 0.0028d)) {
-            if (this.isOnFire()) {
-                level.explode(level.getEntity(id), position.x, position.y, position.z, 0f, Level.ExplosionInteraction.NONE);
+        byte presentMask = this.gc$scanCustomFluidsInBox();
+        byte checkMask = (byte) (presentMask | this.gc$lastCustomFluidMask);
+        this.gc$lastCustomFluidMask = presentMask;
+        if (checkMask == 0) {
+            this.timeInAcid = 0;
+            return;
+        }
+
+        boolean invulnerable = (Object) this instanceof Player p && p.getAbilities().invulnerable;
+        boolean inOil = (checkMask & GC$FLUID_OIL) != 0 && this.updateFluidHeightAndDoFluidPushing(GCFluidTags.OIL, 0.0028d);
+        boolean inFuel = (checkMask & GC$FLUID_FUEL) != 0 && this.updateFluidHeightAndDoFluidPushing(GCFluidTags.FUEL, 0.0028d);
+        if (inOil || inFuel) {
+            if (!this.level.isClientSide && this.isOnFire()) {
+                this.level.explode((Entity) (Object) this, position.x, position.y, position.z, 0f, Level.ExplosionInteraction.NONE);
                 if (!invulnerable) {
                     this.hurt(this.damageSources().source(GCDamageTypes.OIL_BOOM), 20.0F);
                 }
             }
         }
 
-        if (this.updateFluidHeightAndDoFluidPushing(GCFluidTags.SULFURIC_ACID, 0.0028d)) {
-            // The entity enters an acid fluid, this entity needs to take damage
-            if (!invulnerable && !this.getType().is(GCEntityTypeTags.IMMUNE_TO_ACID)) {
+        boolean inAcid = (checkMask & GC$FLUID_ACID) != 0 && this.updateFluidHeightAndDoFluidPushing(GCFluidTags.SULFURIC_ACID, 0.0028d);
+        if (inAcid) {
+            boolean suitProtected = (Object) this instanceof LivingEntity living
+                    && SuitProtectionCalculator.calculate(living).isProtectedFromAcid(false);
+            // The entity enters an acid fluid, this entity needs to take damage unless protected
+            if (!invulnerable && !suitProtected && !this.getType().is(GCEntityTypeTags.IMMUNE_TO_ACID)) {
                 boolean damage = this.timeInAcid >= 30;
                 boolean playSound = true;
-                if (damage && ((Object) this instanceof Projectile || this.getType().is(GCEntityTypeTags.SENSITIVE_TO_ACID))) {
+                if (!this.level.isClientSide && damage && ((Object) this instanceof Projectile || this.getType().is(GCEntityTypeTags.SENSITIVE_TO_ACID))) {
                     this.discard();
                     return;
                 }
@@ -183,14 +256,14 @@ public abstract class EntityMixin implements EntityAccessor {
                     if (itemStack.is(GCItemTags.ACID_RESISTANT)) {
                         damage = false;
                         playSound = false;
-                    } else if (damage) {
+                    } else if (damage && !this.level.isClientSide) {
                         damage = !GCEventHandlers.sulfuricAcidTransformItem(itemEntity, itemStack);
                     }
                 } else {
                     damage = true;
                 }
 
-                if (damage) {
+                if (!this.level.isClientSide && damage) {
                     this.hurt(this.damageSources().source(GCDamageTypes.SULFURIC_ACID), 2.0F);
                 }
                 if (playSound && this.timeInAcid % 5 == 0) {

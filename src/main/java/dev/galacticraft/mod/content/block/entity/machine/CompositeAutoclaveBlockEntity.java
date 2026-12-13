@@ -117,6 +117,12 @@ public class CompositeAutoclaveBlockEntity extends MachineBlockEntity {
     private int pressureBar = AMBIENT_PRESSURE_BAR;
     private int targetTemperature = 450;
     private int targetPressureBar = 12;
+    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
+
+    private final Item[] cachedGridItems = new Item[GRID_SIZE];
+    private @Nullable CompositeAutoclaveRecipe cachedRecipe;
+    private int @Nullable [] cachedMatchedSlots;
+    private long cachedRecipeTick = Long.MIN_VALUE;
     private int progress = 0;
     private int maxProgress = 120;
 
@@ -145,21 +151,40 @@ public class CompositeAutoclaveBlockEntity extends MachineBlockEntity {
             return MachineStatuses.INVALID_RECIPE;
         }
 
-        List<ItemStack> gridStacks = new ArrayList<>(GRID_SIZE);
-        for (int i = 0; i < GRID_SIZE; i++) {
-            ItemResourceSlot slot = this.itemStorage().slot(GRID_START + i);
-            gridStacks.add(slot.isEmpty() ? ItemStack.EMPTY : new ItemStack(slot.getResource(), 1));
+        boolean gridUnchanged = this.cachedRecipeTick != Long.MIN_VALUE
+                && (level.getGameTime() - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS;
+        if (gridUnchanged) {
+            for (int i = 0; i < GRID_SIZE; i++) {
+                ItemResourceSlot slot = this.itemStorage().slot(GRID_START + i);
+                Item item = slot.isEmpty() ? null : slot.getResource();
+                if (item != this.cachedGridItems[i]) {
+                    gridUnchanged = false;
+                    break;
+                }
+            }
         }
-        CompositeAutoclaveRecipe.Input recipeInput = new CompositeAutoclaveRecipe.Input(gridStacks);
-        Optional<RecipeHolder<CompositeAutoclaveRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
 
-        if (match.isEmpty()) {
+        if (!gridUnchanged) {
+            List<ItemStack> gridStacks = new ArrayList<>(GRID_SIZE);
+            for (int i = 0; i < GRID_SIZE; i++) {
+                ItemResourceSlot slot = this.itemStorage().slot(GRID_START + i);
+                Item item = slot.isEmpty() ? null : slot.getResource();
+                this.cachedGridItems[i] = item;
+                gridStacks.add(item == null ? ItemStack.EMPTY : new ItemStack(item, 1));
+            }
+            CompositeAutoclaveRecipe.Input recipeInput = new CompositeAutoclaveRecipe.Input(gridStacks);
+            Optional<RecipeHolder<CompositeAutoclaveRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
+            this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
+            this.cachedMatchedSlots = this.cachedRecipe != null ? this.cachedRecipe.matchSlots(recipeInput) : null;
+            this.cachedRecipeTick = level.getGameTime();
+        }
+
+        CompositeAutoclaveRecipe recipe = this.cachedRecipe;
+        if (recipe == null || this.cachedMatchedSlots == null) {
             this.progress = 0;
             this.coolAndDepressurize();
             return MachineStatuses.INVALID_RECIPE;
         }
-
-        CompositeAutoclaveRecipe recipe = match.get().value();
         this.maxProgress = Math.max(1, recipe.getProcessingTime());
         this.targetTemperature = recipe.getTargetTemperature();
         this.targetPressureBar = recipe.getTargetPressureBar();
@@ -188,7 +213,7 @@ public class CompositeAutoclaveBlockEntity extends MachineBlockEntity {
 
         // Stage 2: Autoclave curing under heat and pressure
         if (this.progress + 1 >= this.maxProgress) {
-            int[] matchedSlots = recipe.matchSlots(recipeInput);
+            int[] matchedSlots = this.cachedMatchedSlots;
             if (matchedSlots == null) {
                 this.progress = 0;
                 return MachineStatuses.INVALID_RECIPE;

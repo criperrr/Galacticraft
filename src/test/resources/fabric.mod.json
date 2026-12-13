@@ -76,7 +76,8 @@
       "dev.galacticraft.mod.gametest.SpaceSuitProtectionTestSuite",
       "dev.galacticraft.mod.gametest.PartWearAndRepairTestSuite",
       "dev.galacticraft.mod.gametest.Phase4PolishAndRealisticGearTestSuite",
-      "dev.galacticraft.mod.gametest.Wave1CrashRegressionTestSuite"
+      "dev.galacticraft.mod.gametest.Wave1CrashRegressionTestSuite",
+      "dev.galacticraft.mod.gametest.Wave2ServerPerfRegressionTestSuite"
     ]
   },
   "custom": {

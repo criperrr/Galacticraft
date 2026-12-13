@@ -161,6 +161,7 @@ public class ZeroGResearchChamberBlockEntity extends MachineBlockEntity {
     private int localGravityMilliG = 1000;
     private int microgravityValidFlag = 0;
     private int domeTier = 1;           // 1=compact, 2=2x2 dome, 3=3x3 cryogenic dome
+    private int structureCheckCooldown = 0;
     private int confinementTier = 0;    // 0=base, 1=EM ring, 2=Superconducting Confinement Coil
     private int cryoGimbalTier = 0;     // 0=base, 1=Gyro Gimbal, 2=Helium Dilution Cryostat
 
@@ -182,12 +183,16 @@ public class ZeroGResearchChamberBlockEntity extends MachineBlockEntity {
 
     public static int detectDomeTier(@NotNull Level level, @NotNull BlockPos pos) {
         int ring = 0;
+        int px = pos.getX();
+        int py = pos.getY();
+        int pz = pos.getZ();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) {
                     continue;
                 }
-                Block b = level.getBlockState(pos.offset(dx, 0, dz)).getBlock();
+                Block b = level.getBlockState(cursor.set(px + dx, py, pz + dz)).getBlock();
                 if (b == GCBlocks.VACUUM_GLASS || b == GCBlocks.OLIVINE_GLASS || b == GCBlocks.FUSION_PLASMA_GLASS
                         || b == GCBlocks.FUSION_MAGNET_COIL || b == GCBlocks.TITANIUM_BLOCK || b == GCBlocks.AIR_LOCK_FRAME) {
                     ring++;
@@ -322,7 +327,12 @@ public class ZeroGResearchChamberBlockEntity extends MachineBlockEntity {
         int prevValid = this.microgravityValidFlag;
         int prevExp = this.activeExperimentId;
 
-        this.domeTier = detectDomeTier(level, pos);
+        if (this.structureCheckCooldown <= 0) {
+            this.domeTier = detectDomeTier(level, pos);
+            this.structureCheckCooldown = 20;
+        } else {
+            this.structureCheckCooldown--;
+        }
         Item cUp = this.itemStorage().slot(CONFINEMENT_UPGRADE_SLOT).getResource();
         this.confinementTier = cUp == GCItems.SUPERCONDUCTING_CONFINEMENT_COIL ? 2
                 : (cUp == GCItems.ELECTROMAGNETIC_STABILIZER_RING ? 1 : 0);

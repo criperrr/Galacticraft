@@ -45,6 +45,8 @@ public class SealerManager {
         private final List<OxygenSealerBlockEntity> sealers = new ArrayList<>();
         private final LongOpenHashSet blocksToSeal = new LongOpenHashSet();
         private final LongArrayFIFOQueue floodFillQueue = new LongArrayFIFOQueue();
+        private boolean failed = false;
+        private boolean failedBoundsOrUnloaded = false;
 
         public SpaceToSeal(OxygenSealerBlockEntity sealer) {
             sealers.add(sealer);
@@ -52,8 +54,17 @@ public class SealerManager {
             floodFillQueue.enqueue(BlockPos.asLong(pos.getX(), pos.getY() + 1, pos.getZ()));
         }
 
+        public void markFailed() {
+            this.failed = true;
+        }
+
+        public void markFailedBoundsOrUnloaded() {
+            this.failed = true;
+            this.failedBoundsOrUnloaded = true;
+        }
+
         public boolean willSealSucceed() {
-            return floodFillQueue.isEmpty();
+            return !this.failed && !this.failedBoundsOrUnloaded && floodFillQueue.isEmpty();
         }
 
     }
@@ -82,7 +93,7 @@ public class SealerManager {
         if (level.getDefaultBreathable()) return;
 
         if (level.getServer() != null && !level.getServer().isReady()) {
-            Constant.LOGGER.info("World is not fully loaded, skipping sealing calculation");
+            Constant.LOGGER.debug("World is not fully loaded, skipping sealing calculation");
             return;
         }
 
@@ -103,6 +114,10 @@ public class SealerManager {
                 int y = BlockPos.getY(packed);
                 int z = BlockPos.getZ(packed);
                 cursor.set(x, y, z);
+                if (!this.level.isInWorldBounds(cursor) || !this.level.isLoaded(cursor)) {
+                    spaceToSeal.markFailedBoundsOrUnloaded();
+                    break;
+                }
                 // TODO: Better check to account for non-full blocks
                 BlockState blockState = this.level.getBlockState(cursor);
                 if (blockState.is(GCBlockTags.SEALABLE)) continue;
@@ -118,6 +133,7 @@ public class SealerManager {
                 }
 
                 boolean willAlreadySeal = false;
+                boolean mergedFatalLeak = false;
                 for (SpaceToSeal otherSpace : spacesToSeal) {
                     if (spaceToSeal == otherSpace) continue;
                     if (!otherSpace.blocksToSeal.contains(packed)) continue;
@@ -128,16 +144,22 @@ public class SealerManager {
                     while (!otherSpace.floodFillQueue.isEmpty()) {
                         spaceToSeal.floodFillQueue.enqueue(otherSpace.floodFillQueue.dequeueLong());
                     }
+                    if (otherSpace.failedBoundsOrUnloaded) {
+                        spaceToSeal.markFailedBoundsOrUnloaded();
+                        mergedFatalLeak = true;
+                    }
                     willAlreadySeal = otherSpace.willSealSucceed();
                     spacesToSeal.remove(otherSpace);
                     break;
                 }
-                // If we just combined with a space that was already filled,
-                // we must be in the same space, so we don't need to continue flood fill
-                if (willAlreadySeal) break;
+                // If we just combined with a space that was already filled or hit world/unloaded bounds, stop flood fill
+                if (willAlreadySeal || mergedFatalLeak) break;
 
                 // If the space has become too large to fill, stop performing flood fill
-                if (spaceToSeal.blocksToSeal.size() > spaceToSeal.sealers.size() * MAX_SEALER_VOLUME) break;
+                if (spaceToSeal.blocksToSeal.size() > spaceToSeal.sealers.size() * MAX_SEALER_VOLUME) {
+                    spaceToSeal.markFailed();
+                    break;
+                }
             }
             spacesToSeal.add(spaceToSeal);
         }
@@ -172,13 +194,13 @@ public class SealerManager {
 
     public void addSealer(OxygenSealerBlockEntity sealer) {
         BlockPos pos = sealer.getBlockPos();
-        Constant.LOGGER.info("Adding sealer at {} in dimension {}", pos, level.dimension().location());
+        Constant.LOGGER.debug("Adding sealer at {} in dimension {}", pos, level.dimension().location());
         this.sealers.put(pos, sealer);
     }
 
     public void removeSealer(OxygenSealerBlockEntity sealer) {
         BlockPos pos = sealer.getBlockPos();
-        Constant.LOGGER.info("Removing sealer at {} in dimension {}", pos, level.dimension().location());
+        Constant.LOGGER.debug("Removing sealer at {} in dimension {}", pos, level.dimension().location());
         this.sealers.remove(pos);
     }
 

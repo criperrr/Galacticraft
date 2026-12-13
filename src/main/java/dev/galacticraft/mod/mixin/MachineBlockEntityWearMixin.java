@@ -101,6 +101,18 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
     private @Nullable MachineMaintenanceSnapshot gc$cachedSnapshot = null;
     @Unique
     private @Nullable GCModDifficulty gc$cachedSnapshotDifficulty = null;
+    @Unique
+    private float gc$cachedEfficiency = Float.NaN;
+    @Unique
+    private @Nullable GCModDifficulty gc$cachedEfficiencyDifficulty = null;
+
+    @Unique
+    private void gc$invalidateMaintenanceCaches() {
+        this.gc$cachedSnapshot = null;
+        this.gc$cachedSnapshotDifficulty = null;
+        this.gc$cachedEfficiency = Float.NaN;
+        this.gc$cachedEfficiencyDifficulty = null;
+    }
 
     @Unique
     private MachineBlockEntity gc$self() {
@@ -198,8 +210,13 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
 
     @Override
     public float gc$getMaintenanceEfficiency(@NotNull GCModDifficulty difficulty) {
+        if (!Float.isNaN(this.gc$cachedEfficiency) && this.gc$cachedEfficiencyDifficulty == difficulty) {
+            return this.gc$cachedEfficiency;
+        }
         MachineMaintenanceSpec spec = this.gc$getMaintenanceSpec();
         if (spec == null || difficulty == GCModDifficulty.EASY) {
+            this.gc$cachedEfficiency = 1.0F;
+            this.gc$cachedEfficiencyDifficulty = difficulty;
             return 1.0F;
         }
         if (!this.gc$componentsInitialized || this.gc$installedComponents == null || this.gc$installedComponents.isEmpty()) {
@@ -213,7 +230,10 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
                 sum += PartWearService.getEfficiency(stack, difficulty);
             }
         }
-        return sum / (float) size;
+        float efficiency = sum / (float) size;
+        this.gc$cachedEfficiency = efficiency;
+        this.gc$cachedEfficiencyDifficulty = difficulty;
+        return efficiency;
     }
 
     @Override
@@ -690,8 +710,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
                 this.gc$installedComponents.set(i, ItemStack.EMPTY);
             }
         }
-        this.gc$cachedSnapshot = null;
-        this.gc$cachedSnapshotDifficulty = null;
+        this.gc$invalidateMaintenanceCaches();
     }
 
     @Override
@@ -702,8 +721,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
         for (int i = 0; i < this.gc$installedComponents.size(); i++) {
             this.gc$installedComponents.set(i, ItemStack.EMPTY);
         }
-        this.gc$cachedSnapshot = null;
-        this.gc$cachedSnapshotDifficulty = null;
+        this.gc$invalidateMaintenanceCaches();
     }
 
     @Unique
@@ -728,8 +746,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
 
     @Unique
     private void gc$refreshVisualCellsAndSync(boolean sendBlockUpdate) {
-        this.gc$cachedSnapshot = null;
-        this.gc$cachedSnapshotDifficulty = null;
+        this.gc$invalidateMaintenanceCaches();
         MachineBlockEntity self = this.gc$self();
         if (this.gc$installedComponents != null) {
             int size = this.gc$installedComponents.size();
@@ -775,6 +792,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
     private void gc$loadMaintenanceComponents(CompoundTag tag, HolderLookup.Provider lookup, CallbackInfo ci) {
+        this.gc$invalidateMaintenanceCaches();
         // Client-side BER visual sync packet path (compact byte array from populateUpdateTag)
         if (tag.contains(TAG_VISUAL_CELLS, Tag.TAG_BYTE_ARRAY)) {
             this.gc$clientVisualCells = Arrays.copyOf(tag.getByteArray(TAG_VISUAL_CELLS), tag.getByteArray(TAG_VISUAL_CELLS).length);

@@ -71,6 +71,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * ISS ECLSS Water Processor Assembly (WPA):
@@ -181,6 +182,8 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
     private int passiveRecycledMb = 0;
     private @Nullable Item lastProcessedIceItem = null;
     private boolean lastProcessedAcid = false;
+    private @Nullable Item cachedFilterItem = null;
+    private @Nullable DataComponentPatch cachedFilterComponents = null;
 
     public WaterPurifierBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.WATER_PURIFIER, pos, state, SPEC);
@@ -205,11 +208,19 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
     private void updateFilterTelemetry() {
         var filterSlot = this.itemStorage().slot(FILTER_SLOT);
         if (!filterSlot.isEmpty() && filterSlot.getResource() instanceof WaterFilterCartridgeItem filterItem) {
+            DataComponentPatch components = filterSlot.getComponents();
+            if (filterItem == this.cachedFilterItem && Objects.equals(components, this.cachedFilterComponents)) {
+                return;
+            }
+            this.cachedFilterItem = filterItem;
+            this.cachedFilterComponents = components;
             this.filterTier = filterItem.getTier().getTierLevel();
             ItemStack stack = new ItemStack(filterItem);
-            stack.applyComponents(filterSlot.getComponents());
+            stack.applyComponents(components);
             this.filterIntegrityPct = WaterFilterCartridgeItem.getIntegrityPercent(stack);
         } else {
+            this.cachedFilterItem = null;
+            this.cachedFilterComponents = null;
             this.filterTier = 0;
             this.filterIntegrityPct = 0;
         }

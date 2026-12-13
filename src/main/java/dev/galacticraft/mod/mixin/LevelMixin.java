@@ -23,8 +23,10 @@
 package dev.galacticraft.mod.mixin;
 
 import dev.galacticraft.mod.accessor.GCLevelAccessor;
+import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.machine.SealerManager;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -32,9 +34,21 @@ import org.spongepowered.asm.mixin.Unique;
 public class LevelMixin implements GCLevelAccessor {
     @Unique
     private final SealerManager sealerManager = new SealerManager((Level) (Object) this);
+    @Unique
+    private @Nullable PlanetaryEnvironment gc$planetaryEnvironment = null;
 
     @Override
     public SealerManager galacticraft$getSealerManager() {
         return sealerManager;
+    }
+
+    @Override
+    public @Nullable PlanetaryEnvironment galacticraft$getCachedPlanetaryEnvironment() {
+        return this.gc$planetaryEnvironment;
+    }
+
+    @Override
+    public void galacticraft$setCachedPlanetaryEnvironment(@Nullable PlanetaryEnvironment environment) {
+        this.gc$planetaryEnvironment = environment;
     }
 }

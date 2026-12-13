@@ -113,6 +113,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     private static final EntityDataAccessor<VehicleConfiguration> DATA_CONFIG = SynchedEntityData.defineId(
             ModularVehicleEntity.class, GCEntityDataSerializers.VEHICLE_CONFIGURATION
     );
+    private static final EntityDataAccessor<Long> DATA_STORED_ENERGY = SynchedEntityData.defineId(
+            ModularVehicleEntity.class, EntityDataSerializers.LONG
+    );
     private static final EntityDataAccessor<VehicleAnimState> DATA_ANIM_STATE = SynchedEntityData.defineId(
             ModularVehicleEntity.class, GCEntityDataSerializers.VEHICLE_ANIM_STATE
     );
@@ -252,6 +255,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_CONFIG, VehicleConfiguration.emptyChassis(VehicleRegistry.CHASSIS_SCOUT_ROVER));
+        builder.define(DATA_STORED_ENERGY, 0L);
         builder.define(DATA_ANIM_STATE, VehicleAnimState.NONE);
         builder.define(DATA_STEERING, 0.0F);
         builder.define(DATA_SPEED, 0.0F);
@@ -299,25 +303,39 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         this.entityData.set(DATA_MINER_BASE, java.util.Optional.ofNullable(pos).map(BlockPos::immutable));
     }
 
+    private @Nullable VehicleConfiguration cachedConfig;
+    private @Nullable VehicleConfiguration cachedRawConfig;
+    private long cachedRawEnergy = Long.MIN_VALUE;
+    private @Nullable ResourceLocation lastHitboxChassisId;
+    private @Nullable VehicleSizeClass lastHitboxSizeClass;
+    private boolean lastHitboxFixedWing = false;
+
     public long getStoredEnergy() {
-        return this.getConfiguration().storedEnergy();
+        return this.entityData.get(DATA_STORED_ENERGY);
+    }
+
+    private void setStoredEnergyInternal(long energy) {
+        long clamped = Math.max(0L, energy);
+        if (this.entityData.get(DATA_STORED_ENERGY) != clamped) {
+            this.entityData.set(DATA_STORED_ENERGY, clamped);
+            this.cachedConfig = null;
+        }
     }
 
     public boolean consumeEnergy(long amount) {
         if (amount <= 0L) {
             return true;
         }
-        VehicleConfiguration cfg = this.getConfiguration();
-        if (cfg.storedEnergy() < amount) {
+        long current = this.getStoredEnergy();
+        if (current < amount) {
             return false;
         }
-        this.entityData.set(DATA_CONFIG, cfg.withStoredEnergy(cfg.storedEnergy() - amount));
+        this.setStoredEnergyInternal(current - amount);
         return true;
     }
 
     public void setStoredEnergyDirect(long energy) {
-        VehicleConfiguration cfg = this.getConfiguration();
-        this.entityData.set(DATA_CONFIG, cfg.withStoredEnergy(Math.max(0L, energy)));
+        this.setStoredEnergyInternal(energy);
     }
 
     public void setEngineRunning(boolean running) {
@@ -458,18 +476,33 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (DATA_CONFIG.equals(key)) {
+            this.cachedConfig = null;
             VehicleConfiguration cfg = this.getConfiguration();
             this.derivedStats = VehicleRegistry.computeStats(cfg);
             this.refreshDimensions();
+        } else if (DATA_STORED_ENERGY.equals(key)) {
+            this.cachedConfig = null;
         }
     }
 
     public @NotNull VehicleConfiguration getConfiguration() {
-        return this.entityData.get(DATA_CONFIG);
+        VehicleConfiguration raw = this.entityData.get(DATA_CONFIG);
+        long liveEnergy = this.entityData.get(DATA_STORED_ENERGY);
+        VehicleConfiguration cached = this.cachedConfig;
+        if (cached != null && this.cachedRawConfig == raw && this.cachedRawEnergy == liveEnergy) {
+            return cached;
+        }
+        VehicleConfiguration resolved = raw.storedEnergy() == liveEnergy ? raw : raw.withStoredEnergy(liveEnergy);
+        this.cachedRawConfig = raw;
+        this.cachedRawEnergy = liveEnergy;
+        this.cachedConfig = resolved;
+        return resolved;
     }
 
     public void setConfiguration(@NotNull VehicleConfiguration config) {
         this.entityData.set(DATA_CONFIG, config);
+        this.entityData.set(DATA_STORED_ENERGY, Math.max(0L, config.storedEnergy()));
+        this.cachedConfig = null;
         this.recomputeDerivedState(true);
     }
 
@@ -639,9 +672,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
 
     public void setStoredEnergyServer(long energy) {
         if (!this.level().isClientSide) {
-            VehicleConfiguration cfg = this.getConfiguration();
             long clamped = Math.max(0L, Math.min(this.derivedStats.energyCapacity(), energy));
-            this.entityData.set(DATA_CONFIG, cfg.withResources(clamped, 0L));
+            this.setStoredEnergyInternal(clamped);
         }
     }
 
@@ -784,7 +816,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         this.remoteStrafe = Mth.clamp(strafe, -1.0F, 1.0F);
         this.remoteYawDelta = Mth.clamp(yawDelta, -18.0F, 18.0F);
         this.remoteCollective = Mth.clamp(collective, -1.0F, 1.0F);
-        this.remoteHoldTicks = 4;
+        this.remoteHoldTicks = 20;
         this.lastRemotePilot = pilot;
         if (toggleLights) {
             this.handlePanelAction(pilot, "toggle_headlights", "", "");
@@ -978,6 +1010,28 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
     }
 
     private void rebuildChildHitboxes() {
+        ResourceLocation chassisId = this.getChassisDefinition().id();
+        VehicleSizeClass size = this.derivedStats.sizeClass();
+        boolean fixedWing = this.isFixedWing();
+        boolean allChildrenAlive = true;
+        for (int i = 0; i < this.childHitboxes.size(); i++) {
+            if (this.childHitboxes.get(i).isRemoved()) {
+                allChildrenAlive = false;
+                break;
+            }
+        }
+        boolean expectedPresent = size == VehicleSizeClass.SMALL || !this.childHitboxes.isEmpty();
+        if (allChildrenAlive
+                && expectedPresent
+                && chassisId.equals(this.lastHitboxChassisId)
+                && size == this.lastHitboxSizeClass
+                && fixedWing == this.lastHitboxFixedWing) {
+            return;
+        }
+        this.lastHitboxChassisId = chassisId;
+        this.lastHitboxSizeClass = size;
+        this.lastHitboxFixedWing = fixedWing;
+
         for (VehiclePartEntity child : this.childHitboxes) {
             if (!child.isRemoved()) {
                 child.discard();
@@ -985,12 +1039,11 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         }
         this.childHitboxes.clear();
 
-        VehicleSizeClass size = this.derivedStats.sizeClass();
         if (size == VehicleSizeClass.SMALL) {
             return;
         }
 
-        if (this.isFixedWing()) {
+        if (fixedWing) {
             if (size == VehicleSizeClass.LARGE) {
                 // Full 16.2m Cargo Airplane solid fuselage hull collision & localized interaction sections
                 this.spawnChildPart("front", new Vec3(0.0, 0.20, 4.55), 2.55F, 2.40F, true);
@@ -1881,8 +1934,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (this.tickCount % 10 != 0) {
             return;
         }
-        VehicleConfiguration cfg = this.getConfiguration();
-        long energy = cfg.storedEnergy();
+        long energy = this.getStoredEnergy();
         if (energy <= 0L) {
             return;
         }
@@ -1891,7 +1943,7 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (climbing) {
             baseDrain += 6L;
         }
-        this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - baseDrain), 0L));
+        this.setStoredEnergyInternal(Math.max(0L, energy - baseDrain));
     }
 
     /**
@@ -2242,13 +2294,12 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (this.tickCount % 10 != 0) {
             return;
         }
-        VehicleConfiguration cfg = this.getConfiguration();
-        long energy = cfg.storedEnergy();
+        long energy = this.getStoredEnergy();
         if (energy <= 0L) {
             return;
         }
         long drain = vtolHoverActive ? 24L : Math.max(6L, Math.round(14.0F * this.localThrottle));
-        this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - drain), 0L));
+        this.setStoredEnergyInternal(Math.max(0L, energy - drain));
     }
 
     private void tickDrivePhysics() {
@@ -2333,9 +2384,9 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (this.tickCount % 20 != 0) {
             return;
         }
-        VehicleConfiguration cfg = this.getConfiguration();
+        long currentEnergy = this.getStoredEnergy();
         long cap = this.derivedStats.energyCapacity();
-        if (cap <= 0L || cfg.storedEnergy() >= cap) {
+        if (cap <= 0L || currentEnergy >= cap) {
             return;
         }
         long gain = 0L;
@@ -2365,8 +2416,8 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
             }
         }
         if (gain > 0L) {
-            long nextEnergy = Math.min(cap, cfg.storedEnergy() + gain);
-            this.entityData.set(DATA_CONFIG, cfg.withResources(nextEnergy, cfg.storedFuel()));
+            long nextEnergy = Math.min(cap, currentEnergy + gain);
+            this.setStoredEnergyInternal(nextEnergy);
         }
     }
 
@@ -2508,18 +2559,17 @@ public class ModularVehicleEntity extends GCVehicle implements ControllableEntit
         if (this.derivedStats.energyCapacity() <= 0L) {
             return true;
         }
-        return this.getConfiguration().storedEnergy() > 0L;
+        return this.getStoredEnergy() > 0L;
     }
 
     private void consumeDrivePower() {
         if (this.tickCount % 10 != 0) {
             return;
         }
-        VehicleConfiguration cfg = this.getConfiguration();
-        long energy = cfg.storedEnergy();
+        long energy = this.getStoredEnergy();
         if (energy > 0L) {
             long drain = this.isSpaceMiner() ? 45L : 8L;
-            this.entityData.set(DATA_CONFIG, cfg.withResources(Math.max(0L, energy - drain), 0L));
+            this.setStoredEnergyInternal(Math.max(0L, energy - drain));
         }
     }
 

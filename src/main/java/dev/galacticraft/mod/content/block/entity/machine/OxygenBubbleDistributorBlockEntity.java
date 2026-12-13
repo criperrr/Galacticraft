@@ -44,6 +44,7 @@ import dev.galacticraft.mod.network.s2c.BubbleSizePayload;
 import dev.galacticraft.mod.network.s2c.BubbleUpdatePayload;
 import dev.galacticraft.mod.screen.OxygenBubbleDistributorMenu;
 import dev.galacticraft.mod.util.FluidUtil;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -98,8 +99,10 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
     private boolean bubbleVisible = true;
     private double size = 0;
     private byte targetSize = 1;
-    private int players = 0;
-    private double prevSize;
+    private int players = -1;
+    private double prevSize = -1.0;
+    private double lastDistributedSize = -1.0;
+    private final BlockPos.MutableBlockPos distributePos = new BlockPos.MutableBlockPos();
     private boolean oxygenUnloaded = true;
     private boolean oxygenWorld = true;
 
@@ -111,6 +114,7 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
     public void setLevel(Level level) {
         super.setLevel(level);
         this.oxygenWorld = level.getDefaultBreathable();
+        this.lastDistributedSize = -1.0;
     }
 
     @Override
@@ -164,9 +168,13 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
         profiler.push("size");
 
         if (this.size > 0) {
-            this.setSize(this.size - 0.2D);
+            this.setSize(Math.max(0.0, this.size - 0.2D));
             this.trySyncSize(level, pos, profiler);
-            this.distributeOxygenToArea(this.size, true); // technically this oxygen is being created from thin air
+            if (this.size > 0) {
+                this.distributeOxygenToArea(this.size, true); // technically this oxygen is being created from thin air
+            } else {
+                this.distributeOxygenToArea(0.0, false);
+            }
         }
 
         if (this.size < 0) {
@@ -178,8 +186,8 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void tickDisabled(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
-        if (this.size > 0) {
-            this.distributeOxygenToArea(this.size, this.oxygenWorld);
+        if (this.size > 0 || this.lastDistributedSize >= 0.0) {
+            this.distributeOxygenToArea(Math.max(this.size, this.lastDistributedSize), false);
             this.setSize(0);
         }
         this.trySyncSize(level, pos, profiler);
@@ -191,20 +199,23 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
     public void setRemoved() {
         if (!this.oxygenUnloaded) {
             this.oxygenUnloaded = true;
-            this.distributeOxygenToArea(this.size, this.oxygenWorld);
+            if (this.size > 0 || this.lastDistributedSize >= 0.0) {
+                this.distributeOxygenToArea(Math.max(this.size, this.lastDistributedSize), false);
+            }
         }
         super.setRemoved();
     }
 
     private void trySyncSize(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull ProfilerFiller profiler) {
-        // Could maybe get away with running this 1 in 10 ticks to reduce network traffic
-        if (this.prevSize != this.size || this.players != level.players().size()) {
-            this.players = level.players().size();
+        var tracking = PlayerLookup.tracking(this);
+        if (this.prevSize != this.size || this.players != tracking.size()) {
+            this.players = tracking.size();
+            if (this.size < 0) this.size = 0;
             this.prevSize = this.size;
             profiler.push("network");
-            for (ServerPlayer player : level.players()) {
-                if (this.size < 0) this.size = 0;
-                ServerPlayNetworking.send(player, new BubbleSizePayload(pos, this.size));
+            BubbleSizePayload payload = new BubbleSizePayload(pos, this.size);
+            for (ServerPlayer player : tracking) {
+                ServerPlayNetworking.send(player, payload);
             }
             profiler.pop();
         }
@@ -218,16 +229,109 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
     }
 
     public void distributeOxygenToArea(double size, boolean oxygenated) {
-        int radius = Mth.floor(Math.max(size, this.prevSize)) + 4;
-        int bubbleR2 = (int) (size * size);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int x = this.getBlockPos().getX() - radius; x <= this.getBlockPos().getX() + radius; x++) {
-            for (int y = this.getBlockPos().getY() - radius; y <= this.getBlockPos().getY() + radius; y++) {
-                for (int z = this.getBlockPos().getZ() - radius; z <= this.getBlockPos().getZ() + radius; z++) {
-                    if (this.getDistanceFromDistributor(x, y, z) <= bubbleR2) {
-                        this.level.setBreathable(pos.set(x, y, z), oxygenated);
-                    } else {
-                        this.level.setBreathable(pos.set(x, y, z), this.oxygenWorld);
+        if (this.level == null) {
+            return;
+        }
+        int cx = this.worldPosition.getX();
+        int cy = this.worldPosition.getY();
+        int cz = this.worldPosition.getZ();
+        BlockPos.MutableBlockPos pos = this.distributePos;
+
+        if (!oxygenated) {
+            if (this.oxygenWorld) {
+                this.lastDistributedSize = -1.0;
+                return;
+            }
+            double clearR = Math.max(size, Math.max(0.0, this.lastDistributedSize));
+            int radius = Mth.ceil(clearR);
+            double clearR2 = clearR * clearR;
+            for (int dx = -radius; dx <= radius; dx++) {
+                int dx2 = dx * dx;
+                for (int dy = -radius; dy <= radius; dy++) {
+                    int dx2dy2 = dx2 + dy * dy;
+                    if (dx2dy2 > clearR2) continue;
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (dx2dy2 + dz * dz <= clearR2) {
+                            this.level.setBreathable(pos.set(cx + dx, cy + dy, cz + dz), this.oxygenWorld);
+                        }
+                    }
+                }
+            }
+            this.lastDistributedSize = -1.0;
+            return;
+        }
+
+        this.oxygenUnloaded = false;
+        double prev = this.lastDistributedSize;
+        double newR2 = size * size;
+        boolean refreshInterior = (this.level.getGameTime() + this.worldPosition.asLong()) % 20L == 0L;
+
+        if (prev < 0.0) {
+            // Initial full-sphere fill after placement, reload, or re-enable
+            int radius = Mth.ceil(size);
+            for (int dx = -radius; dx <= radius; dx++) {
+                int dx2 = dx * dx;
+                for (int dy = -radius; dy <= radius; dy++) {
+                    int dx2dy2 = dx2 + dy * dy;
+                    if (dx2dy2 > newR2) continue;
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (dx2dy2 + dz * dz <= newR2) {
+                            this.level.setBreathable(pos.set(cx + dx, cy + dy, cz + dz), true);
+                        }
+                    }
+                }
+            }
+            this.lastDistributedSize = size;
+            return;
+        }
+
+        double oldR2 = prev * prev;
+        if (size > prev + 1.0e-6) {
+            int radius = Mth.ceil(size);
+            for (int dx = -radius; dx <= radius; dx++) {
+                int dx2 = dx * dx;
+                for (int dy = -radius; dy <= radius; dy++) {
+                    int dx2dy2 = dx2 + dy * dy;
+                    if (dx2dy2 > newR2) continue;
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        int distSq = dx2dy2 + dz * dz;
+                        if (distSq <= newR2 && (refreshInterior || distSq > oldR2)) {
+                            this.level.setBreathable(pos.set(cx + dx, cy + dy, cz + dz), true);
+                        }
+                    }
+                }
+            }
+            this.lastDistributedSize = size;
+        } else if (size < prev - 1.0e-6) {
+            int radius = Mth.ceil(prev);
+            for (int dx = -radius; dx <= radius; dx++) {
+                int dx2 = dx * dx;
+                for (int dy = -radius; dy <= radius; dy++) {
+                    int dx2dy2 = dx2 + dy * dy;
+                    if (dx2dy2 > oldR2) continue;
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        int distSq = dx2dy2 + dz * dz;
+                        if (distSq > newR2 && distSq <= oldR2) {
+                            this.level.setBreathable(pos.set(cx + dx, cy + dy, cz + dz), this.oxygenWorld);
+                        } else if (refreshInterior && distSq <= newR2) {
+                            this.level.setBreathable(pos.set(cx + dx, cy + dy, cz + dz), true);
+                        }
+                    }
+                }
+            }
+            this.lastDistributedSize = size;
+        } else if (refreshInterior && size > 0.0) {
+            // 1 Hz interior refresh [0, size] without touching blocks outside the bubble
+            int radius = Mth.ceil(size);
+            for (int dx = -radius; dx <= radius; dx++) {
+                int dx2 = dx * dx;
+                for (int dy = -radius; dy <= radius; dy++) {
+                    int dx2dy2 = dx2 + dy * dy;
+                    if (dx2dy2 > newR2) continue;
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (dx2dy2 + dz * dz <= newR2) {
+                            this.level.setBreathable(pos.set(cx + dx, cy + dy, cz + dz), true);
+                        }
                     }
                 }
             }
@@ -258,6 +362,7 @@ public class OxygenBubbleDistributorBlockEntity extends MachineBlockEntity {
         this.targetSize = tag.getByte(Constant.Nbt.MAX_SIZE);
         if (this.targetSize < 1) this.targetSize = 1;
         this.bubbleVisible = tag.getBoolean(Constant.Nbt.VISIBLE);
+        this.lastDistributedSize = -1.0;
     }
 
     public double getSize() {

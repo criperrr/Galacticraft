@@ -68,6 +68,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     public static final int CHARGE_SLOT = 0;
+    private static final int UNSEALED_RETRY_INTERVAL = 40;
     private static final Direction[] DIRECTIONS = Direction.values();
 
     private static final String NBT_MODE = "GravityMode";
@@ -96,6 +97,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     private boolean fieldRegistered = false;
     private boolean fieldDirty = true;
     private boolean floodFillSealed = true;
+    private int unsealedRetryCooldown = 0;
     private int activeVolume = 0;
 
     // Reusable buffers for dirty-only BFS so normal ticks perform zero allocations.
@@ -117,6 +119,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
     public void setLevel(Level level) {
         super.setLevel(level);
         this.fieldDirty = true;
+        this.unsealedRetryCooldown = 0;
     }
 
     @Override
@@ -142,10 +145,22 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
 
         if (this.mode == GravityMode.SEALED_FLOOD_FILL && GravityFieldManager.consumeDirty(level, pos)) {
             this.fieldDirty = true;
+            this.unsealedRetryCooldown = 0;
         }
 
-        if (this.fieldDirty || !this.fieldRegistered) {
+        if (this.fieldDirty) {
+            this.unsealedRetryCooldown = 0;
             this.recomputeAndPublish(level, pos);
+        } else if (!this.fieldRegistered) {
+            if (this.mode == GravityMode.SEALED_FLOOD_FILL && !this.floodFillSealed) {
+                if (this.unsealedRetryCooldown > 0) {
+                    this.unsealedRetryCooldown--;
+                } else {
+                    this.recomputeAndPublish(level, pos);
+                }
+            } else {
+                this.recomputeAndPublish(level, pos);
+            }
         }
 
         if (this.mode == GravityMode.SEALED_FLOOD_FILL && !this.floodFillSealed) {
@@ -174,6 +189,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
             GravityFieldManager.removeField(level, pos);
             this.fieldRegistered = false;
             this.fieldDirty = true;
+            this.unsealedRetryCooldown = 0;
         }
     }
 
@@ -184,6 +200,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
 
         if (this.mode == GravityMode.APPROXIMATE_RADIUS) {
             this.floodFillSealed = true;
+            this.unsealedRetryCooldown = 0;
             this.activeVolume = Mth.floor((4.0D / 3.0D) * Math.PI * clampedRadius * clampedRadius * clampedRadius);
             GravityFieldEntry entry = GravityFieldEntry.approximateRadius(pos, this.targetGravity, clampedRadius, this.previewVisible);
             GravityFieldManager.putField(level, entry);
@@ -197,10 +214,12 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         this.activeVolume = sealed ? this.visitedBlocks.size() : 0;
 
         if (sealed && !this.visitedBlocks.isEmpty()) {
+            this.unsealedRetryCooldown = 0;
             GravityFieldEntry entry = GravityFieldEntry.sealedFloodFill(pos, this.targetGravity, this.visitedBlocks, this.previewVisible);
             GravityFieldManager.putField(level, entry);
             this.fieldRegistered = true;
         } else {
+            this.unsealedRetryCooldown = UNSEALED_RETRY_INTERVAL;
             if (this.fieldRegistered) {
                 GravityFieldManager.removeField(level, pos);
                 this.fieldRegistered = false;
@@ -243,6 +262,11 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
             int x = BlockPos.getX(packed);
             int y = BlockPos.getY(packed);
             int z = BlockPos.getZ(packed);
+            if (Math.abs(x - ox) > GravityFieldEntry.MAX_FLOOD_FILL_REACH
+                    || Math.abs(y - oy) > GravityFieldEntry.MAX_FLOOD_FILL_REACH
+                    || Math.abs(z - oz) > GravityFieldEntry.MAX_FLOOD_FILL_REACH) {
+                return false;
+            }
             this.bfsCursor.set(x, y, z);
 
             if (!level.isLoaded(this.bfsCursor) || y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) {
@@ -305,6 +329,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
             this.deactivateField(serverLevel, this.worldPosition);
         } else {
             this.fieldDirty = true;
+            this.unsealedRetryCooldown = 0;
         }
         this.setChanged();
     }
@@ -414,6 +439,7 @@ public class GravityNormalizerBlockEntity extends MachineBlockEntity {
         this.previewVisible = tag.getBoolean(NBT_PREVIEW_VISIBLE);
         this.powerEnabled = !tag.contains(NBT_POWER_ENABLED) || tag.getBoolean(NBT_POWER_ENABLED);
         this.fieldDirty = true;
+        this.unsealedRetryCooldown = 0;
     }
 
     @Override

@@ -28,6 +28,7 @@ import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.Galacticraft;
 import dev.galacticraft.mod.api.config.Config;
+import dev.galacticraft.mod.telemetry.GCPerformanceTracker;
 import dev.galacticraft.mod.util.FluidUtil;
 import dev.galacticraft.mod.util.Translations;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
@@ -62,6 +63,7 @@ public class ConfigImpl implements Config {
     private transient final Gson gson;
     private transient final File file;
     private boolean debugLog = false;
+    private boolean performanceTelemetry = false;
     private long wireMaxTransferPerTick = 128;
     private long heavyWireMaxTransferPerTick = 256;
     private long machineEnergyStorageSize = 30_000;
@@ -134,6 +136,16 @@ public class ConfigImpl implements Config {
 
     public void setDebugLog(boolean flag) {
         this.debugLog = flag;
+    }
+
+    @Override
+    public boolean isPerformanceTelemetryEnabled() {
+        return this.performanceTelemetry;
+    }
+
+    public void setPerformanceTelemetry(boolean flag) {
+        this.performanceTelemetry = flag;
+        GCPerformanceTracker.setEnabled(flag);
     }
 
     @Override
@@ -530,6 +542,7 @@ public class ConfigImpl implements Config {
         } catch (IOException | JsonSyntaxException e) {
             Constant.LOGGER.error("Failed to load config.", e);
         }
+        GCPerformanceTracker.setEnabled(this.performanceTelemetry);
     }
 
     @Override

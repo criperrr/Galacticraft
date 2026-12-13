@@ -25,7 +25,6 @@ package dev.galacticraft.mod.content.vehicle.ai;
 import dev.galacticraft.api.component.GCDataComponents;
 import dev.galacticraft.api.component.TelemetryData;
 import dev.galacticraft.api.vehicle.VehicleAnimState;
-import dev.galacticraft.api.vehicle.VehicleConfiguration;
 import dev.galacticraft.api.vehicle.VehicleDerivedStats;
 import dev.galacticraft.api.vehicle.VehicleDomain;
 import dev.galacticraft.api.vehicle.ai.ControlCommand;
@@ -102,6 +101,10 @@ public final class VehicleMissionController {
     public static final int ESCORT_REPLAN_INTERVAL_TICKS = 15;
     public static final long CHARGING_TRANSFER_PER_TICK = 250L;
 
+    private static final Direction[] DIRECTIONS = Direction.values();
+    private static final int ASTEROID_ACQUIRE_FAIL_COOLDOWN_TICKS = 40;
+    private static final long CHARGER_RESCAN_INTERVAL_TICKS = 10L;
+
     private VehicleAiState state = VehicleAiState.IDLE;
     private @Nullable VehicleNavigator navigator;
     private @Nullable VehicleDomain navigatorDomain;
@@ -124,6 +127,9 @@ public final class VehicleMissionController {
     private @Nullable Vec3 lastDeparturePos;
     private final List<BlockPos> autoSurveyRoute = new ArrayList<>();
     private final Map<UUID, Long> recentDismountedNpcs = new HashMap<>();
+    private @Nullable BlockPos cachedChargerPos;
+    private long lastChargerScanTick = Long.MIN_VALUE;
+    private final BlockPos.MutableBlockPos ioScanPos = new BlockPos.MutableBlockPos();
 
     public @NotNull VehicleAiState getState() {
         return this.state;
@@ -164,6 +170,9 @@ public final class VehicleMissionController {
         this.transferredAnyAtStop = false;
         this.hasMovedSinceLastBoard = false;
         this.departNowRequested = false;
+        this.cachedChargerPos = null;
+        this.lastChargerScanTick = Long.MIN_VALUE;
+        this.asteroidAcquireCooldownTicks = 0;
         this.autoSurveyRoute.clear();
         if (this.navigator != null) {
             this.navigator.reset();
@@ -294,6 +303,8 @@ public final class VehicleMissionController {
     private int activeAsteroidMinY;
     private int activeAsteroidMaxY;
     private int asteroidScanCursorY = Integer.MAX_VALUE;
+    private boolean hasDeferredUnfittableBlocks = false;
+    private int asteroidAcquireCooldownTicks = 0;
     private double miningBlockBudget;
     private final BlockPos.MutableBlockPos asteroidScanPos = new BlockPos.MutableBlockPos();
     private MinerDockStage dockStage = MinerDockStage.NONE;
@@ -363,7 +374,15 @@ public final class VehicleMissionController {
 
         // 2. Acquire next asteroid target if none active
         if (this.activeAsteroidCenter == null) {
+            if (this.asteroidAcquireCooldownTicks > 0) {
+                this.asteroidAcquireCooldownTicks--;
+                vehicle.setMiningTargetPos(null);
+                vehicle.setAnimState(VehicleAnimState.NONE);
+                this.state = VehicleAiState.IDLE;
+                return ControlCommand.stop();
+            }
             if (!this.acquireNextAsteroidTarget(level, vehicle, basePos)) {
+                this.asteroidAcquireCooldownTicks = ASTEROID_ACQUIRE_FAIL_COOLDOWN_TICKS;
                 vehicle.setMiningTargetPos(null);
                 vehicle.setAnimState(VehicleAnimState.NONE);
                 if (vehicle.hasAnyCargo() && vehicle.getLinkedMinerBasePos() != null) {
@@ -373,6 +392,7 @@ public final class VehicleMissionController {
                 this.state = VehicleAiState.IDLE;
                 return ControlCommand.stop();
             }
+            this.asteroidAcquireCooldownTicks = 0;
         }
 
         double laserRange = Math.max(12.0, stats.miningLaserRange());
@@ -425,6 +445,7 @@ public final class VehicleMissionController {
             if (lookup.pos() == null) {
                 // Only unfittable 5th+ ore types remain on this asteroid — return to base to unload, then come back for them!
                 this.asteroidScanCursorY = this.activeAsteroidMaxY;
+                this.hasDeferredUnfittableBlocks = false;
                 this.returningToBase = true;
                 break;
             }
@@ -447,6 +468,7 @@ public final class VehicleMissionController {
             }
             if (vehicle.isCargoFull()) {
                 this.asteroidScanCursorY = this.activeAsteroidMaxY;
+                this.hasDeferredUnfittableBlocks = false;
                 this.returningToBase = true;
                 break;
             }
@@ -482,6 +504,7 @@ public final class VehicleMissionController {
                 this.activeAsteroidMinY = desc.minY();
                 this.activeAsteroidMaxY = desc.maxY();
                 this.asteroidScanCursorY = this.activeAsteroidMaxY;
+                this.hasDeferredUnfittableBlocks = false;
                 AstroMinerRecord rec = data.getMiner(vehicle.getUUID());
                 if (rec != null) {
                     rec.targetCellKey = desc.cellKey();
@@ -522,6 +545,7 @@ public final class VehicleMissionController {
             this.activeAsteroidMinY = best.getY() - 8;
             this.activeAsteroidMaxY = best.getY() + 8;
             this.asteroidScanCursorY = this.activeAsteroidMaxY;
+            this.hasDeferredUnfittableBlocks = false;
             return true;
         }
         return false;
@@ -552,33 +576,29 @@ public final class VehicleMissionController {
         int minY = Math.max(level.getMinBuildHeight() + 1, this.activeAsteroidMinY);
         int startY = Math.min(level.getMaxBuildHeight() - 2, this.asteroidScanCursorY);
 
-        boolean sawUnfittableBlock = false;
-        int firstUnfittableY = Integer.MIN_VALUE;
-
         for (int y = startY; y >= minY; y--) {
             for (int x = cx - r; x <= cx + r; x++) {
+                int chunkX = x >> 4;
                 for (int z = cz - r; z <= cz + r; z++) {
-                    this.asteroidScanPos.set(x, y, z);
-                    if (!level.isLoaded(this.asteroidScanPos)) {
+                    if (!level.hasChunk(chunkX, z >> 4)) {
                         continue;
                     }
+                    this.asteroidScanPos.set(x, y, z);
                     BlockState state = level.getBlockState(this.asteroidScanPos);
                     if (!state.is(GCBlockTags.ASTEROID_MINABLE_NATURAL)) {
                         continue;
                     }
                     ItemStack drop = AsteroidChunkGenerator.resolveMinedBlockDrop(state, level.random);
                     if (vehicle.canFitIntoCargo(drop)) {
-                        this.asteroidScanCursorY = sawUnfittableBlock ? firstUnfittableY : y;
+                        // Advance monotonically without rewinding Y to earlier unfittable layers
+                        this.asteroidScanCursorY = y;
                         return new MinedBlockLookup(this.asteroidScanPos.immutable(), drop);
                     }
-                    if (!sawUnfittableBlock) {
-                        sawUnfittableBlock = true;
-                        firstUnfittableY = y;
-                    }
+                    this.hasDeferredUnfittableBlocks = true;
                 }
             }
         }
-        if (sawUnfittableBlock) {
+        if (this.hasDeferredUnfittableBlocks) {
             return MinedBlockLookup.NEED_UNLOAD;
         }
         this.asteroidScanCursorY = minY - 1;
@@ -600,9 +620,11 @@ public final class VehicleMissionController {
         }
 
         Direction bayFacing = Direction.NORTH;
-        BlockState baseState = level.getBlockState(basePos);
-        if (baseState.hasProperty(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING)) {
-            bayFacing = baseState.getValue(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING);
+        if (level.isLoaded(basePos)) {
+            BlockState baseState = level.getBlockState(basePos);
+            if (baseState.hasProperty(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING)) {
+                bayFacing = baseState.getValue(dev.galacticraft.mod.content.block.machine.AstroMinerBaseBlock.FACING);
+            }
         }
         // Center of the 2x2x2 hangar bay pocket
         Vec3 bayCenter = new Vec3(basePos.getX() + 1.0, basePos.getY() + 0.45, basePos.getZ() + 1.0);
@@ -771,6 +793,9 @@ public final class VehicleMissionController {
             @NotNull ModularVehicleEntity vehicle,
             @NotNull BlockPos basePos
     ) {
+        if (!level.isLoaded(basePos)) {
+            return 0;
+        }
         if (level.getBlockEntity(basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
             int moved = vehicle.transferCargoBatchTo(baseBe::insertIntoInventory, UNLOAD_ITEMS_PER_PULSE);
             if (moved > 0) {
@@ -804,7 +829,7 @@ public final class VehicleMissionController {
             @NotNull BlockPos basePos,
             long maxStep
     ) {
-        if (maxStep <= 0L) {
+        if (maxStep <= 0L || !level.isLoaded(basePos)) {
             return 0L;
         }
         if (level.getBlockEntity(basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
@@ -829,6 +854,9 @@ public final class VehicleMissionController {
     }
 
     private boolean hasBaseEnergyAvailable(@NotNull ServerLevel level, @NotNull BlockPos basePos) {
+        if (!level.isLoaded(basePos)) {
+            return false;
+        }
         if (level.getBlockEntity(basePos) instanceof dev.galacticraft.mod.content.block.entity.AstroMinerBaseBlockEntity baseBe) {
             return baseBe.getStoredEnergy() > 0L;
         }
@@ -1333,12 +1361,19 @@ public final class VehicleMissionController {
         BlockPos center = vehicle.blockPosition();
         long totalMoved = 0L;
 
-        BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos scan = this.ioScanPos;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -1; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     scan.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                    Storage<ItemVariant> external = findItemStorage(level, scan);
+                    if (!level.isLoaded(scan)) {
+                        continue;
+                    }
+                    BlockState state = level.getBlockState(scan);
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    Storage<ItemVariant> external = findItemStorage(level, scan, state);
                     if (external == null) {
                         continue;
                     }
@@ -1357,17 +1392,20 @@ public final class VehicleMissionController {
         return totalMoved;
     }
 
-    private static @Nullable Storage<ItemVariant> findItemStorage(@NotNull ServerLevel level, @NotNull BlockPos pos) {
-        Storage<ItemVariant> up = ItemStorage.SIDED.find(level, pos, Direction.UP);
+    private static @Nullable Storage<ItemVariant> findItemStorage(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state) {
+        Storage<ItemVariant> up = ItemStorage.SIDED.find(level, pos, state, null, Direction.UP);
         if (up != null) {
             return up;
         }
-        Storage<ItemVariant> unDir = ItemStorage.SIDED.find(level, pos, null);
+        Storage<ItemVariant> unDir = ItemStorage.SIDED.find(level, pos, state, null, null);
         if (unDir != null) {
             return unDir;
         }
-        for (Direction dir : Direction.values()) {
-            Storage<ItemVariant> found = ItemStorage.SIDED.find(level, pos, dir);
+        for (Direction dir : DIRECTIONS) {
+            if (dir == Direction.UP) {
+                continue;
+            }
+            Storage<ItemVariant> found = ItemStorage.SIDED.find(level, pos, state, null, dir);
             if (found != null) {
                 return found;
             }
@@ -1498,28 +1536,77 @@ public final class VehicleMissionController {
     private void tryDrawChargerEnergy(@NotNull ServerLevel level, @NotNull ModularVehicleEntity vehicle, @NotNull BlockPos padCenter) {
         VehicleDerivedStats stats = vehicle.getDerivedStats();
         long cap = stats.energyCapacity();
-        VehicleConfiguration cfg = vehicle.getConfiguration();
-        long missing = cap - cfg.storedEnergy();
+        long currentEnergy = vehicle.getStoredEnergy();
+        long missing = cap - currentEnergy;
         if (cap <= 0L || missing <= 0L) {
             return;
         }
 
         long maxPull = Math.min(missing, CHARGING_TRANSFER_PER_TICK);
         long pulled = 0L;
-        BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
-        for (int dx = -2; dx <= 2 && pulled < maxPull; dx++) {
-            for (int dy = -1; dy <= 1 && pulled < maxPull; dy++) {
-                for (int dz = -2; dz <= 2 && pulled < maxPull; dz++) {
-                    scan.set(padCenter.getX() + dx, padCenter.getY() + dy, padCenter.getZ() + dz);
-                    EnergyStorage storage = findEnergyStorage(level, scan);
-                    if (storage == null || !storage.supportsExtraction()) {
-                        continue;
-                    }
+
+        // Fast-path O(1) pull from cached charger every tick to preserve 100% recharge throughput
+        BlockPos cached = this.cachedChargerPos;
+        if (cached != null
+                && Math.abs(cached.getX() - padCenter.getX()) <= 2
+                && Math.abs(cached.getY() - padCenter.getY()) <= 1
+                && Math.abs(cached.getZ() - padCenter.getZ()) <= 2
+                && level.isLoaded(cached)) {
+            BlockState cachedState = level.getBlockState(cached);
+            if (!cachedState.isAir()) {
+                EnergyStorage storage = findEnergyStorage(level, cached, cachedState);
+                if (storage != null && storage.supportsExtraction()) {
                     try (Transaction tx = Transaction.openOuter()) {
-                        long extracted = storage.extract(maxPull - pulled, tx);
+                        long extracted = storage.extract(maxPull, tx);
                         if (extracted > 0L) {
                             tx.commit();
                             pulled += extracted;
+                        }
+                    }
+                    if (pulled >= maxPull) {
+                        vehicle.setStoredEnergyServer(Math.min(cap, currentEnergy + pulled));
+                        return;
+                    }
+                } else {
+                    this.cachedChargerPos = null;
+                }
+            } else {
+                this.cachedChargerPos = null;
+            }
+        } else {
+            this.cachedChargerPos = null;
+        }
+
+        // Cache-miss or partial pull: rescan 5x3x5 box at most every 10 ticks, skipping air blocks
+        long now = level.getGameTime();
+        if (this.lastChargerScanTick == Long.MIN_VALUE || (now - this.lastChargerScanTick) >= CHARGER_RESCAN_INTERVAL_TICKS) {
+            this.lastChargerScanTick = now;
+            BlockPos.MutableBlockPos scan = this.ioScanPos;
+            for (int dx = -2; dx <= 2 && pulled < maxPull; dx++) {
+                for (int dy = -1; dy <= 1 && pulled < maxPull; dy++) {
+                    for (int dz = -2; dz <= 2 && pulled < maxPull; dz++) {
+                        scan.set(padCenter.getX() + dx, padCenter.getY() + dy, padCenter.getZ() + dz);
+                        if (scan.equals(this.cachedChargerPos)) {
+                            continue;
+                        }
+                        if (!level.isLoaded(scan)) {
+                            continue;
+                        }
+                        BlockState state = level.getBlockState(scan);
+                        if (state.isAir()) {
+                            continue;
+                        }
+                        EnergyStorage storage = findEnergyStorage(level, scan, state);
+                        if (storage == null || !storage.supportsExtraction()) {
+                            continue;
+                        }
+                        try (Transaction tx = Transaction.openOuter()) {
+                            long extracted = storage.extract(maxPull - pulled, tx);
+                            if (extracted > 0L) {
+                                tx.commit();
+                                pulled += extracted;
+                                this.cachedChargerPos = scan.immutable();
+                            }
                         }
                     }
                 }
@@ -1527,21 +1614,24 @@ public final class VehicleMissionController {
         }
 
         if (pulled > 0L) {
-            vehicle.setStoredEnergyServer(Math.min(cap, cfg.storedEnergy() + pulled));
+            vehicle.setStoredEnergyServer(Math.min(cap, currentEnergy + pulled));
         }
     }
 
-    private static @Nullable EnergyStorage findEnergyStorage(@NotNull ServerLevel level, @NotNull BlockPos pos) {
-        EnergyStorage up = EnergyStorage.SIDED.find(level, pos, Direction.UP);
+    private static @Nullable EnergyStorage findEnergyStorage(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state) {
+        EnergyStorage up = EnergyStorage.SIDED.find(level, pos, state, null, Direction.UP);
         if (up != null) {
             return up;
         }
-        EnergyStorage unDir = EnergyStorage.SIDED.find(level, pos, null);
+        EnergyStorage unDir = EnergyStorage.SIDED.find(level, pos, state, null, null);
         if (unDir != null) {
             return unDir;
         }
-        for (Direction dir : Direction.values()) {
-            EnergyStorage found = EnergyStorage.SIDED.find(level, pos, dir);
+        for (Direction dir : DIRECTIONS) {
+            if (dir == Direction.UP) {
+                continue;
+            }
+            EnergyStorage found = EnergyStorage.SIDED.find(level, pos, state, null, dir);
             if (found != null) {
                 return found;
             }

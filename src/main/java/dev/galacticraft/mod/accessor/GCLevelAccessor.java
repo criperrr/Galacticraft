@@ -22,13 +22,22 @@
 
 package dev.galacticraft.mod.accessor;
 
+import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.machine.SealerManager;
 import dev.galacticraft.mod.misc.footprint.FootprintManager;
+import org.jetbrains.annotations.Nullable;
 
 public interface GCLevelAccessor {
     SealerManager galacticraft$getSealerManager();
 
     default FootprintManager galacticraft$getFootprintManager() {
         throw new RuntimeException("This should be overridden by mixin!"); // Hopefully this doesn't cause issues with mods with fake worlds
+    }
+
+    default @Nullable PlanetaryEnvironment galacticraft$getCachedPlanetaryEnvironment() {
+        return null;
+    }
+
+    default void galacticraft$setCachedPlanetaryEnvironment(@Nullable PlanetaryEnvironment environment) {
     }
 }

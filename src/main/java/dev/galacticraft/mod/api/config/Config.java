@@ -29,6 +29,10 @@ public interface Config {
 
     boolean isDebugLogEnabled();
 
+    default boolean isPerformanceTelemetryEnabled() {
+        return false;
+    }
+
     long wireTransferLimit();
 
     long heavyWireTransferLimit();

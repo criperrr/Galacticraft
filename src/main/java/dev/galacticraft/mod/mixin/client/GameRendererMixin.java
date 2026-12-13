@@ -36,6 +36,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -113,7 +114,16 @@ public abstract class GameRendererMixin implements GameRendererAccessor {
         this.resetProjectionMatrix(matrix4f);
     }
 
-    @Inject(method = "tickFov", at = @At(value = "FIELD", ordinal = 8), cancellable = true)
+    @Inject(
+            method = "tickFov",
+            at = @At(
+                    value = "FIELD",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;fov:F",
+                    opcode = Opcodes.GETFIELD,
+                    ordinal = 4
+            ),
+            cancellable = true
+    )
     private void gc$allowDeepSpyglassFov(CallbackInfo ci) {
         if (AstroSpyglassManager.isInUse()) {
             ci.cancel();

@@ -183,6 +183,18 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
         super(GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR, pos, state, SPEC);
     }
 
+    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
+
+    private @Nullable Fluid cachedFluidA;
+    private @Nullable Fluid cachedFluidB;
+    private @Nullable Item cachedSolidItem;
+    private @Nullable Item cachedCatalystItem;
+    private long cachedFailedAmtA = -1L;
+    private long cachedFailedAmtB = -1L;
+    private @Nullable SabatierRecipe cachedRecipe;
+    private boolean cachedDirectOrder = true;
+    private long cachedRecipeTick = Long.MIN_VALUE;
+
     @Override
     protected void tickConstant(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         super.tickConstant(level, pos, state, profiler);
@@ -224,17 +236,12 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
 
         Fluid fluidA = tankA.isEmpty() ? Fluids.EMPTY : tankA.getResource();
         Fluid fluidB = tankB.isEmpty() ? Fluids.EMPTY : tankB.getResource();
-        ItemStack solidStack = solidSlot.isEmpty() ? ItemStack.EMPTY : new ItemStack(solidSlot.getResource(), 1);
-        ItemStack catalystStack = catalystItem == null ? ItemStack.EMPTY : new ItemStack(catalystItem, 1);
+        long amtA = tankA.getAmount();
+        long amtB = tankB.getAmount();
+        Item solidItem = solidSlot.isEmpty() ? null : solidSlot.getResource();
 
-        SabatierRecipe.Input recipeInput = new SabatierRecipe.Input(
-                fluidA, tankA.getAmount(),
-                fluidB, tankB.getAmount(),
-                solidStack, catalystStack
-        );
-        Optional<RecipeHolder<SabatierRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
-
-        if (match.isEmpty()) {
+        SabatierRecipe recipe = this.resolveSabatierRecipe(level, fluidA, amtA, fluidB, amtB, solidItem, catalystItem);
+        if (recipe == null) {
             this.progress = 0;
             this.activeReactionCode = REACTION_STANDBY;
             this.coolReactor();
@@ -243,8 +250,6 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
             }
             return MachineStatuses.INVALID_RECIPE;
         }
-
-        SabatierRecipe recipe = match.get().value();
         this.targetTempC = Math.max(100, recipe.getTargetTempC());
         int baseTicks = Math.max(1, recipe.getProcessingTime());
         // Palladium supercritical catalysis delivers 1.5x faster reaction kinetics
@@ -284,7 +289,7 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
 
         // Final tick: atomic synthesis transaction
         if (this.progress + 1 >= this.maxProgress) {
-            boolean directOrder = recipe.matchesDirect(recipeInput);
+            boolean directOrder = this.cachedDirectOrder;
             try (Transaction tx = Transaction.openOuter()) {
                 long drawn = this.energyStorage().extract(energyCost, tx);
                 if (drawn < energyCost) {
@@ -306,8 +311,8 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
                     }
                 }
                 if (!recipe.getSolidReagent().isEmpty()) {
-                    Item solidItem = solidSlot.getResource();
-                    if (solidItem == null || solidSlot.extract(solidItem, null, 1L, tx) < 1L) {
+                    Item solidToExtract = solidSlot.getResource();
+                    if (solidToExtract == null || solidSlot.extract(solidToExtract, null, 1L, tx) < 1L) {
                         return MachineStatuses.INVALID_RECIPE;
                     }
                 }
@@ -341,6 +346,55 @@ public class SabatierChemicalReactorBlockEntity extends MachineBlockEntity {
 
         this.progress++;
         return GCMachineStatuses.SYNTHESIZING;
+    }
+
+    private @Nullable SabatierRecipe resolveSabatierRecipe(
+            ServerLevel level,
+            Fluid fluidA,
+            long amtA,
+            Fluid fluidB,
+            long amtB,
+            @Nullable Item solidItem,
+            @Nullable Item catalystItem
+    ) {
+        long gameTime = level.getGameTime();
+        boolean cacheFresh = this.cachedRecipeTick != Long.MIN_VALUE
+                && (gameTime - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS
+                && fluidA == this.cachedFluidA
+                && fluidB == this.cachedFluidB
+                && solidItem == this.cachedSolidItem
+                && catalystItem == this.cachedCatalystItem;
+        if (cacheFresh) {
+            if (this.cachedRecipe != null) {
+                long reqA = this.cachedRecipe.getReagentADroplets();
+                long reqB = this.cachedRecipe.getReagentB() != null && this.cachedRecipe.getReagentBMb() > 0L
+                        ? this.cachedRecipe.getReagentBDroplets()
+                        : 0L;
+                boolean enough = this.cachedDirectOrder
+                        ? (amtA >= reqA && amtB >= reqB)
+                        : (amtB >= reqA && amtA >= reqB);
+                if (enough) {
+                    return this.cachedRecipe;
+                }
+            } else if (amtA <= this.cachedFailedAmtA && amtB <= this.cachedFailedAmtB) {
+                return null;
+            }
+        }
+
+        ItemStack solidStack = solidItem == null ? ItemStack.EMPTY : new ItemStack(solidItem, 1);
+        ItemStack catalystStack = catalystItem == null ? ItemStack.EMPTY : new ItemStack(catalystItem, 1);
+        SabatierRecipe.Input recipeInput = new SabatierRecipe.Input(fluidA, amtA, fluidB, amtB, solidStack, catalystStack);
+        Optional<RecipeHolder<SabatierRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
+        this.cachedFluidA = fluidA;
+        this.cachedFluidB = fluidB;
+        this.cachedSolidItem = solidItem;
+        this.cachedCatalystItem = catalystItem;
+        this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
+        this.cachedDirectOrder = this.cachedRecipe == null || this.cachedRecipe.matchesDirect(recipeInput);
+        this.cachedFailedAmtA = this.cachedRecipe == null ? amtA : -1L;
+        this.cachedFailedAmtB = this.cachedRecipe == null ? amtB : -1L;
+        this.cachedRecipeTick = gameTime;
+        return this.cachedRecipe;
     }
 
     @Override

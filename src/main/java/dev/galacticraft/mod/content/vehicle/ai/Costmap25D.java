@@ -25,6 +25,7 @@ package dev.galacticraft.mod.content.vehicle.ai;
 import dev.galacticraft.mod.content.entity.vehicle.GCVehicle;
 import dev.galacticraft.mod.content.entity.vehicle.VehiclePartEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -32,6 +33,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +43,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * NASA JPL ENav-inspired 2.5D planetary surface costmap with pre-inflated entity footprint.
@@ -57,6 +61,9 @@ public final class Costmap25D {
     public static final int DEFAULT_PADDING = 16;
     public static final int MAX_SEARCH_RADIUS = 96;
     public static final int VERTICAL_SCAN_RANGE = 24;
+
+    private static final ConcurrentHashMap<Block, Boolean> HAZARDOUS_BLOCK_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Block, Byte> SURFACE_COST_CACHE = new ConcurrentHashMap<>();
 
     private final int minX;
     private final int minZ;
@@ -165,27 +172,47 @@ public final class Costmap25D {
         int maxScanY = Math.min(level.getMaxBuildHeight() - headroom - 1, Math.max(start.getY(), goal.getY()) + VERTICAL_SCAN_RANGE);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
+        int minSectionY = level.getMinSection();
+        int cachedChunkX = Integer.MIN_VALUE;
+        int cachedChunkZ = Integer.MIN_VALUE;
+        LevelChunk cachedChunk = null;
+
         for (int gx = 0; gx < sizeX; gx++) {
             int wx = minX + gx;
+            int chunkX = SectionPos.blockToSectionCoord(wx);
             for (int gz = 0; gz < sizeZ; gz++) {
                 int wz = minZ + gz;
+                int chunkZ = SectionPos.blockToSectionCoord(wz);
                 int idx = gx * sizeZ + gz;
-                if (!level.isLoaded(cursor.set(wx, refY, wz))) {
+                if (chunkX != cachedChunkX || chunkZ != cachedChunkZ) {
+                    cachedChunkX = chunkX;
+                    cachedChunkZ = chunkZ;
+                    cachedChunk = level.hasChunk(chunkX, chunkZ) ? level.getChunk(chunkX, chunkZ) : null;
+                }
+                if (cachedChunk == null) {
                     raw[idx] = IMPASSABLE;
                     continue;
                 }
 
+                LevelChunkSection[] sections = cachedChunk.getSections();
                 int bestY = Integer.MIN_VALUE;
                 int bestDist = Integer.MAX_VALUE;
                 BlockState bestFloor = null;
 
                 for (int y = minScanY; y <= maxScanY; y++) {
-                    cursor.set(wx, y - 1, wz);
-                    BlockState below = level.getBlockState(cursor);
-                    if (!isStandableFloor(level, cursor, below)) {
+                    int floorY = y - 1;
+                    int secIdx = SectionPos.blockToSectionCoord(floorY) - minSectionY;
+                    if (secIdx >= 0 && secIdx < sections.length && sections[secIdx].hasOnlyAir()) {
+                        int sectionTopY = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(floorY)) + 15;
+                        y = sectionTopY + 1;
                         continue;
                     }
-                    if (!hasClearHeadroom(level, cursor, wx, y, wz, headroom)) {
+                    cursor.set(wx, floorY, wz);
+                    BlockState below = cachedChunk.getBlockState(cursor);
+                    if (below.isAir() || !isStandableFloor(level, cursor, below)) {
+                        continue;
+                    }
+                    if (!hasClearHeadroom(level, cachedChunk, cursor, wx, y, wz, headroom)) {
                         continue;
                     }
                     int dist = Math.abs(y - refY);
@@ -315,6 +342,31 @@ public final class Costmap25D {
         return !state.getCollisionShape(level, pos).isEmpty();
     }
 
+    private static boolean hasClearHeadroom(
+            @NotNull ServerLevel level,
+            @NotNull LevelChunk chunk,
+            @NotNull BlockPos.MutableBlockPos cursor,
+            int wx,
+            int baseY,
+            int wz,
+            int headroom
+    ) {
+        for (int h = 0; h < headroom; h++) {
+            cursor.set(wx, baseY + h, wz);
+            BlockState st = chunk.getBlockState(cursor);
+            if (st.isAir()) {
+                continue;
+            }
+            if (!st.getFluidState().isEmpty() || isHazardousBlock(st)) {
+                return false;
+            }
+            if (!st.getCollisionShape(level, cursor).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean hasClearHeadroom(
             @NotNull ServerLevel level,
             @NotNull BlockPos.MutableBlockPos cursor,
@@ -326,6 +378,9 @@ public final class Costmap25D {
         for (int h = 0; h < headroom; h++) {
             cursor.set(wx, baseY + h, wz);
             BlockState st = level.getBlockState(cursor);
+            if (st.isAir()) {
+                continue;
+            }
             if (!st.getFluidState().isEmpty() || isHazardousBlock(st)) {
                 return false;
             }
@@ -338,6 +393,16 @@ public final class Costmap25D {
 
     public static boolean isHazardousBlock(@NotNull BlockState state) {
         Block block = state.getBlock();
+        Boolean cached = HAZARDOUS_BLOCK_CACHE.get(block);
+        if (cached != null) {
+            return cached;
+        }
+        boolean hazardous = computeHazardousBlock(block);
+        HAZARDOUS_BLOCK_CACHE.put(block, hazardous);
+        return hazardous;
+    }
+
+    private static boolean computeHazardousBlock(@NotNull Block block) {
         if (block == Blocks.LAVA
                 || block == Blocks.MAGMA_BLOCK
                 || block == Blocks.FIRE
@@ -356,6 +421,16 @@ public final class Costmap25D {
 
     public static byte classifySurfaceCost(@NotNull BlockState floorState) {
         Block block = floorState.getBlock();
+        Byte cached = SURFACE_COST_CACHE.get(block);
+        if (cached != null) {
+            return cached;
+        }
+        byte cost = computeSurfaceCost(block);
+        SURFACE_COST_CACHE.put(block, cost);
+        return cost;
+    }
+
+    private static byte computeSurfaceCost(@NotNull Block block) {
         if (block == Blocks.ICE
                 || block == Blocks.PACKED_ICE
                 || block == Blocks.BLUE_ICE

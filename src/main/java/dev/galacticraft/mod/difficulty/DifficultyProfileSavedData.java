@@ -34,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Overworld-stored {@link SavedData} persisting the active {@link GCModDifficulty} profile
@@ -43,6 +44,16 @@ public class DifficultyProfileSavedData extends SavedData {
     public static final String DATA_NAME = "galacticraft_difficulty";
     private static final String KEY_DIFFICULTY = "difficulty";
     private static final String KEY_CHOSEN = "chosen";
+    private static final Factory<DifficultyProfileSavedData> FACTORY = new Factory<>(
+            DifficultyProfileSavedData::new,
+            DifficultyProfileSavedData::load,
+            null
+    );
+
+    private record CachedEntry(MinecraftServer server, DifficultyProfileSavedData data) {
+    }
+
+    private static volatile @Nullable CachedEntry cache = null;
 
     private GCModDifficulty difficulty;
     private boolean chosen;
@@ -53,11 +64,14 @@ public class DifficultyProfileSavedData extends SavedData {
     }
 
     public static @NotNull DifficultyProfileSavedData get(@NotNull MinecraftServer server) {
+        CachedEntry cached = cache;
+        if (cached != null && cached.server == server) {
+            return cached.data;
+        }
         ServerLevel overworld = server.overworld();
-        return overworld.getDataStorage().computeIfAbsent(
-                new Factory<>(DifficultyProfileSavedData::new, DifficultyProfileSavedData::load, null),
-                DATA_NAME
-        );
+        DifficultyProfileSavedData data = overworld.getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
+        cache = new CachedEntry(server, data);
+        return data;
     }
 
     public static @NotNull DifficultyProfileSavedData get(@NotNull ServerLevel level) {

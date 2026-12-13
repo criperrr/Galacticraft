@@ -60,6 +60,7 @@ public abstract class NoiseBasedChunkGeneratorPerfMixin {
 
     @Inject(method = "createBiomes", at = @At("RETURN"), cancellable = true)
     private void gc$measureBiomes(RandomState randomState, Blender blender, StructureManager structureManager, ChunkAccess chunkAccess, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
+        if (!GCPerformanceTracker.isEnabled()) return;
         String dimension = gc$resolveDimension(structureManager);
         long start = System.nanoTime();
         CompletableFuture<ChunkAccess> originalFuture = cir.getReturnValue();
@@ -74,6 +75,7 @@ public abstract class NoiseBasedChunkGeneratorPerfMixin {
 
     @Inject(method = "fillFromNoise", at = @At("RETURN"), cancellable = true)
     private void gc$measureNoise(Blender blender, RandomState randomState, StructureManager structureManager, ChunkAccess chunkAccess, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
+        if (!GCPerformanceTracker.isEnabled()) return;
         String dimension = gc$resolveDimension(structureManager);
         int chunkX = chunkAccess.getPos().x;
         int chunkZ = chunkAccess.getPos().z;
@@ -93,37 +95,49 @@ public abstract class NoiseBasedChunkGeneratorPerfMixin {
 
     @Unique
     private static final ThreadLocal<Long> gc$surfaceStartNano = new ThreadLocal<>();
+    @Unique
+    private static volatile boolean gc$surfaceArmed = false;
 
     @Inject(method = "buildSurface(Lnet/minecraft/server/level/WorldGenRegion;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;)V", at = @At("HEAD"))
     private void gc$buildSurfaceStart(WorldGenRegion region, StructureManager structureManager, RandomState randomState, ChunkAccess chunkAccess, CallbackInfo ci) {
+        if (!GCPerformanceTracker.isEnabled()) return;
+        gc$surfaceArmed = true;
         gc$surfaceStartNano.set(System.nanoTime());
     }
 
     @Inject(method = "buildSurface(Lnet/minecraft/server/level/WorldGenRegion;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;)V", at = @At("RETURN"))
     private void gc$buildSurfaceEnd(WorldGenRegion region, StructureManager structureManager, RandomState randomState, ChunkAccess chunkAccess, CallbackInfo ci) {
+        if (!gc$surfaceArmed) return;
         Long start = gc$surfaceStartNano.get();
-        if (start != null) {
-            long duration = System.nanoTime() - start;
-            String dimension = region.getLevel().dimension().location().toString();
-            GCPerformanceTracker.recordStage(dimension, "surface", duration);
-        }
+        if (start == null) return;
+        gc$surfaceStartNano.remove();
+        if (!GCPerformanceTracker.isEnabled()) return;
+        long duration = System.nanoTime() - start;
+        String dimension = region.getLevel().dimension().location().toString();
+        GCPerformanceTracker.recordStage(dimension, "surface", duration);
     }
 
     @Inject(method = "applyCarvers", at = @At("HEAD"))
     private void gc$applyCarversStart(WorldGenRegion region, long seed, RandomState randomState, BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunkAccess, GenerationStep.Carving step, CallbackInfo ci) {
+        if (!GCPerformanceTracker.isEnabled()) return;
+        gc$carverArmed = true;
         gc$carverStartNano.set(System.nanoTime());
     }
 
     @Inject(method = "applyCarvers", at = @At("RETURN"))
     private void gc$applyCarversEnd(WorldGenRegion region, long seed, RandomState randomState, BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunkAccess, GenerationStep.Carving step, CallbackInfo ci) {
+        if (!gc$carverArmed) return;
         Long start = gc$carverStartNano.get();
-        if (start != null) {
-            long duration = System.nanoTime() - start;
-            String dimension = region.getLevel().dimension().location().toString();
-            GCPerformanceTracker.recordStage(dimension, "carvers", duration);
-        }
+        if (start == null) return;
+        gc$carverStartNano.remove();
+        if (!GCPerformanceTracker.isEnabled()) return;
+        long duration = System.nanoTime() - start;
+        String dimension = region.getLevel().dimension().location().toString();
+        GCPerformanceTracker.recordStage(dimension, "carvers", duration);
     }
 
     @Unique
     private static final ThreadLocal<Long> gc$carverStartNano = new ThreadLocal<>();
+    @Unique
+    private static volatile boolean gc$carverArmed = false;
 }

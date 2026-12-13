@@ -143,6 +143,8 @@ public class ObservatoryTelescopeBlockEntity extends MachineBlockEntity {
     private int skyClearFlag = 0;
     private int nightOrSpaceFlag = 0;
     private int apertureTier = 1; // 1 = 1x2 Refractor (80x), 2 = 2x2 Reflector (220x), 3 = 3x3 Great Observatory (500x)
+    private int structureCheckCooldown = 0;
+    private final BlockPos.MutableBlockPos skyCheckPos = new BlockPos.MutableBlockPos();
     private int opticsTier = 0;   // 0=base, 1=Achromat, 2=Sapphire Cassegrain, 3=Lonsdaleite Primary
     private int auxDriveType = AUX_NONE;
     private int airmassHundredths = 100;
@@ -202,13 +204,17 @@ public class ObservatoryTelescopeBlockEntity extends MachineBlockEntity {
      */
     public static int detectApertureTier(@NotNull Level level, @NotNull BlockPos pos) {
         int ringBlocks = 0;
+        int px = pos.getX();
+        int py = pos.getY();
+        int pz = pos.getZ();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) {
                     continue;
                 }
-                if (isMountBlock(level.getBlockState(pos.offset(dx, 0, dz)).getBlock())
-                        || isMountBlock(level.getBlockState(pos.offset(dx, -1, dz)).getBlock())) {
+                if (isMountBlock(level.getBlockState(cursor.set(px + dx, py, pz + dz)).getBlock())
+                        || isMountBlock(level.getBlockState(cursor.set(px + dx, py - 1, pz + dz)).getBlock())) {
                     ringBlocks++;
                 }
             }
@@ -442,14 +448,19 @@ public class ObservatoryTelescopeBlockEntity extends MachineBlockEntity {
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         PlanetaryEnvironment env = this.resolveEnvironment(level);
         ResourceKey<Level> dim = this.resolveDimension(level);
-        boolean canSeeSky = level.canSeeSky(pos.above());
+        boolean canSeeSky = level.canSeeSky(this.skyCheckPos.set(pos.getX(), pos.getY() + 1, pos.getZ()));
         this.skyClearFlag = canSeeSky ? 1 : 0;
 
         int prevAp = this.apertureTier;
         int prevOpt = this.opticsTier;
         int prevAux = this.auxDriveType;
 
-        this.apertureTier = detectApertureTier(level, pos);
+        if (this.structureCheckCooldown <= 0) {
+            this.apertureTier = detectApertureTier(level, pos);
+            this.structureCheckCooldown = 20;
+        } else {
+            this.structureCheckCooldown--;
+        }
 
         Item opticsItem = this.itemStorage().slot(OPTICS_SLOT).getResource();
         this.opticsTier = opticsItem == GCItems.LONSDALEITE_PRIMARY_MIRROR ? 3

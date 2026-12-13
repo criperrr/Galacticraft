@@ -24,6 +24,7 @@ package dev.galacticraft.mod.network.c2s;
 
 import dev.galacticraft.impl.network.c2s.C2SPayload;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.network.s2c.SyncActiveUnmannedRocketsPayload;
@@ -53,7 +54,7 @@ public record RequestActiveUnmannedRocketsPayload() implements C2SPayload {
 
     /**
      * Horizontal (XZ) radio uplink radius in blocks. Vertical altitude (Y) is unrestricted so
-     * rockets ascending to orbit (Y >= 1200) never lose signal during launch.
+     * rockets ascending to orbit ({@code Y >= 1200}) never lose signal during launch.
      */
     public static final double REMOTE_LINK_MAX_RANGE = 512.0;
 
@@ -74,24 +75,25 @@ public record RequestActiveUnmannedRocketsPayload() implements C2SPayload {
             return;
         }
         List<SyncActiveUnmannedRocketsPayload.Entry> list = new ArrayList<>();
-        for (Entity entity : serverLevel.getAllEntities()) {
-            if (entity instanceof ModularRocketFlightEntity rocket && rocket.isAlive() && rocket.isUnmanned()) {
-                boolean inRange = isWithinHorizontalRange(rocket, player, REMOTE_LINK_MAX_RANGE);
-                int total = rocket.getCargoSlotCapacity();
-                int occupied = SpatialRocketCargoHelper.countOccupiedCells(rocket.getCargoInventory(), total);
-                list.add(new SyncActiveUnmannedRocketsPayload.Entry(
-                        rocket.getId(),
-                        rocket.getUnmannedLabel(),
-                        rocket.getFlightPhase().ordinal(),
-                        rocket.getX(),
-                        rocket.getY(),
-                        rocket.getZ(),
-                        rocket.getTotalFuelPercent(),
-                        occupied,
-                        total,
-                        inRange
-                ));
-            }
+        for (ModularRocketFlightEntity rocket : serverLevel.getEntities(
+                GCEntityTypes.MODULAR_ROCKET_FLIGHT,
+                e -> e.isAlive() && e.isUnmanned()
+        )) {
+            boolean inRange = isWithinHorizontalRange(rocket, player, REMOTE_LINK_MAX_RANGE);
+            int total = rocket.getCargoSlotCapacity();
+            int occupied = SpatialRocketCargoHelper.countOccupiedCells(rocket.getCargoInventory(), total);
+            list.add(new SyncActiveUnmannedRocketsPayload.Entry(
+                    rocket.getId(),
+                    rocket.getUnmannedLabel(),
+                    rocket.getFlightPhase().ordinal(),
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    rocket.getTotalFuelPercent(),
+                    occupied,
+                    total,
+                    inRange
+            ));
         }
         list.sort(Comparator.comparingDouble(e -> {
             double dx = e.x() - player.getX();

@@ -78,6 +78,10 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
     @Unique
     private boolean gc$wasSendingModularInput = false;
     @Unique
+    private boolean gc$wasSendingControlInput = false;
+    @Unique
+    private int gc$lastControlledEntityId = -1;
+    @Unique
     private int gc$rcsPacketCooldown = 0;
 
     public LocalPlayerMixin(ClientLevel clientLevel, GameProfile gameProfile) {
@@ -253,10 +257,25 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
     @Inject(method = "aiStep", at = @At("RETURN"))
     private void gcRocketJumpCheck(CallbackInfo ci) {
         if (this.isPassenger() && this.getVehicle() instanceof ControllableEntity controllable) {
+            Entity vehicle = this.getVehicle();
+            if (vehicle != null && vehicle.getId() != this.gc$lastControlledEntityId) {
+                this.gc$lastControlledEntityId = vehicle.getId();
+                this.gc$wasSendingControlInput = false;
+            }
             boolean invertControls = this.minecraft.options.getCameraType().isFirstPerson();
             controllable.inputTick(input.leftImpulse, input.forwardImpulse, input.up, input.down, input.left, input.right, input.jumping, input.shiftKeyDown, invertControls);
-            ClientPlayNetworking.send(new ControlEntityPayload(input.leftImpulse, input.forwardImpulse, input.up, input.down, input.left, input.right, input.jumping, input.shiftKeyDown, invertControls));
+            boolean hasActiveInput = Math.abs(input.leftImpulse) > 0.01F
+                    || Math.abs(input.forwardImpulse) > 0.01F
+                    || input.up || input.down || input.left || input.right
+                    || input.jumping || input.shiftKeyDown;
+            if (hasActiveInput || this.gc$wasSendingControlInput) {
+                ClientPlayNetworking.send(new ControlEntityPayload(input.leftImpulse, input.forwardImpulse, input.up, input.down, input.left, input.right, input.jumping, input.shiftKeyDown, invertControls));
+                this.gc$wasSendingControlInput = hasActiveInput;
+            }
+            this.gc$wasSendingModularInput = false;
         } else if (this.isPassenger() && this.getVehicle() instanceof ModularRocketFlightEntity modularRocket && this.minecraft.screen == null) {
+            this.gc$wasSendingControlInput = false;
+            this.gc$lastControlledEntityId = -1;
             float pitchInput = (this.input.up ? 1.0F : 0.0F) - (this.input.down ? 1.0F : 0.0F);
             float yawInput = (this.input.right ? 1.0F : 0.0F) - (this.input.left ? 1.0F : 0.0F);
             float throttleDelta = (this.input.jumping ? 1.0F : 0.0F) - (this.input.shiftKeyDown ? 1.0F : 0.0F);
@@ -277,6 +296,8 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
             }
         } else {
             this.gc$wasSendingModularInput = false;
+            this.gc$wasSendingControlInput = false;
+            this.gc$lastControlledEntityId = -1;
         }
     }
 
