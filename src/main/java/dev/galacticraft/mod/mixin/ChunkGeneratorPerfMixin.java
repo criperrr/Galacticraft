@@ -37,19 +37,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ChunkGeneratorPerfMixin {
     @Unique
     private static final ThreadLocal<Long> gc$featureStartNano = new ThreadLocal<>();
+    @Unique
+    private static volatile boolean gc$featureArmed = false;
 
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
     private void gc$applyDecorationStart(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
+        if (!GCPerformanceTracker.isEnabled()) return;
+        gc$featureArmed = true;
         gc$featureStartNano.set(System.nanoTime());
     }
 
     @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))
     private void gc$applyDecorationEnd(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
+        if (!gc$featureArmed) return;
         Long start = gc$featureStartNano.get();
-        if (start != null) {
-            long duration = System.nanoTime() - start;
-            String dimension = level.getLevel().dimension().location().toString();
-            GCPerformanceTracker.recordStage(dimension, "features", duration);
-        }
+        if (start == null) return;
+        gc$featureStartNano.remove();
+        if (!GCPerformanceTracker.isEnabled()) return;
+        long duration = System.nanoTime() - start;
+        String dimension = level.getLevel().dimension().location().toString();
+        GCPerformanceTracker.recordStage(dimension, "features", duration);
     }
 }

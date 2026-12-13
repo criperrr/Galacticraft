@@ -45,7 +45,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Registers delta-synced {@link MachineMaintenanceSnapshot} telemetry on every {@link MachineMenu}
  * via MachineLib's {@link MenuData} channel (zero 16-bit truncation, zero manual S2C polling).
  */
-@Mixin(value = MachineMenu.class, remap = false)
+@Mixin(MachineMenu.class)
 public abstract class MachineMenuWearMixin<Machine extends MachineBlockEntity> extends ConfiguredMenu<Machine> implements MachineMaintenanceMenuHost {
     @Unique
     private @NotNull MachineMaintenanceSnapshot gc$maintenanceSnapshot = MachineMaintenanceSnapshot.EMPTY;
@@ -59,7 +59,7 @@ public abstract class MachineMenuWearMixin<Machine extends MachineBlockEntity> e
         return this.gc$maintenanceSnapshot;
     }
 
-    @Inject(method = "registerData", at = @At("TAIL"))
+    @Inject(method = "registerData", at = @At("TAIL"), remap = false)
     private void gc$registerMaintenanceData(@NotNull MenuData data, CallbackInfo ci) {
         if (this.be instanceof MachineMaintenanceHost host && host.gc$getMaintenanceSpec() != null) {
             data.register(

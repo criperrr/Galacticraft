@@ -34,6 +34,8 @@ public class GCPerfCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("gcperf")
                 .executes(context -> {
+                    context.getSource().sendSuccess(() -> Component.literal(
+                            "§6[GCPerf] Telemetry: " + (GCPerformanceTracker.isEnabled() ? "§aON" : "§cOFF (run /gcperf on to enable)")), false);
                     List<String> report = GCPerformanceTracker.buildChatReport();
                     for (String line : report) {
                         context.getSource().sendSuccess(() -> Component.literal(line), false);
@@ -41,6 +43,20 @@ public class GCPerfCommand {
                     GCPerformanceTracker.printPeriodicSummary();
                     return 1;
                 })
+                .then(Commands.literal("on")
+                        .executes(context -> {
+                            GCPerformanceTracker.setEnabled(true);
+                            context.getSource().sendSuccess(() -> Component.literal("§a[GCPerf] Performance telemetry ENABLED."), false);
+                            return 1;
+                        })
+                )
+                .then(Commands.literal("off")
+                        .executes(context -> {
+                            GCPerformanceTracker.setEnabled(false);
+                            context.getSource().sendSuccess(() -> Component.literal("§e[GCPerf] Performance telemetry DISABLED."), false);
+                            return 1;
+                        })
+                )
                 .then(Commands.literal("reset")
                         .executes(context -> {
                             GCPerformanceTracker.reset();

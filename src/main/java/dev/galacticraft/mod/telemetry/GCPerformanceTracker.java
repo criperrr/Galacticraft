@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.telemetry;
 
 import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 
 import java.io.BufferedWriter;
@@ -46,17 +47,35 @@ public final class GCPerformanceTracker {
     private static final RenderMetrics CLIENT_RENDER_METRICS = new RenderMetrics();
     private static final AtomicLong LAST_LOG_TIME = new AtomicLong(System.nanoTime());
     private static final AtomicLong TOTAL_CHUNKS_GENERATED = new AtomicLong(0);
+    private static final Object CSV_LOCK = new Object();
 
+    private static volatile boolean enabled = false;
     private static BufferedWriter csvWriter = null;
     private static boolean csvInitialized = false;
 
     private GCPerformanceTracker() {}
 
-    private static synchronized void initCsv() {
+    public static boolean isEnabled() {
+        return enabled;
+    }
+
+    public static void setEnabled(boolean value) {
+        enabled = value;
+    }
+
+    private static File resolveLogDir() {
+        try {
+            return FabricLoader.getInstance().getGameDir().resolve("logs").toFile();
+        } catch (Throwable ignored) {
+            return new File("logs");
+        }
+    }
+
+    private static void initCsvLocked() {
         if (csvInitialized) return;
         csvInitialized = true;
         try {
-            File logDir = new File("run/logs");
+            File logDir = resolveLogDir();
             if (!logDir.exists()) {
                 logDir.mkdirs();
             }
@@ -72,10 +91,12 @@ public final class GCPerformanceTracker {
     }
 
     public static void recordStage(String dimension, String stage, long nanos) {
+        if (!enabled) return;
         DIMENSION_METRICS.computeIfAbsent(dimension, DimensionMetrics::new).record(stage, nanos);
     }
 
     public static void recordSlowChunk(String dimension, int chunkX, int chunkZ, long totalNanos, long biomesNanos, long noiseNanos, long surfaceNanos, long carverNanos, long featureNanos) {
+        if (!enabled) return;
         TOTAL_CHUNKS_GENERATED.incrementAndGet();
         double totalMs = totalNanos / 1_000_000.0;
         double noiseMs = noiseNanos / 1_000_000.0;
@@ -85,28 +106,33 @@ public final class GCPerformanceTracker {
         double biomesMs = biomesNanos / 1_000_000.0;
 
         if (totalNanos > SLOW_CHUNK_THRESHOLD_NANOS) {
-            LOGGER.warn("[GC-Perf] ⚠️ SLOW CHUNK [{}, {}] in '{}': {:.1f}ms (Noise: {:.1f}ms [{:.0f}%], Carvers: {:.1f}ms [{:.0f}%], Surface: {:.1f}ms [{:.0f}%], Features: {:.1f}ms [{:.0f}%], Biomes: {:.1f}ms [{:.0f}%])",
+            double denom = totalMs > 0.0 ? totalMs : 1.0;
+            LOGGER.warn("{}", String.format(Locale.ROOT,
+                    "[GC-Perf] SLOW CHUNK [%d, %d] in '%s': %.1fms (Noise: %.1fms [%.0f%%], Carvers: %.1fms [%.0f%%], Surface: %.1fms [%.0f%%], Features: %.1fms [%.0f%%], Biomes: %.1fms [%.0f%%])",
                     chunkX, chunkZ, dimension, totalMs,
-                    noiseMs, (noiseMs / totalMs) * 100.0,
-                    carverMs, (carverMs / totalMs) * 100.0,
-                    surfaceMs, (surfaceMs / totalMs) * 100.0,
-                    featureMs, (featureMs / totalMs) * 100.0,
-                    biomesMs, (biomesMs / totalMs) * 100.0);
+                    noiseMs, (noiseMs / denom) * 100.0,
+                    carverMs, (carverMs / denom) * 100.0,
+                    surfaceMs, (surfaceMs / denom) * 100.0,
+                    featureMs, (featureMs / denom) * 100.0,
+                    biomesMs, (biomesMs / denom) * 100.0));
         }
 
-        initCsv();
-        if (csvWriter != null) {
-            try {
-                csvWriter.write(String.format(Locale.ROOT, "%d,%s,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-                        System.currentTimeMillis(), dimension, chunkX, chunkZ, totalMs, noiseMs, carverMs, surfaceMs, featureMs, biomesMs));
-                csvWriter.flush();
-            } catch (IOException ignored) {}
+        synchronized (CSV_LOCK) {
+            initCsvLocked();
+            if (csvWriter != null) {
+                try {
+                    csvWriter.write(String.format(Locale.ROOT, "%d,%s,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
+                            System.currentTimeMillis(), dimension, chunkX, chunkZ, totalMs, noiseMs, carverMs, surfaceMs, featureMs, biomesMs));
+                    csvWriter.flush();
+                } catch (IOException ignored) {}
+            }
         }
 
         checkPeriodicLog();
     }
 
     public static void recordClientRender(String stage, long nanos) {
+        if (!enabled) return;
         CLIENT_RENDER_METRICS.record(stage, nanos);
     }
 
@@ -160,11 +186,11 @@ public final class GCPerformanceTracker {
 
         public String formatSummary() {
             StringBuilder sb = new StringBuilder();
-            sb.append(String.format("Dim: %-25s | Stages:\n", dimension));
+            sb.append(String.format(Locale.ROOT, "Dim: %-25s | Stages:\n", dimension));
             for (Map.Entry<String, RollingStats> entry : stages.entrySet()) {
                 RollingStats stats = entry.getValue();
-                sb.append(String.format("   • %-12s: Avg: %6.2fms | p95: %6.2fms | Max: %6.2fms (samples: %d)\n",
-                        entry.getKey(), stats.getAvgMs(), stats.getP95Ms(), stats.getMaxMs(), stats.count));
+                sb.append(String.format(Locale.ROOT, "   • %-12s: Avg: %6.2fms | p95: %6.2fms | Max: %6.2fms (samples: %d)\n",
+                        entry.getKey(), stats.getAvgMs(), stats.getP95Ms(), stats.getMaxMs(), stats.getCount()));
             }
             return sb.toString();
         }
@@ -174,7 +200,7 @@ public final class GCPerformanceTracker {
             list.add("§eDim: §f" + dimension);
             for (Map.Entry<String, RollingStats> entry : stages.entrySet()) {
                 RollingStats stats = entry.getValue();
-                list.add(String.format("  §7%-10s §aAvg: %.1fms §ep95: %.1fms §cMax: %.1fms",
+                list.add(String.format(Locale.ROOT, "  §7%-10s §aAvg: %.1fms §ep95: %.1fms §cMax: %.1fms",
                         entry.getKey() + ":", stats.getAvgMs(), stats.getP95Ms(), stats.getMaxMs()));
             }
             return list;
@@ -193,7 +219,7 @@ public final class GCPerformanceTracker {
             sb.append("Client Rendering:\n");
             for (Map.Entry<String, RollingStats> entry : stages.entrySet()) {
                 RollingStats stats = entry.getValue();
-                sb.append(String.format("   • %-12s: Avg: %6.2fms | p95: %6.2fms | Max: %6.2fms\n",
+                sb.append(String.format(Locale.ROOT, "   • %-12s: Avg: %6.2fms | p95: %6.2fms | Max: %6.2fms\n",
                         entry.getKey(), stats.getAvgMs(), stats.getP95Ms(), stats.getMaxMs()));
             }
             return sb.toString();
@@ -204,7 +230,7 @@ public final class GCPerformanceTracker {
             list.add("§bClient Render Metrics:");
             for (Map.Entry<String, RollingStats> entry : stages.entrySet()) {
                 RollingStats stats = entry.getValue();
-                list.add(String.format("  §7%-10s §aAvg: %.1fms §ep95: %.1fms §cMax: %.1fms",
+                list.add(String.format(Locale.ROOT, "  §7%-10s §aAvg: %.1fms §ep95: %.1fms §cMax: %.1fms",
                         entry.getKey() + ":", stats.getAvgMs(), stats.getP95Ms(), stats.getMaxMs()));
             }
             return list;
@@ -217,6 +243,10 @@ public final class GCPerformanceTracker {
         private int writeIndex = 0;
         private int count = 0;
         private long maxNanos = 0;
+
+        public synchronized int getCount() {
+            return count;
+        }
 
         public synchronized void record(long nanos) {
             ring[writeIndex] = nanos;

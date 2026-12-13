@@ -22,6 +22,8 @@
 
 package dev.galacticraft.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.machinelib.api.block.entity.ConfiguredBlockEntity;
 import dev.galacticraft.machinelib.api.machine.MachineState;
@@ -40,7 +42,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -50,12 +51,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ConfiguredBlockEntity.class)
 public abstract class ConfiguredBlockEntityWearMixin {
     @Shadow(remap = false)
-    protected abstract @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler);
-
-    @Shadow(remap = false)
     public abstract @NotNull MachineState getState();
 
-    @Redirect(
+    @WrapOperation(
             method = "tickBase",
             remap = false,
             at = @At(
@@ -69,10 +67,11 @@ public abstract class ConfiguredBlockEntityWearMixin {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            ProfilerFiller profiler
+            ProfilerFiller profiler,
+            Operation<MachineStatus> original
     ) {
         if (!(self instanceof MachineMaintenanceHost host) || host.gc$getMaintenanceSpec() == null) {
-            return this.tick(level, pos, state, profiler);
+            return original.call(self, level, pos, state, profiler);
         }
 
         GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
@@ -80,7 +79,7 @@ public abstract class ConfiguredBlockEntityWearMixin {
 
         // Solar panels apply exact per-cell efficiency directly inside AbstractSolarPanelBlockEntity#tick
         if (self instanceof AbstractSolarPanelBlockEntity) {
-            MachineStatus status = this.tick(level, pos, state, profiler);
+            MachineStatus status = original.call(self, level, pos, state, profiler);
             if (status != null && status.getType().isActive()) {
                 host.gc$recordActiveWorkTick(difficulty);
             }
@@ -98,7 +97,7 @@ public abstract class ConfiguredBlockEntityWearMixin {
             }
         }
 
-        MachineStatus status = this.tick(level, pos, state, profiler);
+        MachineStatus status = original.call(self, level, pos, state, profiler);
         if (status != null && status.getType().isActive()) {
             host.gc$recordActiveWorkTick(difficulty);
         }

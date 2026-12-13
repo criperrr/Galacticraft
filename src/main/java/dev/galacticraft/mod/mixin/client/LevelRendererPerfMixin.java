@@ -44,27 +44,33 @@ public abstract class LevelRendererPerfMixin {
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void gc$renderLevelStart(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+        if (!GCPerformanceTracker.isEnabled()) return;
         gc$renderLevelStart = System.nanoTime();
     }
 
     @Inject(method = "renderLevel", at = @At("RETURN"))
     private void gc$renderLevelEnd(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
-        if (gc$renderLevelStart > 0) {
-            long duration = System.nanoTime() - gc$renderLevelStart;
-            GCPerformanceTracker.recordClientRender("level_frame", duration);
-        }
+        long start = gc$renderLevelStart;
+        if (start == 0) return;
+        gc$renderLevelStart = 0;
+        if (!GCPerformanceTracker.isEnabled()) return;
+        long duration = System.nanoTime() - start;
+        GCPerformanceTracker.recordClientRender("level_frame", duration);
     }
 
     @Inject(method = "renderSky", at = @At("HEAD"))
     private void gc$renderSkyStart(Matrix4f matrix4f, Matrix4f projectionMatrix, float tickDelta, Camera camera, boolean thickFog, Runnable fogCallback, CallbackInfo ci) {
+        if (!GCPerformanceTracker.isEnabled()) return;
         gc$renderSkyStart = System.nanoTime();
     }
 
     @Inject(method = "renderSky", at = @At("RETURN"))
     private void gc$renderSkyEnd(Matrix4f matrix4f, Matrix4f projectionMatrix, float tickDelta, Camera camera, boolean thickFog, Runnable fogCallback, CallbackInfo ci) {
-        if (gc$renderSkyStart > 0) {
-            long duration = System.nanoTime() - gc$renderSkyStart;
-            GCPerformanceTracker.recordClientRender("sky_render", duration);
-        }
+        long start = gc$renderSkyStart;
+        if (start == 0) return;
+        gc$renderSkyStart = 0;
+        if (!GCPerformanceTracker.isEnabled()) return;
+        long duration = System.nanoTime() - start;
+        GCPerformanceTracker.recordClientRender("sky_render", duration);
     }
 }

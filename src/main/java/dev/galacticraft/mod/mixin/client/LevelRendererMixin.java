@@ -58,7 +58,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
@@ -100,35 +99,35 @@ public class LevelRendererMixin {
         return original.call(instance, partialTick);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "renderSky",
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionf;)V", ordinal = 0)
     )
-    private void gc$modifyAstroSunsetAzimuth(PoseStack poseStack, Quaternionf quaternion) {
+    private void gc$modifyAstroSunsetAzimuth(PoseStack poseStack, Quaternionf quaternion, Operation<Void> original) {
         if (AstroSkyEngine.isInitialized() && AstroSkyEngine.isOverworld(this.level) && AstroLightingManager.hasComputedLighting()) {
             poseStack.mulPose(Axis.YN.rotation(AstroLightingManager.getSunsetAzimuth()));
         }
-        poseStack.mulPose(quaternion);
+        original.call(poseStack, quaternion);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "renderSky",
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionf;)V", ordinal = 1)
     )
-    private void gc$setAstroSunsetBrightness(PoseStack poseStack, Quaternionf quaternion) {
+    private void gc$setAstroSunsetBrightness(PoseStack poseStack, Quaternionf quaternion, Operation<Void> original) {
         if (AstroSkyEngine.isInitialized() && AstroSkyEngine.isOverworld(this.level) && AstroLightingManager.hasComputedLighting()) {
             float brightness = Mth.sqrt(AstroLightingManager.getSkyBrightness());
             RenderSystem.setShaderColor(brightness, brightness, brightness, 1.0F);
         } else {
-            poseStack.mulPose(quaternion);
+            original.call(poseStack, quaternion);
         }
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "renderSky",
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;last()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;", ordinal = 2)
     )
-    private PoseStack.Pose gc$modifyAstroSkyOrientation(PoseStack matrices) {
+    private PoseStack.Pose gc$modifyAstroSkyOrientation(PoseStack matrices, Operation<PoseStack.Pose> original) {
         if (AstroSkyEngine.isInitialized() && AstroSkyEngine.isOverworld(this.level)) {
             matrices.pushPose();
             matrices.mulPose(Axis.XN.rotationDegrees(this.level.getTimeOfDay(0.0F) * 360.0F));
@@ -140,7 +139,7 @@ public class LevelRendererMixin {
                 return eq;
             }
         }
-        return matrices.last();
+        return original.call(matrices);
     }
 
     @WrapOperation(
