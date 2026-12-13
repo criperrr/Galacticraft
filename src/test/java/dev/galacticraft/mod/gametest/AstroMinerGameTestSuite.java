@@ -290,6 +290,10 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             }
 
             // 2. Load a packed Astro Miner crate and deploy it into vacuum — must build the orbital depot mini-station + launch linked miner!
+            java.util.Set<Integer> preexistingVehicleIds = level.getEntitiesOfClass(
+                    ModularVehicleEntity.class,
+                    new AABB(origin).inflate(16.0)
+            ).stream().map(net.minecraft.world.entity.Entity::getId).collect(java.util.stream.Collectors.toSet());
             ItemStack crate = dev.galacticraft.mod.content.item.VehicleCrateItem.createCrate(
                     VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_ASTRO_MINER)
             );
@@ -303,7 +307,8 @@ public class AstroMinerGameTestSuite implements GalacticraftGameTest {
             }
             List<ModularVehicleEntity> vehicles = level.getEntitiesOfClass(
                     ModularVehicleEntity.class,
-                    new AABB(origin).inflate(16.0)
+                    new AABB(origin).inflate(16.0),
+                    v -> !preexistingVehicleIds.contains(v.getId())
             );
             if (vehicles.isEmpty() || !vehicles.getFirst().isSpaceMiner()) {
                 throw new GameTestAssertException("Expected live ModularVehicleEntity (Astro Miner) spawned in vacuum beside rocket");
