@@ -41,6 +41,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,7 +56,59 @@ public class ReinforcedLaunchPadBlock extends Block {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LANDING_PAD = BooleanProperty.create("landing_pad");
 
-    private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
+    // Precomputed static VoxelShape table [formed: 0..1][part: 0..3][facing2D: 0..3]
+    private static final VoxelShape[][][] SHAPES = new VoxelShape[2][PadPart.values().length][4];
+
+    static {
+        VoxelShape unformedBase = Block.box(0.0, 0.0, 0.0, 16.0, 4.0, 16.0);
+        VoxelShape formedBase = Block.box(0.0, 0.0, 0.0, 16.0, 7.0, 16.0);
+
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            int fIdx = dir.get2DDataValue() & 3;
+            // Unformed (4px deck + 2px perimeter curbs)
+            SHAPES[0][PadPart.STANDALONE.ordinal()][fIdx] = unformedBase;
+            SHAPES[0][PadPart.CENTER.ordinal()][fIdx] = unformedBase;
+            SHAPES[0][PadPart.SIDE.ordinal()][fIdx] = Shapes.or(
+                    unformedBase,
+                    rotateBox(0.0, 4.0, 0.0, 16.0, 6.0, 2.0, dir)
+            );
+            SHAPES[0][PadPart.CORNER.ordinal()][fIdx] = Shapes.or(
+                    unformedBase,
+                    rotateBox(0.0, 4.0, 0.0, 16.0, 6.0, 2.0, dir),
+                    rotateBox(0.0, 4.0, 2.0, 2.0, 6.0, 16.0, dir)
+            );
+
+            // Formed landing pad (7px deck + 2px curbs + 3px corner pedestal)
+            SHAPES[1][PadPart.STANDALONE.ordinal()][fIdx] = formedBase;
+            SHAPES[1][PadPart.CENTER.ordinal()][fIdx] = formedBase;
+            SHAPES[1][PadPart.SIDE.ordinal()][fIdx] = Shapes.or(
+                    formedBase,
+                    rotateBox(0.0, 7.0, 0.0, 16.0, 9.0, 3.0, dir)
+            );
+            SHAPES[1][PadPart.CORNER.ordinal()][fIdx] = Shapes.or(
+                    formedBase,
+                    rotateBox(0.0, 7.0, 0.0, 16.0, 9.0, 3.0, dir),
+                    rotateBox(0.0, 7.0, 3.0, 3.0, 9.0, 16.0, dir),
+                    rotateBox(0.0, 7.0, 0.0, 4.0, 10.0, 4.0, dir)
+            );
+        }
+    }
+
+    private static VoxelShape rotateBox(double x0, double y0, double z0, double x1, double y1, double z1, Direction dir) {
+        return switch (dir) {
+            case EAST -> Block.box(16.0 - z1, y0, x0, 16.0 - z0, y1, x1);
+            case SOUTH -> Block.box(16.0 - x1, y0, 16.0 - z1, 16.0 - x0, y1, 16.0 - z0);
+            case WEST -> Block.box(z0, y0, 16.0 - x1, z1, y1, 16.0 - x0);
+            default -> Block.box(x0, y0, z0, x1, y1, z1);
+        };
+    }
+
+    private static VoxelShape shapeFor(BlockState state) {
+        int formed = state.getValue(LANDING_PAD) ? 1 : 0;
+        int part = state.getValue(PART).ordinal();
+        int facing = state.getValue(FACING).get2DDataValue() & 3;
+        return SHAPES[formed][part][facing];
+    }
 
     public ReinforcedLaunchPadBlock(Properties properties) {
         super(properties);
@@ -72,12 +125,12 @@ public class ReinforcedLaunchPadBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return shapeFor(state);
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return shapeFor(state);
     }
 
     @Override

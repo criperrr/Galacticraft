@@ -25,7 +25,6 @@ package dev.galacticraft.mod.content.block.special.walkway;
 import dev.galacticraft.mod.api.block.PipeShapedBlock;
 import dev.galacticraft.mod.api.block.entity.Connected;
 import dev.galacticraft.mod.util.ConnectingBlockUtil;
-import net.minecraft.Util;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
@@ -35,48 +34,58 @@ import net.minecraft.world.level.block.state.StateHolder;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public interface AbstractWalkwayBlock {
-    // Maps connection state (from PipeShapedBlock.generateAABBIndex()) and walkway facing direction to the right VoxelShape
-    Map<Float, Map<Pair<Integer, Direction>, VoxelShape>> SHAPES = new HashMap<>();
+    // Thread-safe precomputed lookup tables [connectionMask: 0..63][facingOrdinal: 0..5]
+    VoxelShape[][] STANDARD_SHAPES = buildShapeTable(0.125F);
+    VoxelShape[][] HEAVY_SHAPES = buildShapeTable(0.1875F);
+    ConcurrentHashMap<Float, VoxelShape[][]> CUSTOM_SHAPES = new ConcurrentHashMap<>();
 
     static @NotNull VoxelShape getShape(Connected connected, BlockState blockState) {
-        return getShape(connected, blockState, 0.125f);
+        return STANDARD_SHAPES[PipeShapedBlock.generateAABBIndex(connected)][blockState.getValue(BlockStateProperties.FACING).ordinal()];
     }
 
     static @NotNull VoxelShape getShape(Connected connected, BlockState blockState, float pipeRadius) {
-        return getShapes(pipeRadius).get(Pair.of(PipeShapedBlock.generateAABBIndex(connected), blockState.getValue(BlockStateProperties.FACING)));
+        return getShapeTable(pipeRadius)[PipeShapedBlock.generateAABBIndex(connected)][blockState.getValue(BlockStateProperties.FACING).ordinal()];
     }
 
     // Returns a shape with all connections active
     // Should be used when no block entity is available, like when the game is checking if the player is obstructing placement
     static @NotNull VoxelShape getShape(BlockState blockState) {
-        return getShape(blockState, 0.125f);
+        return STANDARD_SHAPES[63][blockState.getValue(BlockStateProperties.FACING).ordinal()];
     }
 
     static @NotNull VoxelShape getShape(BlockState blockState, float pipeRadius) {
-        return getShapes(pipeRadius).get(Pair.of(63, blockState.getValue(BlockStateProperties.FACING)));
+        return getShapeTable(pipeRadius)[63][blockState.getValue(BlockStateProperties.FACING).ordinal()];
     }
 
-    static Map<Pair<Integer, Direction>, VoxelShape> getShapes(float pipeRadius) {
-        return SHAPES.computeIfAbsent(pipeRadius, radius -> Util.make(new HashMap<>(), map -> {
-            VoxelShape[] pipeShapes = PipeShapedBlock.makeShapes(radius);
+    static VoxelShape[][] getShapeTable(float pipeRadius) {
+        if (pipeRadius == 0.125F) {
+            return STANDARD_SHAPES;
+        }
+        if (pipeRadius == 0.1875F) {
+            return HEAVY_SHAPES;
+        }
+        return CUSTOM_SHAPES.computeIfAbsent(pipeRadius, AbstractWalkwayBlock::buildShapeTable);
+    }
 
-            for (int pipeAabb = 0; pipeAabb < Math.pow(2, 6); pipeAabb++) {
-                for (Direction platformDirection : Direction.values()) {
-                    int withCenterWire = pipeAabb | (1 << platformDirection.ordinal());
-                    map.put(Pair.of(pipeAabb, platformDirection), Shapes.or(
-                            pipeShapes[withCenterWire],
-                            ConnectingBlockUtil.WALKWAY_SHAPES.get(platformDirection)
-                    ));
-                }
+    private static VoxelShape[][] buildShapeTable(float radius) {
+        VoxelShape[] pipeShapes = PipeShapedBlock.makeShapes(radius);
+        Direction[] dirs = Direction.values();
+        VoxelShape[][] table = new VoxelShape[64][dirs.length];
+        for (int pipeAabb = 0; pipeAabb < 64; pipeAabb++) {
+            for (Direction platformDirection : dirs) {
+                int withCenterWire = pipeAabb | (1 << platformDirection.ordinal());
+                table[pipeAabb][platformDirection.ordinal()] = Shapes.or(
+                        pipeShapes[withCenterWire],
+                        ConnectingBlockUtil.WALKWAY_SHAPES.get(platformDirection)
+                );
             }
-        }));
+        }
+        return table;
     }
 
     static @NotNull BlockState applyStateForPlacement(BlockState state, BlockPlaceContext context) {

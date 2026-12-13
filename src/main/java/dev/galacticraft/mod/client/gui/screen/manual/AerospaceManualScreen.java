@@ -1181,7 +1181,9 @@ public class AerospaceManualScreen extends Screen {
         if (items.length == 0) {
             return ItemStack.EMPTY;
         }
-        int idx = (int) ((System.currentTimeMillis() / 1000L) % items.length);
+        Minecraft mc = Minecraft.getInstance();
+        long step = (mc != null && mc.level != null) ? (mc.level.getGameTime() / 20L) : 0L;
+        int idx = (int) Math.floorMod(step, items.length);
         return items[idx];
     }
 

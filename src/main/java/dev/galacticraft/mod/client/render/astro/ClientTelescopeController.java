@@ -328,7 +328,7 @@ public final class ClientTelescopeController {
         // Real atmospheric turbulence & seeing shimmer (strongly suppressed by Adaptive Optics)
         if (airmass > 0.05F) {
             float turbAmp = airmass * (auxDriveType == ObservatoryTelescopeBlockEntity.AUX_ADAPTIVE_OPTICS ? 0.008F : 0.032F);
-            double t = System.currentTimeMillis() * 0.0045;
+            double t = (Math.floorMod(mc.level.getGameTime(), 72_000L)) * 0.225;
             aimYaw = Mth.wrapDegrees(aimYaw + (float) (Math.sin(t * 2.3) * turbAmp));
             aimPitch = Mth.clamp(aimPitch + (float) (Math.cos(t * 1.9) * turbAmp), -89.5F, -1.5F);
         }
@@ -356,7 +356,7 @@ public final class ClientTelescopeController {
             float targetFocus = idealFocusFor(currentTarget);
             // Atmospheric seeing gently shifts optimal focus unless Adaptive Optics installed
             if (airmass > 0.05F && auxDriveType != ObservatoryTelescopeBlockEntity.AUX_ADAPTIVE_OPTICS) {
-                targetFocus += (float) Math.sin(System.currentTimeMillis() * 0.0022) * airmass * 3.2F;
+                targetFocus += (float) Math.sin(Math.floorMod(mc.level.getGameTime(), 72_000L) * 0.11) * airmass * 3.2F;
             }
             float focusDiff = Math.abs(focusRing - targetFocus);
             float focusTolerance = opticsTier >= 1 ? 8.0F : 5.5F;

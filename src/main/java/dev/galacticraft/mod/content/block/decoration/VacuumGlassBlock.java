@@ -36,11 +36,91 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class VacuumGlassBlock extends Block {
+    private static final VoxelShape PANEL_EW = Block.box(0.0, 0.0, 4.0, 16.0, 16.0, 12.0);
+    private static final VoxelShape PANEL_NS = Block.box(4.0, 0.0, 0.0, 12.0, 16.0, 16.0);
+    private static final VoxelShape ARM_N = Block.box(4.0, 0.0, 0.0, 12.0, 16.0, 4.0);
+    private static final VoxelShape ARM_S = Block.box(4.0, 0.0, 12.0, 12.0, 16.0, 16.0);
+    private static final VoxelShape ARM_W = Block.box(0.0, 0.0, 4.0, 4.0, 16.0, 12.0);
+    private static final VoxelShape ARM_E = Block.box(12.0, 0.0, 4.0, 16.0, 16.0, 12.0);
+
+    // 45-degree diagonal corner frames matching VacuumGlassBakedModel.emitCornerPane/emitCornerBasePlate
+    private static final VoxelShape CORNER_NE = Shapes.or(
+            Block.box(4.0, 0.0, 0.0, 12.0, 16.0, 6.0),
+            Block.box(7.0, 0.0, 1.0, 15.0, 16.0, 9.0),
+            Block.box(10.0, 0.0, 4.0, 16.0, 16.0, 12.0)
+    );
+    private static final VoxelShape CORNER_NW = Shapes.or(
+            Block.box(4.0, 0.0, 0.0, 12.0, 16.0, 6.0),
+            Block.box(1.0, 0.0, 1.0, 9.0, 16.0, 9.0),
+            Block.box(0.0, 0.0, 4.0, 6.0, 16.0, 12.0)
+    );
+    private static final VoxelShape CORNER_SE = Shapes.or(
+            Block.box(4.0, 0.0, 10.0, 12.0, 16.0, 16.0),
+            Block.box(7.0, 0.0, 7.0, 15.0, 16.0, 15.0),
+            Block.box(10.0, 0.0, 4.0, 16.0, 16.0, 12.0)
+    );
+    private static final VoxelShape CORNER_SW = Shapes.or(
+            Block.box(4.0, 0.0, 10.0, 12.0, 16.0, 16.0),
+            Block.box(1.0, 0.0, 7.0, 9.0, 16.0, 15.0),
+            Block.box(0.0, 0.0, 4.0, 6.0, 16.0, 12.0)
+    );
+    private static final VoxelShape CROSS_SHAPE = Shapes.or(PANEL_EW, PANEL_NS);
+
+    /**
+     * Static lookup table indexed by {@code (axis == Z ? 16 : 0) | (N?1:0) | (E?2:0) | (S?4:0) | (W?8:0)}.
+     */
+    private static final VoxelShape[] SHAPES = new VoxelShape[32];
+
+    static {
+        for (int mask = 0; mask < 32; mask++) {
+            boolean axisZ = (mask & 16) != 0;
+            boolean n = (mask & 1) != 0;
+            boolean e = (mask & 2) != 0;
+            boolean s = (mask & 4) != 0;
+            boolean w = (mask & 8) != 0;
+            int count = (n ? 1 : 0) + (e ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0);
+            VoxelShape shape;
+            if (count == 0) {
+                shape = axisZ ? PANEL_NS : PANEL_EW;
+            } else if (count == 1) {
+                shape = (e || w) ? PANEL_EW : PANEL_NS;
+            } else if (count == 2) {
+                if (e && w) {
+                    shape = PANEL_EW;
+                } else if (n && s) {
+                    shape = PANEL_NS;
+                } else if (n && e) {
+                    shape = CORNER_NE;
+                } else if (n && w) {
+                    shape = CORNER_NW;
+                } else if (s && e) {
+                    shape = CORNER_SE;
+                } else {
+                    shape = CORNER_SW;
+                }
+            } else if (count == 3) {
+                if (!n) {
+                    shape = Shapes.or(PANEL_EW, ARM_S);
+                } else if (!s) {
+                    shape = Shapes.or(PANEL_EW, ARM_N);
+                } else if (!w) {
+                    shape = Shapes.or(PANEL_NS, ARM_E);
+                } else {
+                    shape = Shapes.or(PANEL_NS, ARM_W);
+                }
+            } else {
+                shape = CROSS_SHAPE;
+            }
+            SHAPES[mask] = shape;
+        }
+    }
+
     public VacuumGlassBlock(Properties settings) {
         super(settings);
         this.registerDefaultState(this.stateDefinition.any()
@@ -105,8 +185,10 @@ public class VacuumGlassBlock extends Block {
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         super.neighborChanged(state, level, pos, sourceBlock, sourcePos, notify);
         Direction direction = Direction.fromDelta(sourcePos.getX() - pos.getX(), sourcePos.getY() - pos.getY(), sourcePos.getZ() - pos.getZ());
+        if (direction == null) {
+            return;
+        }
         BlockState neighbor = level.getBlockState(sourcePos);
-        assert direction != null;
         boolean connect = neighbor.getBlock() == this;
         if (connect && direction.getAxis().isVertical()) {
             connect = (neighbor.getValue(BlockStateProperties.NORTH) == state.getValue(BlockStateProperties.NORTH)
@@ -116,10 +198,14 @@ public class VacuumGlassBlock extends Block {
         }
 
         BlockState state1 = state.setValue(propertyFromDirection(direction), connect);
-        Direction.Axis axis = calculateAxis(state);
-        if (axis != null) state1 = state1.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+        Direction.Axis axis = calculateAxis(state1);
+        if (axis != null) {
+            state1 = state1.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+        }
 
-        level.setBlockAndUpdate(pos, state1);
+        if (state1 != state) {
+            level.setBlockAndUpdate(pos, state1);
+        }
     }
 
     private static @Nullable Direction.Axis calculateAxis(BlockState neighbor) {
@@ -136,22 +222,67 @@ public class VacuumGlassBlock extends Block {
     }
 
     @Override
-    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return super.getShape(state, world, pos, context);
+    public @NotNull VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        int mask = (state.getValue(BlockStateProperties.HORIZONTAL_AXIS) == Direction.Axis.Z ? 16 : 0)
+                | (state.getValue(BlockStateProperties.NORTH) ? 1 : 0)
+                | (state.getValue(BlockStateProperties.EAST) ? 2 : 0)
+                | (state.getValue(BlockStateProperties.SOUTH) ? 4 : 0)
+                | (state.getValue(BlockStateProperties.WEST) ? 8 : 0);
+        return SHAPES[mask];
+    }
+
+    @Override
+    protected @NotNull VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Shapes.empty();
+    }
+
+    @Override
+    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+        return 1.0F;
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return true;
     }
 
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState placed = super.getStateForPlacement(ctx);
+        if (placed == null) {
+            return null;
+        }
+        Direction.Axis defaultAxis = ctx.getHorizontalDirection().getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+        placed = placed.setValue(BlockStateProperties.HORIZONTAL_AXIS, defaultAxis);
+
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         Level level = ctx.getLevel();
+        BlockPos origin = ctx.getClickedPos();
         for (Direction direction : Constant.Misc.HORIZONTALS) {
-            BlockState state = level.getBlockState(pos.setWithOffset(ctx.getClickedPos(), direction));
-            if (state.getBlock() == this) {
-                return super.getStateForPlacement(ctx).setValue(propertyFromDirection(direction), true);
+            BlockState neighbor = level.getBlockState(cursor.setWithOffset(origin, direction));
+            if (neighbor.getBlock() == this) {
+                placed = placed.setValue(propertyFromDirection(direction), true);
             }
         }
-        return super.getStateForPlacement(ctx).setValue(BlockStateProperties.HORIZONTAL_AXIS, ctx.getHorizontalDirection().getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X);
+        Direction.Axis axis = calculateAxis(placed);
+        if (axis != null) {
+            placed = placed.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+        }
+        for (Direction vertical : new Direction[]{Direction.UP, Direction.DOWN}) {
+            BlockState neighbor = level.getBlockState(cursor.setWithOffset(origin, vertical));
+            if (neighbor.getBlock() == this) {
+                boolean connectV = (neighbor.getValue(BlockStateProperties.NORTH) == placed.getValue(BlockStateProperties.NORTH)
+                        && neighbor.getValue(BlockStateProperties.EAST) == placed.getValue(BlockStateProperties.EAST)
+                        && neighbor.getValue(BlockStateProperties.SOUTH) == placed.getValue(BlockStateProperties.SOUTH)
+                        && neighbor.getValue(BlockStateProperties.WEST) == placed.getValue(BlockStateProperties.WEST))
+                        || (axis != null && axis == calculateAxis(neighbor));
+                if (connectV) {
+                    placed = placed.setValue(propertyFromDirection(vertical), true);
+                }
+            }
+        }
+        return placed;
     }
 
     private static BooleanProperty propertyFromDirection(@NotNull Direction direction) {

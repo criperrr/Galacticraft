@@ -146,11 +146,23 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
 
     @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
+        boolean active = this.menu.getEffectiveProgress() > 0;
+        boolean enabled = this.menu.redstoneMode.isActive(this.menu.state.isPowered());
+        int ledColor = !enabled
+                ? dev.galacticraft.mod.client.gui.theme.GCGuiTheme.CORAL
+                : (active ? dev.galacticraft.mod.client.gui.theme.GCGuiTheme.EMERALD : dev.galacticraft.mod.client.gui.theme.GCGuiTheme.CYAN);
+        float partial = this.minecraft != null ? this.minecraft.getTimer().getGameTimeDeltaPartialTick(false) : 0.0F;
+        float animSec = dev.galacticraft.mod.client.gui.theme.GCGuiAnimator.getCalmSeconds(
+                this.minecraft != null ? this.minecraft.level : null, partial
+        );
+        dev.galacticraft.mod.client.gui.theme.GCGuiTheme.drawStatusLed(graphics, 8, 6, ledColor, animSec);
+
         RocketPartCategory category = this.menu.be != null ? this.menu.be.getActiveSchematicCategory() : null;
         String headerTitle = category != null
-                ? "MONTADOR // " + categoryTitlePt(category)
-                : "MONTADOR AEROESPACIAL";
-        graphics.drawCenteredString(this.font, headerTitle, this.imageWidth / 2, 4, COLOR_TEXT_TITLE);
+                ? Component.translatable("ui.galacticraft.part_assembler.title_category", categoryTitleLocalized(category)).getString()
+                : Component.translatable("ui.galacticraft.part_assembler.title").getString();
+        String clipped = this.font.plainSubstrByWidth(headerTitle, this.imageWidth - 26);
+        graphics.drawCenteredString(this.font, clipped, this.imageWidth / 2 + 4, 4, COLOR_TEXT_TITLE);
     }
 
     private int getLeftPanelWidth() {
@@ -492,13 +504,15 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
 
         // 3D header buttons tooltips
         if (this.resetViewButton != null && this.resetViewButton.visible && this.resetViewButton.isHovered()) {
-            graphics.renderTooltip(this.font, Component.literal("Resetar Câmera 3D"), mouseX, mouseY);
+            graphics.renderTooltip(this.font, Component.translatable("ui.galacticraft.part_assembler.reset_camera"), mouseX, mouseY);
             return;
         }
         if (this.animToggleButton != null && this.animToggleButton.visible && this.animToggleButton.isHovered()) {
             Component msg = this.animToggleButton.active
-                    ? Component.literal(this.previewAnimEnabled ? "Pausar Animação 3D" : "Testar Animação 3D")
-                    : Component.literal("Peça sem animação").withStyle(ChatFormatting.GRAY);
+                    ? Component.translatable(this.previewAnimEnabled
+                            ? "ui.galacticraft.part_assembler.pause_anim"
+                            : "ui.galacticraft.part_assembler.test_anim")
+                    : Component.translatable("ui.galacticraft.part_assembler.no_anim").withStyle(ChatFormatting.GRAY);
             graphics.renderTooltip(this.font, msg, mouseX, mouseY);
             return;
         }
@@ -508,7 +522,7 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
             if (button != null && button.visible && button.isHovered()) {
                 graphics.renderTooltip(
                         this.font,
-                        Component.literal("Livery: ").withStyle(ChatFormatting.GRAY)
+                        Component.translatable("ui.galacticraft.part_assembler.livery_prefix").withStyle(ChatFormatting.GRAY)
                                 .append(Component.literal(button.livery.displayName()).withStyle(ChatFormatting.WHITE)),
                         mouseX,
                         mouseY
@@ -525,8 +539,12 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
             if (family != null) {
                 List<Component> lines = List.of(
                         Component.literal(family.displayName()).withStyle(ChatFormatting.AQUA),
-                        Component.literal(family.variants().size() + (family.variants().size() == 1 ? " variant" : " parametric variants"))
-                                .withStyle(ChatFormatting.GRAY)
+                        Component.translatable(
+                                family.variants().size() == 1
+                                        ? "ui.galacticraft.part_assembler.variant_single"
+                                        : "ui.galacticraft.part_assembler.variants_plural",
+                                family.variants().size()
+                        ).withStyle(ChatFormatting.GRAY)
                 );
                 graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
                 return;
@@ -559,10 +577,10 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         List<Component> lines = new ArrayList<>(4);
         lines.add(Component.literal(req.hudName()).withStyle(ChatFormatting.AQUA));
         lines.add(Component.literal(req.description()).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.literal("Quantidade base: ").withStyle(ChatFormatting.DARK_GRAY)
+        lines.add(Component.translatable("ui.galacticraft.part_assembler.base_qty").withStyle(ChatFormatting.DARK_GRAY)
                 .append(Component.literal(required + "x").withStyle(ChatFormatting.GOLD)));
         int optionCount = req.acceptedProfiles().size();
-        lines.add(Component.literal(optionCount + " materiais aceitos (consulte o Comp\u00eandio)")
+        lines.add(Component.translatable("ui.galacticraft.part_assembler.accepted_materials", optionCount)
                 .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
     }
@@ -636,7 +654,10 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         // Header bar
         graphics.fill(lx + 2, ly + 2, lx + lw - 2, ly + 17, COLOR_BG_HEADER);
         graphics.fill(lx + 2, ly + 16, lx + lw - 2, ly + 17, COLOR_ACCENT_CYAN);
-        String header = this.font.plainSubstrByWidth("PE\u00c7AS: " + categoryTitlePt(category), lw - 8);
+        String header = this.font.plainSubstrByWidth(
+                Component.translatable("ui.galacticraft.part_assembler.parts_header", categoryTitleLocalized(category)).getString(),
+                lw - 8
+        );
         graphics.drawString(this.font, header, lx + 5, ly + 5, COLOR_TEXT_TITLE, false);
 
         // Collect active slot indices in order
@@ -721,7 +742,10 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
                     int matColor = 0xFF000000 | installedProfile.rgbColor();
                     graphics.drawString(this.font, matLine, cardX + 3, descY, matColor, false);
                 } else if (!present.isEmpty()) {
-                    String errLine = this.font.plainSubstrByWidth("Material incompat\u00edvel!", cardW - 6);
+                    String errLine = this.font.plainSubstrByWidth(
+                            Component.translatable("ui.galacticraft.part_assembler.incompatible_material").getString(),
+                            cardW - 6
+                    );
                     graphics.drawString(this.font, errLine, cardX + 3, descY, COLOR_TEXT_BAD, false);
                 } else {
                     String descLine = this.font.plainSubstrByWidth(req.description(), cardW - 6);
@@ -740,8 +764,8 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         graphics.fill(lx + 4, footY, lx + lw - 4, ly + lh - 4, 0xFF0C1726);
         graphics.renderOutline(lx + 4, footY, lw - 8, footerH - 4, COLOR_BORDER_SECTION);
         String readyText = filledCount == activeIndices.size()
-                ? "\u2713 PRONTO (" + filledCount + "/" + activeIndices.size() + ")"
-                : "Slots: " + filledCount + "/" + activeIndices.size() + " prontos";
+                ? Component.translatable("ui.galacticraft.part_assembler.ready_count", filledCount, activeIndices.size()).getString()
+                : Component.translatable("ui.galacticraft.part_assembler.slots_ready", filledCount, activeIndices.size()).getString();
         int readyColor = filledCount == activeIndices.size() ? COLOR_TEXT_OK : COLOR_TEXT_SKY;
         graphics.drawCenteredString(this.font, readyText, lx + lw / 2, footY + 2, readyColor);
     }
@@ -815,15 +839,8 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         }
     }
 
-    private static String categoryTitlePt(RocketPartCategory category) {
-        return switch (category) {
-            case COMMAND -> "C\u00c1PSULA";
-            case ENGINE -> "MOTOR";
-            case TANK -> "TANQUE";
-            case ADAPTER -> "ADAPTADOR";
-            case PAYLOAD -> "CARGA";
-            case UTILITY -> "UTILIDADE";
-        };
+    private static String categoryTitleLocalized(RocketPartCategory category) {
+        return Component.translatable("ui.galacticraft.part_assembler.category." + category.name().toLowerCase(Locale.ROOT)).getString();
     }
 
     private void renderConfiguratorSidePanel(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -896,7 +913,7 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         pose.pushPose();
         pose.translate(0.0F, 0.0F, PREVIEW_HUD_Z);
         if (!rendered3d) {
-            graphics.drawCenteredString(this.font, "Sem Modelo 3D", vpX + vpW / 2, vpY + vpH / 2 - 4, COLOR_TEXT_MUTED);
+            graphics.drawCenteredString(this.font, Component.translatable("ui.galacticraft.part_assembler.no_3d_model"), vpX + vpW / 2, vpY + vpH / 2 - 4, COLOR_TEXT_MUTED);
         }
 
         int progress = this.menu.getEffectiveProgress();
@@ -908,10 +925,10 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
             if (barW > 0) {
                 graphics.fill(vpX + 3, vpY + vpH - 4, vpX + 3 + barW, vpY + vpH - 2, COLOR_TEXT_OK);
             }
-            String pctText = "MONTANDO " + Math.round(ratio * 100.0F) + "%";
+            String pctText = Component.translatable("ui.galacticraft.part_assembler.assembling_pct", Math.round(ratio * 100.0F)).getString();
             graphics.drawString(this.font, pctText, vpX + 4, vpY + 3, COLOR_TEXT_OK, true);
         } else if (previewHovered) {
-            String hint = "Arraste/Scroll";
+            String hint = Component.translatable("ui.galacticraft.part_assembler.drag_scroll").getString();
             graphics.drawString(this.font, hint, vpX + vpW - 4 - this.font.width(hint), vpY + 3, COLOR_TEXT_SKY, true);
         }
 
@@ -937,7 +954,7 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
                     graphics,
                     px,
                     cy + 18,
-                    "Diam:",
+                    Component.translatable("ui.galacticraft.part_assembler.diam").getString(),
                     config.radial() ? "1x1 R" : (config.diameter() + "x" + config.diameter())
             );
             if (this.showTopDiameterRow) {
@@ -945,7 +962,7 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
                         graphics,
                         px,
                         cy + 35,
-                        "Top:",
+                        Component.translatable("ui.galacticraft.part_assembler.top").getString(),
                         config.topDiameter() + "x" + config.topDiameter()
                 );
             }
@@ -953,14 +970,14 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
                     graphics,
                     px,
                     cy + this.currentHeightOffset,
-                    "Height:",
+                    Component.translatable("ui.galacticraft.part_assembler.height").getString(),
                     config.heightBlocks() + "b"
             );
         } else {
             int fixedY = cy + 20;
             graphics.fill(px + 5, fixedY, px + PANEL_WIDTH - 5, fixedY + 42, COLOR_BG_INSET);
             graphics.renderOutline(px + 5, fixedY, PANEL_WIDTH - 10, 42, COLOR_BORDER_SECTION);
-            graphics.drawCenteredString(this.font, "Fixed Dimensions", px + PANEL_WIDTH / 2, fixedY + 9, COLOR_TEXT_MUTED);
+            graphics.drawCenteredString(this.font, Component.translatable("ui.galacticraft.part_assembler.fixed_dims"), px + PANEL_WIDTH / 2, fixedY + 9, COLOR_TEXT_MUTED);
             String dimSummary = config.radial()
                     ? String.format(Locale.ROOT, "1x1 Radial, %db", config.heightBlocks())
                     : config.diameter() != config.topDiameter()
@@ -1076,11 +1093,11 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         } else if (config.walkableInterior()) {
             graphics.fill(statsX + 3, badgeY, statsX + statsW - 3, badgeY + 12, 0xFF143826);
             graphics.renderOutline(statsX + 3, badgeY, statsW - 6, 12, 0xFF34D399);
-            graphics.drawCenteredString(this.font, "Walkable Interior", statsX + statsW / 2, badgeY + 2, COLOR_TEXT_OK);
+            graphics.drawCenteredString(this.font, Component.translatable("ui.galacticraft.part_assembler.walkable_interior"), statsX + statsW / 2, badgeY + 2, COLOR_TEXT_OK);
         } else if (config.radial()) {
             graphics.fill(statsX + 3, badgeY, statsX + statsW - 3, badgeY + 12, 0xFF123344);
             graphics.renderOutline(statsX + 3, badgeY, statsW - 6, 12, 0xFF38BDF8);
-            graphics.drawCenteredString(this.font, "Radial Mount", statsX + statsW / 2, badgeY + 2, COLOR_TEXT_SKY);
+            graphics.drawCenteredString(this.font, Component.translatable("ui.galacticraft.part_assembler.radial_mount"), statsX + statsW / 2, badgeY + 2, COLOR_TEXT_SKY);
         } else {
             String dimLine = config.diameter() != config.topDiameter()
                     ? String.format(Locale.ROOT, "%dx%d->%dx%d | %db", config.diameter(), config.diameter(), config.topDiameter(), config.topDiameter(), config.heightBlocks())
@@ -1361,7 +1378,9 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         RocketPartStats live = liveCost.stats();
         boolean modified = !composition.isEmpty();
 
-        lines.add(Component.literal(modified ? "Live Material Telemetry Preview" : "Baseline Part Telemetry")
+        lines.add(Component.translatable(modified
+                        ? "ui.galacticraft.part_assembler.telemetry_live"
+                        : "ui.galacticraft.part_assembler.telemetry_base")
                 .withStyle(ChatFormatting.AQUA));
 
         lines.add(formatComparisonLine("Dry Mass", String.format(Locale.ROOT, "%.1f kg", live.dryWeightKg()),
@@ -1402,7 +1421,7 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         if (modified) {
             List<RocketMaterialTrait> traits = composition.allTraits();
             if (!traits.isEmpty()) {
-                lines.add(Component.literal("Active Engineering Traits:").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("ui.galacticraft.part_assembler.active_traits").withStyle(ChatFormatting.GRAY));
                 for (RocketMaterialTrait trait : traits) {
                     lines.add(Component.literal(" \u2726 [" + trait.displayName() + "]")
                             .setStyle(Style.EMPTY.withColor(trait.rgbColor())));
@@ -1410,7 +1429,7 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
                 }
             }
         } else {
-            lines.add(Component.literal("Place materials in the grid to preview stats")
+            lines.add(Component.translatable("ui.galacticraft.part_assembler.place_materials_hint")
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
         return lines;
