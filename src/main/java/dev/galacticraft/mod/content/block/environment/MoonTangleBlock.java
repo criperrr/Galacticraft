@@ -46,7 +46,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -70,16 +69,21 @@ public class MoonTangleBlock extends Block implements BonemealableBlock {
 
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
 
+    private static final VoxelShape STEM_SHAPE = box(4, 0, 4, 12, 16, 12);
+    private static final VoxelShape FRUIT_TOP_SHAPE = Shapes.or(box(2, 0, 2, 14, 12, 14), box(4, 12, 4, 12, 16, 12));
+    private static final VoxelShape FRUIT_BOTTOM_SHAPE = Shapes.or(box(2, 12, 2, 14, 16, 14), box(6, 3, 6, 10, 12, 10));
+
     public MoonTangleBlock(Properties props) {
         super(props);
         this.registerDefaultState(this.stateDefinition.any().setValue(PART, Part.END));
     }
 
-    @Override public @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+    @Override
+    public @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return switch (state.getValue(PART)) {
-            case MIDDLE, END -> box(4,0,4,12,16,12);
-            case FRUIT_TOP -> Shapes.joinUnoptimized(box(2,0,2,14,12,14), box(4,12,4, 12, 16, 12), BooleanOp.OR);
-            case FRUIT_BOTTOM -> Shapes.joinUnoptimized(box(2,12,2,14,16,14), box(6,3,6,10,12,10), BooleanOp.OR);
+            case MIDDLE, END -> STEM_SHAPE;
+            case FRUIT_TOP -> FRUIT_TOP_SHAPE;
+            case FRUIT_BOTTOM -> FRUIT_BOTTOM_SHAPE;
         };
     }
 

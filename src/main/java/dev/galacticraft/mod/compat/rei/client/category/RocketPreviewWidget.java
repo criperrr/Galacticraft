@@ -23,9 +23,8 @@
 package dev.galacticraft.mod.compat.rei.client.category;
 
 import dev.galacticraft.mod.client.gui.screen.ingame.RocketWorkbenchScreen;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
-import me.shedaniel.math.Point;
-import me.shedaniel.rei.api.client.REIRuntime;
 import me.shedaniel.rei.api.client.gui.widgets.Widget;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -35,30 +34,23 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.List;
 
-import static dev.galacticraft.mod.Constant.RocketWorkbench.*;
-
 public class RocketPreviewWidget extends Widget {
-    private final int previewX, previewY, rocketX, rocketY;
-    private final RocketEntity entity;
+    private final int rocketX;
+    private final int rocketY;
 
-    public RocketPreviewWidget(Point startPoint, RocketEntity entity) {
-        this.previewX = startPoint.x + PREVIEW_X;
-        this.previewY = startPoint.y + PREVIEW_Y;
-        this.rocketX = startPoint.x + ROCKET_X;
-        this.rocketY = startPoint.y + ROCKET_Y;
-        this.entity = entity;
+    public RocketPreviewWidget(int rocketX, int rocketY) {
+        this.rocketX = rocketX;
+        this.rocketY = rocketY;
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        if (REIRuntime.getInstance().isDarkThemeEnabled()) {
-            graphics.blit(SCREEN_TEXTURE, this.previewX, this.previewY, PREVIEW_DARK_U, PREVIEW_DARK_V, PREVIEW_WIDTH, PREVIEW_HEIGHT);
-        } else {
-            graphics.blit(SCREEN_TEXTURE, this.previewX, this.previewY, PREVIEW_U, PREVIEW_V, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        RocketEntity entity = AerospaceRecipeCard.getPreviewRocketEntity();
+        if (entity == null) {
+            return;
         }
-
-        this.entity.setYRot(this.entity.getYRot() + delta);
-        RocketWorkbenchScreen.renderEntityInInventory(graphics, this.rocketX, this.rocketY, 15, SmithingScreen.ARMOR_STAND_ANGLE, null, this.entity);
+        entity.setYRot((AerospaceRecipeCard.calmSeconds() * 35.0F) % 360.0F);
+        RocketWorkbenchScreen.renderEntityInInventory(graphics, this.rocketX, this.rocketY, 15, SmithingScreen.ARMOR_STAND_ANGLE, null, entity);
     }
 
     @Override
@@ -73,7 +65,6 @@ public class RocketPreviewWidget extends Widget {
 
     @Override
     public void setDragging(boolean dragging) {
-
     }
 
     @Nullable
@@ -84,6 +75,5 @@ public class RocketPreviewWidget extends Widget {
 
     @Override
     public void setFocused(@Nullable GuiEventListener focused) {
-
     }
 }

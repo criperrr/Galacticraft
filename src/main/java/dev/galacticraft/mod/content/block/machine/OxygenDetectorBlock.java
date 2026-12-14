@@ -45,6 +45,9 @@ public class OxygenDetectorBlock extends MachineBlock {
 
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)) {
+            return GCMachineShapes.detectorForFacing(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING));
+        }
         return GCMachineShapes.DETECTOR_SHAPE;
     }
 

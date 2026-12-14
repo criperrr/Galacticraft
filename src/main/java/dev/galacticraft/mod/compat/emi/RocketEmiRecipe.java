@@ -27,38 +27,32 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.WidgetHolder;
-import dev.galacticraft.mod.content.GCEntityTypes;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.recipe.RocketRecipe;
-import net.minecraft.client.Minecraft;
+import dev.galacticraft.mod.util.Translations.RecipeCategory;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
+
+import java.util.List;
 
 import static dev.galacticraft.mod.Constant.RocketWorkbench.*;
 
 public class RocketEmiRecipe extends BasicEmiRecipe {
-    private static final int CHEST_SLOT_X = CHEST_X - RECIPE_VIEWER_X - 1;
-    private static final int CHEST_SLOT_Y = CHEST_Y - RECIPE_VIEWER_Y - 1;
-    private static final int OUTPUT_SLOT_X = OUTPUT_X - RECIPE_VIEWER_X - 1;
-    private static final int OUTPUT_SLOT_Y = OUTPUT_Y - RECIPE_VIEWER_Y - 1;
-    private static final int OUTPUT_BORDER_X = OUTPUT_X - OUTPUT_X_OFFSET - RECIPE_VIEWER_X;
-    private static final int OUTPUT_BORDER_Y = OUTPUT_Y - OUTPUT_Y_OFFSET - RECIPE_VIEWER_Y;
-    private static final int PREVIEW_BACKGROUND_X = PREVIEW_X - RECIPE_VIEWER_X;
-    private static final int PREVIEW_BACKGROUND_Y = PREVIEW_Y - RECIPE_VIEWER_Y;
-    private static final int PREVIEW_ROCKET_X = ROCKET_X - RECIPE_VIEWER_X;
-    private static final int PREVIEW_ROCKET_Y = ROCKET_Y - RECIPE_VIEWER_Y;
+    private static final int SHIFT_X = 17 - RECIPE_VIEWER_X;
+    private static final int SHIFT_Y = 18 - RECIPE_VIEWER_Y;
+    private static final int PREVIEW_REL_X = 101;
+    private static final int PREVIEW_REL_Y = 20;
+    private static final int PREVIEW_W = 66;
+    private static final int PREVIEW_H = 92;
 
     private final int bodyHeight;
     private final boolean hasBoosters;
     private static final EmiIngredient EMPTY = EmiIngredient.of(Ingredient.EMPTY);
-    public static RocketEntity ROCKET_ENTITY = new RocketEntity(GCEntityTypes.ROCKET, Minecraft.getInstance().level);
-
-    static {
-        ROCKET_ENTITY.setYRot(90.0F);
-    }
 
     public RocketEmiRecipe(RecipeHolder<RocketRecipe> holder) {
-        super(GalacticraftEmiPlugin.ROCKET, holder.id(), RECIPE_VIEWER_WIDTH, RECIPE_VIEWER_HEIGHT);
+        super(GalacticraftEmiPlugin.ROCKET, holder.id(), AerospaceRecipeCard.ROCKET_W, AerospaceRecipeCard.ROCKET_H);
         RocketRecipe recipe = holder.value();
         for (Ingredient ingredient : recipe.getIngredients()) {
             this.inputs.add(EmiIngredient.of(ingredient));
@@ -70,30 +64,43 @@ public class RocketEmiRecipe extends BasicEmiRecipe {
 
     @Override
     public void addWidgets(WidgetHolder widgets) {
+        Component title = Component.translatable(RecipeCategory.ROCKET_WORKBENCH);
+        List<RocketRecipe.RocketSlotData> slotData = RocketRecipe.slotData(this.bodyHeight, this.hasBoosters);
+
+        widgets.addDrawable(0, 0, this.width, this.height, (graphics, mouseX, mouseY, delta) -> {
+            AerospaceRecipeCard.drawRocketWorkbenchChrome(graphics, 0, 0, title, PREVIEW_REL_X, PREVIEW_REL_Y, PREVIEW_W, PREVIEW_H);
+            for (RocketRecipe.RocketSlotData data : slotData) {
+                AerospaceRecipeCard.drawSlot(graphics, data.x() + SHIFT_X, data.y() + SHIFT_Y, GCGuiTheme.SlotRole.INPUT);
+            }
+            AerospaceRecipeCard.drawSlot(graphics, CHEST_X + SHIFT_X, CHEST_Y + SHIFT_Y, GCGuiTheme.SlotRole.UPGRADE);
+            AerospaceRecipeCard.drawSlot(graphics, OUTPUT_X + SHIFT_X, OUTPUT_Y + SHIFT_Y, GCGuiTheme.SlotRole.OUTPUT);
+        });
+
         int slot = 0;
-        for (RocketRecipe.RocketSlotData data : RocketRecipe.slotData(this.bodyHeight, this.hasBoosters)) {
+        for (RocketRecipe.RocketSlotData data : slotData) {
+            EmiIngredient ing = slot < this.inputs.size() ? this.inputs.get(slot++) : EMPTY;
             if (data.mirror()) {
-                widgets.add(new MirroredSlotWidget(this.inputs.get(slot++), data.x() - RECIPE_VIEWER_X - 1, data.y() - RECIPE_VIEWER_Y - 1));
+                widgets.add(new MirroredSlotWidget(ing, data.x() + SHIFT_X - 1, data.y() + SHIFT_Y - 1).drawBack(false));
             } else {
-                widgets.addSlot(this.inputs.get(slot++), data.x() - RECIPE_VIEWER_X - 1, data.y() - RECIPE_VIEWER_Y - 1);
+                widgets.addSlot(ing, data.x() + SHIFT_X - 1, data.y() + SHIFT_Y - 1).drawBack(false);
             }
         }
 
-        // Storage
-        widgets.addTexture(SCREEN_TEXTURE, CHEST_SLOT_X - 1, CHEST_SLOT_Y - 1, CHEST_WIDTH, CHEST_HEIGHT, CHEST_U, CHEST_V);
+        int chestSlotX = CHEST_X + SHIFT_X - 1;
+        int chestSlotY = CHEST_Y + SHIFT_Y - 1;
         if (slot < this.inputs.size()) {
-            widgets.addSlot(this.inputs.get(slot++), CHEST_SLOT_X, CHEST_SLOT_Y);
+            widgets.addSlot(this.inputs.get(slot), chestSlotX, chestSlotY).drawBack(false);
         } else {
-            widgets.addSlot(EMPTY, CHEST_SLOT_X, CHEST_SLOT_Y).backgroundTexture(SCREEN_TEXTURE, CHEST_U + 1, CHEST_V + 1);
+            widgets.addSlot(EMPTY, chestSlotX, chestSlotY).drawBack(false);
         }
 
-        // Adds an output slot on the right
-        // Note that output slots need to call `recipeContext` to inform EMI about their recipe context
-        // This includes being able to resolve recipe trees, favorite stacks with recipe context, and more
-        widgets.addTexture(SCREEN_TEXTURE, OUTPUT_BORDER_X, OUTPUT_BORDER_Y, OUTPUT_WIDTH, OUTPUT_HEIGHT, OUTPUT_U, OUTPUT_V);
-        widgets.addSlot(this.outputs.getFirst(), OUTPUT_SLOT_X, OUTPUT_SLOT_Y).drawBack(false).recipeContext(this);
+        widgets.addSlot(this.outputs.getFirst(), OUTPUT_X + SHIFT_X - 1, OUTPUT_Y + SHIFT_Y - 1).drawBack(false).recipeContext(this);
 
-        widgets.addTexture(SCREEN_TEXTURE, PREVIEW_BACKGROUND_X, PREVIEW_BACKGROUND_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_U, PREVIEW_V);
-        widgets.add(new RocketPreviewEmiWidget(new Bounds(PREVIEW_ROCKET_X, PREVIEW_ROCKET_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT), ROCKET_ENTITY));
+        widgets.add(new RocketPreviewEmiWidget(new Bounds(
+                PREVIEW_REL_X + PREVIEW_W / 2,
+                PREVIEW_REL_Y + PREVIEW_H - 16,
+                PREVIEW_W,
+                PREVIEW_H
+        )));
     }
 }

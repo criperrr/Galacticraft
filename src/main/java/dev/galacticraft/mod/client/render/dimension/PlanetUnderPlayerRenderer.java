@@ -35,19 +35,37 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
-import java.util.HashMap;
+import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Renders a massive, crisp, high-detail square Minecraft-style planet directly underneath the player
- * when ascending into space (Y=500 -> Y=700+), using a cached 128x128 procedural pixel-art texture
- * per planet (no blurry 16x16 GUI icon or black square outline) plus an optional luminous atmospheric halo.
+ * when ascending into space (Y=500 to Y=700+), using a cached 256x256 procedural pixel-art texture
+ * per planet style (no blurry 16x16 GUI icon or black square outline) plus an optional luminous atmospheric halo.
  */
 public class PlanetUnderPlayerRenderer {
     private static final int TEXTURE_SIZE = 256;
-    private static final Map<ResourceLocation, ResourceLocation> DETAILED_TEXTURE_CACHE = new HashMap<>();
+    private static final Map<PlanetStyle, ResourceLocation> DETAILED_TEXTURE_CACHE = new EnumMap<>(PlanetStyle.class);
+
+    public static void clearCache() {
+        if (DETAILED_TEXTURE_CACHE.isEmpty()) {
+            return;
+        }
+        Runnable cleanup = () -> {
+            var textureManager = Minecraft.getInstance().getTextureManager();
+            for (ResourceLocation id : DETAILED_TEXTURE_CACHE.values()) {
+                textureManager.release(id);
+            }
+            DETAILED_TEXTURE_CACHE.clear();
+        };
+        if (RenderSystem.isOnRenderThread()) {
+            cleanup.run();
+        } else {
+            RenderSystem.recordRenderCall(cleanup::run);
+        }
+    }
 
     public static void renderPlanetBelow(
             PoseStack poseStack,
@@ -76,10 +94,10 @@ public class PlanetUnderPlayerRenderer {
         float celestialAngle = level.getTimeOfDay(partialTicks);
         float light = Mth.clamp(Mth.cos(celestialAngle * Mth.TWO_PI) * 0.65F + 0.65F, 0.22F, 1.0F);
 
-        // Massive square planet underneath the player: colossal at Y=500..700, smoothly receding as altitude climbs
+        // Massive square planet underneath the player: colossal at high altitude, smoothly receding with distance
         float altitudeAboveStart = (float) Math.max(0.0D, playerY - startHeight);
-        float size = (480.0F / (1.0F + altitudeAboveStart / 580.0F)) * baseScaleMultiplier;
-        size = Math.max(size, 85.0F * baseScaleMultiplier);
+        float size = (640.0F / (1.0F + altitudeAboveStart / 860.0F)) * baseScaleMultiplier;
+        size = Math.max(size, 155.0F * baseScaleMultiplier);
 
         poseStack.pushPose();
         Matrix4f matrix = poseStack.last().pose();
@@ -131,18 +149,19 @@ public class PlanetUnderPlayerRenderer {
     }
 
     private static ResourceLocation getOrCreateDetailedTexture(ResourceLocation planetId) {
-        return DETAILED_TEXTURE_CACHE.computeIfAbsent(planetId, id -> {
-            PlanetStyle style = PlanetStyle.fromTexture(id);
+        PlanetStyle style = PlanetStyle.fromTexture(planetId);
+        return DETAILED_TEXTURE_CACHE.computeIfAbsent(style, s -> {
             NativeImage image = new NativeImage(TEXTURE_SIZE, TEXTURE_SIZE, false);
+            float[] rgb = new float[3];
 
             for (int py = 0; py < TEXTURE_SIZE; py++) {
                 float v = (py + 0.5F) / TEXTURE_SIZE;
                 for (int px = 0; px < TEXTURE_SIZE; px++) {
                     float u = (px + 0.5F) / TEXTURE_SIZE;
-                    Vector3f col = sampleSquarePlanetPixel(style, u, v);
-                    int r = Mth.clamp((int) (col.x * 255.0F), 0, 255);
-                    int g = Mth.clamp((int) (col.y * 255.0F), 0, 255);
-                    int b = Mth.clamp((int) (col.z * 255.0F), 0, 255);
+                    sampleSquarePlanetPixel(s, u, v, rgb);
+                    int r = Mth.clamp((int) (rgb[0] * 255.0F), 0, 255);
+                    int g = Mth.clamp((int) (rgb[1] * 255.0F), 0, 255);
+                    int b = Mth.clamp((int) (rgb[2] * 255.0F), 0, 255);
                     // NativeImage ABGR pixel format
                     int abgr = (0xFF << 24) | (b << 16) | (g << 8) | r;
                     image.setPixelRGBA(px, py, abgr);
@@ -151,13 +170,25 @@ public class PlanetUnderPlayerRenderer {
 
             DynamicTexture dynTex = new DynamicTexture(image);
             dynTex.setFilter(false, false); // Crisp pixel-art Minecraft aesthetic
-            ResourceLocation registered = Constant.id("dynamic/planet_below_" + style.name().toLowerCase());
+            ResourceLocation registered = Constant.id("dynamic/planet_below_" + s.name().toLowerCase(Locale.ROOT));
             Minecraft.getInstance().getTextureManager().register(registered, dynTex);
             return registered;
         });
     }
 
-    private static Vector3f sampleSquarePlanetPixel(PlanetStyle style, float u, float v) {
+    private static void setRgb(float[] out, float r, float g, float b) {
+        out[0] = r;
+        out[1] = g;
+        out[2] = b;
+    }
+
+    private static void lerpRgb(float[] out, float r, float g, float b, float t) {
+        out[0] = Mth.lerp(t, out[0], r);
+        out[1] = Mth.lerp(t, out[1], g);
+        out[2] = Mth.lerp(t, out[2], b);
+    }
+
+    private static void sampleSquarePlanetPixel(PlanetStyle style, float u, float v, float[] rgb) {
         // Subtle vignette darkening near square edges for 3D depth without any hard black outline
         float dx = Math.abs(u - 0.5F) * 2.0F;
         float dy = Math.abs(v - 0.5F) * 2.0F;
@@ -178,7 +209,7 @@ public class PlanetUnderPlayerRenderer {
         float ridge = 1.0F - Math.abs(fbm2(wu * 7.5F + 2.3F, wv * 7.5F + 11.7F) * 2.0F - 1.0F);
         ridge = ridge * ridge;
 
-        Vector3f col = switch (style) {
+        switch (style) {
             case EARTH -> {
                 float continent = n1 * 0.62F + n2 * 0.24F + n3 * 0.10F + micro * 0.04F;
                 float swirlU = u + (n2 - 0.5F) * 0.16F;
@@ -186,138 +217,132 @@ public class PlanetUnderPlayerRenderer {
                 float clouds = Mth.clamp((fbm2(swirlU * 7.5F + 31.0F, swirlV * 5.0F - 12.0F) - 0.50F) * 3.1F, 0.0F, 1.0F);
                 clouds = Mth.clamp(clouds + (micro - 0.5F) * 0.25F * clouds, 0.0F, 1.0F);
 
-                Vector3f base;
                 if (continent < 0.48F) {
                     float depth = Mth.clamp((0.48F - continent) * 3.4F, 0.0F, 1.0F);
-                    Vector3f abyss = new Vector3f(0.03F, 0.13F, 0.42F);
-                    Vector3f ocean = new Vector3f(0.06F, 0.28F, 0.66F);
-                    Vector3f reef = new Vector3f(0.14F, 0.58F, 0.78F);
-                    base = depth > 0.35F
-                            ? new Vector3f(ocean).lerp(abyss, (depth - 0.35F) / 0.65F)
-                            : new Vector3f(reef).lerp(ocean, depth / 0.35F);
+                    if (depth > 0.35F) {
+                        setRgb(rgb, 0.06F, 0.28F, 0.66F);
+                        lerpRgb(rgb, 0.03F, 0.13F, 0.42F, (depth - 0.35F) / 0.65F);
+                    } else {
+                        setRgb(rgb, 0.14F, 0.58F, 0.78F);
+                        lerpRgb(rgb, 0.06F, 0.28F, 0.66F, depth / 0.35F);
+                    }
                 } else if (continent < 0.64F) {
                     float lush = Mth.clamp((continent - 0.48F) / 0.16F, 0.0F, 1.0F);
-                    Vector3f forest = new Vector3f(0.12F, 0.42F, 0.18F);
-                    Vector3f savanna = new Vector3f(0.46F, 0.52F, 0.24F);
-                    Vector3f desert = new Vector3f(0.76F, 0.64F, 0.40F);
-                    base = new Vector3f(forest).lerp(savanna, Mth.clamp(lush * 1.4F, 0.0F, 1.0F));
-                    base.lerp(desert, Mth.clamp((n2 - 0.48F) * 2.2F, 0.0F, 1.0F));
+                    setRgb(rgb, 0.12F, 0.42F, 0.18F);
+                    lerpRgb(rgb, 0.46F, 0.52F, 0.24F, Mth.clamp(lush * 1.4F, 0.0F, 1.0F));
+                    lerpRgb(rgb, 0.76F, 0.64F, 0.40F, Mth.clamp((n2 - 0.48F) * 2.2F, 0.0F, 1.0F));
                 } else {
                     float peak = Mth.clamp((continent - 0.64F) * 4.5F + ridge * 0.35F, 0.0F, 1.0F);
-                    base = new Vector3f(0.56F, 0.48F, 0.36F).lerp(new Vector3f(0.94F, 0.96F, 0.98F), peak);
+                    setRgb(rgb, 0.56F, 0.48F, 0.36F);
+                    lerpRgb(rgb, 0.94F, 0.96F, 0.98F, peak);
                 }
-                // Polar ice caps at top & bottom edges
                 if (v < 0.07F + (n2 - 0.5F) * 0.04F || v > 0.93F + (n2 - 0.5F) * 0.04F) {
-                    base.lerp(new Vector3f(0.94F, 0.97F, 1.00F), 0.85F);
+                    lerpRgb(rgb, 0.94F, 0.97F, 1.00F, 0.85F);
                 }
-                // Cloud shadows + bright white cloud decks
-                base.mul(1.0F - clouds * 0.18F);
-                base.lerp(new Vector3f(0.97F, 0.98F, 1.00F), clouds * 0.82F);
-                yield base;
+                float cloudShade = 1.0F - clouds * 0.18F;
+                rgb[0] *= cloudShade;
+                rgb[1] *= cloudShade;
+                rgb[2] *= cloudShade;
+                lerpRgb(rgb, 0.97F, 0.98F, 1.00F, clouds * 0.82F);
             }
             case MARS -> {
-                // Multi-scale iron-oxide plains, basaltic basins, Valles Marineris canyon scar, craters with bright rims
                 float terrain = n1 * 0.46F + n2 * 0.28F + n3 * 0.16F + micro * 0.10F;
                 float largeCrater = craterWithRim(u * 6.5F, v * 6.5F);
                 float smallCrater = craterWithRim(u * 18.0F + 7.3F, v * 18.0F - 4.1F);
-                // Equatorial tectonic canyon scar
                 float canyonBand = Math.abs((v - 0.52F) + (n1 - 0.5F) * 0.14F);
                 float canyon = canyonBand < 0.035F && u > 0.22F && u < 0.78F ? (1.0F - canyonBand / 0.035F) : 0.0F;
 
                 terrain = Mth.clamp(terrain + largeCrater * 0.20F + smallCrater * 0.12F - canyon * 0.34F + ridge * 0.08F, 0.0F, 1.0F);
 
-                Vector3f deepCanyon = new Vector3f(0.30F, 0.12F, 0.07F);
-                Vector3f darkBasalt = new Vector3f(0.48F, 0.21F, 0.11F);
-                Vector3f rustPlains = new Vector3f(0.78F, 0.36F, 0.18F);
-                Vector3f brightOchre = new Vector3f(0.94F, 0.58F, 0.33F);
-                Vector3f base;
                 if (terrain < 0.30F) {
-                    base = new Vector3f(deepCanyon).lerp(darkBasalt, terrain / 0.30F);
+                    setRgb(rgb, 0.30F, 0.12F, 0.07F);
+                    lerpRgb(rgb, 0.48F, 0.21F, 0.11F, terrain / 0.30F);
                 } else if (terrain < 0.62F) {
-                    base = new Vector3f(darkBasalt).lerp(rustPlains, (terrain - 0.30F) / 0.32F);
+                    setRgb(rgb, 0.48F, 0.21F, 0.11F);
+                    lerpRgb(rgb, 0.78F, 0.36F, 0.18F, (terrain - 0.30F) / 0.32F);
                 } else {
-                    base = new Vector3f(rustPlains).lerp(brightOchre, (terrain - 0.62F) / 0.38F);
+                    setRgb(rgb, 0.78F, 0.36F, 0.18F);
+                    lerpRgb(rgb, 0.94F, 0.58F, 0.33F, (terrain - 0.62F) / 0.38F);
                 }
-                // Polar ice caps with frost fractures
                 if (v < 0.08F + (n2 - 0.5F) * 0.05F || v > 0.94F + (n3 - 0.5F) * 0.03F) {
-                    base.lerp(new Vector3f(0.95F, 0.91F, 0.88F), 0.78F);
+                    lerpRgb(rgb, 0.95F, 0.91F, 0.88F, 0.78F);
                 }
-                yield base;
             }
             case VENUS -> {
                 float band = 0.5F + 0.5F * Mth.sin((wv * 9.5F + n1 * 3.2F) * Mth.PI);
                 float chevron = 0.5F + 0.5F * Mth.cos((wu * 5.0F + Math.abs(v - 0.5F) * 6.0F) * Mth.PI);
                 float swirl = band * 0.52F + chevron * 0.20F + n2 * 0.18F + micro * 0.10F;
-                yield new Vector3f(0.70F, 0.48F, 0.16F).lerp(new Vector3f(0.99F, 0.90F, 0.56F), swirl);
+                setRgb(rgb, 0.70F, 0.48F, 0.16F);
+                lerpRgb(rgb, 0.99F, 0.90F, 0.56F, swirl);
             }
             case JUPITER -> {
                 float latWave = v * 15.0F + n1 * 1.4F + n2 * 0.55F + micro * 0.15F;
                 float b1 = 0.5F + 0.5F * Mth.sin(latWave * Mth.PI);
                 float b2 = 0.5F + 0.5F * Mth.cos(latWave * 2.4F * Mth.PI);
                 float eddy = 0.5F + 0.5F * Mth.sin((wu * 22.0F + v * 18.0F) * Mth.PI);
-                Vector3f cream = new Vector3f(0.95F, 0.87F, 0.72F);
-                Vector3f rustBelt = new Vector3f(0.68F, 0.34F, 0.18F);
-                Vector3f ochre = new Vector3f(0.86F, 0.62F, 0.38F);
-                Vector3f slate = new Vector3f(0.54F, 0.52F, 0.56F);
-                Vector3f base = new Vector3f(rustBelt).lerp(cream, b1);
-                base.lerp(ochre, b2 * 0.45F);
-                base.lerp(slate, eddy * (1.0F - b1) * 0.16F);
-                // Great Red Spot with swirling internal eye
+                setRgb(rgb, 0.68F, 0.34F, 0.18F);
+                lerpRgb(rgb, 0.95F, 0.87F, 0.72F, b1);
+                lerpRgb(rgb, 0.86F, 0.62F, 0.38F, b2 * 0.45F);
+                lerpRgb(rgb, 0.54F, 0.52F, 0.56F, eddy * (1.0F - b1) * 0.16F);
                 float grsDx = (u - 0.62F) / 0.12F;
                 float grsDy = (v - 0.64F) / 0.072F;
                 float grsDist = grsDx * grsDx + grsDy * grsDy;
                 if (grsDist < 1.0F) {
                     float eye = 0.5F + 0.5F * Mth.sin(Mth.sqrt(grsDist) * 10.0F + n2 * 3.0F);
-                    Vector3f grsCol = new Vector3f(0.82F, 0.24F, 0.14F).lerp(new Vector3f(0.96F, 0.52F, 0.30F), eye * 0.45F);
-                    base.lerp(grsCol, (1.0F - grsDist) * 0.92F);
+                    float grsR = Mth.lerp(eye * 0.45F, 0.82F, 0.96F);
+                    float grsG = Mth.lerp(eye * 0.45F, 0.24F, 0.52F);
+                    float grsB = Mth.lerp(eye * 0.45F, 0.14F, 0.30F);
+                    lerpRgb(rgb, grsR, grsG, grsB, (1.0F - grsDist) * 0.92F);
                 }
-                yield base;
             }
             case SATURN -> {
                 float latWave = v * 13.0F + n1 * 0.65F + n3 * 0.18F;
                 float b1 = 0.5F + 0.5F * Mth.sin(latWave * Mth.PI);
                 float b2 = 0.5F + 0.5F * Mth.cos(latWave * 2.8F * Mth.PI);
-                Vector3f base = new Vector3f(0.72F, 0.61F, 0.40F).lerp(new Vector3f(0.97F, 0.91F, 0.72F), b1 * 0.70F + b2 * 0.20F + micro * 0.10F);
-                yield base;
+                setRgb(rgb, 0.72F, 0.61F, 0.40F);
+                lerpRgb(rgb, 0.97F, 0.91F, 0.72F, b1 * 0.70F + b2 * 0.20F + micro * 0.10F);
             }
             case URANUS -> {
                 float band = 0.5F + 0.5F * Mth.sin((v * 8.0F + n1 * 0.45F) * Mth.PI);
                 float haze = Mth.clamp((n3 - 0.55F) * 2.5F, 0.0F, 1.0F);
-                Vector3f base = new Vector3f(0.40F, 0.76F, 0.84F).lerp(new Vector3f(0.70F, 0.94F, 0.98F), band * 0.65F + micro * 0.35F);
-                base.lerp(new Vector3f(0.85F, 0.98F, 1.00F), haze * 0.25F);
-                yield base;
+                setRgb(rgb, 0.40F, 0.76F, 0.84F);
+                lerpRgb(rgb, 0.70F, 0.94F, 0.98F, band * 0.65F + micro * 0.35F);
+                lerpRgb(rgb, 0.85F, 0.98F, 1.00F, haze * 0.25F);
             }
             case NEPTUNE -> {
                 float band = 0.5F + 0.5F * Mth.sin((v * 11.0F + n1 * 1.2F) * Mth.PI);
-                Vector3f base = new Vector3f(0.10F, 0.24F, 0.70F).lerp(new Vector3f(0.24F, 0.52F, 0.96F), band * 0.8F + micro * 0.2F);
-                // Great Dark Spot
+                setRgb(rgb, 0.10F, 0.24F, 0.70F);
+                lerpRgb(rgb, 0.24F, 0.52F, 0.96F, band * 0.8F + micro * 0.2F);
                 float dsDx = (u - 0.38F) / 0.10F;
                 float dsDy = (v - 0.56F) / 0.06F;
                 float dsDist = dsDx * dsDx + dsDy * dsDy;
                 if (dsDist < 1.0F) {
-                    base.lerp(new Vector3f(0.06F, 0.14F, 0.45F), (1.0F - dsDist) * 0.80F);
+                    lerpRgb(rgb, 0.06F, 0.14F, 0.45F, (1.0F - dsDist) * 0.80F);
                 }
                 float streak = Mth.clamp((n2 - 0.64F) * 4.5F, 0.0F, 1.0F);
-                base.lerp(new Vector3f(0.86F, 0.94F, 1.00F), streak * 0.72F);
-                yield base;
+                lerpRgb(rgb, 0.86F, 0.94F, 1.00F, streak * 0.72F);
             }
             case MERCURY -> {
                 float c1 = craterWithRim(u * 8.0F, v * 8.0F);
                 float c2 = craterWithRim(u * 22.0F + 5.1F, v * 22.0F - 9.3F);
                 float reg = Mth.clamp(n1 * 0.42F + n2 * 0.28F + n3 * 0.18F + micro * 0.12F + c1 * 0.24F + c2 * 0.14F, 0.0F, 1.0F);
-                yield new Vector3f(0.28F, 0.26F, 0.25F).lerp(new Vector3f(0.70F, 0.67F, 0.62F), reg);
+                setRgb(rgb, 0.28F, 0.26F, 0.25F);
+                lerpRgb(rgb, 0.70F, 0.67F, 0.62F, reg);
             }
             case MOON, CERES -> {
                 float c1 = craterWithRim(u * 7.5F, v * 7.5F);
                 float c2 = craterWithRim(u * 20.0F - 3.7F, v * 20.0F + 8.2F);
                 float reg = Mth.clamp(n1 * 0.46F + n2 * 0.26F + n3 * 0.16F + micro * 0.12F + c1 * 0.24F + c2 * 0.14F, 0.0F, 1.0F);
-                yield new Vector3f(0.26F, 0.27F, 0.30F).lerp(new Vector3f(0.82F, 0.82F, 0.85F), reg);
+                setRgb(rgb, 0.26F, 0.27F, 0.30F);
+                lerpRgb(rgb, 0.82F, 0.82F, 0.85F, reg);
             }
-        };
+        }
 
         // Subtle crisp pixel-art micro grain
-        float grain = 0.96F + 0.08F * micro;
-        return col.mul(edgeShade * grain);
+        float mul = edgeShade * (0.96F + 0.08F * micro);
+        rgb[0] *= mul;
+        rgb[1] *= mul;
+        rgb[2] *= mul;
     }
 
     /**

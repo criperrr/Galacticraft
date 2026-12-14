@@ -65,7 +65,7 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
         this.blockPos = pos;
         this.container = blockEntity != null ? blockEntity.getInventory() : new SimpleContainer(AstroMinerBaseBlockEntity.INVENTORY_SLOTS);
         this.batteryContainer = blockEntity != null ? blockEntity.getBatteryInventory() : new SimpleContainer(1);
-        this.data = blockEntity != null ? blockEntity.getContainerData() : new SimpleContainerData(8);
+        this.data = blockEntity != null ? blockEntity.getContainerData() : new SimpleContainerData(AstroMinerBaseBlockEntity.CONTAINER_DATA_COUNT);
         this.addDataSlots(this.data);
 
         // 54 ore output slots (6 rows x 9 cols) starting at (8, 52)
@@ -130,15 +130,19 @@ public class AstroMinerBaseMenu extends AbstractContainerMenu {
     }
 
     public int getTotalBlocksMined() {
-        return this.data.get(5);
+        int lo = this.data.get(5) & 0xFFFF;
+        int hi = this.data.get(6) & 0xFFFF;
+        return (hi << 16) | lo;
     }
 
     public int getMinerEnergyPct() {
-        return this.data.get(6);
+        return this.data.get(7);
     }
 
     public int getPendingDeposits() {
-        return this.data.get(7);
+        int lo = this.data.get(8) & 0xFFFF;
+        int hi = this.data.get(9) & 0xFFFF;
+        return (hi << 16) | lo;
     }
 
     @Override

@@ -24,10 +24,10 @@ package dev.galacticraft.mod.compat.jei.category;
 
 import dev.galacticraft.mod.compat.jei.CanningRecipe;
 import dev.galacticraft.mod.compat.jei.GCJEIRecipeTypes;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.util.Translations.RecipeCategory;
-import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -42,18 +42,11 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-import static dev.galacticraft.mod.Constant.FoodCanner.*;
-
 public class JEICanningCategory implements IRecipeCategory<CanningRecipe> {
-    private static final int PROGRESS_BAR_X = PROGRESS_X - RECIPE_VIEWER_X;
-    private static final int PROGRESS_BAR_Y = PROGRESS_Y - RECIPE_VIEWER_Y;
-
     private final IDrawable icon;
-    private final JEICanningProgressBar progressBar;
 
     public JEICanningCategory(IGuiHelper helper) {
         this.icon = helper.createDrawableItemStack(new ItemStack(GCBlocks.FOOD_CANNER));
-        this.progressBar = new JEICanningProgressBar();
     }
 
     @Override
@@ -68,12 +61,12 @@ public class JEICanningCategory implements IRecipeCategory<CanningRecipe> {
 
     @Override
     public int getWidth() {
-        return RECIPE_VIEWER_WIDTH;
+        return AerospaceRecipeCard.CAN_W;
     }
 
     @Override
     public int getHeight() {
-        return RECIPE_VIEWER_HEIGHT;
+        return AerospaceRecipeCard.CAN_H;
     }
 
     @Override
@@ -85,33 +78,24 @@ public class JEICanningCategory implements IRecipeCategory<CanningRecipe> {
     public void setRecipe(IRecipeLayoutBuilder builder, CanningRecipe recipe, IFocusGroup focuses) {
         List<ItemStack> ingredients = recipe.getContents();
         int n = ingredients.size();
-        this.progressBar.setSlotsUsed(n);
 
-        builder.addInputSlot(INPUT_X - RECIPE_VIEWER_X, INPUT_Y - RECIPE_VIEWER_Y)
-                .setStandardSlotBackground()
+        builder.addInputSlot(AerospaceRecipeCard.CAN_EMPTY_X, AerospaceRecipeCard.CAN_EMPTY_Y)
                 .addItemStack(GCItems.EMPTY_CAN.getDefaultInstance());
 
         for (int i = 0; i < 16; i++) {
-            builder.addInputSlot(GRID_X - RECIPE_VIEWER_X + 18 * (i % 4), GRID_Y - RECIPE_VIEWER_Y + 18 * (i / 4))
-                    .setStandardSlotBackground()
+            builder.addInputSlot(AerospaceRecipeCard.CAN_GRID_X + 18 * (i % 4), AerospaceRecipeCard.CAN_GRID_Y + 18 * (i / 4))
                     .addItemStack(i < n ? ingredients.get(i) : ItemStack.EMPTY);
         }
 
-        var ingredientRenderer = this.progressBar.getIngredientRenderer(GCItems.CANNED_FOOD.getDefaultInstance());
+        builder.addSlot(RecipeIngredientRole.RENDER_ONLY, AerospaceRecipeCard.CAN_PREVIEW_X, AerospaceRecipeCard.CAN_PREVIEW_Y)
+                .addItemStacks(List.of(GCItems.EMPTY_CAN.getDefaultInstance(), recipe.cannedFood()));
 
-        builder.addSlot(RecipeIngredientRole.RENDER_ONLY, CURRENT_X - RECIPE_VIEWER_X, CURRENT_Y - RECIPE_VIEWER_Y)
-                .setStandardSlotBackground()
-                .addItemStack(recipe.cannedFood())
-                .setCustomRenderer(VanillaTypes.ITEM_STACK, ingredientRenderer)
-                .addRichTooltipCallback(ingredientRenderer);
-        builder.addOutputSlot(OUTPUT_X - RECIPE_VIEWER_X, OUTPUT_Y - RECIPE_VIEWER_Y)
-                .setStandardSlotBackground()
+        builder.addOutputSlot(AerospaceRecipeCard.CAN_OUT_X, AerospaceRecipeCard.CAN_OUT_Y)
                 .addItemStack(recipe.cannedFood());
     }
 
     @Override
     public void draw(CanningRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics graphics, double mouseX, double mouseY) {
-        graphics.blit(SCREEN_TEXTURE, PROGRESS_BAR_X, PROGRESS_BAR_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
-        this.progressBar.draw(graphics, PROGRESS_BAR_X, PROGRESS_BAR_Y);
+        AerospaceRecipeCard.drawFoodCannerCard(graphics, 0, 0, this.getTitle());
     }
 }

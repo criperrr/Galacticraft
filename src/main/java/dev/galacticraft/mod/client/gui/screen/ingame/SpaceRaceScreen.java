@@ -140,7 +140,9 @@ public class SpaceRaceScreen extends Screen {
     protected void init() {
         super.init();
         if (this.openingStartTime == -1) {
-            this.openingStartTime = System.currentTimeMillis();
+            this.openingStartTime = this.minecraft != null && this.minecraft.level != null
+                    ? this.minecraft.level.getGameTime()
+                    : 0L;
         }
         createMenu(this.menu);
     }
@@ -172,6 +174,10 @@ public class SpaceRaceScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        this.renderOpeningBackdrop(graphics, delta);
+    }
+
+    private void renderOpeningBackdrop(GuiGraphics graphics, float delta) {
         if (!this.animationCompleted) {
             int maxWidth = (int) (this.width - (getXMargins() * 1.5D));
             int maxHeight = (int) (this.height - (getYMargins() * 1.5D));
@@ -181,9 +187,11 @@ public class SpaceRaceScreen extends Screen {
                 this.animationCompleted = true;
             }
 
-            long elapsed = System.currentTimeMillis() - this.openingStartTime;
-            long duration = 1000; // This is how long (ms) it will take to open the GUI
-            float progress = Math.min(1.0f, (float) elapsed / duration);
+            float elapsedTicks = this.minecraft != null && this.minecraft.level != null
+                    ? (float) Math.max(0L, this.minecraft.level.getGameTime() - this.openingStartTime) + delta
+                    : 20.0F;
+            float durationTicks = 20.0F; // 1000ms = 20 game ticks
+            float progress = Math.min(1.0F, elapsedTicks / durationTicks);
 
             float smoothedProgress = 1.01f - (float) Math.pow(1.0f - progress, 3);
 
@@ -205,7 +213,7 @@ public class SpaceRaceScreen extends Screen {
             this.renderForeground(graphics, x, y);
             this.drawMouseoverTooltip(graphics, x, y);
         } else {
-            this.renderBackground(graphics, x, y, delta);
+            this.renderOpeningBackdrop(graphics, delta);
         }
     }
 
@@ -272,18 +280,23 @@ public class SpaceRaceScreen extends Screen {
         try (FileInputStream fileInputStream = new FileInputStream(file)) {
             image = NativeImage.read(fileInputStream); //ABGR ONLY
         } catch (IOException e) {
-            e.printStackTrace();
+            Constant.LOGGER.error("Failed to load dropped space race flag image {}", file.getName(), e);
             return;
         }
 
-        if (image.getWidth() == 48 && image.getHeight() == 32) {
-            final NativeImage finalImage = image;
-            final DynamicTexture texture = new DynamicTexture(finalImage);
-            ResourceLocation location = Constant.id("temp_flag");
-            this.minecraft.getTextureManager().register(location, texture);
-            this.minecraft.setScreen(new ConfirmFlagScreen(yes -> {
-                if (yes) {
-                    ByteBuf buf = ByteBufAllocator.DEFAULT.buffer(48 * 32 * 3, 48 * 32 * 3);
+        if (image.getWidth() != 48 || image.getHeight() != 32) {
+            image.close();
+            return;
+        }
+
+        final NativeImage finalImage = image;
+        final DynamicTexture texture = new DynamicTexture(finalImage);
+        ResourceLocation location = Constant.id("temp_flag");
+        this.minecraft.getTextureManager().register(location, texture);
+        this.minecraft.setScreen(new ConfirmFlagScreen(yes -> {
+            if (yes) {
+                ByteBuf buf = ByteBufAllocator.DEFAULT.buffer(48 * 32 * 3, 48 * 32 * 3);
+                try {
                     for (int y = 0; y < 32; y++) {
                         for (int x = 0; x < 48; x++) {
                             int color = finalImage.getPixelRGBA(x, y);
@@ -294,22 +307,21 @@ public class SpaceRaceScreen extends Screen {
                         }
                     }
 
-                    byte[] data;
-                    if (buf.hasArray()) {
-                        data = buf.array();
-                    } else {
-                        data = new byte[buf.readableBytes()];
-                        buf.getBytes(buf.readerIndex(), data);
-                    }
-
+                    byte[] data = new byte[buf.readableBytes()];
+                    buf.getBytes(buf.readerIndex(), data);
                     ClientPlayNetworking.send(new FlagDataPayload(data));
-                    this.minecraft.getTextureManager().register(this.teamFlag, texture);
-                } else {
-                    finalImage.close();
+                } finally {
+                    buf.release();
                 }
-                this.minecraft.setScreen(SpaceRaceScreen.this);
-            }, location, Component.translatable(Translations.SpaceRace.FLAG_CONFIRM), Component.translatable(Translations.SpaceRace.FLAG_CONFIRM_MESSAGE)));
-        }
+                NativeImage teamCopy = new NativeImage(finalImage.getWidth(), finalImage.getHeight(), false);
+                teamCopy.copyFrom(finalImage);
+                this.minecraft.getTextureManager().register(this.teamFlag, new DynamicTexture(teamCopy));
+                this.minecraft.getTextureManager().release(location);
+            } else {
+                this.minecraft.getTextureManager().release(location);
+            }
+            this.minecraft.setScreen(SpaceRaceScreen.this);
+        }, location, Component.translatable(Translations.SpaceRace.FLAG_CONFIRM), Component.translatable(Translations.SpaceRace.FLAG_CONFIRM_MESSAGE)));
     }
 
     private enum Menu {

@@ -49,19 +49,20 @@ import java.util.List;
 
 public class SolarPanelPartBlock extends BaseEntityBlock {
     public static final MapCodec<SolarPanelPartBlock> CODEC = simpleCodec(SolarPanelPartBlock::new);
-    private static final VoxelShape POLE_SHAPE = box(6.5, 0, 6.5, 9.5, 16, 9.5);
-    private static final VoxelShape TOP_POLE_SHAPE = box(6.5, 0, 6.5, 9.5, 8, 9.5);
-    private static final VoxelShape TOP_SHAPE = box(0, 8, 0, 16, 9, 16);
+    // Matches v4 solar panel mast [4..12, 0..16, 4..12] and wing array [Y=2..5]
+    private static final VoxelShape POLE_SHAPE = box(4.0, 0.0, 4.0, 12.0, 16.0, 12.0);
+    private static final VoxelShape TOP_POLE_SHAPE = box(4.0, 0.0, 4.0, 12.0, 2.0, 12.0);
+    private static final VoxelShape TOP_SHAPE = box(0.0, 2.0, 0.0, 16.0, 5.0, 16.0);
     private static final VoxelShape[] TOP_SHAPES = {
-            box(0, 8, 1, 15, 9, 16),
-            box(0, 8, 0, 15, 9, 16),
-            box(0, 8, 0, 15, 9, 15),
-            box(0, 8, 1, 16, 9, 16),
+            box(0.0, 2.0, 1.0, 15.0, 5.0, 16.0),
+            box(0.0, 2.0, 0.0, 15.0, 5.0, 16.0),
+            box(0.0, 2.0, 0.0, 15.0, 5.0, 15.0),
+            box(0.0, 2.0, 1.0, 16.0, 5.0, 16.0),
             Shapes.or(TOP_POLE_SHAPE, TOP_SHAPE),
-            box(0, 8, 0, 16, 9, 15),
-            box(1, 8, 1, 16, 9, 16),
-            box(1, 8, 0, 16, 9, 16),
-            box(1, 8, 0, 16, 9, 15)
+            box(0.0, 2.0, 0.0, 16.0, 5.0, 15.0),
+            box(1.0, 2.0, 1.0, 16.0, 5.0, 16.0),
+            box(1.0, 2.0, 0.0, 16.0, 5.0, 16.0),
+            box(1.0, 2.0, 0.0, 16.0, 5.0, 15.0)
     };
 
     public SolarPanelPartBlock(Properties settings) {

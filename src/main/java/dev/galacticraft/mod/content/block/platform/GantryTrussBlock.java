@@ -34,8 +34,15 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Open-lattice structural steel gantry truss used for horizontal hangar columns and vertical launch towers.
  */
 public class GantryTrussBlock extends Block {
+    private static final VoxelShape SHAPE = Block.box(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+
     public GantryTrussBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
     }
 
     @Override

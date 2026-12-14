@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.compat.rei.client.category;
 
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultFabricationDisplay;
 import dev.galacticraft.mod.content.GCBlocks;
@@ -40,16 +41,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-import static dev.galacticraft.mod.Constant.CircuitFabricator.*;
-
 @Environment(EnvType.CLIENT)
 public class DefaultFabricationCategory implements DisplayCategory<DefaultFabricationDisplay> {
-    private static final DecimalFormat FORMAT = new DecimalFormat("###.##");
-
     @Override
     public CategoryIdentifier<? extends DefaultFabricationDisplay> getCategoryIdentifier() {
         return GalacticraftREIServerPlugin.FABRICATION;
@@ -67,40 +63,37 @@ public class DefaultFabricationCategory implements DisplayCategory<DefaultFabric
 
     @Override
     public @NotNull List<Widget> setupDisplay(DefaultFabricationDisplay recipeDisplay, Rectangle bounds) {
-        final Point startPoint = new Point(bounds.x - RECIPE_VIEWER_X + 5, bounds.y - RECIPE_VIEWER_Y + 5);
-
         List<Widget> widgets = new ArrayList<>();
-        widgets.add(Widgets.createRecipeBase(bounds));
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT));
+        int ticks = recipeDisplay.getProcessingTime();
+        Component title = this.getTitle();
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawCircuitFabricatorCard(graphics, bounds.x, bounds.y, title, ticks)
+        ));
 
-        double processingTime = recipeDisplay.getProcessingTime() / 20.0D;
-        widgets.add(new FabricationProgressWidget(startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, recipeDisplay.getProcessingTime()));
-        widgets.add(Widgets.createLabel(new Point(bounds.getCenterX(), bounds.y + 5),
-                Component.translatable(RecipeCategory.REI_TIME, FORMAT.format(processingTime))).noShadow().color(0xFF404040, 0xFFBBBBBB));
+        var inputs = recipeDisplay.getInputEntries();
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FAB_DIAMOND_X, bounds.y + AerospaceRecipeCard.FAB_DIAMOND_Y))
+                .disableBackground().markInput().entries(inputs.getFirst()));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FAB_SILICON1_X, bounds.y + AerospaceRecipeCard.FAB_SILICON1_Y))
+                .disableBackground().markInput().entries(inputs.get(1)));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FAB_SILICON2_X, bounds.y + AerospaceRecipeCard.FAB_SILICON2_Y))
+                .disableBackground().markInput().entries(inputs.get(2)));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FAB_REDSTONE_X, bounds.y + AerospaceRecipeCard.FAB_REDSTONE_Y))
+                .disableBackground().markInput().entries(inputs.get(3)));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FAB_EXTRA_X, bounds.y + AerospaceRecipeCard.FAB_EXTRA_Y))
+                .disableBackground().markInput().entries(inputs.get(4)));
 
-        // Diamond ingredients
-        // Silicon
-        // Silicon
-        // Redstone
-        // User ingredients
-        // Output
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + DIAMOND_X, startPoint.y + DIAMOND_Y)).markInput().entries(recipeDisplay.getInputEntries().getFirst()));
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + SILICON_X_1, startPoint.y + SILICON_Y_1)).markInput().entries(recipeDisplay.getInputEntries().get(1)));
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + SILICON_X_2, startPoint.y + SILICON_Y_2)).markInput().entries(recipeDisplay.getInputEntries().get(2)));
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + REDSTONE_X, startPoint.y + REDSTONE_Y)).markInput().entries(recipeDisplay.getInputEntries().get(3)));
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + INGREDIENT_X, startPoint.y + INGREDIENT_Y)).markInput().entries(recipeDisplay.getInputEntries().get(4)));
-
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + OUTPUT_X, startPoint.y + OUTPUT_Y)).markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.FAB_OUT_X, bounds.y + AerospaceRecipeCard.FAB_OUT_Y))
+                .disableBackground().markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
         return widgets;
     }
 
     @Override
     public int getDisplayWidth(DefaultFabricationDisplay display) {
-        return RECIPE_VIEWER_WIDTH + 10;
+        return AerospaceRecipeCard.FAB_W;
     }
 
     @Override
     public int getDisplayHeight() {
-        return RECIPE_VIEWER_HEIGHT + 10;
+        return AerospaceRecipeCard.FAB_H;
     }
 }

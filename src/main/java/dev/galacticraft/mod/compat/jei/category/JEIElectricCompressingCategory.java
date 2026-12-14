@@ -23,19 +23,14 @@
 package dev.galacticraft.mod.compat.jei.category;
 
 import dev.galacticraft.mod.compat.jei.GCJEIRecipeTypes;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.ShapedCompressingRecipe;
 import dev.galacticraft.mod.util.Translations.RecipeCategory;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.drawable.IDrawableAnimated;
-import mezz.jei.api.gui.drawable.IDrawableStatic;
-import mezz.jei.api.gui.ingredient.ICraftingGridHelper;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
-import mezz.jei.api.gui.placement.HorizontalAlignment;
-import mezz.jei.api.gui.placement.VerticalAlignment;
-import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
@@ -43,23 +38,15 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 
-import static dev.galacticraft.mod.Constant.ElectricCompressor.*;
+import java.util.List;
 
 public class JEIElectricCompressingCategory implements IRecipeCategory<CompressingRecipe> {
-    private static final int PROGRESS_BAR_X = PROGRESS_X - RECIPE_VIEWER_X;
-    private static final int PROGRESS_BAR_Y = PROGRESS_Y - RECIPE_VIEWER_Y;
-
     private final IDrawable icon;
-    private final ICraftingGridHelper craftingGridHelper;
-    private final IDrawableStatic arrow;
-    private final IGuiHelper helper;
 
     public JEIElectricCompressingCategory(IGuiHelper helper) {
         this.icon = helper.createDrawableItemStack(new ItemStack(GCBlocks.ELECTRIC_COMPRESSOR));
-        this.craftingGridHelper = helper.createCraftingGridHelper();
-        this.arrow = helper.createDrawable(SCREEN_TEXTURE, PROGRESS_U, PROGRESS_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
-        this.helper = helper;
     }
 
     @Override
@@ -74,12 +61,12 @@ public class JEIElectricCompressingCategory implements IRecipeCategory<Compressi
 
     @Override
     public int getWidth() {
-        return RECIPE_VIEWER_WIDTH;
+        return AerospaceRecipeCard.ECOMP_W;
     }
 
     @Override
     public int getHeight() {
-        return RECIPE_VIEWER_HEIGHT;
+        return AerospaceRecipeCard.ECOMP_H;
     }
 
     @Override
@@ -89,42 +76,35 @@ public class JEIElectricCompressingCategory implements IRecipeCategory<Compressi
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, CompressingRecipe recipe, IFocusGroup focuses) {
-        int width = 0;
-        int height = 0;
-        if (recipe instanceof ShapedCompressingRecipe shapedRecipe) {
-            width = shapedRecipe.getWidth();
-            height = shapedRecipe.getHeight();
+        List<Ingredient> ingredients = recipe.getIngredients();
+        int width = 3;
+        if (recipe instanceof ShapedCompressingRecipe shaped) {
+            width = Math.max(1, shaped.getWidth());
         } else {
-            builder.setShapeless(OUTPUT_X_1 - RECIPE_VIEWER_X - 16, 0);
+            builder.setShapeless(AerospaceRecipeCard.ECOMP_W - 18, 22);
         }
-        this.craftingGridHelper.createAndSetIngredients(builder, recipe.getIngredients(), width, height);
 
-        builder.addOutputSlot(OUTPUT_X_1 - RECIPE_VIEWER_X, OUTPUT_Y_1 - RECIPE_VIEWER_Y)
-                .setOutputSlotBackground()
-                .addItemStack(recipe.getResultItem(null)); //fixme
-        builder.addOutputSlot(OUTPUT_X_2 - RECIPE_VIEWER_X, OUTPUT_Y_2 - RECIPE_VIEWER_Y)
-                .setOutputSlotBackground();
-    }
-
-    @Override
-    @SuppressWarnings("removal") // Not enough of a difference to warrant swapping yet
-    public void createRecipeExtras(IRecipeExtrasBuilder builder, CompressingRecipe recipe, IFocusGroup focuses) {
-        int time = recipe.getTime();
-        if (time > 0) {
-            Component timeString = Component.translatable(RecipeCategory.JEI_TIME, time / 20);
-            builder.addText(timeString, PROGRESS_WIDTH, 10)
-                    .setPosition(PROGRESS_BAR_X, 0, PROGRESS_WIDTH, this.getHeight(), HorizontalAlignment.CENTER, VerticalAlignment.BOTTOM)
-                    .setTextAlignment(HorizontalAlignment.CENTER)
-                    .setTextAlignment(VerticalAlignment.BOTTOM)
-                    .setColor(0xFF808080);
-
-            builder.addDrawable(this.helper.createAnimatedDrawable(this.arrow, time, IDrawableAnimated.StartDirection.LEFT, false))
-                    .setPosition(PROGRESS_BAR_X, PROGRESS_BAR_Y);
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                var slot = builder.addInputSlot(
+                        AerospaceRecipeCard.ECOMP_GRID_X + c * 18,
+                        AerospaceRecipeCard.ECOMP_GRID_Y + r * 18
+                );
+                int idx = r * width + c;
+                if (c < width && idx < ingredients.size() && !ingredients.get(idx).isEmpty()) {
+                    slot.addIngredients(ingredients.get(idx));
+                }
+            }
         }
+
+        builder.addOutputSlot(AerospaceRecipeCard.ECOMP_OUT1_X, AerospaceRecipeCard.ECOMP_OUT1_Y)
+                .addItemStack(recipe.getResultItem(null));
+        builder.addOutputSlot(AerospaceRecipeCard.ECOMP_OUT2_X, AerospaceRecipeCard.ECOMP_OUT2_Y);
     }
 
     @Override
     public void draw(CompressingRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics graphics, double mouseX, double mouseY) {
-        graphics.blit(SCREEN_TEXTURE, PROGRESS_BAR_X, PROGRESS_BAR_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
+        int ticks = Math.max(1, (int) (recipe.getTime() / 1.5F));
+        AerospaceRecipeCard.drawElectricCompressorCard(graphics, 0, 0, this.getTitle(), ticks);
     }
 }

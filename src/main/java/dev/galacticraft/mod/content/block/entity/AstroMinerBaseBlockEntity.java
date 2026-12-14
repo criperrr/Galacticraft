@@ -116,6 +116,8 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
     private int syncedMinerEnergyPct;
     private int syncedPendingDeposits;
 
+    public static final int CONTAINER_DATA_COUNT = 10;
+
     private final ContainerData containerData = new ContainerData() {
         @Override
         public int get(int index) {
@@ -125,9 +127,11 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
                 case 2 -> (linkedMinerId != null || syncedHasLinkedMiner) ? 1 : 0;
                 case 3 -> syncedPhaseOrdinal;
                 case 4 -> syncedAsteroidsCompleted;
-                case 5 -> syncedBlocksMined;
-                case 6 -> syncedMinerEnergyPct;
-                case 7 -> syncedPendingDeposits;
+                case 5 -> syncedBlocksMined & 0xFFFF;
+                case 6 -> (syncedBlocksMined >>> 16) & 0xFFFF;
+                case 7 -> syncedMinerEnergyPct;
+                case 8 -> syncedPendingDeposits & 0xFFFF;
+                case 9 -> (syncedPendingDeposits >>> 16) & 0xFFFF;
                 default -> 0;
             };
         }
@@ -140,9 +144,11 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
                 case 2 -> syncedHasLinkedMiner = value != 0;
                 case 3 -> syncedPhaseOrdinal = value;
                 case 4 -> syncedAsteroidsCompleted = value;
-                case 5 -> syncedBlocksMined = value;
-                case 6 -> syncedMinerEnergyPct = value;
-                case 7 -> syncedPendingDeposits = value;
+                case 5 -> syncedBlocksMined = (syncedBlocksMined & ~0xFFFF) | (value & 0xFFFF);
+                case 6 -> syncedBlocksMined = (syncedBlocksMined & 0xFFFF) | ((value & 0xFFFF) << 16);
+                case 7 -> syncedMinerEnergyPct = value;
+                case 8 -> syncedPendingDeposits = (syncedPendingDeposits & ~0xFFFF) | (value & 0xFFFF);
+                case 9 -> syncedPendingDeposits = (syncedPendingDeposits & 0xFFFF) | ((value & 0xFFFF) << 16);
                 default -> {
                 }
             }
@@ -150,7 +156,7 @@ public class AstroMinerBaseBlockEntity extends BlockEntity implements ExtendedSc
 
         @Override
         public int getCount() {
-            return 8;
+            return CONTAINER_DATA_COUNT;
         }
     };
 

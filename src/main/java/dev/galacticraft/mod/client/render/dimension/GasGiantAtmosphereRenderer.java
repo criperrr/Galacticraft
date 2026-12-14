@@ -124,6 +124,44 @@ public class GasGiantAtmosphereRenderer implements DimensionRenderingRegistry.We
 
     private final List<StormBolt> activeBolts = new ArrayList<>();
     private long lastBoltTick = Long.MIN_VALUE;
+    private double windPhaseBase = 0.0D;
+    private double windPhaseGust = 0.0D;
+    private double lastWindTimeSec = Double.NaN;
+
+    public static void resetAllSessions() {
+        JUPITER.resetSession();
+        SATURN.resetSession();
+        URANUS.resetSession();
+        NEPTUNE.resetSession();
+    }
+
+    public void resetSession() {
+        this.activeBolts.clear();
+        this.lastBoltTick = Long.MIN_VALUE;
+        this.windPhaseBase = 0.0D;
+        this.windPhaseGust = 0.0D;
+        this.lastWindTimeSec = Double.NaN;
+    }
+
+    /**
+     * Computes normalized cloud-deck wind intensity from camera altitude.
+     * Separated as a pure helper so phase integration never suffers altitude-derivative phase jumps.
+     */
+    public static float computeWindCloudIntensity(double camY) {
+        return 1.0F - Mth.clamp((float) ((camY - 210.0D) / 140.0D), 0.0F, 0.72F);
+    }
+
+    /**
+     * Advances a continuous wind-ribbon phase by clamped frame delta {@code dtSec} so changing altitude
+     * smoothly adjusts angular velocity without teleporting ribbons horizontally.
+     */
+    public static double advanceWindPhase(double currentPhase, double dtSec, double speed) {
+        if (!Double.isFinite(dtSec) || dtSec <= 0.0D || !Double.isFinite(speed)) {
+            return currentPhase;
+        }
+        double clampedDt = Mth.clamp(dtSec, 0.0D, 0.25D);
+        return currentPhase + clampedDt * speed;
+    }
 
     public GasGiantAtmosphereRenderer(
             float bandAR, float bandAG, float bandAB,
@@ -446,11 +484,24 @@ public class GasGiantAtmosphereRenderer implements DimensionRenderingRegistry.We
             float deepStormFactor
     ) {
         // Gentle stratospheric wisps at Y=216..320, fierce howling storm streaks at Y=-50..185
-        float cloudIntensity = 1.0F - Mth.clamp((float) ((camY - 210.0D) / 140.0D), 0.0F, 0.72F);
+        float cloudIntensity = computeWindCloudIntensity(camY);
         float ribbonOpacity = (0.36F + 0.36F * cloudIntensity + 0.14F * deepStormFactor) * spaceFade;
         if (ribbonOpacity <= 0.02F) {
+            this.lastWindTimeSec = timeSec;
             return;
         }
+
+        // Integrate wind phase incrementally by clamped frame dt rather than multiplying timeSec * speed(camY),
+        // preventing violent horizontal phase jumps when ascending or descending across Y=205..310.
+        double dtSec = Double.isNaN(this.lastWindTimeSec) ? 0.0D : (timeSec - this.lastWindTimeSec);
+        if (dtSec < 0.0D || dtSec > 1.0D) {
+            dtSec = 0.0D;
+        }
+        this.lastWindTimeSec = timeSec;
+        double baseSpeed = (15.0D + 17.0D * cloudIntensity) * this.windSpeedScale;
+        double gustSpeed = 28.0D * this.windSpeedScale;
+        this.windPhaseBase = advanceWindPhase(this.windPhaseBase, dtSec, baseSpeed);
+        this.windPhaseGust = advanceWindPhase(this.windPhaseGust, dtSec, gustSpeed);
 
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         boolean hasVerts = false;
@@ -474,13 +525,12 @@ public class GasGiantAtmosphereRenderer implements DimensionRenderingRegistry.We
             double localZ = wrapCentered((h2 * boxSize) - camZ, boxSize) - halfBox;
             double worldZ = camZ + localZ;
             double localY = wrapCentered((h3 * boxHeight) - camY, boxHeight) - halfHeight;
-            double worldY = camY + localY;
 
-            double windAccel = GCGasGiantAtmosphereHandler.computeZonalWindAccel(level.dimension(), worldY, worldZ);
-            double bandSign = windAccel != 0.0D ? Math.signum(windAccel) : (Math.sin(worldZ * 0.012D) >= 0.0D ? 1.0D : -1.0D);
-            double speed = (isStormGust ? 28.0D : (15.0D + 17.0D * cloudIntensity)) * this.windSpeedScale * (0.75D + 0.5D * h1);
+            // Latitude-only jet-stream direction (matches GCGasGiantAtmosphereHandler without altitude flips)
+            double bandSign = Math.sin(worldZ * 0.012D) >= 0.0D ? 1.0D : -1.0D;
+            double ribbonPhase = (isStormGust ? this.windPhaseGust : this.windPhaseBase) * (0.75D + 0.5D * h1);
 
-            double localX = wrapCentered((h1 * boxSize) + timeSec * speed * bandSign - camX, boxSize) - halfBox;
+            double localX = wrapCentered((h1 * boxSize) + ribbonPhase * bandSign - camX, boxSize) - halfBox;
 
             float dist = Mth.sqrt((float) (localX * localX + localY * localY + localZ * localZ));
             if (dist < 3.5F || dist > 48.0F) {

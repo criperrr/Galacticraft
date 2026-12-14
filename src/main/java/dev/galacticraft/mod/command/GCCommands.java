@@ -27,6 +27,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 public class GCCommands {
     public static void register() {
+        GCPerfCommand.registerEvents();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             DimensionTpCommand.register(dispatcher);
             GCPerfCommand.register(dispatcher);

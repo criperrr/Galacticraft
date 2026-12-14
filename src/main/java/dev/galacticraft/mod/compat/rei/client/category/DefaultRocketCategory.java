@@ -23,10 +23,10 @@
 package dev.galacticraft.mod.compat.rei.client.category;
 
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultRocketDisplay;
-import dev.galacticraft.mod.content.GCEntityTypes;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.recipe.RocketRecipe;
 import dev.galacticraft.mod.util.Translations;
 import me.shedaniel.math.Point;
@@ -42,7 +42,6 @@ import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -58,11 +57,6 @@ import static dev.galacticraft.mod.content.GCBlocks.ROCKET_WORKBENCH;
 public class DefaultRocketCategory implements DisplayCategory<DefaultRocketDisplay> {
     // Do not replace with Constant.SlotSprite.CHEST or it will be displayed as a missing texture!
     private static final ResourceLocation CHEST_SLOT_SPRITE = Constant.id("textures/gui/slot/chest.png");
-    public static RocketEntity ROCKET_ENTITY = new RocketEntity(GCEntityTypes.ROCKET, Minecraft.getInstance().level);
-
-    static {
-        ROCKET_ENTITY.setYRot(90.0F);
-    }
 
     @Override
     public CategoryIdentifier<? extends DefaultRocketDisplay> getCategoryIdentifier() {
@@ -79,16 +73,32 @@ public class DefaultRocketCategory implements DisplayCategory<DefaultRocketDispl
         return Component.translatable(Translations.RecipeCategory.ROCKET_WORKBENCH);
     }
 
+    @Override
     public @NotNull List<Widget> setupDisplay(DefaultRocketDisplay recipeDisplay, Rectangle bounds) {
-        final Point startPoint = new Point(bounds.x - RECIPE_VIEWER_X + 5, bounds.y - RECIPE_VIEWER_Y + 5);
-        List<Widget> widgets = new ArrayList<>();
-        widgets.add(Widgets.createRecipeBase(bounds));
-        List<EntryIngredient> input = recipeDisplay.getInputEntries();
+        final Point startPoint = new Point(bounds.x - RECIPE_VIEWER_X + 17, bounds.y - RECIPE_VIEWER_Y + 18);
+        final List<RocketRecipe.RocketSlotData> slotData = RocketRecipe.slotData(recipeDisplay.bodyHeight, recipeDisplay.hasBoosters);
+        final Component title = this.getTitle();
+        final int previewRelX = 101;
+        final int previewRelY = 20;
+        final int previewW = 66;
+        final int previewH = 92;
 
+        List<Widget> widgets = new ArrayList<>();
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) -> {
+            AerospaceRecipeCard.drawRocketWorkbenchChrome(graphics, bounds.x, bounds.y, title, previewRelX, previewRelY, previewW, previewH);
+            for (RocketRecipe.RocketSlotData data : slotData) {
+                AerospaceRecipeCard.drawSlot(graphics, startPoint.x + data.x(), startPoint.y + data.y(), GCGuiTheme.SlotRole.INPUT);
+            }
+            AerospaceRecipeCard.drawSlot(graphics, startPoint.x + CHEST_X, startPoint.y + CHEST_Y, GCGuiTheme.SlotRole.UPGRADE);
+            AerospaceRecipeCard.drawSlot(graphics, startPoint.x + OUTPUT_X, startPoint.y + OUTPUT_Y, GCGuiTheme.SlotRole.OUTPUT);
+        }));
+
+        List<EntryIngredient> input = recipeDisplay.getInputEntries();
         final int n = input.size();
         int i = 0;
-        for (RocketRecipe.RocketSlotData data : RocketRecipe.slotData(recipeDisplay.bodyHeight, recipeDisplay.hasBoosters)) {
-            Slot inputSlot = Widgets.createSlot(new Point(startPoint.x + data.x(), startPoint.y + data.y())).markInput();
+        for (RocketRecipe.RocketSlotData data : slotData) {
+            Slot inputSlot = Widgets.createSlot(new Point(startPoint.x + data.x(), startPoint.y + data.y()))
+                    .disableBackground().markInput();
             if (i < n && !input.get(i).isEmpty()) {
                 if (data.mirror()) {
                     inputSlot.entries(input.get(i).<ItemStack>castAsList().stream().map(
@@ -102,10 +112,8 @@ public class DefaultRocketCategory implements DisplayCategory<DefaultRocketDispl
             ++i;
         }
 
-        // Chest
         final Point chestPoint = new Point(startPoint.x + CHEST_X, startPoint.y + CHEST_Y);
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, chestPoint.x - 2, chestPoint.y - 2, CHEST_U, CHEST_V, CHEST_WIDTH, CHEST_HEIGHT));
-        Slot chestSlot = Widgets.createSlot(chestPoint).markInput();
+        Slot chestSlot = Widgets.createSlot(chestPoint).disableBackground().markInput();
         if (i < n && !input.get(i).isEmpty()) {
             chestSlot.entries(input.get(i));
         } else {
@@ -114,21 +122,19 @@ public class DefaultRocketCategory implements DisplayCategory<DefaultRocketDispl
         widgets.add(chestSlot);
 
         final Point outputPoint = new Point(startPoint.x + OUTPUT_X, startPoint.y + OUTPUT_Y);
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, outputPoint.x - OUTPUT_X_OFFSET, outputPoint.y - OUTPUT_Y_OFFSET, OUTPUT_U, OUTPUT_V, OUTPUT_WIDTH, OUTPUT_HEIGHT));
-        widgets.add(Widgets.createSlotBase(new Rectangle(outputPoint.x - 4, outputPoint.y - 4, OUTPUT_INNER_WIDTH, OUTPUT_INNER_HEIGHT)));
         widgets.add(Widgets.createSlot(outputPoint).disableBackground().markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
 
-        widgets.add(new RocketPreviewWidget(startPoint, ROCKET_ENTITY));
+        widgets.add(new RocketPreviewWidget(bounds.x + previewRelX + previewW / 2, bounds.y + previewRelY + previewH - 16));
         return widgets;
     }
 
     @Override
     public int getDisplayWidth(DefaultRocketDisplay display) {
-        return RECIPE_VIEWER_WIDTH + 10;
+        return AerospaceRecipeCard.ROCKET_W;
     }
 
     @Override
     public int getDisplayHeight() {
-        return RECIPE_VIEWER_HEIGHT + 10;
+        return AerospaceRecipeCard.ROCKET_H;
     }
 }

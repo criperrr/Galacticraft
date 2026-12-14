@@ -38,10 +38,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Menu for {@link BeamReceiverBlockEntity} synchronizing live optical telemetry
- * (all values strictly bounded within 0..16,000, zero 16-bit truncation risk).
+ * (32-bit lo/hi encoding for buffered energy, zero 16-bit truncation risk).
  */
 public class BeamNodeMenu extends AbstractContainerMenu {
-    private static final int DATA_COUNT = 8;
+    public static final int DATA_COUNT = 9;
 
     private final BlockPos pos;
     private final ContainerLevelAccess access;
@@ -81,7 +81,8 @@ public class BeamNodeMenu extends AbstractContainerMenu {
                     case 4 -> Math.min(32_000, be.getLastDistanceDeci());
                     case 5 -> Math.min(32_000, be.getLastMaxRange());
                     case 6 -> be.getStatusCode();
-                    case 7 -> (int) Math.min(32_000L, be.getEnergyBuffer().amount);
+                    case 7 -> (int) (be.getEnergyBuffer().amount & 0xFFFFL);
+                    case 8 -> (int) ((be.getEnergyBuffer().amount >>> 16) & 0xFFFFL);
                     default -> 0;
                 };
             }
@@ -133,8 +134,10 @@ public class BeamNodeMenu extends AbstractContainerMenu {
         return this.data.get(6);
     }
 
-    public int getBufferedEnergy() {
-        return this.data.get(7);
+    public long getBufferedEnergy() {
+        long lo = this.data.get(7) & 0xFFFFL;
+        long hi = this.data.get(8) & 0xFFFFL;
+        return (hi << 16) | lo;
     }
 
     @Override

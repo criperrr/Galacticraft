@@ -45,6 +45,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  */
 @Environment(EnvType.CLIENT)
 public class Helium3FusionReactorRenderer implements BlockEntityRenderer<Helium3FusionReactorBlockEntity> {
+    private final BlockPos.MutableBlockPos scratchLightPos = new BlockPos.MutableBlockPos();
+
     public Helium3FusionReactorRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -60,22 +62,27 @@ public class Helium3FusionReactorRenderer implements BlockEntityRenderer<Helium3
 
         BlockPos pos = be.getBlockPos();
         BlockState state = be.getBlockState();
-        BlockPos core = Helium3FusionReactorBlockEntity.getCorePos(pos, state);
-        float dx = (core.getX() - pos.getX()) + 0.5F;
-        float dy = (core.getY() - pos.getY()) + 0.5F;
-        float dz = (core.getZ() - pos.getZ()) + 0.5F;
+        Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                : Direction.NORTH;
+        Direction back = facing.getOpposite();
+        int coreOffsetX = back.getStepX() * 2;
+        int coreOffsetY = 1;
+        int coreOffsetZ = back.getStepZ() * 2;
+        float dx = coreOffsetX + 0.5F;
+        float dy = coreOffsetY + 0.5F;
+        float dz = coreOffsetZ + 0.5F;
 
-        int coreLight = be.getLevel() != null
-                ? LevelRenderer.getLightColor(be.getLevel(), core.above(2))
-                : packedLight;
+        int coreLight = packedLight;
+        if (be.getLevel() != null) {
+            this.scratchLightPos.set(pos.getX() + coreOffsetX, pos.getY() + coreOffsetY + 2, pos.getZ() + coreOffsetZ);
+            coreLight = LevelRenderer.getLightColor(be.getLevel(), this.scratchLightPos);
+        }
 
         boolean active = be.getBurnTime() > 0 || be.getPlasmaTempMk() >= Helium3FusionReactorBlockEntity.IGNITION_TEMP_MK;
         String machineState = active ? "active" : "idle";
         float tSec = GCMachineAnimationRenderer.computeTimeSeconds(be.getLevel(), partialTick);
 
-        Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
-                ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
-                : Direction.NORTH;
         org.joml.Quaternionf rot = switch (facing) {
             case EAST -> GCMachineAnimationRenderer.ROT_EAST;
             case SOUTH -> GCMachineAnimationRenderer.ROT_SOUTH;
@@ -97,7 +104,7 @@ public class Helium3FusionReactorRenderer implements BlockEntityRenderer<Helium3
 
     @Override
     public boolean shouldRenderOffScreen(Helium3FusionReactorBlockEntity blockEntity) {
-        return true;
+        return blockEntity.isMultiblockFormed();
     }
 
     @Override

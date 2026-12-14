@@ -22,7 +22,6 @@
 
 package dev.galacticraft.mod.client.particle;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -45,7 +44,7 @@ public class LanderParticle extends TextureSheetParticle {
         this.zd += mZ;
         this.rCol = 200F / 255F;
         this.gCol = 200F / 255F;
-        this.bCol = 200F / 255F + this.random.nextFloat() / 3;
+        this.bCol = Math.min(1.0F, 200F / 255F + this.random.nextFloat() / 3.0F);
         this.quadSize *= 8F * 1.0F;
         this.smokeParticleScale = this.quadSize;
         this.lifetime = (int) 5.0D;
@@ -66,11 +65,7 @@ public class LanderParticle extends TextureSheetParticle {
 
     @Override
     public void render(VertexConsumer vertexConsumer, Camera camera, float f) {
-        RenderSystem.depthMask(false);
-        RenderSystem.disableDepthTest();
         super.render(vertexConsumer, camera, f);
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
     }
 
     @Override
@@ -86,8 +81,8 @@ public class LanderParticle extends TextureSheetParticle {
         this.setSpriteFromAge(this.sprites);
         this.move(this.xd, this.yd, this.zd);
 
-        this.gCol -= 0.09F;
-        this.rCol -= 0.09F;
+        this.gCol = Math.max(0.0F, this.gCol - 0.09F);
+        this.rCol = Math.max(0.0F, this.rCol - 0.09F);
 
         if (this.y == this.yo) {
             this.xd *= 1.1D;

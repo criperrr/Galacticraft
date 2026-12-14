@@ -26,11 +26,11 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import dev.galacticraft.mod.client.render.astro.AstroSkyEngine;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 import java.util.Random;
 
@@ -43,8 +43,19 @@ import java.util.Random;
 public class AuroraRenderer {
     private static final int RIBBON_COUNT = 4;
     private static final int HORIZONTAL_SEGMENTS = 48;
+    private static final int COLS = HORIZONTAL_SEGMENTS + 1;
     private static final float[] HEIGHT_FRACS = {0.0F, 0.16F, 0.55F, 1.0F};
+    private static final int ROWS = HEIGHT_FRACS.length;
     private static final float[] ALPHA_PROFILE = {0.0F, 1.0F, 0.42F, 0.0F};
+
+    private static final Random SCRATCH_RANDOM = new Random();
+    private static final float[][] VX = new float[ROWS][COLS];
+    private static final float[][] VY = new float[ROWS][COLS];
+    private static final float[][] VZ = new float[ROWS][COLS];
+    private static final float[][] CA = new float[ROWS][COLS];
+    private static final float[] ROW_R = new float[ROWS];
+    private static final float[] ROW_G = new float[ROWS];
+    private static final float[] ROW_B = new float[ROWS];
 
     public static void render(Matrix4f horizontalMatrix) {
         ClientLevel level = AstroSkyEngine.getWorld();
@@ -56,10 +67,28 @@ public class AuroraRenderer {
         }
 
         AuroraManager.Palette palette = AuroraManager.getPalette();
-        Random rand = new Random(AuroraManager.getLayoutSeed());
+        SCRATCH_RANDOM.setSeed(AuroraManager.getLayoutSeed());
 
-        // Real-time smooth animation in seconds
-        float time = (float) ((System.currentTimeMillis() % 3_600_000L) / 1000.0);
+        // Precompute vertical spectral palette once per frame (4 rows instead of 4 * 49 * 4 allocations)
+        for (int j = 0; j < ROWS; j++) {
+            float hFrac = HEIGHT_FRACS[j];
+            if (hFrac < 0.45F) {
+                float t = hFrac / 0.45F;
+                ROW_R[j] = Mth.lerp(t, palette.lowColor.x, palette.midColor.x);
+                ROW_G[j] = Mth.lerp(t, palette.lowColor.y, palette.midColor.y);
+                ROW_B[j] = Mth.lerp(t, palette.lowColor.z, palette.midColor.z);
+            } else {
+                float t = (hFrac - 0.45F) / 0.55F;
+                ROW_R[j] = Mth.lerp(t, palette.midColor.x, palette.highColor.x);
+                ROW_G[j] = Mth.lerp(t, palette.midColor.y, palette.highColor.y);
+                ROW_B[j] = Mth.lerp(t, palette.midColor.z, palette.highColor.z);
+            }
+        }
+
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float time = level != null
+                ? ((Math.floorMod(level.getGameTime(), 72_000L) + partialTick) * 0.05F)
+                : 0.0F;
 
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -71,41 +100,44 @@ public class AuroraRenderer {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        try {
+            BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
-        for (int r = 0; r < RIBBON_COUNT; r++) {
-            float baseRadius = 115.0F + r * 26.0F + rand.nextFloat() * 14.0F;
-            float baseY = 38.0F + r * 8.5F + rand.nextFloat() * 10.0F;
-            float curtainHeight = 36.0F + rand.nextFloat() * 24.0F;
-            float arcStartDeg = -105.0F + (rand.nextFloat() - 0.5F) * 40.0F;
-            float arcSpanDeg = 145.0F + rand.nextFloat() * 65.0F;
-            float phaseOffset = rand.nextFloat() * Mth.TWO_PI;
-            float speed = 0.24F + rand.nextFloat() * 0.18F;
-            float ribbonAlpha = visibility * (0.42F - r * 0.055F);
+            for (int r = 0; r < RIBBON_COUNT; r++) {
+                float baseRadius = 115.0F + r * 26.0F + SCRATCH_RANDOM.nextFloat() * 14.0F;
+                float baseY = 38.0F + r * 8.5F + SCRATCH_RANDOM.nextFloat() * 10.0F;
+                float curtainHeight = 36.0F + SCRATCH_RANDOM.nextFloat() * 24.0F;
+                float arcStartDeg = -105.0F + (SCRATCH_RANDOM.nextFloat() - 0.5F) * 40.0F;
+                float arcSpanDeg = 145.0F + SCRATCH_RANDOM.nextFloat() * 65.0F;
+                float phaseOffset = SCRATCH_RANDOM.nextFloat() * Mth.TWO_PI;
+                float speed = 0.24F + SCRATCH_RANDOM.nextFloat() * 0.18F;
+                float ribbonAlpha = visibility * (0.42F - r * 0.055F);
 
-            renderRibbon(
-                    bb,
-                    horizontalMatrix,
-                    baseRadius,
-                    baseY,
-                    curtainHeight,
-                    arcStartDeg,
-                    arcSpanDeg,
-                    phaseOffset,
-                    speed,
-                    time,
-                    ribbonAlpha,
-                    palette
-            );
+                renderRibbon(
+                        bb,
+                        horizontalMatrix,
+                        baseRadius,
+                        baseY,
+                        curtainHeight,
+                        arcStartDeg,
+                        arcSpanDeg,
+                        phaseOffset,
+                        speed,
+                        time,
+                        ribbonAlpha
+                );
+            }
+
+            MeshData mesh = bb.build();
+            if (mesh != null) {
+                BufferUploader.drawWithShader(mesh);
+            }
+        } finally {
+            RenderSystem.enableCull();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+            RenderSystem.depthMask(true);
         }
-
-        MeshData mesh = bb.build();
-        if (mesh != null) {
-            BufferUploader.drawWithShader(mesh);
-        }
-
-        RenderSystem.enableCull();
-        RenderSystem.defaultBlendFunc();
     }
 
     private static void renderRibbon(
@@ -119,27 +151,17 @@ public class AuroraRenderer {
             float phaseOffset,
             float speed,
             float time,
-            float baseAlpha,
-            AuroraManager.Palette palette
+            float baseAlpha
     ) {
-        int cols = HORIZONTAL_SEGMENTS + 1;
-        int rows = HEIGHT_FRACS.length;
-
-        float[][] vx = new float[rows][cols];
-        float[][] vy = new float[rows][cols];
-        float[][] vz = new float[rows][cols];
-        float[][] cr = new float[rows][cols];
-        float[][] cg = new float[rows][cols];
-        float[][] cb = new float[rows][cols];
-        float[][] ca = new float[rows][cols];
-
-        for (int i = 0; i < cols; i++) {
+        for (int i = 0; i < COLS; i++) {
             float u = (float) i / (float) HORIZONTAL_SEGMENTS;
             // Smooth fade at both ends of the ribbon arc
             float endFade = Mth.sin(u * Mth.PI);
             endFade = endFade * endFade;
 
-            float angleRad = (float) Math.toRadians(arcStartDeg + u * arcSpanDeg);
+            float angleRad = (arcStartDeg + u * arcSpanDeg) * Mth.DEG_TO_RAD;
+            float sinAngle = Mth.sin(angleRad);
+            float cosAngle = Mth.cos(angleRad);
 
             // Layered organic wave undulation
             float wave1 = Mth.sin(u * 9.5F + time * speed + phaseOffset);
@@ -153,51 +175,43 @@ public class AuroraRenderer {
             float rayIntensity = 0.52F + 0.48F * (ray1 * 0.65F + ray2 * 0.35F);
 
             float radius = baseRadius + radialOffset;
-            float baseX = Mth.sin(angleRad) * radius;
-            float baseZ = -Mth.cos(angleRad) * radius;
+            float baseX = sinAngle * radius;
+            float baseZ = -cosAngle * radius;
 
             // Slight inward tilt as curtain rises (perspective of geomagnetic field lines)
             float tiltScale = 0.08F;
 
-            for (int j = 0; j < rows; j++) {
+            for (int j = 0; j < ROWS; j++) {
                 float hFrac = HEIGHT_FRACS[j];
                 float h = hFrac * curtainHeight;
                 float rScale = 1.0F - hFrac * tiltScale;
                 float topWave = Mth.sin(u * 13.0F + time * speed * 1.2F + hFrac * 2.0F) * (3.5F * hFrac);
 
-                vx[j][i] = baseX * rScale + Mth.cos(angleRad) * topWave;
-                vy[j][i] = baseY + yWave + h;
-                vz[j][i] = baseZ * rScale + Mth.sin(angleRad) * topWave;
-
-                Vector3f col = samplePaletteColor(palette, hFrac);
-                cr[j][i] = col.x;
-                cg[j][i] = col.y;
-                cb[j][i] = col.z;
-                ca[j][i] = Mth.clamp(baseAlpha * endFade * ALPHA_PROFILE[j] * rayIntensity, 0.0F, 1.0F);
+                VX[j][i] = baseX * rScale + cosAngle * topWave;
+                VY[j][i] = baseY + yWave + h;
+                VZ[j][i] = baseZ * rScale + sinAngle * topWave;
+                CA[j][i] = Mth.clamp(baseAlpha * endFade * ALPHA_PROFILE[j] * rayIntensity, 0.0F, 1.0F);
             }
         }
 
-        for (int j = 0; j < rows - 1; j++) {
+        for (int j = 0; j < ROWS - 1; j++) {
+            float r0 = ROW_R[j];
+            float g0 = ROW_G[j];
+            float b0 = ROW_B[j];
+            float r1 = ROW_R[j + 1];
+            float g1 = ROW_G[j + 1];
+            float b1 = ROW_B[j + 1];
             for (int i = 0; i < HORIZONTAL_SEGMENTS; i++) {
                 // Triangle 1
-                bb.addVertex(matrix, vx[j][i], vy[j][i], vz[j][i]).setColor(cr[j][i], cg[j][i], cb[j][i], ca[j][i]);
-                bb.addVertex(matrix, vx[j][i + 1], vy[j][i + 1], vz[j][i + 1]).setColor(cr[j][i + 1], cg[j][i + 1], cb[j][i + 1], ca[j][i + 1]);
-                bb.addVertex(matrix, vx[j + 1][i + 1], vy[j + 1][i + 1], vz[j + 1][i + 1]).setColor(cr[j + 1][i + 1], cg[j + 1][i + 1], cb[j + 1][i + 1], ca[j + 1][i + 1]);
+                bb.addVertex(matrix, VX[j][i], VY[j][i], VZ[j][i]).setColor(r0, g0, b0, CA[j][i]);
+                bb.addVertex(matrix, VX[j][i + 1], VY[j][i + 1], VZ[j][i + 1]).setColor(r0, g0, b0, CA[j][i + 1]);
+                bb.addVertex(matrix, VX[j + 1][i + 1], VY[j + 1][i + 1], VZ[j + 1][i + 1]).setColor(r1, g1, b1, CA[j + 1][i + 1]);
 
                 // Triangle 2
-                bb.addVertex(matrix, vx[j][i], vy[j][i], vz[j][i]).setColor(cr[j][i], cg[j][i], cb[j][i], ca[j][i]);
-                bb.addVertex(matrix, vx[j + 1][i + 1], vy[j + 1][i + 1], vz[j + 1][i + 1]).setColor(cr[j + 1][i + 1], cg[j + 1][i + 1], cb[j + 1][i + 1], ca[j + 1][i + 1]);
-                bb.addVertex(matrix, vx[j + 1][i], vy[j + 1][i], vz[j + 1][i]).setColor(cr[j + 1][i], cg[j + 1][i], cb[j + 1][i], ca[j + 1][i]);
+                bb.addVertex(matrix, VX[j][i], VY[j][i], VZ[j][i]).setColor(r0, g0, b0, CA[j][i]);
+                bb.addVertex(matrix, VX[j + 1][i + 1], VY[j + 1][i + 1], VZ[j + 1][i + 1]).setColor(r1, g1, b1, CA[j + 1][i + 1]);
+                bb.addVertex(matrix, VX[j + 1][i], VY[j + 1][i], VZ[j + 1][i]).setColor(r1, g1, b1, CA[j + 1][i]);
             }
         }
-    }
-
-    private static Vector3f samplePaletteColor(AuroraManager.Palette palette, float hFrac) {
-        if (hFrac < 0.45F) {
-            float t = hFrac / 0.45F;
-            return new Vector3f(palette.lowColor).lerp(palette.midColor, t);
-        }
-        float t = (hFrac - 0.45F) / 0.55F;
-        return new Vector3f(palette.midColor).lerp(palette.highColor, t);
     }
 }

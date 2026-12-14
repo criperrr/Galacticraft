@@ -23,16 +23,12 @@
 package dev.galacticraft.mod.compat.jei.category;
 
 import dev.galacticraft.mod.compat.jei.GCJEIRecipeTypes;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.util.Translations.RecipeCategory;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.drawable.IDrawableAnimated;
-import mezz.jei.api.gui.drawable.IDrawableStatic;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
-import mezz.jei.api.gui.placement.HorizontalAlignment;
-import mezz.jei.api.gui.placement.VerticalAlignment;
-import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
@@ -42,20 +38,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 
-import static dev.galacticraft.mod.Constant.ElectricFurnace.*;
-
 public class JEIElectricFurnaceCategory implements IRecipeCategory<SmeltingRecipe> {
-    private static final int PROGRESS_BAR_X = PROGRESS_X - JEI_X;
-    private static final int PROGRESS_BAR_Y = PROGRESS_Y - JEI_Y;
-
     private final IDrawable icon;
-    private final IDrawableStatic arrow;
-    private final IGuiHelper helper;
 
     public JEIElectricFurnaceCategory(IGuiHelper helper) {
         this.icon = helper.createDrawableItemStack(new ItemStack(GCBlocks.ELECTRIC_FURNACE));
-        this.arrow = helper.createDrawable(SCREEN_TEXTURE, PROGRESS_U, PROGRESS_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
-        this.helper = helper;
     }
 
     @Override
@@ -70,12 +57,12 @@ public class JEIElectricFurnaceCategory implements IRecipeCategory<SmeltingRecip
 
     @Override
     public int getWidth() {
-        return JEI_WIDTH;
+        return AerospaceRecipeCard.FURN_W;
     }
 
     @Override
     public int getHeight() {
-        return JEI_HEIGHT;
+        return AerospaceRecipeCard.FURN_H;
     }
 
     @Override
@@ -85,43 +72,18 @@ public class JEIElectricFurnaceCategory implements IRecipeCategory<SmeltingRecip
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, SmeltingRecipe recipe, IFocusGroup focuses) {
-        builder.addInputSlot(INPUT_X - JEI_X, INPUT_Y - JEI_Y)
-                .setStandardSlotBackground()
-                .addIngredients(recipe.getIngredients().getFirst());
-        builder.addOutputSlot(OUTPUT_X - JEI_X, OUTPUT_Y - JEI_Y)
-                .setOutputSlotBackground()
-                .addItemStack(recipe.getResultItem(null)); //fixme
-    }
-
-    @Override
-    @SuppressWarnings("removal")
-    public void createRecipeExtras(IRecipeExtrasBuilder builder, SmeltingRecipe recipe, IFocusGroup focuses) {
-        int cookingTime = (int) (recipe.getCookingTime() / 1.5F);
-        if (cookingTime > 0) {
-            Component timeString = Component.translatable(RecipeCategory.JEI_TIME, cookingTime / 20);
-            builder.addText(timeString, PROGRESS_WIDTH, 10)
-                    .setPosition(PROGRESS_BAR_X, 0, PROGRESS_WIDTH, this.getHeight(), HorizontalAlignment.CENTER, VerticalAlignment.BOTTOM)
-                    .setTextAlignment(HorizontalAlignment.CENTER)
-                    .setTextAlignment(VerticalAlignment.BOTTOM)
-                    .setColor(0xFF808080);
-
-            builder.addDrawable(this.helper.createAnimatedDrawable(this.arrow, cookingTime, IDrawableAnimated.StartDirection.LEFT, false))
-                    .setPosition(PROGRESS_BAR_X, PROGRESS_BAR_Y);
+        var ingredients = recipe.getIngredients();
+        if (!ingredients.isEmpty()) {
+            builder.addInputSlot(AerospaceRecipeCard.FURN_IN_X, AerospaceRecipeCard.FURN_IN_Y)
+                    .addIngredients(ingredients.getFirst());
         }
-
-        float experience = recipe.getExperience();
-        if (experience > 0.0F) {
-            Component xpString = Component.translatable(RecipeCategory.JEI_XP, experience);
-            builder.addText(xpString, PROGRESS_WIDTH + 8, 10)
-                    .setPosition(PROGRESS_BAR_X, 0, PROGRESS_WIDTH, this.getHeight(), HorizontalAlignment.CENTER, VerticalAlignment.TOP)
-                    .setTextAlignment(HorizontalAlignment.CENTER)
-                    .setTextAlignment(VerticalAlignment.TOP)
-                    .setColor(0xFF808080);
-        }
+        builder.addOutputSlot(AerospaceRecipeCard.FURN_OUT_X, AerospaceRecipeCard.FURN_OUT_Y)
+                .addItemStack(recipe.getResultItem(null));
     }
 
     @Override
     public void draw(SmeltingRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics graphics, double mouseX, double mouseY) {
-        graphics.blit(SCREEN_TEXTURE, PROGRESS_BAR_X, PROGRESS_BAR_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
+        int ticks = Math.max(1, (int) (recipe.getCookingTime() / 1.5F));
+        AerospaceRecipeCard.drawElectricFurnaceCard(graphics, 0, 0, this.getTitle(), ticks, recipe.getExperience(), false, 0);
     }
 }

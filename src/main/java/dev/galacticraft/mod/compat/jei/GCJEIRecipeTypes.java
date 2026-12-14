@@ -23,6 +23,8 @@
 package dev.galacticraft.mod.compat.jei;
 
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessEntry;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessKind;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.FabricationRecipe;
 import dev.galacticraft.mod.recipe.RocketRecipe;
@@ -38,4 +40,26 @@ public interface GCJEIRecipeTypes {
     RecipeType<BlastingRecipe> ELECTRIC_BLASTING = RecipeType.create(Constant.MOD_ID, Constant.Recipe.ELECTRIC_BLASTING, BlastingRecipe.class);
     RecipeType<CanningRecipe> CANNING = RecipeType.create(Constant.MOD_ID, Constant.Recipe.CANNING, CanningRecipe.class);
     RecipeType<RocketRecipe> ROCKET = RecipeType.create(Constant.MOD_ID, Constant.Recipe.ROCKET, RocketRecipe.class);
+
+    RecipeType<ProcessEntry> THERMAL_DESORPTION = processType(ProcessKind.THERMAL_DESORPTION);
+    RecipeType<ProcessEntry> ISOTOPIC_CENTRIFUGE = processType(ProcessKind.ISOTOPIC_CENTRIFUGE);
+    RecipeType<ProcessEntry> FUSION_REACTOR = processType(ProcessKind.FUSION_REACTOR);
+    RecipeType<ProcessEntry> METALLURGIC_INFUSING = processType(ProcessKind.METALLURGIC_INFUSING);
+    RecipeType<ProcessEntry> CHEMICAL_LEACHING = processType(ProcessKind.CHEMICAL_LEACHING);
+    RecipeType<ProcessEntry> COMPOSITE_AUTOCLAVE = processType(ProcessKind.COMPOSITE_AUTOCLAVE);
+    RecipeType<ProcessEntry> ELECTROLYTIC = processType(ProcessKind.ELECTROLYTIC);
+    RecipeType<ProcessEntry> SABATIER = processType(ProcessKind.SABATIER);
+    RecipeType<ProcessEntry> GAS_PRESSURIZATION = processType(ProcessKind.GAS_PRESSURIZATION);
+    RecipeType<ProcessEntry> REFINING = processType(ProcessKind.REFINING);
+    RecipeType<ProcessEntry> WATER_PURIFICATION = processType(ProcessKind.WATER_PURIFICATION);
+    RecipeType<ProcessEntry> ATMOSPHERIC_FRACTIONATION = processType(ProcessKind.ATMOSPHERIC_FRACTIONATION);
+    RecipeType<ProcessEntry> PART_ASSEMBLER = processType(ProcessKind.PART_ASSEMBLER);
+    RecipeType<ProcessEntry> TELEMETRY_ANALYSIS = processType(ProcessKind.TELEMETRY_ANALYSIS);
+    RecipeType<ProcessEntry> VEHICLE_FABRICATOR = processType(ProcessKind.VEHICLE_FABRICATOR);
+    RecipeType<ProcessEntry> AERO_REFURBISHMENT = processType(ProcessKind.AERO_REFURBISHMENT);
+    RecipeType<ProcessEntry> ZERO_G_RESEARCH = processType(ProcessKind.ZERO_G_RESEARCH);
+
+    private static RecipeType<ProcessEntry> processType(ProcessKind kind) {
+        return RecipeType.create(Constant.MOD_ID, kind.idPath, ProcessEntry.class);
+    }
 }

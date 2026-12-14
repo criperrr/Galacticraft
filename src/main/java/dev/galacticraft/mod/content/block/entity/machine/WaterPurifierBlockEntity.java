@@ -109,7 +109,7 @@ public class WaterPurifierBlockEntity extends MachineBlockEntity {
 
     private static Map<Item, IceFeedstock> feedstockTable;
 
-    private static Map<Item, IceFeedstock> getFeedstockTable() {
+    public static Map<Item, IceFeedstock> getFeedstockTable() {
         if (feedstockTable == null) {
             feedstockTable = Map.ofEntries(
                     Map.entry(Items.SNOW_BLOCK, new IceFeedstock(FluidConstants.BUCKET / 2, null, 0.0F, 40, 30L, false, 18)),

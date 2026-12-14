@@ -76,6 +76,24 @@ public class MachinePartBlock extends BaseEntityBlock {
 
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (level.getBlockEntity(pos) instanceof MachinePartBlockEntity part && part.basePos != null) {
+            BlockState baseState = level.getBlockState(part.basePos);
+            net.minecraft.core.Direction facing = baseState.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                    ? baseState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                    : net.minecraft.core.Direction.NORTH;
+            if (baseState.is(GCBlocks.STATION_CONTROLLER)) {
+                return GCMachineShapes.stationControllerUpperForFacing(facing);
+            }
+            if (baseState.is(GCBlocks.AEROSPACE_RD_TERMINAL)) {
+                return GCMachineShapes.rdTerminalUpperForFacing(facing);
+            }
+            if (baseState.is(GCBlocks.HANGAR_TERMINAL)) {
+                return GCMachineShapes.hangarTerminalUpperForFacing(facing);
+            }
+            if (baseState.is(GCBlocks.CARGO_LOADER) || baseState.is(GCBlocks.CARGO_UNLOADER)) {
+                return GCMachineShapes.CARGO_UPPER_SHAPE;
+            }
+        }
         return PART_SHAPE;
     }
 

@@ -36,13 +36,13 @@ import dev.galacticraft.mod.content.rocket.failure.LaunchFailureEngine;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
@@ -94,47 +94,28 @@ public class RocketOverlay {
 
             Holder<CelestialBody<?, ?>> body = rocketEntity.level().galacticraft$getCelestialBody();
             final int height = mc.getWindow().getGuiScaledHeight();
-            RenderSystem.depthMask(true);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            RenderSystem.setShaderTexture(0, body != null ? body.value().display().rocketOverlay() : Constant.CelestialOverlay.EARTH);
+            ResourceLocation overlayTex = body != null ? body.value().display().rocketOverlay() : Constant.CelestialOverlay.EARTH;
 
             float scale = 0.65F;
-            float x0 = 0.0F;
-            float x1 = x0 + 20.0F * scale;
-            float y0 = height / 2 - 170 / 2;
-            float y1 = y0 + 242.0F * scale;
-            float u0 = 0.0F;
-            float u1 = u0 + 1.0F;
-            float v0 = 0.0F;
-            float v1 = v0 + 1.0F;
+            int barW = Math.round(20.0F * scale);
+            int barH = Math.round(242.0F * scale);
+            int barY = height / 2 - 85;
 
-            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            buffer.addVertex(x0, y1, 0.0F).setUv(u0, v1)
-                    .addVertex(x1, y1, 0.0F).setUv(u1, v1)
-                    .addVertex(x1, y0, 0.0F).setUv(u1, v0)
-                    .addVertex(x0, y0, 0.0F).setUv(u0, v0);
-            BufferUploader.drawWithShader(buffer.buildOrThrow());
-
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            graphics.blit(overlayTex, 0, barY, 0, 0, barW, barH, barW, barH);
+            RenderSystem.disableBlend();
 
             EntityRenderer<RocketEntity> spaceshipRender = (EntityRenderer<RocketEntity>) mc.getEntityRenderDispatcher().getRenderer(rocketEntity);
 
             final int h = height / 2 + 60 - (int) Math.floor(getPlayerPositionY(mc.player) / 10.5F);
-            scale = 1.0F / 8.0F;
-            x0 = 2.5F;
-            x1 = x0 + 8.0F;
-            y0 = h - 10.0F;
-            y1 = y0 + 8.0F;
-            u0 = 5.0F * scale;
-            u1 = u0 + scale;
-            v0 = scale;
-            v1 = v0 + scale;
+            int faceX = 3;
+            int faceY = h - 10;
 
             graphics.pose().pushPose();
-
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            graphics.pose().translate(x0 + 4.0F, y0 + 16.0F, 50.0F);
+            graphics.pose().translate(faceX + 3.5F, faceY + 16.0F, 50.0F);
             graphics.pose().scale(5.0F, 5.0F, 5.0F);
             graphics.pose().mulPose(Axis.XP.rotationDegrees(180.0F));
             graphics.pose().mulPose(Axis.YP.rotationDegrees(90.0F));
@@ -144,37 +125,20 @@ public class RocketOverlay {
                 spaceshipRender.render(rocketEntity, 0, 0, graphics.pose(), source, LightTexture.FULL_BRIGHT);
                 source.endBatch();
             } catch (Exception e) {
-                e.printStackTrace();
+                Constant.LOGGER.error("Failed to render RocketEntity inside RocketOverlay", e);
+            } finally {
+                graphics.pose().popPose();
             }
 
-            RenderSystem.setShaderTexture(0, playerSkin.getNow(DefaultPlayerSkin.get(mc.player.getUUID())).texture());
-
+            ResourceLocation skinTex = playerSkin.getNow(DefaultPlayerSkin.get(mc.player.getUUID())).texture();
             RenderSystem.enableBlend();
-            RenderSystem.blendFunc(770, 771);
-
-            graphics.pose().translate(0.0F, -7.0F, 60.0F);
-
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-            buffer.addVertex(x0, y1, 0.0F).setUv(v0, v1)
-                    .addVertex(x1, y1, 0.0F).setUv(v1, v1)
-                    .addVertex(x1, y0, 0.0F).setUv(v1, v0)
-                    .addVertex(x0, y0, 0.0F).setUv(v0, v0);
-            BufferUploader.drawWithShader(buffer.buildOrThrow());
-
-            if (mc.player.isModelPartShown(PlayerModelPart.HAT)) {
-                RenderSystem.setShader(GameRenderer::getPositionTexShader);
-                buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                buffer.addVertex(x0, y1, 0.0F).setUv(u0, v1)
-                        .addVertex(x1, y1, 0.0F).setUv(u1, v1)
-                        .addVertex(x1, y0, 0.0F).setUv(u1, v0)
-                        .addVertex(x0, y0, 0.0F).setUv(u0, v0);
-                BufferUploader.drawWithShader(buffer.buildOrThrow());
-            }
-
+            RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            graphics.blit(skinTex, faceX, faceY, 8, 8, 8.0F, 8.0F, 8, 8, 64, 64);
+            if (mc.player.isModelPartShown(PlayerModelPart.HAT)) {
+                graphics.blit(skinTex, faceX, faceY, 8, 8, 40.0F, 8.0F, 8, 8, 64, 64);
+            }
             RenderSystem.disableBlend();
-            graphics.pose().popPose();
         }
     }
 

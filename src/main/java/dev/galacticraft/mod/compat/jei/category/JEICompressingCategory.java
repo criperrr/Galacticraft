@@ -23,19 +23,14 @@
 package dev.galacticraft.mod.compat.jei.category;
 
 import dev.galacticraft.mod.compat.jei.GCJEIRecipeTypes;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.ShapedCompressingRecipe;
 import dev.galacticraft.mod.util.Translations.RecipeCategory;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.drawable.IDrawableAnimated;
-import mezz.jei.api.gui.drawable.IDrawableStatic;
-import mezz.jei.api.gui.ingredient.ICraftingGridHelper;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
-import mezz.jei.api.gui.placement.HorizontalAlignment;
-import mezz.jei.api.gui.placement.VerticalAlignment;
-import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -45,26 +40,17 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
-import static dev.galacticraft.mod.Constant.Compressor.*;
-
 public class JEICompressingCategory implements IRecipeCategory<CompressingRecipe> {
-    private static final int PROGRESS_BAR_X = PROGRESS_X - RECIPE_VIEWER_X;
-    private static final int PROGRESS_BAR_Y = PROGRESS_Y - RECIPE_VIEWER_Y;
-
     private final IDrawable icon;
-    private final ICraftingGridHelper craftingGridHelper;
-    private final IDrawableStatic arrow;
-    private final IGuiHelper helper;
 
     public JEICompressingCategory(IGuiHelper helper) {
         this.icon = helper.createDrawableItemStack(new ItemStack(GCBlocks.COMPRESSOR));
-        this.craftingGridHelper = helper.createCraftingGridHelper();
-        this.arrow = helper.createDrawable(SCREEN_TEXTURE, PROGRESS_U, PROGRESS_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
-        this.helper = helper;
     }
 
     @Override
@@ -79,12 +65,12 @@ public class JEICompressingCategory implements IRecipeCategory<CompressingRecipe
 
     @Override
     public int getWidth() {
-        return RECIPE_VIEWER_WIDTH;
+        return AerospaceRecipeCard.COMP_W;
     }
 
     @Override
     public int getHeight() {
-        return RECIPE_VIEWER_HEIGHT;
+        return AerospaceRecipeCard.COMP_H;
     }
 
     @Override
@@ -94,44 +80,36 @@ public class JEICompressingCategory implements IRecipeCategory<CompressingRecipe
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, CompressingRecipe recipe, IFocusGroup focuses) {
-        int width = 0;
-        int height = 0;
-        if (recipe instanceof ShapedCompressingRecipe shapedRecipe) {
-            width = shapedRecipe.getWidth();
-            height = shapedRecipe.getHeight();
+        List<Ingredient> ingredients = recipe.getIngredients();
+        int width = 3;
+        if (recipe instanceof ShapedCompressingRecipe shaped) {
+            width = Math.max(1, shaped.getWidth());
+        } else {
+            builder.setShapeless(AerospaceRecipeCard.COMP_W - 18, 22);
         }
-        this.craftingGridHelper.createAndSetIngredients(builder, recipe.getIngredients(), width, height);
 
-        builder.addSlot(RecipeIngredientRole.RENDER_ONLY, FUEL_X - RECIPE_VIEWER_X, FUEL_Y - RECIPE_VIEWER_Y)
-                .setStandardSlotBackground()
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                var slot = builder.addInputSlot(
+                        AerospaceRecipeCard.COMP_GRID_X + c * 18,
+                        AerospaceRecipeCard.COMP_GRID_Y + r * 18
+                );
+                int idx = r * width + c;
+                if (c < width && idx < ingredients.size() && !ingredients.get(idx).isEmpty()) {
+                    slot.addIngredients(ingredients.get(idx));
+                }
+            }
+        }
+
+        builder.addSlot(RecipeIngredientRole.RENDER_ONLY, AerospaceRecipeCard.COMP_FUEL_X, AerospaceRecipeCard.COMP_FUEL_Y)
                 .addItemStacks(AbstractFurnaceBlockEntity.getFuel().keySet().stream().map(Item::getDefaultInstance).collect(Collectors.toList()));
 
-        builder.addOutputSlot(OUTPUT_X - RECIPE_VIEWER_X, OUTPUT_Y - RECIPE_VIEWER_Y)
-                .setOutputSlotBackground()
-                .addItemStack(recipe.getResultItem(null)); //fixme
-    }
-
-    @Override
-    @SuppressWarnings("removal") // Not enough of a difference to warrant swapping yet
-    public void createRecipeExtras(IRecipeExtrasBuilder builder, CompressingRecipe recipe, IFocusGroup focuses) {
-        int time = recipe.getTime();
-        if (time > 0) {
-            Component timeString = Component.translatable(RecipeCategory.JEI_TIME, time / 20);
-            builder.addText(timeString, PROGRESS_WIDTH, 10)
-                    .setPosition(PROGRESS_BAR_X, 0, PROGRESS_WIDTH, this.getHeight(), HorizontalAlignment.CENTER, VerticalAlignment.TOP)
-                    .setTextAlignment(HorizontalAlignment.CENTER)
-                    .setTextAlignment(VerticalAlignment.TOP)
-                    .setColor(0xFF808080);
-
-            builder.addAnimatedRecipeFlame(300)
-                    .setPosition(FIRE_X - RECIPE_VIEWER_X, FIRE_Y - RECIPE_VIEWER_Y);
-            builder.addDrawable(this.helper.createAnimatedDrawable(this.arrow, time, IDrawableAnimated.StartDirection.LEFT, false))
-                    .setPosition(PROGRESS_BAR_X, PROGRESS_BAR_Y);
-        }
+        builder.addOutputSlot(AerospaceRecipeCard.COMP_OUT_X, AerospaceRecipeCard.COMP_OUT_Y)
+                .addItemStack(recipe.getResultItem(null));
     }
 
     @Override
     public void draw(CompressingRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics graphics, double mouseX, double mouseY) {
-        graphics.blit(SCREEN_TEXTURE, PROGRESS_BAR_X, PROGRESS_BAR_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT);
+        AerospaceRecipeCard.drawCompressorCard(graphics, 0, 0, this.getTitle(), recipe.getTime());
     }
 }

@@ -61,6 +61,11 @@ public class FlagBlock extends AbstractBannerBlock {
             Block.box(7, 2, 7, 9, 46, 9),
             Block.box(6, 0, 6, 10, 2, 10)
     );
+    private static final VoxelShape[] SECTION_SHAPES = {
+            SHAPE,
+            SHAPE.move(0, -1, 0),
+            SHAPE.move(0, -2, 0)
+    };
 
     public FlagBlock(DyeColor color, Properties properties) {
         super(color, properties);
@@ -78,8 +83,7 @@ public class FlagBlock extends AbstractBannerBlock {
 
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        Section section = state.getValue(SECTION);
-        return SHAPE.move(0, -section.ordinal(), 0);
+        return SECTION_SHAPES[state.getValue(SECTION).ordinal()];
     }
 
     @Override

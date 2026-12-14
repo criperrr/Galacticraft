@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.compat.rei.client.category;
 
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultCanningDisplay;
 import dev.galacticraft.mod.content.GCBlocks;
@@ -40,13 +41,10 @@ import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import static dev.galacticraft.mod.Constant.FoodCanner.*;
 
 @Environment(EnvType.CLIENT)
 public class DefaultCanningCategory implements DisplayCategory<DefaultCanningDisplay> {
@@ -67,50 +65,51 @@ public class DefaultCanningCategory implements DisplayCategory<DefaultCanningDis
 
     @Override
     public @NotNull List<Widget> setupDisplay(DefaultCanningDisplay recipeDisplay, Rectangle bounds) {
-        final Point startPoint = new Point(bounds.x - RECIPE_VIEWER_X + 5, bounds.y - RECIPE_VIEWER_Y + 5);
-
         List<EntryIngredient> ingredients = recipeDisplay.getInputEntries();
-        final int n = ingredients.size() - 1;
+        final int n = Math.max(0, ingredients.size() - 1);
+        Component title = this.getTitle();
 
         List<Widget> widgets = new ArrayList<>();
-        widgets.add(Widgets.createRecipeBase(bounds));
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT));
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawFoodCannerCard(graphics, bounds.x, bounds.y, title)
+        ));
 
-        CanningProgressWidget progressWidget = new CanningProgressWidget(startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, n);
-        widgets.add(progressWidget);
+        // Empty can input
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.CAN_EMPTY_X, bounds.y + AerospaceRecipeCard.CAN_EMPTY_Y))
+                .disableBackground().markInput().entries(ingredients.getFirst()));
 
-        // Top slot
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + INPUT_X, startPoint.y + INPUT_Y)).markInput().entries(ingredients.getFirst()));
-
-        // Grid slots
+        // 4x4 Food grid
         for (int i = 0; i < 16; i++) {
-            Slot slot = Widgets.createSlot(new Point(startPoint.x + GRID_X + 18 * (i % 4), startPoint.y + GRID_Y + 18 * (i / 4))).markInput();
+            Slot slot = Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.CAN_GRID_X + 18 * (i % 4), bounds.y + AerospaceRecipeCard.CAN_GRID_Y + 18 * (i / 4)))
+                    .disableBackground().markInput();
             if (i < n) {
                 slot.entries(ingredients.get(i + 1));
             }
             widgets.add(slot);
         }
 
-        // Middle slot
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + CURRENT_X, startPoint.y + CURRENT_Y)).entries(
-                recipeDisplay.getOutputEntries().getFirst().<ItemStack>castAsList().stream().map(
-                        entry -> entry.copy().withRenderer(progressWidget.getEntryRenderer(GCItems.CANNED_FOOD.getDefaultInstance()))
-                ).toList()
-        ));
+        // Cycling can filling preview slot (empty can -> sealed canned food)
+        EntryIngredient previewEntries = EntryIngredient.builder()
+                .add(EntryStacks.of(GCItems.EMPTY_CAN))
+                .addAll(recipeDisplay.getOutputEntries().getFirst())
+                .build();
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.CAN_PREVIEW_X, bounds.y + AerospaceRecipeCard.CAN_PREVIEW_Y))
+                .disableBackground().entries(previewEntries));
 
-        // Bottom slot
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + OUTPUT_X, startPoint.y + OUTPUT_Y)).markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
+        // Output canned food
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.CAN_OUT_X, bounds.y + AerospaceRecipeCard.CAN_OUT_Y))
+                .disableBackground().markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
 
         return widgets;
     }
 
     @Override
-    public int getDisplayHeight() {
-        return RECIPE_VIEWER_HEIGHT + 10;
+    public int getDisplayWidth(DefaultCanningDisplay display) {
+        return AerospaceRecipeCard.CAN_W;
     }
 
     @Override
-    public int getDisplayWidth(DefaultCanningDisplay display) {
-        return RECIPE_VIEWER_WIDTH + 10;
+    public int getDisplayHeight() {
+        return AerospaceRecipeCard.CAN_H;
     }
 }

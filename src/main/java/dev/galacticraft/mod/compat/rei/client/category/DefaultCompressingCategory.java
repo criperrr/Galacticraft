@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.compat.rei.client.category;
 
 import com.google.common.collect.Lists;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultCompressingDisplay;
 import dev.galacticraft.mod.util.Translations;
@@ -43,17 +44,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-import static dev.galacticraft.mod.Constant.Compressor.*;
 import static dev.galacticraft.mod.content.GCBlocks.COMPRESSOR;
 
 @Environment(EnvType.CLIENT)
 public class DefaultCompressingCategory implements DisplayCategory<DefaultCompressingDisplay> {
-    private static final DecimalFormat FORMAT = new DecimalFormat("###.##");
-
     @Override
     public CategoryIdentifier<? extends DefaultCompressingDisplay> getCategoryIdentifier() {
         return GalacticraftREIServerPlugin.COMPRESSING;
@@ -69,45 +66,38 @@ public class DefaultCompressingCategory implements DisplayCategory<DefaultCompre
         return Component.translatable(Translations.RecipeCategory.COMPRESSOR);
     }
 
+    @Override
     public @NotNull List<Widget> setupDisplay(DefaultCompressingDisplay recipeDisplay, Rectangle bounds) {
-        final Point startPoint = new Point(bounds.x - RECIPE_VIEWER_X + 5, bounds.y - RECIPE_VIEWER_Y + 5);
         List<Widget> widgets = new ArrayList<>();
-        widgets.add(Widgets.createRecipeBase(bounds));
-        widgets.add(Widgets.createTexturedWidget(SCREEN_TEXTURE, startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_BACKGROUND_U, PROGRESS_BACKGROUND_V, PROGRESS_WIDTH, PROGRESS_HEIGHT));
+        int ticks = recipeDisplay.getProcessingTime();
+        Component title = this.getTitle();
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) ->
+                AerospaceRecipeCard.drawCompressorCard(graphics, bounds.x, bounds.y, title, ticks)
+        ));
 
         List<EntryIngredient> input = recipeDisplay.getInputEntries();
         List<Slot> slots = Lists.newArrayList();
-
-        double processingTime = recipeDisplay.getProcessingTime() * 50.0D;
-        widgets.add(new CustomArrowWidget(SCREEN_TEXTURE, new Rectangle(startPoint.x + PROGRESS_X, startPoint.y + PROGRESS_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT), PROGRESS_U, PROGRESS_V, processingTime));
-        widgets.add(Widgets.createLabel(new Point(bounds.getMaxX() - 5, bounds.y + 5),
-                Component.translatable(Translations.RecipeCategory.REI_TIME, FORMAT.format(processingTime / 1000.0D))).noShadow().rightAligned().color(0xFF404040, 0xFFBBBBBB));
-
-        // 3x3 grid
-        // Output
-        int i;
-        for (i = 0; i < 3; ++i) {
-            for (int x = 0; x < 3; ++x) {
-                slots.add(Widgets.createSlot(new Point(startPoint.x + GRID_X + (x * 18), startPoint.y + GRID_Y + (i * 18))).markInput());
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                slots.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.COMP_GRID_X + (c * 18), bounds.y + AerospaceRecipeCard.COMP_GRID_Y + (r * 18)))
+                        .disableBackground().markInput());
             }
         }
-        for (i = 0; i < input.size(); ++i) {
+        for (int i = 0; i < input.size(); ++i) {
             if (!input.get(i).isEmpty()) {
                 slots.get(this.getSlotWithSize(recipeDisplay, i)).entries(input.get(i));
             }
         }
-
         widgets.addAll(slots);
 
-        final Point outputPoint = new Point(startPoint.x + OUTPUT_X, startPoint.y + OUTPUT_Y);
-        widgets.add(Widgets.createResultSlotBackground(outputPoint));
-        widgets.add(Widgets.createSlot(outputPoint).disableBackground().markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.COMP_OUT_X, bounds.y + AerospaceRecipeCard.COMP_OUT_Y))
+                .disableBackground().markOutput().entries(recipeDisplay.getOutputEntries().getFirst()));
 
-        widgets.add(Widgets.createSlot(new Point(startPoint.x + FUEL_X, startPoint.y + FUEL_Y)).entries(AbstractFurnaceBlockEntity.getFuel().keySet().stream().map(EntryStacks::of).toList()));
-        widgets.add(Widgets.createBurningFire(new Point(startPoint.x + FIRE_X, startPoint.y + FIRE_Y)).animationDurationMS(10000));
+        widgets.add(Widgets.createSlot(new Point(bounds.x + AerospaceRecipeCard.COMP_FUEL_X, bounds.y + AerospaceRecipeCard.COMP_FUEL_Y))
+                .disableBackground().entries(AbstractFurnaceBlockEntity.getFuel().keySet().stream().map(EntryStacks::of).toList()));
 
         if (recipeDisplay.isShapeless()) {
-            widgets.add(Widgets.createShapelessIcon(new Point(bounds.getMaxX() - 4, bounds.getMaxY() - 14)));
+            widgets.add(Widgets.createShapelessIcon(new Point(bounds.getMaxX() - 16, bounds.y + 22)));
         }
         return widgets;
     }
@@ -117,40 +107,34 @@ public class DefaultCompressingCategory implements DisplayCategory<DefaultCompre
             if (num == 1) {
                 return 3;
             }
-
             if (num == 2) {
                 return 6;
             }
         }
-
         if (recipeDisplay.getWidth() == 2) {
             if (num == 2) {
                 return 3;
             }
-
             if (num == 3) {
                 return 4;
             }
-
             if (num == 4) {
                 return 6;
             }
-
             if (num == 5) {
                 return 7;
             }
         }
-
         return num;
     }
 
     @Override
     public int getDisplayWidth(DefaultCompressingDisplay display) {
-        return RECIPE_VIEWER_WIDTH + 10;
+        return AerospaceRecipeCard.COMP_W;
     }
 
     @Override
     public int getDisplayHeight() {
-        return RECIPE_VIEWER_HEIGHT + 10;
+        return AerospaceRecipeCard.COMP_H;
     }
 }

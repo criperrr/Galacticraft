@@ -178,18 +178,9 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
         atlasMap.put(GCRenderTypes.OBJ_ATLAS, Constant.id("obj"));
         TextureManager textureManager = Minecraft.getInstance().getTextureManager();
         RocketAtlasCallback.EVENT.invoker().collectAtlases(atlasMap, textureManager);
-        this.atlases = new AtlasSet(atlasMap, textureManager);
+        AtlasSet newAtlases = new AtlasSet(atlasMap, textureManager);
         CompletableFuture<Map<ResourceLocation, GCUnbakedModel>> modelsFuture = loadModels(resourceManager, backgroundExecutor);
-        Map<ResourceLocation, CompletableFuture<AtlasSet.StitchResult>> stitchResult = this.atlases.scheduleLoad(resourceManager, Minecraft.getInstance().options.mipmapLevels().get(), backgroundExecutor);
-        preparationsProfiler.popPush("close_models");
-        this.models.values().forEach(gcBakedModel -> {
-            try {
-                gcBakedModel.close();
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
-        preparationsProfiler.pop();
+        Map<ResourceLocation, CompletableFuture<AtlasSet.StitchResult>> stitchResult = newAtlases.scheduleLoad(resourceManager, Minecraft.getInstance().options.mipmapLevels().get(), backgroundExecutor);
 
         return CompletableFuture.allOf(
                         Stream.concat(stitchResult.values().stream(), Stream.of(modelsFuture)).toArray(CompletableFuture[]::new)
@@ -205,10 +196,24 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
                 .thenCompose(synchronizer::wait)
                 .thenAcceptAsync(bakingResult -> {
                     reloadProfiler.startTick();
-                    reloadProfiler.push("upload");
+                    reloadProfiler.push("close_models");
+                    Map<ResourceLocation, GCModel> oldModels = this.models;
+                    AtlasSet oldAtlases = this.atlases;
+                    reloadProfiler.popPush("upload");
                     bakingResult.atlasPreparations.values().forEach(AtlasSet.StitchResult::upload);
+                    this.atlases = newAtlases;
+                    this.models = bakingResult.bakedModels();
+                    for (GCModel gcBakedModel : oldModels.values()) {
+                        try {
+                            gcBakedModel.close();
+                        } catch (Exception e) {
+                            Constant.LOGGER.error("Failed to close previous GCModel during reload", e);
+                        }
+                    }
+                    if (oldAtlases != null) {
+                        oldAtlases.close();
+                    }
                     reloadProfiler.pop();
-                    models = bakingResult.bakedModels();
                     reloadProfiler.endTick();
                 }, gameExecutor);
     }
@@ -245,7 +250,6 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
         );
 
         profiler.pop();
-        this.models = bakedModels;
         profiler.endTick();
         return new ReloadState(bakedModels, preparations, readyForUpload);
     }

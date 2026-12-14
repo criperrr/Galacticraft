@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,7 +48,42 @@ public class GantryCraneRailBlock extends Block {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty CORNER = BooleanProperty.create("corner");
 
-    private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 16.0);
+    private static final VoxelShape[] STRAIGHT_SHAPES = new VoxelShape[4];
+    private static final VoxelShape[] CORNER_SHAPES = new VoxelShape[4];
+
+    static {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            int fIdx = dir.get2DDataValue() & 3;
+            // Straight I-beam crane girder: bottom flange, web, busway, top flange, hardened rail & rack
+            STRAIGHT_SHAPES[fIdx] = Shapes.or(
+                    rotateBox(0.0, 0.0, 2.0, 16.0, 3.0, 14.0, dir),
+                    rotateBox(0.0, 3.0, 6.0, 16.0, 11.0, 10.0, dir),
+                    rotateBox(0.0, 5.0, 0.0, 16.0, 9.0, 2.0, dir),
+                    rotateBox(0.0, 11.0, 2.0, 16.0, 13.0, 14.0, dir),
+                    rotateBox(0.0, 13.0, 4.0, 16.0, 16.0, 12.0, dir)
+            );
+            // Corner L-girder spanning [0..14, 0..16, 0..14] rotated by facing
+            CORNER_SHAPES[fIdx] = Shapes.or(
+                    rotateBox(0.0, 0.0, 2.0, 14.0, 3.0, 14.0, dir),
+                    rotateBox(2.0, 0.0, 0.0, 14.0, 3.0, 14.0, dir),
+                    rotateBox(0.0, 3.0, 6.0, 10.0, 11.0, 10.0, dir),
+                    rotateBox(6.0, 3.0, 0.0, 10.0, 11.0, 10.0, dir),
+                    rotateBox(0.0, 11.0, 2.0, 14.0, 13.0, 14.0, dir),
+                    rotateBox(2.0, 11.0, 0.0, 14.0, 13.0, 14.0, dir),
+                    rotateBox(0.0, 13.0, 4.0, 12.0, 16.0, 12.0, dir),
+                    rotateBox(4.0, 13.0, 0.0, 12.0, 16.0, 12.0, dir)
+            );
+        }
+    }
+
+    private static VoxelShape rotateBox(double x0, double y0, double z0, double x1, double y1, double z1, Direction dir) {
+        return switch (dir) {
+            case EAST -> Block.box(16.0 - z1, y0, x0, 16.0 - z0, y1, x1);
+            case SOUTH -> Block.box(16.0 - x1, y0, 16.0 - z1, 16.0 - x0, y1, 16.0 - z0);
+            case WEST -> Block.box(z0, y0, 16.0 - x1, z1, y1, 16.0 - x0);
+            default -> Block.box(x0, y0, z0, x1, y1, z1);
+        };
+    }
 
     public GantryCraneRailBlock(Properties properties) {
         super(properties);
@@ -63,7 +99,8 @@ public class GantryCraneRailBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        int fIdx = state.getValue(FACING).get2DDataValue() & 3;
+        return state.getValue(CORNER) ? CORNER_SHAPES[fIdx] : STRAIGHT_SHAPES[fIdx];
     }
 
     @Override

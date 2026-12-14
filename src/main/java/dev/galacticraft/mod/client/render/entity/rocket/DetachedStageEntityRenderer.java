@@ -47,6 +47,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
 
@@ -62,10 +63,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Environment(EnvType.CLIENT)
 public class DetachedStageEntityRenderer extends EntityRenderer<DetachedStageEntity> {
-    private static final Map<Integer, List<CachedPart>> PART_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Integer, CachedStageEntry> PART_CACHE = new ConcurrentHashMap<>();
+    private final BlockPos.MutableBlockPos scratchLightPos = new BlockPos.MutableBlockPos();
 
     static {
         DetachedStageEntity.CLIENT_REMOVAL_HOOK = PART_CACHE::remove;
+    }
+
+    public static void clearCache() {
+        PART_CACHE.clear();
     }
 
     public DetachedStageEntityRenderer(EntityRendererProvider.Context context) {
@@ -74,7 +80,22 @@ public class DetachedStageEntityRenderer extends EntityRenderer<DetachedStageEnt
 
     @Override
     public boolean shouldRender(@NotNull DetachedStageEntity entity, @NotNull Frustum frustum, double camX, double camY, double camZ) {
-        return true;
+        RocketAssemblyGraph graph = entity.getStageGraph();
+        if (graph.isEmpty()) {
+            return false;
+        }
+        double radius = Math.max(2.0D, graph.maxRadiusBlocks() + 2.0D);
+        double height = Math.max(4.0D, graph.totalHeightBlocks() + (entity.isParachuteOpen() ? 10.0D : 4.0D));
+        double downPad = entity.isRetroFiring() ? 6.0D : 2.0D;
+        AABB cullBox = new AABB(
+                entity.getX() - radius,
+                entity.getY() - downPad,
+                entity.getZ() - radius,
+                entity.getX() + radius,
+                entity.getY() + height,
+                entity.getZ() + radius
+        );
+        return frustum.isVisible(cullBox);
     }
 
     @Override
@@ -93,7 +114,13 @@ public class DetachedStageEntityRenderer extends EntityRenderer<DetachedStageEnt
             return;
         }
 
-        List<CachedPart> parts = PART_CACHE.computeIfAbsent(entity.getId(), id -> buildParts(graph));
+        int signature = computeSignature(graph);
+        CachedStageEntry entry = PART_CACHE.get(entity.getId());
+        if (entry == null || entry.signature != signature) {
+            entry = new CachedStageEntry(signature, buildParts(graph));
+            PART_CACHE.put(entity.getId(), entry);
+        }
+        List<CachedPart> parts = entry.parts;
         if (parts.isEmpty()) {
             return;
         }
@@ -106,9 +133,9 @@ public class DetachedStageEntityRenderer extends EntityRenderer<DetachedStageEnt
         Level level = entity.level();
         int sampledLight = packedLight;
         if (level != null) {
-            BlockPos samplePos = BlockPos.containing(entity.getX(), entity.getY() + graph.totalHeightBlocks() * 0.5, entity.getZ());
-            if (level.isInWorldBounds(samplePos)) {
-                int s = LevelRenderer.getLightColor(level, samplePos);
+            this.scratchLightPos.set(entity.getX(), entity.getY() + graph.totalHeightBlocks() * 0.5, entity.getZ());
+            if (level.isInWorldBounds(this.scratchLightPos)) {
+                int s = LevelRenderer.getLightColor(level, this.scratchLightPos);
                 sampledLight = LightTexture.pack(
                         Math.max(LightTexture.block(packedLight), LightTexture.block(s)),
                         Math.max(LightTexture.sky(packedLight), LightTexture.sky(s))
@@ -201,6 +228,19 @@ public class DetachedStageEntityRenderer extends EntityRenderer<DetachedStageEnt
     @Override
     public @NotNull ResourceLocation getTextureLocation(@NotNull DetachedStageEntity entity) {
         return InventoryMenu.BLOCK_ATLAS;
+    }
+
+    private static int computeSignature(RocketAssemblyGraph graph) {
+        int hash = graph.totalHeightBlocks() * 31 + graph.allActiveParts().size();
+        for (MountedPartNode node : graph.allActiveParts()) {
+            hash = hash * 31 + node.config().modelId().hashCode();
+            hash = hash * 31 + node.config().livery().hashCode();
+            hash = hash * 31 + node.relativePos().hashCode();
+        }
+        return hash;
+    }
+
+    private record CachedStageEntry(int signature, List<CachedPart> parts) {
     }
 
     private record CachedPart(ResourceLocation meshLocation, ResourceLocation texture, float relX, float relY, float relZ) {

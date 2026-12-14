@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.client.util;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
 public class ColorUtil {
@@ -32,7 +33,7 @@ public class ColorUtil {
     }
 
     public static int getRainbow(long interval) {
-        return Mth.hsvToRgb((float) (System.currentTimeMillis() % interval) / (float) interval, 1.0F, 1.0F);
+        return Mth.hsvToRgb(computeHue(interval), 1.0F, 1.0F);
     }
 
     public static int getRainbowOpaque() {
@@ -40,6 +41,23 @@ public class ColorUtil {
     }
 
     public static int getRainbowOpaque(long interval) {
-        return Mth.hsvToArgb((float)(System.currentTimeMillis() % interval) / (float)interval, 1.0F, 1.0F, 255);
+        return Mth.hsvToArgb(computeHue(interval), 1.0F, 1.0F, 255);
+    }
+
+    private static float computeHue(long interval) {
+        if (interval <= 0L) {
+            return 0.0F;
+        }
+        double timeMs = 0.0;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.level != null) {
+            float partialTick = mc.getTimer().getGameTimeDeltaPartialTick(false);
+            timeMs = (mc.level.getGameTime() + partialTick) * 50.0;
+        }
+        double mod = timeMs % (double) interval;
+        if (mod < 0.0) {
+            mod += interval;
+        }
+        return Mth.clamp((float) (mod / (double) interval), 0.0F, 0.9999F);
     }
 }

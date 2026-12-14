@@ -37,11 +37,20 @@ public final class GCMachineShapes {
     /** Angled aerospace control console [0.5..15.5, 0..16, 0.9..14.8] rotated per horizontal facing. */
     public static final VoxelShape[] CONSOLE_SHAPES = precomputeHorizontal(0.5D, 0.0D, 0.9D, 15.5D, 16.0D, 14.8D);
 
-    /** Compact sensor / oxygen detector pedestal [1.2..15.2, 0..16, 1.4..14.6]. */
+    /** Compact sensor / oxygen detector pedestal [1.2..15.2, 0..16, 1.4..14.6] (legacy static alias). */
     public static final VoxelShape DETECTOR_SHAPE = Block.box(1.2D, 0.0D, 1.4D, 15.2D, 16.0D, 14.6D);
 
-    /** Low-profile observatory telescope equatorial mount [0.3..15.7, 0..14.0, 0.2..15.8]. */
-    public static final VoxelShape TELESCOPE_SHAPE = Block.box(0.3D, 0.0D, 0.2D, 15.7D, 14.0D, 15.8D);
+    /** Facing-rotated sensor / oxygen detector pedestal [1.2..15.2, 0..16, 1.4..14.6]. */
+    public static final VoxelShape[] DETECTOR_SHAPES = precomputeHorizontal(1.2D, 0.0D, 1.4D, 15.2D, 16.0D, 14.6D);
+
+    /** Observatory telescope equatorial mount + rotated idle optical tube [0.3..15.7, 0..15.5, 0.2..15.8]. */
+    public static final VoxelShape TELESCOPE_SHAPE = Block.box(0.3D, 0.0D, 0.2D, 15.7D, 15.5D, 15.8D);
+
+    /** Upper proxy cell shapes for 1x2 standing consoles and tall logistics multiblocks. */
+    public static final VoxelShape[] STATION_CONTROLLER_UPPER = precomputeHorizontal(0.5D, 0.0D, 5.0D, 15.5D, 10.5D, 15.0D);
+    public static final VoxelShape[] RD_TERMINAL_UPPER = precomputeHorizontal(0.6D, 0.0D, 6.0D, 15.4D, 15.8D, 14.6D);
+    public static final VoxelShape[] HANGAR_TERMINAL_UPPER = precomputeHorizontal(0.5D, 0.0D, 2.5D, 15.5D, 15.0D, 14.8D);
+    public static final VoxelShape CARGO_UPPER_SHAPE = Block.box(0.5D, 0.0D, 0.5D, 15.5D, 14.5D, 15.5D);
 
     private GCMachineShapes() {
     }
@@ -50,7 +59,23 @@ public final class GCMachineShapes {
         return CONSOLE_SHAPES[facing.get2DDataValue() & 3];
     }
 
-    private static VoxelShape[] precomputeHorizontal(double x0, double y0, double z0, double x1, double y1, double z1) {
+    public static VoxelShape detectorForFacing(Direction facing) {
+        return DETECTOR_SHAPES[facing.get2DDataValue() & 3];
+    }
+
+    public static VoxelShape stationControllerUpperForFacing(Direction facing) {
+        return STATION_CONTROLLER_UPPER[facing.get2DDataValue() & 3];
+    }
+
+    public static VoxelShape rdTerminalUpperForFacing(Direction facing) {
+        return RD_TERMINAL_UPPER[facing.get2DDataValue() & 3];
+    }
+
+    public static VoxelShape hangarTerminalUpperForFacing(Direction facing) {
+        return HANGAR_TERMINAL_UPPER[facing.get2DDataValue() & 3];
+    }
+
+    public static VoxelShape[] precomputeHorizontal(double x0, double y0, double z0, double x1, double y1, double z1) {
         VoxelShape[] table = new VoxelShape[4];
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             table[dir.get2DDataValue() & 3] = switch (dir) {

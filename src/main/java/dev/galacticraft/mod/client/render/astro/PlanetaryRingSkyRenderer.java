@@ -25,11 +25,9 @@ package dev.galacticraft.mod.client.render.astro;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 /**
  * Physically inspired 3D planetary ring arch renderer for ringed gas/ice giants
@@ -78,6 +76,40 @@ public class PlanetaryRingSkyRenderer {
     );
 
     private static final int ARC_SEGMENTS = 96;
+    private static final float[] COS_ARC = new float[ARC_SEGMENTS + 1];
+    private static final float[] SIN_ARC = new float[ARC_SEGMENTS + 1];
+
+    static {
+        for (int i = 0; i <= ARC_SEGMENTS; i++) {
+            float a = ((float) i / ARC_SEGMENTS) * Mth.TWO_PI;
+            COS_ARC[i] = Mth.cos(a);
+            SIN_ARC[i] = Mth.sin(a);
+        }
+    }
+
+    private static final Matrix4f SCRATCH_MATRIX = new Matrix4f();
+    private static VertexBuffer cachedBuffer = null;
+    private static RingProfile cachedProfile = null;
+    private static float cachedCelestialAngle = Float.NaN;
+    private static float cachedSpaceProgress = Float.NaN;
+    private static float cachedAtmR = Float.NaN;
+    private static float cachedAtmG = Float.NaN;
+    private static float cachedAtmB = Float.NaN;
+    private static float cachedTransmittance = Float.NaN;
+
+    public static void closeBuffers() {
+        if (cachedBuffer != null) {
+            VertexBuffer toClose = cachedBuffer;
+            cachedBuffer = null;
+            if (RenderSystem.isOnRenderThread()) {
+                toClose.close();
+            } else {
+                RenderSystem.recordRenderCall(toClose::close);
+            }
+        }
+        cachedProfile = null;
+        cachedCelestialAngle = Float.NaN;
+    }
 
     public static void render(
             PoseStack basePoseStack,
@@ -87,6 +119,36 @@ public class PlanetaryRingSkyRenderer {
             float atmR, float atmG, float atmB
     ) {
         render(basePoseStack, profile, celestialAngle, spaceProgress, atmR, atmG, atmB, 1.0F);
+    }
+
+    /** Slight natural orbital inclination kept in high space so rings stay graceful rather than rigidly vertical. */
+    public static final float ORBITAL_RESIDUAL_TILT_DEG = 10.0F;
+
+    /**
+     * Smoothly transitions the ring arch tilt from its atmospheric angle toward a gentle near-vertical
+     * orbital inclination ({@link #ORBITAL_RESIDUAL_TILT_DEG}) as the player ascends into space.
+     * Uses a single linear blend over the caller's already-smoothstepped {@code spaceProgress} to avoid
+     * abrupt mid-ascent rotation snaps.
+     */
+    public static float computeEffectiveTiltDeg(RingProfile profile, float spaceProgress) {
+        if (profile == null) {
+            return 0.0F;
+        }
+        float t = Mth.clamp(spaceProgress, 0.0F, 1.0F);
+        float targetTilt = Math.min(profile.tiltDeg, ORBITAL_RESIDUAL_TILT_DEG);
+        return Mth.lerp(t, profile.tiltDeg, targetTilt);
+    }
+
+    /**
+     * Smoothly aligns the ring azimuth toward {@code 0 deg} as the player ascends into orbit so the
+     * rings frame the planet cleanly rather than cutting diagonally across a corner.
+     */
+    public static float computeEffectiveAzimuthDeg(RingProfile profile, float spaceProgress) {
+        if (profile == null) {
+            return 0.0F;
+        }
+        float t = Mth.clamp(spaceProgress, 0.0F, 1.0F);
+        return Mth.lerp(t, profile.azimuthDeg, 0.0F);
     }
 
     public static void render(
@@ -101,25 +163,42 @@ public class PlanetaryRingSkyRenderer {
             return;
         }
 
-        PoseStack poseStack = new PoseStack();
-        poseStack.mulPose(basePoseStack.last().pose());
+        float effectiveAzimuthDeg = computeEffectiveAzimuthDeg(profile, spaceProgress);
+        float effectiveTiltDeg = computeEffectiveTiltDeg(profile, spaceProgress);
 
-        // Orient the planetary ring plane across the sky
-        poseStack.mulPose(Axis.YP.rotationDegrees(profile.azimuthDeg));
-        poseStack.mulPose(Axis.XP.rotationDegrees(profile.tiltDeg));
+        SCRATCH_MATRIX.set(basePoseStack.last().pose())
+                .rotateY(effectiveAzimuthDeg * Mth.DEG_TO_RAD)
+                .rotateX(effectiveTiltDeg * Mth.DEG_TO_RAD);
 
-        Matrix4f matrix = poseStack.last().pose();
+        boolean needsRebuild = cachedBuffer == null
+                || cachedProfile != profile
+                || Float.isNaN(cachedCelestialAngle)
+                || Math.abs(celestialAngle - cachedCelestialAngle) > 0.0005F
+                || Math.abs(spaceProgress - cachedSpaceProgress) > 0.005F
+                || Math.abs(opticalTransmittance - cachedTransmittance) > 0.005F
+                || Math.abs(atmR - cachedAtmR) > 0.01F
+                || Math.abs(atmG - cachedAtmG) > 0.01F
+                || Math.abs(atmB - cachedAtmB) > 0.01F;
 
-        // Solar phase angle along the ring arc for casting the planet's own shadow across the rings
-        // At midnight (celestialAngle ~0.5), shadow sits high near the arch zenith;
-        // at dusk/dawn (~0.25 / 0.75), shadow sweeps down toward the horizon.
-        float antiSolarAngleRad = (celestialAngle * Mth.TWO_PI) + Mth.PI;
-        Vector3f antiSolarDir = new Vector3f(Mth.sin(antiSolarAngleRad), Mth.cos(antiSolarAngleRad), 0.0F).normalize();
-
-        // Atmospheric scattering tint weakens smoothly as player ascends into space
-        float atmosphereFactor = 1.0F - spaceProgress;
-        float dayFactor = Mth.clamp(Mth.cos(celestialAngle * Mth.TWO_PI) * 1.8F + 0.55F, 0.22F, 1.0F);
-        float ringGlobalBrightness = Mth.lerp(spaceProgress, 0.68F + 0.32F * dayFactor, 1.0F);
+        if (needsRebuild) {
+            MeshData mesh = buildRingMesh(profile, celestialAngle, spaceProgress, effectiveTiltDeg, atmR, atmG, atmB, opticalTransmittance);
+            if (mesh == null) {
+                return;
+            }
+            if (cachedBuffer == null) {
+                cachedBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+            }
+            cachedBuffer.bind();
+            cachedBuffer.upload(mesh);
+            VertexBuffer.unbind();
+            cachedProfile = profile;
+            cachedCelestialAngle = celestialAngle;
+            cachedSpaceProgress = spaceProgress;
+            cachedAtmR = atmR;
+            cachedAtmG = atmG;
+            cachedAtmB = atmB;
+            cachedTransmittance = opticalTransmittance;
+        }
 
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -128,8 +207,40 @@ public class PlanetaryRingSkyRenderer {
                 GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO
         );
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        try {
+            var shader = GameRenderer.getPositionColorShader();
+            if (shader != null && cachedBuffer != null) {
+                cachedBuffer.bind();
+                cachedBuffer.drawWithShader(SCRATCH_MATRIX, RenderSystem.getProjectionMatrix(), shader);
+                VertexBuffer.unbind();
+            }
+        } finally {
+            RenderSystem.enableCull();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+            RenderSystem.depthMask(true);
+        }
+    }
+
+    private static MeshData buildRingMesh(
+            RingProfile profile,
+            float celestialAngle,
+            float spaceProgress,
+            float effectiveTiltDeg,
+            float atmR, float atmG, float atmB,
+            float opticalTransmittance
+    ) {
+        // Solar phase angle along the ring arc for casting the planet's own shadow across the rings
+        float antiSolarAngleRad = (celestialAngle * Mth.TWO_PI) + Mth.PI;
+        float antiSolarX = Mth.sin(antiSolarAngleRad);
+        float antiSolarY = Mth.cos(antiSolarAngleRad);
+
+        // Atmospheric scattering tint weakens smoothly as player ascends into space
+        float atmosphereFactor = 1.0F - spaceProgress;
+        float dayFactor = Mth.clamp(Mth.cos(celestialAngle * Mth.TWO_PI) * 1.8F + 0.55F, 0.22F, 1.0F);
+        float ringGlobalBrightness = Mth.lerp(spaceProgress, 0.68F + 0.32F * dayFactor, 1.0F);
+        float cosTilt = Mth.cos(effectiveTiltDeg * Mth.DEG_TO_RAD);
 
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
@@ -147,55 +258,44 @@ public class PlanetaryRingSkyRenderer {
                 float edgeFeather0 = Mth.clamp(f0 * 14.0F, 0.0F, 1.0F) * Mth.clamp((1.0F - f0) * 14.0F, 0.0F, 1.0F);
                 float edgeFeather1 = Mth.clamp(f1 * 14.0F, 0.0F, 1.0F) * Mth.clamp((1.0F - f1) * 14.0F, 0.0F, 1.0F);
 
-                float lat0 = (float) Math.toRadians((f0 - 0.5F) * profile.angularWidthDeg);
-                float lat1 = (float) Math.toRadians((f1 - 0.5F) * profile.angularWidthDeg);
+                float lat0 = (f0 - 0.5F) * profile.angularWidthDeg * Mth.DEG_TO_RAD;
+                float lat1 = (f1 - 0.5F) * profile.angularWidthDeg * Mth.DEG_TO_RAD;
 
-                float cosLat0 = Mth.cos(lat0);
-                float sinLat0 = Mth.sin(lat0);
-                float cosLat1 = Mth.cos(lat1);
-                float sinLat1 = Mth.sin(lat1);
+                float rCosLat0 = profile.radius * Mth.cos(lat0);
+                float z0 = profile.radius * Mth.sin(lat0);
+                float rCosLat1 = profile.radius * Mth.cos(lat1);
+                float z1 = profile.radius * Mth.sin(lat1);
+
+                // Blend ring ice color with subtle atmospheric scattering tint when below cloud top
+                float atmBlend = atmosphereFactor * 0.28F;
+                float baseR = Mth.lerp(atmBlend, band.r * ringletMod, atmR);
+                float baseG = Mth.lerp(atmBlend, band.g * ringletMod, atmG);
+                float baseB = Mth.lerp(atmBlend, band.b * ringletMod, atmB);
 
                 for (int i = 0; i < ARC_SEGMENTS; i++) {
-                    float a0 = ((float) i / ARC_SEGMENTS) * Mth.TWO_PI;
-                    float a1 = ((float) (i + 1) / ARC_SEGMENTS) * Mth.TWO_PI;
-
-                    float cosA0 = Mth.cos(a0);
-                    float sinA0 = Mth.sin(a0);
-                    float cosA1 = Mth.cos(a1);
-                    float sinA1 = Mth.sin(a1);
-
-                    // 4 corners on the celestial ring arch sphere
-                    float x00 = profile.radius * cosLat0 * cosA0;
-                    float y00 = profile.radius * cosLat0 * sinA0;
-                    float z00 = profile.radius * sinLat0;
-
-                    float x10 = profile.radius * cosLat0 * cosA1;
-                    float y10 = profile.radius * cosLat0 * sinA1;
-                    float z10 = profile.radius * sinLat0;
-
-                    float x11 = profile.radius * cosLat1 * cosA1;
-                    float y11 = profile.radius * cosLat1 * sinA1;
-                    float z11 = profile.radius * sinLat1;
-
-                    float x01 = profile.radius * cosLat1 * cosA0;
-                    float y01 = profile.radius * cosLat1 * sinA0;
-                    float z01 = profile.radius * sinLat1;
+                    float cosA0 = COS_ARC[i];
+                    float sinA0 = SIN_ARC[i];
+                    float cosA1 = COS_ARC[i + 1];
+                    float sinA1 = SIN_ARC[i + 1];
 
                     // Compute horizon extinction & planet umbra shadow for both arc angles
-                    float vis0 = computeArcVisibility(cosA0, sinA0, profile.tiltDeg, atmosphereFactor);
-                    float vis1 = computeArcVisibility(cosA1, sinA1, profile.tiltDeg, atmosphereFactor);
+                    float vis0 = computeArcVisibility(sinA0, cosTilt, atmosphereFactor);
+                    float vis1 = computeArcVisibility(sinA1, cosTilt, atmosphereFactor);
                     if (vis0 <= 0.002F && vis1 <= 0.002F) {
                         continue;
                     }
 
-                    float shadow0 = computePlanetShadow(cosA0, sinA0, antiSolarDir);
-                    float shadow1 = computePlanetShadow(cosA1, sinA1, antiSolarDir);
+                    float x00 = rCosLat0 * cosA0;
+                    float y00 = rCosLat0 * sinA0;
+                    float x10 = rCosLat0 * cosA1;
+                    float y10 = rCosLat0 * sinA1;
+                    float x11 = rCosLat1 * cosA1;
+                    float y11 = rCosLat1 * sinA1;
+                    float x01 = rCosLat1 * cosA0;
+                    float y01 = rCosLat1 * sinA0;
 
-                    // Blend ring ice color with subtle atmospheric scattering tint when below cloud top
-                    float atmBlend = atmosphereFactor * 0.28F;
-                    float baseR = Mth.lerp(atmBlend, band.r * ringletMod, atmR);
-                    float baseG = Mth.lerp(atmBlend, band.g * ringletMod, atmG);
-                    float baseB = Mth.lerp(atmBlend, band.b * ringletMod, atmB);
+                    float shadow0 = computePlanetShadow(cosA0, sinA0, antiSolarX, antiSolarY);
+                    float shadow1 = computePlanetShadow(cosA1, sinA1, antiSolarX, antiSolarY);
 
                     float light0 = ringGlobalBrightness * shadow0;
                     float light1 = ringGlobalBrightness * shadow1;
@@ -214,35 +314,28 @@ public class PlanetaryRingSkyRenderer {
                     float b1 = Mth.clamp(baseB * light1, 0.0F, 1.0F);
 
                     // Triangle 1
-                    bb.addVertex(matrix, x00, y00, z00).setColor(r0, g0, b0, alpha00);
-                    bb.addVertex(matrix, x10, y10, z10).setColor(r1, g1, b1, alpha10);
-                    bb.addVertex(matrix, x11, y11, z11).setColor(r1, g1, b1, alpha11);
+                    bb.addVertex(x00, y00, z0).setColor(r0, g0, b0, alpha00);
+                    bb.addVertex(x10, y10, z0).setColor(r1, g1, b1, alpha10);
+                    bb.addVertex(x11, y11, z1).setColor(r1, g1, b1, alpha11);
 
                     // Triangle 2
-                    bb.addVertex(matrix, x00, y00, z00).setColor(r0, g0, b0, alpha00);
-                    bb.addVertex(matrix, x11, y11, z11).setColor(r1, g1, b1, alpha11);
-                    bb.addVertex(matrix, x01, y01, z01).setColor(r0, g0, b0, alpha01);
+                    bb.addVertex(x00, y00, z0).setColor(r0, g0, b0, alpha00);
+                    bb.addVertex(x11, y11, z1).setColor(r1, g1, b1, alpha11);
+                    bb.addVertex(x01, y01, z1).setColor(r0, g0, b0, alpha01);
                 }
             }
         }
 
-        MeshData mesh = bb.build();
-        if (mesh != null) {
-            BufferUploader.drawWithShader(mesh);
-        }
-
-        RenderSystem.enableCull();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
+        return bb.build();
     }
 
     /**
      * Fades ring segments smoothly near and below the atmospheric horizon (airmass extinction),
      * while allowing the full 360-degree ring to become visible once in high space orbit.
      */
-    private static float computeArcVisibility(float cosA, float sinA, float tiltDeg, float atmosphereFactor) {
+    private static float computeArcVisibility(float sinA, float cosTilt, float atmosphereFactor) {
         // Approximate world-space elevation of this ring point after X-axis tilt
-        float worldY = sinA * Mth.cos((float) Math.toRadians(tiltDeg));
+        float worldY = sinA * cosTilt;
         float horizonFade = Mth.clamp((worldY + 0.08F) / 0.28F, 0.0F, 1.0F);
         // In deep space (atmosphereFactor -> 0), the full ring arch wraps around cleanly
         return Mth.lerp(atmosphereFactor, 1.0F, horizonFade);
@@ -252,8 +345,8 @@ public class PlanetaryRingSkyRenderer {
      * Computes the planet's own shadow (umbra + soft penumbra) cast onto the rings.
      * Returns 1.0 in full sunlight and ~0.08 inside the planetary umbra.
      */
-    private static float computePlanetShadow(float cosA, float sinA, Vector3f antiSolarDir) {
-        float dot = cosA * antiSolarDir.x + sinA * antiSolarDir.y;
+    private static float computePlanetShadow(float cosA, float sinA, float antiSolarX, float antiSolarY) {
+        float dot = cosA * antiSolarX + sinA * antiSolarY;
         // Shadow cone spans roughly +/- 22 deg around the anti-solar point on the ring
         float umbraEdge = 0.927F;     // cos(22 deg)
         float penumbraEdge = 0.875F;  // cos(29 deg)

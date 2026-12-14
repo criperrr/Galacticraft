@@ -23,9 +23,10 @@
 package dev.galacticraft.mod.compat.jei.category;
 
 import dev.galacticraft.mod.client.gui.screen.ingame.RocketWorkbenchScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.compat.jei.GCJEIRecipeTypes;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard;
 import dev.galacticraft.mod.content.GCBlocks;
-import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.recipe.RocketRecipe;
 import dev.galacticraft.mod.util.Translations;
@@ -38,7 +39,6 @@ import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.SmithingScreen;
 import net.minecraft.network.chat.Component;
@@ -48,23 +48,19 @@ import net.minecraft.world.item.crafting.Ingredient;
 import static dev.galacticraft.mod.Constant.RocketWorkbench.*;
 
 public class JEIRocketCategory implements IRecipeCategory<RocketRecipe> {
-    private static final int CHEST_BORDER_X = CHEST_X - 2 - RECIPE_VIEWER_X;
-    private static final int CHEST_BORDER_Y = CHEST_Y - 2 - RECIPE_VIEWER_Y;
-    private static final int OUTPUT_BORDER_X = OUTPUT_X - OUTPUT_X_OFFSET - RECIPE_VIEWER_X;
-    private static final int OUTPUT_BORDER_Y = OUTPUT_Y - OUTPUT_Y_OFFSET - RECIPE_VIEWER_Y;
-    private static final int PREVIEW_BACKGROUND_X = PREVIEW_X - RECIPE_VIEWER_X;
-    private static final int PREVIEW_BACKGROUND_Y = PREVIEW_Y - RECIPE_VIEWER_Y;
-    private static final int PREVIEW_ROCKET_X = ROCKET_X - RECIPE_VIEWER_X;
-    private static final int PREVIEW_ROCKET_Y = ROCKET_Y - RECIPE_VIEWER_Y;
+    private static final int SHIFT_X = 17 - RECIPE_VIEWER_X;
+    private static final int SHIFT_Y = 18 - RECIPE_VIEWER_Y;
+    private static final int PREVIEW_REL_X = 101;
+    private static final int PREVIEW_REL_Y = 20;
+    private static final int PREVIEW_W = 66;
+    private static final int PREVIEW_H = 92;
 
-    public static RocketEntity ROCKET_ENTITY = new RocketEntity(GCEntityTypes.ROCKET, Minecraft.getInstance().level);
-
-    private final IDrawable icon, chestSprite;
+    private final IDrawable icon;
+    private final IDrawable chestSprite;
 
     public JEIRocketCategory(IGuiHelper helper) {
         this.icon = helper.createDrawableItemStack(new ItemStack(GCBlocks.ROCKET_WORKBENCH));
         this.chestSprite = helper.createDrawable(SCREEN_TEXTURE, CHEST_U + 2, CHEST_V + 2, 16, 16);
-        ROCKET_ENTITY.setYRot(90.0F);
     }
 
     @Override
@@ -79,12 +75,12 @@ public class JEIRocketCategory implements IRecipeCategory<RocketRecipe> {
 
     @Override
     public int getWidth() {
-        return RECIPE_VIEWER_WIDTH;
+        return AerospaceRecipeCard.ROCKET_W;
     }
 
     @Override
     public int getHeight() {
-        return RECIPE_VIEWER_HEIGHT;
+        return AerospaceRecipeCard.ROCKET_H;
     }
 
     @Override
@@ -95,7 +91,7 @@ public class JEIRocketCategory implements IRecipeCategory<RocketRecipe> {
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, RocketRecipe recipe, IFocusGroup focuses) {
         for (RocketRecipe.RocketSlotData data : RocketRecipe.slotData(recipe.bodyHeight(), !recipe.boosters().isEmpty())) {
-            Ingredient ingredient = switch(data.partType()) {
+            Ingredient ingredient = switch (data.partType()) {
                 case CONE -> recipe.cone();
                 case BODY -> recipe.body();
                 case BOOSTER -> recipe.boosters();
@@ -105,36 +101,45 @@ public class JEIRocketCategory implements IRecipeCategory<RocketRecipe> {
             };
 
             IRecipeSlotBuilder slotBuilder = builder
-                    .addInputSlot(data.x() - RECIPE_VIEWER_X, data.y() - RECIPE_VIEWER_Y)
-                    .addIngredients(ingredient)
-                    .setStandardSlotBackground();
+                    .addInputSlot(data.x() + SHIFT_X, data.y() + SHIFT_Y)
+                    .addIngredients(ingredient);
 
             if (data.mirror()) {
                 slotBuilder.setCustomRenderer(VanillaTypes.ITEM_STACK, MirroredIngredientRenderer.INSTANCE);
             }
         }
 
-        // Storage
-        IRecipeSlotBuilder storageSlot = builder.addInputSlot(CHEST_X - RECIPE_VIEWER_X, CHEST_Y - RECIPE_VIEWER_Y)
-                    .addIngredients(recipe.storage());
+        IRecipeSlotBuilder storageSlot = builder.addInputSlot(CHEST_X + SHIFT_X, CHEST_Y + SHIFT_Y)
+                .addIngredients(recipe.storage());
         if (recipe.storage() == Ingredient.EMPTY) {
             storageSlot.setBackground(this.chestSprite, 0, 0);
-        } else {
-            storageSlot.setStandardSlotBackground();
         }
 
-        // Output
-        builder.addOutputSlot(OUTPUT_X - RECIPE_VIEWER_X, OUTPUT_Y - RECIPE_VIEWER_Y)
-                .addItemStack(recipe.getResultItem(null)); //fixme
+        builder.addOutputSlot(OUTPUT_X + SHIFT_X, OUTPUT_Y + SHIFT_Y)
+                .addItemStack(recipe.getResultItem(null));
     }
 
     @Override
     public void draw(RocketRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics graphics, double mouseX, double mouseY) {
-        graphics.blit(SCREEN_TEXTURE, CHEST_BORDER_X, CHEST_BORDER_Y, CHEST_U, CHEST_V, CHEST_WIDTH, CHEST_HEIGHT);
-        graphics.blit(SCREEN_TEXTURE, OUTPUT_BORDER_X, OUTPUT_BORDER_Y, OUTPUT_U, OUTPUT_V, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-        graphics.blit(SCREEN_TEXTURE, PREVIEW_BACKGROUND_X, PREVIEW_BACKGROUND_Y, PREVIEW_U, PREVIEW_V, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        AerospaceRecipeCard.drawRocketWorkbenchChrome(graphics, 0, 0, this.getTitle(), PREVIEW_REL_X, PREVIEW_REL_Y, PREVIEW_W, PREVIEW_H);
+        for (RocketRecipe.RocketSlotData data : RocketRecipe.slotData(recipe.bodyHeight(), !recipe.boosters().isEmpty())) {
+            AerospaceRecipeCard.drawSlot(graphics, data.x() + SHIFT_X, data.y() + SHIFT_Y, GCGuiTheme.SlotRole.INPUT);
+        }
+        AerospaceRecipeCard.drawSlot(graphics, CHEST_X + SHIFT_X, CHEST_Y + SHIFT_Y, GCGuiTheme.SlotRole.UPGRADE);
+        AerospaceRecipeCard.drawSlot(graphics, OUTPUT_X + SHIFT_X, OUTPUT_Y + SHIFT_Y, GCGuiTheme.SlotRole.OUTPUT);
 
-        ROCKET_ENTITY.setYRot(ROCKET_ENTITY.getYRot() + 0.2F);
-        RocketWorkbenchScreen.renderEntityInInventory(graphics, PREVIEW_ROCKET_X, PREVIEW_ROCKET_Y, 15, SmithingScreen.ARMOR_STAND_ANGLE, null, ROCKET_ENTITY);
+        RocketEntity rocket = AerospaceRecipeCard.getPreviewRocketEntity();
+        if (rocket != null) {
+            rocket.setYRot((AerospaceRecipeCard.calmSeconds() * 35.0F) % 360.0F);
+            RocketWorkbenchScreen.renderEntityInInventory(
+                    graphics,
+                    PREVIEW_REL_X + PREVIEW_W / 2,
+                    PREVIEW_REL_Y + PREVIEW_H - 16,
+                    15,
+                    SmithingScreen.ARMOR_STAND_ANGLE,
+                    null,
+                    rocket
+            );
+        }
     }
 }

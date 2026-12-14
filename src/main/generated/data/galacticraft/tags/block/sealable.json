@@ -3,6 +3,9 @@
     "galacticraft:air_lock_seal",
     "galacticraft:rocket_workbench",
     "galacticraft:cryogenic_chamber",
-    "galacticraft:cryogenic_chamber_part"
+    "galacticraft:cryogenic_chamber_part",
+    "galacticraft:vacuum_glass",
+    "galacticraft:vacuum_glass_clear",
+    "galacticraft:vacuum_glass_strong"
   ]
 }

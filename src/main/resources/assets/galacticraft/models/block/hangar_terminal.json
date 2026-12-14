@@ -30,8 +30,7 @@
             15,
             16
           ],
-          "texture": "#side",
-          "cullface": "north"
+          "texture": "#side"
         },
         "east": {
           "uv": [
@@ -40,8 +39,7 @@
             15,
             16
           ],
-          "texture": "#side",
-          "cullface": "east"
+          "texture": "#side"
         },
         "south": {
           "uv": [
@@ -50,8 +48,7 @@
             15,
             16
           ],
-          "texture": "#side",
-          "cullface": "south"
+          "texture": "#side"
         },
         "west": {
           "uv": [
@@ -60,8 +57,7 @@
             15,
             16
           ],
-          "texture": "#side",
-          "cullface": "west"
+          "texture": "#side"
         },
         "up": {
           "uv": [

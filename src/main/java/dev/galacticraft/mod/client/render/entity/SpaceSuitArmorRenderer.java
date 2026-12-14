@@ -89,8 +89,46 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
     private static final class AnimState {
         float visorOpen = 0.0F;
         float wingDeploy = 0.0F;
-        long lastHeadNanos = 0L;
-        long lastChestNanos = 0L;
+        float lastHeadSeconds = -1.0F;
+        float lastChestSeconds = -1.0F;
+        int cachedVitalsTick = Integer.MIN_VALUE;
+        float cachedO2Frac = 1.0F;
+        float cachedStress = 0.0F;
+        boolean cachedBreathable = true;
+    }
+
+    public static void clearSession() {
+        INSTANCE.entityAnimStates.clear();
+    }
+
+    private static float computeAnimSeconds(LivingEntity entity) {
+        if (entity.level() == null) {
+            return 0.0F;
+        }
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        return (Math.floorMod(entity.level().getGameTime(), 24_000L) + partialTick) * 0.05F;
+    }
+
+    private static float computeDeltaSeconds(float prevSeconds, float nowSeconds) {
+        if (prevSeconds < 0.0F) {
+            return 0.016F;
+        }
+        float dt = nowSeconds - prevSeconds;
+        if (dt < 0.0F) {
+            dt += 1200.0F; // 24000 ticks * 0.05 s/tick wrap
+        }
+        return Mth.clamp(dt, 0.0F, 0.08F);
+    }
+
+    private static void refreshVitalsIfNeeded(LivingEntity entity, AnimState anim) {
+        if (anim.cachedVitalsTick == entity.tickCount) {
+            return;
+        }
+        anim.cachedVitalsTick = entity.tickCount;
+        anim.cachedBreathable = isEntityInBreathableAir(entity);
+        anim.cachedO2Frac = computeOxygenFraction(entity);
+        float hpFrac = entity.getMaxHealth() > 0.0F ? Mth.clamp(entity.getHealth() / entity.getMaxHealth(), 0.0F, 1.0F) : 1.0F;
+        anim.cachedStress = computeVitalStress(entity, hpFrac, anim.cachedO2Frac, anim.cachedBreathable);
     }
 
     private SpaceSuitArmorRenderer() {
@@ -146,18 +184,16 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
             case HEAD -> {
                 model.copyHeadFrom(contextModel);
                 AnimState anim = this.entityAnimStates.computeIfAbsent(entity, e -> new AnimState());
-                long nowNanos = System.nanoTime();
-                float dt = anim.lastHeadNanos == 0L ? 0.016F : Mth.clamp((nowNanos - anim.lastHeadNanos) * 1.0E-9F, 0.0F, 0.08F);
-                anim.lastHeadNanos = nowNanos;
+                float animSeconds = computeAnimSeconds(entity);
+                float dt = computeDeltaSeconds(anim.lastHeadSeconds, animSeconds);
+                anim.lastHeadSeconds = animSeconds;
                 float targetVisor = PlayerVisorAttachment.isVisorOpen(entity) ? 1.0F : 0.0F;
                 anim.visorOpen = moveTowards(anim.visorOpen, targetVisor, dt * 3.8F);
 
-                float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-                float animSeconds = ((entity.level().getGameTime() % 24000L) + partialTick) * 0.05F;
                 float headStress = 0.0F;
                 if (tier == SpaceSuitTier.EVA_HYPERBARIC_HAZARD) {
-                    float hpFrac = entity.getMaxHealth() > 0.0F ? Mth.clamp(entity.getHealth() / entity.getMaxHealth(), 0.0F, 1.0F) : 1.0F;
-                    headStress = computeVitalStress(entity, hpFrac, computeOxygenFraction(entity));
+                    refreshVitalsIfNeeded(entity, anim);
+                    headStress = anim.cachedStress;
                 }
                 model.applyHeadAnimations(anim.visorOpen, animSeconds, headStress);
 
@@ -174,14 +210,17 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
             }
             case CHEST -> {
                 model.copyChestFrom(contextModel);
-                float gravity = GravityFieldLookup.getEffectiveGravity(entity.level(), entity.getX(), entity.getY(), entity.getZ());
+                AnimState anim = this.entityAnimStates.computeIfAbsent(entity, e -> new AnimState());
+                float animSeconds = computeAnimSeconds(entity);
+                refreshVitalsIfNeeded(entity, anim);
+                float gravity = entity.level() != null
+                        ? GravityFieldLookup.getEffectiveGravity(entity.level(), entity.getX(), entity.getY(), entity.getZ())
+                        : 1.0F;
                 boolean inZeroG = gravity <= 0.05F;
                 if (tier == SpaceSuitTier.EVA_MK4_DEEP_SPACE) {
-                    AnimState anim = this.entityAnimStates.computeIfAbsent(entity, e -> new AnimState());
-                    long nowNanos = System.nanoTime();
-                    float dt = anim.lastChestNanos == 0L ? 0.016F : Mth.clamp((nowNanos - anim.lastChestNanos) * 1.0E-9F, 0.0F, 0.08F);
-                    anim.lastChestNanos = nowNanos;
-                    boolean deployWings = !isEntityInBreathableAir(entity) || inZeroG;
+                    float dt = computeDeltaSeconds(anim.lastChestSeconds, animSeconds);
+                    anim.lastChestSeconds = animSeconds;
+                    boolean deployWings = !anim.cachedBreathable || inZeroG;
                     anim.wingDeploy = moveTowards(anim.wingDeploy, deployWings ? 1.0F : 0.0F, dt * 1.6F);
                     model.applyChestAnimations(anim.wingDeploy);
                 }
@@ -205,12 +244,8 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
                 }
 
                 // PASS 3B: Live Chest Biometric Monitor (EXCLUSIVELY on chest, synced with real HP/O2/Hazards!)
-                float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-                float animSeconds = ((entity.level().getGameTime() % 24000L) + partialTick) * 0.05F;
                 float hpFrac = entity.getMaxHealth() > 0.0F ? Mth.clamp(entity.getHealth() / entity.getMaxHealth(), 0.0F, 1.0F) : 1.0F;
-                float o2Frac = computeOxygenFraction(entity);
-                float stress = computeVitalStress(entity, hpFrac, o2Frac);
-                renderChestBiometricMonitor(matrices, vertexConsumers, model, hpFrac, o2Frac, stress, animSeconds);
+                renderChestBiometricMonitor(matrices, vertexConsumers, model, hpFrac, anim.cachedO2Frac, anim.cachedStress, animSeconds);
             }
             case LEGS -> {
                 model.copyLegsFrom(contextModel);
@@ -361,6 +396,9 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
             ThreadLocal.withInitial(net.minecraft.core.BlockPos.MutableBlockPos::new);
 
     private static boolean isEntityInBreathableAir(@NotNull LivingEntity entity) {
+        if (entity.level() == null) {
+            return true;
+        }
         net.minecraft.core.BlockPos.MutableBlockPos cursor = RENDER_POS.get();
         cursor.set(Mth.floor(entity.getX()), Mth.floor(entity.getY()) + 1, Mth.floor(entity.getZ()));
         if (entity.level().isBreathable(cursor)) {
@@ -412,7 +450,7 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
      * own physical state (HP, breath/tank oxygen, core body temperature, active pressure breach,
      * and accumulated radiation dose) — NEVER on the outside planet weather when protected or pressurized!
      */
-    private static float computeVitalStress(@NotNull LivingEntity entity, float hpFrac, float o2Frac) {
+    private static float computeVitalStress(@NotNull LivingEntity entity, float hpFrac, float o2Frac, boolean breathableHere) {
         // 75..100% HP -> Nominal (0.0); ~60% HP -> Warning (>= 0.25); <= 38% HP -> Critical (>= 0.65)
         float hpStress = hpFrac >= 0.75F ? 0.0F : Mth.clamp((0.75F - hpFrac) / 0.55F, 0.0F, 1.0F);
 
@@ -420,7 +458,6 @@ public final class SpaceSuitArmorRenderer implements ArmorRenderer {
         float airStress = airFrac >= 0.90F ? 0.0F : Mth.clamp((0.90F - airFrac) / 0.70F, 0.0F, 1.0F);
 
         // Low O2 tank reserve only stresses the player if they are outside breathable/pressurized air
-        boolean breathableHere = isEntityInBreathableAir(entity);
         float tankStress = (!breathableHere && o2Frac < 0.35F)
                 ? Mth.clamp((0.35F - o2Frac) / 0.30F, 0.0F, 0.85F)
                 : 0.0F;

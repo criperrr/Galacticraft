@@ -24,18 +24,56 @@ package dev.galacticraft.mod.compat.jei;
 
 import dev.galacticraft.machinelib.api.menu.RecipeMachineMenu;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.gui.screen.ingame.AeroRefurbishmentBenchScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.AtmosphericFractionatorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.ChemicalLeachingPlantScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.CircuitFabricatorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.CompositeAutoclaveScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.CompressorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricArcFurnaceScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricCompressorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricFurnaceScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.ElectrolyticSeparatorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.FoodCannerScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.GasCompressorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.Helium3FusionReactorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.IsotopicCentrifugeScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.PartAssemblerScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.RefineryScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.RegolithThermalDesorberScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.SabatierChemicalReactorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.TelemetryAnalyzerScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.VacuumMetallurgicInfuserScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.WaterPurifierScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.ZeroGResearchChamberScreen;
 import dev.galacticraft.mod.compat.PipeColorVariants;
-import dev.galacticraft.mod.compat.jei.category.*;
-import dev.galacticraft.mod.compat.jei.handlers.*;
-import dev.galacticraft.mod.compat.jei.replacers.*;
-import dev.galacticraft.mod.compat.jei.subtypes.*;
+import dev.galacticraft.mod.compat.jei.category.JEIAerospaceProcessCategory;
+import dev.galacticraft.mod.compat.jei.category.JEICanningCategory;
+import dev.galacticraft.mod.compat.jei.category.JEICompressingCategory;
+import dev.galacticraft.mod.compat.jei.category.JEIElectricArcFurnaceCategory;
+import dev.galacticraft.mod.compat.jei.category.JEIElectricCompressingCategory;
+import dev.galacticraft.mod.compat.jei.category.JEIElectricFurnaceCategory;
+import dev.galacticraft.mod.compat.jei.category.JEIFabricationCategory;
+import dev.galacticraft.mod.compat.jei.category.JEIRocketCategory;
+import dev.galacticraft.mod.compat.jei.handlers.RocketRecipeTransferHandler;
+import dev.galacticraft.mod.compat.jei.replacers.EmergencyKitRecipeMaker;
+import dev.galacticraft.mod.compat.jei.replacers.RcsRefillRecipeMaker;
+import dev.galacticraft.mod.compat.jei.subtypes.BatterySubtypeInterpreter;
+import dev.galacticraft.mod.compat.jei.subtypes.CannedFoodSubtypeInterpreter;
+import dev.galacticraft.mod.compat.jei.subtypes.ModularRocketPartSubtypeInterpreter;
+import dev.galacticraft.mod.compat.jei.subtypes.OxygenTankSubtypeInterpreter;
+import dev.galacticraft.mod.compat.jei.subtypes.ParachestSubtypeInterpreter;
+import dev.galacticraft.mod.compat.jei.subtypes.RocketSubtypeInterpreter;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessEntry;
+import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessKind;
 import dev.galacticraft.mod.content.GCBlocks;
-import dev.galacticraft.mod.content.block.entity.machine.*;
+import dev.galacticraft.mod.content.block.entity.machine.CircuitFabricatorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CompressorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.ElectricArcFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.ElectricCompressorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.ElectricFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.FoodCannerBlockEntity;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.EmergencyKitRecipe;
@@ -59,6 +97,7 @@ import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -67,6 +106,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,39 +139,29 @@ public class GCJEIPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        registration.addRecipeClickArea(CircuitFabricatorScreen.class, 79, 50, 83, 20, GCJEIRecipeTypes.FABRICATION);
-        registration.addRecipeClickArea(
-                CompressorScreen.class,
-                Constant.Compressor.PROGRESS_X - 1,
-                Constant.Compressor.PROGRESS_Y - 3,
-                Constant.Compressor.PROGRESS_WIDTH + 2,
-                3 + Math.min(Constant.Compressor.PROGRESS_HEIGHT, Constant.Compressor.FUEL_Y - Constant.Compressor.PROGRESS_Y - 2),
-                GCJEIRecipeTypes.COMPRESSING
-        );
-        registration.addRecipeClickArea(
-                ElectricCompressorScreen.class,
-                Constant.ElectricCompressor.PROGRESS_X - 1,
-                Constant.ElectricCompressor.PROGRESS_Y - 3,
-                Constant.ElectricCompressor.PROGRESS_WIDTH + 2,
-                Constant.ElectricCompressor.PROGRESS_HEIGHT + 6,
-                GCJEIRecipeTypes.ELECTRIC_COMPRESSING
-        );
-        registration.addRecipeClickArea(
-                ElectricFurnaceScreen.class,
-                Constant.ElectricFurnace.PROGRESS_X - 1,
-                Constant.ElectricFurnace.PROGRESS_Y - 3,
-                Constant.ElectricFurnace.PROGRESS_WIDTH + 2,
-                Constant.ElectricFurnace.PROGRESS_HEIGHT + 6,
-                GCJEIRecipeTypes.ELECTRIC_SMELTING
-        );
-        registration.addRecipeClickArea(
-                ElectricArcFurnaceScreen.class,
-                Constant.ElectricArcFurnace.PROGRESS_X - 1,
-                Constant.ElectricArcFurnace.PROGRESS_Y - 3,
-                Constant.ElectricArcFurnace.PROGRESS_WIDTH + 2,
-                Constant.ElectricArcFurnace.PROGRESS_HEIGHT + 6,
-                GCJEIRecipeTypes.ELECTRIC_BLASTING
-        );
+        // Exact Aerospace V4 progress bar / telemetry OLED click areas (zero slot overlap)
+        registration.addRecipeClickArea(CircuitFabricatorScreen.class, 60, 82, 76, 14, GCJEIRecipeTypes.FABRICATION);
+        registration.addRecipeClickArea(CompressorScreen.class, 74, 96, 104, 10, GCJEIRecipeTypes.COMPRESSING);
+        registration.addRecipeClickArea(ElectricCompressorScreen.class, 88, 96, 98, 10, GCJEIRecipeTypes.ELECTRIC_COMPRESSING);
+        registration.addRecipeClickArea(ElectricFurnaceScreen.class, 38, 96, 76, 10, GCJEIRecipeTypes.ELECTRIC_SMELTING);
+        registration.addRecipeClickArea(ElectricArcFurnaceScreen.class, 38, 96, 68, 10, GCJEIRecipeTypes.ELECTRIC_BLASTING);
+        registration.addRecipeClickArea(FoodCannerScreen.class, 148, 96, 52, 16, GCJEIRecipeTypes.CANNING);
+        registration.addRecipeClickArea(RegolithThermalDesorberScreen.class, 31, 97, 120, 10, GCJEIRecipeTypes.THERMAL_DESORPTION);
+        registration.addRecipeClickArea(IsotopicCentrifugeScreen.class, 106, 97, 50, 16, GCJEIRecipeTypes.ISOTOPIC_CENTRIFUGE);
+        registration.addRecipeClickArea(Helium3FusionReactorScreen.class, 68, 96, 126, 12, GCJEIRecipeTypes.FUSION_REACTOR);
+        registration.addRecipeClickArea(VacuumMetallurgicInfuserScreen.class, 52, 96, 130, 10, GCJEIRecipeTypes.METALLURGIC_INFUSING);
+        registration.addRecipeClickArea(ChemicalLeachingPlantScreen.class, 54, 97, 126, 10, GCJEIRecipeTypes.CHEMICAL_LEACHING);
+        registration.addRecipeClickArea(CompositeAutoclaveScreen.class, 76, 96, 106, 10, GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE);
+        registration.addRecipeClickArea(ElectrolyticSeparatorScreen.class, 66, 100, 78, 10, GCJEIRecipeTypes.ELECTROLYTIC);
+        registration.addRecipeClickArea(SabatierChemicalReactorScreen.class, 100, 97, 67, 16, GCJEIRecipeTypes.SABATIER);
+        registration.addRecipeClickArea(GasCompressorScreen.class, 58, 92, 106, 10, GCJEIRecipeTypes.GAS_PRESSURIZATION);
+        registration.addRecipeClickArea(RefineryScreen.class, 50, 20, 98, 68, GCJEIRecipeTypes.REFINING);
+        registration.addRecipeClickArea(WaterPurifierScreen.class, 46, 98, 146, 12, GCJEIRecipeTypes.WATER_PURIFICATION);
+        registration.addRecipeClickArea(AtmosphericFractionatorScreen.class, 30, 105, 96, 8, GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION);
+        registration.addRecipeClickArea(PartAssemblerScreen.class, 143, 44, 28, 10, GCJEIRecipeTypes.PART_ASSEMBLER);
+        registration.addRecipeClickArea(TelemetryAnalyzerScreen.class, 34, 98, 148, 12, GCJEIRecipeTypes.TELEMETRY_ANALYSIS);
+        registration.addRecipeClickArea(AeroRefurbishmentBenchScreen.class, 34, 100, 148, 12, GCJEIRecipeTypes.AERO_REFURBISHMENT);
+        registration.addRecipeClickArea(ZeroGResearchChamberScreen.class, 60, 98, 110, 12, GCJEIRecipeTypes.ZERO_G_RESEARCH);
     }
 
     @Override
@@ -160,8 +190,32 @@ public class GCJEIPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ROCKET_WORKBENCH), GCJEIRecipeTypes.ROCKET);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ELECTRIC_ARC_FURNACE), GCJEIRecipeTypes.ELECTRIC_BLASTING);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ELECTRIC_FURNACE), GCJEIRecipeTypes.ELECTRIC_SMELTING);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.COMPRESSOR), RecipeTypes.FUELING);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.FOOD_CANNER), GCJEIRecipeTypes.CANNING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.COMPRESSOR), RecipeTypes.FUELING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.COAL_GENERATOR), RecipeTypes.FUELING);
+
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.REGOLITH_THERMAL_DESORBER), GCJEIRecipeTypes.THERMAL_DESORPTION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ISOTOPIC_CENTRIFUGE), GCJEIRecipeTypes.ISOTOPIC_CENTRIFUGE);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.HELIUM3_FUSION_REACTOR), GCJEIRecipeTypes.FUSION_REACTOR);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.VACUUM_METALLURGIC_INFUSER), GCJEIRecipeTypes.METALLURGIC_INFUSING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMICAL_LEACHING_PLANT), GCJEIRecipeTypes.CHEMICAL_LEACHING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.COMPOSITE_AUTOCLAVE), GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ELECTROLYTIC_SEPARATOR), GCJEIRecipeTypes.ELECTROLYTIC);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.SABATIER_CHEMICAL_REACTOR), GCJEIRecipeTypes.SABATIER);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.GAS_COMPRESSOR), GCJEIRecipeTypes.GAS_PRESSURIZATION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.OXYGEN_COMPRESSOR), GCJEIRecipeTypes.GAS_PRESSURIZATION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.REFINERY), GCJEIRecipeTypes.REFINING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.WATER_PURIFIER), GCJEIRecipeTypes.WATER_PURIFICATION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ATMOSPHERIC_FRACTIONATOR), GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ROCKET_WORKBENCH), GCJEIRecipeTypes.PART_ASSEMBLER);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.TELEMETRY_ANALYZER), GCJEIRecipeTypes.TELEMETRY_ANALYSIS);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHASSIS_BENCH), GCJEIRecipeTypes.VEHICLE_FABRICATOR);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ELECTRIC_MOTOR_BENCH), GCJEIRecipeTypes.VEHICLE_FABRICATOR);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.WHEEL_LOCOMOTION_BENCH), GCJEIRecipeTypes.VEHICLE_FABRICATOR);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.VEHICLE_ACCESSORIES_BENCH), GCJEIRecipeTypes.VEHICLE_FABRICATOR);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.VEHICLE_PART_FABRICATOR), GCJEIRecipeTypes.VEHICLE_FABRICATOR);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.AERO_REFURBISHMENT_BENCH), GCJEIRecipeTypes.AERO_REFURBISHMENT);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ZERO_G_RESEARCH_CHAMBER), GCJEIRecipeTypes.ZERO_G_RESEARCH);
     }
 
     @Override
@@ -174,13 +228,32 @@ public class GCJEIPlugin implements IModPlugin {
                 new JEIElectricFurnaceCategory(helper),
                 new JEIElectricArcFurnaceCategory(helper),
                 new JEICanningCategory(helper),
-                new JEIRocketCategory(helper)
+                new JEIRocketCategory(helper),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.THERMAL_DESORPTION, ProcessKind.THERMAL_DESORPTION),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.ISOTOPIC_CENTRIFUGE, ProcessKind.ISOTOPIC_CENTRIFUGE),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.FUSION_REACTOR, ProcessKind.FUSION_REACTOR),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.METALLURGIC_INFUSING, ProcessKind.METALLURGIC_INFUSING),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.CHEMICAL_LEACHING, ProcessKind.CHEMICAL_LEACHING),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE, ProcessKind.COMPOSITE_AUTOCLAVE),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.ELECTROLYTIC, ProcessKind.ELECTROLYTIC),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.SABATIER, ProcessKind.SABATIER),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.GAS_PRESSURIZATION, ProcessKind.GAS_PRESSURIZATION),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.REFINING, ProcessKind.REFINING),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.WATER_PURIFICATION, ProcessKind.WATER_PURIFICATION),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION, ProcessKind.ATMOSPHERIC_FRACTIONATION),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.PART_ASSEMBLER, ProcessKind.PART_ASSEMBLER),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.TELEMETRY_ANALYSIS, ProcessKind.TELEMETRY_ANALYSIS),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.VEHICLE_FABRICATOR, ProcessKind.VEHICLE_FABRICATOR),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.AERO_REFURBISHMENT, ProcessKind.AERO_REFURBISHMENT),
+                new JEIAerospaceProcessCategory(helper, GCJEIRecipeTypes.ZERO_G_RESEARCH, ProcessKind.ZERO_G_RESEARCH)
         );
     }
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        assert Minecraft.getInstance().level != null;
+        if (Minecraft.getInstance().level == null) {
+            return;
+        }
         RecipeManager manager = Minecraft.getInstance().level.getRecipeManager();
 
         List<CompressingRecipe> compressingRecipes = manager.getAllRecipesFor(GCRecipes.COMPRESSING_TYPE).stream().map(RecipeHolder::value)
@@ -193,6 +266,49 @@ public class GCJEIPlugin implements IModPlugin {
         registration.addRecipes(GCJEIRecipeTypes.ELECTRIC_BLASTING, manager.getAllRecipesFor(RecipeType.BLASTING).stream().map(RecipeHolder::value).toList());
         registration.addRecipes(GCJEIRecipeTypes.ROCKET, manager.getAllRecipesFor(GCRecipes.ROCKET_TYPE).stream().map(RecipeHolder::value).toList());
 
+        registration.addRecipes(GCJEIRecipeTypes.THERMAL_DESORPTION,
+                manager.getAllRecipesFor(GCRecipes.THERMAL_DESORPTION_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromThermalDesorption(h.id(), h.value())).toList());
+
+        List<ProcessEntry> centrifugeEntries = new ArrayList<>();
+        centrifugeEntries.add(AerospaceRecipeCatalog.isotopicGasSplitEntry());
+        manager.getAllRecipesFor(GCRecipes.CENTRIFUGE_TYPE)
+                .forEach(h -> centrifugeEntries.add(AerospaceRecipeCatalog.fromCentrifuge(h.id(), h.value())));
+        registration.addRecipes(GCJEIRecipeTypes.ISOTOPIC_CENTRIFUGE, centrifugeEntries);
+
+        registration.addRecipes(GCJEIRecipeTypes.FUSION_REACTOR,
+                manager.getAllRecipesFor(GCRecipes.FUSION_REACTOR_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromFusionReactor(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.METALLURGIC_INFUSING,
+                manager.getAllRecipesFor(GCRecipes.METALLURGIC_INFUSING_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromMetallurgicInfusing(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.CHEMICAL_LEACHING,
+                manager.getAllRecipesFor(GCRecipes.CHEMICAL_LEACHING_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromChemicalLeaching(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE,
+                manager.getAllRecipesFor(GCRecipes.COMPOSITE_AUTOCLAVE_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromCompositeAutoclave(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.ELECTROLYTIC,
+                manager.getAllRecipesFor(GCRecipes.ELECTROLYTIC_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromElectrolytic(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.SABATIER,
+                manager.getAllRecipesFor(GCRecipes.SABATIER_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromSabatier(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.PART_ASSEMBLER,
+                manager.getAllRecipesFor(GCRecipes.PART_ASSEMBLER_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromPartAssembler(h.id(), h.value())).toList());
+        registration.addRecipes(GCJEIRecipeTypes.TELEMETRY_ANALYSIS,
+                manager.getAllRecipesFor(GCRecipes.TELEMETRY_ANALYSIS_TYPE).stream()
+                        .map(h -> AerospaceRecipeCatalog.fromTelemetryAnalysis(h.id(), h.value())).toList());
+
+        registration.addRecipes(GCJEIRecipeTypes.GAS_PRESSURIZATION, AerospaceRecipeCatalog.gasPressurizationEntries());
+        registration.addRecipes(GCJEIRecipeTypes.REFINING, AerospaceRecipeCatalog.refineryEntries());
+        registration.addRecipes(GCJEIRecipeTypes.WATER_PURIFICATION, AerospaceRecipeCatalog.waterPurificationEntries());
+        registration.addRecipes(GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION, AerospaceRecipeCatalog.atmosphericFractionationEntries());
+        registration.addRecipes(GCJEIRecipeTypes.VEHICLE_FABRICATOR, AerospaceRecipeCatalog.vehicleFabricatorEntries());
+        registration.addRecipes(GCJEIRecipeTypes.AERO_REFURBISHMENT, AerospaceRecipeCatalog.aeroRefurbishmentEntries());
+        registration.addRecipes(GCJEIRecipeTypes.ZERO_G_RESEARCH, AerospaceRecipeCatalog.zeroGResearchEntries());
+
         IJeiHelpers jeiHelpers = registration.getJeiHelpers();
         var craftingRecipes = manager.getAllRecipesFor(RecipeType.CRAFTING);
         var specialCraftingRecipes = replaceSpecialCraftingRecipes(craftingRecipes, jeiHelpers);
@@ -200,7 +316,7 @@ public class GCJEIPlugin implements IModPlugin {
         registration.addIngredientInfo(
                 List.of(new ItemStack(GCBlocks.GAS_COMPRESSOR), new ItemStack(GCItems.EVA_RCS_TANK), new ItemStack(GCItems.NITROGEN_TANK)),
                 VanillaTypes.ITEM_STACK,
-                net.minecraft.network.chat.Component.translatable("jei.galacticraft.rcs_refill_info")
+                Component.translatable("jei.galacticraft.rcs_refill_info")
         );
     }
 
@@ -223,22 +339,20 @@ public class GCJEIPlugin implements IModPlugin {
         replacers.put(RcsRefillRecipe.class, RcsRefillRecipeMaker::createRecipes);
 
         return unhandledCraftingRecipes.stream()
-            .map(RecipeHolder::value)
-            .map(CraftingRecipe::getClass)
-            .distinct()
-            .filter(replacers::containsKey)
-            // distinct + this limit will ensure we stop iterating early if we find all the recipes we're looking for.
-            .limit(replacers.size())
-            .flatMap(recipeClass -> {
-                var supplier = replacers.get(recipeClass);
-                try {
-                    return supplier.get()
-                        .stream();
-                } catch (RuntimeException e) {
-                    Constant.LOGGER.error("Failed to create JEI recipes for {}", recipeClass, e);
-                    return Stream.of();
-                }
-            })
-            .toList();
+                .map(RecipeHolder::value)
+                .map(CraftingRecipe::getClass)
+                .distinct()
+                .filter(replacers::containsKey)
+                .limit(replacers.size())
+                .flatMap(recipeClass -> {
+                    var supplier = replacers.get(recipeClass);
+                    try {
+                        return supplier.get().stream();
+                    } catch (RuntimeException e) {
+                        Constant.LOGGER.error("Failed to create JEI recipes for {}", recipeClass, e);
+                        return Stream.of();
+                    }
+                })
+                .toList();
     }
 }

@@ -598,12 +598,12 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
             if (tab.isLeft()) {
                 int x = leftX - w;
                 this.drawAerospaceTabShell(graphics, x, leftY, w, h, true, open, accent);
-                graphics.blit(icon, open ? x + 6 : x + 6, leftY + 6, 0, 0, 10, 10, 10, 10);
+                GCGuiTheme.drawBlendedSprite(graphics, icon, x + 6, leftY + 6, 10, 10);
                 leftY += h + SPACING;
             } else {
                 int x = rightX;
                 this.drawAerospaceTabShell(graphics, x, rightY, w, h, false, open, accent);
-                graphics.blit(icon, open ? x + 5 : x + 6, rightY + 6, 0, 0, 10, 10, 10, 10);
+                GCGuiTheme.drawBlendedSprite(graphics, icon, open ? x + 5 : x + 6, rightY + 6, 10, 10);
                 rightY += h + SPACING;
             }
         }
@@ -614,7 +614,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
             this.drawUpgradePcbDrawer(graphics, rightX, upgY, mouseX, mouseY);
         } else {
             this.drawAerospaceTabShell(graphics, rightX, upgY, TAB_WIDTH, TAB_HEIGHT, false, false, GCGuiTheme.AMBER_HOT);
-            graphics.blit(GCGuiSprites.TAB_UPGRADE, rightX + 6, upgY + 6, 0, 0, 10, 10, 10, 10);
+            GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TAB_UPGRADE, rightX + 6, upgY + 6, 10, 10);
         }
 
         // Draw Left-Rail Maintenance (MNT) Tab / Interactive Component Drawer (zero impact on center 54 OLED layouts!)
@@ -628,7 +628,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                         ? (maintSnap.efficiencyPct() <= 0 ? GCGuiTheme.CORAL : GCGuiTheme.AMBER)
                         : GCGuiTheme.EMERALD;
                 this.drawAerospaceTabShell(graphics, leftX - TAB_WIDTH, mntY, TAB_WIDTH, TAB_HEIGHT, true, false, mntAccent);
-                graphics.blit(GCGuiSprites.TAB_MAINTENANCE, leftX - TAB_WIDTH + 6, mntY + 6, 0, 0, 10, 10, 10, 10);
+                GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TAB_MAINTENANCE, leftX - TAB_WIDTH + 6, mntY + 6, 10, 10);
                 if (maintSnap.hasAttentionNeeded()) {
                     GCGuiTheme.drawStatusLed(graphics, leftX - 6, mntY + 3, mntAccent, this.lastAnimSeconds);
                 }
@@ -766,7 +766,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         graphics.fill(x, y + 1, x + UPG_DRAWER_WIDTH - 1, y + 17, GCGuiTheme.HEADER_BG);
         graphics.fill(x, y + 17, x + UPG_DRAWER_WIDTH - 1, y + 18, GCGuiTheme.AMBER_HOT);
 
-        graphics.blit(GCGuiSprites.TAB_UPGRADE, x + 5, y + 4, 0, 0, 10, 10, 10, 10);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TAB_UPGRADE, x + 5, y + 4, 10, 10);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.UPGRADE_PCB_TITLE), x + 18, y + 6, GCGuiTheme.AMBER_HOT, 0.8F, 0);
 
         // Recessed FR-4 green PCB motherboard plate
@@ -850,7 +850,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         graphics.fill(x + 1, y + 1, x + MNT_DRAWER_WIDTH, y + 17, GCGuiTheme.HEADER_BG);
         graphics.fill(x + 1, y + 17, x + MNT_DRAWER_WIDTH, y + 18, accent);
 
-        graphics.blit(GCGuiSprites.TAB_MAINTENANCE, x + 5, y + 4, 0, 0, 10, 10, 10, 10);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TAB_MAINTENANCE, x + 5, y + 4, 10, 10);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.maintenance.title"), x + 18, y + 5, GCGuiTheme.TEXT_PRIMARY, 0.80F, 0, 52);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(avgIntegrity + "%"), x + MNT_DRAWER_WIDTH - 5, y + 5, accent, 0.78F, 2, 30);
 

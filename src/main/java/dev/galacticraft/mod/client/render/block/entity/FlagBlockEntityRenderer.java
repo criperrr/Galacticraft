@@ -23,7 +23,6 @@
 package dev.galacticraft.mod.client.render.block.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import dev.galacticraft.mod.client.render.entity.model.GCEntityModelLayer;
 import dev.galacticraft.mod.content.block.entity.decoration.FlagBlockEntity;
 import net.minecraft.client.model.geom.ModelPart;
@@ -45,9 +44,11 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 
 public class FlagBlockEntityRenderer implements BlockEntityRenderer<FlagBlockEntity> {
     protected final ModelPart flag;
+    private final Quaternionf scratchYaw = new Quaternionf();
 
     public FlagBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
         ModelPart root = context.bakeLayer(GCEntityModelLayer.FLAG);
@@ -81,13 +82,21 @@ public class FlagBlockEntityRenderer implements BlockEntityRenderer<FlagBlockEnt
         matrices.pushPose();
         matrices.translate(0.5, 0, 0.5);
 
-        matrices.mulPose(Axis.YN.rotationDegrees(flag.getYaw()));
+        float yaw = flag.getYaw();
+        if (yaw != 0.0F) {
+            matrices.mulPose(this.scratchYaw.rotationY(-yaw * Mth.DEG_TO_RAD));
+        }
 
         matrices.scale(2f/3f, 2f/3f, 2f/3f);
         renderPatterns(
                 matrices, vertexConsumers, light, overlay, this.flag, ModelBakery.BANNER_BASE, flag.getBaseColor(), flag.getPatterns()
         );
         matrices.popPose();
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(FlagBlockEntity flag) {
+        return true;
     }
 
     public static boolean shouldSway(@Nullable Level level, BlockPos pos) {

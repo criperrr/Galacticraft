@@ -342,7 +342,7 @@ public class VehicleControlPanelScreen extends Screen {
 
             ResourceLocation installed = this.vehicle.getConfiguration().getPart(hp.id());
             if (installed != null) {
-                g.blit(dialTextureFor(installed), dx + 2, dialY + 2, 0, 0, 40, 40, 40, 40);
+                dev.galacticraft.mod.client.gui.theme.GCGuiTheme.drawBlendedSprite(g, dialTextureFor(installed), dx + 2, dialY + 2, 40, 40);
             } else {
                 g.drawCenteredString(this.font, "+", dx + 22, dialY + 14, 0xFF5A6D85);
                 g.drawCenteredString(this.font, "TELA", dx + 22, dialY + 25, 0xFF5A6D85);
@@ -417,7 +417,7 @@ public class VehicleControlPanelScreen extends Screen {
                 boolean hover = hit(mouseX, mouseY, gx, gy, 28, 28);
                 g.fill(gx, gy, gx + 28, gy + 28, owned ? (hover ? 0xFF26384E : 0xFF182230) : 0xFF111419);
                 g.renderOutline(gx, gy, 28, 28, owned ? (hover ? 0xFF2ED1FF : 0xFF4D627E) : 0xFF333942);
-                g.blit(dialTextureFor(gid), gx + 2, gy + 2, 0, 0, 24, 24, 24, 24);
+                dev.galacticraft.mod.client.gui.theme.GCGuiTheme.drawBlendedSprite(g, dialTextureFor(gid), gx + 2, gy + 2, 24, 24);
                 if (!owned) {
                     g.fill(gx + 1, gy + 1, gx + 27, gy + 27, 0xA0000000);
                 }

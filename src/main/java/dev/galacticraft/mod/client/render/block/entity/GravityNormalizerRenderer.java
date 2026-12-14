@@ -162,7 +162,12 @@ public class GravityNormalizerRenderer implements BlockEntityRenderer<GravityNor
 
     @Override
     public boolean shouldRenderOffScreen(GravityNormalizerBlockEntity blockEntity) {
-        return true;
+        Level level = blockEntity.getLevel();
+        if (level == null) {
+            return false;
+        }
+        GravityFieldEntry entry = GravityFieldManager.getField(level, blockEntity.getBlockPos());
+        return entry != null && entry.previewVisible();
     }
 
     @Override

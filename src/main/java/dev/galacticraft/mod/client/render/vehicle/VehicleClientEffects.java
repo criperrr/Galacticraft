@@ -31,9 +31,13 @@ import dev.galacticraft.mod.client.sounds.VehiclePropulsionSound;
 import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
+import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -47,10 +51,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
-
-import java.util.Iterator;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Client-side Phase 5 planetary polish handler for modular vehicles:
@@ -66,12 +66,33 @@ import java.util.WeakHashMap;
 public final class VehicleClientEffects {
     private static final DustParticleOptions PLASMA_CYAN = new DustParticleOptions(new Vector3f(0.20F, 0.88F, 1.00F), 1.15F);
     private static final DustParticleOptions CONDENSATION_WHITE = new DustParticleOptions(new Vector3f(0.92F, 0.96F, 1.00F), 0.72F);
+    private static final DustParticleOptions DUST_MARS = new DustParticleOptions(new Vector3f(0.78F, 0.39F, 0.24F), 1.05F);
+    private static final DustParticleOptions DUST_REGOLITH = new DustParticleOptions(new Vector3f(0.72F, 0.74F, 0.78F), 1.00F);
+    private static final DustParticleOptions DUST_VENUS = new DustParticleOptions(new Vector3f(0.84F, 0.70F, 0.32F), 1.05F);
+    private static final DustParticleOptions DUST_TITAN = new DustParticleOptions(new Vector3f(0.77F, 0.60F, 0.33F), 1.05F);
+    private static final DustParticleOptions DUST_ICE = new DustParticleOptions(new Vector3f(0.80F, 0.91F, 0.98F), 0.95F);
+    private static final DustParticleOptions DUST_EARTH = new DustParticleOptions(new Vector3f(0.62F, 0.56F, 0.48F), 0.95F);
 
-    private static final Map<ModularVehicleEntity, VehiclePropulsionSound> ACTIVE_SOUNDS = new WeakHashMap<>();
-    private static final Map<ModularVehicleEntity, Float> LAST_GEAR_PROGRESS = new WeakHashMap<>();
-    private static final Map<ModularVehicleEntity, Boolean> WAS_ON_GROUND = new WeakHashMap<>();
+    private static final Int2ObjectOpenHashMap<VehiclePropulsionSound> ACTIVE_SOUNDS = new Int2ObjectOpenHashMap<>();
+    private static final Int2FloatOpenHashMap LAST_GEAR_PROGRESS = new Int2FloatOpenHashMap();
+    private static final Int2BooleanOpenHashMap WAS_ON_GROUND = new Int2BooleanOpenHashMap();
+    private static final BlockPos.MutableBlockPos SCRATCH_POS = new BlockPos.MutableBlockPos();
 
     private VehicleClientEffects() {
+    }
+
+    public static void clearSession() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSoundManager() != null) {
+            for (VehiclePropulsionSound sound : ACTIVE_SOUNDS.values()) {
+                if (sound != null && !sound.isStopped()) {
+                    mc.getSoundManager().stop(sound);
+                }
+            }
+        }
+        ACTIVE_SOUNDS.clear();
+        LAST_GEAR_PROGRESS.clear();
+        WAS_ON_GROUND.clear();
     }
 
     public static void tick(@NotNull ModularVehicleEntity vehicle) {
@@ -79,11 +100,21 @@ public final class VehicleClientEffects {
         if (mc.level == null || mc.player == null || mc.isPaused()) {
             return;
         }
+        int entityId = vehicle.getId();
         if (mc.player.distanceToSqr(vehicle) > 3600.0) {
+            VehiclePropulsionSound far = ACTIVE_SOUNDS.remove(entityId);
+            if (far != null && !far.isStopped()) {
+                mc.getSoundManager().stop(far);
+            }
             return;
         }
         PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(vehicle.level());
-        tickParticles(vehicle, env);
+        ParticleStatus particleStatus = mc.options.particles().get();
+        if (particleStatus != ParticleStatus.MINIMAL) {
+            if (particleStatus == ParticleStatus.ALL || (vehicle.tickCount & 1) == 0) {
+                tickParticles(vehicle, env);
+            }
+        }
         tickSounds(vehicle, mc);
     }
 
@@ -118,8 +149,8 @@ public final class VehicleClientEffects {
                     }
                     double wx = vehicle.getX() + hp.localX() * cos - hp.localZ() * sin;
                     double wz = vehicle.getZ() + hp.localX() * sin + hp.localZ() * cos;
-                    BlockPos groundPos = BlockPos.containing(wx, vehicle.getY() - 0.20, wz);
-                    BlockState groundState = level.getBlockState(groundPos);
+                    SCRATCH_POS.set(Mth.floor(wx), Mth.floor(vehicle.getY() - 0.20), Mth.floor(wz));
+                    BlockState groundState = level.getBlockState(SCRATCH_POS);
                     if (groundState.isAir()) {
                         continue;
                     }
@@ -238,10 +269,11 @@ public final class VehicleClientEffects {
 
         // 4. Aircraft runway touchdown tire smoke / regolith puff
         if (vehicle.isAircraft()) {
-            boolean wasOnGround = WAS_ON_GROUND.getOrDefault(vehicle, vehicle.onGround());
+            int entityId = vehicle.getId();
+            boolean wasOnGround = WAS_ON_GROUND.containsKey(entityId) ? WAS_ON_GROUND.get(entityId) : vehicle.onGround();
             if (!wasOnGround && vehicle.onGround() && absSpeed > 0.14F) {
-                BlockPos groundPos = BlockPos.containing(vehicle.getX(), vehicle.getY() - 0.25, vehicle.getZ());
-                BlockState state = level.getBlockState(groundPos);
+                SCRATCH_POS.set(Mth.floor(vehicle.getX()), Mth.floor(vehicle.getY() - 0.25), Mth.floor(vehicle.getZ()));
+                BlockState state = level.getBlockState(SCRATCH_POS);
                 for (int i = 0; i < 10; i++) {
                     double ox = (rand.nextDouble() - 0.5) * 1.4;
                     double oz = (rand.nextDouble() - 0.5) * 1.4;
@@ -254,15 +286,16 @@ public final class VehicleClientEffects {
                     }
                 }
             }
-            WAS_ON_GROUND.put(vehicle, vehicle.onGround());
+            WAS_ON_GROUND.put(entityId, vehicle.onGround());
         }
     }
 
     private static void tickSounds(@NotNull ModularVehicleEntity vehicle, @NotNull Minecraft mc) {
+        int entityId = vehicle.getId();
         // One-shot landing gear hydraulics cue when gear transitions
         if (vehicle.isAircraft()) {
             float gear = vehicle.getGearProgress();
-            float prev = LAST_GEAR_PROGRESS.getOrDefault(vehicle, gear);
+            float prev = LAST_GEAR_PROGRESS.containsKey(entityId) ? LAST_GEAR_PROGRESS.get(entityId) : gear;
             if ((prev == 0.0F && gear > 0.02F) || (prev == 1.0F && gear < 0.98F)) {
                 vehicle.level().playLocalSound(
                         vehicle.getX(), vehicle.getY(), vehicle.getZ(),
@@ -273,19 +306,19 @@ public final class VehicleClientEffects {
                         false
                 );
             }
-            LAST_GEAR_PROGRESS.put(vehicle, gear);
+            LAST_GEAR_PROGRESS.put(entityId, gear);
         }
 
         boolean shouldPlay = vehicle.isEngineRunning()
                 || Math.abs(vehicle.getSyncedSpeed()) > 0.04F
                 || vehicle.getRotorRpm() > 35.0F;
 
-        VehiclePropulsionSound current = ACTIVE_SOUNDS.get(vehicle);
+        VehiclePropulsionSound current = ACTIVE_SOUNDS.get(entityId);
         if (!shouldPlay) {
             if (current != null && !current.isStopped()) {
                 mc.getSoundManager().stop(current);
             }
-            ACTIVE_SOUNDS.remove(vehicle);
+            ACTIVE_SOUNDS.remove(entityId);
             return;
         }
 
@@ -301,17 +334,19 @@ public final class VehicleClientEffects {
                 case VTOL_THRUSTER -> GCSounds.VEHICLE_VTOL_THRUSTER;
             };
             VehiclePropulsionSound next = new VehiclePropulsionSound(vehicle, event, desired);
-            ACTIVE_SOUNDS.put(vehicle, next);
+            ACTIVE_SOUNDS.put(entityId, next);
             mc.getSoundManager().play(next);
         }
 
-        // Periodic cleanup of removed vehicles
-        if (vehicle.tickCount % 100 == 0 && ACTIVE_SOUNDS.size() > 12) {
-            Iterator<Map.Entry<ModularVehicleEntity, VehiclePropulsionSound>> it = ACTIVE_SOUNDS.entrySet().iterator();
+        // Periodic cleanup of stopped or despawned vehicle entries
+        if (vehicle.tickCount % 100 == 0 && !ACTIVE_SOUNDS.isEmpty()) {
+            var it = ACTIVE_SOUNDS.int2ObjectEntrySet().fastIterator();
             while (it.hasNext()) {
-                Map.Entry<ModularVehicleEntity, VehiclePropulsionSound> e = it.next();
-                if (!e.getKey().isAlive() || e.getValue().isStopped()) {
+                var e = it.next();
+                if (e.getValue() == null || e.getValue().isStopped() || mc.level.getEntity(e.getIntKey()) == null) {
                     it.remove();
+                    LAST_GEAR_PROGRESS.remove(e.getIntKey());
+                    WAS_ON_GROUND.remove(e.getIntKey());
                 }
             }
         }
@@ -339,9 +374,9 @@ public final class VehicleClientEffects {
         int bz = Mth.floor(z);
         int topY = Mth.floor(startY);
         for (int dy = 0; dy <= maxDepth; dy++) {
-            BlockPos pos = new BlockPos(bx, topY - dy, bz);
-            if (!level.getBlockState(pos).isAir()) {
-                return pos;
+            SCRATCH_POS.set(bx, topY - dy, bz);
+            if (!level.getBlockState(SCRATCH_POS).isAir()) {
+                return SCRATCH_POS;
             }
         }
         return null;
@@ -350,20 +385,20 @@ public final class VehicleClientEffects {
     private static @NotNull DustParticleOptions resolvePlanetaryDust(@NotNull PlanetaryEnvironment env) {
         String path = env.id().getPath();
         if (path.contains("mars")) {
-            return new DustParticleOptions(new Vector3f(0.78F, 0.39F, 0.24F), 1.05F);
+            return DUST_MARS;
         }
         if (path.contains("moon") || path.contains("mercury") || path.contains("asteroid") || path.contains("phobos") || path.contains("deimos")) {
-            return new DustParticleOptions(new Vector3f(0.72F, 0.74F, 0.78F), 1.00F);
+            return DUST_REGOLITH;
         }
         if (path.contains("venus") || path.contains("io")) {
-            return new DustParticleOptions(new Vector3f(0.84F, 0.70F, 0.32F), 1.05F);
+            return DUST_VENUS;
         }
         if (path.contains("titan")) {
-            return new DustParticleOptions(new Vector3f(0.77F, 0.60F, 0.33F), 1.05F);
+            return DUST_TITAN;
         }
         if (path.contains("europa") || path.contains("enceladus") || path.contains("triton") || path.contains("ganymede")) {
-            return new DustParticleOptions(new Vector3f(0.80F, 0.91F, 0.98F), 0.95F);
+            return DUST_ICE;
         }
-        return new DustParticleOptions(new Vector3f(0.62F, 0.56F, 0.48F), 0.95F);
+        return DUST_EARTH;
     }
 }

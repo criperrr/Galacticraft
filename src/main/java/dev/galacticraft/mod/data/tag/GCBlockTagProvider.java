@@ -93,7 +93,10 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 .add(GCBlocks.AIR_LOCK_SEAL)
                 .add(GCBlocks.ROCKET_WORKBENCH)
                 .add(GCBlocks.CRYOGENIC_CHAMBER)
-                .add(GCBlocks.CRYOGENIC_CHAMBER_PART);
+                .add(GCBlocks.CRYOGENIC_CHAMBER_PART)
+                .add(GCBlocks.VACUUM_GLASS)
+                .add(GCBlocks.CLEAR_VACUUM_GLASS)
+                .add(GCBlocks.STRONG_VACUUM_GLASS);
         this.tag(GCBlockTags.UNSEALABLE)
                 .forceAddTag(BlockTags.LEAVES)
                 .add(Blocks.MANGROVE_ROOTS)

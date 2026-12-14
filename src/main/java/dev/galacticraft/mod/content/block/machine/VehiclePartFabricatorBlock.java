@@ -71,10 +71,11 @@ public class VehiclePartFabricatorBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<BedPart> PART = BlockStateProperties.BED_PART;
 
-    private static final VoxelShape BENCH_SHAPE = Shapes.or(
-            Block.box(0.0, 0.0, 0.0, 16.0, 10.0, 16.0),
-            Block.box(0.5, 10.0, 0.5, 15.5, 16.0, 15.5)
-    );
+    private static final VoxelShape[] CHASSIS_FOOT_SHAPES = GCMachineShapes.precomputeHorizontal(0.8D, 0.0D, 1.4D, 16.0D, 14.0D, 14.6D);
+    private static final VoxelShape[] ACCESSORIES_FOOT_SHAPES = GCMachineShapes.precomputeHorizontal(0.5D, 0.0D, 1.0D, 16.0D, 14.6D, 15.0D);
+    private static final VoxelShape[] MOTOR_FOOT_SHAPES = GCMachineShapes.precomputeHorizontal(0.5D, 0.0D, 1.0D, 16.0D, 15.2D, 15.0D);
+    private static final VoxelShape[] DEFAULT_BENCH_SHAPES = GCMachineShapes.precomputeHorizontal(0.5D, 0.0D, 1.0D, 16.0D, 16.0D, 15.0D);
+    private static final VoxelShape[] DEFAULT_HEAD_SHAPES = GCMachineShapes.precomputeHorizontal(0.0D, 0.0D, 1.0D, 15.5D, 16.0D, 15.0D);
 
     private final VehicleBenchCategory category;
 
@@ -132,7 +133,19 @@ public class VehiclePartFabricatorBlock extends BaseEntityBlock {
 
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return this.isMultiblock() ? BENCH_SHAPE : Shapes.block();
+        if (!this.isMultiblock()) {
+            return Shapes.block();
+        }
+        int fIdx = state.getValue(FACING).get2DDataValue() & 3;
+        if (state.getValue(PART) == BedPart.HEAD) {
+            return DEFAULT_HEAD_SHAPES[fIdx];
+        }
+        return switch (this.category) {
+            case CHASSIS -> CHASSIS_FOOT_SHAPES[fIdx];
+            case ACCESSORIES -> ACCESSORIES_FOOT_SHAPES[fIdx];
+            case POWERPLANT -> MOTOR_FOOT_SHAPES[fIdx];
+            default -> DEFAULT_BENCH_SHAPES[fIdx];
+        };
     }
 
     @Override

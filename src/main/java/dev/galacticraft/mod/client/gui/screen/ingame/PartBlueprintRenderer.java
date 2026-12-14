@@ -117,23 +117,31 @@ public final class PartBlueprintRenderer {
         graphics.renderOutline(rightColX, topPos + 18, width - 144, 94, 0xFF253A54);
 
         // Slot 1: PLANTA (Schematic Blueprint at 149, 25)
-        drawCenteredMicroLabel(graphics, font, "PLANTA", leftPos + 157, topPos + 19,
+        drawCenteredMicroLabel(graphics, font,
+                net.minecraft.network.chat.Component.translatable("ui.galacticraft.part_assembler.slot_schematic").getString(),
+                leftPos + 157, topPos + 19,
                 activeCategory != null ? 0xFF7DD3FC : 0xFFFACC15);
         drawTechSlotSocket(graphics, leftPos + 149, topPos + 25,
                 activeCategory != null ? COLOR_ACCENT_CYAN : 0xFF6482A3, activeCategory != null);
 
         // Slot 11: PEÇA (Manufactured Output at 149, 63)
-        drawCenteredMicroLabel(graphics, font, "PE\u00c7A", leftPos + 157, topPos + 56, 0xFF4ADE80);
+        drawCenteredMicroLabel(graphics, font,
+                net.minecraft.network.chat.Component.translatable("ui.galacticraft.part_assembler.slot_part").getString(),
+                leftPos + 157, topPos + 56, 0xFF4ADE80);
         drawTechSlotSocket(graphics, leftPos + 149, topPos + 63, 0xFF2B6E4B, false);
 
         // Slot 12: SUCATA (Byproduct at 149, 92)
-        drawCenteredMicroLabel(graphics, font, "SUCATA", leftPos + 157, topPos + 85, 0xFF8A9CB5);
+        drawCenteredMicroLabel(graphics, font,
+                net.minecraft.network.chat.Component.translatable("ui.galacticraft.part_assembler.slot_scrap").getString(),
+                leftPos + 157, topPos + 85, 0xFF8A9CB5);
         drawTechSlotSocket(graphics, leftPos + 149, topPos + 92, 0xFF3A4B60, false);
 
         // Recessed Player Inventory Tray (y = 115..200)
         graphics.fill(leftPos + 4, topPos + 115, leftPos + width - 4, topPos + height - 4, COLOR_CONSOLE_INV_TRAY);
         graphics.renderOutline(leftPos + 4, topPos + 115, width - 8, height - 119, 0xFF23344A);
-        graphics.drawString(font, "INVENT\u00c1RIO", leftPos + 8, topPos + 114, 0xFF6B84A3, false);
+        graphics.drawString(font,
+                net.minecraft.network.chat.Component.translatable("ui.galacticraft.part_assembler.inventory").getString(),
+                leftPos + 8, topPos + 114, 0xFF6B84A3, false);
 
         // Dark recessed player inventory slots (3 rows + hotbar at x=8, y=122)
         for (int row = 0; row < 3; row++) {
@@ -513,9 +521,9 @@ public final class PartBlueprintRenderer {
         g.renderOutline(cx - 18, by + 22, 36, bh - 38, 0x444FC3F7);
         drawTrapezoidBand(g, cx, by + bh - 16, by + bh - 6, 18, 28, 0x26174673, 0x444FC3F7);
 
-        String prompt = "Insira uma PLANTA \u2192";
+        String prompt = net.minecraft.network.chat.Component.translatable("ui.galacticraft.part_assembler.insert_schematic").getString();
         g.drawCenteredString(font, prompt, cx, by + 5, 0xCC7DD3FC);
-        String sub = "ou receita 3x3";
+        String sub = net.minecraft.network.chat.Component.translatable("ui.galacticraft.part_assembler.or_recipe_3x3").getString();
         g.drawCenteredString(font, sub, cx, by + bh - 11, 0x888A9CB5);
     }
 
@@ -619,13 +627,8 @@ public final class PartBlueprintRenderer {
     }
 
     private static String categoryShortCode(RocketPartCategory category) {
-        return switch (category) {
-            case COMMAND -> "CAPSULA";
-            case ENGINE -> "MOTOR";
-            case TANK -> "TANQUE";
-            case ADAPTER -> "ADAPTADOR";
-            case PAYLOAD -> "CARGA";
-            case UTILITY -> "UTILIDADE";
-        };
+        return net.minecraft.network.chat.Component.translatable(
+                "ui.galacticraft.part_assembler.category." + category.name().toLowerCase(java.util.Locale.ROOT)
+        ).getString();
     }
 }

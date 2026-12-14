@@ -80,6 +80,17 @@ public interface Translations {
         String ELECTROLYTIC = PREFIX + "electrolytic";
         String SABATIER = PREFIX + "sabatier";
         String CENTRIFUGE = PREFIX + "centrifuge";
+        String THERMAL_DESORPTION = PREFIX + "thermal_desorption";
+        String FUSION_REACTOR = PREFIX + "fusion_reactor";
+        String GAS_PRESSURIZATION = PREFIX + "gas_pressurization";
+        String REFINING = PREFIX + "refining";
+        String WATER_PURIFICATION = PREFIX + "water_purification";
+        String ATMOSPHERIC_FRACTIONATION = PREFIX + "atmospheric_fractionation";
+        String PART_ASSEMBLER = PREFIX + "part_assembler";
+        String TELEMETRY_ANALYSIS = PREFIX + "telemetry_analysis";
+        String VEHICLE_FABRICATOR = PREFIX + "vehicle_fabricator";
+        String AERO_REFURBISHMENT = PREFIX + "aero_refurbishment";
+        String ZERO_G_RESEARCH = PREFIX + "zero_g_research";
 
         String REI_TIME = "category.rei.campfire.time";
         String REI_TIME_AND_XP = "category.rei.cooking.time&xp";

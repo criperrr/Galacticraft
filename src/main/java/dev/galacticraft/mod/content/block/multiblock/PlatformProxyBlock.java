@@ -23,17 +23,62 @@
 package dev.galacticraft.mod.content.block.multiblock;
 
 import com.mojang.serialization.MapCodec;
+import dev.galacticraft.api.multiblock.BoundsShape;
+import dev.galacticraft.api.multiblock.MultiVoxelMaster;
+import dev.galacticraft.mod.attachments.MultiblockLinkManager;
+import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
     public static final MapCodec<PlatformProxyBlock> CODEC = simpleCodec(PlatformProxyBlock::new);
 
     public PlatformProxyBlock(Properties properties) {
-        super(properties);
+        super(properties.dynamicShape());
     }
 
     @Override
     protected @NotNull MapCodec<? extends PlatformProxyBlock> codec() {
         return CODEC;
+    }
+
+    @Override
+    protected @NotNull VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        VoxelShape exact = resolveExactShape(state, level, pos);
+        return exact != null ? exact : super.getShape(state, level, pos, context);
+    }
+
+    @Override
+    protected @NotNull VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        VoxelShape exact = resolveExactShape(state, level, pos);
+        return exact != null ? exact : super.getCollisionShape(state, level, pos, context);
+    }
+
+    private static @Nullable VoxelShape resolveExactShape(BlockState state, BlockGetter level, BlockPos pos) {
+        BoundsShape fallback = state.getValue(SHAPE);
+        if (fallback == BoundsShape.ELEVATOR_FLOOR || fallback == BoundsShape.OPEN_HATCH) {
+            return null;
+        }
+        if (!(level instanceof LevelReader reader)) {
+            return null;
+        }
+        MultiVoxelMaster master = MultiblockLinkManager.getMaster(reader, pos);
+        if (!(master instanceof HangarTerminalBlockEntity terminal) || !terminal.isFormed()) {
+            return null;
+        }
+        return PlatformCollisionRegistry.getExactVoxelShape(
+                terminal.getPlatformType(),
+                terminal.getPlatformSize(),
+                terminal.getFacing(),
+                terminal.getPadCenterPos(),
+                pos
+        );
     }
 }
