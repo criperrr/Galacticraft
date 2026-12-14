@@ -30,22 +30,30 @@ import dev.galacticraft.api.multiblock.BoundsShape;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
 import dev.galacticraft.mod.Constant;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Loads pre-voxelized 3D model collision maps from {@code data/galacticraft/platform_collision/<modelKey>.json}
- * so formed platforms place invisible collision proxies at the exact coordinates of their rendered 3D geometry.
+ * so formed platforms place invisible collision proxies at the exact coordinates of their rendered 3D geometry
+ * with 1-pixel sub-voxel {@link VoxelShape} accuracy across all four horizontal orientations.
  */
 public final class PlatformCollisionRegistry {
-    private static final Map<String, List<CollisionVoxel>> CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, CollisionMap> CACHE = new ConcurrentHashMap<>();
     private static final Map<String, Bounds> BOUNDS_CACHE = new ConcurrentHashMap<>();
 
     private PlatformCollisionRegistry() {
@@ -55,6 +63,34 @@ public final class PlatformCollisionRegistry {
     }
 
     public record Bounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+    }
+
+    private record CollisionMap(
+            List<CollisionVoxel> voxels,
+            Long2ObjectOpenHashMap<VoxelShape> northShapes,
+            Long2ObjectOpenHashMap<VoxelShape> eastShapes,
+            Long2ObjectOpenHashMap<VoxelShape> southShapes,
+            Long2ObjectOpenHashMap<VoxelShape> westShapes
+    ) {
+        static final CollisionMap EMPTY = new CollisionMap(
+                List.of(),
+                new Long2ObjectOpenHashMap<>(0),
+                new Long2ObjectOpenHashMap<>(0),
+                new Long2ObjectOpenHashMap<>(0),
+                new Long2ObjectOpenHashMap<>(0)
+        );
+
+        Long2ObjectOpenHashMap<VoxelShape> shapesFor(Direction facing) {
+            if (facing == null) {
+                return this.northShapes;
+            }
+            return switch (facing) {
+                case EAST -> this.eastShapes;
+                case SOUTH -> this.southShapes;
+                case WEST -> this.westShapes;
+                default -> this.northShapes;
+            };
+        }
     }
 
     /**
@@ -113,6 +149,61 @@ public final class PlatformCollisionRegistry {
     }
 
     public static List<CollisionVoxel> get(PlatformType type, PlatformSize size) {
+        return getCollisionMap(type, size).voxels();
+    }
+
+    /**
+     * Resolves the pre-baked pixel-accurate {@link VoxelShape} for a formed platform proxy at
+     * {@code worldPos} in O(1) time with zero allocations.
+     *
+     * <p>Returns {@link Shapes#empty()} when a valid collision map is loaded for this platform
+     * and the local voxel is not solid (clearing any stale phantom proxies from older worlds),
+     * or {@code null} when no collision map is available so the caller falls back to {@link BoundsShape}.
+     */
+    public static @Nullable VoxelShape getExactVoxelShape(
+            PlatformType type,
+            PlatformSize size,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos
+    ) {
+        if (padCenter == null || worldPos == null) {
+            return null;
+        }
+        CollisionMap map = getCollisionMap(type, size);
+        if (map.voxels().isEmpty()) {
+            return null;
+        }
+        int dx = worldPos.getX() - padCenter.getX();
+        int dy = worldPos.getY() - padCenter.getY();
+        int dz = worldPos.getZ() - padCenter.getZ();
+        int lx;
+        int lz;
+        Direction dir = facing != null ? facing : Direction.NORTH;
+        switch (dir) {
+            case EAST -> {
+                lx = dz;
+                lz = -dx;
+            }
+            case SOUTH -> {
+                lx = -dx;
+                lz = -dz;
+            }
+            case WEST -> {
+                lx = -dz;
+                lz = dx;
+            }
+            default -> {
+                lx = dx;
+                lz = dz;
+            }
+        }
+        long localKey = BlockPos.asLong(lx, dy, lz);
+        VoxelShape shape = map.shapesFor(dir).get(localKey);
+        return shape != null ? shape : Shapes.empty();
+    }
+
+    private static CollisionMap getCollisionMap(PlatformType type, PlatformSize size) {
         PlatformType resolvedType = type != null ? type : PlatformType.VERTICAL;
         PlatformSize resolvedSize = PlatformSize.clampForType(resolvedType, size != null ? size : PlatformSize.SIZE_1X1);
         String modelKey = resolvedSize.modelKey(resolvedType);
@@ -149,20 +240,27 @@ public final class PlatformCollisionRegistry {
         });
     }
 
-    private static List<CollisionVoxel> loadFromClasspath(String modelKey) {
+    private static CollisionMap loadFromClasspath(String modelKey) {
         String resourcePath = "data/galacticraft/platform_collision/" + modelKey + ".json";
         try (InputStream stream = PlatformCollisionRegistry.class.getClassLoader().getResourceAsStream(resourcePath)) {
             if (stream == null) {
                 Constant.LOGGER.warn("Missing platform collision voxel map '{}'; falling back to blueprint entries.", resourcePath);
-                return List.of();
+                return CollisionMap.EMPTY;
             }
             try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
                 JsonArray voxelsArr = root.getAsJsonArray("voxels");
                 if (voxelsArr == null || voxelsArr.isEmpty()) {
-                    return List.of();
+                    return CollisionMap.EMPTY;
                 }
-                List<CollisionVoxel> result = new ArrayList<>(voxelsArr.size());
+                int count = voxelsArr.size();
+                List<CollisionVoxel> result = new ArrayList<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> northMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> eastMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> southMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> westMap = new Long2ObjectOpenHashMap<>(count);
+                Map<String, VoxelShape[]> shapeIntern = new HashMap<>();
+
                 for (JsonElement elem : voxelsArr) {
                     JsonArray row = elem.getAsJsonArray();
                     if (row.size() < 4) {
@@ -171,15 +269,110 @@ public final class PlatformCollisionRegistry {
                     int x = row.get(0).getAsInt();
                     int y = row.get(1).getAsInt();
                     int z = row.get(2).getAsInt();
-                    BoundsShape shape = parseShape(row.get(3).getAsString());
-                    result.add(new CollisionVoxel(new BlockPos(x, y, z), shape));
+                    BoundsShape fallback = parseShape(row.get(3).getAsString());
+                    result.add(new CollisionVoxel(new BlockPos(x, y, z), fallback));
+
+                    long localKey = BlockPos.asLong(x, y, z);
+                    if (row.size() >= 5 && row.get(4).isJsonArray()) {
+                        JsonArray boxesArr = row.get(4).getAsJsonArray();
+                        VoxelShape[] rotated = buildRotatedShapes(boxesArr, fallback, shapeIntern);
+                        northMap.put(localKey, rotated[0]);
+                        eastMap.put(localKey, rotated[1]);
+                        southMap.put(localKey, rotated[2]);
+                        westMap.put(localKey, rotated[3]);
+                    } else {
+                        VoxelShape base = fallback.getCollisionShape();
+                        northMap.put(localKey, base);
+                        eastMap.put(localKey, base);
+                        southMap.put(localKey, base);
+                        westMap.put(localKey, base);
+                    }
                 }
-                return List.copyOf(result);
+                return new CollisionMap(List.copyOf(result), northMap, eastMap, southMap, westMap);
             }
         } catch (Exception e) {
             Constant.LOGGER.error("Failed to load platform collision voxel map '{}'", resourcePath, e);
-            return List.of();
+            return CollisionMap.EMPTY;
         }
+    }
+
+    private static VoxelShape[] buildRotatedShapes(
+            JsonArray boxesArr,
+            BoundsShape fallback,
+            Map<String, VoxelShape[]> intern
+    ) {
+        int len = boxesArr.size();
+        if (len < 6 || (len % 6) != 0) {
+            VoxelShape base = fallback.getCollisionShape();
+            return new VoxelShape[]{base, base, base, base};
+        }
+        String key = boxesArr.toString();
+        VoxelShape[] cached = intern.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        int[] coords = new int[len];
+        for (int i = 0; i < len; i++) {
+            coords[i] = Math.clamp(boxesArr.get(i).getAsInt(), 0, 16);
+        }
+        VoxelShape north = buildShapeForFacing(coords, Direction.NORTH, fallback);
+        VoxelShape east = buildShapeForFacing(coords, Direction.EAST, fallback);
+        VoxelShape south = buildShapeForFacing(coords, Direction.SOUTH, fallback);
+        VoxelShape west = buildShapeForFacing(coords, Direction.WEST, fallback);
+        VoxelShape[] rotated = new VoxelShape[]{north, east, south, west};
+        intern.put(key, rotated);
+        return rotated;
+    }
+
+    /**
+     * Builds a rotated {@link VoxelShape} from flat pixel-space box tuples {@code [x0,y0,z0,x1,y1,z1,...]}
+     * matching {@link PlatformBlueprint#toWorldPos(BlockPos, Direction, BlockPos)}.
+     */
+    public static VoxelShape buildShapeForFacing(int[] pixelBoxes, Direction facing, BoundsShape fallback) {
+        VoxelShape acc = Shapes.empty();
+        for (int i = 0; i + 5 < pixelBoxes.length; i += 6) {
+            int x0 = pixelBoxes[i];
+            int y0 = pixelBoxes[i + 1];
+            int z0 = pixelBoxes[i + 2];
+            int x1 = pixelBoxes[i + 3];
+            int y1 = pixelBoxes[i + 4];
+            int z1 = pixelBoxes[i + 5];
+            if (x1 <= x0 || y1 <= y0 || z1 <= z0) {
+                continue;
+            }
+            int rx0;
+            int rz0;
+            int rx1;
+            int rz1;
+            switch (facing != null ? facing : Direction.NORTH) {
+                case EAST -> {
+                    rx0 = 16 - z1;
+                    rz0 = x0;
+                    rx1 = 16 - z0;
+                    rz1 = x1;
+                }
+                case SOUTH -> {
+                    rx0 = 16 - x1;
+                    rz0 = 16 - z1;
+                    rx1 = 16 - x0;
+                    rz1 = 16 - z0;
+                }
+                case WEST -> {
+                    rx0 = z0;
+                    rz0 = 16 - x1;
+                    rx1 = z1;
+                    rz1 = 16 - x0;
+                }
+                default -> {
+                    rx0 = x0;
+                    rz0 = z0;
+                    rx1 = x1;
+                    rz1 = z1;
+                }
+            }
+            acc = Shapes.or(acc, Block.box(rx0, y0, rz0, rx1, y1, rz1));
+        }
+        return acc.isEmpty() ? fallback.getCollisionShape() : acc.optimize();
     }
 
     private static BoundsShape parseShape(String name) {
