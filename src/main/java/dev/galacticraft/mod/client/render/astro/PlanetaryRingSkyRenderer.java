@@ -121,17 +121,22 @@ public class PlanetaryRingSkyRenderer {
         render(basePoseStack, profile, celestialAngle, spaceProgress, atmR, atmG, atmB, 1.0F);
     }
 
+    /** Slight natural orbital inclination kept in high space so rings stay graceful rather than rigidly vertical. */
+    public static final float ORBITAL_RESIDUAL_TILT_DEG = 10.0F;
+
     /**
-     * Smoothly transitions the ring arch tilt from its atmospheric angle toward a vertical {@code 0 deg}
-     * orbital plane as the player ascends into space, keeping the rings straight above the planet.
+     * Smoothly transitions the ring arch tilt from its atmospheric angle toward a gentle near-vertical
+     * orbital inclination ({@link #ORBITAL_RESIDUAL_TILT_DEG}) as the player ascends into space.
+     * Uses a single linear blend over the caller's already-smoothstepped {@code spaceProgress} to avoid
+     * abrupt mid-ascent rotation snaps.
      */
     public static float computeEffectiveTiltDeg(RingProfile profile, float spaceProgress) {
         if (profile == null) {
             return 0.0F;
         }
         float t = Mth.clamp(spaceProgress, 0.0F, 1.0F);
-        float smooth = t * t * (3.0F - 2.0F * t);
-        return Mth.lerp(smooth, profile.tiltDeg, 0.0F);
+        float targetTilt = Math.min(profile.tiltDeg, ORBITAL_RESIDUAL_TILT_DEG);
+        return Mth.lerp(t, profile.tiltDeg, targetTilt);
     }
 
     /**
@@ -143,8 +148,7 @@ public class PlanetaryRingSkyRenderer {
             return 0.0F;
         }
         float t = Mth.clamp(spaceProgress, 0.0F, 1.0F);
-        float smooth = t * t * (3.0F - 2.0F * t);
-        return Mth.lerp(smooth, profile.azimuthDeg, 0.0F);
+        return Mth.lerp(t, profile.azimuthDeg, 0.0F);
     }
 
     public static void render(

@@ -160,10 +160,11 @@ class PolishWave3FollowupTest {
         assertEquals(PlanetaryRingSkyRenderer.SATURN.azimuthDeg(),
                 PlanetaryRingSkyRenderer.computeEffectiveAzimuthDeg(PlanetaryRingSkyRenderer.SATURN, 0.0F), 1.0E-4F);
 
+        float expectedOrbitTilt = PlanetaryRingSkyRenderer.ORBITAL_RESIDUAL_TILT_DEG;
         float midTilt = PlanetaryRingSkyRenderer.computeEffectiveTiltDeg(PlanetaryRingSkyRenderer.SATURN, 0.5F);
-        assertEquals(PlanetaryRingSkyRenderer.SATURN.tiltDeg() * 0.5F, midTilt, 1.0E-4F);
+        assertEquals((PlanetaryRingSkyRenderer.SATURN.tiltDeg() + expectedOrbitTilt) * 0.5F, midTilt, 1.0E-4F);
 
-        assertEquals(0.0F,
+        assertEquals(expectedOrbitTilt,
                 PlanetaryRingSkyRenderer.computeEffectiveTiltDeg(PlanetaryRingSkyRenderer.SATURN, 1.0F), 1.0E-4F);
         assertEquals(0.0F,
                 PlanetaryRingSkyRenderer.computeEffectiveAzimuthDeg(PlanetaryRingSkyRenderer.SATURN, 1.0F), 1.0E-4F);
