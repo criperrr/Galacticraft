@@ -121,6 +121,32 @@ public class PlanetaryRingSkyRenderer {
         render(basePoseStack, profile, celestialAngle, spaceProgress, atmR, atmG, atmB, 1.0F);
     }
 
+    /**
+     * Smoothly transitions the ring arch tilt from its atmospheric angle toward a vertical {@code 0 deg}
+     * orbital plane as the player ascends into space, keeping the rings straight above the planet.
+     */
+    public static float computeEffectiveTiltDeg(RingProfile profile, float spaceProgress) {
+        if (profile == null) {
+            return 0.0F;
+        }
+        float t = Mth.clamp(spaceProgress, 0.0F, 1.0F);
+        float smooth = t * t * (3.0F - 2.0F * t);
+        return Mth.lerp(smooth, profile.tiltDeg, 0.0F);
+    }
+
+    /**
+     * Smoothly aligns the ring azimuth toward {@code 0 deg} as the player ascends into orbit so the
+     * rings frame the planet cleanly rather than cutting diagonally across a corner.
+     */
+    public static float computeEffectiveAzimuthDeg(RingProfile profile, float spaceProgress) {
+        if (profile == null) {
+            return 0.0F;
+        }
+        float t = Mth.clamp(spaceProgress, 0.0F, 1.0F);
+        float smooth = t * t * (3.0F - 2.0F * t);
+        return Mth.lerp(smooth, profile.azimuthDeg, 0.0F);
+    }
+
     public static void render(
             PoseStack basePoseStack,
             RingProfile profile,
@@ -133,9 +159,12 @@ public class PlanetaryRingSkyRenderer {
             return;
         }
 
+        float effectiveAzimuthDeg = computeEffectiveAzimuthDeg(profile, spaceProgress);
+        float effectiveTiltDeg = computeEffectiveTiltDeg(profile, spaceProgress);
+
         SCRATCH_MATRIX.set(basePoseStack.last().pose())
-                .rotateY(profile.azimuthDeg * Mth.DEG_TO_RAD)
-                .rotateX(profile.tiltDeg * Mth.DEG_TO_RAD);
+                .rotateY(effectiveAzimuthDeg * Mth.DEG_TO_RAD)
+                .rotateX(effectiveTiltDeg * Mth.DEG_TO_RAD);
 
         boolean needsRebuild = cachedBuffer == null
                 || cachedProfile != profile
@@ -148,7 +177,7 @@ public class PlanetaryRingSkyRenderer {
                 || Math.abs(atmB - cachedAtmB) > 0.01F;
 
         if (needsRebuild) {
-            MeshData mesh = buildRingMesh(profile, celestialAngle, spaceProgress, atmR, atmG, atmB, opticalTransmittance);
+            MeshData mesh = buildRingMesh(profile, celestialAngle, spaceProgress, effectiveTiltDeg, atmR, atmG, atmB, opticalTransmittance);
             if (mesh == null) {
                 return;
             }
@@ -194,6 +223,7 @@ public class PlanetaryRingSkyRenderer {
             RingProfile profile,
             float celestialAngle,
             float spaceProgress,
+            float effectiveTiltDeg,
             float atmR, float atmG, float atmB,
             float opticalTransmittance
     ) {
@@ -206,7 +236,7 @@ public class PlanetaryRingSkyRenderer {
         float atmosphereFactor = 1.0F - spaceProgress;
         float dayFactor = Mth.clamp(Mth.cos(celestialAngle * Mth.TWO_PI) * 1.8F + 0.55F, 0.22F, 1.0F);
         float ringGlobalBrightness = Mth.lerp(spaceProgress, 0.68F + 0.32F * dayFactor, 1.0F);
-        float cosTilt = Mth.cos(profile.tiltDeg * Mth.DEG_TO_RAD);
+        float cosTilt = Mth.cos(effectiveTiltDeg * Mth.DEG_TO_RAD);
 
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 

@@ -94,10 +94,10 @@ public class PlanetUnderPlayerRenderer {
         float celestialAngle = level.getTimeOfDay(partialTicks);
         float light = Mth.clamp(Mth.cos(celestialAngle * Mth.TWO_PI) * 0.65F + 0.65F, 0.22F, 1.0F);
 
-        // Massive square planet underneath the player: colossal at Y=500..700, smoothly receding as altitude climbs
+        // Massive square planet underneath the player: colossal at high altitude, smoothly receding with distance
         float altitudeAboveStart = (float) Math.max(0.0D, playerY - startHeight);
-        float size = (480.0F / (1.0F + altitudeAboveStart / 580.0F)) * baseScaleMultiplier;
-        size = Math.max(size, 85.0F * baseScaleMultiplier);
+        float size = (640.0F / (1.0F + altitudeAboveStart / 860.0F)) * baseScaleMultiplier;
+        size = Math.max(size, 155.0F * baseScaleMultiplier);
 
         poseStack.pushPose();
         Matrix4f matrix = poseStack.last().pose();

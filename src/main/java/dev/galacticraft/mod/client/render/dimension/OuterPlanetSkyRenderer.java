@@ -259,7 +259,7 @@ public class OuterPlanetSkyRenderer extends SpaceSkyRenderer implements Dimensio
             RenderSystem.enableCull();
         }
 
-        // 6. Planet Below Player (Pixel art rendered below at high altitudes)
+        // 6. Planet Below Player (Pixel art rendered below at high altitudes — oversized for gas/ice giants)
         PlanetUnderPlayerRenderer.renderPlanetBelow(
                 matrices,
                 context.world(),
@@ -268,7 +268,7 @@ public class OuterPlanetSkyRenderer extends SpaceSkyRenderer implements Dimensio
                 playerY,
                 partialTicks,
                 Constant.ATMOSPHERE_EXIT_START,
-                1.0F,
+                1.65F,
                 this.haloR,
                 this.haloG,
                 this.haloB
