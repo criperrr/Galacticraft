@@ -220,6 +220,7 @@ public class GalacticraftClient implements ClientModInitializer {
             dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
             dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
             dev.galacticraft.mod.client.render.astro.AstroSkyEngine.resetSession();
+            dev.galacticraft.mod.client.render.dimension.GasGiantAtmosphereRenderer.resetAllSessions();
             dev.galacticraft.mod.client.render.dimension.PlanetUnderPlayerRenderer.clearCache();
             dev.galacticraft.mod.client.render.entity.rocket.DetachedStageEntityRenderer.clearCache();
             dev.galacticraft.mod.client.render.entity.rocket.ModularRocketFlightEntityRenderer.clearCache();
@@ -227,6 +228,7 @@ public class GalacticraftClient implements ClientModInitializer {
             dev.galacticraft.mod.client.render.vehicle.VehicleClientEffects.clearSession();
             dev.galacticraft.mod.client.render.vehicle.VehicleInstrumentRenderer.clearCache();
             dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard.clearSession();
+            dev.galacticraft.mod.client.command.GCBenchCommand.resetSession();
         });
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);
@@ -282,6 +284,7 @@ public class GalacticraftClient implements ClientModInitializer {
         SpaceSuitArmorRenderer.registerAll();
         GalacticraftRocketPartRenderers.register();
         GCKeyBinds.register();
+        dev.galacticraft.mod.client.command.GCBenchCommand.register();
         dev.galacticraft.mod.client.gui.screen.manual.ManualTooltipAndKeyBridge.init();
 
 
