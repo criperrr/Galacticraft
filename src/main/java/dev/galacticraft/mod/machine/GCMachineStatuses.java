@@ -60,6 +60,9 @@ public final class GCMachineStatuses {
     public static final MachineStatus ALREADY_SEALED = MachineStatus.create(Translations.MachineStatus.ALREADY_SEALED, ChatFormatting.RED, MachineStatus.Type.OTHER);
     public static final MachineStatus AREA_TOO_LARGE = MachineStatus.create(Translations.MachineStatus.AREA_TOO_LARGE, ChatFormatting.RED, MachineStatus.Type.PARTIALLY_WORKING);
     public static final MachineStatus SEALED = MachineStatus.create(Translations.MachineStatus.SEALED, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
+    public static final MachineStatus REPRESSURIZING = MachineStatus.create(Translations.MachineStatus.REPRESSURIZING, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
+    public static final MachineStatus SEAL_LEAKING = MachineStatus.create(Translations.MachineStatus.SEAL_LEAKING, ChatFormatting.GOLD, MachineStatus.Type.PARTIALLY_WORKING);
+    public static final MachineStatus SEAL_CONTAMINATED = MachineStatus.create(Translations.MachineStatus.SEAL_CONTAMINATED, ChatFormatting.DARK_RED, MachineStatus.Type.OTHER);
     // Oxygen - Detector
     public static final MachineStatus OXYGEN_DETECTED = MachineStatus.create(Translations.MachineStatus.OXYGEN_DETECTED, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
     public static final MachineStatus NO_OXYGEN_DETECTED = MachineStatus.create(Translations.MachineStatus.NO_OXYGEN_DETECTED, ChatFormatting.BLUE, MachineStatus.Type.MISSING_RESOURCE);

@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.content.block.entity.machine;
 
 import com.mojang.datafixers.util.Pair;
+import dev.galacticraft.api.atmosphere.AtmosphereState;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.filter.ResourceFilters;
@@ -61,7 +62,7 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
     public static final long MAX_OXYGEN = FluidUtil.bucketsToDroplets(20);
     public static final int SEAL_CHECK_TIME = 20;
 
-    private boolean isSealed = false;
+    private @Nullable AtmosphereState roomState = null;
     private boolean hasEnergy = false;
     private boolean hasOxygen = false;
     private boolean blocked = false;
@@ -117,6 +118,8 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
 
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
+        boolean wasReady = this.hasEnergy && this.hasOxygen && !this.blocked;
+
         // Check if the machine has enough energy
         if (!this.energyStorage().canExtract(Galacticraft.CONFIG.oxygenSealerEnergyConsumptionRate())) {
             this.hasEnergy = false;
@@ -137,17 +140,29 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
         }
         this.blocked = false;
 
+        if (!wasReady && this.roomState == null) {
+            level.galacticraft$getSealerManager().markDiscoveryDirty();
+        }
+
         if (this.hasEnergy) {
             this.consumeEnergy();
         }
 
-        if (this.isSealed) {
-            // Consume oxygen if sealed
-            this.consumeOxygen();
-            return GCMachineStatuses.SEALED;
-        } else {
+        AtmosphereState current = this.roomState;
+        if (current == null) {
             return GCMachineStatuses.AREA_TOO_LARGE;
         }
+        return switch (current) {
+            case SEALED -> {
+                // Low steady-state maintenance trickle; dynamic fill/leak O2 is drawn by RoomRegistry via Transaction
+                this.consumeOxygen();
+                yield GCMachineStatuses.SEALED;
+            }
+            case REPRESSURIZING -> GCMachineStatuses.REPRESSURIZING;
+            case COMPENSATED_LEAK, LEAKING -> GCMachineStatuses.SEAL_LEAKING;
+            case CONTAMINATED -> GCMachineStatuses.SEAL_CONTAMINATED;
+            case DEPRESSURIZED, SUSPENDED -> GCMachineStatuses.AREA_TOO_LARGE;
+        };
     }
 
     @Override
@@ -178,11 +193,19 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
     }
 
     public boolean isSealed() {
-        return this.isSealed;
+        return this.roomState == AtmosphereState.SEALED || this.roomState == AtmosphereState.COMPENSATED_LEAK;
     }
 
     public void setSealed(boolean sealed) {
-        this.isSealed = sealed;
+        this.roomState = sealed ? AtmosphereState.SEALED : null;
+    }
+
+    public @Nullable AtmosphereState getRoomState() {
+        return this.roomState;
+    }
+
+    public void setRoomState(@Nullable AtmosphereState roomState) {
+        this.roomState = roomState;
     }
 
     public boolean hasEnergy() {

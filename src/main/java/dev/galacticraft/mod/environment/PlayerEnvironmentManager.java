@@ -225,8 +225,30 @@ public final class PlayerEnvironmentManager {
             ambientTempC += computeLocalBlockHeatBonus(level, eyeX, Mth.floor(player.getY()), eyeZ, cursor);
         }
 
-        // Shelter neutralization
-        if (sheltered) {
+        // Shelter neutralization — incorporate live room pressure & external contamination (e.g. Venus influx)
+        dev.galacticraft.mod.atmosphere.RoomRegistry roomRegistry = level.galacticraft$getSealerManager().getRoomRegistry();
+        dev.galacticraft.mod.atmosphere.RoomRecord activeRoom = roomRegistry != null
+                ? roomRegistry.getInteriorRoomAt(eyeX, eyeY, eyeZ)
+                : null;
+        if (activeRoom != null && !pressurizedCabin) {
+            double roomP = activeRoom.pressure();
+            double roomF = activeRoom.breathableFraction;
+            if (activeRoom.state == dev.galacticraft.api.atmosphere.AtmosphereState.CONTAMINATED) {
+                sheltered = false;
+                pressureAtm = (float) Math.max(roomP, 1.0);
+                // Toxic planetary gas (Venus) warms the breached room proportionally to contamination
+                float blend = (float) Math.max(0.0, Math.min(1.0, 1.0 - roomF));
+                ambientTempC = Mth.lerp(blend, EnvironmentSnapshot.SHELTERED_TEMP_C, raw.ambientTempC());
+            } else if (sheltered) {
+                ambientTempC = EnvironmentSnapshot.SHELTERED_TEMP_C;
+                pressureAtm = (float) roomP;
+                if (bodyHolder != null && bodyHolder.value().isSatellite()) {
+                    radMSvH = 0.0F;
+                }
+            } else {
+                pressureAtm = (float) roomP;
+            }
+        } else if (sheltered) {
             ambientTempC = EnvironmentSnapshot.SHELTERED_TEMP_C;
             pressureAtm = EnvironmentSnapshot.SHELTERED_PRESSURE_ATM;
             if (bodyHolder != null && bodyHolder.value().isSatellite()) {

@@ -23,185 +23,98 @@
 package dev.galacticraft.mod.machine;
 
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.atmosphere.RoomRegistry;
 import dev.galacticraft.mod.content.block.entity.machine.OxygenSealerBlockEntity;
-import dev.galacticraft.mod.tag.GCBlockTags;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
-import it.unimi.dsi.fastutil.longs.LongIterator;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
 
-import static dev.galacticraft.mod.content.block.entity.machine.OxygenSealerBlockEntity.SEAL_CHECK_TIME;
-
+/**
+ * Per-level coordinator for {@link OxygenSealerBlockEntity} instances and the persistent
+ * lumped-mass {@link RoomRegistry} engine on server dimensions.
+ */
 public class SealerManager {
-    private static final Direction[] DIRECTIONS = Direction.values();
-
-    private static class SpaceToSeal {
-
-        private final List<OxygenSealerBlockEntity> sealers = new ArrayList<>();
-        private final LongOpenHashSet blocksToSeal = new LongOpenHashSet();
-        private final LongArrayFIFOQueue floodFillQueue = new LongArrayFIFOQueue();
-        private boolean failed = false;
-        private boolean failedBoundsOrUnloaded = false;
-
-        public SpaceToSeal(OxygenSealerBlockEntity sealer) {
-            sealers.add(sealer);
-            BlockPos pos = sealer.getBlockPos();
-            floodFillQueue.enqueue(BlockPos.asLong(pos.getX(), pos.getY() + 1, pos.getZ()));
-        }
-
-        public void markFailed() {
-            this.failed = true;
-        }
-
-        public void markFailedBoundsOrUnloaded() {
-            this.failed = true;
-            this.failedBoundsOrUnloaded = true;
-        }
-
-        public boolean willSealSucceed() {
-            return !this.failed && !this.failedBoundsOrUnloaded && floodFillQueue.isEmpty();
-        }
-
-    }
+    public static final int MAX_SEALER_VOLUME = 1024;
 
     private final Level level;
     private final Map<BlockPos, OxygenSealerBlockEntity> sealers = new HashMap<>();
-    private LongOpenHashSet sealedBlocks = new LongOpenHashSet();
+    private final @Nullable RoomRegistry roomRegistry;
 
     public SealerManager(Level level) {
         this.level = level;
+        this.roomRegistry = level instanceof ServerLevel serverLevel
+                ? new RoomRegistry(serverLevel, this.sealers)
+                : null;
     }
 
-    private static final double MAX_SEALER_VOLUME = 1024;
-
     public void tick() {
-        // Update sealing status periodically
-        if (this.level.getGameTime() % SEAL_CHECK_TIME == 0) {
-            updateSealedBlocks();
+        if (this.roomRegistry != null) {
+            this.roomRegistry.tick();
         }
     }
 
     public void updateSealedBlocks() {
-        if (level.isClientSide) return;
-
-        // If the level is breathable oxygen sealers don't change anything
-        if (level.getDefaultBreathable()) return;
-
-        if (level.getServer() != null && !level.getServer().isReady()) {
-            Constant.LOGGER.debug("World is not fully loaded, skipping sealing calculation");
-            return;
+        if (this.roomRegistry != null) {
+            this.roomRegistry.markDiscoveryDirty();
+            this.roomRegistry.tick();
         }
-
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        Set<SpaceToSeal> spacesToSeal = new HashSet<>();
-        for (Map.Entry<BlockPos, OxygenSealerBlockEntity> entry : this.sealers.entrySet()) {
-            OxygenSealerBlockEntity sealer = entry.getValue();
-            if (!sealer.hasEnergy()) continue;
-            if (!sealer.hasOxygen()) continue;
-            if (sealer.isBlocked()) continue;
-
-            // Flood fill to find all blocks this sealer is trying to seal
-            SpaceToSeal spaceToSeal = new SpaceToSeal(sealer);
-            while (!spaceToSeal.floodFillQueue.isEmpty()) {
-                long packed = spaceToSeal.floodFillQueue.dequeueLong();
-                if (spaceToSeal.blocksToSeal.contains(packed)) continue;
-                int x = BlockPos.getX(packed);
-                int y = BlockPos.getY(packed);
-                int z = BlockPos.getZ(packed);
-                cursor.set(x, y, z);
-                if (!this.level.isInWorldBounds(cursor) || !this.level.isLoaded(cursor)) {
-                    spaceToSeal.markFailedBoundsOrUnloaded();
-                    break;
-                }
-                // TODO: Better check to account for non-full blocks
-                BlockState blockState = this.level.getBlockState(cursor);
-                if (blockState.is(GCBlockTags.SEALABLE)) continue;
-                if (blockState.isCollisionShapeFullBlock(this.level, cursor) && !blockState.is(GCBlockTags.UNSEALABLE)) continue;
-
-                spaceToSeal.blocksToSeal.add(packed);
-                for (Direction direction : DIRECTIONS) {
-                    spaceToSeal.floodFillQueue.enqueue(BlockPos.asLong(
-                            x + direction.getStepX(),
-                            y + direction.getStepY(),
-                            z + direction.getStepZ()
-                    ));
-                }
-
-                boolean willAlreadySeal = false;
-                boolean mergedFatalLeak = false;
-                for (SpaceToSeal otherSpace : spacesToSeal) {
-                    if (spaceToSeal == otherSpace) continue;
-                    if (!otherSpace.blocksToSeal.contains(packed)) continue;
-                    // We have encountered a block that another sealer is trying to seal,
-                    // so both sealers must be within the same space, so we combine them.
-                    spaceToSeal.sealers.addAll(otherSpace.sealers);
-                    spaceToSeal.blocksToSeal.addAll(otherSpace.blocksToSeal);
-                    while (!otherSpace.floodFillQueue.isEmpty()) {
-                        spaceToSeal.floodFillQueue.enqueue(otherSpace.floodFillQueue.dequeueLong());
-                    }
-                    if (otherSpace.failedBoundsOrUnloaded) {
-                        spaceToSeal.markFailedBoundsOrUnloaded();
-                        mergedFatalLeak = true;
-                    }
-                    willAlreadySeal = otherSpace.willSealSucceed();
-                    spacesToSeal.remove(otherSpace);
-                    break;
-                }
-                // If we just combined with a space that was already filled or hit world/unloaded bounds, stop flood fill
-                if (willAlreadySeal || mergedFatalLeak) break;
-
-                // If the space has become too large to fill, stop performing flood fill
-                if (spaceToSeal.blocksToSeal.size() > spaceToSeal.sealers.size() * MAX_SEALER_VOLUME) {
-                    spaceToSeal.markFailed();
-                    break;
-                }
-            }
-            spacesToSeal.add(spaceToSeal);
-        }
-
-        LongOpenHashSet newSealedBlocks = new LongOpenHashSet();
-
-        for (SpaceToSeal spaceToSeal : spacesToSeal) {
-            for (OxygenSealerBlockEntity sealer : spaceToSeal.sealers) sealer.setSealed(spaceToSeal.willSealSucceed());
-            if (!spaceToSeal.willSealSucceed()) continue;
-            LongIterator it = spaceToSeal.blocksToSeal.iterator();
-            while (it.hasNext()) {
-                long packed = it.nextLong();
-                newSealedBlocks.add(packed);
-                sealedBlocks.remove(packed);
-                level.setBreathable(BlockPos.getX(packed), BlockPos.getY(packed), BlockPos.getZ(packed), true);
-            }
-        }
-
-        // Reset all sealed blocks from the previous update to not be breathable
-        LongIterator unsealIt = sealedBlocks.iterator();
-        while (unsealIt.hasNext()) {
-            long packed = unsealIt.nextLong();
-            level.setBreathable(BlockPos.getX(packed), BlockPos.getY(packed), BlockPos.getZ(packed), false);
-        }
-
-        sealedBlocks = newSealedBlocks;
     }
 
     public boolean isBlockSealed(BlockPos pos) {
-        return this.sealedBlocks.contains(pos.asLong());
+        if (this.roomRegistry != null) {
+            return this.roomRegistry.isBlockBreathableInRoom(pos);
+        }
+        return this.level.isBreathable(pos);
+    }
+
+    public @Nullable RoomRegistry getRoomRegistry() {
+        return this.roomRegistry;
+    }
+
+    public void onBlockChanged(@NotNull BlockPos pos, @NotNull BlockState oldState, @NotNull BlockState newState) {
+        if (this.roomRegistry != null) {
+            this.roomRegistry.onBlockChanged(pos, oldState, newState);
+        }
+    }
+
+    public void onChunkUnload(@NotNull ChunkPos pos) {
+        if (this.roomRegistry != null) {
+            this.roomRegistry.onChunkUnload(pos);
+        }
+    }
+
+    public void onChunkLoad(@NotNull ChunkPos pos) {
+        if (this.roomRegistry != null) {
+            this.roomRegistry.onChunkLoad(pos);
+        }
+    }
+
+    public void markDiscoveryDirty() {
+        if (this.roomRegistry != null) {
+            this.roomRegistry.markDiscoveryDirty();
+        }
     }
 
     public void addSealer(OxygenSealerBlockEntity sealer) {
         BlockPos pos = sealer.getBlockPos();
         Constant.LOGGER.debug("Adding sealer at {} in dimension {}", pos, level.dimension().location());
         this.sealers.put(pos, sealer);
+        markDiscoveryDirty();
     }
 
     public void removeSealer(OxygenSealerBlockEntity sealer) {
         BlockPos pos = sealer.getBlockPos();
         Constant.LOGGER.debug("Removing sealer at {} in dimension {}", pos, level.dimension().location());
         this.sealers.remove(pos);
+        if (this.roomRegistry != null) {
+            this.roomRegistry.onSealerRemoved(pos);
+        }
     }
-
 }
