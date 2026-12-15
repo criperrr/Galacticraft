@@ -1699,8 +1699,10 @@ public interface Constant {
     }
 
     interface Energy {
-        long T1_MACHINE_ENERGY_USAGE = 100; // TODO: adjust these later
-        long T2_MACHINE_ENERGY_USAGE = 200;
+        long T1_MACHINE_ENERGY_USAGE = 60;
+        long T2_MACHINE_ENERGY_USAGE = 120;
+        long T3_MACHINE_ENERGY_USAGE = 240;
+        long T4_MACHINE_ENERGY_USAGE = 480;
     }
 
     interface Landing {
