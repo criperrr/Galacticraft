@@ -28,8 +28,6 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 public class GCPackets {
     public static void register() {
-        PayloadTypeRegistry.playS2C().register(BubbleSizePayload.TYPE, BubbleSizePayload.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(BubbleUpdatePayload.TYPE, BubbleUpdatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(FootprintPacket.TYPE, FootprintPacket.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(FootprintRemovedPacket.TYPE, FootprintRemovedPacket.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenCelestialScreenPayload.TYPE, OpenCelestialScreenPayload.STREAM_CODEC);
@@ -46,8 +44,6 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(PlayerEnvironmentSyncPayload.TYPE, PlayerEnvironmentSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SensorMachineTelemetrySyncPayload.TYPE, SensorMachineTelemetrySyncPayload.STREAM_CODEC);
 
-        PayloadTypeRegistry.playC2S().register(BubbleMaxPayload.TYPE, BubbleMaxPayload.STREAM_CODEC);
-        PayloadTypeRegistry.playC2S().register(BubbleVisibilityPayload.TYPE, BubbleVisibilityPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ControlEntityPayload.TYPE, ControlEntityPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(EjectCanPayload.TYPE, EjectCanPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(OpenGcInventoryPayload.TYPE, OpenGcInventoryPayload.STREAM_CODEC);

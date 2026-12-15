@@ -187,7 +187,7 @@ public final class ResearchCatalog {
                 "Zero-G Ore Refining & Crushing",
                 "Containerless electromagnetic smelting separates M-type asteroid nickel-iron-titanium ingots.",
                 List.of("Zero-G Induction Smelter", "2x Asteroid Ore Yield", "Ultra-Pure Alloy Flux"),
-                Constant.id("electrostatic_levitator_ring")
+                Constant.id("electric_arc_furnace")
         ));
         register(new ResearchNode(
                 VENUS_ACID_LEACHING, 4, ResearchBranch.METALLURGY_MACHINES, ResearchDomain.CRYOGENICS,
@@ -205,7 +205,7 @@ public final class ResearchCatalog {
                 "Ultra-Refractory Carbides",
                 "Tantalum-niobium carbide ceramics withstand 4,000K plasma exhaust and hypersonic aerobraking.",
                 List.of("Carbide Nozzle Liners", "Corrosive Acid Liner", "Aerobrake Heat Tiles"),
-                Constant.id("corrosive_acid_liner")
+                Constant.id("compressed_niobium")
         ));
         register(new ResearchNode(
                 ORBITAL_NANOFABRICATION, 5, ResearchBranch.METALLURGY_MACHINES, ResearchDomain.STRUCTURES,
@@ -214,7 +214,7 @@ public final class ResearchCatalog {
                 "Orbital Molecular Fabrication",
                 "Zero-gravity vapor deposition grows defect-free single-crystal turbine blades and metamaterials.",
                 List.of("Single-Crystal Alloys", "Zero-G Wafer Fab", "Ultra-Light Truss Struts"),
-                Constant.id("cryo_magnet_suspension")
+                Constant.id("advanced_wafer")
         ));
         register(new ResearchNode(
                 SATURN_HELIUM3_HARVESTING, 6, ResearchBranch.METALLURGY_MACHINES, ResearchDomain.CRYOGENICS,
@@ -272,9 +272,9 @@ public final class ResearchCatalog {
                 280, 100, null, -7, -4,
                 List.of(LUNAR_POLAR_ELECTROLYSIS), ResearchLocationRequirement.VACUUM, "Environmental Test Chamber",
                 "Modular Geodesic Colony Domes",
-                "High-span oxygen bubble projectors and double-pane vacuum glass for large planetary settlements.",
-                List.of("Oxygen Bubble Distributor", "Vacuum Turbopump Stage", "Large Habitat Modules"),
-                Constant.id("vacuum_turbopump_stage")
+                "High-capacity oxygen sealers and double-pane vacuum glass for large planetary settlements.",
+                List.of("High-Capacity Oxygen Sealer", "Pressurized Bulkheads", "Large Habitat Modules"),
+                Constant.id("oxygen_sealer")
         ));
         register(new ResearchNode(
                 ZERO_G_CARBON_SOFI, 3, ResearchBranch.LIFE_SUPPORT_BASES, ResearchDomain.STRUCTURES,
@@ -292,7 +292,7 @@ public final class ResearchCatalog {
                 "Closed-Loop Algal Bioreactors",
                 "Continuous CO2-to-O2 photosynthetic scrubbers eliminate oxygen resupply for deep-space outposts.",
                 List.of("Bio-Scrubber Array", "Cryo Thermal Exchanger", "Zero-Loss Water Loop"),
-                Constant.id("cryo_thermal_exchanger")
+                Constant.id("water_purifier")
         ));
         register(new ResearchNode(
                 RADIATION_SHIELDED_HABITATS, 4, ResearchBranch.LIFE_SUPPORT_BASES, ResearchDomain.NUCLEAR_PLASMA,
@@ -301,7 +301,7 @@ public final class ResearchCatalog {
                 "Magnetospheric & Lead-Glass Habs",
                 "Multi-meter water jackets and lead-doped glass shield crews from solar flares and Jovian belts.",
                 List.of("Radiation Bunkers", "Titanium Pressure Manifold", "Hyperbaric Bulkheads"),
-                Constant.id("titanium_pressure_manifold")
+                Constant.id("vacuum_glass_strong")
         ));
         register(new ResearchNode(
                 CRYO_HIBERNATION_PODS, 5, ResearchBranch.LIFE_SUPPORT_BASES, ResearchDomain.CRYOGENICS,
@@ -444,7 +444,7 @@ public final class ResearchCatalog {
                 "Vernier Calipers & Lab Instruments",
                 "Micrometer gauges and optical drafting tools tighten engineering tolerances across all benches.",
                 List.of("Vernier Caliper Rig", "Precision Drafting Stylus", "Optical Blueprint Projector"),
-                Constant.id("vernier_caliper_rig")
+                Constant.id("research_workbench")
         ));
         register(new ResearchNode(
                 REINFORCED_EVA_TOOLS, 1, ResearchBranch.SUITS_TOOLS, ResearchDomain.STRUCTURES,
@@ -453,7 +453,7 @@ public final class ResearchCatalog {
                 "Heavy-Duty EVA Tools & Drills",
                 "Torque-balanced wrenches, core drills and steel-grade field armor for early orbital sorties.",
                 List.of("Standard Wrench", "Heavy EVA Drills", "Steel Alloy Armor"),
-                Constant.id("precision_drafting_stylus")
+                Constant.id("standard_wrench")
         ));
         register(new ResearchNode(
                 LUNAR_OLIVINE_OPTICS, 2, ResearchBranch.SUITS_TOOLS, ResearchDomain.THERMODYNAMICS,
@@ -471,7 +471,7 @@ public final class ResearchCatalog {
                 "Laser Raman & Mass Sensors",
                 "Tunable Raman lasers and quadrupole mass filters double rare mineral extraction during assays.",
                 List.of("Raman Laser Spectrometer", "Quadrupole Mass Filter", "Micro-XRF Emitter"),
-                Constant.id("raman_laser_spectrometer")
+                Constant.id("sensor_glasses")
         ));
         register(new ResearchNode(
                 MARTIAN_DESH_ELASTOMERS, 3, ResearchBranch.SUITS_TOOLS, ResearchDomain.STRUCTURES,
@@ -516,7 +516,7 @@ public final class ResearchCatalog {
                 "Servo-Assisted High-G Exosuits",
                 "Gyro-stabilized actuators let astronauts walk, carry heavy payloads and build under 2.36G gravity.",
                 List.of("Piezo Gyro Gimbal", "High-G Servo Exosuit", "Gravity Dampening Boots"),
-                Constant.id("piezo_gyro_gimbal")
+                Constant.id("gravity_normalizer")
         ));
         register(new ResearchNode(
                 PLASMA_EXCAVATION_TOOLS, 5, ResearchBranch.SUITS_TOOLS, ResearchDomain.THERMODYNAMICS,
@@ -690,8 +690,15 @@ public final class ResearchCatalog {
                 Constant.id("radioisotope_core"),
                 Constant.id("atomic_battery")
         ));
+        bindUnlockedRecipes(MARTIAN_DESH_ELASTOMERS, List.of(
+                Constant.id("titanium_upgrade_smithing_template_synthesis")
+        ));
+        bindUnlockedRecipes(ASTEROID_TITANIUM_COMPOSITES, List.of(
+                Constant.id("astro_miner_schematic")
+        ));
         bindUnlockedRecipes(ZERO_G_ANEUTRONIC_MHD_FUSION, List.of(
                 Constant.id("helium3_fusion_reactor"),
+                Constant.id("fusion_cell_synthesizer"),
                 Constant.id("helium3_fusion_cell")
         ));
         bindUnlockedRecipes(JUPITER_PALLADIUM_CATALYSIS, List.of(

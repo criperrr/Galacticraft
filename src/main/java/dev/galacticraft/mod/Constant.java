@@ -471,7 +471,6 @@ public interface Constant {
         String ELECTRIC_COMPRESSOR = "electric_compressor";
         String ELECTRIC_FURNACE = "electric_furnace";
         String ELECTRIC_ARC_FURNACE = "electric_arc_furnace";
-        String OXYGEN_BUBBLE_DISTRIBUTOR = "oxygen_bubble_distributor";
         String OXYGEN_COLLECTOR = "oxygen_collector";
         String OXYGEN_COMPRESSOR = "oxygen_compressor";
         String GAS_COMPRESSOR = "gas_compressor";
@@ -527,7 +526,6 @@ public interface Constant {
         String BLACK_SEALABLE_FLUID_PIPE = "black_sealable_fluid_pipe";
 
         // Pad Blocks
-        String FUELING_PAD = "fueling_pad";
         String ROCKET_LAUNCH_PAD = "rocket_launch_pad";
         String REINFORCED_LAUNCH_PAD = "reinforced_launch_pad";
         String GANTRY_TRUSS = "gantry_truss";
@@ -577,6 +575,7 @@ public interface Constant {
         String REGOLITH_THERMAL_DESORBER = "regolith_thermal_desorber";
         String ISOTOPIC_CENTRIFUGE = "isotopic_centrifuge";
         String HELIUM3_FUSION_REACTOR = "helium3_fusion_reactor";
+        String FUSION_CELL_SYNTHESIZER = "fusion_cell_synthesizer";
         String VACUUM_METALLURGIC_INFUSER = "vacuum_metallurgic_infuser";
         String CHEMICAL_LEACHING_PLANT = "chemical_leaching_plant";
         String COMPOSITE_AUTOCLAVE = "composite_autoclave";
@@ -736,7 +735,6 @@ public interface Constant {
         String TIN_CANISTER = "tin_canister";
         String THERMAL_CLOTH = "thermal_cloth";
         String ISOTHERMAL_FABRIC = "isothermal_fabric";
-        String ORION_DRIVE = "orion_drive";
         String ATMOSPHERIC_VALVE = "atmospheric_valve";
         String AMBIENT_THERMAL_CONTROLLER = "ambient_thermal_controller";
         String THERMAL_HEATING_COIL = "thermal_heating_coil";
@@ -879,13 +877,6 @@ public interface Constant {
         String ISOTHERMAL_PADDING_LEGGINGS = "isothermal_padding_leggings";
         String ISOTHERMAL_PADDING_BOOTS = "isothermal_padding_boots";
 
-        String BUGGY = "buggy";
-        String ROCKET = "rocket";
-
-        String TIER_2_ROCKET_SCHEMATIC = "tier_2_rocket_schematic";
-        String TIER_3_ROCKET_SCHEMATIC = "tier_3_rocket_schematic";
-        String CARGO_ROCKET_SCHEMATIC = "cargo_rocket_schematic";
-        String MOON_BUGGY_SCHEMATIC = "moon_buggy_schematic";
         String ASTRO_MINER_SCHEMATIC = "astro_miner_schematic";
 
         String LEGACY_MUSIC_DISC_MARS = "legacy_music_disc_mars";
@@ -893,21 +884,7 @@ public interface Constant {
         String LEGACY_MUSIC_DISC_ORBIT = "legacy_music_disc_orbit";
         String LEGACY_MUSIC_DISC_SPACERACE = "legacy_music_disc_spacerace";
 
-        String NOSE_CONE = "nose_cone";
-        String HEAVY_NOSE_CONE = "heavy_nose_cone";
-        String ROCKET_FIN = "rocket_fin";
-        String HEAVY_ROCKET_FIN = "heavy_rocket_fin";
-        String ROCKET_ENGINE = "rocket_engine";
-        String HEAVY_ROCKET_ENGINE = "heavy_rocket_engine";
-        String ROCKET_BOOSTER = "rocket_booster";
         String STATION_CORE_MODULE = "station_core_module";
-        String BUGGY_WHEEL = "buggy_wheel";
-        String BUGGY_SEAT = "buggy_seat";
-        String BUGGY_STORAGE = "buggy_storage";
-        String BASIC_ROCKET_CONE_SCHEMATIC = "basic_rocket_cone_schematic";
-        String BASIC_ROCKET_BODY_SCHEMATIC = "basic_rocket_body_schematic";
-        String BASIC_ROCKET_FINS_SCHEMATIC = "basic_rocket_fins_schematic";
-        String BASIC_ROCKET_ENGINE_SCHEMATIC = "basic_rocket_engine_schematic";
         String PART_SCHEMATIC_COMMAND = "part_schematic_command";
         String PART_SCHEMATIC_ENGINE = "part_schematic_engine";
         String PART_SCHEMATIC_TANK = "part_schematic_tank";
@@ -1266,57 +1243,6 @@ public interface Constant {
         int RECIPE_VIEWER_HEIGHT = 134;
     }
 
-    interface BubbleDistributor {
-        ResourceLocation SCREEN_TEXTURE = id("textures/gui/oxygen_bubble_distributor_screen.png");
-
-        int BUTTON_X = 156;
-        int BUTTON_Y = 16;
-        int BUTTON_WIDTH = 13;
-        int BUTTON_HEIGHT = 13;
-
-        int BUTTON_RED_U = 178;
-        int BUTTON_RED_V = 0;
-        int BUTTON_RED_HOVER_U = 191;
-        int BUTTON_RED_HOVER_V = 0;
-
-        int BUTTON_GREEN_U = 178;
-        int BUTTON_GREEN_V = 13;
-        int BUTTON_GREEN_HOVER_U = 191;
-        int BUTTON_GREEN_HOVER_V = 13;
-
-        int BUTTON_NORMAL_U = 204;
-        int BUTTON_NORMAL_V = 13;
-        int BUTTON_NORMAL_HOVER_U = 204;
-        int BUTTON_NORMAL_HOVER_V = 0;
-
-        int TEXT_X = 60;
-        int VISIBILITY_LABEL_Y = 19;
-        int STATUS_LABEL_Y = 34;
-        int STATUS_Y = 44;
-        int CURRENT_SIZE_Y = 59;
-
-        int TEXT_FIELD_X = 132;
-        int TEXT_FIELD_Y = 69;
-        int TEXT_FIELD_WIDTH = 26;
-        int TEXT_FIELD_HEIGHT = 20;
-
-        int ARROW_X = 158;
-        int ARROW_VERTICAL_WIDTH = 11;
-        int ARROW_VERTICAL_HEIGHT = 10;
-
-        int ARROW_UP_Y = 69;
-        int ARROW_UP_U = 206;
-        int ARROW_UP_V = 0;
-        int ARROW_UP_HOVER_U = 217;
-        int ARROW_UP_HOVER_V = 0;
-
-        int ARROW_DOWN_Y = 79;
-        int ARROW_DOWN_U = 206;
-        int ARROW_DOWN_V = 10;
-        int ARROW_DOWN_HOVER_U = 217;
-        int ARROW_DOWN_HOVER_V = 10;
-    }
-
     interface CelestialScreen {
         ResourceLocation CELESTIAL_SELECTION = id("textures/gui/celestial_selection.png");
         ResourceLocation CELESTIAL_SELECTION_1 = id("textures/gui/celestial_selection_1.png");
@@ -1633,6 +1559,7 @@ public interface Constant {
         String REGOLITH_THERMAL_DESORBER_MENU = "regolith_thermal_desorber_menu";
         String ISOTOPIC_CENTRIFUGE_MENU = "isotopic_centrifuge_menu";
         String HELIUM3_FUSION_REACTOR_MENU = "helium3_fusion_reactor_menu";
+        String FUSION_CELL_SYNTHESIZER_MENU = "fusion_cell_synthesizer_menu";
         String VACUUM_METALLURGIC_INFUSER_MENU = "vacuum_metallurgic_infuser_menu";
         String CHEMICAL_LEACHING_PLANT_MENU = "chemical_leaching_plant_menu";
         String COMPOSITE_AUTOCLAVE_MENU = "composite_autoclave_menu";
@@ -1680,7 +1607,7 @@ public interface Constant {
     }
 
     interface LootTable {
-        String BASIC_MOON_RUINS_CHEST = "chests/moon_ruins/basic_chest";
+        String CRASHED_PROBE = "chests/crashed_probe";
     }
 
     interface Text {
@@ -1805,6 +1732,7 @@ public interface Constant {
         String PART_ASSEMBLER = "part_assembler";
         String THERMAL_DESORPTION = "thermal_desorption";
         String FUSION_REACTOR = "fusion_reactor";
+        String FUSION_CELL_SYNTHESIS = "fusion_cell_synthesis";
         String METALLURGIC_INFUSING = "metallurgic_infusing";
         String CHEMICAL_LEACHING = "chemical_leaching";
         String COMPOSITE_AUTOCLAVE = "composite_autoclave";
@@ -1823,6 +1751,7 @@ public interface Constant {
             String PART_ASSEMBLER = "part_assembler";
             String THERMAL_DESORPTION = "thermal_desorption";
             String FUSION_REACTOR = "fusion_reactor";
+            String FUSION_CELL_SYNTHESIS = "fusion_cell_synthesis";
             String METALLURGIC_INFUSING = "metallurgic_infusing";
             String CHEMICAL_LEACHING = "chemical_leaching";
             String COMPOSITE_AUTOCLAVE = "composite_autoclave";

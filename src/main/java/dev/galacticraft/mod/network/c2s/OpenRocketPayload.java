@@ -25,7 +25,6 @@ package dev.galacticraft.mod.network.c2s;
 import dev.galacticraft.impl.network.c2s.C2SPayload;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.codec.StreamCodec;
@@ -43,9 +42,7 @@ public record OpenRocketPayload() implements C2SPayload {
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
         ServerPlayer player = context.player();
-        if (player.getVehicle() instanceof RocketEntity rocket) {
-            player.openMenu(rocket);
-        } else if (player.getVehicle() instanceof ModularRocketFlightEntity modularRocket) {
+        if (player.getVehicle() instanceof ModularRocketFlightEntity modularRocket) {
             modularRocket.openCargoInventory(player);
         }
     }

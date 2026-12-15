@@ -483,7 +483,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
 
         this.add(GCBlocks.CAVERNOUS_VINES, BlockLootSubProvider::createShearsOnlyDrop);
 
-        this.add(GCBlocks.FUELING_PAD, this::createLaunchPadTable);
         this.add(GCBlocks.ROCKET_LAUNCH_PAD, this::createLaunchPadTable);
         this.dropSelf(GCBlocks.REINFORCED_LAUNCH_PAD);
         this.dropSelf(GCBlocks.GANTRY_TRUSS);
@@ -514,6 +513,7 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.REGOLITH_THERMAL_DESORBER);
         this.dropSelf(GCBlocks.ISOTOPIC_CENTRIFUGE);
         this.dropSelf(GCBlocks.HELIUM3_FUSION_REACTOR);
+        this.dropSelf(GCBlocks.FUSION_CELL_SYNTHESIZER);
         this.dropSelf(GCBlocks.VACUUM_METALLURGIC_INFUSER);
         this.dropSelf(GCBlocks.CHEMICAL_LEACHING_PLANT);
         this.dropSelf(GCBlocks.COMPOSITE_AUTOCLAVE);
@@ -534,7 +534,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.GRAVITY_NORMALIZER);
         this.dropSelf(GCBlocks.STATION_CONTROLLER);
         this.dropSelf(GCBlocks.DOCKING_PORT);
-        this.dropSelf(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR);
         this.dropSelf(GCBlocks.OXYGEN_DECOMPRESSOR);
         this.dropSelf(GCBlocks.OXYGEN_COMPRESSOR);
         this.dropSelf(GCBlocks.GAS_COMPRESSOR);

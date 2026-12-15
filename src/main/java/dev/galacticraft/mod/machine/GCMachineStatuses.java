@@ -60,8 +60,6 @@ public final class GCMachineStatuses {
     public static final MachineStatus ALREADY_SEALED = MachineStatus.create(Translations.MachineStatus.ALREADY_SEALED, ChatFormatting.RED, MachineStatus.Type.OTHER);
     public static final MachineStatus AREA_TOO_LARGE = MachineStatus.create(Translations.MachineStatus.AREA_TOO_LARGE, ChatFormatting.RED, MachineStatus.Type.PARTIALLY_WORKING);
     public static final MachineStatus SEALED = MachineStatus.create(Translations.MachineStatus.SEALED, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
-    // Oxygen - Bubble Distributor
-    public static final MachineStatus DISTRIBUTING = MachineStatus.create(Translations.MachineStatus.DISTRIBUTING, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
     // Oxygen - Detector
     public static final MachineStatus OXYGEN_DETECTED = MachineStatus.create(Translations.MachineStatus.OXYGEN_DETECTED, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
     public static final MachineStatus NO_OXYGEN_DETECTED = MachineStatus.create(Translations.MachineStatus.NO_OXYGEN_DETECTED, ChatFormatting.BLUE, MachineStatus.Type.MISSING_RESOURCE);
@@ -99,6 +97,7 @@ public final class GCMachineStatuses {
     public static final MachineStatus SEPARATING = MachineStatus.create(Translations.MachineStatus.SEPARATING, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
     public static final MachineStatus FUSING = MachineStatus.create(Translations.MachineStatus.FUSING, ChatFormatting.GREEN, MachineStatus.Type.WORKING);
     public static final MachineStatus FUSING_CRYO = MachineStatus.create(Translations.MachineStatus.FUSING_CRYO, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
+    public static final MachineStatus SYNTHESIZING_FUSION_CELL = MachineStatus.create(Translations.MachineStatus.SYNTHESIZING_FUSION_CELL, ChatFormatting.AQUA, MachineStatus.Type.WORKING);
     public static final MachineStatus MISSING_COIL = MachineStatus.create(Translations.MachineStatus.MISSING_COIL, ChatFormatting.RED, MachineStatus.Type.MISSING_ITEMS);
     public static final MachineStatus MISSING_FUSION_FUEL = MachineStatus.create(Translations.MachineStatus.MISSING_FUSION_FUEL, ChatFormatting.RED, MachineStatus.Type.MISSING_FLUIDS);
     public static final MachineStatus GAS_TANK_FULL = MachineStatus.create(Translations.MachineStatus.GAS_TANK_FULL, ChatFormatting.GOLD, MachineStatus.Type.OUTPUT_FULL);

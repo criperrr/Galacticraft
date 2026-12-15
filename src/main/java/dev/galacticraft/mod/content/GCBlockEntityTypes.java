@@ -59,6 +59,7 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<RegolithThermalDesorberBlockEntity> REGOLITH_THERMAL_DESORBER = register(Constant.Block.REGOLITH_THERMAL_DESORBER, RegolithThermalDesorberBlockEntity::new, GCBlocks.REGOLITH_THERMAL_DESORBER);
     public static final BlockEntityType<IsotopicCentrifugeBlockEntity> ISOTOPIC_CENTRIFUGE = register(Constant.Block.ISOTOPIC_CENTRIFUGE, IsotopicCentrifugeBlockEntity::new, GCBlocks.ISOTOPIC_CENTRIFUGE);
     public static final BlockEntityType<Helium3FusionReactorBlockEntity> HELIUM3_FUSION_REACTOR = register(Constant.Block.HELIUM3_FUSION_REACTOR, Helium3FusionReactorBlockEntity::new, GCBlocks.HELIUM3_FUSION_REACTOR);
+    public static final BlockEntityType<FusionCellSynthesizerBlockEntity> FUSION_CELL_SYNTHESIZER = register(Constant.Block.FUSION_CELL_SYNTHESIZER, FusionCellSynthesizerBlockEntity::new, GCBlocks.FUSION_CELL_SYNTHESIZER);
     public static final BlockEntityType<VacuumMetallurgicInfuserBlockEntity> VACUUM_METALLURGIC_INFUSER = register(Constant.Block.VACUUM_METALLURGIC_INFUSER, VacuumMetallurgicInfuserBlockEntity::new, GCBlocks.VACUUM_METALLURGIC_INFUSER);
     public static final BlockEntityType<ChemicalLeachingPlantBlockEntity> CHEMICAL_LEACHING_PLANT = register(Constant.Block.CHEMICAL_LEACHING_PLANT, ChemicalLeachingPlantBlockEntity::new, GCBlocks.CHEMICAL_LEACHING_PLANT);
     public static final BlockEntityType<CompositeAutoclaveBlockEntity> COMPOSITE_AUTOCLAVE = register(Constant.Block.COMPOSITE_AUTOCLAVE, CompositeAutoclaveBlockEntity::new, GCBlocks.COMPOSITE_AUTOCLAVE);
@@ -91,14 +92,13 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<GravityNormalizerBlockEntity> GRAVITY_NORMALIZER = register(Constant.Block.GRAVITY_NORMALIZER, GravityNormalizerBlockEntity::new, GCBlocks.GRAVITY_NORMALIZER);
     public static final BlockEntityType<StationControllerBlockEntity> STATION_CONTROLLER = register(Constant.Block.STATION_CONTROLLER, StationControllerBlockEntity::new, GCBlocks.STATION_CONTROLLER);
     public static final BlockEntityType<dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity> DOCKING_PORT = register(Constant.Block.DOCKING_PORT, dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity::new, GCBlocks.DOCKING_PORT);
-    public static final BlockEntityType<OxygenBubbleDistributorBlockEntity> OXYGEN_BUBBLE_DISTRIBUTOR = register(Constant.Block.OXYGEN_BUBBLE_DISTRIBUTOR, OxygenBubbleDistributorBlockEntity::new, GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR);
 
     // RESOURCE STORAGE
     public static final BlockEntityType<EnergyStorageModuleBlockEntity> ENERGY_STORAGE_MODULE = register(Constant.Block.ENERGY_STORAGE_MODULE, EnergyStorageModuleBlockEntity::new, GCBlocks.ENERGY_STORAGE_MODULE);
     public static final BlockEntityType<OxygenStorageModuleBlockEntity> OXYGEN_STORAGE_MODULE = register(Constant.Block.OXYGEN_STORAGE_MODULE, OxygenStorageModuleBlockEntity::new, GCBlocks.OXYGEN_STORAGE_MODULE);
 
     // ROCKETS
-    public static final BlockEntityType<LaunchPadBlockEntity> LAUNCH_PAD = register(Constant.Block.ROCKET_LAUNCH_PAD, LaunchPadBlockEntity::new, GCBlocks.ROCKET_LAUNCH_PAD, GCBlocks.FUELING_PAD);
+    public static final BlockEntityType<LaunchPadBlockEntity> LAUNCH_PAD = register(Constant.Block.ROCKET_LAUNCH_PAD, LaunchPadBlockEntity::new, GCBlocks.ROCKET_LAUNCH_PAD);
     public static final BlockEntityType<FuelLoaderBlockEntity> FUEL_LOADER = register(Constant.Block.FUEL_LOADER, FuelLoaderBlockEntity::new, GCBlocks.FUEL_LOADER);
     public static final BlockEntityType<CargoLoaderBlockEntity> CARGO_LOADER = register(Constant.Block.CARGO_LOADER, CargoLoaderBlockEntity::new, GCBlocks.CARGO_LOADER);
     public static final BlockEntityType<CargoUnloaderBlockEntity> CARGO_UNLOADER = register(Constant.Block.CARGO_UNLOADER, CargoUnloaderBlockEntity::new, GCBlocks.CARGO_UNLOADER);

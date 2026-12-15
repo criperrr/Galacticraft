@@ -45,6 +45,8 @@ public final class ClientResearchCache {
     private static int totalScienceEarned = 0;
     private static boolean quantumArchiveBoost = false;
     private static final Set<ResourceLocation> UNLOCKED_NODES = new LinkedHashSet<>();
+    private static final Set<String> UNLOCKED_PART_OVERRIDES = new LinkedHashSet<>();
+    private static final Set<String> LOCKED_PART_OVERRIDES = new LinkedHashSet<>();
     private static final EnumMap<ResearchDomain, Integer> DOMAIN_POINTS = new EnumMap<>(ResearchDomain.class);
     private static final Set<String> COMPLETED_MILESTONES = new LinkedHashSet<>();
     private static final Set<ResourceLocation> MAPPED_BODIES = new LinkedHashSet<>();
@@ -77,6 +79,29 @@ public final class ClientResearchCache {
             int bonusPct,
             @NotNull List<String> relaysInfo,
             @NotNull List<String> log
+    ) {
+        return applySnapshot(
+                sp, totalSp, quantumBoost, unlockedNodes, domainPoints, milestones, mappedBodies,
+                archives, atlas, relays, bonusPct, relaysInfo, log, List.of(), List.of()
+        );
+    }
+
+    public static @NotNull List<ResourceLocation> applySnapshot(
+            int sp,
+            int totalSp,
+            boolean quantumBoost,
+            @NotNull List<ResourceLocation> unlockedNodes,
+            int @NotNull [] domainPoints,
+            @NotNull List<String> milestones,
+            @NotNull List<ResourceLocation> mappedBodies,
+            @NotNull List<ExperimentRecord> archives,
+            @NotNull List<AstroDiscovery> atlas,
+            int relays,
+            int bonusPct,
+            @NotNull List<String> relaysInfo,
+            @NotNull List<String> log,
+            @NotNull List<String> unlockedPartOverrides,
+            @NotNull List<String> lockedPartOverrides
     ) {
         List<ResourceLocation> newlyUnlocked = List.of();
         if (initialSyncReceived) {
@@ -112,6 +137,14 @@ public final class ClientResearchCache {
         networkBonusPct = Math.max(100, bonusPct);
         relaySummaries = List.copyOf(relaysInfo);
         experimentLog = List.copyOf(log);
+        UNLOCKED_PART_OVERRIDES.clear();
+        for (String f : unlockedPartOverrides) {
+            UNLOCKED_PART_OVERRIDES.add(f.toLowerCase(java.util.Locale.ROOT));
+        }
+        LOCKED_PART_OVERRIDES.clear();
+        for (String f : lockedPartOverrides) {
+            LOCKED_PART_OVERRIDES.add(f.toLowerCase(java.util.Locale.ROOT));
+        }
         return newlyUnlocked;
     }
 
@@ -121,6 +154,8 @@ public final class ClientResearchCache {
         totalScienceEarned = 0;
         quantumArchiveBoost = false;
         UNLOCKED_NODES.clear();
+        UNLOCKED_PART_OVERRIDES.clear();
+        LOCKED_PART_OVERRIDES.clear();
         for (ResearchDomain domain : ResearchDomain.values()) {
             DOMAIN_POINTS.put(domain, 0);
         }
@@ -153,6 +188,14 @@ public final class ClientResearchCache {
 
     public static @NotNull Set<ResourceLocation> unlockedNodes() {
         return Collections.unmodifiableSet(UNLOCKED_NODES);
+    }
+
+    public static boolean isPartFamilyForceUnlocked(@NotNull String familyId) {
+        return UNLOCKED_PART_OVERRIDES.contains(familyId.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public static boolean isPartFamilyForceLocked(@NotNull String familyId) {
+        return LOCKED_PART_OVERRIDES.contains(familyId.toLowerCase(java.util.Locale.ROOT));
     }
 
     public static int domainPoints(@NotNull ResearchDomain domain) {

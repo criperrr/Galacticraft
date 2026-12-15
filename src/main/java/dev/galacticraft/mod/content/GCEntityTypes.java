@@ -28,12 +28,10 @@ import dev.galacticraft.mod.Constant.Entity;
 import dev.galacticraft.mod.content.entity.*;
 import dev.galacticraft.mod.content.entity.evolved.*;
 import dev.galacticraft.mod.content.entity.moon.*;
-import dev.galacticraft.mod.content.entity.vehicle.Buggy;
 import dev.galacticraft.mod.content.entity.vehicle.DetachedStageEntity;
 import dev.galacticraft.mod.content.entity.vehicle.LanderEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.content.entity.vehicle.VehiclePartEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -145,19 +143,6 @@ public class GCEntityTypes {
             .eyeHeight(0.5f)
             .build());
 
-    public static final EntityType<BubbleEntity> BUBBLE = ENTITIES.register(Entity.BUBBLE, EntityType.Builder.of(BubbleEntity::new, MobCategory.MISC)
-            .fireImmune()
-            .sized(0, 0)
-            .noSave()
-            .noSummon()
-            .build());
-    public static final EntityType<RocketEntity> ROCKET = ENTITIES.register(Entity.ROCKET, EntityType.Builder.of(RocketEntity::new, MobCategory.MISC)
-            .clientTrackingRange(32)
-            .updateInterval(2)
-            .alwaysUpdateVelocity(false)
-            .sized(2.3F, 5.25F)
-            .eyeHeight(2.525F)
-            .build()); //PLAYER VALUES
     public static final EntityType<ModularRocketFlightEntity> MODULAR_ROCKET_FLIGHT = ENTITIES.register(
             Entity.MODULAR_ROCKET_FLIGHT,
             EntityType.Builder.<ModularRocketFlightEntity>of(ModularRocketFlightEntity::new, MobCategory.MISC)
@@ -184,13 +169,6 @@ public class GCEntityTypes {
             .eyeHeight(2.625F)
             .fireImmune()
             .noSummon()
-            .build());
-    public static final EntityType<Buggy> BUGGY = ENTITIES.register(Entity.BUGGY, EntityType.Builder.of(Buggy::new, MobCategory.MISC)
-            .clientTrackingRange(150)
-            .updateInterval(5)
-            .alwaysUpdateVelocity(true)
-            .sized(1.4F, 0.6F)
-            .fireImmune()
             .build());
     public static final EntityType<ModularVehicleEntity> MODULAR_VEHICLE = ENTITIES.register("modular_vehicle", EntityType.Builder.of(ModularVehicleEntity::new, MobCategory.MISC)
             .clientTrackingRange(128)

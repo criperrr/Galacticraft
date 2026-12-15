@@ -29,8 +29,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public class GCClientPacketReceiver {
     public static void register() {
-        register(BubbleSizePayload.TYPE);
-        register(BubbleUpdatePayload.TYPE);
         register(OpenCelestialScreenPayload.TYPE);
         register(FootprintPacket.TYPE);
         register(FootprintRemovedPacket.TYPE);

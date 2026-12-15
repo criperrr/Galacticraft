@@ -30,7 +30,6 @@ import dev.galacticraft.mod.client.gui.screen.ingame.CelestialSelectionScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.HangarTerminalScreen;
 import dev.galacticraft.mod.client.render.FootprintRenderer;
 import dev.galacticraft.mod.config.ConfigImpl;
-import dev.galacticraft.mod.content.block.entity.machine.OxygenBubbleDistributorBlockEntity;
 import dev.galacticraft.mod.content.block.machine.FoodCannerBlock;
 import dev.galacticraft.mod.content.item.CannedFoodItem;
 import dev.galacticraft.mod.misc.cape.CapesClientState;
@@ -43,10 +42,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,27 +66,6 @@ public final class ClientPayloadHandlers {
         OpenCelestialScreenPayload.CLIENT_HANDLER = ClientPayloadHandlers::openCelestialScreen;
         OpenUnmannedCelestialScreenPayload.CLIENT_HANDLER = ClientPayloadHandlers::openUnmannedCelestialScreen;
         SyncActiveUnmannedRocketsPayload.CLIENT_HANDLER = HangarTerminalScreen::setActiveUnmannedRockets;
-
-        BubbleSizePayload.CLIENT_HANDLER = payload -> {
-            ClientLevel level = Minecraft.getInstance().level;
-            if (level != null && level.hasChunk(SectionPos.blockToSectionCoord(payload.pos().getX()), SectionPos.blockToSectionCoord(payload.pos().getZ()))) {
-                BlockEntity entity = level.getBlockEntity(payload.pos());
-                if (entity instanceof OxygenBubbleDistributorBlockEntity machine) {
-                    machine.setSize(payload.size());
-                }
-            }
-        };
-
-        BubbleUpdatePayload.CLIENT_HANDLER = payload -> {
-            ClientLevel level = Minecraft.getInstance().level;
-            if (level != null && level.hasChunk(SectionPos.blockToSectionCoord(payload.pos().getX()), SectionPos.blockToSectionCoord(payload.pos().getZ()))) {
-                if (level.getBlockEntity(payload.pos()) instanceof OxygenBubbleDistributorBlockEntity machine) {
-                    machine.setTargetSize(payload.maxSize());
-                    machine.setSize(payload.size());
-                    machine.setBubbleVisible(payload.visible());
-                }
-            }
-        };
 
         ResetPerspectivePacket.CLIENT_HANDLER = () -> {
             var player = Minecraft.getInstance().player;
@@ -149,7 +125,9 @@ public final class ClientPayloadHandlers {
                     payload.activeRelayCount(),
                     payload.networkBonusPct(),
                     payload.relaySummaries(),
-                    payload.experimentLog()
+                    payload.experimentLog(),
+                    payload.unlockedPartOverrides(),
+                    payload.lockedPartOverrides()
             );
             var player = Minecraft.getInstance().player;
             if (player != null && (Object) player instanceof ClientResearchAccessor accessor) {

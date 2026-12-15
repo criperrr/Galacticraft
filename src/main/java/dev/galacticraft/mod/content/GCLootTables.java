@@ -28,5 +28,5 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 public class GCLootTables {
-    public static final ResourceKey<LootTable> BASIC_MOON_RUINS_CHEST = Constant.key(Registries.LOOT_TABLE, Constant.LootTable.BASIC_MOON_RUINS_CHEST);
+    public static final ResourceKey<LootTable> CRASHED_PROBE = Constant.key(Registries.LOOT_TABLE, Constant.LootTable.CRASHED_PROBE);
 }

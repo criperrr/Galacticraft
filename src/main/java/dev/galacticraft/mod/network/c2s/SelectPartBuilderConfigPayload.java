@@ -26,6 +26,7 @@ import dev.galacticraft.api.rocket.part.modular.RocketLivery;
 import dev.galacticraft.impl.network.c2s.C2SPayload;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.block.entity.RocketWorkbenchBlockEntity;
+import dev.galacticraft.mod.research.ResearchRecipeGate;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
@@ -92,6 +94,11 @@ public record SelectPartBuilderConfigPayload(
             return;
         }
         if (!(level.getBlockEntity(this.pos) instanceof RocketWorkbenchBlockEntity workbench) || workbench.isRemoved()) {
+            return;
+        }
+        if (level instanceof ServerLevel serverLevel
+                && !ResearchRecipeGate.isPartFamilyUnlocked(serverLevel, player, this.familyId)) {
+            player.displayClientMessage(ResearchRecipeGate.lockedPartHintMessage(this.familyId), true);
             return;
         }
 

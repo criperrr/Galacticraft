@@ -27,7 +27,6 @@ import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessEntry;
 import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessKind;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.FabricationRecipe;
-import dev.galacticraft.mod.recipe.RocketRecipe;
 import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.world.item.crafting.BlastingRecipe;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
@@ -39,11 +38,11 @@ public interface GCJEIRecipeTypes {
     RecipeType<SmeltingRecipe> ELECTRIC_SMELTING = RecipeType.create(Constant.MOD_ID, Constant.Recipe.ELECTRIC_SMELTING, SmeltingRecipe.class);
     RecipeType<BlastingRecipe> ELECTRIC_BLASTING = RecipeType.create(Constant.MOD_ID, Constant.Recipe.ELECTRIC_BLASTING, BlastingRecipe.class);
     RecipeType<CanningRecipe> CANNING = RecipeType.create(Constant.MOD_ID, Constant.Recipe.CANNING, CanningRecipe.class);
-    RecipeType<RocketRecipe> ROCKET = RecipeType.create(Constant.MOD_ID, Constant.Recipe.ROCKET, RocketRecipe.class);
 
     RecipeType<ProcessEntry> THERMAL_DESORPTION = processType(ProcessKind.THERMAL_DESORPTION);
     RecipeType<ProcessEntry> ISOTOPIC_CENTRIFUGE = processType(ProcessKind.ISOTOPIC_CENTRIFUGE);
     RecipeType<ProcessEntry> FUSION_REACTOR = processType(ProcessKind.FUSION_REACTOR);
+    RecipeType<ProcessEntry> FUSION_CELL_SYNTHESIS = processType(ProcessKind.FUSION_CELL_SYNTHESIS);
     RecipeType<ProcessEntry> METALLURGIC_INFUSING = processType(ProcessKind.METALLURGIC_INFUSING);
     RecipeType<ProcessEntry> CHEMICAL_LEACHING = processType(ProcessKind.CHEMICAL_LEACHING);
     RecipeType<ProcessEntry> COMPOSITE_AUTOCLAVE = processType(ProcessKind.COMPOSITE_AUTOCLAVE);

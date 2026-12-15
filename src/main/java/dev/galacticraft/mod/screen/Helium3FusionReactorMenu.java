@@ -38,7 +38,6 @@ public class Helium3FusionReactorMenu extends MachineMenu<Helium3FusionReactorBl
     private int burnDuration = 40;
     private int activeGenerationRate;
     private boolean cryoCooled;
-    private int cellSynthesisProgress;
 
     public Helium3FusionReactorMenu(int syncId, @NotNull ServerPlayer player, @NotNull Helium3FusionReactorBlockEntity machine) {
         super(GCMenuTypes.HELIUM3_FUSION_REACTOR, syncId, player, machine);
@@ -58,7 +57,6 @@ public class Helium3FusionReactorMenu extends MachineMenu<Helium3FusionReactorBl
         data.registerInt(this.be::getBurnDuration, this::setBurnDuration);
         data.registerInt(this.be::getActiveGenerationRate, this::setActiveGenerationRate);
         data.registerBoolean(this.be::isCryoCooled, this::setCryoCooled);
-        data.registerInt(this.be::getCellSynthesisProgress, this::setCellSynthesisProgress);
     }
 
     public int getValidStructureBlocks() {
@@ -115,13 +113,5 @@ public class Helium3FusionReactorMenu extends MachineMenu<Helium3FusionReactorBl
 
     public void setCryoCooled(boolean cryoCooled) {
         this.cryoCooled = cryoCooled;
-    }
-
-    public int getCellSynthesisProgress() {
-        return this.cellSynthesisProgress;
-    }
-
-    public void setCellSynthesisProgress(int cellSynthesisProgress) {
-        this.cellSynthesisProgress = cellSynthesisProgress;
     }
 }

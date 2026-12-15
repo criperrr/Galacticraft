@@ -24,7 +24,7 @@ package dev.galacticraft.mod.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.galacticraft.mod.Constant;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -39,7 +39,7 @@ public abstract class LightningBoltMixin {
     @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;isClientSide()Z"))
     private boolean gc$cancelThunder(boolean original) {
         Player player = Minecraft.getInstance().player;
-        if (player.getVehicle() instanceof RocketEntity && player.getVehicle().getY() > Constant.CLOUD_LIMIT) {
+        if (player != null && player.getVehicle() instanceof ModularRocketFlightEntity && player.getVehicle().getY() > Constant.CLOUD_LIMIT) {
             return false;
         }
         return original;

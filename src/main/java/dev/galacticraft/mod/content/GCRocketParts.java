@@ -132,13 +132,7 @@ public class GCRocketParts {
                                         new AccessWeightTravelPredicateConfig(1, TravelPredicateType.Result.PASS)
                                 ),
                                 false,
-                                RocketPartRecipeBuilder.create()
-                                        .define('F', Ingredient.of(GCItems.ROCKET_FIN))
-                                        .left("F")
-                                        .left("F")
-                                        .right("F")
-                                        .right("F")
-                                        .build()
+                                null
                         )
                 )
         );
@@ -168,10 +162,7 @@ public class GCRocketParts {
                                         new AccessWeightTravelPredicateConfig(1, TravelPredicateType.Result.PASS)
                                 ),
                                 FluidConstants.BUCKET * 16,
-                                RocketPartRecipeBuilder.create()
-                                        .define('E', Ingredient.of(GCItems.ROCKET_ENGINE))
-                                        .center("E")
-                                        .build()
+                                null
                         )
                 )
         );

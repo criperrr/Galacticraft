@@ -37,8 +37,6 @@ import dev.galacticraft.mod.data.model.GCModelProvider;
 import dev.galacticraft.mod.data.recipes.*;
 import dev.galacticraft.mod.data.tag.*;
 import dev.galacticraft.mod.misc.banner.GCBannerPatterns;
-import dev.galacticraft.mod.structure.GCStructureSets;
-import dev.galacticraft.mod.structure.GCStructureTemplatePools;
 import dev.galacticraft.mod.world.biome.GCBiomes;
 import dev.galacticraft.mod.world.biome.source.GCMultiNoiseBiomeSourceParameterLists;
 import dev.galacticraft.mod.world.dimension.GCDimensionTypes;
@@ -51,7 +49,6 @@ import dev.galacticraft.mod.world.gen.feature.GCConfiguredFeature;
 import dev.galacticraft.mod.world.gen.feature.GCOreConfiguredFeature;
 import dev.galacticraft.mod.world.gen.feature.GCOrePlacedFeatures;
 import dev.galacticraft.mod.world.gen.feature.GCPlacedFeatures;
-import dev.galacticraft.mod.world.gen.structure.GCStructures;
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator;
 import net.minecraft.core.RegistrySetBuilder;
@@ -91,7 +88,6 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
         pack.addProvider(GCDimensionTagProvider::new);
         pack.addProvider(GCEntityTypeTagProvider::new);
         pack.addProvider(GCFluidTagProvider::new);
-        pack.addProvider(GCStructureTagProvider::new);
 
         // world generation
         pack.addProvider(BootstrapDataProvider.create("Noise", GCNoiseData::bootstrapRegistries));
@@ -106,11 +102,6 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
         pack.addProvider(BootstrapDataProvider.create("Ore Placed Features", GCOrePlacedFeatures::bootstrapRegistries));
         pack.addProvider(BootstrapDataProvider.create("Placed Features", GCPlacedFeatures::bootstrapRegistries));
         pack.addProvider(BootstrapDataProvider.create("Multi Noise Biome Source Parameter Lists", GCMultiNoiseBiomeSourceParameterLists::bootstrapRegistries));
-
-        // structures
-        pack.addProvider(BootstrapDataProvider.create("Structures", GCStructures::bootstrapRegistries));
-        pack.addProvider(BootstrapDataProvider.create("Structure Sets", GCStructureSets::bootstrapRegistries));
-        pack.addProvider(BootstrapDataProvider.create("Structure Template Pools", GCStructureTemplatePools::bootstrapRegistries));
 
         // universe
         pack.addProvider(BootstrapDataProvider.create("Galaxies", GalaxyImpl::bootstrapRegistries));
@@ -155,11 +146,6 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
         builder.add(Registries.PLACED_FEATURE, Lifecycle.stable(), GCOrePlacedFeatures::bootstrapRegistries);
         builder.add(Registries.PLACED_FEATURE, Lifecycle.stable(), GCPlacedFeatures::bootstrapRegistries);
         builder.add(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST, Lifecycle.stable(), GCMultiNoiseBiomeSourceParameterLists::bootstrapRegistries);
-
-        // structures
-        builder.add(Registries.STRUCTURE, Lifecycle.stable(), GCStructures::bootstrapRegistries);
-        builder.add(Registries.STRUCTURE_SET, Lifecycle.stable(), GCStructureSets::bootstrapRegistries);
-        builder.add(Registries.TEMPLATE_POOL, Lifecycle.stable(), GCStructureTemplatePools::bootstrapRegistries);
 
         // universe
         builder.add(AddonRegistries.GALAXY, GalaxyImpl::bootstrapRegistries);

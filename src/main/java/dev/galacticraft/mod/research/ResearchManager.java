@@ -432,7 +432,9 @@ public final class ResearchManager {
                 state.getActiveRelayCount(),
                 (int) Math.round(state.getNetworkBonusMultiplier() * 100.0),
                 state.getActiveRelaySummaries(),
-                state.getExperimentLog()
+                state.getExperimentLog(),
+                new ArrayList<>(state.getUnlockedPartOverrides()),
+                new ArrayList<>(state.getLockedPartOverrides())
         );
     }
 }

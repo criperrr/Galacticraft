@@ -22,44 +22,24 @@
 
 package dev.galacticraft.mod.client.gui.overlay;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import dev.galacticraft.api.rocket.assembly.RadialBoosterGroup;
 import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.api.rocket.assembly.RocketStageNode;
-import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.content.rocket.failure.LaunchFailureEngine;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.PlayerSkin;
-import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.PlayerModelPart;
 
 import java.util.Locale;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * Displays the rocket's progress to the left of the screen
  */
 public class RocketOverlay {
-    /**
-     * The skin of the player in the rocket.
-     * Use one of the defaults if the skin cannot be found.
-     */
-    private static CompletableFuture<PlayerSkin> playerSkin;
-
     /**
      * Get the player's spaceship height off ground
      *
@@ -67,7 +47,7 @@ public class RocketOverlay {
      * @return position of player's spaceship
      */
     protected static int getPlayerPositionY(Player player) {
-        if (player.getVehicle() != null && player.getVehicle() instanceof RocketEntity rocket) {
+        if (player.getVehicle() instanceof ModularRocketFlightEntity rocket) {
             return (int) Math.floor(rocket.getY());
         }
 
@@ -85,60 +65,6 @@ public class RocketOverlay {
             } else {
                 renderModularRocketHud(graphics, mc, modularRocket);
             }
-            return;
-        }
-        if (mc.player.getVehicle() instanceof RocketEntity rocketEntity) {
-            if (playerSkin == null) {
-                playerSkin = mc.getSkinManager().getOrLoad(mc.player.getGameProfile());
-            }
-
-            Holder<CelestialBody<?, ?>> body = rocketEntity.level().galacticraft$getCelestialBody();
-            final int height = mc.getWindow().getGuiScaledHeight();
-            ResourceLocation overlayTex = body != null ? body.value().display().rocketOverlay() : Constant.CelestialOverlay.EARTH;
-
-            float scale = 0.65F;
-            int barW = Math.round(20.0F * scale);
-            int barH = Math.round(242.0F * scale);
-            int barY = height / 2 - 85;
-
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            graphics.blit(overlayTex, 0, barY, 0, 0, barW, barH, barW, barH);
-            RenderSystem.disableBlend();
-
-            EntityRenderer<RocketEntity> spaceshipRender = (EntityRenderer<RocketEntity>) mc.getEntityRenderDispatcher().getRenderer(rocketEntity);
-
-            final int h = height / 2 + 60 - (int) Math.floor(getPlayerPositionY(mc.player) / 10.5F);
-            int faceX = 3;
-            int faceY = h - 10;
-
-            graphics.pose().pushPose();
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            graphics.pose().translate(faceX + 3.5F, faceY + 16.0F, 50.0F);
-            graphics.pose().scale(5.0F, 5.0F, 5.0F);
-            graphics.pose().mulPose(Axis.XP.rotationDegrees(180.0F));
-            graphics.pose().mulPose(Axis.YP.rotationDegrees(90.0F));
-
-            try {
-                MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
-                spaceshipRender.render(rocketEntity, 0, 0, graphics.pose(), source, LightTexture.FULL_BRIGHT);
-                source.endBatch();
-            } catch (Exception e) {
-                Constant.LOGGER.error("Failed to render RocketEntity inside RocketOverlay", e);
-            } finally {
-                graphics.pose().popPose();
-            }
-
-            ResourceLocation skinTex = playerSkin.getNow(DefaultPlayerSkin.get(mc.player.getUUID())).texture();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            graphics.blit(skinTex, faceX, faceY, 8, 8, 8.0F, 8.0F, 8, 8, 64, 64);
-            if (mc.player.isModelPartShown(PlayerModelPart.HAT)) {
-                graphics.blit(skinTex, faceX, faceY, 8, 8, 40.0F, 8.0F, 8, 8, 64, 64);
-            }
-            RenderSystem.disableBlend();
         }
     }
 

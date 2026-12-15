@@ -557,15 +557,16 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
                 .add(GCItems.SOLAR_ARRAY_WAFER);
 
         this.tag(GCItemTags.SCHEMATICS)
-                .add(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
-                .add(GCItems.BASIC_ROCKET_BODY_SCHEMATIC)
-                .add(GCItems.BASIC_ROCKET_FINS_SCHEMATIC)
-                .add(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC)
-                .add(GCItems.TIER_2_ROCKET_SCHEMATIC)
-                .add(GCItems.CARGO_ROCKET_SCHEMATIC)
-                .add(GCItems.MOON_BUGGY_SCHEMATIC)
-                .add(GCItems.TIER_3_ROCKET_SCHEMATIC)
+                .add(GCItems.PART_SCHEMATIC_COMMAND)
+                .add(GCItems.PART_SCHEMATIC_ENGINE)
+                .add(GCItems.PART_SCHEMATIC_TANK)
+                .add(GCItems.PART_SCHEMATIC_ADAPTER)
+                .add(GCItems.PART_SCHEMATIC_PAYLOAD)
+                .add(GCItems.PART_SCHEMATIC_UTILITY)
                 .add(GCItems.ASTRO_MINER_SCHEMATIC);
+
+        this.tag(GCItemTags.BRONZE_INGOTS);
+        this.tag(GCItemTags.STEEL_INGOTS);
 
         this.tag(ConventionalItemTags.BREAD_FOODS)
                 .add(GCItems.BURGER_BUN)
@@ -720,20 +721,12 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
         this.copy(GCBlockTags.LANTERNS, GCItemTags.LANTERNS);
 
         this.tag(GCItemTags.ROCKET_SCHEMATICS)
-                .add(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
-                .add(GCItems.BASIC_ROCKET_BODY_SCHEMATIC)
-                .add(GCItems.BASIC_ROCKET_FINS_SCHEMATIC)
-                .add(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC)
                 .add(GCItems.PART_SCHEMATIC_COMMAND)
                 .add(GCItems.PART_SCHEMATIC_ENGINE)
                 .add(GCItems.PART_SCHEMATIC_TANK)
                 .add(GCItems.PART_SCHEMATIC_ADAPTER)
                 .add(GCItems.PART_SCHEMATIC_PAYLOAD)
                 .add(GCItems.PART_SCHEMATIC_UTILITY)
-                .add(GCItems.TIER_2_ROCKET_SCHEMATIC)
-                .add(GCItems.TIER_3_ROCKET_SCHEMATIC)
-                .add(GCItems.CARGO_ROCKET_SCHEMATIC)
-                .add(GCItems.MOON_BUGGY_SCHEMATIC)
                 .add(GCItems.ASTRO_MINER_SCHEMATIC);
     }
 

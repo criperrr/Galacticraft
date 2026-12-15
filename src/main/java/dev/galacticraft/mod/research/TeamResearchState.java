@@ -62,6 +62,8 @@ public class TeamResearchState extends SavedData {
     private int totalScienceEarned = 0;
     private boolean quantumArchiveBoost = false;
     private final Set<ResourceLocation> unlockedNodes = new LinkedHashSet<>();
+    private final Set<String> unlockedPartOverrides = new LinkedHashSet<>();
+    private final Set<String> lockedPartOverrides = new LinkedHashSet<>();
     private final EnumMap<ResearchDomain, Integer> domainPoints = new EnumMap<>(ResearchDomain.class);
     private final Set<String> completedMilestones = new LinkedHashSet<>();
     private final Set<ResourceLocation> mappedBodies = new LinkedHashSet<>();
@@ -126,8 +128,53 @@ public class TeamResearchState extends SavedData {
         return added;
     }
 
+    public boolean lockNode(@NotNull ResourceLocation nodeId) {
+        boolean removed = this.unlockedNodes.remove(nodeId);
+        if (removed) {
+            this.setDirty();
+        }
+        return removed;
+    }
+
     public @NotNull Set<ResourceLocation> getUnlockedNodes() {
         return Collections.unmodifiableSet(this.unlockedNodes);
+    }
+
+    // --- Modular Part Family Overrides (admin /gc part unlock|lock) ---
+    public boolean unlockPartFamily(@NotNull String familyId) {
+        String key = familyId.toLowerCase(java.util.Locale.ROOT);
+        boolean changed = this.lockedPartOverrides.remove(key);
+        changed |= this.unlockedPartOverrides.add(key);
+        if (changed) {
+            this.setDirty();
+        }
+        return changed;
+    }
+
+    public boolean lockPartFamily(@NotNull String familyId) {
+        String key = familyId.toLowerCase(java.util.Locale.ROOT);
+        boolean changed = this.unlockedPartOverrides.remove(key);
+        changed |= this.lockedPartOverrides.add(key);
+        if (changed) {
+            this.setDirty();
+        }
+        return changed;
+    }
+
+    public boolean isPartFamilyForceUnlocked(@NotNull String familyId) {
+        return this.unlockedPartOverrides.contains(familyId.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public boolean isPartFamilyForceLocked(@NotNull String familyId) {
+        return this.lockedPartOverrides.contains(familyId.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public @NotNull Set<String> getUnlockedPartOverrides() {
+        return Collections.unmodifiableSet(this.unlockedPartOverrides);
+    }
+
+    public @NotNull Set<String> getLockedPartOverrides() {
+        return Collections.unmodifiableSet(this.lockedPartOverrides);
     }
 
     // --- Secondary 5 Scientific Domains ---
@@ -362,6 +409,8 @@ public class TeamResearchState extends SavedData {
         this.totalScienceEarned = 0;
         this.quantumArchiveBoost = false;
         this.unlockedNodes.clear();
+        this.unlockedPartOverrides.clear();
+        this.lockedPartOverrides.clear();
         for (ResearchDomain domain : ResearchDomain.values()) {
             this.domainPoints.put(domain, 0);
         }
@@ -390,6 +439,18 @@ public class TeamResearchState extends SavedData {
             nodesTag.add(StringTag.valueOf(id.toString()));
         }
         tag.put("unlocked_nodes", nodesTag);
+
+        ListTag unlockedPartsTag = new ListTag();
+        for (String family : this.unlockedPartOverrides) {
+            unlockedPartsTag.add(StringTag.valueOf(family));
+        }
+        tag.put("unlocked_part_overrides", unlockedPartsTag);
+
+        ListTag lockedPartsTag = new ListTag();
+        for (String family : this.lockedPartOverrides) {
+            lockedPartsTag.add(StringTag.valueOf(family));
+        }
+        tag.put("locked_part_overrides", lockedPartsTag);
 
         CompoundTag domainsTag = new CompoundTag();
         for (Map.Entry<ResearchDomain, Integer> entry : this.domainPoints.entrySet()) {
@@ -471,6 +532,24 @@ public class TeamResearchState extends SavedData {
             ResourceLocation parsed = ResourceLocation.tryParse(nodesTag.getString(i));
             if (parsed != null) {
                 state.unlockedNodes.add(parsed);
+            }
+        }
+
+        ListTag unlockedPartsTag = tag.getList("unlocked_part_overrides", Tag.TAG_STRING);
+        for (int i = 0; i < unlockedPartsTag.size(); i++) {
+            String f = unlockedPartsTag.getString(i);
+            if (!f.isEmpty()) {
+                state.unlockedPartOverrides.add(f.toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+
+        ListTag lockedPartsTag = tag.getList("locked_part_overrides", Tag.TAG_STRING);
+        for (int i = 0; i < lockedPartsTag.size(); i++) {
+            String f = lockedPartsTag.getString(i);
+            if (!f.isEmpty()) {
+                String lower = f.toLowerCase(java.util.Locale.ROOT);
+                state.unlockedPartOverrides.remove(lower);
+                state.lockedPartOverrides.add(lower);
             }
         }
 

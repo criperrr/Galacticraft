@@ -32,7 +32,6 @@ import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.network.c2s.OpenRocketPayload;
 import dev.galacticraft.mod.network.c2s.VehicleControlActionPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -86,7 +85,7 @@ public class MinecraftMixin {
         }
         // Intercept F (keySwapOffhand) before vanilla consumes it when riding a rocket, so [F] opens rocket cargo
         if (this.screen == null && this.player != null
-                && (this.player.getVehicle() instanceof ModularRocketFlightEntity || this.player.getVehicle() instanceof RocketEntity)
+                && this.player.getVehicle() instanceof ModularRocketFlightEntity
                 && GCKeyBinds.OPEN_ROCKET_INVENTORY.same(this.options.keySwapOffhand)) {
             while (this.options.keySwapOffhand.consumeClick()) {
                 ClientPlayNetworking.send(OpenRocketPayload.INSTANCE);

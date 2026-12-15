@@ -39,7 +39,6 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.api.block.entity.PipeColor;
 import dev.galacticraft.mod.compat.PipeColorVariants;
 import dev.galacticraft.mod.compat.emi.handler.MachineRecipeHandler;
-import dev.galacticraft.mod.compat.emi.handler.RocketRecipeHandler;
 import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog;
 import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessEntry;
 import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessKind;
@@ -62,12 +61,12 @@ import dev.galacticraft.mod.recipe.CompositeAutoclaveRecipe;
 import dev.galacticraft.mod.recipe.CompressingRecipe;
 import dev.galacticraft.mod.recipe.ElectrolyticRecipe;
 import dev.galacticraft.mod.recipe.FabricationRecipe;
+import dev.galacticraft.mod.recipe.FusionCellRecipe;
 import dev.galacticraft.mod.recipe.FusionReactorRecipe;
 import dev.galacticraft.mod.recipe.GCRecipes;
 import dev.galacticraft.mod.recipe.MetallurgicInfusingRecipe;
 import dev.galacticraft.mod.recipe.PartAssemblerRecipe;
 import dev.galacticraft.mod.recipe.RcsRefillRecipe;
-import dev.galacticraft.mod.recipe.RocketRecipe;
 import dev.galacticraft.mod.recipe.SabatierRecipe;
 import dev.galacticraft.mod.recipe.TelemetryAnalysisRecipe;
 import dev.galacticraft.mod.recipe.ThermalDesorptionRecipe;
@@ -104,11 +103,11 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
     public static final EmiStack ELECTRIC_FURNACE = EmiStack.of(GCBlocks.ELECTRIC_FURNACE);
     public static final EmiStack ELECTRIC_ARC_FURNACE = EmiStack.of(GCBlocks.ELECTRIC_ARC_FURNACE);
     public static final EmiStack FOOD_CANNER = EmiStack.of(GCBlocks.FOOD_CANNER);
-    public static final EmiStack ROCKET_WORKBENCH = EmiStack.of(GCBlocks.ROCKET_WORKBENCH);
     public static final EmiStack COAL_GENERATOR = EmiStack.of(GCBlocks.COAL_GENERATOR);
     public static final EmiStack REGOLITH_THERMAL_DESORBER = EmiStack.of(GCBlocks.REGOLITH_THERMAL_DESORBER);
     public static final EmiStack ISOTOPIC_CENTRIFUGE = EmiStack.of(GCBlocks.ISOTOPIC_CENTRIFUGE);
     public static final EmiStack HELIUM3_FUSION_REACTOR = EmiStack.of(GCBlocks.HELIUM3_FUSION_REACTOR);
+    public static final EmiStack FUSION_CELL_SYNTHESIZER = EmiStack.of(GCBlocks.FUSION_CELL_SYNTHESIZER);
     public static final EmiStack VACUUM_METALLURGIC_INFUSER = EmiStack.of(GCBlocks.VACUUM_METALLURGIC_INFUSER);
     public static final EmiStack CHEMICAL_LEACHING_PLANT = EmiStack.of(GCBlocks.CHEMICAL_LEACHING_PLANT);
     public static final EmiStack COMPOSITE_AUTOCLAVE = EmiStack.of(GCBlocks.COMPOSITE_AUTOCLAVE);
@@ -136,20 +135,19 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
     public static final EmiRenderable ELECTRIC_SMELTING_ICON = new EmiTexture(SIMPLIFIED_ICONS, 32, 0, 16, 16, 16, 16, 64, 64);
     public static final EmiRenderable ELECTRIC_BLASTING_ICON = new EmiTexture(SIMPLIFIED_ICONS, 48, 0, 16, 16, 16, 16, 64, 64);
     public static final EmiRenderable CANNING_ICON = new EmiTexture(SIMPLIFIED_ICONS, 16, 16, 16, 16, 16, 16, 64, 64);
-    public static final EmiRenderable ROCKET_ICON = new EmiTexture(SIMPLIFIED_ICONS, 32, 16, 16, 16, 16, 16, 64, 64);
 
-    // Categories (24 total - 100% parity with REI & JEI)
+    // Categories (100% parity with REI & JEI)
     public static final EmiRecipeCategory FABRICATION = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.FABRICATION), CIRCUIT_FABRICATOR, FABRICATION_ICON);
     public static final EmiRecipeCategory COMPRESSING = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.COMPRESSING), COMPRESSOR, COMPRESSING_ICON);
     public static final EmiRecipeCategory ELECTRIC_COMPRESSING = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.ELECTRIC_COMPRESSING), ELECTRIC_COMPRESSOR, ELECTRIC_COMPRESSING_ICON, RecipeCategory.ELECTRIC_COMPRESSOR);
     public static final EmiRecipeCategory ELECTRIC_SMELTING = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.ELECTRIC_SMELTING), ELECTRIC_FURNACE, ELECTRIC_SMELTING_ICON, RecipeCategory.ELECTRIC_FURNACE);
     public static final EmiRecipeCategory ELECTRIC_BLASTING = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.ELECTRIC_BLASTING), ELECTRIC_ARC_FURNACE, ELECTRIC_BLASTING_ICON, RecipeCategory.ELECTRIC_ARC_FURNACE);
     public static final EmiRecipeCategory CANNING = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.CANNING), FOOD_CANNER, CANNING_ICON);
-    public static final EmiRecipeCategory ROCKET = new GalacticraftEmiRecipeCategory(Constant.id(Constant.Recipe.ROCKET), ROCKET_WORKBENCH, ROCKET_ICON);
 
     public static final EmiRecipeCategory THERMAL_DESORPTION = processCategory(ProcessKind.THERMAL_DESORPTION, REGOLITH_THERMAL_DESORBER);
     public static final EmiRecipeCategory CENTRIFUGE = processCategory(ProcessKind.ISOTOPIC_CENTRIFUGE, ISOTOPIC_CENTRIFUGE);
     public static final EmiRecipeCategory FUSION_REACTOR = processCategory(ProcessKind.FUSION_REACTOR, HELIUM3_FUSION_REACTOR);
+    public static final EmiRecipeCategory FUSION_CELL_SYNTHESIS = processCategory(ProcessKind.FUSION_CELL_SYNTHESIS, FUSION_CELL_SYNTHESIZER);
     public static final EmiRecipeCategory METALLURGIC_INFUSING = processCategory(ProcessKind.METALLURGIC_INFUSING, VACUUM_METALLURGIC_INFUSER);
     public static final EmiRecipeCategory CHEMICAL_LEACHING = processCategory(ProcessKind.CHEMICAL_LEACHING, CHEMICAL_LEACHING_PLANT);
     public static final EmiRecipeCategory COMPOSITE_AUTOCLAVE_CATEGORY = processCategory(ProcessKind.COMPOSITE_AUTOCLAVE, COMPOSITE_AUTOCLAVE);
@@ -177,10 +175,10 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         registry.addCategory(ELECTRIC_SMELTING);
         registry.addCategory(ELECTRIC_BLASTING);
         registry.addCategory(CANNING);
-        registry.addCategory(ROCKET);
         registry.addCategory(THERMAL_DESORPTION);
         registry.addCategory(CENTRIFUGE);
         registry.addCategory(FUSION_REACTOR);
+        registry.addCategory(FUSION_CELL_SYNTHESIS);
         registry.addCategory(METALLURGIC_INFUSING);
         registry.addCategory(CHEMICAL_LEACHING);
         registry.addCategory(COMPOSITE_AUTOCLAVE_CATEGORY);
@@ -202,13 +200,13 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         registry.addWorkstation(ELECTRIC_SMELTING, ELECTRIC_FURNACE);
         registry.addWorkstation(ELECTRIC_BLASTING, ELECTRIC_ARC_FURNACE);
         registry.addWorkstation(CANNING, FOOD_CANNER);
-        registry.addWorkstation(ROCKET, ROCKET_WORKBENCH);
         registry.addWorkstation(VanillaEmiRecipeCategories.FUEL, COMPRESSOR);
         registry.addWorkstation(VanillaEmiRecipeCategories.FUEL, COAL_GENERATOR);
 
         registry.addWorkstation(THERMAL_DESORPTION, REGOLITH_THERMAL_DESORBER);
         registry.addWorkstation(CENTRIFUGE, ISOTOPIC_CENTRIFUGE);
         registry.addWorkstation(FUSION_REACTOR, HELIUM3_FUSION_REACTOR);
+        registry.addWorkstation(FUSION_CELL_SYNTHESIS, FUSION_CELL_SYNTHESIZER);
         registry.addWorkstation(METALLURGIC_INFUSING, VACUUM_METALLURGIC_INFUSER);
         registry.addWorkstation(CHEMICAL_LEACHING, CHEMICAL_LEACHING_PLANT);
         registry.addWorkstation(COMPOSITE_AUTOCLAVE_CATEGORY, COMPOSITE_AUTOCLAVE);
@@ -299,7 +297,6 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
                         FoodCannerBlockEntity.OUTPUT_SLOT + 1
                 )
         );
-        registry.addRecipeHandler(GCMenuTypes.ROCKET_WORKBENCH, new RocketRecipeHandler(ROCKET));
 
         RecipeManager manager = registry.getRecipeManager();
 
@@ -329,10 +326,6 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
             registry.addRecipe(new ElectricBlastingEmiRecipe(recipe));
         }
 
-        for (RecipeHolder<RocketRecipe> recipe : manager.getAllRecipesFor(GCRecipes.ROCKET_TYPE)) {
-            registry.addRecipe(new RocketEmiRecipe(recipe));
-        }
-
         for (RecipeHolder<ThermalDesorptionRecipe> r : manager.getAllRecipesFor(GCRecipes.THERMAL_DESORPTION_TYPE)) {
             registry.addRecipe(new AerospaceProcessEmiRecipe(THERMAL_DESORPTION, AerospaceRecipeCatalog.fromThermalDesorption(r.id(), r.value()), false));
         }
@@ -342,6 +335,9 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         }
         for (RecipeHolder<FusionReactorRecipe> r : manager.getAllRecipesFor(GCRecipes.FUSION_REACTOR_TYPE)) {
             registry.addRecipe(new AerospaceProcessEmiRecipe(FUSION_REACTOR, AerospaceRecipeCatalog.fromFusionReactor(r.id(), r.value()), false));
+        }
+        for (RecipeHolder<FusionCellRecipe> r : manager.getAllRecipesFor(GCRecipes.FUSION_CELL_SYNTHESIS_TYPE)) {
+            registry.addRecipe(new AerospaceProcessEmiRecipe(FUSION_CELL_SYNTHESIS, AerospaceRecipeCatalog.fromFusionCellSynthesis(r.id(), r.value()), false));
         }
         for (RecipeHolder<MetallurgicInfusingRecipe> r : manager.getAllRecipesFor(GCRecipes.METALLURGIC_INFUSING_TYPE)) {
             registry.addRecipe(new AerospaceProcessEmiRecipe(METALLURGIC_INFUSING, AerospaceRecipeCatalog.fromMetallurgicInfusing(r.id(), r.value()), false));

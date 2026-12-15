@@ -22,9 +22,7 @@
 
 package dev.galacticraft.mod.content.item;
 
-import dev.galacticraft.api.component.GCDataComponents;
 import dev.galacticraft.api.gas.Gases;
-import dev.galacticraft.api.rocket.RocketPrefabs;
 import dev.galacticraft.api.rocket.part.modular.RocketLivery;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.vehicle.VehicleRegistry;
@@ -137,6 +135,9 @@ public class GCCreativeModeTabs {
                 output.accept(MARS_SURFACE_ROCK);
                 output.accept(MARS_SUB_SURFACE_ROCK);
                 output.accept(MARS_STONE);
+                output.accept(MARS_STONE_STAIRS);
+                output.accept(MARS_STONE_SLAB);
+                output.accept(MARS_STONE_WALL);
                 output.accept(MARS_COBBLESTONE);
                 output.accept(MARS_COBBLESTONE_STAIRS);
                 output.accept(MARS_COBBLESTONE_SLAB);
@@ -152,6 +153,17 @@ public class GCCreativeModeTabs {
                 output.accept(ASTEROID_ROCK);
                 output.accept(ASTEROID_ROCK_1);
                 output.accept(ASTEROID_ROCK_2);
+                output.accept(DENSE_ICE);
+
+                // MERCURY NATURAL
+                output.accept(MERCURY_REGOLITH);
+                output.accept(MERCURY_COMPACTED_REGOLITH);
+                output.accept(MERCURY_FROST_REGOLITH);
+                output.accept(MERCURY_HOLLOW_DEPOSIT);
+                output.accept(MERCURY_BASALT);
+                output.accept(MERCURY_SHOCK_BRECCIA);
+                output.accept(MERCURY_GRAPHITE_ROCK);
+                output.accept(MERCURY_BASALT_BRICK);
 
                 // VENUS NATURAL
                 output.accept(SOFT_VENUS_ROCK);
@@ -160,6 +172,7 @@ public class GCCreativeModeTabs {
                 output.accept(VOLCANIC_ROCK);
                 output.accept(PUMICE);
                 output.accept(VAPOR_SPOUT);
+                output.accept(CRASHED_PROBE);
 
                 // GAS & ICE GIANT HYPERBARIC CORE FORMATIONS
                 output.accept(JUPITER_METALLIC_HYDROGEN_ROCK);
@@ -396,7 +409,6 @@ public class GCCreativeModeTabs {
                 output.accept(GANTRY_CRANE_RAIL);
                 output.accept(PLATFORM_UPGRADE_SOCKET);
                 output.accept(HANGAR_TERMINAL);
-                output.accept(FUELING_PAD);
                 output.accept(SHORT_RANGE_TELEPAD);
                 output.accept(ROCKET_WORKBENCH);
 
@@ -434,6 +446,7 @@ public class GCCreativeModeTabs {
                 output.accept(COMPRESSOR);
                 output.accept(ELECTRIC_COMPRESSOR);
                 output.accept(COAL_GENERATOR);
+                output.accept(GEOTHERMAL_GENERATOR);
                 output.accept(BASIC_SOLAR_PANEL);
                 output.accept(ADVANCED_SOLAR_PANEL);
                 output.accept(ENERGY_STORAGE_MODULE);
@@ -443,6 +456,7 @@ public class GCCreativeModeTabs {
                 output.accept(REGOLITH_THERMAL_DESORBER);
                 output.accept(ISOTOPIC_CENTRIFUGE);
                 output.accept(HELIUM3_FUSION_REACTOR);
+                output.accept(FUSION_CELL_SYNTHESIZER);
                 output.accept(VACUUM_METALLURGIC_INFUSER);
                 output.accept(CHEMICAL_LEACHING_PLANT);
                 output.accept(COMPOSITE_AUTOCLAVE);
@@ -476,7 +490,6 @@ public class GCCreativeModeTabs {
                 output.accept(GRAVITY_NORMALIZER);
                 output.accept(STATION_CONTROLLER);
                 output.accept(DOCKING_PORT);
-                output.accept(OXYGEN_BUBBLE_DISTRIBUTOR);
                 output.accept(OXYGEN_DECOMPRESSOR);
                 output.accept(OXYGEN_COMPRESSOR);
                 output.accept(GAS_COMPRESSOR);
@@ -504,6 +517,7 @@ public class GCCreativeModeTabs {
                 ItemStack chargedBattery = new ItemStack(BATTERY);
                 BATTERY.setStoredEnergy(chargedBattery, BATTERY.getEnergyCapacity(chargedBattery));
                 output.accept(chargedBattery);
+                output.accept(ATOMIC_BATTERY);
                 output.accept(INFINITE_BATTERY);
 
                 // FLUID CANISTERS
@@ -629,6 +643,7 @@ public class GCCreativeModeTabs {
                 output.accept(SOLAR_DUST);
                 output.accept(SOLAR_ARRAY_WAFER);
                 output.accept(SOLAR_ARRAY_PANEL);
+                output.accept(RADIOISOTOPE_CORE);
 
                 output.accept(OXYGEN_CONCENTRATOR);
                 output.accept(OXYGEN_FAN);
@@ -652,7 +667,6 @@ public class GCCreativeModeTabs {
                 output.accept(AMBIENT_THERMAL_CONTROLLER);
                 output.accept(THERMAL_HEATING_COIL);
                 output.accept(ACTUATOR_MODULE);
-                output.accept(ORION_DRIVE);
 
                 // BENCH-SPECIFIC LABORATORY UPGRADES
                 output.accept(OPTICAL_ACHROMAT_LENS);
@@ -702,45 +716,13 @@ public class GCCreativeModeTabs {
                 output.accept(THROWABLE_METEOR_CHUNK);
                 output.accept(HOT_THROWABLE_METEOR_CHUNK);
 
-                // ROCKET PARTS
-                output.accept(NOSE_CONE);
-                output.accept(HEAVY_NOSE_CONE);
-                output.accept(ROCKET_FIN);
-                output.accept(HEAVY_ROCKET_FIN);
-                output.accept(ROCKET_ENGINE);
-                output.accept(HEAVY_ROCKET_ENGINE);
-                output.accept(ROCKET_BOOSTER);
-
-                // BUGGY PARTS
-                output.accept(BUGGY_WHEEL);
-                output.accept(BUGGY_SEAT);
-                output.accept(BUGGY_STORAGE);
-
-                // ROCKETS
-                var tier1 = new ItemStack(ROCKET);
-                tier1.set(GCDataComponents.ROCKET_DATA, RocketPrefabs.TIER_1);
-                output.accept(tier1);
-
-                var creativeRocket = new ItemStack(ROCKET);
-                creativeRocket.set(GCDataComponents.CREATIVE, true);
-                creativeRocket.set(GCDataComponents.ROCKET_DATA, RocketPrefabs.TIER_1);
-                output.accept(creativeRocket);
-
                 // SCHEMATICS
-                output.accept(BASIC_ROCKET_CONE_SCHEMATIC);
-                output.accept(BASIC_ROCKET_BODY_SCHEMATIC);
-                output.accept(BASIC_ROCKET_FINS_SCHEMATIC);
-                output.accept(BASIC_ROCKET_ENGINE_SCHEMATIC);
                 output.accept(PART_SCHEMATIC_COMMAND);
                 output.accept(PART_SCHEMATIC_ENGINE);
                 output.accept(PART_SCHEMATIC_TANK);
                 output.accept(PART_SCHEMATIC_ADAPTER);
                 output.accept(PART_SCHEMATIC_PAYLOAD);
                 output.accept(PART_SCHEMATIC_UTILITY);
-                output.accept(TIER_2_ROCKET_SCHEMATIC);
-                output.accept(CARGO_ROCKET_SCHEMATIC);
-                output.accept(MOON_BUGGY_SCHEMATIC);
-                output.accept(TIER_3_ROCKET_SCHEMATIC);
                 output.accept(ASTRO_MINER_SCHEMATIC);
 
                 // MODULAR ROCKET PARTS

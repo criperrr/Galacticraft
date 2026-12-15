@@ -27,8 +27,6 @@ import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessEntry;
 import dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.ProcessKind;
-import dev.galacticraft.mod.content.GCEntityTypes;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -37,9 +35,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -96,16 +92,6 @@ public final class AerospaceRecipeCard {
     public static final int CAN_OUT_X = 24, CAN_OUT_Y = 79;
     public static final int CAN_GRID_X = 133, CAN_GRID_Y = 24;
 
-    // Rocket Workbench (184x168)
-    public static final int ROCKET_W = 184;
-    public static final int ROCKET_H = 168;
-    public static final int ROCKET_OFFSET_X = 18;
-    public static final int ROCKET_OFFSET_Y = 20;
-
-    // Lazy, level-aware preview entity for Rocket Workbench cards
-    private static @Nullable RocketEntity previewRocket;
-    private static @Nullable Level previewRocketLevel;
-
     private AerospaceRecipeCard() {
     }
 
@@ -128,30 +114,9 @@ public final class AerospaceRecipeCard {
     }
 
     /**
-     * Returns a safely initialized, current-level {@link RocketEntity} for 3D recipe previews,
-     * or {@code null} if no client level is active.
-     */
-    public static @Nullable RocketEntity getPreviewRocketEntity() {
-        Level level = Minecraft.getInstance().level;
-        if (level == null) {
-            previewRocket = null;
-            previewRocketLevel = null;
-            return null;
-        }
-        if (previewRocket == null || previewRocketLevel != level) {
-            previewRocket = new RocketEntity(GCEntityTypes.ROCKET, level);
-            previewRocket.setYRot(90.0F);
-            previewRocketLevel = level;
-        }
-        return previewRocket;
-    }
-
-    /**
-     * Clears the cached preview rocket entity on disconnect or resource reload.
+     * Clears any cached client recipe card session state on disconnect or resource reload.
      */
     public static void clearSession() {
-        previewRocket = null;
-        previewRocketLevel = null;
     }
 
     /**
@@ -419,14 +384,6 @@ public final class AerospaceRecipeCard {
         }
     }
 
-    public static void drawRocketWorkbenchChrome(GuiGraphics graphics, int x, int y, Component title, int previewX, int previewY, int previewW, int previewH) {
-        float anim = calmSeconds();
-        Component footer = Component.translatable("ui.galacticraft.recipe.rocket_footer");
-        drawCard(graphics, x, y, ROCKET_W, ROCKET_H, title, footer, GCGuiTheme.CYAN, anim);
-        GCGuiTheme.drawOledPanel(graphics, x + previewX, y + previewY, previewW, previewH, GCGuiTheme.CYAN, true);
-        GCGuiTheme.drawStarfield(graphics, x + previewX, y + previewY, previewW, previewH, 1337, 14, anim);
-    }
-
     // -------------------------------------------------------------------------
     // Universal Process Layout Engine (17 Modern Aerospace Process Categories)
     // -------------------------------------------------------------------------
@@ -512,6 +469,17 @@ public final class AerospaceRecipeCard {
                             new SlotPos(26, 36, GCGuiTheme.SlotRole.INPUT),
                             new SlotPos(8, 54, GCGuiTheme.SlotRole.INPUT),
                             new SlotPos(26, 54, GCGuiTheme.SlotRole.INPUT)
+                    ),
+                    List.of(),
+                    List.of(),
+                    List.of(new SlotPos(170, 47, GCGuiTheme.SlotRole.OUTPUT)),
+                    List.of()
+            );
+            case FUSION_CELL_SYNTHESIS -> new ProcessLayout(
+                    List.of(
+                            new SlotPos(14, 24, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(14, 46, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(14, 68, GCGuiTheme.SlotRole.INPUT)
                     ),
                     List.of(),
                     List.of(),
@@ -657,6 +625,11 @@ public final class AerospaceRecipeCard {
             case FUSION_REACTOR -> {
                 drawHardwareOled(graphics, x + 50, y + 20, 104, 76, GCGuiSprites.FUSION, 96, 68, 96, 72, accent, prog, accent);
                 drawCapacitor(graphics, x + 188, y + 24, 12, 54, 0.96F, anim);
+            }
+            case FUSION_CELL_SYNTHESIS -> {
+                drawHardwareOled(graphics, x + 48, y + 20, 104, 76, GCGuiSprites.FUSION, 96, 68, 96, 72, accent, prog, accent);
+                drawFlowH(graphics, x + 152, y + 53, 14, GCGuiTheme.EMERALD, anim);
+                drawCapacitor(graphics, x + 192, y + 24, 8, 54, 0.90F, anim);
             }
             case METALLURGIC_INFUSING -> {
                 drawHardwareOled(graphics, x + 48, y + 20, 104, 76, GCGuiSprites.INFUSER, 98, 68, 98, 72, accent, prog, accent);

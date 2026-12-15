@@ -25,7 +25,7 @@ package dev.galacticraft.impl.internal.mixin.client;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.api.dimension.GalacticDimensionEffects;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
@@ -67,7 +67,7 @@ public abstract class ClientLevelMixin extends Level {
     @ModifyReturnValue(method = "getSkyFlashTime", at = @At("RETURN"))
     private int gc$hideLightningFlash(int original) {
         Player player = this.minecraft.player;
-        if (player.getVehicle() instanceof RocketEntity && player.getVehicle().getY() > Constant.CLOUD_LIMIT) {
+        if (player != null && player.getVehicle() instanceof ModularRocketFlightEntity && player.getVehicle().getY() > Constant.CLOUD_LIMIT) {
             return 0;
         }
         return original;

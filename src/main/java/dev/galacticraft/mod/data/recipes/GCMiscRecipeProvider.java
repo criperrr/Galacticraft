@@ -488,23 +488,6 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ORION_DRIVE)
-                .define('D', Items.DIAMOND_ORE)
-                .define('L', Items.LAPIS_ORE)
-                .define('G', Items.GOLD_ORE)
-                .define('C', Items.COAL_ORE)
-                .define('I', GCBlocks.ILMENITE_ORE)
-                .define('S', GCBlocks.DESH_ORE)
-                .define('E', GCBlocks.MOON_CHEESE_ORE)
-                .define('R', Items.REDSTONE_ORE)
-                .define('B', GCItems.BEAM_CORE)
-                .pattern("DLG")
-                .pattern("RBC")
-                .pattern("ESI")
-                .unlockedBy(getHasName(GCBlocks.ILMENITE_ORE), has(GCBlocks.ILMENITE_ORE))
-                .emiDefaultRecipe(true)
-                .save(output);
-
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.TIN_CANISTER, 2)
                 .define('X', GCItemTags.TIN_INGOTS)
                 .pattern("X X")
@@ -538,15 +521,6 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .pattern("CCC")
                 .pattern("III")
                 .unlockedBy(getHasName(Items.IRON_BLOCK), has(ConventionalItemTags.STORAGE_BLOCKS_IRON))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCBlocks.FUELING_PAD, 9)
-                .define('C', GCItems.COMPRESSED_STEEL)
-                .define('I', ConventionalItemTags.STORAGE_BLOCKS_IRON)
-                .pattern("CCC")
-                .pattern("III")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_STEEL), has(GCItems.COMPRESSED_STEEL))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -624,37 +598,6 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .pattern("RIR")
                 .unlockedBy(getHasName(GCItems.LUNAR_SAPPHIRE), has(GCItemTags.LUNAR_SAPPHIRES))
                 .save(output, Constant.id("beam_core_sapphire"));
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.BUGGY_WHEEL)
-                .define('L', ConventionalItemTags.LEATHERS)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .pattern(" L ")
-                .pattern("LSL")
-                .pattern(" L ")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_STEEL), has(GCItems.COMPRESSED_STEEL))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.BUGGY_SEAT)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .define('I', GCItems.COMPRESSED_IRON)
-                .pattern("  S")
-                .pattern(" IS")
-                .pattern("SSS")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_STEEL), has(GCItems.COMPRESSED_STEEL))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.BUGGY_STORAGE)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .define('I', GCItems.COMPRESSED_IRON)
-                .define('C', ConventionalItemTags.WOODEN_CHESTS)
-                .pattern("SSS")
-                .pattern("ICI")
-                .pattern("SSS")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_STEEL), has(GCItems.COMPRESSED_STEEL))
-                .emiDefaultRecipe(true)
-                .save(output);
 
         // Food
         cookingRecipes(output, GCItems.GROUND_BEEF, GCItems.BEEF_PATTY, 0.35F, 100, true);

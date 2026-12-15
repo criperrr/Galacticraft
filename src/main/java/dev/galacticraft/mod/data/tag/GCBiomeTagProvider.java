@@ -186,9 +186,6 @@ public class GCBiomeTagProvider extends FabricTagProvider<Biome> {
                 .add(GCBiomes.Triton.POLAR_ICE_CAP)
                 .add(GCBiomes.Triton.SUPERIONIC_CAVERNS);
 
-        this.tag(GCBiomeTags.MOON_RUINS_HAS_STRUCTURE)
-                .add(GCBiomes.Moon.BASALTIC_MARE);
-
         this.tag(BiomeTags.WITHOUT_PATROL_SPAWNS)
                 .addTag(GCBiomeTags.MOON)
                 .addTag(GCBiomeTags.MARS)

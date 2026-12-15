@@ -28,10 +28,8 @@ import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.entity.ModularRocketPartBlockEntity;
-import dev.galacticraft.mod.content.entity.vehicle.Buggy;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.telemetry.PerfStatsCalculator;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -444,9 +442,9 @@ public final class GCBenchCommand {
         int vehicles = 0;
         for (Entity entity : level.entitiesForRendering()) {
             totalEntities++;
-            if (entity instanceof ModularRocketFlightEntity || entity instanceof RocketEntity) {
+            if (entity instanceof ModularRocketFlightEntity) {
                 rockets++;
-            } else if (entity instanceof ModularVehicleEntity || entity instanceof Buggy) {
+            } else if (entity instanceof ModularVehicleEntity) {
                 vehicles++;
             }
         }

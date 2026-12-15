@@ -46,7 +46,6 @@ import dev.galacticraft.mod.network.GCServerPacketReceivers;
 import dev.galacticraft.mod.particle.GCParticleTypes;
 import dev.galacticraft.mod.recipe.GCRecipes;
 import dev.galacticraft.mod.screen.GCMenuTypes;
-import dev.galacticraft.mod.structure.GCStructurePieceTypes;
 import dev.galacticraft.mod.tag.*;
 import dev.galacticraft.mod.village.GCVillagerProfessions;
 import dev.galacticraft.mod.village.MoonVillagerTypes;
@@ -56,7 +55,6 @@ import dev.galacticraft.mod.world.gen.density.GCDensityFunctionTypes;
 import dev.galacticraft.mod.world.gen.feature.GCFeatures;
 import dev.galacticraft.mod.world.gen.feature.GCOrePlacedFeatures;
 import dev.galacticraft.mod.world.gen.feature.GCPlacedFeatures;
-import dev.galacticraft.mod.world.gen.structure.GCStructureTypes;
 import dev.galacticraft.mod.world.gen.surfacerule.CallistoSurfaceRules;
 import dev.galacticraft.mod.world.gen.surfacerule.DeimosSurfaceRules;
 import dev.galacticraft.mod.world.gen.surfacerule.EnceladusSurfaceRules;
@@ -96,7 +94,7 @@ public class Galacticraft implements ModInitializer {
         GCEntityTypeTags.register();
         GCFluidTags.register();
         GCItemTags.register();
-        GCStructureTags.register();
+        dev.galacticraft.api.component.GCDataComponents.init();
         GCFluids.register();
         GCBlocks.register();
         GCFluids.registerFluidVariantAttributes(); // Must be called after GCBlocks.register() so that grates can work
@@ -117,8 +115,6 @@ public class Galacticraft implements ModInitializer {
         GCFeatures.register();
         GCOrePlacedFeatures.register();
         GCPlacedFeatures.register();
-        GCStructurePieceTypes.register();
-        GCStructureTypes.register();
         GCCarvers.register();
         GCDensityFunctionTypes.register();
         MoonSurfaceRules.register();

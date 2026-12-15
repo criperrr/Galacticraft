@@ -40,6 +40,7 @@ import dev.galacticraft.mod.recipe.CentrifugeRecipe;
 import dev.galacticraft.mod.recipe.ChemicalLeachingRecipe;
 import dev.galacticraft.mod.recipe.CompositeAutoclaveRecipe;
 import dev.galacticraft.mod.recipe.ElectrolyticRecipe;
+import dev.galacticraft.mod.recipe.FusionCellRecipe;
 import dev.galacticraft.mod.recipe.FusionReactorRecipe;
 import dev.galacticraft.mod.recipe.MetallurgicInfusingRecipe;
 import dev.galacticraft.mod.recipe.PartAssemblerRecipe;
@@ -88,6 +89,7 @@ public final class AerospaceRecipeCatalog {
         THERMAL_DESORPTION(Constant.Recipe.THERMAL_DESORPTION, RecipeCategory.THERMAL_DESORPTION, 208, 112),
         ISOTOPIC_CENTRIFUGE(Constant.Recipe.CENTRIFUGE, RecipeCategory.CENTRIFUGE, 208, 112),
         FUSION_REACTOR(Constant.Recipe.FUSION_REACTOR, RecipeCategory.FUSION_REACTOR, 208, 112),
+        FUSION_CELL_SYNTHESIS(Constant.Recipe.FUSION_CELL_SYNTHESIS, RecipeCategory.FUSION_CELL_SYNTHESIS, 206, 112),
         METALLURGIC_INFUSING(Constant.Recipe.METALLURGIC_INFUSING, RecipeCategory.METALLURGIC_INFUSING, 206, 112),
         CHEMICAL_LEACHING(Constant.Recipe.CHEMICAL_LEACHING, RecipeCategory.CHEMICAL_LEACHING, 206, 112),
         COMPOSITE_AUTOCLAVE(Constant.Recipe.COMPOSITE_AUTOCLAVE, RecipeCategory.COMPOSITE_AUTOCLAVE, 206, 112),
@@ -128,6 +130,7 @@ public final class AerospaceRecipeCatalog {
                 case THERMAL_DESORPTION -> GCBlocks.REGOLITH_THERMAL_DESORBER;
                 case ISOTOPIC_CENTRIFUGE -> GCBlocks.ISOTOPIC_CENTRIFUGE;
                 case FUSION_REACTOR -> GCBlocks.HELIUM3_FUSION_REACTOR;
+                case FUSION_CELL_SYNTHESIS -> GCBlocks.FUSION_CELL_SYNTHESIZER;
                 case METALLURGIC_INFUSING -> GCBlocks.VACUUM_METALLURGIC_INFUSER;
                 case CHEMICAL_LEACHING -> GCBlocks.CHEMICAL_LEACHING_PLANT;
                 case COMPOSITE_AUTOCLAVE -> GCBlocks.COMPOSITE_AUTOCLAVE;
@@ -278,7 +281,7 @@ public final class AerospaceRecipeCatalog {
             inFluids.add(new FluidAmount(recipe.getSecondaryGas(), recipe.getSecondaryGasMb()));
         }
         ItemStack outCell = recipe.getResultItem(null);
-        List<ItemStack> outItems = outCell.isEmpty() ? List.of(new ItemStack(GCItems.HELIUM3_FUSION_CELL)) : List.of(outCell.copy());
+        List<ItemStack> outItems = outCell.isEmpty() ? List.of() : List.of(outCell.copy());
         Component footer = Component.translatable(
                 "ui.galacticraft.recipe.fusion_footer",
                 recipe.getEnergyPerTick() + "-" + (recipe.getEnergyPerTick() * 2L),
@@ -294,6 +297,30 @@ public final class AerospaceRecipeCatalog {
                 outItems,
                 List.of(),
                 Math.max(40, recipe.getCycleTicks()),
+                footer,
+                List.of(),
+                0,
+                0
+        );
+    }
+
+    public static @NotNull ProcessEntry fromFusionCellSynthesis(@NotNull ResourceLocation id, @NotNull FusionCellRecipe recipe) {
+        List<Ingredient> ingredients = recipe.getIngredients();
+        List<Integer> counts = new ArrayList<>(ingredients.size());
+        for (int i = 0; i < ingredients.size(); i++) {
+            counts.add(1);
+        }
+        Component footer = Component.literal(recipe.getEnergyPerTick() + " gJ/t | " + formatSeconds(recipe.getProcessingTime()) + "s");
+        return new ProcessEntry(
+                ProcessKind.FUSION_CELL_SYNTHESIS,
+                id,
+                ingredients,
+                counts,
+                List.of(),
+                List.of(),
+                List.of(recipe.getResult().copy()),
+                List.of(),
+                recipe.getProcessingTime(),
                 footer,
                 List.of(),
                 0,

@@ -75,7 +75,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
     public void generateAdvancement(HolderLookup.Provider registries, Consumer<AdvancementHolder> consumer) {
         AdvancementHolder rootAdvancement = Advancement.Builder.advancement()
                 .display(
-                        GCItems.ROCKET, // The display icon
+                        GCItems.AEROSPACE_MANUAL, // The display icon
                         title(ROOT), // The title
                         description(ROOT), // The description
                         Constant.id("textures/gui/advancements/backgrounds/moon.png"), // Background image used
@@ -354,7 +354,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
 
         AdvancementHolder rocketAdvancement = Advancement.Builder.advancement().parent(rocketWorkbenchAdvancement)
                 .display(
-                        GCItems.ROCKET,
+                        GCItems.ROCKET_PART_COMMAND,
                         title(ROCKET),
                         description(ROCKET),
                         null,
@@ -363,7 +363,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
                         true,
                         false
                 )
-                .addCriterion("craft_rocket", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.ROCKET))
+                .addCriterion("craft_rocket", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.ROCKET_PART_COMMAND))
                 .save(consumer, Constant.MOD_ID + "/rocket");
 
         AdvancementHolder fuelLoaderAdvancement = Advancement.Builder.advancement().parent(rocketAdvancement)
@@ -523,7 +523,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
 
         AdvancementHolder buggySchematicAdvancement = Advancement.Builder.advancement().parent(moonAdvancement)
                 .display(
-                        GCItems.MOON_BUGGY_SCHEMATIC,
+                        GCBlocks.CHASSIS_BENCH,
                         title(BUGGY_SCHEMATIC),
                         description(BUGGY_SCHEMATIC),
                         null,
@@ -532,12 +532,12 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
                         true,
                         false
                 )
-                .addCriterion("buggy_schematic", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.MOON_BUGGY_SCHEMATIC))
+                .addCriterion("buggy_schematic", InventoryChangeTrigger.TriggerInstance.hasItems(GCBlocks.CHASSIS_BENCH))
                 .save(consumer, Constant.MOD_ID + "/buggy_schematic");
 
         AdvancementHolder buggyAdvancement = Advancement.Builder.advancement().parent(buggySchematicAdvancement)
                 .display(
-                        GCItems.BUGGY,
+                        GCItems.VEHICLE_CRATE,
                         title(BUGGY),
                         description(BUGGY),
                         null,
@@ -546,7 +546,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
                         true,
                         false
                 )
-                .addCriterion("crafted_buggy", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BUGGY))
+                .addCriterion("crafted_buggy", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.VEHICLE_CRATE))
                 .save(consumer, Constant.MOD_ID + "/buggy");
     }
 

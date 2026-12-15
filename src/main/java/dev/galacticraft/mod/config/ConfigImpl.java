@@ -35,7 +35,6 @@ import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import me.shedaniel.clothconfig2.impl.builders.BooleanToggleBuilder;
-import me.shedaniel.clothconfig2.impl.builders.DoubleFieldBuilder;
 import me.shedaniel.clothconfig2.impl.builders.FloatFieldBuilder;
 import me.shedaniel.clothconfig2.impl.builders.LongFieldBuilder;
 import me.shedaniel.clothconfig2.impl.builders.SubCategoryBuilder;
@@ -97,7 +96,6 @@ public class ConfigImpl implements Config {
     private boolean cannotEatInNoAtmosphere = true;
     private boolean cannotEatWithMask = true;
     private float meteorSpawnMultiplier = 1.0f;
-    private double bossHealthMultiplier = 1.0;
     private String defaultWorldDifficulty = GCModDifficulty.NORMAL.getSerializedName();
     private boolean showDifficultyPromptOnNewWorld = true;
     private boolean hideAlphaWarning = false;
@@ -451,15 +449,6 @@ public class ConfigImpl implements Config {
 
     public void setMeteorSpawnMultiplier(float meteorSpawnMultiplier) {
         this.meteorSpawnMultiplier = meteorSpawnMultiplier;
-    }
-
-    @Override
-    public double bossHealthMultiplier() {
-        return this.bossHealthMultiplier;
-    }
-
-    public void setBossHealthMultiplier(double bossHealthMultiplier) {
-        this.bossHealthMultiplier = bossHealthMultiplier;
     }
 
     @Override
@@ -1123,16 +1112,6 @@ public class ConfigImpl implements Config {
                     .setSaveConsumer(config::setMeteorSpawnMultiplier)
                     .setDefaultValue(1.0f)
                     .setMin(Mth.EPSILON)
-                    .build()
-            );
-
-            difficulty.addEntry(new DoubleFieldBuilder(
-                    Component.translatable(Translations.Config.RESET),
-                    label.apply(Translations.Config.BOSS_HEALTH_MODIFIER),
-                    config.bossHealthMultiplier())
-                    .setTooltip(tooltipWithDesc.apply(Translations.Config.BOSS_HEALTH_MODIFIER, Translations.Config.BOSS_HEALTH_MODIFIER_DESC))
-                    .setSaveConsumer(config::setBossHealthMultiplier)
-                    .setDefaultValue(1)
                     .build()
             );
 

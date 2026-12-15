@@ -256,7 +256,7 @@ public final class ManualCatalog {
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.thermal_suit",
-                                                List.of(Constant.id("eva_orbital_chestplate"), Constant.id("cryo_thermal_chestplate"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("thermal_padding_chestpiece")), 1, true
+                                                List.of(Constant.id("eva_orbital_chestplate"), Constant.id("cryo_thermal_chestplate"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.data_drive",
@@ -282,7 +282,7 @@ public final class ManualCatalog {
                                 List.of(
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.isothermal_t2",
-                                                List.of(Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("isothermal_padding_chestpiece")), 1, true
+                                                List.of(Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.lead_shielding",
@@ -621,7 +621,7 @@ public final class ManualCatalog {
                         ),
                         new ManualPage.CraftingPage(
                                 "manual.galacticraft.entry.circuit_fabricator.recipe",
-                                Constant.id("basic_wafer"),
+                                Constant.id("circuit_fabricator"),
                                 "manual.galacticraft.entry.circuit_fabricator.recipe_cap"
                         )
                 )
@@ -649,9 +649,9 @@ public final class ManualCatalog {
                         ),
                         new ManualPage.InfuserPage(
                                 "manual.galacticraft.entry.niobium_chain.infuser_title",
-                                Constant.id("ferroniobium_ingot"),
+                                Constant.id("metallurgic_infusing/ferroniobium_from_iron"),
                                 "block.galacticraft.vacuum_metallurgic_infuser",
-                                List.of(Constant.id("niobium_oxide"), Constant.id("aluminum_ingot")),
+                                List.of(Constant.id("niobium_oxide"), ResourceLocation.withDefaultNamespace("iron_ingot")),
                                 Constant.id("ferroniobium_ingot"),
                                 "manual.galacticraft.entry.niobium_chain.infuser_note"
                         )
@@ -679,7 +679,7 @@ public final class ManualCatalog {
                         ),
                         new ManualPage.InfuserPage(
                                 "manual.galacticraft.entry.sabatier_chain.reactor_title",
-                                Constant.id("sabatier_chemical_reactor"),
+                                Constant.id("sabatier/sabatier_methalox_h2"),
                                 "block.galacticraft.sabatier_chemical_reactor",
                                 List.of(Constant.id("fluid_canister"), Constant.id("liquid_hydrogen_bucket")),
                                 Constant.id("liquid_methane_bucket"),

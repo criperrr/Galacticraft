@@ -117,14 +117,7 @@ public class GCOreRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        // D-3He Aneutronic Fusion Cell synthesis (Helium-3 Cell + Heavy Water Dense Ice + Superconducting Coil)
-        GCShapelessRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.HELIUM3_FUSION_CELL)
-                .requires(GCItems.HELIUM3_CELL)
-                .requires(GCBlocks.DENSE_ICE)
-                .requires(GCItems.SUPERCONDUCTING_COIL)
-                .unlockedBy(getHasName(GCItems.HELIUM3_CELL), has(GCItems.HELIUM3_CELL))
-                .emiDefaultRecipe(true)
-                .save(output);
+        // Note: D-3He Aneutronic Fusion Cell synthesis is performed exclusively in the Fusion Cell Synthesizer machine.
 
         // Nuggets <-> Ingots
         nineBlockStoragePackingRecipe(output, RecipeCategory.MISC, GCItems.TIN_NUGGET, RecipeCategory.MISC, GCItems.TIN_INGOT, "tin_ingot_from_nuggets", "tin_ingot");

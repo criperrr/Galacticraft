@@ -98,7 +98,6 @@ public final class MachineMaintenanceRegistry {
         );
         register(GCBlocks.OXYGEN_SEALER, oxygenSpec);
         register(GCBlocks.OXYGEN_COLLECTOR, oxygenSpec);
-        register(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR, oxygenSpec);
         register(GCBlocks.OXYGEN_COMPRESSOR, oxygenSpec);
         register(GCBlocks.OXYGEN_DECOMPRESSOR, oxygenSpec);
 
@@ -114,6 +113,7 @@ public final class MachineMaintenanceRegistry {
         register(GCBlocks.REGOLITH_THERMAL_DESORBER, thermalSpec);
         register(GCBlocks.VACUUM_METALLURGIC_INFUSER, thermalSpec);
         register(GCBlocks.COMPOSITE_AUTOCLAVE, thermalSpec);
+        register(GCBlocks.FUSION_CELL_SYNTHESIZER, thermalSpec);
 
         // 4. Chemistry, Refinery & Fluids (1x FLUID_MANIPULATOR in NORMAL; 2x FLUID_MANIPULATOR + 1x ATMOSPHERIC_VALVE in HARDCORE)
         MachineMaintenanceSpec fluidChemSpec = new MachineMaintenanceSpec(

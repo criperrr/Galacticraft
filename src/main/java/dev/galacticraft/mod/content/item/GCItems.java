@@ -22,8 +22,6 @@
 
 package dev.galacticraft.mod.content.item;
 
-import dev.galacticraft.api.component.GCDataComponents;
-import dev.galacticraft.api.rocket.RocketPrefabs;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.mod.Constant;
@@ -179,7 +177,6 @@ public class GCItems {
             Constant.Item.AEROSPACE_REPAIR_KIT,
             new AerospaceRepairKitItem(new Item.Properties().rarity(Rarity.UNCOMMON))
     );
-    public static final Item ORION_DRIVE = registerGeneric(Constant.Item.ORION_DRIVE);
 
     // BENCH-SPECIFIC LABORATORY UPGRADES (UNIQUE PER BENCH)
     public static final Item OPTICAL_ACHROMAT_LENS = registerLabUpgrade(Constant.Item.OPTICAL_ACHROMAT_LENS, Rarity.COMMON, "Observatory Telescope", "Primary Optics", "+25% sharpness & wider focus window");
@@ -376,28 +373,8 @@ public class GCItems {
             List.of(ResourceLocation.withDefaultNamespace("item/empty_slot_ingot"))
     ));
 
-    // VEHICLES
-    public static final Item ROCKET = ITEMS.register(Constant.Item.ROCKET, new RocketItem(new Item.Properties()
-            .component(GCDataComponents.ROCKET_DATA, RocketPrefabs.TIER_1)
-            .stacksTo(1)));
-    public static final Item BUGGY = ITEMS.register(Constant.Item.BUGGY, new BuggyItem(new Item.Properties().stacksTo(1)));
-
-    // ROCKET PARTS
-    public static final Item NOSE_CONE = registerGeneric(Constant.Item.NOSE_CONE);
-    public static final Item HEAVY_NOSE_CONE = registerGeneric(Constant.Item.HEAVY_NOSE_CONE);
-    public static final Item ROCKET_FIN = registerGeneric(Constant.Item.ROCKET_FIN);
-    public static final Item HEAVY_ROCKET_FIN = registerGeneric(Constant.Item.HEAVY_ROCKET_FIN);
-    public static final Item ROCKET_ENGINE = registerGeneric(Constant.Item.ROCKET_ENGINE);
-    public static final Item HEAVY_ROCKET_ENGINE = registerGeneric(Constant.Item.HEAVY_ROCKET_ENGINE);
-    public static final Item ROCKET_BOOSTER = registerGeneric(Constant.Item.ROCKET_BOOSTER);
-
     // ORBITAL SPACE STATION CORE MODULE (SPATIAL CARGO)
     public static final Item STATION_CORE_MODULE = ITEMS.register(Constant.Item.STATION_CORE_MODULE, new StationModuleItem(dev.galacticraft.mod.content.station.StationModuleType.CORE, new Item.Properties().rarity(Rarity.RARE)));
-
-    // BUGGY PARTS
-    public static final Item BUGGY_WHEEL = registerGeneric(Constant.Item.BUGGY_WHEEL);
-    public static final Item BUGGY_SEAT = registerGeneric(Constant.Item.BUGGY_SEAT);
-    public static final Item BUGGY_STORAGE = registerGeneric(Constant.Item.BUGGY_STORAGE);
 
     // MODULAR ROCKET PART BLOCK ITEMS
     public static final Item ROCKET_PART_COMMAND = registerBlockItem(Constant.Block.ROCKET_PART_COMMAND, new ModularRocketPartBlockItem(GCBlocks.ROCKET_PART_COMMAND, new Item.Properties().stacksTo(1)));
@@ -408,11 +385,6 @@ public class GCItems {
     public static final Item ROCKET_PART_UTILITY = registerBlockItem(Constant.Block.ROCKET_PART_UTILITY, new ModularRocketPartBlockItem(GCBlocks.ROCKET_PART_UTILITY, new Item.Properties().stacksTo(1)));
 
     // SCHEMATICS
-    public static final Item BASIC_ROCKET_CONE_SCHEMATIC = ITEMS.register(Constant.Item.BASIC_ROCKET_CONE_SCHEMATIC, new RocketPartSchematic(new Item.Properties().stacksTo(1).rarity(Rarity.RARE), GCRocketParts.TIER_1_CONE));
-    public static final Item BASIC_ROCKET_BODY_SCHEMATIC = ITEMS.register(Constant.Item.BASIC_ROCKET_BODY_SCHEMATIC, new RocketPartSchematic(new Item.Properties().stacksTo(1).rarity(Rarity.RARE), GCRocketParts.TIER_1_BODY));
-    public static final Item BASIC_ROCKET_FINS_SCHEMATIC = ITEMS.register(Constant.Item.BASIC_ROCKET_FINS_SCHEMATIC, new RocketPartSchematic(new Item.Properties().stacksTo(1).rarity(Rarity.RARE), GCRocketParts.TIER_1_FIN));
-    public static final Item BASIC_ROCKET_ENGINE_SCHEMATIC = ITEMS.register(Constant.Item.BASIC_ROCKET_ENGINE_SCHEMATIC, new RocketPartSchematic(new Item.Properties().stacksTo(1).rarity(Rarity.RARE), GCRocketParts.TIER_1_ENGINE));
-
     public static final Item PART_SCHEMATIC_COMMAND = ITEMS.register(Constant.Item.PART_SCHEMATIC_COMMAND, new PartCategorySchematicItem(RocketPartCategory.COMMAND, new Item.Properties().stacksTo(1)));
     public static final Item PART_SCHEMATIC_ENGINE = ITEMS.register(Constant.Item.PART_SCHEMATIC_ENGINE, new PartCategorySchematicItem(RocketPartCategory.ENGINE, new Item.Properties().stacksTo(1)));
     public static final Item PART_SCHEMATIC_TANK = ITEMS.register(Constant.Item.PART_SCHEMATIC_TANK, new PartCategorySchematicItem(RocketPartCategory.TANK, new Item.Properties().stacksTo(1)));
@@ -427,10 +399,6 @@ public class GCItems {
     public static final Item ORBITAL_SURVEY_MAP = ITEMS.register(Constant.Item.ORBITAL_SURVEY_MAP, new OrbitalSurveyMapItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
     public static final Item AEROSPACE_MANUAL = ITEMS.register(Constant.Item.AEROSPACE_MANUAL, new AerospaceManualItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 
-    public static final Item TIER_2_ROCKET_SCHEMATIC = ITEMS.register(Constant.Item.TIER_2_ROCKET_SCHEMATIC, new SchematicItem(new Item.Properties()));
-    public static final Item CARGO_ROCKET_SCHEMATIC = ITEMS.register(Constant.Item.CARGO_ROCKET_SCHEMATIC, new SchematicItem(new Item.Properties()));
-    public static final Item MOON_BUGGY_SCHEMATIC = ITEMS.register(Constant.Item.MOON_BUGGY_SCHEMATIC, new SchematicItem(new Item.Properties()));
-    public static final Item TIER_3_ROCKET_SCHEMATIC = ITEMS.register(Constant.Item.TIER_3_ROCKET_SCHEMATIC, new SchematicItem(new Item.Properties()));
     public static final Item ASTRO_MINER_SCHEMATIC = ITEMS.register(Constant.Item.ASTRO_MINER_SCHEMATIC, new SchematicItem(new Item.Properties()));
 
     // LEGACY MUSIC DISCS

@@ -44,10 +44,10 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
     public static final CategoryIdentifier<ElectricArcFurnaceDisplay> ELECTRIC_BLASTING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.ELECTRIC_BLASTING);
     public static final CategoryIdentifier<DefaultCanningDisplay> CANNING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.CANNING);
 //    public static final CategoryIdentifier<DefaultCompressingDisplay> COAL_GENERATOR_FUEL = CategoryIdentifier.of(Constant.MOD_ID, "plugins/coal_generator_fuel");
-    public static final CategoryIdentifier<DefaultRocketDisplay> ROCKET = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.ROCKET);
     public static final CategoryIdentifier<AerospaceProcessDisplay> THERMAL_DESORPTION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.THERMAL_DESORPTION);
     public static final CategoryIdentifier<AerospaceProcessDisplay> ISOTOPIC_SEPARATION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/isotopic_separation");
     public static final CategoryIdentifier<AerospaceProcessDisplay> MHD_FUSION = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.FUSION_REACTOR);
+    public static final CategoryIdentifier<AerospaceProcessDisplay> FUSION_CELL_SYNTHESIS = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.FUSION_CELL_SYNTHESIS);
     public static final CategoryIdentifier<AerospaceProcessDisplay> METALLURGIC_INFUSING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.METALLURGIC_INFUSING);
     public static final CategoryIdentifier<AerospaceProcessDisplay> CHEMICAL_LEACHING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.CHEMICAL_LEACHING);
     public static final CategoryIdentifier<AerospaceProcessDisplay> COMPOSITE_AUTOCLAVE = CategoryIdentifier.of(Constant.MOD_ID, "plugins/" + Constant.Recipe.COMPOSITE_AUTOCLAVE);
@@ -71,7 +71,6 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
         registry.register(ELECTRIC_SMELTING, ElectricFurnaceDisplay.SERIALIZER);
         registry.register(ELECTRIC_BLASTING, ElectricArcFurnaceDisplay.SERIALIZER);
         registry.register(CANNING, DefaultCanningDisplay.SERIALIZER);
-        registry.register(ROCKET, DefaultRocketDisplay.SERIALIZER);
     }
 
     @Override

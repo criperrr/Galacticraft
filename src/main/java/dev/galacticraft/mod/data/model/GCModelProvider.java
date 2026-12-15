@@ -305,7 +305,6 @@ public class GCModelProvider extends FabricModelProvider {
         for (Block pipe : GCBlocks.SEALABLE_FLUID_PIPES.values()) {
             generator.createTrivialCube(pipe);
         }
-        createLaunchPadBlock(GCBlocks.FUELING_PAD, generator);
         createLaunchPadBlock(GCBlocks.ROCKET_LAUNCH_PAD, generator);
         this.createReinforcedLaunchPad(generator);
         this.createHandcraftedModelBlock(generator, GCBlocks.GANTRY_TRUSS);
@@ -487,6 +486,7 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.GEOTHERMAL_GENERATOR);
         createV4ResourceStorageBlock(generator, GCBlocks.ENERGY_STORAGE_MODULE);
         createV4FusionReactor(generator);
+        createV4ActiveMachine(generator, GCBlocks.FUSION_CELL_SYNTHESIZER);
 
         createV4Compressor(generator);
         createV4ActiveMachine(generator, GCBlocks.ELECTRIC_COMPRESSOR);
@@ -516,7 +516,6 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_DECOMPRESSOR);
         createV4ResourceStorageBlock(generator, GCBlocks.OXYGEN_STORAGE_MODULE);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_SEALER);
-        createV4ActiveMachine(generator, GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_DETECTOR);
 
         createV4ActiveMachine(generator, GCBlocks.RESEARCH_WORKBENCH);
@@ -1033,7 +1032,6 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.TIN_CANISTER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.THERMAL_CLOTH, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ISOTHERMAL_FABRIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.ORION_DRIVE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ATMOSPHERIC_VALVE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.AMBIENT_THERMAL_CONTROLLER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.THERMAL_HEATING_COIL, ModelTemplates.FLAT_ITEM);
@@ -1233,36 +1231,16 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.ISOTHERMAL_PADDING_LEGGINGS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ISOTHERMAL_PADDING_BOOTS, ModelTemplates.FLAT_ITEM);
 
-        // ROCKETS PARTS
-        generator.generateFlatItem(GCItems.NOSE_CONE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.HEAVY_NOSE_CONE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.ROCKET_FIN, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.HEAVY_ROCKET_FIN, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.ROCKET_ENGINE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.HEAVY_ROCKET_ENGINE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.ROCKET_BOOSTER, ModelTemplates.FLAT_ITEM);
+        // ORBITAL SPACE STATION MODULE
         generator.generateFlatItem(GCItems.STATION_CORE_MODULE, ModelTemplates.FLAT_ITEM);
 
-        // BUGGY PARTS
-        generator.generateFlatItem(GCItems.BUGGY_WHEEL, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.BUGGY_SEAT, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.BUGGY_STORAGE, ModelTemplates.FLAT_ITEM);
-
         // SCHEMATICS
-        generator.generateFlatItem(GCItems.BASIC_ROCKET_BODY_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.BASIC_ROCKET_CONE_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.BASIC_ROCKET_FINS_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        this.createReusedFlatItem(generator, GCItems.PART_SCHEMATIC_COMMAND, "item/basic_rocket_cone_schematic");
-        this.createReusedFlatItem(generator, GCItems.PART_SCHEMATIC_ENGINE, "item/basic_rocket_engine_schematic");
-        this.createReusedFlatItem(generator, GCItems.PART_SCHEMATIC_TANK, "item/basic_rocket_body_schematic");
-        this.createReusedFlatItem(generator, GCItems.PART_SCHEMATIC_ADAPTER, "item/tier_2_rocket_schematic");
-        this.createReusedFlatItem(generator, GCItems.PART_SCHEMATIC_PAYLOAD, "item/cargo_rocket_schematic");
-        this.createReusedFlatItem(generator, GCItems.PART_SCHEMATIC_UTILITY, "item/basic_rocket_fins_schematic");
-        generator.generateFlatItem(GCItems.TIER_2_ROCKET_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.CARGO_ROCKET_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.MOON_BUGGY_SCHEMATIC, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.TIER_3_ROCKET_SCHEMATIC, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PART_SCHEMATIC_COMMAND, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PART_SCHEMATIC_ENGINE, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PART_SCHEMATIC_TANK, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PART_SCHEMATIC_ADAPTER, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PART_SCHEMATIC_PAYLOAD, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.PART_SCHEMATIC_UTILITY, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ASTRO_MINER_SCHEMATIC, ModelTemplates.FLAT_ITEM);
 
         // MODULAR ROCKET PART BLOCK ITEMS

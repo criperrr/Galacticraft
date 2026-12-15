@@ -35,8 +35,6 @@ import dev.galacticraft.mod.content.entity.orbital.OrbitalZeroGMovementHelper;
 import dev.galacticraft.mod.content.entity.vehicle.AbstractLanderEntity;
 import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
-import dev.galacticraft.mod.content.item.RocketItem;
 import dev.galacticraft.mod.network.c2s.ControlEntityPayload;
 import dev.galacticraft.mod.network.c2s.ModularRocketControlPayload;
 import net.fabricmc.api.EnvType;
@@ -49,7 +47,6 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
@@ -306,7 +303,7 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
         if (this.isPassenger() && this.getVehicle() instanceof IgnoreShift ignoreShift && ignoreShift.shouldIgnoreShiftExit()) {
             return false;
         }
-        return this.isHoldingRocket() || original;
+        return original;
     }
 
     @ModifyReturnValue(method = "isShiftKeyDown", at = @At("RETURN"))
@@ -314,12 +311,7 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
         if (this.isPassenger() && this.getVehicle() instanceof IgnoreShift ignoreShift && ignoreShift.shouldIgnoreShiftExit()) {
             return false;
         }
-        return this.isHoldingRocket() || original;
-    }
-
-    @Unique
-    private boolean isHoldingRocket() {
-        return this.getVehicle() == null && (this.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof RocketItem || this.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof RocketItem);
+        return original;
     }
 
     @Inject(method = "move", at = @At("TAIL"))
@@ -329,9 +321,7 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
 
     @Inject(method = "startRiding", at = @At("TAIL"), cancellable = true)
     private void gc$enterAdvancedVehicle(Entity vehicle, boolean bl, CallbackInfoReturnable<Boolean> cir) {
-        if (vehicle instanceof RocketEntity) {
-            this.minecraft.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-        } else if (vehicle instanceof AbstractLanderEntity || vehicle instanceof ModularRocketFlightEntity) {
+        if (vehicle instanceof AbstractLanderEntity || vehicle instanceof ModularRocketFlightEntity) {
             this.minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
     }

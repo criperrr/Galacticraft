@@ -926,6 +926,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.REGOLITH_THERMAL_DESORBER,
                 GCBlocks.ISOTOPIC_CENTRIFUGE,
                 GCBlocks.HELIUM3_FUSION_REACTOR,
+                GCBlocks.FUSION_CELL_SYNTHESIZER,
                 GCBlocks.VACUUM_METALLURGIC_INFUSER,
                 GCBlocks.CHEMICAL_LEACHING_PLANT,
                 GCBlocks.COMPOSITE_AUTOCLAVE,
@@ -959,7 +960,6 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.GRAVITY_NORMALIZER,
                 GCBlocks.STATION_CONTROLLER,
                 GCBlocks.DOCKING_PORT,
-                GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR,
                 GCBlocks.OXYGEN_DECOMPRESSOR,
                 GCBlocks.OXYGEN_DETECTOR,
                 GCBlocks.OXYGEN_COMPRESSOR,
@@ -1227,7 +1227,6 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
 
                         GCBlocks.OLIVINE_CLUSTER,
                         GCBlocks.TIN_LADDER,
-                        GCBlocks.FUELING_PAD,
                         GCBlocks.ROCKET_LAUNCH_PAD,
                         GCBlocks.REINFORCED_LAUNCH_PAD,
                         GCBlocks.GANTRY_TRUSS,
