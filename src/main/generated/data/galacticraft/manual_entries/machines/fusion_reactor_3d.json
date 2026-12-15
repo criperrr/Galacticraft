@@ -1,0 +1,69 @@
+{
+  "era": 5,
+  "icon_item": "galacticraft:helium3_fusion_reactor",
+  "id": "galacticraft:machines/fusion_reactor_3d",
+  "lock_hint_key": "manual.galacticraft.hint.helium3_fusion",
+  "order": 36,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "caption": "manual.galacticraft.entry.fusion_reactor_3d.caption",
+      "layers": [
+        [
+          "CCC",
+          "CMC",
+          "CCC"
+        ],
+        [
+          "MGM",
+          "G G",
+          "MRM"
+        ],
+        [
+          "CCC",
+          "CMC",
+          "CCC"
+        ]
+      ],
+      "palette": {
+        "C": "galacticraft:fusion_reactor_casing",
+        "G": "galacticraft:fusion_plasma_glass",
+        "M": "galacticraft:fusion_magnet_coil",
+        "R": "galacticraft:helium3_fusion_reactor"
+      },
+      "title": "manual.galacticraft.entry.fusion_reactor_3d.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.fusion_reactor_3d.body1",
+      "callout": "manual.galacticraft.entry.fusion_reactor_3d.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.fusion_reactor_3d.h1",
+      "link_entries": [
+        "galacticraft:machines/helium3_fusion"
+      ],
+      "showcase_items": [
+        "galacticraft:helium3_fusion_reactor",
+        "galacticraft:fusion_reactor_casing",
+        "galacticraft:fusion_magnet_coil",
+        "galacticraft:fusion_plasma_glass"
+      ]
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.fusion_reactor_3d.recipe_cap",
+      "recipe_id": "galacticraft:helium3_fusion_reactor",
+      "title": "manual.galacticraft.entry.fusion_reactor_3d.recipe"
+    }
+  ],
+  "related_items": [
+    "galacticraft:helium3_fusion_reactor",
+    "galacticraft:fusion_reactor_casing",
+    "galacticraft:fusion_magnet_coil",
+    "galacticraft:fusion_plasma_glass",
+    "galacticraft:helium3_fusion_cell"
+  ],
+  "required_research": "galacticraft:research/zero_g_aneutronic_mhd_fusion",
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.fusion_reactor_3d.title"
+}
