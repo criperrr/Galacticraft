@@ -133,7 +133,15 @@ public final class PlanetVoxelCubeRenderer {
     }
 
     public static @NotNull BodyVisual visualFor(@NotNull String bodyPath) {
-        return VISUALS.getOrDefault(bodyPath, VISUALS.get("moon"));
+        BodyVisual direct = VISUALS.get(bodyPath);
+        if (direct != null) {
+            return direct;
+        }
+        String lower = bodyPath.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("station") || lower.contains("satellite")) {
+            return VISUALS.get("station");
+        }
+        return VISUALS.get("moon");
     }
 
     /**

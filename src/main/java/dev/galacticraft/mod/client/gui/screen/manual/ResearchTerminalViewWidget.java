@@ -75,7 +75,7 @@ public final class ResearchTerminalViewWidget {
     private static final float ROW_STEP = 48.0F;
     private static final float HEX_BASE_RADIUS = 16.0F;
     private static final float DEFAULT_ZOOM = 0.44F;
-    private static final float MIN_ZOOM = 0.14F;
+    private static final float MIN_ZOOM = 0.12F;
     private static final float MAX_ZOOM = 1.45F;
 
     private static final String[] PLANET_FILTERS = {"ALL", "Earth", "Moon", "Mars", "Venus", "Orbit", "Outer"};
@@ -84,15 +84,16 @@ public final class ResearchTerminalViewWidget {
     }
 
     private static final List<AtlasBody> ATLAS_BODIES = List.of(
-            new AtlasBody("venus", "VÊNUS", GCGuiSprites.VENUS, 28, "0.90g", "465 °C", "243d", "CO2 96%", "18ms", "94%", "+190 SP", "ISO 200 • 08s"),
+            new AtlasBody("venus", "VÊNUS", GCGuiSprites.VENUS, 28, "0.90g", "462 °C", "243d", "CO2 96%", "18ms", "94%", "+190 SP", "ISO 200 • 08s"),
             new AtlasBody("earth", "TERRA", GCGuiSprites.EARTH, 36, "1.00g", "15 °C", "24h", "N2 78% O2", "0ms", "100%", "+80 SP", "ISO 400 • 12s"),
             new AtlasBody("mars", "MARTE", GCGuiSprites.MARS, 28, "0.38g", "-63 °C", "24.6h", "CO2 95%", "42ms", "86%", "+140 SP", "ISO 800 • 28s"),
-            new AtlasBody("jupiter", "JÚPITER", GCGuiSprites.JUPITER, 32, "2.53g", "-110 °C", "9.9h", "H2 89% He", "185ms", "58%", "+320 SP", "ISO 1600 • 64s")
+            new AtlasBody("jupiter", "JÚPITER", GCGuiSprites.JUPITER, 32, "2.36g", "-110 °C", "9.9h", "H2 89% He", "185ms", "58%", "+320 SP", "ISO 1600 • 64s")
     );
 
     private int activeView = VIEW_TREE;
     private int branchFilterIdx = 0;
     private @Nullable ResourceLocation selectedNodeId = ResearchCatalog.EARTH_PROTOTYPING;
+    private @Nullable ResourceLocation pendingFocusNodeId = null;
     private float zoom = DEFAULT_ZOOM;
     private float panX = 0.0F;
     private float panY = 0.0F;
@@ -138,7 +139,9 @@ public final class ResearchTerminalViewWidget {
             this.panX = this.vpW * 0.5F - node.gridX() * COL_STEP * this.zoom;
             this.panY = this.vpH * 0.5F - node.gridY() * ROW_STEP * this.zoom;
             this.panInited = true;
+            this.pendingFocusNodeId = null;
         } else {
+            this.pendingFocusNodeId = nodeId;
             this.panInited = false;
         }
     }
@@ -171,8 +174,15 @@ public final class ResearchTerminalViewWidget {
         this.insH = h;
 
         if (!this.panInited) {
-            this.panX = this.vpW * 0.5F;
-            this.panY = this.vpH * 0.5F;
+            ResearchNode focusNode = this.pendingFocusNodeId != null ? ResearchCatalog.get(this.pendingFocusNodeId) : null;
+            if (focusNode != null) {
+                this.panX = this.vpW * 0.5F - focusNode.gridX() * COL_STEP * this.zoom;
+                this.panY = this.vpH * 0.5F - focusNode.gridY() * ROW_STEP * this.zoom;
+                this.pendingFocusNodeId = null;
+            } else {
+                this.panX = this.vpW * 0.5F;
+                this.panY = this.vpH * 0.5F;
+            }
             this.panInited = true;
         }
 
@@ -443,6 +453,10 @@ public final class ResearchTerminalViewWidget {
             }
             cy += cardH + 3;
         }
+        if (maxScroll > 0) {
+            ManualTabletTheme.drawScrollbar(graphics, this.vpX + this.vpW - 5, this.vpY + 28, Math.max(20, this.vpH - 32),
+                    (float) this.archiveScroll / maxScroll, Math.min(1.0F, 3.0F / Math.max(1, filtered.size())), false, GCGuiTheme.CYAN);
+        }
     }
 
     private void renderAtlasAndCommNet(GuiGraphics graphics, Font font, int mouseX, int mouseY, float animSeconds) {
@@ -542,6 +556,11 @@ public final class ResearchTerminalViewWidget {
             }
             GCGuiTheme.drawOutline(graphics, spX, spY, spW, 10, 0xFF2A3F59);
             GCGuiTheme.drawScaledText(graphics, font, Component.literal(b.spLabel()), x + w / 2, spY + 14, GCGuiTheme.EMERALD, 0.72F, 1, w - 10);
+
+            int openBtnY = Math.min(y + h - 18, spY + 26);
+            boolean openHov = inRect(mouseX, mouseY, x + 6, openBtnY, w - 12, 13);
+            ManualTabletTheme.drawActionButton(graphics, x + 6, openBtnY, w - 12, 13, openHov, true, GCGuiTheme.CYAN);
+            GCGuiTheme.drawScaledText(graphics, font, Component.translatable("manual.galacticraft.home.open_atlas_3d"), x + w / 2, openBtnY + 4, 0xFFFFFFFF, 0.62F, 1, w - 16);
             return;
         }
 
@@ -646,13 +665,16 @@ public final class ResearchTerminalViewWidget {
                     return true;
                 }
             }
-            // Branch filter pills
+            // Branch filter pills (respect exact viewport right clip)
             int bfx = this.vpX + 3;
             int bfy = this.vpY + 3;
             ResearchBranch[] branches = ResearchBranch.values();
             for (int i = 0; i <= branches.length; i++) {
                 String lbl = i == 0 ? "ALL" : branches[i - 1].tabLabel();
                 int bw = Math.max(18, font.width(lbl) + 6);
+                if (bfx + bw > this.vpX + this.vpW - 3) {
+                    break;
+                }
                 if (inRect(mouseX, mouseY, bfx, bfy, bw, 10)) {
                     this.branchFilterIdx = i;
                     return true;
@@ -682,6 +704,9 @@ public final class ResearchTerminalViewWidget {
             int fy = this.vpY + 4;
             for (int i = 0; i < PLANET_FILTERS.length; i++) {
                 int fw = Math.max(20, font.width(PLANET_FILTERS[i]) + 6);
+                if (fx + fw > this.vpX + this.vpW - 4) {
+                    break;
+                }
                 if (inRect(mouseX, mouseY, fx, fy, fw, 11)) {
                     this.planetFilterIdx = i;
                     this.archiveScroll = 0;
@@ -694,6 +719,9 @@ public final class ResearchTerminalViewWidget {
             int cy = this.vpY + 28;
             for (int i = this.archiveScroll; i < filtered.size() && cy < this.vpY + this.vpH - 22; i++) {
                 int cardH = i == this.expandedArchiveIdx ? 36 : 21;
+                if (cy + cardH > this.vpY + this.vpH - 3) {
+                    break;
+                }
                 if (inRect(mouseX, mouseY, this.vpX + 5, cy, this.vpW - 10, cardH)) {
                     this.expandedArchiveIdx = i;
                     return true;
@@ -712,7 +740,10 @@ public final class ResearchTerminalViewWidget {
                     return true;
                 }
             }
-            if (inRect(mouseX, mouseY, this.insX + 5, this.insY + 5, this.insW - 10, 48)) {
+            int spY = this.insY + 118;
+            int openBtnY = Math.min(this.insY + this.insH - 18, spY + 26);
+            if (inRect(mouseX, mouseY, this.insX + 5, this.insY + 5, this.insW - 10, 48)
+                    || inRect(mouseX, mouseY, this.insX + 6, openBtnY, this.insW - 12, 13)) {
                 AtlasBody b = ATLAS_BODIES.get(Mth.clamp(this.selectedAtlasIdx, 0, ATLAS_BODIES.size() - 1));
                 onOpenAtlasBody.accept(b.id());
                 return true;

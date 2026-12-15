@@ -375,8 +375,11 @@ public final class Multiblock3DRendererWidget {
             );
 
             // 2. Render live BER/animated machine sub-models (e.g., 3x3 Solar Panel mast + array wings, Fuel Loader fittings!)
+            // Skip helium3_fusion_reactor here so players can inspect all 26 individual assembly blocks layer-by-layer!
             String blockPath = BuiltInRegistries.BLOCK.getKey(block).getPath();
-            GCMachineAnimRegistry.MachineAnimSpec animSpec = GCMachineAnimRegistry.INSTANCE.get(blockPath);
+            GCMachineAnimRegistry.MachineAnimSpec animSpec = !"helium3_fusion_reactor".equals(blockPath)
+                    ? GCMachineAnimRegistry.INSTANCE.get(blockPath)
+                    : null;
             if (animSpec != null) {
                 pose.pushPose();
                 Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)

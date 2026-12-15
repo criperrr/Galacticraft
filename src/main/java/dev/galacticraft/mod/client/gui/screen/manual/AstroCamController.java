@@ -477,7 +477,9 @@ public final class AstroCamController {
             return "Earth";
         }
         PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(mc.level);
-        return Component.translatableWithFallback("planet.galacticraft." + env.id().getPath(), env.displayName()).getString();
+        String path = env.id().getPath();
+        return Component.translatableWithFallback("planet.galacticraft." + path,
+                Component.translatableWithFallback("moon.galacticraft." + path, env.displayName()).getString()).getString();
     }
 
     private static String resolveGravity(Minecraft mc) {

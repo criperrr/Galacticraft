@@ -184,6 +184,8 @@ public final class TabletPreferences {
         customPhotoId = photoId;
         if (photoId != null) {
             wallpaperId = "custom";
+        } else if ("custom".equals(wallpaperId)) {
+            wallpaperId = "moon";
         }
         save();
     }

@@ -372,24 +372,29 @@ public final class AerospaceTabletItemRenderer implements BuiltinItemRendererReg
         poseStack.translate(0.0F, 0.0F, 1.05F);
 
         PlanetaryEnvironment env = mc.level != null ? PlanetaryEnvironment.fromLevel(mc.level) : PlanetaryEnvironment.EARTH;
-        String bodyName = Component.translatableWithFallback("planet.galacticraft." + env.id().getPath(), env.displayName()).getString();
+        String envPath = env.id().getPath();
+        String bodyName = Component.translatableWithFallback("planet.galacticraft." + envPath,
+                Component.translatableWithFallback("moon.galacticraft." + envPath, env.displayName()).getString()).getString();
 
-        drawScreenText(font, poseStack, buffer, "AEROSPACE OS • " + bodyName, 6, 3, 0xFFE2E8F0);
         String spBadge = "E" + era + " · " + ClientResearchCache.sciencePoints() + " SP";
-        drawScreenText(font, poseStack, buffer, spBadge, canvasW - font.width(spBadge) - 6, 3, accent);
+        int badgeW = font.width(spBadge);
+        String headerTxt = font.plainSubstrByWidth("AEROSPACE OS • " + bodyName, Math.max(40, (int) (canvasW - badgeW - 18)));
+        drawScreenText(font, poseStack, buffer, headerTxt, 6, 3, 0xFFE2E8F0);
+        drawScreenText(font, poseStack, buffer, spBadge, canvasW - badgeW - 6, 3, accent);
 
         // Widget 1 text
         drawScreenText(font, poseStack, buffer, "SPACE PROGRAM", 10, 23, accent);
         drawScreenText(font, poseStack, buffer, ManualProgressionCatalog.totalMissionCount() + " Missions", 10, 36, 0xFFFFFFFF);
-        drawScreenText(font, poseStack, buffer, "P&D " + ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount(), 10, 50, 0xFF34D399);
+        drawScreenText(font, poseStack, buffer, "R&D " + ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount(), 10, 50, 0xFF34D399);
 
         // Widget 2 text
         drawScreenText(font, poseStack, buffer, font.plainSubstrByWidth(bodyName, 84), 12, 83, 0xFFFFFFFF);
         String gravStr = String.format(java.util.Locale.ROOT, "%.2fg · %.2f atm", env.gravityG(), env.pressureAtm());
         drawScreenText(font, poseStack, buffer, gravStr, 12, 97, 0xFFCBD5E1);
 
-        // Dock prompt
-        String footer = "[RMB / G] OPEN PAD";
+        // Dock prompt using player's real bound key!
+        String keyLabel = dev.galacticraft.mod.client.GCKeyBinds.OPEN_AEROSPACE_MANUAL.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+        String footer = "[RMB / " + keyLabel + "] OPEN PAD";
         drawScreenText(font, poseStack, buffer, footer, (canvasW - font.width(footer)) * 0.5F, 122, accent);
         poseStack.popPose();
 

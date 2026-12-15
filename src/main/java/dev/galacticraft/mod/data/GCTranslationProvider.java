@@ -2267,6 +2267,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.hint.moon_ephemeris", "Use an Observatory Telescope on Earth at night to lock Earth-Moon Orbital Ephemeris.");
 
         this.add("manual.galacticraft.multiblock.drag_hint", "Drag to rotate 3D • Use [-][+][ALL] for layers");
+        this.add("manual.galacticraft.multiblock.pin", "+ Pin Materials to HUD");
+        this.add("manual.galacticraft.atlas.drag_hint", "Drag to rotate 3D planet");
         this.add("manual.galacticraft.recipe.unavailable", "Recipe unavailable in current datapack: %s");
         this.add("manual.galacticraft.sim.title", "Planetary Flight Viability Calculator (Live Physics)");
         this.add("manual.galacticraft.atlas.surveyed", "SURVEYED");
@@ -2400,8 +2402,29 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.solar_panel_3d.warn1", "Beyond Mars, transition to Radioisotope RTGs, Atomic Batteries, or Helium-3 MHD Fusion!");
 
         this.add("manual.galacticraft.entry.cryo_3d.title", "3D: Cryogenic Chamber");
-        this.add("manual.galacticraft.entry.cryo_3d.mb_title", "Cryogenic Chamber + Oxygen Modules");
+        this.add("manual.galacticraft.entry.cryo_3d.mb_title", "Cryogenic Chamber (1x3 Vertical Tower)");
         this.add("manual.galacticraft.entry.cryo_3d.caption", "3-block tall stasis chamber allowing off-world sleep and fast-forwarding planetary nights.");
+
+        this.add("manual.galacticraft.entry.modular_hangar_3d.title", "3D: Modular Rocket Hangar");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.mb_title", "Reinforced Launch Pad + Hangar Terminal");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.caption", "Place a flat deck of Reinforced Launch Pads (3x3 up to 15x15) with a Hangar Terminal adjacent to the edge.");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.recipe", "Hangar Terminal Crafting");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.recipe_cap", "Detects the connected pad deck, manages rocket staging, fueling, cargo, and launches.");
+
+        this.add("manual.galacticraft.entry.landing_pad_3d.title", "3D: Autonomous Landing Pad");
+        this.add("manual.galacticraft.entry.landing_pad_3d.mb_title", "Reinforced Pad + Landing Pad Terminal");
+        this.add("manual.galacticraft.entry.landing_pad_3d.caption", "Place a Reinforced Launch Pad deck (min 3x3) with a Landing Pad Terminal adjacent to enable beacon-guided touchdowns.");
+        this.add("manual.galacticraft.entry.landing_pad_3d.recipe", "Landing Pad Terminal Crafting");
+        this.add("manual.galacticraft.entry.landing_pad_3d.recipe_cap", "Broadcasts a precision landing beacon for reusable rockets and cargo landers.");
+
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.title", "3D: Helium-3 Fusion Reactor");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.mb_title", "3x3x3 Toroidal D-3He Tokamak (26 Blocks)");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.caption", "Hollow 3x3x3 torus (keep center Y=1 block AIR!): 16 Casings, 6 Magnet Coils, 3 Plasma Glass, 1 Controller.");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.h1", "Aneutronic D-3He Plasma Confinement");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.body1", "Build the 3x3x3 toroidal shell leaving the central core block empty. Bottom and top layers use 8 Fusion Reactor Casings around 1 central Fusion Magnet Coil; the middle ring places 4 Magnet Coils at the corners, 3 Plasma Glass walls, and the Helium-3 Fusion Reactor controller in front.");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.tip1", "Once all 26 blocks are placed, the shell transforms into a unified 3D Tokamak generating 2,500–5,000 gJ/t from Helium-3 Fusion Cells.");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.recipe", "Fusion Reactor Controller Crafting");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.recipe_cap", "Requires Nb3Sn Superconducting Coils and high-tier composites.");
 
         this.add("manual.galacticraft.entry.circuit_fabricator.title", "Circuit Fabricator");
         this.add("manual.galacticraft.entry.circuit_fabricator.h1", "Silicon Wafer Photolithography");

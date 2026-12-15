@@ -54,10 +54,13 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MATERIALS_EXOTIC_OUTER = Constant.id("materials/exotic_outer_alloys");
 
     public static final ResourceLocation ENTRY_MULTIBLOCK_LAUNCH_PAD = Constant.id("machines/launch_pad_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_MODULAR_HANGAR = Constant.id("machines/modular_hangar_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_LANDING_PAD = Constant.id("machines/landing_pad_3d");
     public static final ResourceLocation ENTRY_PART_WEAR_MAINTENANCE = Constant.id("machines/part_wear_maintenance");
     public static final ResourceLocation ENTRY_MULTIBLOCK_AIRLOCK = Constant.id("machines/airlock_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_SOLAR = Constant.id("machines/solar_panel_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_CRYO = Constant.id("machines/cryogenic_chamber_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_FUSION_REACTOR = Constant.id("machines/fusion_reactor_3d");
     public static final ResourceLocation ENTRY_CHAIN_NIOBIUM = Constant.id("machines/niobium_metallurgy");
     public static final ResourceLocation ENTRY_CHAIN_SABATIER = Constant.id("machines/sabatier_isru");
     public static final ResourceLocation ENTRY_CHAIN_ACID_LEACHING = Constant.id("machines/venus_acid_leaching");
@@ -596,6 +599,113 @@ public final class ManualCatalog {
                                         "C", Constant.id("cryogenic_chamber"),
                                         "P", Constant.id("cryogenic_chamber_part")
                                 )
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_MODULAR_HANGAR,
+                ManualTab.MACHINES, 1, 12,
+                "manual.galacticraft.entry.modular_hangar_3d.title",
+                Constant.id("hangar_terminal"),
+                Optional.empty(),
+                "manual.galacticraft.hint.era1_rocketry",
+                List.of(Constant.id("hangar_terminal"), Constant.id("reinforced_launch_pad")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.modular_hangar_3d.mb_title",
+                                "manual.galacticraft.entry.modular_hangar_3d.caption",
+                                List.of(
+                                        List.of("PPP ", "PPPT", "PPP ")
+                                ),
+                                orderedPalette(
+                                        "P", Constant.id("reinforced_launch_pad"),
+                                        "T", Constant.id("hangar_terminal")
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.modular_hangar_3d.recipe",
+                                Constant.id("hangar_terminal"),
+                                "manual.galacticraft.entry.modular_hangar_3d.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_LANDING_PAD,
+                ManualTab.MACHINES, 2, 14,
+                "manual.galacticraft.entry.landing_pad_3d.title",
+                Constant.id("landing_pad_terminal"),
+                Optional.empty(),
+                "manual.galacticraft.hint.era1_rocketry",
+                List.of(Constant.id("landing_pad_terminal"), Constant.id("reinforced_launch_pad")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.landing_pad_3d.mb_title",
+                                "manual.galacticraft.entry.landing_pad_3d.caption",
+                                List.of(
+                                        List.of("PPP ", "PPPL", "PPP ")
+                                ),
+                                orderedPalette(
+                                        "P", Constant.id("reinforced_launch_pad"),
+                                        "L", Constant.id("landing_pad_terminal")
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.landing_pad_3d.recipe",
+                                Constant.id("landing_pad_terminal"),
+                                "manual.galacticraft.entry.landing_pad_3d.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_FUSION_REACTOR,
+                ManualTab.MACHINES, 5, 36,
+                "manual.galacticraft.entry.fusion_reactor_3d.title",
+                Constant.id("helium3_fusion_reactor"),
+                Optional.of(ResearchCatalog.ZERO_G_ANEUTRONIC_MHD_FUSION),
+                "manual.galacticraft.hint.helium3_fusion",
+                List.of(
+                        Constant.id("helium3_fusion_reactor"),
+                        Constant.id("fusion_reactor_casing"),
+                        Constant.id("fusion_magnet_coil"),
+                        Constant.id("fusion_plasma_glass"),
+                        Constant.id("helium3_fusion_cell")
+                ),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.fusion_reactor_3d.mb_title",
+                                "manual.galacticraft.entry.fusion_reactor_3d.caption",
+                                List.of(
+                                        List.of("CCC", "CMC", "CCC"),
+                                        List.of("MGM", "G G", "MRM"),
+                                        List.of("CCC", "CMC", "CCC")
+                                ),
+                                orderedPalette(
+                                        "C", Constant.id("fusion_reactor_casing"),
+                                        "M", Constant.id("fusion_magnet_coil"),
+                                        "G", Constant.id("fusion_plasma_glass"),
+                                        "R", Constant.id("helium3_fusion_reactor")
+                                )
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.fusion_reactor_3d.h1",
+                                "manual.galacticraft.entry.fusion_reactor_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.fusion_reactor_3d.tip1",
+                                List.of(
+                                        Constant.id("helium3_fusion_reactor"),
+                                        Constant.id("fusion_reactor_casing"),
+                                        Constant.id("fusion_magnet_coil"),
+                                        Constant.id("fusion_plasma_glass")
+                                ),
+                                List.of(ENTRY_CHAIN_HELIUM3_FUSION)
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.fusion_reactor_3d.recipe",
+                                Constant.id("helium3_fusion_reactor"),
+                                "manual.galacticraft.entry.fusion_reactor_3d.recipe_cap"
                         )
                 )
         ));

@@ -195,11 +195,11 @@ public final class ManualProgressionCatalog {
                                         CheckItem.item("Instalar Link de Dados CommNet", "research_data_link", 1, true),
                                         CheckItem.milestone("Ativar Relé CommNet", ResearchMilestone.COMMNET_RELAY_LOCKED, false)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.INTERPLANETARY_SCIENCE_NETWORK.toString(), "Ver CommNet ›"),
-                        node("o4", 1, "RCS SAFER", "Mochila Propulsora EVA RCS (SAFER)", "eva_rcs_thruster_pack", 53, 50, false, List.of("o2", "o3"),
+                        node("o4", 1, "RCS SAFER", "Mochila Propulsora EVA RCS (SAFER)", "eva_rcs_tank", 53, 50, false, List.of("o2", "o3"),
                                 "Em 0.0G você não pode andar: a mochila SAFER permite manobrar livremente no espaço.",
                                 "Desbloqueia: Voo livre em 0G (WASD + Espaço/Shift + freio Z)",
                                 List.of(
-                                        CheckItem.item("Craftar Mochila Propulsora EVA RCS", "eva_rcs_thruster_pack", 1, true)
+                                        CheckItem.item("Craftar Mochila Propulsora EVA RCS", "eva_rcs_tank", 1, true)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.EARTH_VACUUM_SEALING.toString(), "Ver Pesquisa ›"),
                         node("o5", 1, "Estação 0G", "Implantar Estação Espacial Orbital", "station_core_module", 71, 50, true, List.of("o4"),
                                 "Sua própria Estação na Órbita da Terra funciona como laboratório 0G e apoio lunar.",
@@ -245,7 +245,7 @@ public final class ManualProgressionCatalog {
                                 "Desbloqueia: Ferro Meteórico Comprimido + Chapa T2",
                                 List.of(
                                         CheckItem.item("Coletar Ferro Meteórico Bruto", "raw_meteoric_iron", 4, true),
-                                        CheckItem.item("Prensar Chapa Pesada Tier 2", "tier_2_heavy_duty_plate", 2, false)
+                                        CheckItem.item("Prensar Chapa Pesada Tier 2", "heavy_plating_t2", 2, false)
                                 ), ActionTarget.ATLAS_PLANET, "moon", "Ver Lua no Atlas ›"),
                         node("m4", 2, "Safira/Oliv.", "Minerar Safira Lunar & Olivina", "lunar_sapphire", 32, 80, false, List.of("m1"),
                                 "Safira (Y 4..36) fabrica lentes/espelhos ópticos; Olivina produz Vidro Refratário.",
@@ -261,13 +261,13 @@ public final class ManualProgressionCatalog {
                                         CheckItem.item("Construir Analisador Geológico", "geological_analyzer", 1, true),
                                         CheckItem.item("Construir Infusor a Vácuo", "vacuum_metallurgic_infuser", 1, false)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.LUNAR_VACUUM_METALLURGY.toString(), "Ver Pesquisa ›"),
-                        node("m6", 2, "Rover Lunar", "Montar Rover Lunar Modular", "buggy", 53, 72, false, List.of("m3"),
+                        node("m6", 2, "Rover Lunar", "Montar Rover Lunar Modular", "utility_buggy_chassis", 53, 72, false, List.of("m3"),
                                 "Cruzar crateras a pé gasta muito O2: monte seu primeiro veículo na Bancada de Chassi!",
                                 "Novo Brinquedo: Rover / Buggy Lunar Elétrico",
                                 List.of(
                                         CheckItem.item("Construir Bancada de Veículos", "vehicle_part_fabricator", 1, false),
-                                        CheckItem.item("Montar Buggy / Rover Lunar", "buggy", 1, true)
-                                ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD.toString(), "Ver Oficina 3D ›"),
+                                        CheckItem.item("Montar Buggy / Rover Lunar", "utility_buggy_chassis", 1, true)
+                                ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_VEHICLES_ASSEMBLY.toString(), "Ver Veículos ›"),
                         node("m7", 2, "Mapear Marte", "Observatório Lunar: Mapear Marte", "sapphire_cassegrain_mirror", 72, 38, true, List.of("m5"),
                                 "No vácuo lunar sem nuvens, o Telescópio com Espelho de Safira enxerga Marte e Vênus!",
                                 "Marco MARS_OBSERVED + Atlas de Marte liberado",
@@ -306,12 +306,12 @@ public final class ManualProgressionCatalog {
                                 List.of(
                                         CheckItem.item("Construir Fracionador Atmosférico", "atmospheric_fractionator", 1, true)
                                 ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_CHAIN_SABATIER.toString(), "Ver Cadeia Sabatier ›"),
-                        node("ma4", 3, "Traje T2", "Traje Crio-Térmico (Tier 2)", "isothermal_desh_chestplate", 53, 26, false, List.of("ma2"),
+                        node("ma4", 3, "Traje T2", "Traje Crio-Térmico (Tier 2)", "cryo_thermal_chestplate", 53, 26, false, List.of("ma2"),
                                 "Protege de -220°C até +280°C (15 atm, 55% rad) — obrigatório para Asteroides!",
                                 "Desbloqueia: Sobrevivência criogênica extrema",
                                 List.of(
                                         CheckItem.research("Pesquisar Elastômeros de Desh", ResearchCatalog.MARTIAN_DESH_ELASTOMERS, true),
-                                        CheckItem.item("Forjar Peitoral Isotérmico de Desh", "isothermal_desh_chestplate", 1, true)
+                                        CheckItem.item("Forjar Peitoral Crio-Térmico (T2)", "cryo_thermal_chestplate", 1, true)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.MARTIAN_DESH_ELASTOMERS.toString(), "Ver Pesquisa ›"),
                         node("ma5", 3, "Sabatier ISRU", "Reator Sabatier: Methalox Infinito", "sabatier_chemical_reactor", 53, 74, true, List.of("ma2", "ma3"),
                                 "Converte CO2 + Hidrogênio em Metano líquido e Água — independência total da Terra!",
@@ -320,43 +320,43 @@ public final class ManualProgressionCatalog {
                                         CheckItem.item("Construir Reator Químico Sabatier", "sabatier_chemical_reactor", 1, true),
                                         CheckItem.research("Pesquisar ISRU Sabatier Marciano", ResearchCatalog.MARTIAN_SABATIER_ISRU, true)
                                 ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_CHAIN_SABATIER.toString(), "Ver Cadeia Sabatier ›"),
-                        node("ma6", 3, "Heli & IA", "Helicóptero Coaxial & Núcleo de IA", "vehicle_ai_core", 71, 26, false, List.of("ma4"),
+                        node("ma6", 3, "Heli & IA", "Helicóptero Coaxial & Núcleo de IA", "ai_core_module", 71, 26, false, List.of("ma4"),
                                 "O ar fino de Marte permite rotores coaxiais e rovers autônomos com Núcleo de IA!",
                                 "Novo Brinquedo: Helicóptero Marciano + Rover 6×6 Autônomo",
                                 List.of(
-                                        CheckItem.item("Craftar Núcleo de IA de Veículo", "vehicle_ai_core", 1, false)
-                                ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD.toString(), "Ver Oficina 3D ›"),
+                                        CheckItem.item("Craftar Núcleo de IA de Veículo", "ai_core_module", 1, false)
+                                ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_VEHICLES_AERODYNAMICS.toString(), "Ver Aerodinâmica ›"),
                         node("ma7", 3, "Mapear Externo", "Telescópio: Mapear Sistema Externo", "observatory_telescope", 71, 74, false, List.of("ma5"),
                                 "Revele Júpiter, Saturno, Urano e Netuno no Atlas Estelar!",
                                 "Marco OUTER_PLANET_OBSERVED + Dados dos Gigantes",
                                 List.of(
                                         CheckItem.milestone("Observar Planeta Externo", ResearchMilestone.OUTER_PLANET_OBSERVED, true)
                                 ), ActionTarget.ATLAS_PLANET, "jupiter", "Ver Júpiter no Atlas ›"),
-                        node("ma8", 3, "Raptor & Luas", "Motor Raptor + Fobos/Deimos", "tier_3_heavy_duty_plate", 88, 50, true, List.of("ma5", "ma6", "ma7"),
+                        node("ma8", 3, "Raptor & Luas", "Motor Raptor + Fobos/Deimos", "heavy_plating_t3", 88, 50, true, List.of("ma5", "ma6", "ma7"),
                                 "Motores Methalox pesados liberam Fobos, Deimos e o Cinturão de Asteroides!",
                                 "Desbloqueia Fase 5: Cinturão de Asteroides (0G)",
                                 List.of(
                                         CheckItem.research("Desbloquear Motores Methalox Pesados", ResearchCatalog.METHALOX_HEAVY_ENGINES, true),
-                                        CheckItem.item("Prensar Chapa Pesada Tier 3", "tier_3_heavy_duty_plate", 4, false)
-                                ), ActionTarget.ATLAS_PLANET, "asteroids", "Ver Asteroides ›")
+                                        CheckItem.item("Prensar Chapa Pesada Tier 3", "heavy_plating_t3", 4, false)
+                                ), ActionTarget.ATLAS_PLANET, "asteroid", "Ver Asteroides ›")
                 ));
 
         // STAGE 4: ASTEROIDES 0G (7 missions)
         addStage("asteroid", 4, "FASE 5", "Asteroides", "Aster.", "asteroid", ManualCatalog.ENTRY_ATLAS_ASTEROIDS, 0.60F, 0.67F,
                 "Mineração 0G, Compósitos & Astro Miner", List.of(
-                        node("a1", 4, "Chegada 0G", "Chegada ao Cinturão de Asteroides (0G)", "grapple", 14, 50, true, List.of("ma8"),
+                        node("a1", 4, "Chegada 0G", "Chegada ao Cinturão de Asteroides (0G)", "grapple_hook", 14, 50, true, List.of("ma8"),
                                 "Asteroides flutuam no vácuo -180°C em 0.0G. Use Traje T2 + Gancho + RCS SAFER.",
                                 "Desbloqueia: Prospecção de asteroides C, S e M",
                                 List.of(
-                                        CheckItem.item("Equipar Gancho Grapple", "grapple", 1, true)
-                                ), ActionTarget.ATLAS_PLANET, "asteroids", "Ver Asteroides ›"),
+                                        CheckItem.item("Equipar Gancho Grapple", "grapple_hook", 1, true)
+                                ), ActionTarget.ATLAS_PLANET, "asteroid", "Ver Asteroides ›"),
                         node("a2", 4, "Titânio 0G", "Mineração Industrial de Titânio", "raw_titanium", 33, 28, false, List.of("a1"),
                                 "Asteroides tipo M possuem enormes veios de Ilmenita para cascos ultraleves (-25% massa).",
                                 "Desbloqueia: Titânio Comprimido em escala industrial",
                                 List.of(
                                         CheckItem.item("Coletar Titânio Bruto", "raw_titanium", 16, true),
                                         CheckItem.item("Prensar Titânio Comprimido", "compressed_titanium", 8, false)
-                                ), ActionTarget.ATLAS_PLANET, "asteroids", "Ver Asteroides ›"),
+                                ), ActionTarget.ATLAS_PLANET, "asteroid", "Ver Asteroides ›"),
                         node("a3", 4, "Gelo & LH2", "Gelo Denso & Câmara Criogênica", "dense_ice", 33, 72, false, List.of("a1"),
                                 "Liquefazer Hidrogênio e Oxigênio prepara o salto para propulsão Hydrolox.",
                                 "Desbloqueia: Propelente Criogênico Hydrolox",
@@ -395,11 +395,11 @@ public final class ManualProgressionCatalog {
         // STAGE 5: MERCÚRIO & VÊNUS (8 missions)
         addStage("venus", 4, "FASE 6", "Mercúrio & Vênus", "Vênus", "venus", ManualCatalog.ENTRY_ATLAS_VENUS, 0.71F, 0.33F,
                 "Energia RTG Nuclear, 92 atm & Ácido", List.of(
-                        node("v1", 5, "Sist. Interno", "Chegada ao Sistema Interno", "thermal_tile_tps", 13, 50, true, List.of("a7"),
+                        node("v1", 5, "Sist. Interno", "Chegada ao Sistema Interno", "ablative_heat_tile", 13, 50, true, List.of("a7"),
                                 "Dois mundos extremos em paralelo: Mercúrio dá RTG nuclear; Vênus dá Chumbo e ácido.",
                                 "Abre 2 ramos paralelos: Mercúrio (RTG) e Vênus (92 atm)",
                                 List.of(
-                                        CheckItem.item("Telhas Ablativas TPS preparadas", "thermal_tile_tps", 4, true)
+                                        CheckItem.item("Telhas Ablativas TPS preparadas", "ablative_heat_tile", 4, true)
                                 ), ActionTarget.ATLAS_PLANET, "venus", "Ver Vênus no Atlas ›"),
                         node("v2", 5, "Mercúrio Tório", "Mercúrio: Solar 6.67× & Tório", "mercury_sulfide_ore", 34, 24, false, List.of("v1"),
                                 "Trabalhe na sombra das crateras (+430°C no sol!) para minerar Sulfeto de Tório.",
@@ -502,7 +502,7 @@ public final class ManualProgressionCatalog {
                                 List.of(
                                         CheckItem.item("Montar Reator de Fusão Hélio-3", "helium3_fusion_reactor", 1, true),
                                         CheckItem.research("Pesquisar Fusão MHD Aneutrônica", ResearchCatalog.ZERO_G_ANEUTRONIC_MHD_FUSION, true)
-                                ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_CHAIN_HELIUM3_FUSION.toString(), "Ver Cadeia Fusão ›")
+                                ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_MULTIBLOCK_FUSION_REACTOR.toString(), "Ver Reator 3D ›")
                 ));
 
         // STAGE 7: URANO & NETUNO (6 missions)

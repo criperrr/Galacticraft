@@ -425,7 +425,7 @@ public class AerospaceManualScreen extends Screen {
         int min = (int) (((dayTime % 1000L) * 60) / 1000);
         long sol = (dayTime / 24000L) + 1L;
         PlanetaryEnvironment env = (mc != null && mc.level != null) ? PlanetaryEnvironment.fromLevel(mc.level) : PlanetaryEnvironment.EARTH;
-        String bodyLabel = Component.translatableWithFallback("planet.galacticraft." + env.id().getPath(), env.displayName()).getString();
+        String bodyLabel = localizedBodyName(env);
 
         String leftTxt = String.format(Locale.ROOT, "%02d:%02d  Sol %d • %s (%.2fg)", hour, min, sol, bodyLabel, env.gravityG());
         GCGuiTheme.drawScaledText(g, this.font, Component.literal(leftTxt), this.dispX + 7, this.dispY + 4, 0xFFE2E8F0, 0.72F, 0, this.dispW / 2 + 20);
@@ -466,18 +466,18 @@ public class AerospaceManualScreen extends Screen {
         GCGuiTheme.drawScaledText(g, this.font, Component.literal(stage.twist()), this.bodyX + 8, this.bodyY + 17, 0xFFFFFFFF, 0.78F, 0, leftW - 40);
         GCGuiTheme.drawScaledText(g, this.font, Component.literal(pct + "%"), this.bodyX + leftW - 8, this.bodyY + 10, GCGuiTheme.EMERALD, 0.76F, 2, 32);
 
-        // Mini orbit rail (6 dots)
+        // Mini orbit rail (all 8 Solar System stages!)
         int railY = this.bodyY + 32;
         g.fill(this.bodyX + 12, railY + 3, this.bodyX + leftW - 12, railY + 5, 0x33FFFFFF);
-        int dots = 6;
-        int stepX = Math.max(12, (leftW - 28) / (dots - 1));
+        int dots = ManualProgressionCatalog.stages().size();
+        int stepX = Math.max(10, (leftW - 28) / Math.max(1, dots - 1));
         for (int i = 0; i < dots; i++) {
             int dx = this.bodyX + 14 + i * stepX;
             boolean done = isStageComplete(i);
             boolean now = i == frontierIdx;
             int col = done ? GCGuiTheme.EMERALD : (now ? accent : 0xFF334155);
-            g.fill(dx - 4, railY, dx + 4, railY + 8, now ? col : 0xFF0E1726);
-            GCGuiTheme.drawOutline(g, dx - 4, railY, 8, 8, col);
+            g.fill(dx - 3, railY, dx + 4, railY + 7, now ? col : 0xFF0E1726);
+            GCGuiTheme.drawOutline(g, dx - 3, railY, 7, 7, col);
         }
 
         // Dynamic concrete mission rows inside widget (fills cleanly with no awkward blank gap)
@@ -518,7 +518,7 @@ public class AerospaceManualScreen extends Screen {
         Minecraft mc = this.minecraft;
         PlanetaryEnvironment curEnv = (mc != null && mc.level != null) ? PlanetaryEnvironment.fromLevel(mc.level) : PlanetaryEnvironment.EARTH;
         String curPath = curEnv.id().getPath();
-        String curName = Component.translatableWithFallback("planet.galacticraft." + curPath, curEnv.displayName()).getString();
+        String curName = localizedBodyName(curEnv);
 
         int cubeBox = Math.min(38, w2H - 10);
         int cbx = this.bodyX + 7;
@@ -844,44 +844,52 @@ public class AerospaceManualScreen extends Screen {
             }));
         }
 
-        // Bottom Half: Compact Selected Mission Detail Card
+        // Bottom Half: Scrollable Selected Mission Detail Card
         int detY = treeY + treeH + 4;
-        int detH = Math.max(40, dy + dh - detY - 4);
+        int btnY = dy + dh - 19;
+        int detScrollH = Math.max(24, btnY - detY - 4);
         MissionStatus selSt = evaluateMissionStatus(selected);
         int stCol = selSt == MissionStatus.DONE ? GCGuiTheme.EMERALD : (selSt == MissionStatus.AVAILABLE ? accent : GCGuiTheme.AMBER);
-        String stLabel = selSt == MissionStatus.DONE ? "✔ CONCLUÍDA" : (selSt == MissionStatus.AVAILABLE ? "▶ DISPONÍVEL" : "🔒 BLOQUEADA");
+        String stLabel = selSt == MissionStatus.DONE ? "✔ CONCLUÍDA" : (selSt == MissionStatus.AVAILABLE ? "▶ DISPONÍVEL" : "[X] BLOQUEADA");
 
-        GCGuiTheme.drawScaledText(g, this.font, Component.literal(stLabel), dx + 7, detY, stCol, 0.64F, 0, dw - 14);
-        GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.title()), dx + 7, detY + 9, 0xFFFFFFFF, 0.76F, 0, dw - 14);
+        int detailContentH = 22 + selected.checklist().size() * 12 + 30;
+        float maxDetailScroll = Math.max(0.0F, detailContentH - detScrollH);
+        this.missionDetailScroll = Mth.clamp(this.missionDetailScroll, 0.0F, maxDetailScroll);
 
-        int cy = detY + 21;
-        // Live checklist items (checks REAL player inventory + ClientResearchCache!)
-        for (ManualProgressionCatalog.CheckItem item : selected.checklist()) {
-            if (cy + 11 > dy + dh - 26) {
-                break;
+        g.flush();
+        g.enableScissor(dx + 2, detY, dx + dw - 2, detY + detScrollH);
+        try {
+            int cy = detY - Math.round(this.missionDetailScroll);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(stLabel), dx + 7, cy, stCol, 0.64F, 0, dw - 18);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.title()), dx + 7, cy + 9, 0xFFFFFFFF, 0.76F, 0, dw - 18);
+            cy += 21;
+
+            // Live checklist items (checks REAL player inventory + ClientResearchCache!)
+            for (ManualProgressionCatalog.CheckItem item : selected.checklist()) {
+                int owned = evaluateCheckProgress(item);
+                boolean ok = owned >= item.needCount();
+                int rowCol = ok ? GCGuiTheme.EMERALD : (item.critical() ? 0xFFFCA5A5 : 0xFFCBD5E1);
+                g.fill(dx + 6, cy, dx + dw - 9, cy + 10, 0x5508101E);
+                String prefix = ok ? "✔ " : (item.critical() ? "! " : "○ ");
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(prefix + item.label()), dx + 9, cy + 2, rowCol, 0.64F, 0, dw - 46);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(Math.min(owned, item.needCount()) + "/" + item.needCount()), dx + dw - 12, cy + 2, ok ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER, 0.64F, 2, 26);
+                cy += 12;
             }
-            int owned = evaluateCheckProgress(item);
-            boolean ok = owned >= item.needCount();
-            int rowCol = ok ? GCGuiTheme.EMERALD : (item.critical() ? 0xFFFCA5A5 : 0xFFCBD5E1);
-            g.fill(dx + 6, cy, dx + dw - 6, cy + 10, 0x5508101E);
-            String prefix = ok ? "✔ " : (item.critical() ? "! " : "○ ");
-            GCGuiTheme.drawScaledText(g, this.font, Component.literal(prefix + item.label()), dx + 9, cy + 2, rowCol, 0.64F, 0, dw - 44);
-            GCGuiTheme.drawScaledText(g, this.font, Component.literal(Math.min(owned, item.needCount()) + "/" + item.needCount()), dx + dw - 9, cy + 2, ok ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER, 0.64F, 2, 26);
-            cy += 12;
-        }
 
-        if (cy + 18 < dy + dh - 22) {
             g.fill(dx + 6, cy, dx + 8, cy + 12, GCGuiTheme.AMBER);
-            GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.whyGate()), dx + 11, cy + 2, 0xFFCBD5E1, 0.62F, 0, dw - 18);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.whyGate()), dx + 11, cy + 2, 0xFFCBD5E1, 0.62F, 0, dw - 22);
             cy += 14;
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("✦ " + selected.unlocksToy()), dx + 7, cy, 0xFFA7F3D0, 0.62F, 0, dw - 18);
+            g.flush();
+        } finally {
+            g.disableScissor();
         }
-        if (cy + 10 < dy + dh - 20) {
-            GCGuiTheme.drawScaledText(g, this.font, Component.literal("✦ " + selected.unlocksToy()), dx + 7, cy, 0xFFA7F3D0, 0.62F, 0, dw - 14);
+        if (maxDetailScroll > 1.0F) {
+            ManualTabletTheme.drawScrollbar(g, dx + dw - 5, detY, detScrollH, this.missionDetailScroll / maxDetailScroll, (float) detScrollH / detailContentH, false, accent);
         }
 
         // Bottom action buttons: Primary Action + Pin HUD
-        int btnY = dy + dh - 19;
-        int pinW = 36;
+        int pinW = 38;
         int actW = Math.max(40, dw - pinW - 16);
         boolean actHov = inRect(mouseX, mouseY, dx + 6, btnY, actW, 14);
         ManualTabletTheme.drawActionButton(g, dx + 6, btnY, actW, 14, actHov, true, accent);
@@ -891,7 +899,7 @@ public class AerospaceManualScreen extends Screen {
         int pinX = dx + 10 + actW;
         boolean pinHov = inRect(mouseX, mouseY, pinX, btnY, pinW, 14);
         ManualTabletTheme.drawActionButton(g, pinX, btnY, pinW, 14, pinHov, false, accent);
-        GCGuiTheme.drawScaledText(g, this.font, Component.literal("📌 HUD"), pinX + pinW / 2, btnY + 4, 0xFFE2E8F0, 0.66F, 1, pinW - 4);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal("+ HUD"), pinX + pinW / 2, btnY + 4, 0xFFE2E8F0, 0.66F, 1, pinW - 4);
         this.contentZones.add(new ClickZone(pinX, btnY, pinW, 14, () -> pinMissionToHud(selected)));
     }
 
@@ -947,7 +955,7 @@ public class AerospaceManualScreen extends Screen {
                 String title = Component.translatable(entry.titleKey()).getString();
                 int tx = cx + 10 + cubeSz;
                 GCGuiTheme.drawScaledText(g, this.font, Component.literal(title), tx, cy + 7, 0xFFFFFFFF, 0.74F, 0, cardW - cubeSz - 14);
-                String status = isHere ? "AQUI" : (discovered ? prec.precisionPct() + "%" : "?");
+                String status = isHere ? Component.translatable("manual.galacticraft.home.here").getString() : (discovered ? prec.precisionPct() + "%" : "?");
                 int sCol = isHere ? GCGuiTheme.EMERALD : (discovered ? accent : GCGuiTheme.AMBER);
                 GCGuiTheme.drawScaledText(g, this.font, Component.literal(status), tx, cy + 18, sCol, 0.68F, 0, cardW - cubeSz - 14);
 
@@ -998,7 +1006,7 @@ public class AerospaceManualScreen extends Screen {
                 g, this.font, bodyPath, x + leftW * 0.5F, y + h * 0.5F + 2.0F, cubeHalf,
                 0.785F + this.animSeconds * 0.26F + this.planetInspectorYawOffset, discovered, true
         );
-        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.multiblock.drag_hint"), x + leftW / 2, y + h - 12, 0xFF94A3B8, 0.62F, 1, leftW - 8);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.atlas.drag_hint"), x + leftW / 2, y + h - 12, 0xFF94A3B8, 0.62F, 1, leftW - 8);
 
         // Right 62%: Ore Stratigraphy & Live Telemetry Chart
         int rx = x + leftW + 6;
@@ -1513,37 +1521,48 @@ public class AerospaceManualScreen extends Screen {
             }
             GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.ready_hint"), x + prevW / 2, y + h / 2 - 4, 0xFFFFFFFF, 0.78F, 1, prevW - 16);
 
-            // Right: Optical Settings + Launch Fullscreen Camera Shutter
+            // Right: Optical Settings + Launch Fullscreen Camera Shutter (adaptive for compact heights)
             int cx = x + prevW + 6;
             ManualTabletTheme.drawBevelPane(g, cx, y, ctrlW, h, 0xDD0B1322, 0x667DA5D2);
-            int cy = y + 8;
+            boolean tight = h < 155;
+            int cy = y + (tight ? 5 : 8);
             GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.filter"), cx + 7, cy, 0xFF94A3B8, 0.66F, 0, ctrlW - 14);
-            cy += 11;
+            cy += tight ? 9 : 11;
             int fx = cx + 7;
             for (TabletPhotoAlbumManager.OpticalFilter f : TabletPhotoAlbumManager.OpticalFilter.values()) {
-                int fw = Math.max(26, Math.round(this.font.width(f.label()) * 0.64F) + 8);
+                int fw = Math.max(26, Math.round(this.font.width(f.label()) * 0.62F) + 7);
                 if (fx + fw > cx + ctrlW - 6) {
                     fx = cx + 7;
-                    cy += 15;
+                    cy += tight ? 13 : 15;
                 }
                 boolean act = f == this.camFilter;
-                boolean hov = inRect(mouseX, mouseY, fx, cy, fw, 13);
-                ManualTabletTheme.drawActionButton(g, fx, cy, fw, 13, hov, act, accent);
-                GCGuiTheme.drawScaledText(g, this.font, Component.literal(f.label()), fx + fw / 2, cy + 4, 0xFFFFFFFF, 0.62F, 1, fw - 4);
-                this.contentZones.add(new ClickZone(fx, cy, fw, 13, () -> this.camFilter = f));
+                boolean hov = inRect(mouseX, mouseY, fx, cy, fw, 12);
+                ManualTabletTheme.drawActionButton(g, fx, cy, fw, 12, hov, act, accent);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(f.label()), fx + fw / 2, cy + 3, 0xFFFFFFFF, 0.60F, 1, fw - 4);
+                this.contentZones.add(new ClickZone(fx, cy, fw, 12, () -> this.camFilter = f));
                 fx += fw + 3;
             }
-            cy += 20;
+            cy += tight ? 15 : 18;
 
-            cy = drawSettingsToggleRow(g, cx + 7, cy, ctrlW - 14, Component.translatable("manual.galacticraft.camera.grid"), this.camGrid, () -> this.camGrid = !this.camGrid);
-            cy = drawSettingsToggleRow(g, cx + 7, cy, ctrlW - 14, Component.translatable("manual.galacticraft.camera.stamp"), this.camStamp, () -> this.camStamp = !this.camStamp);
-            drawSettingsToggleRow(g, cx + 7, cy, ctrlW - 14, Component.translatable("manual.galacticraft.camera.selfie"), this.camSelfie, () -> this.camSelfie = !this.camSelfie);
+            int btnY = y + h - (tight ? 20 : 24);
+            int rowStep = tight ? 15 : 19;
+            if (cy + 14 <= btnY) {
+                drawCompactToggleRow(g, cx + 7, cy, ctrlW - 14, tight ? 13 : 16, Component.translatable("manual.galacticraft.camera.grid"), this.camGrid, () -> this.camGrid = !this.camGrid);
+                cy += rowStep;
+            }
+            if (cy + 14 <= btnY) {
+                drawCompactToggleRow(g, cx + 7, cy, ctrlW - 14, tight ? 13 : 16, Component.translatable("manual.galacticraft.camera.stamp"), this.camStamp, () -> this.camStamp = !this.camStamp);
+                cy += rowStep;
+            }
+            if (cy + 14 <= btnY) {
+                drawCompactToggleRow(g, cx + 7, cy, ctrlW - 14, tight ? 13 : 16, Component.translatable("manual.galacticraft.camera.selfie"), this.camSelfie, () -> this.camSelfie = !this.camSelfie);
+            }
 
-            int btnY = y + h - 24;
-            boolean openHov = inRect(mouseX, mouseY, cx + 7, btnY, ctrlW - 14, 18);
-            ManualTabletTheme.drawActionButton(g, cx + 7, btnY, ctrlW - 14, 18, openHov, true, accent);
-            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.launch_btn"), cx + ctrlW / 2, btnY + 6, 0xFFFFFFFF, 0.74F, 1, ctrlW - 20);
-            this.contentZones.add(new ClickZone(cx + 7, btnY, ctrlW - 14, 18, () -> {
+            int btnH = tight ? 16 : 18;
+            boolean openHov = inRect(mouseX, mouseY, cx + 7, btnY, ctrlW - 14, btnH);
+            ManualTabletTheme.drawActionButton(g, cx + 7, btnY, ctrlW - 14, btnH, openHov, true, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.launch_btn"), cx + ctrlW / 2, btnY + (btnH - 6) / 2, 0xFFFFFFFF, 0.72F, 1, ctrlW - 20);
+            this.contentZones.add(new ClickZone(cx + 7, btnY, ctrlW - 14, btnH, () -> {
                 AstroCamController.enter(this.camFilter, this.camGrid, this.camStamp, this.camSelfie);
             }));
             return;
@@ -1681,6 +1700,9 @@ public class AerospaceManualScreen extends Screen {
         } finally {
             g.disableScissor();
         }
+        if (maxScroll > 1.0F) {
+            ManualTabletTheme.drawScrollbar(g, x + w - 5, gridY, gridH, this.galleryScroll / maxScroll, (float) gridH / totalH, false, accent);
+        }
     }
 
     // =========================================================================
@@ -1714,7 +1736,7 @@ public class AerospaceManualScreen extends Screen {
             int cols = 4;
             int gap = 5;
             int swW = (rw - 16 - gap * (cols - 1)) / cols;
-            int swH = Math.min(34, Math.max(22, (h - 76) / 2));
+            int swH = Math.min(32, Math.max(18, (h - 86) / 2));
             for (int i = 0; i < TabletPreferences.WALLPAPERS.size(); i++) {
                 TabletPreferences.WallpaperPreset wp = TabletPreferences.WALLPAPERS.get(i);
                 int sx = rx + 8 + (i % cols) * (swW + gap);
@@ -1730,9 +1752,9 @@ public class AerospaceManualScreen extends Screen {
                 this.contentZones.add(new ClickZone(sx, sy, swW, swH, () -> TabletPreferences.setWallpaperId(wp.id())));
             }
 
-            int accY = y + 24 + (swH + gap) * 2;
+            int accY = y + 22 + (swH + gap) * 2;
             GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.settings.accent"), rx + 8, accY, 0xFF94A3B8, 0.68F, 0, rw - 16);
-            int dotY = accY + 11;
+            int dotY = accY + 10;
             for (int i = 0; i < TabletPreferences.ACCENT_PALETTE.length; i++) {
                 int col = TabletPreferences.ACCENT_PALETTE[i];
                 int dx = rx + 8 + i * 20;
@@ -1742,9 +1764,9 @@ public class AerospaceManualScreen extends Screen {
                 this.contentZones.add(new ClickZone(dx - 1, dotY - 1, 16, 16, () -> TabletPreferences.setAccentColor(col)));
             }
 
-            int compY = dotY + 20;
-            if (compY + 18 < y + h) {
-                drawSettingsToggleRow(g, rx + 8, compY, rw - 16, Component.translatable("manual.galacticraft.settings.compact"), TabletPreferences.compactLayout(), () -> {
+            int compY = dotY + 19;
+            if (compY + 15 < y + h) {
+                drawCompactToggleRow(g, rx + 8, compY, rw - 16, 15, Component.translatable("manual.galacticraft.settings.compact"), TabletPreferences.compactLayout(), () -> {
                     TabletPreferences.setCompactLayout(!TabletPreferences.compactLayout());
                     computeLayout();
                 });
@@ -1753,7 +1775,11 @@ public class AerospaceManualScreen extends Screen {
             int cy = y + 10;
             cy = drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.pinned_hud"), TabletPreferences.showPinnedHud(), () -> TabletPreferences.setShowPinnedHud(!TabletPreferences.showPinnedHud()));
             cy = drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.tooltip_hint"), TabletPreferences.tooltipKeyHint(), () -> TabletPreferences.setTooltipKeyHint(!TabletPreferences.tooltipKeyHint()));
-            drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.ui_sounds"), TabletPreferences.uiSounds(), () -> TabletPreferences.setUiSounds(!TabletPreferences.uiSounds()));
+            cy = drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.ui_sounds"), TabletPreferences.uiSounds(), () -> TabletPreferences.setUiSounds(!TabletPreferences.uiSounds()));
+            drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.compact"), TabletPreferences.compactLayout(), () -> {
+                TabletPreferences.setCompactLayout(!TabletPreferences.compactLayout());
+                computeLayout();
+            });
         } else {
             int cy = y + 10;
             cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Modelo", "Aerospace Pad Mk.V", 0xFFFFFFFF);
@@ -1765,12 +1791,16 @@ public class AerospaceManualScreen extends Screen {
     }
 
     private int drawSettingsToggleRow(GuiGraphics g, int x, int y, int w, Component label, boolean on, Runnable onToggle) {
-        g.fill(x, y, x + w, y + 17, 0x88060B15);
-        GCGuiTheme.drawOutline(g, x, y, w, 17, 0x447DA5D2);
-        GCGuiTheme.drawScaledText(g, this.font, label, x + 6, y + 6, 0xFFE2E8F0, 0.68F, 0, w - 38);
-        ManualTabletTheme.drawToggleSwitch(g, x + w - 28, y + 3, on);
-        this.contentZones.add(new ClickZone(x, y, w, 17, onToggle));
+        drawCompactToggleRow(g, x, y, w, 17, label, on, onToggle);
         return y + 21;
+    }
+
+    private void drawCompactToggleRow(GuiGraphics g, int x, int y, int w, int h, Component label, boolean on, Runnable onToggle) {
+        g.fill(x, y, x + w, y + h, 0x88060B15);
+        GCGuiTheme.drawOutline(g, x, y, w, h, 0x447DA5D2);
+        GCGuiTheme.drawScaledText(g, this.font, label, x + 6, y + (h - 6) / 2, 0xFFE2E8F0, 0.68F, 0, w - 38);
+        ManualTabletTheme.drawToggleSwitch(g, x + w - 28, y + (h - 11) / 2, on);
+        this.contentZones.add(new ClickZone(x, y, w, h, onToggle));
     }
 
     private int drawAboutRow(GuiGraphics g, int x, int y, int w, String k, String v, int valCol) {
@@ -1882,6 +1912,17 @@ public class AerospaceManualScreen extends Screen {
             String title = Component.translatable(e.titleKey()).getString();
             all.add(new SpotlightHit("OFICINA", 0xFFF59E0B, title, "Oficina 3D & Receitas", normalizeSearch(title + " " + e.id().getPath()),
                     () -> {
+                        this.workshopFilter = 0;
+                        this.selectedWorkshopEntryId = e.id();
+                        this.workshopDetailScroll = 0.0F;
+                        navigateTo(TabletApp.WORKSHOP);
+                    }));
+        }
+        for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.MATERIALS)) {
+            String title = Component.translatable(e.titleKey()).getString();
+            all.add(new SpotlightHit("LIGAS", 0xFF34D399, title, "Materiais & Simulador", normalizeSearch(title + " " + e.id().getPath()),
+                    () -> {
+                        this.workshopFilter = 0;
                         this.selectedWorkshopEntryId = e.id();
                         this.workshopDetailScroll = 0.0F;
                         navigateTo(TabletApp.WORKSHOP);
@@ -1983,14 +2024,22 @@ public class AerospaceManualScreen extends Screen {
                     return true;
                 }
             } else if (this.activeApp == TabletApp.WORKSHOP) {
-                if (this.flightCalc.mouseClicked(mouseX, mouseY, button)) {
-                    playUiClick();
-                    return true;
-                }
-                Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
-                if (mb != null && mb.mouseClicked(mouseX, mouseY, button)) {
-                    playUiClick();
-                    return true;
+                int cw = this.bodyW - 12;
+                int leftW = Math.max(96, Math.round(cw * 0.34F));
+                int rx = this.bodyX + 6 + leftW + 6;
+                int rw = cw - leftW - 6;
+                int ry = this.bodyY + 25;
+                int rh = Math.max(40, this.bodyH - 30);
+                if (inRect(mouseX, mouseY, rx, ry, rw, rh)) {
+                    if (this.flightCalc.mouseClicked(mouseX, mouseY, button)) {
+                        playUiClick();
+                        return true;
+                    }
+                    Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
+                    if (mb != null && mb.mouseClicked(mouseX, mouseY, button)) {
+                        playUiClick();
+                        return true;
+                    }
                 }
             } else if (this.activeApp == TabletApp.PLANET_INSPECTOR) {
                 int leftW = Math.max(96, Math.round((this.bodyW - 12) * 0.38F));
@@ -2010,7 +2059,13 @@ public class AerospaceManualScreen extends Screen {
             }
         }
         if (button == 1 && !this.spotlightOpen && this.activeApp == TabletApp.WORKSHOP) {
-            if (this.flightCalc.mouseClicked(mouseX, mouseY, button)) {
+            int cw = this.bodyW - 12;
+            int leftW = Math.max(96, Math.round(cw * 0.34F));
+            int rx = this.bodyX + 6 + leftW + 6;
+            int rw = cw - leftW - 6;
+            int ry = this.bodyY + 25;
+            int rh = Math.max(40, this.bodyH - 30);
+            if (inRect(mouseX, mouseY, rx, ry, rw, rh) && this.flightCalc.mouseClicked(mouseX, mouseY, button)) {
                 playUiClick();
                 return true;
             }
@@ -2056,6 +2111,10 @@ public class AerospaceManualScreen extends Screen {
         if (this.activeApp == TabletApp.RESEARCH && this.researchWidget.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
+        if (this.activeApp == TabletApp.PROGRESSION && this.solarDrawerOpen) {
+            this.missionDetailScroll = Math.max(0.0F, this.missionDetailScroll + delta);
+            return true;
+        }
         if (this.activeApp == TabletApp.ATLAS) {
             this.atlasGridScroll = Math.max(0.0F, this.atlasGridScroll + delta);
             return true;
@@ -2065,7 +2124,7 @@ public class AerospaceManualScreen extends Screen {
             return true;
         }
         if (this.activeApp == TabletApp.WORKSHOP) {
-            int leftW = Math.max(90, Math.round((this.bodyW - 12) * 0.34F));
+            int leftW = Math.max(96, Math.round((this.bodyW - 12) * 0.34F));
             if (mouseX < this.bodyX + 6 + leftW) {
                 this.workshopListScroll = Math.max(0.0F, this.workshopListScroll + delta);
             } else {
@@ -2179,6 +2238,7 @@ public class AerospaceManualScreen extends Screen {
             this.selectedAtlasEntryId = entry.id();
             navigateTo(TabletApp.PLANET_INSPECTOR);
         } else if (entry.tab() == ManualTab.MACHINES || entry.tab() == ManualTab.MATERIALS) {
+            this.workshopFilter = 0;
             this.selectedWorkshopEntryId = entry.id();
             this.workshopDetailScroll = 0.0F;
             navigateTo(TabletApp.WORKSHOP);
@@ -2191,7 +2251,8 @@ public class AerospaceManualScreen extends Screen {
     }
 
     private void openPlanetInspectorByPath(@NotNull String bodyPath) {
-        String norm = "overworld".equals(bodyPath) ? "earth" : ("asteroid".equals(bodyPath) ? "asteroids" : bodyPath);
+        String norm = "overworld".equalsIgnoreCase(bodyPath) ? "earth"
+                : ("asteroids".equalsIgnoreCase(bodyPath) ? "asteroid" : bodyPath);
         for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.ATLAS)) {
             Optional<ManualPage.PlanetStratigraphyPage> st = findStratigraphyPage(e);
             if (st.isPresent() && (st.get().bodyId().getPath().equalsIgnoreCase(norm) || st.get().bodyId().getPath().equalsIgnoreCase(bodyPath))) {
@@ -2211,6 +2272,7 @@ public class AerospaceManualScreen extends Screen {
             case WORKSHOP -> {
                 ResourceLocation id = ResourceLocation.tryParse(node.actionArg());
                 if (id != null) {
+                    this.workshopFilter = 0;
                     this.selectedWorkshopEntryId = id;
                     this.workshopDetailScroll = 0.0F;
                 }
@@ -2396,6 +2458,12 @@ public class AerospaceManualScreen extends Screen {
         if (x1 > x0 && y1 > y0) {
             zones.add(new ClickZone(x0, y0, x1 - x0, y1 - y0, action));
         }
+    }
+
+    private static String localizedBodyName(@NotNull PlanetaryEnvironment env) {
+        String path = env.id().getPath();
+        return Component.translatableWithFallback("planet.galacticraft." + path,
+                Component.translatableWithFallback("moon.galacticraft." + path, env.displayName()).getString()).getString();
     }
 
     private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
