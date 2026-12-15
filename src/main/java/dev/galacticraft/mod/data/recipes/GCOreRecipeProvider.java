@@ -78,7 +78,7 @@ public class GCOreRecipeProvider extends FabricRecipeProvider {
         oreSmeltingAndBlasting(output, List.of(GCItems.RAW_MAGNESIUM, GCBlocks.SATURN_MAGNESIUM_ORE, GCBlocks.TITAN_MAGNESIUM_ORE, GCBlocks.ENCELADUS_MAGNESIUM_ORE), GCItems.MAGNESIUM_INGOT, 1.0f, 100);
         oreSmeltingAndBlasting(output, List.of(GCBlocks.URANUS_DIAMOND_BEARING_ROCK, GCBlocks.TITANIA_LONSDALEITE_ORE), GCItems.LONSDALEITE_GEM, 1.5f, 120);
         oreSmeltingAndBlasting(output, List.of(GCItems.RAW_URANIUM, GCBlocks.URANUS_URANIUM_ORE, GCBlocks.TITANIA_URANIUM_ORE, GCBlocks.OBERON_URANIUM_ORE), GCItems.URANIUM_INGOT, 1.2f, 120);
-        oreSmeltingAndBlasting(output, List.of(GCBlocks.NEPTUNE_ABYSSAL_MANTLE_ROCK, GCBlocks.TRITON_SUPERIONIC_ORE), GCItems.SUPERIONIC_ICE_CRYSTAL, 1.5f, 120);
+        oreSmeltingAndBlasting(output, List.of(GCBlocks.NEPTUNE_ABYSSAL_MANTLE_ROCK, GCBlocks.TRITON_SUPERIONIC_ORE, GCBlocks.URANUS_SUPERIONIC_MANTLE_ROCK), GCItems.SUPERIONIC_ICE_CRYSTAL, 1.5f, 120);
         oreSmeltingAndBlasting(output, List.of(GCBlocks.TITAN_IRON_ORE), Items.IRON_INGOT, 0.7f, 100);
         oreSmeltingAndBlasting(output, List.of(GCBlocks.TITAN_SILICON_ORE), GCItems.SILICON, 0.2f, 100);
 

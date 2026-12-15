@@ -57,6 +57,7 @@ public final class ClientResearchCache {
     private static List<String> relaySummaries = List.of();
     private static List<String> experimentLog = List.of();
     private static boolean initialSyncReceived = false;
+    private static int revision = 0;
 
     static {
         reset();
@@ -145,11 +146,13 @@ public final class ClientResearchCache {
         for (String f : lockedPartOverrides) {
             LOCKED_PART_OVERRIDES.add(f.toLowerCase(java.util.Locale.ROOT));
         }
+        revision++;
         return newlyUnlocked;
     }
 
     public static void reset() {
         initialSyncReceived = false;
+        revision++;
         sciencePoints = 0;
         totalScienceEarned = 0;
         quantumArchiveBoost = false;
@@ -172,6 +175,10 @@ public final class ClientResearchCache {
 
     public static int sciencePoints() {
         return sciencePoints;
+    }
+
+    public static int revision() {
+        return revision;
     }
 
     public static int totalScienceEarned() {

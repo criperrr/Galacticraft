@@ -737,7 +737,7 @@ public final class ManualCatalog {
         list.add(planetEntry(ENTRY_ATLAS_EARTH, 1, 10, GCCelestialBodies.EARTH.location(), Constant.id("niobium_ore"), Optional.empty(), "manual.galacticraft.hint.default",
                 "manual.galacticraft.atlas.earth.title", "manual.galacticraft.atlas.earth.hazards",
                 List.of(
-                        ore(Constant.id("aluminum_ore"), "block.galacticraft.aluminum_ore", 8, 64, 1.4, 0xFFD8E2EC),
+                        ore(Constant.id("aluminum_ore"), "block.galacticraft.aluminum_ore", -64, 32, 1.4, 0xFFD8E2EC),
                         ore(Constant.id("tin_ore"), "block.galacticraft.tin_ore", -16, 48, 1.3, 0xFFC0CBD6),
                         ore(Constant.id("silicon_ore"), "block.galacticraft.silicon_ore", -48, 24, 1.0, 0xFF7B8AA0),
                         ore(Constant.id("niobium_ore"), "block.galacticraft.niobium_ore", -56, 16, 0.8, 0xFF5FA8D3)
@@ -748,7 +748,7 @@ public final class ManualCatalog {
                 List.of(
                         ore(Constant.id("moon_copper_ore"), "block.galacticraft.moon_copper_ore", 12, 72, 1.5, 0xFFD97742),
                         ore(Constant.id("moon_ilmenite_ore"), "block.galacticraft.moon_ilmenite_ore", -16, 44, 3.0, 0xFF60A5FA),
-                        ore(Constant.id("lunar_sapphire_ore"), "block.galacticraft.lunar_sapphire_ore", -44, 18, 1.8, 0xFF3B82F6),
+                        ore(Constant.id("lunar_sapphire_ore"), "block.galacticraft.lunar_sapphire_ore", 4, 36, 1.8, 0xFF3B82F6),
                         ore(Constant.id("olivine_basalt"), "block.galacticraft.olivine_basalt", -56, 20, 2.2, 0xFF84CC16)
                 )));
 
@@ -844,7 +844,7 @@ public final class ManualCatalog {
                 "manual.galacticraft.atlas.europa.title", "manual.galacticraft.atlas.europa.hazards",
                 List.of(
                         ore(Constant.id("dense_ice"), "block.galacticraft.dense_ice", 24, 96, 3.8, 0xFF7DD3FC),
-                        ore(Constant.id("niobium_ore"), "block.galacticraft.niobium_ore", -48, 80, 1.8, 0xFF60A5FA)
+                        ore(Constant.id("niobium_ore"), "block.galacticraft.niobium_ore", -64, -28, 1.8, 0xFF60A5FA)
                 )));
 
         list.add(planetEntry(ENTRY_ATLAS_GANYMEDE, 4, 150, Constant.id("ganymede"), Constant.id("niobium_ore"), Optional.empty(), "manual.galacticraft.hint.outer_ephemeris",
