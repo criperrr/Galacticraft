@@ -468,8 +468,7 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.launch_pad_3d.mb_title",
                                 "manual.galacticraft.entry.launch_pad_3d.caption",
                                 List.of(
-                                        List.of("PPP", "PPP", "PPP"),
-                                        List.of("   ", "   ", "  F")
+                                        List.of("PPP ", "PPPF", "PPP ")
                                 ),
                                 orderedPalette(
                                         "P", Constant.id("rocket_launch_pad"),
@@ -523,13 +522,14 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.airlock_3d.caption",
                                 List.of(
                                         List.of("FFFF"),
-                                        List.of("F  F"),
-                                        List.of("F  F"),
+                                        List.of("FSSF"),
+                                        List.of("FSSF"),
                                         List.of("FCFF")
                                 ),
                                 orderedPalette(
                                         "F", Constant.id("air_lock_frame"),
-                                        "C", Constant.id("air_lock_controller")
+                                        "C", Constant.id("air_lock_controller"),
+                                        "S", Constant.id("air_lock_seal")
                                 )
                         ),
                         new ManualPage.TextPage(
@@ -556,8 +556,7 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.solar_panel_3d.mb_title",
                                 "manual.galacticraft.entry.solar_panel_3d.caption",
                                 List.of(
-                                        List.of(" B ", " W ", " E "),
-                                        List.of("   ", "   ", "   ")
+                                        List.of("BWE")
                                 ),
                                 orderedPalette(
                                         "B", Constant.id("basic_solar_panel"),
@@ -589,14 +588,13 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.cryo_3d.mb_title",
                                 "manual.galacticraft.entry.cryo_3d.caption",
                                 List.of(
-                                        List.of("M M", " C ", "M M"),
-                                        List.of("   ", " P ", "   "),
-                                        List.of("   ", " P ", "   ")
+                                        List.of("C"),
+                                        List.of("P"),
+                                        List.of("P")
                                 ),
                                 orderedPalette(
                                         "C", Constant.id("cryogenic_chamber"),
-                                        "P", Constant.id("cryogenic_chamber_part"),
-                                        "M", Constant.id("oxygen_storage_module")
+                                        "P", Constant.id("cryogenic_chamber_part")
                                 )
                         )
                 )

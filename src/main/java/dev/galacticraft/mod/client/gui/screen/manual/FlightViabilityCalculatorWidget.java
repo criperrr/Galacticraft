@@ -284,8 +284,12 @@ public final class FlightViabilityCalculatorWidget {
         }
     }
 
+    public void resetBounds() {
+        this.lastW = 0;
+    }
+
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0 && button != 1) {
+        if ((button != 0 && button != 1) || this.lastW <= 0) {
             return false;
         }
         int dir = button == 0 ? 1 : -1;

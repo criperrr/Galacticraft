@@ -23,10 +23,12 @@
 package dev.galacticraft.mod.client.gui.screen.manual;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile;
 import dev.galacticraft.mod.attachments.ManualReaderAttachment;
 import dev.galacticraft.mod.client.GCKeyBinds;
 import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.content.rocket.part.RocketMaterialRegistry;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.manual.ManualCatalog;
 import dev.galacticraft.mod.manual.ManualEntry;
@@ -211,9 +213,11 @@ public class AerospaceManualScreen extends Screen {
 
     // Workshop 3D
     private @Nullable ResourceLocation selectedWorkshopEntryId = ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD;
+    private int workshopFilter = 0; // 0=All, 1=3D Multiblocks, 2=Machines/Flows, 3=Materials
     private float workshopListScroll = 0.0F;
     private float workshopDetailScroll = 0.0F;
     private final Map<ResourceLocation, Multiblock3DRendererWidget> multiblockWidgets = new HashMap<>();
+    private final FlightViabilityCalculatorWidget flightCalc = new FlightViabilityCalculatorWidget();
 
     // AstroCam (Camera & Gallery)
     private boolean cameraGalleryMode = false;
@@ -347,6 +351,7 @@ public class AerospaceManualScreen extends Screen {
         this.frameStatusCache.clear();
         this.pendingTooltip = null;
         this.researchWidget.resetBounds();
+        this.flightCalc.resetBounds();
         for (Multiblock3DRendererWidget mb : this.multiblockWidgets.values()) {
             mb.resetBounds();
         }
@@ -1023,39 +1028,70 @@ public class AerospaceManualScreen extends Screen {
     }
 
     // =========================================================================
-    // APP 3: OFICINA 3D (3D MULTIBLOCKS, LIVE RECIPES & CHEMICAL FLOWS)
+    // APP 3: OFICINA 3D (3D MULTIBLOCKS, LIVE RECIPES, INFUSERS & MATERIALS)
     // =========================================================================
     private void renderWorkshopApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
-        List<ManualEntry> entries = new ArrayList<>(ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES));
-        entries.addAll(ManualManager.INSTANCE.entriesForTab(ManualTab.MATERIALS));
-        if (entries.isEmpty()) {
+        List<ManualEntry> allEntries = new ArrayList<>(ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES));
+        allEntries.addAll(ManualManager.INSTANCE.entriesForTab(ManualTab.MATERIALS));
+        if (allEntries.isEmpty()) {
             return;
         }
+        List<ManualEntry> entries = allEntries.stream().filter(e -> switch (this.workshopFilter) {
+            case 1 -> hasMultiblockPage(e);
+            case 2 -> e.tab() == ManualTab.MACHINES && !hasMultiblockPage(e);
+            case 3 -> e.tab() == ManualTab.MATERIALS;
+            default -> true;
+        }).toList();
+        if (entries.isEmpty()) {
+            entries = allEntries;
+        }
+
         ManualEntry selected = ManualManager.INSTANCE.get(this.selectedWorkshopEntryId);
         if (selected == null || !entries.contains(selected)) {
             selected = entries.getFirst();
             this.selectedWorkshopEntryId = selected.id();
         }
 
-        // Left 34%: Entry List
-        int leftW = Math.max(90, Math.round(w * 0.34F));
+        // Left 34%: Category Filter Bar + Entry List
+        int leftW = Math.max(96, Math.round(w * 0.34F));
         ManualTabletTheme.drawBevelPane(g, x, y, leftW, h, 0xDD0B1322, 0x667DA5D2);
+
+        String[] filterLabels = {"Todos", "3D", "Máq.", "Ligas"};
+        int fGap = 2;
+        int fW = (leftW - 8 - fGap * (filterLabels.length - 1)) / filterLabels.length;
+        for (int i = 0; i < filterLabels.length; i++) {
+            int fx = x + 4 + i * (fW + fGap);
+            int fy = y + 4;
+            boolean act = this.workshopFilter == i;
+            boolean hov = inRect(mouseX, mouseY, fx, fy, fW, 12);
+            ManualTabletTheme.drawActionButton(g, fx, fy, fW, 12, hov, act, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(filterLabels[i]), fx + fW / 2, fy + 3, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.62F, 1, fW - 2);
+            final int filterIdx = i;
+            this.contentZones.add(new ClickZone(fx, fy, fW, 12, () -> {
+                this.workshopFilter = filterIdx;
+                this.workshopListScroll = 0.0F;
+                this.workshopDetailScroll = 0.0F;
+            }));
+        }
+
+        int listY = y + 20;
+        int listH = Math.max(30, h - 22);
         int rowH = 18;
-        int listTotalH = entries.size() * (rowH + 3) + 6;
-        float listMaxScroll = Math.max(0.0F, listTotalH - h);
+        int listTotalH = entries.size() * (rowH + 3) + 4;
+        float listMaxScroll = Math.max(0.0F, listTotalH - listH);
         this.workshopListScroll = Mth.clamp(this.workshopListScroll, 0.0F, listMaxScroll);
 
         g.flush();
-        g.enableScissor(x + 2, y + 2, x + leftW - 2, y + h - 2);
+        g.enableScissor(x + 2, listY, x + leftW - 2, listY + listH);
         try {
             for (int i = 0; i < entries.size(); i++) {
                 ManualEntry e = entries.get(i);
-                int ry = y + 4 + i * (rowH + 3) - Math.round(this.workshopListScroll);
-                if (ry + rowH < y || ry > y + h) {
+                int ry = listY + 2 + i * (rowH + 3) - Math.round(this.workshopListScroll);
+                if (ry + rowH < listY || ry > listY + listH) {
                     continue;
                 }
                 boolean act = e.id().equals(selected.id());
-                boolean hov = inRect(mouseX, mouseY, x + 4, ry, leftW - 10, rowH) && inRect(mouseX, mouseY, x, y, leftW, h);
+                boolean hov = inRect(mouseX, mouseY, x + 4, ry, leftW - 10, rowH) && inRect(mouseX, mouseY, x, listY, leftW, listH);
                 g.fill(x + 4, ry, x + leftW - 6, ry + rowH, act ? ManualTabletTheme.withAlpha(accent, 0x44) : (hov ? 0x33FFFFFF : 0x55060B14));
                 GCGuiTheme.drawOutline(g, x + 4, ry, leftW - 10, rowH, act ? accent : 0x33FFFFFF);
                 Item iconItem = BuiltInRegistries.ITEM.get(e.iconItem());
@@ -1064,8 +1100,15 @@ public class AerospaceManualScreen extends Screen {
                 g.pose().scale(0.80F, 0.80F, 1.0F);
                 g.renderFakeItem(new ItemStack(iconItem == Items.AIR ? Items.CRAFTING_TABLE : iconItem), 0, 0);
                 g.pose().popPose();
-                GCGuiTheme.drawScaledText(g, this.font, Component.translatable(e.titleKey()), x + 22, ry + 6, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.68F, 0, leftW - 30);
-                addClampedZone(this.contentZones, x + 4, ry, leftW - 10, rowH, x, y, leftW, h, () -> {
+
+                boolean is3d = hasMultiblockPage(e);
+                int badgeW = is3d ? 14 : 0;
+                if (is3d) {
+                    g.fill(x + leftW - 21, ry + 4, x + leftW - 8, ry + 13, 0xCC064E3B);
+                    GCGuiTheme.drawScaledText(g, this.font, Component.literal("3D"), x + leftW - 14, ry + 6, GCGuiTheme.EMERALD, 0.56F, 1, 12);
+                }
+                GCGuiTheme.drawScaledText(g, this.font, Component.translatable(e.titleKey()), x + 22, ry + 6, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.68F, 0, leftW - 30 - badgeW);
+                addClampedZone(this.contentZones, x + 4, ry, leftW - 10, rowH, x, listY, leftW, listH, () -> {
                     this.selectedWorkshopEntryId = e.id();
                     this.workshopDetailScroll = 0.0F;
                 });
@@ -1074,8 +1117,11 @@ public class AerospaceManualScreen extends Screen {
         } finally {
             g.disableScissor();
         }
+        if (listMaxScroll > 1.0F) {
+            ManualTabletTheme.drawScrollbar(g, x + leftW - 5, listY, listH, this.workshopListScroll / listMaxScroll, (float) listH / listTotalH, false, accent);
+        }
 
-        // Right 66%: Entry Pages (3D Multiblock, Crafting Grid, Flowchart, Text)
+        // Right 66%: Entry Pages (3D Multiblock, Crafting Grid, Infuser, Materials/Simulator, Flowchart, Text)
         int rx = x + leftW + 6;
         int rw = w - leftW - 6;
         ManualTabletTheme.drawBevelPane(g, rx, y, rw, h, 0xDD0B1322, 0x667DA5D2);
@@ -1095,22 +1141,25 @@ public class AerospaceManualScreen extends Screen {
                 if (page instanceof ManualPage.Multiblock3DPage mbPage) {
                     Multiblock3DRendererWidget mb = this.multiblockWidgets.computeIfAbsent(selected.id(), k -> new Multiblock3DRendererWidget(mbPage));
                     mb.render(g, this.font, rx + 6, cy, rw - 14, mouseX, mouseY);
-                    cy += mb.preferredHeight() + 8;
+                    cy += mb.preferredHeight() + 4;
+                    // Pin Multiblock materials to HUD button
+                    int pinW = Math.min(130, rw - 16);
+                    boolean pinHov = inRect(mouseX, mouseY, rx + 6, cy, pinW, 14) && inRect(mouseX, mouseY, rx, y, rw, h);
+                    ManualTabletTheme.drawActionButton(g, rx + 6, cy, pinW, 14, pinHov, false, accent);
+                    GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.multiblock.pin"), rx + 6 + pinW / 2, cy + 4, 0xFFE2E8F0, 0.66F, 1, pinW - 6);
+                    final ManualEntry pinEntry = selected;
+                    addClampedZone(this.contentZones, rx + 6, cy, pinW, 14, rx + 2, y + 2, rw - 4, h - 4, () -> pinMultiblockToHud(pinEntry, mb));
+                    cy += 20;
                 } else if (page instanceof ManualPage.CraftingPage craftPage) {
-                    cy += renderCraftingPage(g, craftPage, rx + 6, cy, rw - 14) + 8;
+                    cy += renderCraftingPage(g, craftPage, rx + 6, cy, rw - 14, mouseX, mouseY, rx, y, rw, h) + 8;
+                } else if (page instanceof ManualPage.InfuserPage infPage) {
+                    cy += renderInfuserPage(g, infPage, rx + 6, cy, rw - 14, accent, mouseX, mouseY, rx, y, rw, h) + 8;
+                } else if (page instanceof ManualPage.PartMaterialPage matPage) {
+                    cy += renderPartMaterialPage(g, matPage, rx + 6, cy, rw - 14, mouseX, mouseY, accent) + 8;
                 } else if (page instanceof ManualPage.FlowchartPage flowPage) {
-                    cy += renderFlowchartPage(g, flowPage, rx + 6, cy, rw - 14, accent) + 8;
+                    cy += renderFlowchartPage(g, flowPage, rx + 6, cy, rw - 14, accent, mouseX, mouseY, rx, y, rw, h) + 8;
                 } else if (page instanceof ManualPage.TextPage textPage) {
-                    if (!textPage.headingKey().isEmpty()) {
-                        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(textPage.headingKey()), rx + 8, cy, GCGuiTheme.EMERALD, 0.76F, 0, rw - 18);
-                        cy += 11;
-                    }
-                    List<FormattedCharSequence> lines = this.font.split(Component.translatable(textPage.bodyKey()), Math.max(80, rw - 20));
-                    for (FormattedCharSequence line : lines) {
-                        g.drawString(this.font, line, rx + 8, cy, 0xFFCBD5E1, false);
-                        cy += 10;
-                    }
-                    cy += 6;
+                    cy += renderWorkshopTextPage(g, textPage, rx + 6, cy, rw - 14, accent) + 6;
                 }
             }
             g.flush();
@@ -1122,31 +1171,133 @@ public class AerospaceManualScreen extends Screen {
         }
     }
 
+    private static boolean hasMultiblockPage(@NotNull ManualEntry entry) {
+        for (ManualPage p : entry.pages()) {
+            if (p instanceof ManualPage.Multiblock3DPage) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void pinMultiblockToHud(@NotNull ManualEntry entry, @NotNull Multiblock3DRendererWidget mb) {
+        TabletPreferences.setShowPinnedHud(true);
+        if (ClientPlayNetworking.canSend(UpdateManualStatePayload.TYPE)) {
+            ClientPlayNetworking.send(UpdateManualStatePayload.setPin(
+                    new ManualReaderAttachment.PinnedMission(
+                            entry.id(),
+                            Component.translatable(entry.titleKey()).getString(),
+                            mb.materialSummaryLines(),
+                            mb.materialBlockIds(),
+                            false
+                    )
+            ));
+        }
+    }
+
     private int estimateWorkshopHeight(ManualEntry entry, int availW) {
-        int h = 26;
+        int h = 24;
         for (ManualPage page : entry.pages()) {
             if (page instanceof ManualPage.Multiblock3DPage mbPage) {
                 Multiblock3DRendererWidget mb = this.multiblockWidgets.computeIfAbsent(entry.id(), k -> new Multiblock3DRendererWidget(mbPage));
-                h += mb.preferredHeight() + 8;
-            } else if (page instanceof ManualPage.CraftingPage) {
-                h += 82;
-            } else if (page instanceof ManualPage.FlowchartPage) {
-                h += 68;
+                h += mb.preferredHeight() + 24;
+            } else if (page instanceof ManualPage.CraftingPage craftPage) {
+                h += craftPage.captionKey().isEmpty() ? 86 : 98;
+            } else if (page instanceof ManualPage.InfuserPage infPage) {
+                h += infPage.processNoteKey().isEmpty() ? 66 : 78;
+            } else if (page instanceof ManualPage.PartMaterialPage matPage) {
+                if (matPage.includeFlightSimulator()) {
+                    h += this.flightCalc.preferredHeight() + 10;
+                }
+                if (!matPage.materialIds().isEmpty()) {
+                    h += 22 + matPage.materialIds().size() * 34;
+                }
+            } else if (page instanceof ManualPage.FlowchartPage flowPage) {
+                int rows = flowPage.steps().size() > 3 ? 2 : 1;
+                h += 24 + rows * 44 + (flowPage.captionKey().isEmpty() ? 6 : 16);
             } else if (page instanceof ManualPage.TextPage textPage) {
-                h += 18 + this.font.split(Component.translatable(textPage.bodyKey()), Math.max(80, availW)).size() * 10;
+                h += 16 + this.font.split(Component.translatable(textPage.bodyKey()), Math.max(80, availW - 6)).size() * 10;
+                if (!textPage.calloutKey().isEmpty()) {
+                    h += 10 + this.font.split(Component.translatable(textPage.calloutKey()), Math.max(70, availW - 16)).size() * 9;
+                }
+                if (!textPage.showcaseItems().isEmpty()) {
+                    h += 22;
+                }
             }
         }
         return h + 16;
     }
 
-    private int renderCraftingPage(GuiGraphics g, ManualPage.CraftingPage page, int x, int y, int w) {
-        int boxH = 74;
+    private int renderWorkshopTextPage(GuiGraphics g, ManualPage.TextPage page, int x, int y, int w, int accent) {
+        int startY = y;
+        if (!page.headingKey().isEmpty()) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.headingKey()), x + 2, y, GCGuiTheme.EMERALD, 0.78F, 0, w - 4);
+            y += 12;
+        }
+        List<FormattedCharSequence> lines = this.font.split(Component.translatable(page.bodyKey()), Math.max(80, w - 6));
+        for (FormattedCharSequence line : lines) {
+            g.drawString(this.font, line, x + 2, y, 0xFFCBD5E1, false);
+            y += 10;
+        }
+        if (!page.calloutKey().isEmpty()) {
+            y += 3;
+            int barCol = "warn".equalsIgnoreCase(page.calloutStyle()) ? GCGuiTheme.AMBER
+                    : ("tip".equalsIgnoreCase(page.calloutStyle()) ? GCGuiTheme.EMERALD : accent);
+            List<FormattedCharSequence> cLines = this.font.split(Component.translatable(page.calloutKey()), Math.max(70, w - 16));
+            int cH = Math.max(14, cLines.size() * 9 + 6);
+            g.fill(x + 2, y, x + w - 2, y + cH, 0x77060C16);
+            g.fill(x + 2, y, x + 4, y + cH, barCol);
+            int cy = y + 3;
+            for (FormattedCharSequence cl : cLines) {
+                g.drawString(this.font, cl, x + 8, cy, 0xFFE2E8F0, false);
+                cy += 9;
+            }
+            y += cH + 3;
+        }
+        if (!page.showcaseItems().isEmpty()) {
+            int ix = x + 2;
+            for (ResourceLocation itemId : page.showcaseItems()) {
+                if (ix + 18 > x + w - 2) {
+                    break;
+                }
+                Item it = BuiltInRegistries.ITEM.get(itemId);
+                if (it != Items.AIR) {
+                    g.fill(ix, y, ix + 16, y + 16, 0xFF0E1726);
+                    GCGuiTheme.drawOutline(g, ix, y, 16, 16, 0xFF2B3F59);
+                    g.renderFakeItem(new ItemStack(it), ix, y);
+                    ix += 19;
+                }
+            }
+            y += 19;
+        }
+        return y - startY;
+    }
+
+    private int renderCraftingPage(GuiGraphics g, ManualPage.CraftingPage page, int x, int y, int w, int mouseX, int mouseY, int cx, int cy, int cw, int ch) {
+        int boxH = page.captionKey().isEmpty() ? 78 : 90;
         g.fill(x, y, x + w, y + boxH, 0xCC09111E);
         GCGuiTheme.drawOutline(g, x, y, w, boxH, 0xFF28415C);
-        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, GCGuiTheme.AMBER, 0.72F, 0, w - 12);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, GCGuiTheme.AMBER, 0.74F, 0, w - 12);
 
         ClientLevel level = this.minecraft != null ? this.minecraft.level : null;
-        Optional<RecipeHolder<?>> holderOpt = level != null ? level.getRecipeManager().byKey(page.recipeId()) : Optional.empty();
+        Optional<RecipeHolder<?>> holderOpt = Optional.empty();
+        if (level != null) {
+            holderOpt = level.getRecipeManager().byKey(page.recipeId());
+            if (holderOpt.isEmpty()) {
+                Item targetItem = BuiltInRegistries.ITEM.get(page.recipeId());
+                if (targetItem != Items.AIR) {
+                    RegistryAccess access = level.registryAccess();
+                    for (RecipeHolder<?> rh : level.getRecipeManager().getRecipes()) {
+                        ItemStack res = rh.value().getResultItem(access);
+                        if (!res.isEmpty() && res.is(targetItem) && !rh.value().getIngredients().isEmpty()) {
+                            holderOpt = Optional.of(rh);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
         int gx = x + 10;
         int gy = y + 17;
         for (int r = 0; r < 3; r++) {
@@ -1157,6 +1308,7 @@ public class AerospaceManualScreen extends Screen {
                 GCGuiTheme.drawOutline(g, sx, sy, 16, 16, 0xFF2B3F59);
             }
         }
+        boolean inClip = inRect(mouseX, mouseY, cx, cy, cw, ch);
         if (holderOpt.isPresent()) {
             Recipe<?> rec = holderOpt.get().value();
             RegistryAccess access = level.registryAccess();
@@ -1168,42 +1320,164 @@ public class AerospaceManualScreen extends Screen {
                     int r = i / Math.max(1, cols);
                     int c = i % Math.max(1, cols);
                     int idx = (int) (this.animSeconds * 0.8F) % matching.length;
-                    g.renderFakeItem(matching[idx], gx + c * 18, gy + r * 18);
+                    int sx = gx + c * 18;
+                    int sy = gy + r * 18;
+                    g.renderFakeItem(matching[idx], sx, sy);
+                    if (inClip && inRect(mouseX, mouseY, sx, sy, 16, 16)) {
+                        this.pendingTooltip = List.of(matching[idx].getHoverName().getVisualOrderText());
+                    }
                 }
             }
-            GCGuiTheme.drawScaledText(g, this.font, Component.literal("==>"), gx + 62, gy + 22, GCGuiTheme.CYAN, 0.90F, 0, 24);
-            int ox = gx + 90;
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("==>"), gx + 60, gy + 22, GCGuiTheme.CYAN, 0.86F, 0, 24);
+            int ox = gx + 88;
             int oy = gy + 18;
             g.fill(ox - 2, oy - 2, ox + 18, oy + 18, 0xFF13273D);
             GCGuiTheme.drawOutline(g, ox - 2, oy - 2, 20, 20, GCGuiTheme.CYAN);
             ItemStack out = rec.getResultItem(access);
             g.renderFakeItem(out, ox, oy);
             g.renderItemDecorations(this.font, out, ox, oy);
+            if (inClip && inRect(mouseX, mouseY, ox, oy, 16, 16)) {
+                this.pendingTooltip = List.of(out.getHoverName().getVisualOrderText());
+            }
+            if (ox + 26 < x + w - 8) {
+                GCGuiTheme.drawScaledText(g, this.font, out.getHoverName(), ox + 24, oy + 4, 0xFFFFFFFF, 0.68F, 0, x + w - ox - 30);
+            }
+        }
+        if (!page.captionKey().isEmpty()) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.captionKey()), x + 8, y + boxH - 11, 0xFF94A3B8, 0.64F, 0, w - 16);
         }
         return boxH;
     }
 
-    private int renderFlowchartPage(GuiGraphics g, ManualPage.FlowchartPage page, int x, int y, int w, int accent) {
-        int boxH = 60;
+    private int renderInfuserPage(GuiGraphics g, ManualPage.InfuserPage page, int x, int y, int w, int accent, int mouseX, int mouseY, int cx, int cy, int cw, int ch) {
+        int boxH = page.processNoteKey().isEmpty() ? 58 : 70;
         g.fill(x, y, x + w, y + boxH, 0xCC09111E);
         GCGuiTheme.drawOutline(g, x, y, w, boxH, 0xFF28415C);
-        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, accent, 0.72F, 0, w - 12);
+        g.fill(x, y, x + w, y + 1, accent);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, accent, 0.74F, 0, w - 12);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.machineKey()), x + 6, y + 14, 0xFF94A3B8, 0.62F, 0, w - 12);
 
-        List<ManualPage.FlowchartPage.FlowStep> steps = page.steps();
-        int count = Math.max(1, Math.min(4, steps.size()));
-        int sw = (w - 14 - (count - 1) * 10) / count;
-        for (int i = 0; i < count; i++) {
-            ManualPage.FlowchartPage.FlowStep st = steps.get(i);
-            int sx = x + 7 + i * (sw + 10);
-            int sy = y + 17;
-            g.fill(sx, sy, sx + sw, sy + 36, 0xFF121E32);
-            GCGuiTheme.drawOutline(g, sx, sy, sw, 36, 0xFF334E6E);
-            Item item = BuiltInRegistries.ITEM.get(st.iconItem());
-            g.renderFakeItem(new ItemStack(item == Items.AIR ? Items.IRON_INGOT : item), sx + sw / 2 - 8, sy + 3);
-            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(st.titleKey()), sx + sw / 2, sy + 22, 0xFFE2E8F0, 0.62F, 1, sw - 4);
-            if (i < count - 1) {
-                GCGuiTheme.drawScaledText(g, this.font, Component.literal("->"), sx + sw + 5, sy + 14, accent, 0.72F, 1, 10);
+        boolean inClip = inRect(mouseX, mouseY, cx, cy, cw, ch);
+        int ix = x + 8;
+        int iy = y + 28;
+        for (int i = 0; i < page.inputItems().size(); i++) {
+            Item inItem = BuiltInRegistries.ITEM.get(page.inputItems().get(i));
+            ItemStack st = new ItemStack(inItem == Items.AIR ? Items.IRON_INGOT : inItem);
+            g.fill(ix, iy, ix + 18, iy + 18, 0xFF0E1726);
+            GCGuiTheme.drawOutline(g, ix, iy, 18, 18, 0xFF2B3F59);
+            g.renderFakeItem(st, ix + 1, iy + 1);
+            if (inClip && inRect(mouseX, mouseY, ix, iy, 18, 18)) {
+                this.pendingTooltip = List.of(st.getHoverName().getVisualOrderText());
             }
+            ix += 21;
+            if (i < page.inputItems().size() - 1) {
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("+"), ix - 2, iy + 5, 0xFF94A3B8, 0.74F, 1, 8);
+                ix += 8;
+            }
+        }
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal("==>"), ix + 4, iy + 5, GCGuiTheme.EMERALD, 0.80F, 0, 22);
+        int ox = ix + 28;
+        Item outItem = BuiltInRegistries.ITEM.get(page.outputItem());
+        ItemStack outStack = new ItemStack(outItem == Items.AIR ? Items.IRON_INGOT : outItem);
+        g.fill(ox, iy - 1, ox + 20, iy + 19, 0xFF13273D);
+        GCGuiTheme.drawOutline(g, ox, iy - 1, 20, 20, GCGuiTheme.EMERALD);
+        g.renderFakeItem(outStack, ox + 2, iy + 1);
+        if (inClip && inRect(mouseX, mouseY, ox, iy - 1, 20, 20)) {
+            this.pendingTooltip = List.of(outStack.getHoverName().getVisualOrderText());
+        }
+        if (ox + 26 < x + w - 6) {
+            GCGuiTheme.drawScaledText(g, this.font, outStack.getHoverName(), ox + 24, iy + 5, 0xFFFFFFFF, 0.68F, 0, x + w - ox - 30);
+        }
+        if (!page.processNoteKey().isEmpty()) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.processNoteKey()), x + 8, y + boxH - 11, 0xFFCBD5E1, 0.62F, 0, w - 16);
+        }
+        return boxH;
+    }
+
+    private int renderPartMaterialPage(GuiGraphics g, ManualPage.PartMaterialPage page, int x, int y, int w, int mouseX, int mouseY, int accent) {
+        int startY = y;
+        if (page.includeFlightSimulator()) {
+            this.flightCalc.render(g, this.font, x, y, w, mouseX, mouseY);
+            y += this.flightCalc.preferredHeight() + 6;
+        }
+        if (!page.materialIds().isEmpty()) {
+            if (!page.titleKey().isEmpty()) {
+                GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 2, y, GCGuiTheme.AMBER, 0.76F, 0, w - 4);
+                y += 13;
+            }
+            for (ResourceLocation matId : page.materialIds()) {
+                Optional<RocketMaterialProfile> profOpt = RocketMaterialRegistry.getById(matId);
+                g.fill(x, y, x + w, y + 30, 0xCC09111E);
+                GCGuiTheme.drawOutline(g, x, y, w, 30, 0xFF28415C);
+                if (profOpt.isPresent()) {
+                    RocketMaterialProfile p = profOpt.get();
+                    ItemStack icon = RocketMaterialRegistry.createDisplayStack(p);
+                    g.fill(x + 4, y + 6, x + 22, y + 24, 0xFF101C2E);
+                    GCGuiTheme.drawOutline(g, x + 4, y + 6, 18, 18, accent);
+                    g.renderFakeItem(icon, x + 5, y + 7);
+                    GCGuiTheme.drawScaledText(g, this.font, Component.literal(p.displayName()), x + 27, y + 5, 0xFFFFFFFF, 0.76F, 0, w - 34);
+                    String stats = String.format(Locale.ROOT, "Massa %+.0f%% • Empuxo %+.0f%% • +%dK • %.1fx atm",
+                            p.massModifier() * 100.0, p.thrustBonus() * 100.0, Math.round(p.thermalBonusKelvin()), p.pressureMultiplier());
+                    GCGuiTheme.drawScaledText(g, this.font, Component.literal(stats), x + 27, y + 17, GCGuiTheme.CYAN, 0.62F, 0, w - 34);
+                } else {
+                    Item it = BuiltInRegistries.ITEM.get(matId);
+                    ItemStack icon = new ItemStack(it == Items.AIR ? Items.IRON_INGOT : it);
+                    g.renderFakeItem(icon, x + 5, y + 7);
+                    GCGuiTheme.drawScaledText(g, this.font, icon.getHoverName(), x + 27, y + 10, 0xFFE2E8F0, 0.74F, 0, w - 34);
+                }
+                y += 34;
+            }
+        }
+        return y - startY;
+    }
+
+    private int renderFlowchartPage(GuiGraphics g, ManualPage.FlowchartPage page, int x, int y, int w, int accent, int mouseX, int mouseY, int cx, int cy, int cw, int ch) {
+        List<ManualPage.FlowchartPage.FlowStep> steps = page.steps();
+        int total = steps.size();
+        int perRow = total > 3 ? (int) Math.ceil(total / 2.0) : Math.max(1, total);
+        int rows = total > 3 ? 2 : 1;
+        int boxH = 22 + rows * 44 + (page.captionKey().isEmpty() ? 4 : 14);
+
+        g.fill(x, y, x + w, y + boxH, 0xCC09111E);
+        GCGuiTheme.drawOutline(g, x, y, w, boxH, 0xFF28415C);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, accent, 0.74F, 0, w - 12);
+
+        boolean inClip = inRect(mouseX, mouseY, cx, cy, cw, ch);
+        int gap = 9;
+        for (int row = 0; row < rows; row++) {
+            int startIdx = row * perRow;
+            int endIdx = Math.min(total, startIdx + perRow);
+            int count = Math.max(1, endIdx - startIdx);
+            int sw = Math.max(36, (w - 14 - (count - 1) * gap) / count);
+            int sy = y + 17 + row * 44;
+            for (int k = 0; k < count; k++) {
+                int i = startIdx + k;
+                ManualPage.FlowchartPage.FlowStep st = steps.get(i);
+                int sx = x + 7 + k * (sw + gap);
+                g.fill(sx, sy, sx + sw, sy + 38, 0xFF121E32);
+                GCGuiTheme.drawOutline(g, sx, sy, sw, 38, st.accentColor() != 0 ? st.accentColor() : 0xFF334E6E);
+                Item item = BuiltInRegistries.ITEM.get(st.iconItem());
+                ItemStack stack = new ItemStack(item == Items.AIR ? Items.IRON_INGOT : item);
+                g.renderFakeItem(stack, sx + sw / 2 - 8, sy + 2);
+                GCGuiTheme.drawScaledText(g, this.font, Component.translatable(st.titleKey()), sx + sw / 2, sy + 20, 0xFFFFFFFF, 0.60F, 1, sw - 4);
+                if (!st.detailKey().isEmpty()) {
+                    GCGuiTheme.drawScaledText(g, this.font, Component.translatable(st.detailKey()), sx + sw / 2, sy + 29, 0xFF94A3B8, 0.54F, 1, sw - 4);
+                }
+                if (inClip && inRect(mouseX, mouseY, sx, sy, sw, 38)) {
+                    List<FormattedCharSequence> tip = new ArrayList<>();
+                    tip.add(Component.translatable(st.titleKey()).getVisualOrderText());
+                    if (!st.detailKey().isEmpty()) {
+                        tip.add(Component.translatable(st.detailKey()).getVisualOrderText());
+                    }
+                    this.pendingTooltip = tip;
+                }
+                if (i < total - 1 && k < count - 1) {
+                    GCGuiTheme.drawScaledText(g, this.font, Component.literal("→"), sx + sw + gap / 2, sy + 15, accent, 0.76F, 1, gap);
+                }
+            }
+        }
+        if (!page.captionKey().isEmpty()) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.captionKey()), x + 8, y + boxH - 11, 0xFF94A3B8, 0.62F, 0, w - 16);
         }
         return boxH;
     }
@@ -1709,8 +1983,13 @@ public class AerospaceManualScreen extends Screen {
                     return true;
                 }
             } else if (this.activeApp == TabletApp.WORKSHOP) {
+                if (this.flightCalc.mouseClicked(mouseX, mouseY, button)) {
+                    playUiClick();
+                    return true;
+                }
                 Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
                 if (mb != null && mb.mouseClicked(mouseX, mouseY, button)) {
+                    playUiClick();
                     return true;
                 }
             } else if (this.activeApp == TabletApp.PLANET_INSPECTOR) {
@@ -1728,6 +2007,12 @@ public class AerospaceManualScreen extends Screen {
                     z.action().run();
                     return true;
                 }
+            }
+        }
+        if (button == 1 && !this.spotlightOpen && this.activeApp == TabletApp.WORKSHOP) {
+            if (this.flightCalc.mouseClicked(mouseX, mouseY, button)) {
+                playUiClick();
+                return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
