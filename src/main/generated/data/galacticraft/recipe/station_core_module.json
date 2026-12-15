@@ -11,8 +11,8 @@
     "D": {
       "item": "galacticraft:docking_port"
     },
-    "G": {
-      "item": "galacticraft:gravity_normalizer"
+    "H": {
+      "item": "galacticraft:heavy_plating"
     },
     "P": {
       "item": "galacticraft:basic_solar_panel"
@@ -23,7 +23,7 @@
   },
   "pattern": [
     "APA",
-    "SGC",
+    "SHC",
     "ADA"
   ],
   "result": {

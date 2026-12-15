@@ -6,44 +6,44 @@
       "coordinate": "galacticraft:moon/continents",
       "points": [
         {
-          "derivative": 0.06,
+          "derivative": 0.05,
           "location": -1.0,
-          "value": 0.36
+          "value": 0.34
         },
         {
-          "derivative": 0.18,
-          "location": -0.55,
-          "value": 0.44
+          "derivative": 0.15,
+          "location": -0.5,
+          "value": 0.4
         },
         {
-          "derivative": 0.32,
-          "location": -0.35,
-          "value": 0.56
+          "derivative": 0.3,
+          "location": -0.22,
+          "value": 0.52
         },
         {
           "derivative": 0.45,
-          "location": -0.05,
-          "value": 0.75
+          "location": 0.05,
+          "value": 0.74
         },
         {
           "derivative": 0.85,
-          "location": 0.25,
+          "location": 0.28,
           "value": 1.05
         },
         {
-          "derivative": 1.1,
-          "location": 0.5,
-          "value": 1.45
+          "derivative": 1.05,
+          "location": 0.52,
+          "value": 1.42
         },
         {
-          "derivative": 0.85,
-          "location": 0.75,
-          "value": 1.75
+          "derivative": 0.82,
+          "location": 0.76,
+          "value": 1.72
         },
         {
-          "derivative": 0.6,
+          "derivative": 0.58,
           "location": 1.0,
-          "value": 2.05
+          "value": 2.0
         }
       ]
     }

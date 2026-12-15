@@ -21,8 +21,8 @@
         {
           "color": -10443270,
           "label": "block.galacticraft.niobium_ore",
-          "max_y": 80,
-          "min_y": -48,
+          "max_y": -28,
+          "min_y": -64,
           "ore_item": "galacticraft:niobium_ore",
           "rarity": 1.8
         }

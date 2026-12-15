@@ -11,8 +11,8 @@
         {
           "color": -2563348,
           "label": "block.galacticraft.aluminum_ore",
-          "max_y": 64,
-          "min_y": 8,
+          "max_y": 32,
+          "min_y": -64,
           "ore_item": "galacticraft:aluminum_ore",
           "rarity": 1.4
         },
