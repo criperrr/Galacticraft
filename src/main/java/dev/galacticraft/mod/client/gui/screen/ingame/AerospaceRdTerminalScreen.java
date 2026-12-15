@@ -365,13 +365,13 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
 
             if (mouseIn(mouseX, mouseY, vpX, vpY, vpW, vpH) && mouseIn(mouseX, mouseY, ncx - hitR, ncy - hitR, hitR * 2, hitR * 2)) {
                 List<Component> tip = new ArrayList<>();
-                tip.add(Component.literal(node.title() + " [Era " + node.era() + "]").withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.AQUA));
-                tip.add(Component.literal("Cost: " + node.spCost() + " SP"
-                        + (node.requiredDomainPoints() > 0 ? " + " + node.requiredDomainPoints() + " " + node.domain().shortCode() : ""))
+                tip.add(node.localizedTitle().copy().append(" [Era " + node.era() + "]").withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.AQUA));
+                tip.add(Component.translatable("ui.galacticraft.rd_terminal.cost",
+                        node.spCost() + " SP" + (node.requiredDomainPoints() > 0 ? " + " + node.requiredDomainPoints() + " " + node.domain().shortCode() : ""))
                         .withStyle(ChatFormatting.YELLOW));
                 if (node.hasMilestoneRequirement()) {
                     boolean msDone = ClientResearchCache.hasMilestone(node.requiredMilestone());
-                    tip.add(Component.literal("Milestone: " + ResearchMilestone.label(node.requiredMilestone()))
+                    tip.add(Component.translatable("ui.galacticraft.rd_terminal.milestone", ResearchMilestone.localizedLabel(node.requiredMilestone()))
                             .withStyle(msDone ? ChatFormatting.GREEN : ChatFormatting.GOLD));
                 }
                 this.setTooltipForNextRenderPass(tip.stream().map(Component::getVisualOrderText).toList());
@@ -397,8 +397,8 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         }
 
         // Bottom HUD overlay: zoom info + [+][-][R] camera controls
-        String hint = String.format(Locale.ROOT, "%d NÓS • ZOOM %.0f%% • ARRASTE / SCROLL", ResearchCatalog.totalNodeCount(), this.zoom * 100.0F);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hint), vpX + 5, vpY + vpH - 10, 0xCC9BB9DC, 0.68F, 0, vpW - 60);
+        Component hint = Component.translatable("ui.galacticraft.rd_terminal.zoom_hint", ResearchCatalog.totalNodeCount(), Math.round(this.zoom * 100.0F));
+        GCGuiTheme.drawScaledText(graphics, this.font, hint, vpX + 5, vpY + vpH - 10, 0xCC9BB9DC, 0.68F, 0, vpW - 60);
 
         String[] zBtns = {"+", "-", "R"};
         for (int i = 0; i < 3; i++) {
@@ -456,8 +456,8 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         int listX = vpX + 5;
         int listW = vpW - 18;
         if (filtered.isEmpty()) {
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Nenhum relatório científico registrado ainda."), listX + 6, vpY + 46, GCGuiTheme.TEXT_MUTED, 0.78F, 0, listW - 12);
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("Complete experimentos no Telescópio, Bancada, Geo, Amb ou 0G."), listX + 6, vpY + 60, GCGuiTheme.CYAN, 0.72F, 0, listW - 12);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.no_archives"), listX + 6, vpY + 46, GCGuiTheme.TEXT_MUTED, 0.78F, 0, listW - 12);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.no_archives_hint"), listX + 6, vpY + 60, GCGuiTheme.CYAN, 0.72F, 0, listW - 12);
             return;
         }
 
@@ -560,7 +560,7 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
 
         // Bottom Strip: 4 Observatory Telescope Spectroscopy Capture Cards (vpY+73..128)
         List<AstroDiscovery> atlas = ClientResearchCache.astroAtlas();
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CAPTURAS DO TELESCÓPIO OBSERVATÓRIO (" + atlas.size() + " DESCOBERTAS)"), vpX + 5, vpY + 73, GCGuiTheme.CYAN, 0.66F, 0, vpW - 10);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.atlas_captures", atlas.size()), vpX + 5, vpY + 73, GCGuiTheme.CYAN, 0.66F, 0, vpW - 10);
 
         for (int i = 0; i < ATLAS_BODIES.size(); i++) {
             AtlasBody b = ATLAS_BODIES.get(i);
@@ -596,12 +596,12 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(b.iso()), x + w / 2, y + 71, GCGuiTheme.CYAN, 0.68F, 1, w - 10);
             graphics.fill(x + 7, y + 80, x + w - 7, y + 81, 0xFF24344A);
 
-            drawInspectorRow(graphics, x, y + 85, w, "GRAVIDADE", b.grav(), GCGuiTheme.TEXT_PRIMARY);
-            drawInspectorRow(graphics, x, y + 96, w, "TEMP.", b.temp(), GCGuiTheme.AMBER_HOT);
-            drawInspectorRow(graphics, x, y + 107, w, "DIA SOLAR", b.day(), GCGuiTheme.TEXT_MUTED);
-            drawInspectorRow(graphics, x, y + 118, w, "ATMOSFERA", b.atmo(), GCGuiTheme.CYAN);
-            drawInspectorRow(graphics, x, y + 129, w, "SINAL / LAT.", b.sig() + " (" + b.lat() + ")", GCGuiTheme.EMERALD);
-            drawInspectorRow(graphics, x, y + 140, w, "RELÉS ATIVOS", ClientResearchCache.relaySummaries().size() + " SAT", GCGuiTheme.INDIGO);
+            drawInspectorRow(graphics, x, y + 85, w, Component.translatable("ui.galacticraft.rd_terminal.gravity").getString(), b.grav(), GCGuiTheme.TEXT_PRIMARY);
+            drawInspectorRow(graphics, x, y + 96, w, Component.translatable("ui.galacticraft.rd_terminal.temp").getString(), b.temp(), GCGuiTheme.AMBER_HOT);
+            drawInspectorRow(graphics, x, y + 107, w, Component.translatable("ui.galacticraft.rd_terminal.solar_day").getString(), b.day(), GCGuiTheme.TEXT_MUTED);
+            drawInspectorRow(graphics, x, y + 118, w, Component.translatable("ui.galacticraft.rd_terminal.atmosphere").getString(), b.atmo(), GCGuiTheme.CYAN);
+            drawInspectorRow(graphics, x, y + 129, w, Component.translatable("ui.galacticraft.rd_terminal.signal_lat").getString(), b.sig() + " (" + b.lat() + ")", GCGuiTheme.EMERALD);
+            drawInspectorRow(graphics, x, y + 140, w, Component.translatable("ui.galacticraft.rd_terminal.active_relays").getString(), ClientResearchCache.relaySummaries().size() + " SAT", GCGuiTheme.INDIGO);
 
             // Rainbow Optical Spectroscopy Bar with Dark Fraunhofer Absorption Lines
             int spX = x + 7;
@@ -613,14 +613,14 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                 graphics.fill(spX + 1 + sx, spY + 1, spX + 2 + sx, spY + 10, col);
             }
             GCGuiTheme.drawOutline(graphics, spX, spY, spW, 11, 0xFF2A3F59);
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CIÊNCIA: " + b.spLabel()), x + w / 2, y + 171, GCGuiTheme.EMERALD, 0.76F, 1, w - 10);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.science_label", b.spLabel()), x + w / 2, y + 171, GCGuiTheme.EMERALD, 0.76F, 1, w - 10);
 
             int btnX = x + 8;
             int btnY = y + h - 26;
             int btnW = w - 16;
             boolean hov = mouseIn(mouseX, mouseY, btnX, btnY, btnW, 18);
             GCGuiTheme.drawAerospaceButton(graphics, btnX, btnY, btnW, 18, hov, true, GCGuiTheme.EMERALD);
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("SINCRONIZAR DADOS"), btnX + btnW / 2, btnY + 6, GCGuiTheme.EMERALD, 0.76F, 1, btnW - 6);
+            GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.sync_data"), btnX + btnW / 2, btnY + 6, GCGuiTheme.EMERALD, 0.76F, 1, btnW - 6);
             return;
         }
 
@@ -645,7 +645,7 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         graphics.pose().popPose();
 
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ERA " + sel.era() + " • " + sel.branch().tabLabel()), x + 34, y + 9, ncol, 0.66F, 0, w - 42);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(sel.title()), x + 34, y + 19, GCGuiTheme.TEXT_PRIMARY, 0.72F, 0, w - 42);
+        GCGuiTheme.drawScaledText(graphics, this.font, sel.localizedTitle(), x + 34, y + 19, GCGuiTheme.TEXT_PRIMARY, 0.72F, 0, w - 42);
 
         // 3 Stat Boxes: SP, DOMAIN, ERA
         drawStatCard(graphics, x + 6, y + 39, 35, 18, "SP", String.valueOf(sel.spCost()),
@@ -655,14 +655,16 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
                 ClientResearchCache.domainPoints(sel.domain()) >= sel.requiredDomainPoints() || unlocked ? sel.domain().colorArgb() : GCGuiTheme.CORAL);
         drawStatCard(graphics, x + 82, y + 39, 35, 18, "ERA", "T" + sel.era(), GCGuiTheme.CYAN);
 
-        String stTxt = unlocked ? "✓ DESBLOQUEADO" : (canResearch ? "● PRONTO P/ PESQUISA" : "BLOQUEADO");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(stTxt), x + 7, y + 63, ncol, 0.72F, 0, w - 14);
+        Component stTxt = Component.translatable(unlocked
+                ? "ui.galacticraft.rd_terminal.status_unlocked"
+                : (canResearch ? "ui.galacticraft.rd_terminal.status_ready" : "ui.galacticraft.rd_terminal.status_locked"));
+        GCGuiTheme.drawScaledText(graphics, this.font, stTxt, x + 7, y + 63, ncol, 0.72F, 0, w - 14);
 
         int cy = y + 75;
         if (sel.hasMilestoneRequirement()) {
             boolean msOk = ClientResearchCache.hasMilestone(sel.requiredMilestone());
-            String msLine = (msOk ? "[OK] " : "[!] ") + ResearchMilestone.label(sel.requiredMilestone());
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(msLine), x + 7, cy, msOk ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER_HOT, 0.68F, 0, w - 14);
+            Component msLine = Component.literal(msOk ? "[OK] " : "[!] ").append(ResearchMilestone.localizedLabel(sel.requiredMilestone()));
+            GCGuiTheme.drawScaledText(graphics, this.font, msLine, x + 7, cy, msOk ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER_HOT, 0.68F, 0, w - 14);
             cy += 11;
         }
 
@@ -671,27 +673,29 @@ public class AerospaceRdTerminalScreen extends GCMachineScreen<AerospaceRdTermin
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("@ " + sel.locationRequirement().label()), x + 7, cy, GCGuiTheme.TEXT_MUTED, 0.66F, 0, w - 14);
         cy += 13;
 
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("DESBLOQUEIA:"), x + 7, cy, GCGuiTheme.CYAN, 0.70F, 0, w - 14);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.unlocks_header"), x + 7, cy, GCGuiTheme.CYAN, 0.70F, 0, w - 14);
         cy += 10;
         for (int k = 0; k < Math.min(4, sel.unlocks().size()); k++) {
             GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("- " + sel.unlocks().get(k)), x + 7, cy + k * 10, unlocked ? GCGuiTheme.EMERALD : 0xFFCBD5E1, 0.68F, 0, w - 14);
         }
 
-        // 2 Dedicated Elevated Metallic Action Buttons (PESQUISAR NÓ + GRAVAR ESQUEMA)
+        // 2 Dedicated Elevated Metallic Action Buttons
         int btnX = x + 8;
         int btnW = w - 16;
 
         int resY = y + h - 46;
         boolean resHov = mouseIn(mouseX, mouseY, btnX, resY, btnW, 18);
         GCGuiTheme.drawAerospaceButton(graphics, btnX, resY, btnW, 18, resHov && canResearch, canResearch, canResearch ? GCGuiTheme.CYAN : 0xFF3E4C60);
-        String resLbl = unlocked ? "PESQUISADO ✓" : (canResearch ? "PESQUISAR NÓ" : "REQUISITOS");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(resLbl), btnX + btnW / 2, resY + 6,
+        Component resLbl = Component.translatable(unlocked
+                ? "ui.galacticraft.rd_terminal.btn_researched"
+                : (canResearch ? "ui.galacticraft.rd_terminal.btn_research" : "ui.galacticraft.rd_terminal.btn_requirements"));
+        GCGuiTheme.drawScaledText(graphics, this.font, resLbl, btnX + btnW / 2, resY + 6,
                 unlocked ? GCGuiTheme.EMERALD : (canResearch ? 0xFFFFFFFF : GCGuiTheme.TEXT_MUTED), 0.76F, 1, btnW - 6);
 
         int etchY = y + h - 24;
         boolean etchHov = mouseIn(mouseX, mouseY, btnX, etchY, btnW, 18);
         GCGuiTheme.drawAerospaceButton(graphics, btnX, etchY, btnW, 18, etchHov && unlocked, unlocked, unlocked ? GCGuiTheme.EMERALD : 0xFF3E4C60);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("GRAVAR ESQUEMA"), btnX + btnW / 2, etchY + 6,
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("ui.galacticraft.rd_terminal.btn_etch"), btnX + btnW / 2, etchY + 6,
                 unlocked ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.76F, 1, btnW - 6);
     }
 

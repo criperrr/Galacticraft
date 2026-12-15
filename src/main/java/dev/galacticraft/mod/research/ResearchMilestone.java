@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.research;
 
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -71,5 +72,20 @@ public final class ResearchMilestone {
             return "None";
         }
         return LABELS.getOrDefault(id, id);
+    }
+
+    public static @NotNull String translationKey(@NotNull String id) {
+        return "research.galacticraft.milestone." + id;
+    }
+
+    public static @NotNull Component localizedLabel(@Nullable String id) {
+        if (id == null || id.isEmpty()) {
+            return Component.translatableWithFallback("research.galacticraft.milestone.none", "None");
+        }
+        return Component.translatableWithFallback(translationKey(id), label(id));
+    }
+
+    public static @NotNull Map<String, String> allDefaultLabels() {
+        return LABELS;
     }
 }
