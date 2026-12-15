@@ -358,23 +358,70 @@ tasks.jar {
 
 val checkApiBoundaries by tasks.registering {
     group = "verification"
-    description = "Verifies that dev.galacticraft.api contains zero imports from dev.galacticraft.mod."
+    description = "Verifies API boundaries: api/ forbids mod.* and freezes legacy impl.* baseline; addons/ forbids mod.* and impl.*."
     val apiDir = file("src/main/java/dev/galacticraft/api")
+    val baselineFile = file("config/api-impl-imports-baseline.txt")
+    val addonsDir = file("addons")
     inputs.dir(apiDir)
+    inputs.file(baselineFile)
+    if (addonsDir.exists()) {
+        inputs.dir(addonsDir)
+    }
     doLast {
         val violations = mutableListOf<String>()
+
+        val baselineImplImports = baselineFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .toSet()
+
+        val observedImplImports = mutableSetOf<String>()
+
         apiDir.walkTopDown().filter { it.isFile && it.extension == "java" }.forEach { javaFile ->
+            val relPath = javaFile.relativeTo(projectDir).invariantSeparatorsPath
             javaFile.useLines { lines ->
                 lines.forEachIndexed { idx, line ->
                     val trimmed = line.trim()
                     if (trimmed.startsWith("import dev.galacticraft.mod.") || trimmed.startsWith("import static dev.galacticraft.mod.")) {
-                        violations.add("${javaFile.relativeTo(projectDir)}:${idx + 1}: $trimmed")
+                        violations.add("$relPath:${idx + 1}: forbidden mod import in api: $trimmed")
+                    } else if (trimmed.startsWith("import dev.galacticraft.impl.") || trimmed.startsWith("import static dev.galacticraft.impl.")) {
+                        val key = "$relPath | $trimmed"
+                        observedImplImports.add(key)
+                        if (key !in baselineImplImports) {
+                            violations.add("$relPath:${idx + 1}: NEW impl import in api (not in config/api-impl-imports-baseline.txt): $trimmed")
+                        }
                     }
                 }
             }
         }
+
+        val staleEntries = baselineImplImports - observedImplImports
+        if (staleEntries.isNotEmpty()) {
+            logger.lifecycle("checkApiBoundaries: ${staleEntries.size} legacy api->impl baseline entries were eliminated; consider pruning config/api-impl-imports-baseline.txt.")
+        }
+
+        if (addonsDir.exists()) {
+            addonsDir.walkTopDown()
+                .filter { it.isFile && it.extension == "java" && it.invariantSeparatorsPath.contains("/src/main/java/") }
+                .forEach { javaFile ->
+                    val relPath = javaFile.relativeTo(projectDir).invariantSeparatorsPath
+                    javaFile.useLines { lines ->
+                        lines.forEachIndexed { idx, line ->
+                            val trimmed = line.trim()
+                            if (trimmed.startsWith("import dev.galacticraft.mod.")
+                                || trimmed.startsWith("import static dev.galacticraft.mod.")
+                                || trimmed.startsWith("import dev.galacticraft.impl.")
+                                || trimmed.startsWith("import static dev.galacticraft.impl.")
+                            ) {
+                                violations.add("$relPath:${idx + 1}: forbidden internal import in addon (use dev.galacticraft.api.*): $trimmed")
+                            }
+                        }
+                    }
+                }
+        }
+
         if (violations.isNotEmpty()) {
-            throw GradleException("API boundary violation(s) — dev.galacticraft.api must not import dev.galacticraft.mod:\n" + violations.joinToString("\n"))
+            throw GradleException("API boundary violation(s):\n" + violations.joinToString("\n"))
         }
     }
 }
@@ -493,32 +540,27 @@ publishing {
 }
 
 subprojects {
-    apply(plugin = "java")
-
     group = "$modGroup.addons"
     version = rootProject.version
-
-    java {
-        toolchain {
-            languageVersion.set(JavaLanguageVersion.of(21))
-        }
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
 
     repositories {
         mavenLocal()
         rootProject.repositories.forEach { add(it) }
     }
 
-    dependencies {
-        compileOnly(rootProject)
+    plugins.withId("java") {
+        extensions.configure<JavaPluginExtension> {
+            toolchain {
+                languageVersion.set(JavaLanguageVersion.of(21))
+            }
+            sourceCompatibility = JavaVersion.VERSION_21
+            targetCompatibility = JavaVersion.VERSION_21
+        }
     }
 
     tasks.withType(JavaCompile::class) {
         options.encoding = "UTF-8"
         options.release.set(21)
-        dependsOn(rootProject.tasks.compileJava)
     }
 }
 

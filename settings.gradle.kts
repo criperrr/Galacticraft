@@ -37,13 +37,5 @@ pluginManagement {
 
 rootProject.name = "Galacticraft"
 
-include(
-    ":addons:galacticraft-tweaker",
-    ":addons:galacticraft-rpc",
-    ":addons:galactic-computers",
-    ":addons:more-planets-extras",
-    ":addons:extra-planets",
-    ":addons:more-planets",
-    ":addons:zollern-galaxy",
-    ":addons:galaxy-space",
-)
+// First-party addons (each applying fabric-loom and depending on root via namedElements)
+// are included here as they enter development (e.g. ":addons:colonization" in PLAN_16 A1).
