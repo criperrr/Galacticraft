@@ -161,6 +161,67 @@ public final class EnvironmentHudOverlay {
             case ESSENTIAL -> renderEssentialWings(graphics, mc.font, data, screenW, screenH, vehicleRightReserveH, hasOffhand);
             case MINIMAL_ICONS -> renderHardcoreIcons(graphics, data, screenW, screenH, vehicleRightReserveH, hasOffhand, animSeconds);
         }
+
+        // Room atmosphere telemetry pill & directional breach arrow (C1a)
+        dev.galacticraft.mod.network.s2c.RoomStateSyncPayload room =
+                dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState.getActiveRoom(mc.level.getGameTime());
+        if (room != null) {
+            renderRoomAtmosphereBadge(graphics, mc.font, mc.player, room, mode, screenW, screenH, animSeconds);
+        }
+    }
+
+    private static void renderRoomAtmosphereBadge(
+            @NotNull GuiGraphics graphics,
+            @NotNull Font font,
+            @NotNull net.minecraft.world.entity.player.Player player,
+            @NotNull dev.galacticraft.mod.network.s2c.RoomStateSyncPayload room,
+            @NotNull GCModDifficulty.HudMode mode,
+            int screenW,
+            int screenH,
+            float animSeconds
+    ) {
+        dev.galacticraft.api.atmosphere.AtmosphereState state = dev.galacticraft.api.atmosphere.AtmosphereState.byOrdinal(room.stateOrdinal());
+        boolean alarming = state.isAlarming() || room.breachCount() > 0;
+        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS && !alarming) {
+            return;
+        }
+        int accent = switch (state) {
+            case SEALED -> GCGuiTheme.EMERALD;
+            case REPRESSURIZING -> GCGuiTheme.CYAN;
+            case COMPENSATED_LEAK, SUSPENDED -> GCGuiTheme.AMBER;
+            case LEAKING, CONTAMINATED, DEPRESSURIZED -> GCGuiTheme.CORAL;
+        };
+        boolean pulse = alarming && GCGuiAnimator.pulse(animSeconds, 5.0F) > 0.5F;
+        String arrow = room.hasNearestBreach() ? computeBreachDirectionArrow(player, room.nearestBreachPos()) : "";
+        String text;
+        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
+            text = arrow.isEmpty() ? "!" : ("! " + arrow);
+        } else {
+            int kpa = Math.round(room.pressure() * 101.3F);
+            text = room.breachCount() > 0
+                    ? String.format(Locale.ROOT, "%dkPa [%d] %s", kpa, room.breachCount(), arrow).trim()
+                    : String.format(Locale.ROOT, "%dkPa %d%%", kpa, Math.round(room.breathableFraction() * 100.0F));
+        }
+        int pillW = Math.max(52, Math.min(110, font.width(text) + 14));
+        int x = (screenW - pillW) / 2;
+        int y = screenH - 58;
+        drawPill(graphics, x, y, pillW, 13, accent, true, pulse);
+        GCGuiTheme.drawScaledText(graphics, font, Component.literal(text), x + pillW / 2, y + 3, accent, 0.72F, 1, pillW - 6);
+    }
+
+    private static @NotNull String computeBreachDirectionArrow(@NotNull net.minecraft.world.entity.player.Player player, @NotNull net.minecraft.core.BlockPos target) {
+        double dx = (target.getX() + 0.5) - player.getX();
+        double dz = (target.getZ() + 0.5) - player.getZ();
+        double worldAngle = Math.toDegrees(Math.atan2(-dx, dz));
+        double rel = Mth.wrapDegrees(worldAngle - player.getYRot());
+        if (rel >= -45.0 && rel <= 45.0) {
+            return "^";
+        } else if (rel > 45.0 && rel < 135.0) {
+            return ">";
+        } else if (rel < -45.0 && rel > -135.0) {
+            return "<";
+        }
+        return "v";
     }
 
     /**

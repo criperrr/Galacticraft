@@ -96,7 +96,8 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 .add(GCBlocks.CRYOGENIC_CHAMBER_PART)
                 .add(GCBlocks.VACUUM_GLASS)
                 .add(GCBlocks.CLEAR_VACUUM_GLASS)
-                .add(GCBlocks.STRONG_VACUUM_GLASS);
+                .add(GCBlocks.STRONG_VACUUM_GLASS)
+                .add(GCBlocks.TEMPORARY_SEALANT);
         this.tag(GCBlockTags.UNSEALABLE)
                 .forceAddTag(BlockTags.LEAVES)
                 .add(Blocks.MANGROVE_ROOTS)
@@ -962,6 +963,8 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.DOCKING_PORT,
                 GCBlocks.OXYGEN_DECOMPRESSOR,
                 GCBlocks.OXYGEN_DETECTOR,
+                GCBlocks.PRESSURE_GAUGE,
+                GCBlocks.KLAXON_ALARM,
                 GCBlocks.OXYGEN_COMPRESSOR,
                 GCBlocks.GAS_COMPRESSOR,
                 GCBlocks.OXYGEN_STORAGE_MODULE,

@@ -517,6 +517,9 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ResourceStorageBlock(generator, GCBlocks.OXYGEN_STORAGE_MODULE);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_SEALER);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_DETECTOR);
+        generator.createTrivialCube(GCBlocks.TEMPORARY_SEALANT);
+        createPressureGaugeModel(generator);
+        createKlaxonAlarmModel(generator);
 
         createV4ActiveMachine(generator, GCBlocks.RESEARCH_WORKBENCH);
         createV4ActiveMachine(generator, GCBlocks.OBSERVATORY_TELESCOPE);
@@ -1037,6 +1040,8 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.THERMAL_HEATING_COIL, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.ACTUATOR_MODULE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.AEROSPACE_REPAIR_KIT, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.LEAK_DETECTOR, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EMERGENCY_SEALANT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RADIOISOTOPE_CORE, ModelTemplates.FLAT_ITEM);
 
         // BENCH-SPECIFIC LABORATORY UPGRADES
@@ -1742,6 +1747,40 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.DOCKING_PORT).with(dispatch));
         generator.delegateItemModel(GCBlocks.DOCKING_PORT, Constant.id("block/machine_v4/docking_port_item"));
+    }
+
+    private void createPressureGaugeModel(BlockModelGenerators generator) {
+        ResourceLocation side = Constant.id("block/pressure_gauge_side");
+        ResourceLocation front = Constant.id("block/pressure_gauge_front");
+        TextureMapping mapping = new TextureMapping()
+                .put(TextureSlot.SIDE, side)
+                .put(TextureSlot.TOP, side)
+                .put(TextureSlot.FRONT, front);
+        ResourceLocation modelId = ModelTemplates.CUBE_ORIENTABLE.create(GCBlocks.PRESSURE_GAUGE, mapping, generator.modelOutput);
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(GCBlocks.PRESSURE_GAUGE, Variant.variant().with(VariantProperties.MODEL, modelId))
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
+    }
+
+    private void createKlaxonAlarmModel(BlockModelGenerators generator) {
+        ResourceLocation side = Constant.id("block/klaxon_alarm_side");
+        TextureMapping offMap = new TextureMapping()
+                .put(TextureSlot.SIDE, side)
+                .put(TextureSlot.TOP, side)
+                .put(TextureSlot.FRONT, Constant.id("block/klaxon_alarm_off"));
+        TextureMapping onMap = new TextureMapping()
+                .put(TextureSlot.SIDE, side)
+                .put(TextureSlot.TOP, side)
+                .put(TextureSlot.FRONT, Constant.id("block/klaxon_alarm_on"));
+        ResourceLocation offModel = ModelTemplates.CUBE_ORIENTABLE.create(GCBlocks.KLAXON_ALARM, offMap, generator.modelOutput);
+        ResourceLocation onModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(GCBlocks.KLAXON_ALARM, "_on", onMap, generator.modelOutput);
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(GCBlocks.KLAXON_ALARM)
+                        .with(BlockModelGenerators.createBooleanModelDispatch(
+                                dev.galacticraft.mod.content.block.special.KlaxonAlarmBlock.ALARMING, onModel, offModel))
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
     }
 
     private void generateAliasedFlatItem(ItemModelGenerators generator, Item item, ResourceLocation texture) {
