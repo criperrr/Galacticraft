@@ -4,7 +4,7 @@
   "era": 5,
   "grid_x": -12,
   "grid_y": 2,
-  "icon_item": "galacticraft:piezo_gyro_gimbal",
+  "icon_item": "galacticraft:gravity_normalizer",
   "id": "galacticraft:research/powered_eva_exoskeletons",
   "location_requirement": {
     "allowed_bodies": [

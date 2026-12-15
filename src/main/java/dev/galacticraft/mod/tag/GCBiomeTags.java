@@ -49,10 +49,6 @@ public class GCBiomeTags {
     public static final TagKey<Biome> OBERON = TagKey.create(Registries.BIOME, Constant.id("oberon"));
     public static final TagKey<Biome> TRITON = TagKey.create(Registries.BIOME, Constant.id("triton"));
 
-    public static final TagKey<Biome> MOON_PILLAGER_BASE_HAS_STRUCTURE = TagKey.create(Registries.BIOME, Constant.id("has_structure/moon_pillager_base"));
-    public static final TagKey<Biome> MOON_VILLAGE_HIGHLANDS_HAS_STRUCTURE = TagKey.create(Registries.BIOME, Constant.id("has_structure/moon_village_highlands"));
-    public static final TagKey<Biome> MOON_RUINS_HAS_STRUCTURE = TagKey.create(Registries.BIOME, Constant.id("has_structure/moon_ruins"));
-
     public static void register() {
     }
 }

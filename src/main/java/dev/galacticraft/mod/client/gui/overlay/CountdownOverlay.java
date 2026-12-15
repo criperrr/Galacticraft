@@ -22,13 +22,10 @@
 
 package dev.galacticraft.mod.client.gui.overlay;
 
-import dev.galacticraft.api.rocket.LaunchStage;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.util.FastColor;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
@@ -37,27 +34,6 @@ public class CountdownOverlay {
     public static void renderCountdown(GuiGraphics graphics, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
-            return;
-        }
-        if (mc.player.getVehicle() instanceof RocketEntity rocket && rocket.getLaunchStage() == LaunchStage.IGNITED) {
-            int count = (int) Math.floor(((float) rocket.getTimeAsState()) / 20.0f);
-
-            final int width = mc.getWindow().getGuiScaledWidth();
-            final int height = mc.getWindow().getGuiScaledHeight();
-
-            graphics.pose().pushPose();
-
-            count = 20 - count;
-
-            if (count <= 10) {
-                graphics.pose().scale(4.0F, 4.0F, 0.0F);
-                graphics.drawString(mc.font, String.valueOf(count), width / 8 - mc.font.width(String.valueOf(count)) / 2, height / 20, FastColor.ARGB32.color(255, 255, 0, 0), false);
-            } else {
-                graphics.pose().scale(2.0F, 2.0F, 0.0F);
-                graphics.drawString(mc.font, String.valueOf(count), width / 4 - mc.font.width(String.valueOf(count)) / 2, height / 8, FastColor.ARGB32.color(255, 255, 0, 0), false);
-            }
-
-            graphics.pose().popPose();
             return;
         }
 

@@ -26,6 +26,7 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -117,5 +118,21 @@ public record ResearchNode(
 
     public boolean hasMilestoneRequirement() {
         return this.requiredMilestone != null && !this.requiredMilestone.isEmpty();
+    }
+
+    public @NotNull String titleTranslationKey() {
+        return "research." + this.id.getNamespace() + ".node." + this.id.getPath() + ".title";
+    }
+
+    public @NotNull String summaryTranslationKey() {
+        return "research." + this.id.getNamespace() + ".node." + this.id.getPath() + ".summary";
+    }
+
+    public @NotNull Component localizedTitle() {
+        return Component.translatableWithFallback(this.titleTranslationKey(), this.title);
+    }
+
+    public @NotNull Component localizedSummary() {
+        return Component.translatableWithFallback(this.summaryTranslationKey(), this.summary);
     }
 }

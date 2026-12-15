@@ -28,14 +28,13 @@ import com.mojang.math.Axis;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.client.gui.screen.manual.AerospaceManualScreen;
 import dev.galacticraft.mod.client.gui.screen.manual.AerospaceTabletAnimator;
+import dev.galacticraft.mod.client.gui.screen.manual.ManualTabletTheme;
+import dev.galacticraft.mod.client.gui.screen.manual.TabletPhotoAlbumManager;
+import dev.galacticraft.mod.client.gui.screen.manual.TabletPreferences;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
-import dev.galacticraft.mod.manual.ManualEntry;
-import dev.galacticraft.mod.manual.ManualPage;
-import dev.galacticraft.mod.manual.ManualTab;
-import dev.galacticraft.mod.manual.PlanetarySurveyPrecision;
+import dev.galacticraft.mod.manual.ManualProgressionCatalog;
 import dev.galacticraft.mod.research.ClientResearchCache;
 import dev.galacticraft.mod.research.ResearchCatalog;
-import dev.galacticraft.mod.research.ResearchNode;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
@@ -48,19 +47,13 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * 3D Aerospace Tablet item &amp; first-person two-handed renderer for {@code GCItems.AEROSPACE_MANUAL}.
@@ -268,27 +261,29 @@ public final class AerospaceTabletItemRenderer implements BuiltinItemRendererReg
         drawBox(solid, pose, -hw - 0.025F, -hh + 0.03F, -hd - 0.008F, -hw + gripW * 0.5F, hh - 0.03F, hd + 0.014F, 0xFF131B26, light, overlay);
         drawBox(solid, pose, hw - gripW * 0.5F, -hh + 0.03F, -hd - 0.008F, hw + 0.025F, hh - 0.03F, hd + 0.014F, 0xFF131B26, light, overlay);
 
-        // 4. Glowing cyan side telemetry strips on grips (FULL_BRIGHT)
-        drawBox(solid, pose, -hw - 0.027F, -0.10F, -0.004F, -hw - 0.020F, 0.10F, 0.010F, 0xFF38BDF8, LightTexture.FULL_BRIGHT, overlay);
-        drawBox(solid, pose, hw + 0.020F, -0.10F, -0.004F, hw + 0.027F, 0.10F, 0.010F, 0xFF38BDF8, LightTexture.FULL_BRIGHT, overlay);
+        int accent = TabletPreferences.accentColor();
+
+        // 4. Glowing accent side telemetry strips on grips (FULL_BRIGHT)
+        drawBox(solid, pose, -hw - 0.027F, -0.10F, -0.004F, -hw - 0.020F, 0.10F, 0.010F, accent, LightTexture.FULL_BRIGHT, overlay);
+        drawBox(solid, pose, hw + 0.020F, -0.10F, -0.004F, hw + 0.027F, 0.10F, 0.010F, accent, LightTexture.FULL_BRIGHT, overlay);
 
         // 5. Compact top-right orbital telemetry antenna stub
         drawBox(solid, pose, hw - 0.09F, hh, -0.010F, hw - 0.065F, hh + 0.065F, 0.010F, 0xFF475569, light, overlay);
-        drawBox(solid, pose, hw - 0.092F, hh + 0.055F, -0.012F, hw - 0.063F, hh + 0.072F, 0.012F, 0xFF38BDF8, LightTexture.FULL_BRIGHT, overlay);
+        drawBox(solid, pose, hw - 0.092F, hh + 0.055F, -0.012F, hw - 0.063F, hh + 0.072F, 0.012F, accent, LightTexture.FULL_BRIGHT, overlay);
 
         // 6. Top bezel front camera lens & green power status LED
         drawBox(solid, pose, -0.014F, hh - 0.038F, hd + 0.004F, 0.014F, hh - 0.018F, hd + 0.010F, 0xFF0A101A, light, overlay);
         drawBox(solid, pose, 0.030F, hh - 0.034F, hd + 0.005F, 0.044F, hh - 0.022F, hd + 0.010F, 0xFF4ADE80, LightTexture.FULL_BRIGHT, overlay);
 
-        // 7. Backplate aerospace ridge & cyan badge stripe (visible in 3rd person / ground)
+        // 7. Backplate aerospace ridge & accent badge stripe (visible in 3rd person / ground)
         drawBox(solid, pose, -hw * 0.72F, -hh * 0.65F, -hd - 0.008F, hw * 0.72F, hh * 0.65F, -hd, 0xFF1A2636, light, overlay);
-        drawBox(solid, pose, -hw * 0.55F, 0.04F, -hd - 0.010F, hw * 0.55F, 0.07F, -hd - 0.007F, 0xFF38BDF8, LightTexture.FULL_BRIGHT, overlay);
+        drawBox(solid, pose, -hw * 0.55F, 0.04F, -hd - 0.010F, hw * 0.55F, 0.07F, -hd - 0.007F, accent, LightTexture.FULL_BRIGHT, overlay);
 
-        // 8. Recessed backlit display glass + cyan border
+        // 8. Recessed backlit display glass + accent border
         float sw = SCREEN_W * 0.5F;
         float sh = SCREEN_H * 0.5F;
         float screenZ = hd + 0.0075F;
-        drawFrontQuad(solid, pose, -sw - 0.008F, -sh - 0.008F, sw + 0.008F, sh + 0.008F, screenZ, 0xFF38BDF8, LightTexture.FULL_BRIGHT, overlay);
+        drawFrontQuad(solid, pose, -sw - 0.008F, -sh - 0.008F, sw + 0.008F, sh + 0.008F, screenZ, accent, LightTexture.FULL_BRIGHT, overlay);
         drawFrontQuad(solid, pose, -sw, -sh, sw, sh, screenZ + 0.0012F, 0xFF08111F, LightTexture.FULL_BRIGHT, overlay);
 
         if (drawLiveScreen && !this.renderingLiveScreen) {
@@ -302,8 +297,9 @@ public final class AerospaceTabletItemRenderer implements BuiltinItemRendererReg
     }
 
     /**
-     * Renders the live non-interactive preview of the exact tab &amp; chapter the player was last viewing
-     * directly onto the 3D tablet glass surface in model space.
+     * Renders the live Aerospace Pad OS display directly onto the 3D handheld tablet glass:
+     * active real-image wallpaper (or custom player AstroCam photo), status bar, translucent
+     * left telemetry/mission widgets, 3x2 app icons, and Hotbar-style dock.
      */
     private void renderLiveScreenDisplay(
             PoseStack poseStack,
@@ -313,10 +309,9 @@ public final class AerospaceTabletItemRenderer implements BuiltinItemRendererReg
     ) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        ManualTab activeTab = AerospaceManualScreen.getSessionTab();
-        @Nullable ManualEntry entry = AerospaceManualScreen.getSessionEntry();
+        TabletPreferences.ensureLoaded();
         int era = AerospaceManualScreen.getCurrentEra();
-        boolean unlocked = entry == null || entry.isUnlocked(ClientResearchCache.unlockedNodes());
+        int accent = TabletPreferences.accentColor();
 
         // Virtual 220 x 136 screen coordinate system mapped onto SCREEN_W x SCREEN_H
         final float canvasW = 220.0F;
@@ -328,164 +323,82 @@ public final class AerospaceTabletItemRenderer implements BuiltinItemRendererReg
         poseStack.translate(-SCREEN_W * 0.5F, SCREEN_H * 0.5F, screenZ);
         poseStack.scale(scaleX, -scaleY, 0.001F);
 
-        VertexConsumer ui = buffer.getBuffer(RenderType.entitySolid(SURFACE_TEX));
         PoseStack.Pose p = poseStack.last();
 
-        // Top header bar
-        drawUiRect(ui, p, 0, 0, canvasW, 16, 0.0F, 0xFF0E1D34, overlay);
-        drawUiRect(ui, p, 0, 16, canvasW, 17.5F, 0.0F, activeTab.accentColor(), overlay);
+        // 1. Real active wallpaper image (or player's custom AstroCam wallpaper!)
+        ResourceLocation customPhoto = TabletPhotoAlbumManager.activeCustomWallpaperTexture();
+        ResourceLocation wpTex = customPhoto != null ? customPhoto : TabletPreferences.activeWallpaper().texture();
+        VertexConsumer wpConsumer = buffer.getBuffer(RenderType.entityCutoutNoCull(wpTex));
+        drawUiRect(wpConsumer, p, 0, 0, canvasW, canvasH, 0.0F, 0xFFFFFFFF, overlay);
 
-        // 6 Tab pills strip showing which tab the player was on!
-        ManualTab[] tabs = ManualTab.values();
-        float tabW = (canvasW - 8.0F) / tabs.length;
-        for (int i = 0; i < tabs.length; i++) {
-            ManualTab t = tabs[i];
-            float tx = 4.0F + i * tabW;
-            boolean sel = t == activeTab;
-            drawUiRect(ui, p, tx, 20, tx + tabW - 2.0F, 32, 0.0F, sel ? 0xFF1A3A5C : 0xFF0C182B, overlay);
-            drawUiRect(ui, p, tx, 20, tx + tabW - 2.0F, sel ? 22.0F : 21.0F, 0.1F, sel ? t.accentColor() : 0xFF233B57, overlay);
+        // 2. Translucent glass overlay widgets, status bar & dock
+        VertexConsumer ui = buffer.getBuffer(RenderType.entityTranslucent(SURFACE_TEX));
+        // Status bar top
+        drawUiRect(ui, p, 0, 0, canvasW, 13, 0.35F, 0xAA060C16, overlay);
+        drawUiRect(ui, p, 0, 13, canvasW, 14.2F, 0.50F, ManualTabletTheme.withAlpha(accent, 0x99), overlay);
+
+        // Left Widget 1 (Progression) + Left Widget 2 (Current Planet)
+        drawUiRect(ui, p, 6, 18, 102, 74, 0.35F, 0xC40B1322, overlay);
+        drawUiRect(ui, p, 6, 18, 102, 19.5F, 0.50F, accent, overlay);
+
+        drawUiRect(ui, p, 6, 78, 102, 114, 0.35F, 0xC40B1322, overlay);
+        drawUiRect(ui, p, 6, 78, 8.0F, 114, 0.50F, 0xFF34D399, overlay);
+
+        // Bottom Hotbar-Style Dock pill
+        drawUiRect(ui, p, 46, 118, 174, 133, 0.38F, 0xD80A1220, overlay);
+        drawUiRect(ui, p, 46, 118, 174, 119.2F, 0.52F, ManualTabletTheme.withAlpha(accent, 0xAA), overlay);
+
+        // 3. Right 3x2 Real 64x64 App Icons on the 3D glass!
+        ResourceLocation[] appIcons = {
+                ManualTabletTheme.ICON_ROUTE,
+                ManualTabletTheme.ICON_ATLAS,
+                ManualTabletTheme.ICON_MACHINES,
+                ManualTabletTheme.ICON_CAMERA,
+                ManualTabletTheme.ICON_LAB,
+                ManualTabletTheme.ICON_SETTINGS
+        };
+        float iconSz = 24.0F;
+        for (int i = 0; i < appIcons.length; i++) {
+            int col = i % 3;
+            int row = i / 3;
+            float ix = 114.0F + col * 34.0F;
+            float iy = 24.0F + row * 44.0F;
+            VertexConsumer ic = buffer.getBuffer(RenderType.entityCutoutNoCull(appIcons[i]));
+            drawUiRect(ic, p, ix, iy, ix + iconSz, iy + iconSz, 0.60F, 0xFFFFFFFF, overlay);
         }
 
-        // Main live card background
-        drawUiRect(ui, p, 4, 36, canvasW - 4, 120, 0.0F, 0xFF0C1728, overlay);
-        drawUiRect(ui, p, 4, 36, 6.5F, 120, 0.1F, unlocked ? activeTab.accentColor() : 0xFFF59E0B, overlay);
-
-        // Bottom prompt strip
-        drawUiRect(ui, p, 0, 123, canvasW, canvasH, 0.0F, 0xFF0C1A2E, overlay);
-
-        // Render crisp FULL_BRIGHT text slightly in front of UI quads (z = +0.5 in scaled canvas space)
+        // 4. Crisp FULL_BRIGHT text slightly in front of UI quads
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.0F, 0.6F);
+        poseStack.translate(0.0F, 0.0F, 1.05F);
 
-        drawScreenText(font, poseStack, buffer, "AEROSPACE PAD • ERA " + era, 6, 4, 0xFF7DD3FC);
-        String spBadge = "SP:" + ClientResearchCache.sciencePoints();
-        drawScreenText(font, poseStack, buffer, spBadge, canvasW - font.width(spBadge) - 6, 4, 0xFF94A3B8);
+        PlanetaryEnvironment env = mc.level != null ? PlanetaryEnvironment.fromLevel(mc.level) : PlanetaryEnvironment.EARTH;
+        String envPath = env.id().getPath();
+        String bodyName = Component.translatableWithFallback("planet.galacticraft." + envPath,
+                Component.translatableWithFallback("moon.galacticraft." + envPath, env.displayName()).getString()).getString();
 
-        for (int i = 0; i < tabs.length; i++) {
-            ManualTab t = tabs[i];
-            float tx = 4.0F + i * tabW;
-            boolean sel = t == activeTab;
-            String lbl = Component.translatable(t.translationKey()).getString();
-            String shortLbl = font.plainSubstrByWidth(lbl, (int) (tabW - 4));
-            drawScreenText(font, poseStack, buffer, shortLbl, tx + 2.0F, 23, sel ? 0xFFFFFFFF : 0xFF7C8FA6);
-        }
+        String spBadge = "E" + era + " · " + ClientResearchCache.sciencePoints() + " SP";
+        int badgeW = font.width(spBadge);
+        String headerTxt = font.plainSubstrByWidth("AEROSPACE OS • " + bodyName, Math.max(40, (int) (canvasW - badgeW - 18)));
+        drawScreenText(font, poseStack, buffer, headerTxt, 6, 3, 0xFFE2E8F0);
+        drawScreenText(font, poseStack, buffer, spBadge, canvasW - badgeW - 6, 3, accent);
 
-        // Active entry title & live content summary
-        if (entry != null) {
-            String title = (unlocked ? "" : "[LOCKED] ") + Component.translatable(entry.titleKey()).getString();
-            drawScreenText(font, poseStack, buffer, font.plainSubstrByWidth(title, 186), 11, 41, unlocked ? 0xFFF8FAFC : 0xFFFBBF24);
+        // Widget 1 text
+        drawScreenText(font, poseStack, buffer, "SPACE PROGRAM", 10, 23, accent);
+        drawScreenText(font, poseStack, buffer, ManualProgressionCatalog.totalMissionCount() + " Missions", 10, 36, 0xFFFFFFFF);
+        drawScreenText(font, poseStack, buffer, "R&D " + ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount(), 10, 50, 0xFF34D399);
 
-            List<String> previewLines = buildLivePreviewLines(activeTab, entry, unlocked);
-            float lineY = 55.0F;
-            for (int i = 0; i < Math.min(5, previewLines.size()); i++) {
-                String line = font.plainSubstrByWidth(previewLines.get(i), 198);
-                int col = (i == 0 && !unlocked) ? 0xFFF59E0B : (i == 0 ? 0xFF7DD3FC : 0xFFCBD5E1);
-                drawScreenText(font, poseStack, buffer, line, 11, lineY, col);
-                lineY += 12.0F;
-            }
-        } else {
-            drawScreenText(font, poseStack, buffer, "Ready — Open to inspect", 11, 52, 0xFFE2E8F0);
-        }
+        // Widget 2 text
+        drawScreenText(font, poseStack, buffer, font.plainSubstrByWidth(bodyName, 84), 12, 83, 0xFFFFFFFF);
+        String gravStr = String.format(java.util.Locale.ROOT, "%.2fg · %.2f atm", env.gravityG(), env.pressureAtm());
+        drawScreenText(font, poseStack, buffer, gravStr, 12, 97, 0xFFCBD5E1);
 
-        String footer = "[RMB / G] OPEN TABLET";
-        drawScreenText(font, poseStack, buffer, footer, (canvasW - font.width(footer)) * 0.5F, 126, 0xFF38BDF8);
+        // Dock prompt using player's real bound key!
+        String keyLabel = dev.galacticraft.mod.client.GCKeyBinds.OPEN_AEROSPACE_MANUAL.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+        String footer = "[RMB / " + keyLabel + "] OPEN PAD";
+        drawScreenText(font, poseStack, buffer, footer, (canvasW - font.width(footer)) * 0.5F, 122, accent);
         poseStack.popPose();
 
-        // Miniature entry item icon on the top-right of the live display card (guard against self-recursion)
-        if (entry != null) {
-            Item iconItem = BuiltInRegistries.ITEM.get(entry.iconItem());
-            if (iconItem instanceof dev.galacticraft.mod.content.item.AerospaceManualItem) {
-                iconItem = Items.COMPASS;
-            }
-            if (iconItem != Items.AIR) {
-                poseStack.pushPose();
-                poseStack.translate(canvasW - 18.0F, 48.0F, 1.5F);
-                poseStack.scale(14.0F, -14.0F, 14.0F);
-                mc.getItemRenderer().renderStatic(
-                        new ItemStack(iconItem),
-                        ItemDisplayContext.GUI,
-                        LightTexture.FULL_BRIGHT,
-                        OverlayTexture.NO_OVERLAY,
-                        poseStack,
-                        buffer,
-                        mc.level,
-                        0
-                );
-                poseStack.popPose();
-            }
-        }
-
         poseStack.popPose();
-    }
-
-    private static List<String> buildLivePreviewLines(ManualTab tab, ManualEntry entry, boolean unlocked) {
-        if (!unlocked) {
-            ResearchNode req = ResearchCatalog.get(entry.requiredResearchId());
-            String lab = req != null ? ("Lab: " + req.sourceLabName() + " (" + req.spCost() + " SP)") : "Research required";
-            return List.of(
-                    "Research Required:",
-                    lab,
-                    Component.translatable(entry.lockHintKey()).getString()
-            );
-        }
-
-        for (ManualPage page : entry.pages()) {
-            if (page instanceof ManualPage.PlanetStratigraphyPage planetPage) {
-                PlanetaryEnvironment env = PlanetaryEnvironment.byId(planetPage.bodyId());
-                if (env != null) {
-                    PlanetarySurveyPrecision prec = PlanetarySurveyPrecision.evaluateLive(planetPage.bodyId());
-                    return List.of(
-                            "Precision: " + prec.precisionPct() + "% (" + (prec.isExact() ? "VERIFIED" : "PROBABLE RANGE") + ")",
-                            "G: " + prec.formatGravity(env) + " | P: " + prec.formatPressure(env),
-                            "Temp: " + prec.formatTemperatureC(env),
-                            "dV: " + prec.formatDeltaV(env) + " | Solar: " + prec.formatSolar(env)
-                    );
-                }
-            }
-            if (page instanceof ManualPage.LaunchChecklistPage checkPage) {
-                return List.of(
-                        "Checklist (" + checkPage.requirements().size() + " items):",
-                        "• " + Component.translatable(checkPage.requirements().get(0).labelKey()).getString(),
-                        checkPage.requirements().size() > 1 ? ("• " + Component.translatable(checkPage.requirements().get(1).labelKey()).getString()) : "",
-                        "Open tablet to pin to HUD"
-                );
-            }
-            if (page instanceof ManualPage.PartMaterialPage matPage && matPage.includeFlightSimulator()) {
-                return List.of(
-                        "Flight Viability Simulator",
-                        AerospaceManualScreen.getLastFlightSummary(),
-                        "Live T/W, dV, Thermal & Pressure",
-                        "Open tablet to tune rocket"
-                );
-            }
-            if (page instanceof ManualPage.Multiblock3DPage mbPage) {
-                return List.of(
-                        "3D Multiblock Blueprint",
-                        Component.translatable(mbPage.titleKey()).getString(),
-                        "Layers: " + mbPage.layers().size() + " | Drag 3D in tablet",
-                        Component.translatable(mbPage.captionKey()).getString()
-                );
-            }
-            if (page instanceof ManualPage.FlowchartPage flowPage) {
-                return List.of(
-                        "Process Flowchart (" + flowPage.steps().size() + " steps)",
-                        flowPage.steps().isEmpty() ? "" : Component.translatable(flowPage.steps().get(0).titleKey()).getString(),
-                        flowPage.steps().size() > 1 ? Component.translatable(flowPage.steps().get(1).titleKey()).getString() : "",
-                        Component.translatable(flowPage.captionKey()).getString()
-                );
-            }
-            if (page instanceof ManualPage.TextPage textPage) {
-                return List.of(
-                        textPage.headingKey().isEmpty() ? tab.name() : Component.translatable(textPage.headingKey()).getString(),
-                        Component.translatable(textPage.bodyKey()).getString(),
-                        "Unlocked Nodes: " + ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount()
-                );
-            }
-        }
-        return List.of(
-                "Tab: " + Component.translatable(tab.translationKey()).getString(),
-                "Unlocked: " + ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount()
-        );
     }
 
     private static void drawScreenText(

@@ -11,8 +11,7 @@
         {
           "accepted_items": [
             "galacticraft:hyperbaric_hazard_chestplate",
-            "galacticraft:mk4_deep_space_chestplate",
-            "galacticraft:isothermal_padding_chestpiece"
+            "galacticraft:mk4_deep_space_chestplate"
           ],
           "label": "manual.galacticraft.check.isothermal_t2"
         },

@@ -54,10 +54,13 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MATERIALS_EXOTIC_OUTER = Constant.id("materials/exotic_outer_alloys");
 
     public static final ResourceLocation ENTRY_MULTIBLOCK_LAUNCH_PAD = Constant.id("machines/launch_pad_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_MODULAR_HANGAR = Constant.id("machines/modular_hangar_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_LANDING_PAD = Constant.id("machines/landing_pad_3d");
     public static final ResourceLocation ENTRY_PART_WEAR_MAINTENANCE = Constant.id("machines/part_wear_maintenance");
     public static final ResourceLocation ENTRY_MULTIBLOCK_AIRLOCK = Constant.id("machines/airlock_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_SOLAR = Constant.id("machines/solar_panel_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_CRYO = Constant.id("machines/cryogenic_chamber_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_FUSION_REACTOR = Constant.id("machines/fusion_reactor_3d");
     public static final ResourceLocation ENTRY_CHAIN_NIOBIUM = Constant.id("machines/niobium_metallurgy");
     public static final ResourceLocation ENTRY_CHAIN_SABATIER = Constant.id("machines/sabatier_isru");
     public static final ResourceLocation ENTRY_CHAIN_ACID_LEACHING = Constant.id("machines/venus_acid_leaching");
@@ -256,7 +259,7 @@ public final class ManualCatalog {
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.thermal_suit",
-                                                List.of(Constant.id("eva_orbital_chestplate"), Constant.id("cryo_thermal_chestplate"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("thermal_padding_chestpiece")), 1, true
+                                                List.of(Constant.id("eva_orbital_chestplate"), Constant.id("cryo_thermal_chestplate"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.data_drive",
@@ -282,7 +285,7 @@ public final class ManualCatalog {
                                 List.of(
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.isothermal_t2",
-                                                List.of(Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("isothermal_padding_chestpiece")), 1, true
+                                                List.of(Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate")), 1, true
                                         ),
                                         new ManualPage.LaunchChecklistPage.ChecklistRequirement(
                                                 "manual.galacticraft.check.lead_shielding",
@@ -468,8 +471,7 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.launch_pad_3d.mb_title",
                                 "manual.galacticraft.entry.launch_pad_3d.caption",
                                 List.of(
-                                        List.of("PPP", "PPP", "PPP"),
-                                        List.of("   ", "   ", "  F")
+                                        List.of("PPP ", "PPPF", "PPP ")
                                 ),
                                 orderedPalette(
                                         "P", Constant.id("rocket_launch_pad"),
@@ -523,13 +525,14 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.airlock_3d.caption",
                                 List.of(
                                         List.of("FFFF"),
-                                        List.of("F  F"),
-                                        List.of("F  F"),
+                                        List.of("FSSF"),
+                                        List.of("FSSF"),
                                         List.of("FCFF")
                                 ),
                                 orderedPalette(
                                         "F", Constant.id("air_lock_frame"),
-                                        "C", Constant.id("air_lock_controller")
+                                        "C", Constant.id("air_lock_controller"),
+                                        "S", Constant.id("air_lock_seal")
                                 )
                         ),
                         new ManualPage.TextPage(
@@ -556,8 +559,7 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.solar_panel_3d.mb_title",
                                 "manual.galacticraft.entry.solar_panel_3d.caption",
                                 List.of(
-                                        List.of(" B ", " W ", " E "),
-                                        List.of("   ", "   ", "   ")
+                                        List.of("BWE")
                                 ),
                                 orderedPalette(
                                         "B", Constant.id("basic_solar_panel"),
@@ -589,15 +591,121 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.cryo_3d.mb_title",
                                 "manual.galacticraft.entry.cryo_3d.caption",
                                 List.of(
-                                        List.of("M M", " C ", "M M"),
-                                        List.of("   ", " P ", "   "),
-                                        List.of("   ", " P ", "   ")
+                                        List.of("C"),
+                                        List.of("P"),
+                                        List.of("P")
                                 ),
                                 orderedPalette(
                                         "C", Constant.id("cryogenic_chamber"),
-                                        "P", Constant.id("cryogenic_chamber_part"),
-                                        "M", Constant.id("oxygen_storage_module")
+                                        "P", Constant.id("cryogenic_chamber_part")
                                 )
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_MODULAR_HANGAR,
+                ManualTab.MACHINES, 1, 12,
+                "manual.galacticraft.entry.modular_hangar_3d.title",
+                Constant.id("hangar_terminal"),
+                Optional.empty(),
+                "manual.galacticraft.hint.era1_rocketry",
+                List.of(Constant.id("hangar_terminal"), Constant.id("reinforced_launch_pad")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.modular_hangar_3d.mb_title",
+                                "manual.galacticraft.entry.modular_hangar_3d.caption",
+                                List.of(
+                                        List.of("PPP ", "PPPT", "PPP ")
+                                ),
+                                orderedPalette(
+                                        "P", Constant.id("reinforced_launch_pad"),
+                                        "T", Constant.id("hangar_terminal")
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.modular_hangar_3d.recipe",
+                                Constant.id("hangar_terminal"),
+                                "manual.galacticraft.entry.modular_hangar_3d.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_LANDING_PAD,
+                ManualTab.MACHINES, 2, 14,
+                "manual.galacticraft.entry.landing_pad_3d.title",
+                Constant.id("landing_pad_terminal"),
+                Optional.empty(),
+                "manual.galacticraft.hint.era1_rocketry",
+                List.of(Constant.id("landing_pad_terminal"), Constant.id("reinforced_launch_pad")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.landing_pad_3d.mb_title",
+                                "manual.galacticraft.entry.landing_pad_3d.caption",
+                                List.of(
+                                        List.of("PPP ", "PPPL", "PPP ")
+                                ),
+                                orderedPalette(
+                                        "P", Constant.id("reinforced_launch_pad"),
+                                        "L", Constant.id("landing_pad_terminal")
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.landing_pad_3d.recipe",
+                                Constant.id("landing_pad_terminal"),
+                                "manual.galacticraft.entry.landing_pad_3d.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_FUSION_REACTOR,
+                ManualTab.MACHINES, 5, 36,
+                "manual.galacticraft.entry.fusion_reactor_3d.title",
+                Constant.id("helium3_fusion_reactor"),
+                Optional.of(ResearchCatalog.ZERO_G_ANEUTRONIC_MHD_FUSION),
+                "manual.galacticraft.hint.helium3_fusion",
+                List.of(
+                        Constant.id("helium3_fusion_reactor"),
+                        Constant.id("fusion_reactor_casing"),
+                        Constant.id("fusion_magnet_coil"),
+                        Constant.id("fusion_plasma_glass"),
+                        Constant.id("helium3_fusion_cell")
+                ),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.fusion_reactor_3d.mb_title",
+                                "manual.galacticraft.entry.fusion_reactor_3d.caption",
+                                List.of(
+                                        List.of("CCC", "CMC", "CCC"),
+                                        List.of("MGM", "G G", "MRM"),
+                                        List.of("CCC", "CMC", "CCC")
+                                ),
+                                orderedPalette(
+                                        "C", Constant.id("fusion_reactor_casing"),
+                                        "M", Constant.id("fusion_magnet_coil"),
+                                        "G", Constant.id("fusion_plasma_glass"),
+                                        "R", Constant.id("helium3_fusion_reactor")
+                                )
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.fusion_reactor_3d.h1",
+                                "manual.galacticraft.entry.fusion_reactor_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.fusion_reactor_3d.tip1",
+                                List.of(
+                                        Constant.id("helium3_fusion_reactor"),
+                                        Constant.id("fusion_reactor_casing"),
+                                        Constant.id("fusion_magnet_coil"),
+                                        Constant.id("fusion_plasma_glass")
+                                ),
+                                List.of(ENTRY_CHAIN_HELIUM3_FUSION)
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.fusion_reactor_3d.recipe",
+                                Constant.id("helium3_fusion_reactor"),
+                                "manual.galacticraft.entry.fusion_reactor_3d.recipe_cap"
                         )
                 )
         ));
@@ -621,7 +729,7 @@ public final class ManualCatalog {
                         ),
                         new ManualPage.CraftingPage(
                                 "manual.galacticraft.entry.circuit_fabricator.recipe",
-                                Constant.id("basic_wafer"),
+                                Constant.id("circuit_fabricator"),
                                 "manual.galacticraft.entry.circuit_fabricator.recipe_cap"
                         )
                 )
@@ -649,9 +757,9 @@ public final class ManualCatalog {
                         ),
                         new ManualPage.InfuserPage(
                                 "manual.galacticraft.entry.niobium_chain.infuser_title",
-                                Constant.id("ferroniobium_ingot"),
+                                Constant.id("metallurgic_infusing/ferroniobium_from_iron"),
                                 "block.galacticraft.vacuum_metallurgic_infuser",
-                                List.of(Constant.id("niobium_oxide"), Constant.id("aluminum_ingot")),
+                                List.of(Constant.id("niobium_oxide"), ResourceLocation.withDefaultNamespace("iron_ingot")),
                                 Constant.id("ferroniobium_ingot"),
                                 "manual.galacticraft.entry.niobium_chain.infuser_note"
                         )
@@ -679,7 +787,7 @@ public final class ManualCatalog {
                         ),
                         new ManualPage.InfuserPage(
                                 "manual.galacticraft.entry.sabatier_chain.reactor_title",
-                                Constant.id("sabatier_chemical_reactor"),
+                                Constant.id("sabatier/sabatier_methalox_h2"),
                                 "block.galacticraft.sabatier_chemical_reactor",
                                 List.of(Constant.id("fluid_canister"), Constant.id("liquid_hydrogen_bucket")),
                                 Constant.id("liquid_methane_bucket"),
@@ -737,7 +845,7 @@ public final class ManualCatalog {
         list.add(planetEntry(ENTRY_ATLAS_EARTH, 1, 10, GCCelestialBodies.EARTH.location(), Constant.id("niobium_ore"), Optional.empty(), "manual.galacticraft.hint.default",
                 "manual.galacticraft.atlas.earth.title", "manual.galacticraft.atlas.earth.hazards",
                 List.of(
-                        ore(Constant.id("aluminum_ore"), "block.galacticraft.aluminum_ore", 8, 64, 1.4, 0xFFD8E2EC),
+                        ore(Constant.id("aluminum_ore"), "block.galacticraft.aluminum_ore", -64, 32, 1.4, 0xFFD8E2EC),
                         ore(Constant.id("tin_ore"), "block.galacticraft.tin_ore", -16, 48, 1.3, 0xFFC0CBD6),
                         ore(Constant.id("silicon_ore"), "block.galacticraft.silicon_ore", -48, 24, 1.0, 0xFF7B8AA0),
                         ore(Constant.id("niobium_ore"), "block.galacticraft.niobium_ore", -56, 16, 0.8, 0xFF5FA8D3)
@@ -748,7 +856,7 @@ public final class ManualCatalog {
                 List.of(
                         ore(Constant.id("moon_copper_ore"), "block.galacticraft.moon_copper_ore", 12, 72, 1.5, 0xFFD97742),
                         ore(Constant.id("moon_ilmenite_ore"), "block.galacticraft.moon_ilmenite_ore", -16, 44, 3.0, 0xFF60A5FA),
-                        ore(Constant.id("lunar_sapphire_ore"), "block.galacticraft.lunar_sapphire_ore", -44, 18, 1.8, 0xFF3B82F6),
+                        ore(Constant.id("lunar_sapphire_ore"), "block.galacticraft.lunar_sapphire_ore", 4, 36, 1.8, 0xFF3B82F6),
                         ore(Constant.id("olivine_basalt"), "block.galacticraft.olivine_basalt", -56, 20, 2.2, 0xFF84CC16)
                 )));
 
@@ -844,7 +952,7 @@ public final class ManualCatalog {
                 "manual.galacticraft.atlas.europa.title", "manual.galacticraft.atlas.europa.hazards",
                 List.of(
                         ore(Constant.id("dense_ice"), "block.galacticraft.dense_ice", 24, 96, 3.8, 0xFF7DD3FC),
-                        ore(Constant.id("niobium_ore"), "block.galacticraft.niobium_ore", -48, 80, 1.8, 0xFF60A5FA)
+                        ore(Constant.id("niobium_ore"), "block.galacticraft.niobium_ore", -64, -28, 1.8, 0xFF60A5FA)
                 )));
 
         list.add(planetEntry(ENTRY_ATLAS_GANYMEDE, 4, 150, Constant.id("ganymede"), Constant.id("niobium_ore"), Optional.empty(), "manual.galacticraft.hint.outer_ephemeris",

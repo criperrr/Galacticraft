@@ -32,8 +32,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public class GCServerPacketReceivers {
     public static void register() {
-        registerPacket(BubbleMaxPayload.TYPE);
-        registerPacket(BubbleVisibilityPayload.TYPE);
         registerPacket(ControlEntityPayload.TYPE);
         registerPacket(EjectCanPayload.TYPE);
         registerPacket(OpenGcInventoryPayload.TYPE);

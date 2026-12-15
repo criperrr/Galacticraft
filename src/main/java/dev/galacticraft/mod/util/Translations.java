@@ -82,6 +82,7 @@ public interface Translations {
         String CENTRIFUGE = PREFIX + "centrifuge";
         String THERMAL_DESORPTION = PREFIX + "thermal_desorption";
         String FUSION_REACTOR = PREFIX + "fusion_reactor";
+        String FUSION_CELL_SYNTHESIS = PREFIX + "fusion_cell_synthesis";
         String GAS_PRESSURIZATION = PREFIX + "gas_pressurization";
         String REFINING = PREFIX + "refining";
         String WATER_PURIFICATION = PREFIX + "water_purification";
@@ -253,8 +254,6 @@ public interface Translations {
         String SHOW_DIFFICULTY_PROMPT = "config.galacticraft.difficulty.show_prompt_on_new_world";
         String SHOW_DIFFICULTY_PROMPT_DESC = "config.galacticraft.difficulty.show_prompt_on_new_world.desc";
         String METEOR_SPAWN_MULTIPLIER = "config.galacticraft.difficulty.meteor_spawn_multiplier";
-        String BOSS_HEALTH_MODIFIER = "config.galacticraft.difficulty.dungeon_boss_health_multiplier";
-        String BOSS_HEALTH_MODIFIER_DESC = "config.galacticraft.difficulty.dungeon_boss_health_multiplier.desc";
         String ENABLE_SPACE_STATION_CREATION = "config.galacticraft.enable_space_station_creation";
 
         String DISABLED_DIMENSIONS = "config.galacticraft.disabled_dimensions";
@@ -445,7 +444,6 @@ public interface Translations {
         String ALREADY_SEALED = "ui.galacticraft.status.already_sealed";
         String AREA_TOO_LARGE = "ui.galacticraft.status.area_too_large";
         String SEALED = "ui.galacticraft.status.sealed";
-        String DISTRIBUTING = "ui.galacticraft.status.distributing";
         String REFINING = "ui.galacticraft.status.refining";
         String MISSING_OIL = "ui.galacticraft.status.missing_oil";
         String FUEL_TANK_FULL = "ui.galacticraft.status.fuel_tank_full";
@@ -472,6 +470,7 @@ public interface Translations {
         String SEPARATING = "ui.galacticraft.status.separating";
         String FUSING = "ui.galacticraft.status.fusing";
         String FUSING_CRYO = "ui.galacticraft.status.fusing_cryo";
+        String SYNTHESIZING_FUSION_CELL = "ui.galacticraft.status.synthesizing_fusion_cell";
         String MISSING_COIL = "ui.galacticraft.status.missing_coil";
         String MISSING_FUSION_FUEL = "ui.galacticraft.status.missing_fusion_fuel";
         String GAS_TANK_FULL = "ui.galacticraft.status.gas_tank_full";
@@ -561,11 +560,6 @@ public interface Translations {
         String ALPHA_WARNING_3 = "ui.galacticraft.alpha_warning.content3";
         String ALPHA_WARNING_HEADER = "ui.galacticraft.alpha_warning.header";
 
-        String BUBBLE_CURRENT_SIZE = "ui.galacticraft.bubble_distributor.current_size";
-        String BUBBLE_NOT_VISIBLE = "ui.galacticraft.bubble_distributor.not_visible";
-        String BUBBLE_TARGET_SIZE = "ui.galacticraft.bubble_distributor.size";
-        String BUBBLE_VISIBLE = "ui.galacticraft.bubble_distributor.visible";
-
         String COLLECTING = "ui.galacticraft.machine.collecting";
         String CURRENT_OXYGEN = "ui.galacticraft.machine.current_oxygen";
         String GJT = "ui.galacticraft.machine.gj_per_t";
@@ -633,6 +627,8 @@ public interface Translations {
         String SOLAR_TRACKER_FIXED = "ui.galacticraft.solar.fixed";
         String REFINERY_REFINING = "ui.galacticraft.refinery.refining";
         String REFINERY_IDLE = "ui.galacticraft.refinery.idle";
+        String FUSION_SYNTH_PROGRESS = "ui.galacticraft.fusion_synth.progress";
+        String FUSION_SYNTH_STANDBY = "ui.galacticraft.fusion_synth.standby";
     }
 
     interface Boss {

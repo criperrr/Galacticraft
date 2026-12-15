@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "galacticraft:item/basic_rocket_engine_schematic"
+    "layer0": "galacticraft:item/part_schematic_engine"
   }
 }

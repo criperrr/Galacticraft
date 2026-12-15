@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_sensor_lens": {
+    "has_basic_wafer": {
       "conditions": {
         "items": [
           {
-            "items": "galacticraft:sensor_lens"
+            "items": "galacticraft:basic_wafer"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_sensor_lens"
+      "has_basic_wafer"
     ]
   ],
   "rewards": {

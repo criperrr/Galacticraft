@@ -1,0 +1,8 @@
+{
+  "type": "galacticraft:centrifuge",
+  "ingredient": {
+    "item": "galacticraft:triton_xenon_clathrate_ore"
+  },
+  "output_gas": "galacticraft:xenon",
+  "output_gas_mb": 250
+}

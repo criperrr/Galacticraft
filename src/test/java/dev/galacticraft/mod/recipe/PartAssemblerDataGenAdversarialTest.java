@@ -24,11 +24,9 @@ package dev.galacticraft.mod.recipe;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.galacticraft.api.component.GCDataComponents;
-import dev.galacticraft.api.rocket.part.data.PartIntegrity;
 import dev.galacticraft.api.rocket.part.data.RocketPartStats;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.api.data.recipe.PartAssemblerRecipeBuilder;
@@ -89,7 +87,7 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Building with null schematic ingredient throws IllegalStateException")
         void nullSchematic_throwsIllegalStateException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
                     .schematic((Ingredient) null)
                     .pattern(" R ")
@@ -103,7 +101,7 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Building with empty schematic ingredient throws IllegalStateException")
         void emptySchematic_throwsIllegalStateException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
                     .schematic(Ingredient.EMPTY)
                     .pattern(" R ")
@@ -117,9 +115,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Building without any pattern rows throws IllegalStateException")
         void emptyPatternRows_throwsIllegalStateException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC);
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND);
 
             IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
                     builder.createRecipe(Constant.id("test_no_pattern")));
@@ -129,7 +127,7 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Jagged pattern rows with different lengths throw IllegalArgumentException")
         void jaggedPatternRows_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE);
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND);
             builder.pattern("RR");
 
             IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
@@ -140,9 +138,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Empty pattern row throws IllegalArgumentException during pattern validation")
         void emptyPatternRow_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .pattern("");
 
             assertThrows(IllegalArgumentException.class, () ->
@@ -152,9 +150,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Pattern row exceeding 3 columns throws IllegalArgumentException")
         void patternWidthExceeding3_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern("RRRR");
 
@@ -165,9 +163,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Pattern with more than 3 rows throws IllegalArgumentException")
         void patternHeightExceeding3_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern("R")
                     .pattern("R")
@@ -181,9 +179,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Pattern referencing undefined symbol throws IllegalArgumentException")
         void undefinedSymbolInPattern_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern("RX"); // 'X' is undefined!
 
@@ -195,9 +193,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Key defining symbol unused in pattern throws IllegalArgumentException")
         void unusedDefinedSymbol_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .define('U', Items.IRON_INGOT) // 'U' is never used in pattern!
                     .pattern("R");
@@ -210,9 +208,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Null scrap byproduct defaults safely to ItemStack.EMPTY without NPE")
         void nullScrapByproduct_defaultsToEmpty() {
-            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern("R")
                     .scrapByproduct((ItemStack) null)
@@ -225,9 +223,9 @@ class PartAssemblerDataGenAdversarialTest {
         @Test
         @DisplayName("Null part stats defaults to Optional.empty() without NPE")
         void nullPartStats_defaultsToEmptyOptional() {
-            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern("R")
                     .partStats(null)
@@ -242,9 +240,9 @@ class PartAssemblerDataGenAdversarialTest {
         void nonPositiveAssemblyTime_clampedToAtLeastOne() {
             int[] testTimes = {-1000, -1, 0};
             for (int time : testTimes) {
-                PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+                PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                         .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                        .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+                        .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                         .define('R', Items.REDSTONE_TORCH)
                         .pattern("R")
                         .assemblyTime(time)
@@ -256,10 +254,10 @@ class PartAssemblerDataGenAdversarialTest {
     }
 
     @Nested
-    @DisplayName("Generated Recipe JSON Codec Round-Trip Fidelity")
+    @DisplayName("Generated Recipe JSON Cleanup & Codec Round-Trip Fidelity")
     class GeneratedRecipeRoundTrip {
 
-        private static final String[] GENERATED_RECIPE_FILES = {
+        private static final String[] REMOVED_LEGACY_RECIPE_FILES = {
                 "nose_cone.json",
                 "heavy_nose_cone.json",
                 "rocket_fin.json",
@@ -271,88 +269,52 @@ class PartAssemblerDataGenAdversarialTest {
         };
 
         @Test
-        @DisplayName("All 8 generated Part Assembler recipe files round-trip with 100% fidelity via CODEC")
-        void testAllGeneratedRecipes_roundTripFidelity() throws Exception {
-            for (String recipeFileName : GENERATED_RECIPE_FILES) {
-                Path filePath = GENERATED_RECIPES_DIR.resolve(recipeFileName);
-                assertTrue(Files.exists(filePath), "Generated recipe file does not exist: " + filePath);
-
-                JsonElement originalJson;
-                try (Reader reader = Files.newBufferedReader(filePath)) {
-                    originalJson = JsonParser.parseReader(reader);
-                }
-                assertTrue(originalJson.isJsonObject(), "Recipe must be a JsonObject: " + recipeFileName);
-                JsonObject originalObj = originalJson.getAsJsonObject();
-
-                assertEquals("galacticraft:part_assembler", originalObj.get("type").getAsString(),
-                        "Recipe type must be galacticraft:part_assembler in " + recipeFileName);
-
-                // 1. Decode original JSON via CODEC
-                PartAssemblerRecipe recipe = PartAssemblerRecipe.Serializer.CODEC.codec()
-                        .parse(registryOps, originalJson)
-                        .getOrThrow(err -> new AssertionError("Failed to decode " + recipeFileName + ": " + err));
-
-                assertNotNull(recipe, "Decoded recipe must not be null for " + recipeFileName);
-                assertTrue(recipe.getAssemblyTime() >= 1, "Assembly time must be >= 1 tick for " + recipeFileName);
-                assertNotNull(recipe.getSchematic(), "Schematic must not be null for " + recipeFileName);
-                assertFalse(recipe.getSchematic().isEmpty(), "Schematic must not be empty for " + recipeFileName);
-                assertNotNull(recipe.getPattern(), "Pattern must not be null for " + recipeFileName);
-                assertTrue(recipe.getPattern().width() >= 1 && recipe.getPattern().width() <= 3, "Width must be 1..3 for " + recipeFileName);
-                assertTrue(recipe.getPattern().height() >= 1 && recipe.getPattern().height() <= 3, "Height must be 1..3 for " + recipeFileName);
-
-                // 2. Validate Result and Data Components attached
-                ItemStack resultStack = recipe.getResultItem(registryAccess);
-                assertFalse(resultStack.isEmpty(), "Result item must not be empty for " + recipeFileName);
-                assertTrue(recipe.getPartStats().isPresent(), "All GC5 rocket parts in Part Assembler must configure RocketPartStats in " + recipeFileName);
-
-                RocketPartStats stats = recipe.getPartStats().get();
-                assertEquals(stats, resultStack.get(GCDataComponents.ROCKET_PART_STATS),
-                        "Result item must carry exact configured RocketPartStats in " + recipeFileName);
-
-                PartIntegrity integrity = resultStack.get(GCDataComponents.PART_INTEGRITY);
-                assertNotNull(integrity, "Result item must carry PartIntegrity in " + recipeFileName);
-                assertEquals(100.0, integrity.currentIntegrity(), 1e-6, "Fabricated part must have 100.0 current integrity in " + recipeFileName);
-                assertTrue(integrity.isPristine(), "Fabricated part must be pristine in " + recipeFileName);
-
-                // 3. Re-encode to JSON
-                JsonElement reEncodedJson = PartAssemblerRecipe.Serializer.CODEC.codec()
-                        .encodeStart(registryOps, recipe)
-                        .getOrThrow(err -> new AssertionError("Failed to re-encode " + recipeFileName + ": " + err));
-
-                assertTrue(reEncodedJson.isJsonObject());
-
-                // 4. Decode again from re-encoded JSON and assert parity
-                PartAssemblerRecipe roundTripRecipe = PartAssemblerRecipe.Serializer.CODEC.codec()
-                        .parse(registryOps, reEncodedJson)
-                        .getOrThrow(err -> new AssertionError("Failed to decode re-encoded " + recipeFileName + ": " + err));
-
-                assertEquals(recipe.getAssemblyTime(), roundTripRecipe.getAssemblyTime(), "Assembly time mismatch for " + recipeFileName);
-                assertEquals(recipe.getPartStats(), roundTripRecipe.getPartStats(), "PartStats mismatch for " + recipeFileName);
-                assertEquals(recipe.getScrapByproduct().getItem(), roundTripRecipe.getScrapByproduct().getItem(), "Scrap item mismatch for " + recipeFileName);
-                assertEquals(recipe.getScrapByproduct().getCount(), roundTripRecipe.getScrapByproduct().getCount(), "Scrap count mismatch for " + recipeFileName);
-                assertEquals(recipe.getPattern().width(), roundTripRecipe.getPattern().width(), "Pattern width mismatch for " + recipeFileName);
-                assertEquals(recipe.getPattern().height(), roundTripRecipe.getPattern().height(), "Pattern height mismatch for " + recipeFileName);
-                assertEquals(recipe.getResultItem(registryAccess).getItem(), roundTripRecipe.getResultItem(registryAccess).getItem(), "Result item mismatch for " + recipeFileName);
-                assertEquals(recipe.getResultItem(registryAccess).getCount(), roundTripRecipe.getResultItem(registryAccess).getCount(), "Result count mismatch for " + recipeFileName);
+        @DisplayName("Legacy flat rocket part PartAssembler recipe JSONs have been removed")
+        void legacyFlatPartRecipesRemoved() {
+            for (String file : REMOVED_LEGACY_RECIPE_FILES) {
+                Path p = GENERATED_RECIPES_DIR.resolve(file);
+                assertFalse(Files.exists(p), "Legacy dead PartAssembler recipe should be removed: " + file);
             }
         }
 
         @Test
-        @DisplayName("All 8 generated Part Assembler recipe files are present and tracked on disk")
-        void allEightGeneratedFilesExist() {
-            for (String file : GENERATED_RECIPE_FILES) {
-                Path p = GENERATED_RECIPES_DIR.resolve(file);
-                assertTrue(Files.isRegularFile(p), "Missing expected generated recipe: " + file);
-            }
+        @DisplayName("Builder-created PartAssemblerRecipe round-trips with 100% fidelity via CODEC")
+        void testBuilderRecipe_roundTripFidelity() {
+            RocketPartStats stats = new RocketPartStats(1800.0, 1100.0, 405000L, 4.0, 2600.0);
+            PartAssemblerRecipe original = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_ENGINE)
+                    .schematic(GCItems.PART_SCHEMATIC_ENGINE)
+                    .define('M', GCItems.COMPRESSED_METEORIC_IRON)
+                    .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
+                    .pattern(" M ")
+                    .pattern("PMP")
+                    .pattern("P P")
+                    .scrapByproduct(GCItems.COMPRESSED_IRON, 2)
+                    .assemblyTime(350)
+                    .partStats(stats)
+                    .unlockedBy("has_schematic", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_ENGINE))
+                    .createRecipe(Constant.id("test_modular_engine_roundtrip"));
+
+            JsonElement encoded = PartAssemblerRecipe.Serializer.CODEC.codec()
+                    .encodeStart(registryOps, original)
+                    .getOrThrow(err -> new AssertionError("Failed to encode: " + err));
+            PartAssemblerRecipe decoded = PartAssemblerRecipe.Serializer.CODEC.codec()
+                    .parse(registryOps, encoded)
+                    .getOrThrow(err -> new AssertionError("Failed to decode: " + err));
+
+            assertEquals(original.getAssemblyTime(), decoded.getAssemblyTime());
+            assertEquals(original.getPartStats(), decoded.getPartStats());
+            assertEquals(original.getScrapByproduct().getItem(), decoded.getScrapByproduct().getItem());
+            assertEquals(original.getScrapByproduct().getCount(), decoded.getScrapByproduct().getCount());
+            assertEquals(GCItems.ROCKET_PART_ENGINE, decoded.getResultItem(registryAccess).getItem());
         }
     }
 
     @Nested
-    @DisplayName("Generated Tags & Physical Stats Validation")
+    @DisplayName("Generated Tags Validation")
     class TagsAndStatsValidation {
 
         @Test
-        @DisplayName("rocket_schematics.json tag contains all 15 registered schematics (9 legacy + 6 modular)")
+        @DisplayName("rocket_schematics.json tag contains only the 7 active schematics (6 modular + Astro Miner)")
         void rocketSchematicsTag_containsAllSchematics() throws Exception {
             Path tagPath = GENERATED_TAGS_DIR.resolve("rocket_schematics.json");
             assertTrue(Files.exists(tagPath), "Missing rocket_schematics.json tag file at " + tagPath);
@@ -364,19 +326,11 @@ class PartAssemblerDataGenAdversarialTest {
             assertTrue(tagJson.isJsonObject());
             JsonArray values = tagJson.getAsJsonObject().getAsJsonArray("values");
             assertNotNull(values, "Tag must have 'values' array");
-            assertEquals(15, values.size(), "Tag must contain all 15 schematics (9 legacy + 6 modular)");
+            assertEquals(7, values.size(), "Tag must contain only the 7 active schematics (6 modular + Astro Miner)");
 
             List<String> schematicIds = new ArrayList<>();
             values.forEach(v -> schematicIds.add(v.getAsString()));
 
-            assertTrue(schematicIds.contains("galacticraft:basic_rocket_cone_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:basic_rocket_body_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:basic_rocket_fins_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:basic_rocket_engine_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:tier_2_rocket_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:tier_3_rocket_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:cargo_rocket_schematic"));
-            assertTrue(schematicIds.contains("galacticraft:moon_buggy_schematic"));
             assertTrue(schematicIds.contains("galacticraft:astro_miner_schematic"));
             assertTrue(schematicIds.contains("galacticraft:part_schematic_command"));
             assertTrue(schematicIds.contains("galacticraft:part_schematic_engine"));
@@ -384,31 +338,10 @@ class PartAssemblerDataGenAdversarialTest {
             assertTrue(schematicIds.contains("galacticraft:part_schematic_adapter"));
             assertTrue(schematicIds.contains("galacticraft:part_schematic_payload"));
             assertTrue(schematicIds.contains("galacticraft:part_schematic_utility"));
-        }
 
-        @Test
-        @DisplayName("Rocket Booster recipe defines fuel capacity droplets and thrust correctly")
-        void rocketBooster_physicalStatsVerified() throws Exception {
-            Path boosterPath = GENERATED_RECIPES_DIR.resolve("rocket_booster.json");
-            JsonElement boosterJson;
-            try (Reader reader = Files.newBufferedReader(boosterPath)) {
-                boosterJson = JsonParser.parseReader(reader);
-            }
-
-            PartAssemblerRecipe recipe = PartAssemblerRecipe.Serializer.CODEC.codec()
-                    .parse(registryOps, boosterJson)
-                    .getOrThrow(err -> new AssertionError("Failed to decode rocket_booster.json: " + err));
-
-            assertTrue(recipe.getPartStats().isPresent());
-            RocketPartStats stats = recipe.getPartStats().get();
-            assertEquals(1800.0, stats.thrustKn());
-            assertEquals(1100.0, stats.dryWeightKg());
-            assertEquals(405000L, stats.fuelCapacityDroplets());
-            assertEquals(4.0, stats.pressureToleranceAtm());
-            assertEquals(2600.0, stats.thermalToleranceKelvin());
-
-            assertEquals(2, recipe.getScrapByproduct().getCount());
-            assertEquals(GCItems.COMPRESSED_IRON, recipe.getScrapByproduct().getItem());
+            assertFalse(schematicIds.contains("galacticraft:basic_rocket_cone_schematic"));
+            assertFalse(schematicIds.contains("galacticraft:tier_2_rocket_schematic"));
+            assertFalse(schematicIds.contains("galacticraft:moon_buggy_schematic"));
         }
     }
 }

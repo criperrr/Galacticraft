@@ -52,18 +52,22 @@ public final class ResearchRecipeGate {
     private static final Map<String, ResourceLocation> GATED_PART_FAMILIES = Map.ofEntries(
             Map.entry("tank_methalox_bulkhead", ResearchCatalog.MARTIAN_SABATIER_ISRU),
             Map.entry("engine_raptor", ResearchCatalog.METHALOX_HEAVY_ENGINES),
-            Map.entry("engine_be4", ResearchCatalog.METHALOX_HEAVY_ENGINES),
+            Map.entry("engine_starcluster33", ResearchCatalog.METHALOX_HEAVY_ENGINES),
             Map.entry("tank_hydrolox_supercryo", ResearchCatalog.ASTEROID_TITANIUM_COMPOSITES),
-            Map.entry("engine_nerva", ResearchCatalog.MERCURY_THORIUM_ISOTOPES),
+            Map.entry("engine_ntr_nerva", ResearchCatalog.MERCURY_THORIUM_ISOTOPES),
             Map.entry("power_rtg", ResearchCatalog.MERCURY_THORIUM_ISOTOPES),
             Map.entry("tank_upgrade_cryocooler", ResearchCatalog.ZERO_G_DILUTION_CRYOGENICS),
             Map.entry("tank_upgrade_copv_helium", ResearchCatalog.SATURN_HELIUM3_HARVESTING),
             Map.entry("tank_xenon_copv", ResearchCatalog.NEPTUNE_SUPERIONIC_MAGNETOPLASMA),
-            Map.entry("engine_hall_ion", ResearchCatalog.NEPTUNE_SUPERIONIC_MAGNETOPLASMA),
+            Map.entry("engine_ion_dawn", ResearchCatalog.NEPTUNE_SUPERIONIC_MAGNETOPLASMA),
             Map.entry("engine_plasma_vasimr", ResearchCatalog.NEPTUNE_SUPERIONIC_MAGNETOPLASMA),
             Map.entry("cockpit_stargarrison", ResearchCatalog.ZERO_G_HEAVY_ORBITAL_WELDING),
             Map.entry("science_orbital_laboratory", ResearchCatalog.ORBITAL_SHIPYARD_DOCKS)
     );
+
+    public static @NotNull Map<String, ResourceLocation> getGatedPartFamilies() {
+        return GATED_PART_FAMILIES;
+    }
 
     private ResearchRecipeGate() {
     }
@@ -143,11 +147,18 @@ public final class ResearchRecipeGate {
         if (player != null && player.isCreative()) {
             return true;
         }
-        ResourceLocation requiredNode = getRequiredNodeForPartFamily(familyId);
-        if (requiredNode == null) {
+        if (familyId == null || familyId.isEmpty()) {
             return true;
         }
-        return ResearchManager.get(level).isUnlocked(requiredNode);
+        TeamResearchState state = ResearchManager.get(level);
+        if (state.isPartFamilyForceLocked(familyId)) {
+            return false;
+        }
+        if (state.isPartFamilyForceUnlocked(familyId)) {
+            return true;
+        }
+        ResourceLocation requiredNode = getRequiredNodeForPartFamily(familyId);
+        return requiredNode == null || state.isUnlocked(requiredNode);
     }
 
     /**
@@ -157,8 +168,26 @@ public final class ResearchRecipeGate {
         if (player != null && player.isCreative()) {
             return true;
         }
+        if (familyId == null || familyId.isEmpty()) {
+            return true;
+        }
+        if (ClientResearchCache.isPartFamilyForceLocked(familyId)) {
+            return false;
+        }
+        if (ClientResearchCache.isPartFamilyForceUnlocked(familyId)) {
+            return true;
+        }
         ResourceLocation requiredNode = getRequiredNodeForPartFamily(familyId);
         return requiredNode == null || ClientResearchCache.isUnlocked(requiredNode);
+    }
+
+    public static @NotNull Component lockedPartHintMessage(@NotNull String familyId) {
+        ResourceLocation requiredNode = getRequiredNodeForPartFamily(familyId);
+        if (requiredNode != null) {
+            return lockedHintMessage(requiredNode);
+        }
+        return Component.translatable("ui.galacticraft.part_assembler.locked_part_admin", familyId)
+                .withStyle(ChatFormatting.GOLD);
     }
 
     public static @NotNull Component lockedHintMessage(@NotNull ResourceLocation requiredNodeId) {

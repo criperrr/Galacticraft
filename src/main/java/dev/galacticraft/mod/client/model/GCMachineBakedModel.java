@@ -83,7 +83,7 @@ import java.util.function.Supplier;
 public final class GCMachineBakedModel extends ForwardingBakedModel {
     private static final Set<String> V4_MACHINE_IDS = Set.of(
             "coal_generator", "basic_solar_panel", "advanced_solar_panel", "geothermal_generator",
-            "energy_storage_module", "helium3_fusion_reactor",
+            "energy_storage_module", "helium3_fusion_reactor", "fusion_cell_synthesizer",
             "compressor", "electric_compressor", "electric_furnace", "electric_arc_furnace",
             "circuit_fabricator", "refinery", "food_canner", "regolith_thermal_desorber",
             "isotopic_centrifuge", "vacuum_metallurgic_infuser", "chemical_leaching_plant",
@@ -91,7 +91,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             "sabatier_chemical_reactor", "aero_refurbishment_bench",
             "chassis_bench", "electric_motor_bench", "wheel_locomotion_bench", "vehicle_accessories_bench",
             "oxygen_collector", "oxygen_compressor", "gas_compressor", "oxygen_decompressor", "oxygen_storage_module",
-            "oxygen_sealer", "oxygen_bubble_distributor", "oxygen_detector", "cryogenic_chamber",
+            "oxygen_sealer", "oxygen_detector", "cryogenic_chamber",
             "research_workbench", "observatory_telescope", "geological_analyzer",
             "environmental_test_chamber", "zero_g_research_chamber", "aerospace_rd_terminal",
             "research_data_link", "telemetry_analyzer",

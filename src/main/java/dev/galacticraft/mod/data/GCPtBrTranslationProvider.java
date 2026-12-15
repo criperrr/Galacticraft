@@ -203,8 +203,8 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("block.galacticraft.cargo_unloader", "Descarregador de Carga");
         builder.add("block.galacticraft.launch_controller", "Controlador de Lançamento");
         builder.add("block.galacticraft.landing_pad_terminal", "Terminal de Plataforma de Pouso");
-        builder.add("tooltip.galacticraft.launch_controller.description", "Automatiza lançamentos não-tripulados entre plataformas vinculadas por frequência com carregamento seguro de chunks.");
-        builder.add("tooltip.galacticraft.landing_pad_terminal.description", "Forma uma plataforma de pouso plana independente do hangar de montagem, com nome personalizado, carga, combustível e relançamento.");
+        builder.add("block.galacticraft.launch_controller.description", "Automatiza lançamentos não-tripulados entre plataformas vinculadas por frequência com carregamento seguro de chunks.");
+        builder.add("block.galacticraft.landing_pad_terminal.description", "Forma uma plataforma de pouso plana independente do hangar de montagem, com nome personalizado, carga, combustível e relançamento.");
         builder.add("ui.galacticraft.status.loading_cargo", "Carregando Carga");
         builder.add("ui.galacticraft.status.unloading_cargo", "Descarregando Carga");
         builder.add("ui.galacticraft.status.no_items", "Sem Itens");
@@ -398,9 +398,9 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("block.galacticraft.station_controller", "Controlador da Estação");
         builder.add("block.galacticraft.docking_port", "Porta de Acoplamento Orbital");
         builder.add("item.galacticraft.station_core_module", "Módulo Núcleo de Estação Espacial");
-        builder.add("tooltip.galacticraft.gravity_normalizer.description", "Gera campo de gravidade artificial ajustável (0,16g-2,00g) em modo Raio Aproximado ou Sala Selada com raio inversamente proporcional à força.");
-        builder.add("tooltip.galacticraft.station_controller.description", "Terminal de comando da estação orbital para telemetria (tempo em órbita, energia, oxigênio), nome, permissões da equipe e visibilidade pública/privada.");
-        builder.add("tooltip.galacticraft.docking_port.description", "Colar horizontal de acoplamento para foguetes modulares com sinalizadores de alinhamento e validação de corredor.");
+        builder.add("block.galacticraft.gravity_normalizer.description", "Gera campo de gravidade artificial ajustável (0,16g-2,00g) em modo Raio Aproximado ou Sala Selada com raio inversamente proporcional à força.");
+        builder.add("block.galacticraft.station_controller.description", "Terminal de comando da estação orbital para telemetria (tempo em órbita, energia, oxigênio), nome, permissões da equipe e visibilidade pública/privada.");
+        builder.add("block.galacticraft.docking_port.description", "Colar horizontal de acoplamento para foguetes modulares com sinalizadores de alinhamento e validação de corredor.");
         builder.add("ui.galacticraft.orbital_boundary_warning", "Aproximando-se do perímetro orbital — permaneça até 160m do núcleo");
         builder.add("ui.galacticraft.orbital_boundary_return", "Contenção orbital ativa — retornando suavemente ao núcleo da estação");
         builder.add("ui.galacticraft.gravity_normalizer.mode.approximate_radius", "Raio Aproximado");
@@ -560,7 +560,7 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add(Translations.Suit.TOOLTIP_RADIATION, "Blindagem de Radiação: %s%%");
         builder.add(Translations.Suit.TOOLTIP_ACID_PARTIAL, "Resistência a Ácido: Parcial (Nuvens Altas)");
         builder.add(Translations.Suit.TOOLTIP_ACID_FULL, "Resistência a Ácido: Total (Superfície Sulfúrica)");
-        builder.add(Translations.Suit.TOOLTIP_WEIGHT_IVA, "Mobilidade: 100%% Velocidade (Sem Peso)");
+        builder.add(Translations.Suit.TOOLTIP_WEIGHT_IVA, "Mobilidade: 100% Velocidade (Sem Peso)");
         builder.add(Translations.Suit.TOOLTIP_WEIGHT_EVA, "Peso: -%s%% em 1.0g (0%% em 0g)");
         builder.add(Translations.Suit.TOOLTIP_VISOR_HINT, "Pressione [V] para Abrir/Fechar Visor (Shift+V: Auto)");
         builder.add(Translations.Suit.MODULE_BAY_PRESSURE, "Baia do Traje: Vedação de Pressão (Slot 1)");
@@ -889,6 +889,9 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.recipe.coating.sofi", "Isolamento Criogênico SOFI");
         builder.add("ui.galacticraft.recipe.coating.lonsdaleite", "Casco Hiperbárico Lonsdaleíta");
         builder.add("ui.galacticraft.recipe.coating.niobium", "Revestimento C-103 Alta Temp.");
+
+        // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
+        GCPtBrBackfillTranslations.addAll(builder);
     }
 
     private static void addBiome(TranslationBuilder builder, ResourceKey<Biome> biome, String name) {

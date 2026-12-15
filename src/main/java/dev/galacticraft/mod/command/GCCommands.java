@@ -32,6 +32,7 @@ public class GCCommands {
             DimensionTpCommand.register(dispatcher);
             GCPerfCommand.register(dispatcher);
             GCDifficultyCommand.register(dispatcher);
+            GCAdminCommand.register(dispatcher);
 
             if (Galacticraft.CONFIG.enableGcHouston()) {
                 GCHoustonCommand.register(dispatcher);

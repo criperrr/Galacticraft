@@ -74,7 +74,7 @@ public class GCEntityTypeTagProvider extends FabricTagProvider.EntityTypeTagProv
         this.getOrCreateTagBuilder(EntityTypeTags.IMPACT_PROJECTILES)
                 .add(GCEntityTypes.THROWABLE_METEOR_CHUNK);
         this.getOrCreateTagBuilder(EntityTypeTags.FALL_DAMAGE_IMMUNE)
-                .add(GCEntityTypes.ROCKET)
+                .add(GCEntityTypes.MODULAR_ROCKET_FLIGHT)
                 .add(GCEntityTypes.LANDER);
 
         this.getOrCreateTagBuilder(EntityTypeTags.SKELETONS)

@@ -15,7 +15,18 @@
     "water_color": 1256013,
     "water_fog_color": 925499
   },
-  "features": [],
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "galacticraft:neptune_diamond_rain_geode"
+    ]
+  ],
   "has_precipitation": false,
   "spawn_costs": {},
   "spawners": {

@@ -44,7 +44,7 @@
       "machine": "block.galacticraft.sabatier_chemical_reactor",
       "note": "manual.galacticraft.entry.sabatier_chain.reactor_note",
       "output": "galacticraft:liquid_methane_bucket",
-      "recipe_id": "galacticraft:sabatier_chemical_reactor",
+      "recipe_id": "galacticraft:sabatier/sabatier_methalox_h2",
       "title": "manual.galacticraft.entry.sabatier_chain.reactor_title"
     }
   ],

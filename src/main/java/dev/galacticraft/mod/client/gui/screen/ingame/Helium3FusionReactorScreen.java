@@ -172,15 +172,8 @@ public class Helium3FusionReactorScreen extends GCMachineScreen<Helium3FusionRea
         }
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(label), bx + OLED_W / 2, by + 84, textColor, 0.70F, 1, OLED_W - 8);
 
-        // Cell synthesis progress mini-bar & OUT label under right-corner output slot (203, 48)
-        int cellBarX = this.leftPos + 203;
-        int cellBarY = this.topPos + 67;
-        graphics.fill(cellBarX, cellBarY, cellBarX + 16, cellBarY + 4, GCGuiTheme.OLED_BG);
-        int cellFill = Mth.clamp((int) ((float) this.menu.getCellSynthesisProgress() / (float) Helium3FusionReactorBlockEntity.CELL_SYNTHESIS_TICKS * 16), 0, 16);
-        if (cellFill > 0) {
-            graphics.fill(cellBarX, cellBarY, cellBarX + cellFill, cellBarY + 4, GCGuiTheme.EMERALD);
-        }
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 211, this.topPos + 74, GCGuiTheme.EMERALD, 0.68F, 1, 22);
+        // External energy charge port label under right-corner battery charger slot (204, 48)
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 211, this.topPos + 68, GCGuiTheme.EMERALD, 0.68F, 1, 22);
 
         // Compact 3He & D2 badges under left tanks
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("3He"), this.leftPos + 32, this.topPos + 96, GCGuiTheme.CYAN, 0.68F, 1, 18);

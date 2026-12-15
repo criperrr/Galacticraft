@@ -168,7 +168,7 @@ class NiobiumMetallurgyTest {
         assertTrue(elecComp.toString().contains("galacticraft:compressed_ferroniobium"));
 
         JsonObject energyMod = readJson(GENERATED_RECIPES_DIR.resolve("energy_storage_module.json"));
-        assertTrue(energyMod.toString().contains("galacticraft:superconducting_coil"));
+        assertTrue(energyMod.toString().contains("galacticraft:advanced_wafer"));
 
         JsonObject telepad = readJson(GENERATED_RECIPES_DIR.resolve("short_range_telepad.json"));
         assertTrue(telepad.toString().contains("galacticraft:superconducting_coil"));

@@ -18,18 +18,7 @@
     "barrier": 0.0,
     "continents": "galacticraft:triton/continents",
     "depth": "galacticraft:triton/depth",
-    "erosion": {
-      "type": "minecraft:flat_cache",
-      "argument": {
-        "type": "minecraft:shifted_noise",
-        "noise": "minecraft:erosion_large",
-        "shift_x": "minecraft:shift_x",
-        "shift_y": 0.0,
-        "shift_z": "minecraft:shift_z",
-        "xz_scale": 0.16,
-        "y_scale": 0.0
-      }
-    },
+    "erosion": "galacticraft:triton/erosion",
     "final_density": {
       "type": "minecraft:blend_density",
       "argument": "galacticraft:triton/final_density"
@@ -38,16 +27,16 @@
     "fluid_level_spread": 0.0,
     "initial_density_without_jaggedness": "galacticraft:triton/solid_terrain",
     "lava": 0.0,
-    "ridges": "minecraft:overworld/ridges",
+    "ridges": "galacticraft:triton/ridges",
     "temperature": {
       "type": "minecraft:flat_cache",
       "argument": {
         "type": "minecraft:shifted_noise",
-        "noise": "minecraft:temperature_large",
+        "noise": "minecraft:temperature",
         "shift_x": "minecraft:shift_x",
         "shift_y": 0.0,
         "shift_z": "minecraft:shift_z",
-        "xz_scale": 0.14,
+        "xz_scale": 0.2,
         "y_scale": 0.0
       }
     },
@@ -55,11 +44,11 @@
       "type": "minecraft:flat_cache",
       "argument": {
         "type": "minecraft:shifted_noise",
-        "noise": "minecraft:vegetation_large",
+        "noise": "minecraft:vegetation",
         "shift_x": "minecraft:shift_x",
         "shift_y": 0.0,
         "shift_z": "minecraft:shift_z",
-        "xz_scale": 0.14,
+        "xz_scale": 0.2,
         "y_scale": 0.0
       }
     },

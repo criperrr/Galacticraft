@@ -183,7 +183,7 @@ class MachineV4ModelsAndMultiblocksTest {
         }
 
         // Spinning turbines, gravity dome, and multiblocks must never expose floating top IO overlays
-        for (String id : new String[]{"oxygen_sealer", "oxygen_collector", "oxygen_bubble_distributor",
+        for (String id : new String[]{"oxygen_sealer", "oxygen_collector",
                 "gravity_normalizer", "coal_generator", "basic_solar_panel", "advanced_solar_panel"}) {
             JsonObject faces = root.getAsJsonObject(id);
             assertNotNull(faces);

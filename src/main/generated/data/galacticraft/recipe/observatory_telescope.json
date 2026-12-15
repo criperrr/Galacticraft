@@ -8,15 +8,15 @@
     "G": {
       "item": "minecraft:glass"
     },
-    "L": {
-      "item": "galacticraft:sensor_lens"
+    "P": {
+      "item": "minecraft:glass_pane"
     },
     "W": {
       "item": "galacticraft:basic_wafer"
     }
   },
   "pattern": [
-    "ALA",
+    "APA",
     "AGA",
     "AWA"
   ],

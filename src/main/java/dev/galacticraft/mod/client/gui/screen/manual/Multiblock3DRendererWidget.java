@@ -23,8 +23,21 @@
 package dev.galacticraft.mod.client.gui.screen.manual;
 
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.galacticraft.machinelib.api.block.MachineBlock;
+import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.api.block.WireBlock;
+import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegistry;
+import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer;
+import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
+import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
+import dev.galacticraft.mod.content.block.special.launchpad.AbstractLaunchPad;
 import dev.galacticraft.mod.manual.ManualPage;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -33,17 +46,21 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -52,21 +69,29 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Ponder-style interactive 3D isometric multiblock preview widget.
- * Supports mouse-drag rotation, layer-by-layer inspection ({@code [-]}, {@code [+]}, {@code All}),
- * material legend counts, and Sodium/Iris-safe {@code buffer.endBatch()} + {@code Lighting.setupForFlatItems()}.
+ * Ponder-style interactive 3D isometric multiblock preview widget for the Aerospace Workshop.
+ *
+ * <p>Resolves true in-world block states (3x3 launch pad {@code PART} tiles, {@code CryogenicChamberPart.TOP},
+ * horizontal machine facings, active LEDs), renders animated {@link GCMachineAnimRegistry} sub-models
+ * (including the full 3x3 solar panel array mast &amp; wings), connects adjacent {@link WireBlock} cables,
+ * and supports drag rotation, auto-spin toggle, layer stepping, and Sodium/Iris-safe batching.
  */
 @Environment(EnvType.CLIENT)
 public final class Multiblock3DRendererWidget {
+    private static final ResourceLocation WIRE_SURFACE_TEX = Constant.id("textures/item/aerospace_tablet_surface.png");
+    private static final int STAGE_HEIGHT = 104;
+
     private final ManualPage.Multiblock3DPage page;
     private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Map<ResourceLocation, Integer> blockCounts = new LinkedHashMap<>();
-    private final int sizeX;
     private final int sizeY;
-    private final int sizeZ;
+    private final float boundsMinX, boundsMaxX;
+    private final float boundsMinY, boundsMaxY;
+    private final float boundsMinZ, boundsMaxZ;
 
-    private float yawDeg = 35.0F;
-    private float pitchDeg = 28.0F;
+    private float yawDeg = 32.0F;
+    private float pitchDeg = 26.0F;
+    private boolean autoSpin = true;
     private int maxVisibleLayer;
     private boolean dragging = false;
 
@@ -77,15 +102,12 @@ public final class Multiblock3DRendererWidget {
 
     public Multiblock3DRendererWidget(@NotNull ManualPage.Multiblock3DPage page) {
         this.page = page;
-        int maxX = 1;
-        int maxZ = 1;
+        Map<BlockPos, Block> rawBlocks = new LinkedHashMap<>();
         int layers = page.layers().size();
         for (int y = 0; y < layers; y++) {
             List<String> rows = page.layers().get(y);
-            maxZ = Math.max(maxZ, rows.size());
             for (int z = 0; z < rows.size(); z++) {
                 String row = rows.get(z);
-                maxX = Math.max(maxX, row.length());
                 for (int x = 0; x < row.length(); x++) {
                     String key = String.valueOf(row.charAt(x));
                     if (key.isBlank()) {
@@ -97,21 +119,118 @@ public final class Multiblock3DRendererWidget {
                     }
                     Block block = BuiltInRegistries.BLOCK.get(blockId);
                     if (block != Blocks.AIR) {
-                        this.blocks.put(new BlockPos(x, y, z), block.defaultBlockState());
-                        this.blockCounts.merge(blockId, 1, Integer::sum);
+                        BlockPos pos = new BlockPos(x, y, z);
+                        rawBlocks.put(pos, block);
+                        // Only include player-craftable/placeable blocks in the build material list
+                        if (block.asItem() != Items.AIR) {
+                            this.blockCounts.merge(blockId, 1, Integer::sum);
+                        }
                     }
                 }
             }
         }
-        this.sizeX = maxX;
+
+        // Resolve true connected BlockStates (3x3 launch pad parts, cryo top/mid, machine facing/active)
+        float minX = Float.POSITIVE_INFINITY, maxX = Float.NEGATIVE_INFINITY;
+        float minY = Float.POSITIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
+        float minZ = Float.POSITIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
+
+        for (Map.Entry<BlockPos, Block> e : rawBlocks.entrySet()) {
+            BlockPos pos = e.getKey();
+            Block block = e.getValue();
+            BlockState state = resolveDisplayState(pos, block, rawBlocks);
+            this.blocks.put(pos, state);
+
+            minX = Math.min(minX, pos.getX());
+            maxX = Math.max(maxX, pos.getX() + 1.0F);
+            minY = Math.min(minY, pos.getY());
+            maxY = Math.max(maxY, pos.getY() + 1.0F);
+            minZ = Math.min(minZ, pos.getZ());
+            maxZ = Math.max(maxZ, pos.getZ() + 1.0F);
+
+            // Expand virtual bounding box for 3x3x3 BER solar panel mast + wings so it frames cleanly!
+            if (block == GCBlocks.BASIC_SOLAR_PANEL || block == GCBlocks.ADVANCED_SOLAR_PANEL) {
+                minX = Math.min(minX, pos.getX() - 1.0F);
+                maxX = Math.max(maxX, pos.getX() + 2.0F);
+                maxY = Math.max(maxY, pos.getY() + 2.6F);
+                minZ = Math.min(minZ, pos.getZ() - 1.0F);
+                maxZ = Math.max(maxZ, pos.getZ() + 2.0F);
+            }
+        }
+
+        if (!Float.isFinite(minX)) {
+            minX = 0; maxX = 1; minY = 0; maxY = 1; minZ = 0; maxZ = 1;
+        }
+        this.boundsMinX = minX;
+        this.boundsMaxX = maxX;
+        this.boundsMinY = minY;
+        this.boundsMaxY = maxY;
+        this.boundsMinZ = minZ;
+        this.boundsMaxZ = maxZ;
         this.sizeY = Math.max(1, layers);
-        this.sizeZ = maxZ;
         this.maxVisibleLayer = this.sizeY - 1;
+    }
+
+    private static BlockState resolveDisplayState(BlockPos pos, Block block, Map<BlockPos, Block> rawBlocks) {
+        BlockState state = block.defaultBlockState();
+
+        // 1. 3x3 Rocket Launch Pad connected PART states
+        if (block instanceof AbstractLaunchPad) {
+            boolean n = rawBlocks.get(pos.north()) instanceof AbstractLaunchPad;
+            boolean s = rawBlocks.get(pos.south()) instanceof AbstractLaunchPad;
+            boolean w = rawBlocks.get(pos.west()) instanceof AbstractLaunchPad;
+            boolean e = rawBlocks.get(pos.east()) instanceof AbstractLaunchPad;
+            AbstractLaunchPad.Part part;
+            if (n && s && w && e) {
+                part = AbstractLaunchPad.Part.CENTER;
+            } else if (!n && s && !w && e) {
+                part = AbstractLaunchPad.Part.NORTH_WEST;
+            } else if (!n && s && w && !e) {
+                part = AbstractLaunchPad.Part.NORTH_EAST;
+            } else if (n && !s && !w && e) {
+                part = AbstractLaunchPad.Part.SOUTH_WEST;
+            } else if (n && !s && w && !e) {
+                part = AbstractLaunchPad.Part.SOUTH_EAST;
+            } else if (!n && s) {
+                part = AbstractLaunchPad.Part.NORTH;
+            } else if (n && !s) {
+                part = AbstractLaunchPad.Part.SOUTH;
+            } else if (!w && e) {
+                part = AbstractLaunchPad.Part.WEST;
+            } else if (w && !e) {
+                part = AbstractLaunchPad.Part.EAST;
+            } else {
+                part = AbstractLaunchPad.Part.NONE;
+            }
+            return state.setValue(AbstractLaunchPad.PART, part);
+        }
+
+        // 2. Cryogenic Chamber vertical stack (middle vs top cap, facing viewer)
+        if (block instanceof CryogenicChamberPart) {
+            boolean hasAbove = rawBlocks.get(pos.above()) instanceof CryogenicChamberPart;
+            state = state.setValue(CryogenicChamberPart.TOP, !hasAbove);
+            if (state.hasProperty(CryogenicChamberBlock.FACING)) {
+                state = state.setValue(CryogenicChamberBlock.FACING, Direction.SOUTH);
+            }
+            return state;
+        }
+        if (state.hasProperty(CryogenicChamberBlock.FACING)) {
+            state = state.setValue(CryogenicChamberBlock.FACING, Direction.SOUTH);
+        }
+
+        // 3. Orient machines facing viewer (+Z South) and show active displays/LEDs
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+        }
+        if (state.hasProperty(MachineBlock.ACTIVE)) {
+            state = state.setValue(MachineBlock.ACTIVE, true);
+        }
+        return state;
     }
 
     public int preferredHeight() {
         int legendRows = Math.max(1, (this.blockCounts.size() + 1) / 2);
-        return 132 + legendRows * 16;
+        return 146 + legendRows * 16;
     }
 
     public @NotNull List<ResourceLocation> materialBlockIds() {
@@ -139,41 +258,51 @@ public final class Multiblock3DRendererWidget {
         graphics.fill(x, y + h - 1, x + w, y + h, 0xFF1E3A5F);
 
         Component title = Component.translatable(this.page.titleKey());
-        graphics.drawString(font, title, x + 6, y + 5, 0xFF34D399, false);
+        GCGuiTheme.drawScaledText(graphics, font, title, x + 6, y + 5, 0xFF34D399, 0.78F, 0, Math.max(40, w - 116));
 
-        // Layer control buttons in top-right
+        // Top-right 3D controls: Auto-Spin toggle + Layer controls (when >1 layer) or Reset
         int btnY = y + 3;
-        drawMiniButton(graphics, font, x + w - 82, btnY, 18, 12, "-", mouseX, mouseY);
-        drawMiniButton(graphics, font, x + w - 62, btnY, 18, 12, "+", mouseX, mouseY);
-        drawMiniButton(graphics, font, x + w - 42, btnY, 36, 12,
-                this.maxVisibleLayer >= this.sizeY - 1 ? "ALL" : ("Y:" + (this.maxVisibleLayer + 1) + "/" + this.sizeY),
-                mouseX, mouseY);
+        drawMiniButton(graphics, font, x + w - 102, btnY, 18, 12, this.autoSpin ? "||" : ">", mouseX, mouseY);
+        if (this.sizeY > 1) {
+            drawMiniButton(graphics, font, x + w - 82, btnY, 18, 12, "-", mouseX, mouseY);
+            drawMiniButton(graphics, font, x + w - 62, btnY, 18, 12, "+", mouseX, mouseY);
+            drawMiniButton(graphics, font, x + w - 42, btnY, 36, 12,
+                    this.maxVisibleLayer >= this.sizeY - 1 ? "ALL" : ("Y:" + (this.maxVisibleLayer + 1) + "/" + this.sizeY),
+                    mouseX, mouseY);
+        } else {
+            drawMiniButton(graphics, font, x + w - 82, btnY, 76, 12, "Reset 3D", mouseX, mouseY);
+        }
 
         // 3D viewport stage
         int stageX = x + 6;
         int stageY = y + 19;
         int stageW = w - 12;
-        int stageH = 92;
-        graphics.fill(stageX, stageY, stageX + stageW, stageY + stageH, 0xAA070E1A);
+        int stageH = STAGE_HEIGHT;
+        graphics.fillGradient(stageX, stageY, stageX + stageW, stageY + stageH, 0xCC060C18, 0xCC0A1628);
         graphics.renderOutline(stageX, stageY, stageW, stageH, 0xFF1D4E5E);
 
-        int maxDim = Math.max(this.sizeX, Math.max(this.sizeY, this.sizeZ));
-        float scale = Math.min(20.0F, 56.0F / Math.max(1.5F, maxDim));
-        renderMultiblock3D(graphics, stageX + stageW / 2, stageY + stageH / 2 + 8, scale);
+        float spanX = Math.max(1.0F, this.boundsMaxX - this.boundsMinX);
+        float spanY = Math.max(1.0F, this.boundsMaxY - this.boundsMinY);
+        float spanZ = Math.max(1.0F, this.boundsMaxZ - this.boundsMinZ);
+        float diag = (float) Math.sqrt(spanX * spanX + spanY * spanY + spanZ * spanZ);
+        float fitPixels = Math.min(stageW * 0.64F, stageH * 0.74F);
+        float scale = Mth.clamp(fitPixels / Math.max(1.6F, diag), 10.0F, 28.0F);
+
+        renderMultiblock3D(graphics, stageX + stageW / 2, stageY + stageH / 2 + 4, scale);
 
         String dragHint = Component.translatable("manual.galacticraft.multiblock.drag_hint").getString();
-        graphics.drawString(font, dragHint, stageX + 4, stageY + stageH - 10, 0xFF64748B, false);
+        GCGuiTheme.drawScaledText(graphics, font, Component.literal(dragHint), stageX + 4, stageY + stageH - 9, 0xFF64748B, 0.64F, 0, stageW - 8);
 
         // Caption
         int cursorY = stageY + stageH + 4;
         if (!this.page.captionKey().isEmpty()) {
-            String cap = font.plainSubstrByWidth(Component.translatable(this.page.captionKey()).getString(), w - 12);
-            graphics.drawString(font, cap, x + 6, cursorY, 0xFFCBD5E1, false);
+            String cap = Component.translatable(this.page.captionKey()).getString();
+            GCGuiTheme.drawScaledText(graphics, font, Component.literal(cap), x + 6, cursorY, 0xFFCBD5E1, 0.70F, 0, w - 12);
             cursorY += 12;
         }
 
-        // Material legend (2 columns)
-        int colW = (w - 14) / 2;
+        // Material legend (2 columns, craftable/placeable blocks only)
+        int colW = Math.max(40, (w - 14) / 2);
         int idx = 0;
         for (Map.Entry<ResourceLocation, Integer> e : this.blockCounts.entrySet()) {
             Block block = BuiltInRegistries.BLOCK.get(e.getKey());
@@ -190,68 +319,201 @@ public final class Multiblock3DRendererWidget {
                 graphics.pose().popPose();
             }
             String label = e.getValue() + "x " + block.getName().getString();
-            graphics.drawString(font, font.plainSubstrByWidth(label, colW - 18), lx + 15, ly + 2, 0xFFE2E8F0, false);
+            GCGuiTheme.drawScaledText(graphics, font, Component.literal(label), lx + 15, ly + 3, 0xFFE2E8F0, 0.70F, 0, colW - 18);
             idx++;
         }
     }
 
+    public void resetBounds() {
+        this.lastW = 0;
+    }
+
     private void renderMultiblock3D(@NotNull GuiGraphics graphics, int centerX, int centerY, float scale) {
+        Minecraft mc = Minecraft.getInstance();
+        float animSeconds = GCGuiAnimator.getCalmSeconds(mc.level, 0.0F);
+        float activeYaw = this.yawDeg + (this.autoSpin && !this.dragging ? (animSeconds * 14.0F) % 360.0F : 0.0F);
+
+        graphics.flush();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate(centerX, centerY, 150.0F);
+        pose.translate(centerX, centerY, 200.0F);
         pose.scale(scale, -scale, scale);
         pose.mulPose(Axis.XP.rotationDegrees(this.pitchDeg));
-        pose.mulPose(Axis.YP.rotationDegrees(this.yawDeg));
+        pose.mulPose(Axis.YP.rotationDegrees(activeYaw));
 
         Lighting.setupFor3DItems();
         MultiBufferSource.BufferSource buffer = graphics.bufferSource();
-        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
+        BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
 
-        float cx = (this.sizeX - 1) * 0.5F;
-        float cy = (this.sizeY - 1) * 0.5F;
-        float cz = (this.sizeZ - 1) * 0.5F;
+        float cx = (this.boundsMinX + this.boundsMaxX) * 0.5F;
+        float cy = (this.boundsMinY + this.boundsMaxY) * 0.5F;
+        float cz = (this.boundsMinZ + this.boundsMaxZ) * 0.5F;
+
+        // Subtle holographic workbench floor pad under Y=0
+        drawHologramBasePlate(pose, buffer, this.boundsMinX - cx, this.boundsMaxX - cx, -cy - 0.02F, this.boundsMinZ - cz, this.boundsMaxZ - cz);
 
         for (Map.Entry<BlockPos, BlockState> entry : this.blocks.entrySet()) {
             BlockPos pos = entry.getKey();
             if (pos.getY() > this.maxVisibleLayer) {
                 continue;
             }
+            BlockState state = entry.getValue();
+            Block block = state.getBlock();
+
             pose.pushPose();
-            pose.translate(pos.getX() - cx - 0.5F, pos.getY() - cy - 0.5F, pos.getZ() - cz - 0.5F);
+            pose.translate(pos.getX() - cx, pos.getY() - cy, pos.getZ() - cz);
+
+            // 1. Baked block model
             dispatcher.renderSingleBlock(
-                    entry.getValue(),
+                    state,
                     pose,
                     buffer,
                     LightTexture.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY
             );
+
+            // 2. Render live BER/animated machine sub-models (e.g., 3x3 Solar Panel mast + array wings, Fuel Loader fittings!)
+            // Skip helium3_fusion_reactor here so players can inspect all 26 individual assembly blocks layer-by-layer!
+            String blockPath = BuiltInRegistries.BLOCK.getKey(block).getPath();
+            GCMachineAnimRegistry.MachineAnimSpec animSpec = !"helium3_fusion_reactor".equals(blockPath)
+                    ? GCMachineAnimRegistry.INSTANCE.get(blockPath)
+                    : null;
+            if (animSpec != null) {
+                pose.pushPose();
+                Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                        ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                        : Direction.SOUTH;
+                GCMachineAnimationRenderer.applyHorizontalFacing(pose, facing);
+                boolean isSolar = block == GCBlocks.BASIC_SOLAR_PANEL || block == GCBlocks.ADVANCED_SOLAR_PANEL;
+                GCMachineAnimationRenderer.renderSpecCuboids(
+                        animSpec,
+                        "active",
+                        -1,
+                        animSeconds,
+                        true,
+                        pose,
+                        buffer,
+                        LightTexture.FULL_BRIGHT,
+                        isSolar ? -22.5F : 0.0F,
+                        isSolar
+                );
+                pose.popPose();
+            }
+
+            // 3. Connect WireBlock visually to adjacent blocks in the schematic so wires never float disconnected!
+            if (block instanceof WireBlock) {
+                drawWireConnections(pose, buffer, pos);
+            }
+
             pose.popPose();
         }
 
         buffer.endBatch();
         Lighting.setupForFlatItems();
         pose.popPose();
+        RenderSystem.disableDepthTest();
+    }
+
+    private void drawWireConnections(PoseStack pose, MultiBufferSource buffer, BlockPos pos) {
+        VertexConsumer vc = buffer.getBuffer(RenderType.entitySolid(WIRE_SURFACE_TEX));
+        PoseStack.Pose p = pose.last();
+        // Core hub + arm to every adjacent block in the schematic
+        drawSolidBox(vc, p, 0.375F, 0.375F, 0.375F, 0.625F, 0.625F, 0.625F, 0xFF94A3B8);
+        if (this.blocks.containsKey(pos.west())) {
+            drawSolidBox(vc, p, 0.0F, 0.40F, 0.40F, 0.40F, 0.60F, 0.60F, 0xFFCBD5E1);
+        }
+        if (this.blocks.containsKey(pos.east())) {
+            drawSolidBox(vc, p, 0.60F, 0.40F, 0.40F, 1.0F, 0.60F, 0.60F, 0xFFCBD5E1);
+        }
+        if (this.blocks.containsKey(pos.north())) {
+            drawSolidBox(vc, p, 0.40F, 0.40F, 0.0F, 0.60F, 0.60F, 0.40F, 0xFFCBD5E1);
+        }
+        if (this.blocks.containsKey(pos.south())) {
+            drawSolidBox(vc, p, 0.40F, 0.40F, 0.60F, 0.60F, 0.60F, 1.0F, 0xFFCBD5E1);
+        }
+        if (this.blocks.containsKey(pos.above())) {
+            drawSolidBox(vc, p, 0.40F, 0.60F, 0.40F, 0.60F, 1.0F, 0.60F, 0xFFCBD5E1);
+        }
+        if (this.blocks.containsKey(pos.below())) {
+            drawSolidBox(vc, p, 0.40F, 0.0F, 0.40F, 0.60F, 0.40F, 0.60F, 0xFFCBD5E1);
+        }
+    }
+
+    private static void drawHologramBasePlate(PoseStack pose, MultiBufferSource buffer, float x0, float x1, float y, float z0, float z1) {
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(WIRE_SURFACE_TEX));
+        PoseStack.Pose p = pose.last();
+        float pad = 0.20F;
+        float bx0 = x0 - pad;
+        float bx1 = x1 + pad;
+        float bz0 = z0 - pad;
+        float bz1 = z1 + pad;
+        vc.addVertex(p, bx0, y, bz0).setColor(56, 189, 248, 38).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, 0, 1, 0);
+        vc.addVertex(p, bx0, y, bz1).setColor(56, 189, 248, 38).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, 0, 1, 0);
+        vc.addVertex(p, bx1, y, bz1).setColor(56, 189, 248, 38).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, 0, 1, 0);
+        vc.addVertex(p, bx1, y, bz0).setColor(56, 189, 248, 38).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, 0, 1, 0);
+    }
+
+    private static void drawSolidBox(VertexConsumer vc, PoseStack.Pose p, float x0, float y0, float z0, float x1, float y1, float z1, int argb) {
+        int r = (argb >> 16) & 0xFF;
+        int g = (argb >> 8) & 0xFF;
+        int b = argb & 0xFF;
+        // Top (+Y)
+        quad(vc, p, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, r, g, b, 0, 1, 0);
+        // Bottom (-Y)
+        quad(vc, p, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, (int) (r * 0.65F), (int) (g * 0.65F), (int) (b * 0.65F), 0, -1, 0);
+        // Front (+Z)
+        quad(vc, p, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, (int) (r * 0.88F), (int) (g * 0.88F), (int) (b * 0.88F), 0, 0, 1);
+        // Back (-Z)
+        quad(vc, p, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, (int) (r * 0.78F), (int) (g * 0.78F), (int) (b * 0.78F), 0, 0, -1);
+        // Left (-X)
+        quad(vc, p, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, (int) (r * 0.82F), (int) (g * 0.82F), (int) (b * 0.82F), -1, 0, 0);
+        // Right (+X)
+        quad(vc, p, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, (int) (r * 0.82F), (int) (g * 0.82F), (int) (b * 0.82F), 1, 0, 0);
+    }
+
+    private static void quad(VertexConsumer vc, PoseStack.Pose p,
+                             float x0, float y0, float z0, float x1, float y1, float z1,
+                             float x2, float y2, float z2, float x3, float y3, float z3,
+                             int r, int g, int b, float nx, float ny, float nz) {
+        vc.addVertex(p, x0, y0, z0).setColor(r, g, b, 255).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, nx, ny, nz);
+        vc.addVertex(p, x1, y1, z1).setColor(r, g, b, 255).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, nx, ny, nz);
+        vc.addVertex(p, x2, y2, z2).setColor(r, g, b, 255).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, nx, ny, nz);
+        vc.addVertex(p, x3, y3, z3).setColor(r, g, b, 255).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(p, nx, ny, nz);
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) {
+        if (button != 0 || this.lastW <= 0) {
             return false;
         }
         int btnY = this.lastY + 3;
-        if (inRect(mouseX, mouseY, this.lastX + this.lastW - 82, btnY, 18, 12)) {
-            this.maxVisibleLayer = Math.max(0, this.maxVisibleLayer - 1);
+        if (inRect(mouseX, mouseY, this.lastX + this.lastW - 102, btnY, 18, 12)) {
+            this.autoSpin = !this.autoSpin;
             return true;
         }
-        if (inRect(mouseX, mouseY, this.lastX + this.lastW - 62, btnY, 18, 12)) {
-            this.maxVisibleLayer = Math.min(this.sizeY - 1, this.maxVisibleLayer + 1);
+        if (this.sizeY > 1) {
+            if (inRect(mouseX, mouseY, this.lastX + this.lastW - 82, btnY, 18, 12)) {
+                this.maxVisibleLayer = Math.max(0, this.maxVisibleLayer - 1);
+                return true;
+            }
+            if (inRect(mouseX, mouseY, this.lastX + this.lastW - 62, btnY, 18, 12)) {
+                this.maxVisibleLayer = Math.min(this.sizeY - 1, this.maxVisibleLayer + 1);
+                return true;
+            }
+            if (inRect(mouseX, mouseY, this.lastX + this.lastW - 42, btnY, 36, 12)) {
+                this.maxVisibleLayer = (this.maxVisibleLayer >= this.sizeY - 1) ? 0 : (this.sizeY - 1);
+                return true;
+            }
+        } else if (inRect(mouseX, mouseY, this.lastX + this.lastW - 82, btnY, 76, 12)) {
+            this.yawDeg = 32.0F;
+            this.pitchDeg = 26.0F;
+            this.autoSpin = true;
             return true;
         }
-        if (inRect(mouseX, mouseY, this.lastX + this.lastW - 42, btnY, 36, 12)) {
-            this.maxVisibleLayer = (this.maxVisibleLayer >= this.sizeY - 1) ? 0 : (this.sizeY - 1);
-            return true;
-        }
-        if (inRect(mouseX, mouseY, this.lastX + 6, this.lastY + 19, this.lastW - 12, 92)) {
+        if (inRect(mouseX, mouseY, this.lastX + 6, this.lastY + 19, this.lastW - 12, STAGE_HEIGHT)) {
             this.dragging = true;
+            this.autoSpin = false;
             return true;
         }
         return false;
@@ -274,8 +536,7 @@ public final class Multiblock3DRendererWidget {
         boolean hovered = inRect(mx, my, x, y, w, h);
         g.fill(x, y, x + w, y + h, hovered ? 0xFF1E3A5F : 0xFF132238);
         g.renderOutline(x, y, w, h, hovered ? 0xFF38BDF8 : 0xFF2B4C73);
-        int tw = font.width(label);
-        g.drawString(font, label, x + (w - tw) / 2, y + 2, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, false);
+        GCGuiTheme.drawScaledText(g, font, Component.literal(label), x + w / 2, y + 3, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, 0.70F, 1, w - 4);
     }
 
     private static boolean inRect(double mx, double my, int x, int y, int w, int h) {

@@ -25,9 +25,7 @@ package dev.galacticraft.api;
 import dev.galacticraft.impl.network.c2s.TeamNamePayload;
 import dev.galacticraft.impl.network.s2c.OxygenUpdatePayload;
 import dev.galacticraft.impl.network.s2c.RemoveSatellitePayload;
-import dev.galacticraft.mod.network.c2s.BubbleMaxPayload;
 import dev.galacticraft.mod.network.c2s.ControlEntityPayload;
-import dev.galacticraft.mod.network.s2c.BubbleSizePayload;
 import dev.galacticraft.mod.network.s2c.FootprintRemovedPacket;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -138,8 +136,6 @@ class ApiAndProtocolBaselineTest {
     public void satelliteAndTeamNamePayloadsRoundtrip() {
         RemoveSatellitePayload removePayload = new RemoveSatellitePayload(APIConstants.id("earth_station_1"));
         TeamNamePayload teamPayload = new TeamNamePayload("Apollo 11 Crew");
-        BubbleSizePayload bubbleSize = new BubbleSizePayload(new BlockPos(-10, 80, 25), 6.5F);
-        BubbleMaxPayload bubbleMax = new BubbleMaxPayload((byte) 8);
 
         ByteBuf buf = Unpooled.buffer();
         try {
@@ -149,14 +145,6 @@ class ApiAndProtocolBaselineTest {
 
             TeamNamePayload.CODEC.encode(buf, teamPayload);
             assertEquals(teamPayload, TeamNamePayload.CODEC.decode(buf));
-            assertEquals(0, buf.readableBytes());
-
-            BubbleSizePayload.STREAM_CODEC.encode(buf, bubbleSize);
-            assertEquals(bubbleSize, BubbleSizePayload.STREAM_CODEC.decode(buf));
-            assertEquals(0, buf.readableBytes());
-
-            BubbleMaxPayload.STREAM_CODEC.encode(buf, bubbleMax);
-            assertEquals(bubbleMax, BubbleMaxPayload.STREAM_CODEC.decode(buf));
             assertEquals(0, buf.readableBytes());
         } finally {
             buf.release();

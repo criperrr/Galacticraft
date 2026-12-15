@@ -28,7 +28,6 @@ import dev.galacticraft.mod.client.render.astro.AstroStarRenderer;
 import dev.galacticraft.mod.client.render.astro.PlanetaryRingSkyRenderer;
 import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer;
 import dev.galacticraft.mod.client.render.dimension.PlanetUnderPlayerRenderer;
-import dev.galacticraft.mod.client.render.entity.BubbleEntityRenderer;
 import dev.galacticraft.mod.client.render.entity.rocket.DetachedStageEntityRenderer;
 import dev.galacticraft.mod.client.render.entity.rocket.ModularRocketFlightEntityRenderer;
 import dev.galacticraft.mod.client.render.vehicle.ObjModelLoader;
@@ -59,7 +58,6 @@ public class GCResourceReloadListener implements SimpleSynchronousResourceReload
 
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
-        BubbleEntityRenderer.bubbleModel = null;
         ObjModelLoader.clearCache();
         GCMachineBakedModel.clearStaticCaches();
         GCMachineAnimationRenderer.clearSpecCache();

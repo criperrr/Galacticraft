@@ -413,10 +413,10 @@ public class GCDensityFunctions {
         ));
 
         DensityFunction moonShiftX = DensityFunctions.cache2d(
-                DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.25, 0.0)
+                DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftA(noiseRegistry.getOrThrow(Noises.SHIFT)))
         );
         DensityFunction moonShiftZ = DensityFunctions.cache2d(
-                DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.0, 0.25)
+                DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftB(noiseRegistry.getOrThrow(Noises.SHIFT)))
         );
         DensityFunction moonContinents = registerAndWrap(context, Moon.CONTINENTS,
                 DensityFunctions.cache2d(
@@ -426,8 +426,6 @@ public class GCDensityFunctions {
         var moonContinentsCoord = new DensityFunctions.Spline.Coordinate(
                 context.lookup(Registries.DENSITY_FUNCTION).getOrThrow(Moon.CONTINENTS)
         );
-        var vanillaContinentsCoord = new DensityFunctions.Spline.Coordinate(vanillaRegistry.getOrThrow(NoiseRouterData.CONTINENTS));
-        var continentsCoord = vanillaContinentsCoord;
 
         DensityFunction erosion = registerAndWrap(context, Moon.EROSION, DensityFunctions.flatCache(
                 DensityFunctions.shiftedNoise2d(
@@ -442,34 +440,34 @@ public class GCDensityFunctions {
 
         // Smooth C1 cubic Hermite spline for Moon base elevation replicating GC4 ChunkProviderMoon (MID_HEIGHT = 63..76)
         // and smooth transitions between Lunar Maria, Lowlands, and Highlands:
-        // - BASALTIC_MARE & OLIVINE_SPIKES [-1.0, -0.35]: low-lying basaltic maria basins (Y ~ 59..68)
-        // - LUNAR_LOWLANDS & COMET_TUNDRA [-0.35, 0.25]: classic rolling lunar regolith plains (Y ~ 68..88)
-        // - LUNAR_HIGHLANDS [0.25, 1.0]: elevated rugged cratered highlands & mountain massifs (Y ~ 88..137)
+        // - BASALTIC_MARE [-1.0, -0.22]: low-lying dark basaltic maria basins (Y ~ 60..69)
+        // - LUNAR_LOWLANDS [-0.22, 0.28]: classic rolling lunar regolith plains (Y ~ 69..88)
+        // - LUNAR_HIGHLANDS [0.28, 1.0]: elevated rugged cratered highlands & mountain massifs (Y ~ 88..135)
         var moonOffsetSpline = CubicSpline.builder(moonContinentsCoord)
-                .addPoint(-1.00F, -0.43F, 0.05F)
-                .addPoint(-0.55F, -0.39F, 0.14F)
-                .addPoint(-0.35F, -0.33F, 0.28F)
-                .addPoint(-0.05F, -0.22F, 0.25F)
-                .addPoint(0.25F, -0.08F, 0.42F)
-                .addPoint(0.50F, 0.12F, 0.80F)
-                .addPoint(0.75F, 0.32F, 0.72F)
-                .addPoint(1.00F, 0.48F, 0.50F)
+                .addPoint(-1.00F, -0.42F, 0.04F)
+                .addPoint(-0.50F, -0.38F, 0.12F)
+                .addPoint(-0.22F, -0.32F, 0.28F)
+                .addPoint(0.05F, -0.20F, 0.26F)
+                .addPoint(0.28F, -0.07F, 0.42F)
+                .addPoint(0.52F, 0.12F, 0.78F)
+                .addPoint(0.76F, 0.31F, 0.70F)
+                .addPoint(1.00F, 0.46F, 0.48F)
                 .build();
         DensityFunction moonOffset = registerAndWrap(context, Moon.OFFSET, DensityFunctions.cache2d(DensityFunctions.spline(moonOffsetSpline)));
 
         // Smooth C1 cubic Hermite spline for Moon relief amplitude scaling:
-        // - Maria [-1.0, -0.35]: smooth undulations with crater basins (factor ~0.36..0.56)
-        // - Lowlands [-0.35, 0.25]: rolling lunar plains and craters (factor ~0.56..1.05)
-        // - Highlands [0.25, 1.0]: rugged crater rims, mountain peaks and ridges (factor ~1.05..2.05)
+        // - Maria [-1.0, -0.22]: flat volcanic basins with subtle undulations (factor ~0.34..0.52)
+        // - Lowlands [-0.22, 0.28]: rolling lunar plains and craters (factor ~0.52..1.05)
+        // - Highlands [0.28, 1.0]: rugged crater rims, mountain peaks and ridges (factor ~1.05..2.00)
         var moonFactorSpline = CubicSpline.builder(moonContinentsCoord)
-                .addPoint(-1.00F, 0.36F, 0.06F)
-                .addPoint(-0.55F, 0.44F, 0.18F)
-                .addPoint(-0.35F, 0.56F, 0.32F)
-                .addPoint(-0.05F, 0.75F, 0.45F)
-                .addPoint(0.25F, 1.05F, 0.85F)
-                .addPoint(0.50F, 1.45F, 1.10F)
-                .addPoint(0.75F, 1.75F, 0.85F)
-                .addPoint(1.00F, 2.05F, 0.60F)
+                .addPoint(-1.00F, 0.34F, 0.05F)
+                .addPoint(-0.50F, 0.40F, 0.15F)
+                .addPoint(-0.22F, 0.52F, 0.30F)
+                .addPoint(0.05F, 0.74F, 0.45F)
+                .addPoint(0.28F, 1.05F, 0.85F)
+                .addPoint(0.52F, 1.42F, 1.05F)
+                .addPoint(0.76F, 1.72F, 0.82F)
+                .addPoint(1.00F, 2.00F, 0.58F)
                 .build();
         DensityFunction moonFactor = registerAndWrap(context, Moon.FACTOR, DensityFunctions.cache2d(DensityFunctions.spline(moonFactorSpline)));
 
@@ -555,9 +553,9 @@ public class GCDensityFunctions {
                         )
                 ));
         DensityFunction marsTemperature = registerAndWrap(context, Mars.TEMPERATURE,
-                DensityFunctions.flatCache(DensityFunctions.shiftedNoise2d(marsShiftX, marsShiftZ, 0.22, noiseRegistry.getOrThrow(Noises.TEMPERATURE))));
+                DensityFunctions.cache2d(DensityFunctions.shiftedNoise2d(marsShiftX, marsShiftZ, 0.22, noiseRegistry.getOrThrow(Noises.TEMPERATURE))));
         DensityFunction marsVegetation = registerAndWrap(context, Mars.VEGETATION,
-                DensityFunctions.flatCache(DensityFunctions.shiftedNoise2d(marsShiftX, marsShiftZ, 0.25, noiseRegistry.getOrThrow(Noises.VEGETATION))));
+                DensityFunctions.cache2d(DensityFunctions.shiftedNoise2d(marsShiftX, marsShiftZ, 0.25, noiseRegistry.getOrThrow(Noises.VEGETATION))));
 
         HolderGetter<DensityFunction> marsDensityLookup = context.lookup(Registries.DENSITY_FUNCTION);
         var marsContinentsCoord = new DensityFunctions.Spline.Coordinate(marsDensityLookup.getOrThrow(Mars.CONTINENTS));
@@ -663,7 +661,7 @@ public class GCDensityFunctions {
         DensityFunction marsBasinCraters = DensityFunctions.add(
                 DensityFunctions.mul(DensityFunctions.constant(0.45), marsMedCraters),
                 DensityFunctions.rangeChoice(
-                        marsContinents, -1.0, -0.25,
+                        marsContinents, -100.0, -0.25,
                         DensityFunctions.mul(marsBasinFade, DensityFunctions.add(marsLargeCraters, DensityFunctions.mul(DensityFunctions.constant(0.55), marsMedCraters))),
                         DensityFunctions.zero()
                 )
@@ -675,9 +673,9 @@ public class GCDensityFunctions {
                 DensityFunctions.mul(DensityFunctions.add(DensityFunctions.constant(-0.15), DensityFunctions.mul(DensityFunctions.constant(-1.0), marsErosion)), DensityFunctions.constant(6.0)).clamp(0.0, 1.0)
         );
         DensityFunction marsShieldVolcano = DensityFunctions.rangeChoice(
-                marsContinents, 0.30, 1.0,
+                marsContinents, 0.30, 100.0,
                 DensityFunctions.rangeChoice(
-                        marsErosion, -1.0, -0.15,
+                        marsErosion, -100.0, -0.15,
                         DensityFunctions.mul(
                                 marsVolcanoFade,
                                 DensityFunctions.cache2d(new ShieldVolcanoDensityFunction(720.0, 0.38, 0.72, 135.0, 26.0, 0.19, 0x4F4C594DL))
@@ -698,7 +696,7 @@ public class GCDensityFunctions {
         DensityFunction marsDunes = DensityFunctions.rangeChoice(
                 marsContinents, -0.35, 0.25,
                 DensityFunctions.rangeChoice(
-                        marsVegetation, -1.0, -0.30,
+                        marsVegetation, -100.0, -0.30,
                         DensityFunctions.mul(
                                 marsDuneFade,
                                 DensityFunctions.cache2d(new AeolianDuneDensityFunction(76.0, 0.032, 1.45, 28.0))
@@ -730,12 +728,16 @@ public class GCDensityFunctions {
         );
 
         DensityFunction marsAltitudeY = DensityFunctions.yClampedGradient(-64, 320, -64.0, 320.0);
+        DensityFunction marsRoughnessFade = DensityFunctions.mul(
+                DensityFunctions.yClampedGradient(16, 28, 0.0, 1.0),
+                DensityFunctions.yClampedGradient(276, 296, 1.0, 0.0)
+        );
         DensityFunction marsRaw3dRoughness = DensityFunctions.rangeChoice(
                 marsAltitudeY, 16.0, 296.0,
-                DensityFunctions.mul(marsFactor, DensityFunctions.mul(
+                DensityFunctions.mul(marsRoughnessFade, DensityFunctions.mul(marsFactor, DensityFunctions.mul(
                         DensityFunctions.constant(0.12),
                         BlendedNoise.createUnseeded(0.25, 0.125, 80.0, 160.0, 8.0)
-                )),
+                ))),
                 DensityFunctions.zero()
         );
 
@@ -826,7 +828,7 @@ public class GCDensityFunctions {
         );
         DensityFunction marsLavaTubes = registerAndWrap(context, Mars.LAVA_TUBES,
                 DensityFunctions.rangeChoice(
-                        marsCaveProvince, -1.0, 0.25,
+                        marsCaveProvince, -100.0, 0.25,
                         DensityFunctions.add(
                                 DensityFunctions.rangeChoice(marsAltitudeY, 16.0, 78.0, marsLavaTubeCarve, DensityFunctions.zero()),
                                 DensityFunctions.rangeChoice(marsAltitudeY, 40.0, 166.0, marsSkylights, DensityFunctions.zero())
@@ -876,7 +878,7 @@ public class GCDensityFunctions {
         );
         DensityFunction marsDeepCaverns = registerAndWrap(context, Mars.DEEP_CAVERNS,
                 DensityFunctions.rangeChoice(
-                        marsCaveProvince, -0.25, 1.0,
+                        marsCaveProvince, -0.25, 100.0,
                         DensityFunctions.rangeChoice(
                                 marsAltitudeY, -54.0, 54.0,
                                 DensityFunctions.min(
@@ -924,7 +926,7 @@ public class GCDensityFunctions {
         );
         DensityFunction marsIceCaverns = registerAndWrap(context, Mars.ICE_CAVERNS,
                 DensityFunctions.rangeChoice(
-                        marsTemperature, -1.0, -0.45,
+                        marsTemperature, -100.0, -0.45,
                         DensityFunctions.rangeChoice(
                                 marsAltitudeY, 10.0, 115.0,
                                 DensityFunctions.min(
@@ -979,10 +981,10 @@ public class GCDensityFunctions {
         // Segregated 2D horizontal noise coordinates with cache2d to prevent multi-planet coordinate entanglement
         // and eliminate 90-degree orthogonal staircases on Venus mountain slopes (The Golden Triangle)
         DensityFunction venusShiftX = DensityFunctions.cache2d(
-                DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.25, 0.0)
+                DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftA(noiseRegistry.getOrThrow(Noises.SHIFT)))
         );
         DensityFunction venusShiftZ = DensityFunctions.cache2d(
-                DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.0, 0.25)
+                DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftB(noiseRegistry.getOrThrow(Noises.SHIFT)))
         );
         DensityFunction venusContinents = registerAndWrap(context, Venus.CONTINENTS,
                 DensityFunctions.cache2d(
@@ -1086,8 +1088,8 @@ public class GCDensityFunctions {
         DensityFunction altitudeY = DensityFunctions.yClampedGradient(-64, 320, -64.0, 320.0);
 
         // 1. Coordinate displacement & continuous continentalness with cache2d (The Golden Triangle)
-        DensityFunction mercuryShiftX = DensityFunctions.cache2d(DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.25, 0.0));
-        DensityFunction mercuryShiftZ = DensityFunctions.cache2d(DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.0, 0.25));
+        DensityFunction mercuryShiftX = DensityFunctions.cache2d(DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftA(noiseRegistry.getOrThrow(Noises.SHIFT))));
+        DensityFunction mercuryShiftZ = DensityFunctions.cache2d(DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftB(noiseRegistry.getOrThrow(Noises.SHIFT))));
         DensityFunction mercuryContinents = registerAndWrap(context, Mercury.CONTINENTS,
                 DensityFunctions.cache2d(DensityFunctions.shiftedNoise2d(mercuryShiftX, mercuryShiftZ, 0.25, noiseRegistry.getOrThrow(Noises.CONTINENTALNESS)))
         );
@@ -1849,8 +1851,8 @@ public class GCDensityFunctions {
             MoonTerrainProfile profile
     ) {
         // 1. Shared 2D shift & orthogonal terrain coordinates (all in cache2d)
-        DensityFunction shiftX = DensityFunctions.cache2d(DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.25, 0.0));
-        DensityFunction shiftZ = DensityFunctions.cache2d(DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.0, 0.25));
+        DensityFunction shiftX = DensityFunctions.cache2d(DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftA(noiseRegistry.getOrThrow(Noises.SHIFT))));
+        DensityFunction shiftZ = DensityFunctions.cache2d(DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftB(noiseRegistry.getOrThrow(Noises.SHIFT))));
 
         DensityFunction continents = registerAndWrap(context, continentsKey,
                 DensityFunctions.cache2d(DensityFunctions.shiftedNoise2d(shiftX, shiftZ, profile.continentScale(), noiseRegistry.getOrThrow(Noises.CONTINENTALNESS)))
@@ -2097,7 +2099,7 @@ public class GCDensityFunctions {
     }
 
     /**
-     * Io volcanic magma tubes & deep incandescent vaults (lava seaLevel = -36).
+     * Io volcanic magma tubes and deep incandescent vaults (lava seaLevel = -36).
      * All 3D noises strictly pruned INSIDE {@code interpolated(...)}.
      */
     private static DensityFunction buildIoVolcanicMagmaCaves(
@@ -2165,7 +2167,7 @@ public class GCDensityFunctions {
     }
 
     /**
-     * Ganymede & Callisto stratified cryotectonic caverns: horizontally layered lenticular vaults
+     * Ganymede and Callisto stratified cryotectonic caverns: horizontally layered lenticular vaults
      * with clean walls and zero spaghetti clutter. Pruned INSIDE {@code interpolated(...)}.
      */
     private static DensityFunction buildStratifiedCryoCaves(
@@ -2210,7 +2212,7 @@ public class GCDensityFunctions {
     }
 
     /**
-     * Phobos & Deimos microgravity fracture caverns & rubble-pile hollow chambers.
+     * Phobos and Deimos microgravity fracture caverns and rubble-pile hollow chambers.
      * Pruned INSIDE {@code interpolated(...)}.
      */
     private static DensityFunction buildMicrogravityFractureCaves(
@@ -2518,8 +2520,8 @@ public class GCDensityFunctions {
             double islandThreshold
     ) {
         // 1. 2D Caching (shiftX, shiftZ, continents) for Multi-Noise atmospheric belt biomes
-        DensityFunction planetShiftX = DensityFunctions.cache2d(DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.25, 0.0));
-        DensityFunction planetShiftZ = DensityFunctions.cache2d(DensityFunctions.noise(noiseRegistry.getOrThrow(Noises.SHIFT), 0.0, 0.25));
+        DensityFunction planetShiftX = DensityFunctions.cache2d(DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftA(noiseRegistry.getOrThrow(Noises.SHIFT))));
+        DensityFunction planetShiftZ = DensityFunctions.cache2d(DensityFunctions.mul(DensityFunctions.constant(0.25), DensityFunctions.shiftB(noiseRegistry.getOrThrow(Noises.SHIFT))));
         DensityFunction planetContinents = registerAndWrap(context, continentsKey,
                 DensityFunctions.cache2d(DensityFunctions.shiftedNoise2d(planetShiftX, planetShiftZ, 0.18, noiseRegistry.getOrThrow(Noises.CONTINENTALNESS_LARGE)))
         );

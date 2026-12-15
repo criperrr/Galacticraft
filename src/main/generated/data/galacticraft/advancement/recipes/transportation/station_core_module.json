@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_gravity_normalizer": {
+    "has_docking_port": {
       "conditions": {
         "items": [
           {
-            "items": "galacticraft:gravity_normalizer"
+            "items": "galacticraft:docking_port"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_gravity_normalizer"
+      "has_docking_port"
     ]
   ],
   "rewards": {

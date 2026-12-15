@@ -24,11 +24,10 @@ package dev.galacticraft.mod.world.gen.feature;
 
 import com.mojang.serialization.Codec;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.GCLootTables;
 import dev.galacticraft.mod.content.block.entity.CrashedProbeBlockEntity;
-import dev.galacticraft.mod.content.item.GCItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -105,18 +104,7 @@ public class VenusCrashedProbeFeature extends Feature<NoneFeatureConfiguration> 
         level.setBlock(probePos, GCBlocks.CRASHED_PROBE.defaultBlockState(), 2);
 
         if (level.getBlockEntity(probePos) instanceof CrashedProbeBlockEntity probe) {
-            for (int slot = 0; slot < probe.getContainerSize(); ++slot) {
-                if (rand.nextInt(3) == 0) {
-                    ItemStack loot = switch (rand.nextInt(5)) {
-                        case 0 -> new ItemStack(GCItems.COMPRESSED_TITANIUM, 1 + rand.nextInt(2));
-                        case 1 -> new ItemStack(GCItems.COMPRESSED_IRON, 1 + rand.nextInt(3));
-                        case 2 -> new ItemStack(GCItems.ADVANCED_WAFER, 1);
-                        case 3 -> new ItemStack(GCItems.BEAM_CORE, 1);
-                        default -> new ItemStack(GCItems.SOLAR_DUST, 1 + rand.nextInt(3));
-                    };
-                    probe.setItem(slot, loot);
-                }
-            }
+            probe.setLootTable(GCLootTables.CRASHED_PROBE, rand.nextLong());
         }
 
         return true;

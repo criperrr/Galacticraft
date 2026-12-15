@@ -41,9 +41,7 @@ import dev.galacticraft.mod.client.render.entity.feature.*;
 import dev.galacticraft.mod.client.render.entity.model.GCEntityModelLayer;
 import dev.galacticraft.mod.client.render.entity.rocket.DetachedStageEntityRenderer;
 import dev.galacticraft.mod.client.render.entity.rocket.ModularRocketFlightEntityRenderer;
-import dev.galacticraft.mod.client.render.entity.rocket.RocketEntityRenderer;
 import dev.galacticraft.mod.client.render.item.FlagItemRenderer;
-import dev.galacticraft.mod.client.render.item.RocketItemRenderer;
 import dev.galacticraft.mod.client.render.platform.PlatformModelLoader;
 import dev.galacticraft.mod.client.render.rocket.GalacticraftRocketPartRenderers;
 import dev.galacticraft.mod.client.render.rocket.part.ModularRocketPartItemRenderer;
@@ -55,7 +53,7 @@ import dev.galacticraft.mod.client.util.ColorUtil;
 import dev.galacticraft.mod.client.util.TextureUtils;
 import dev.galacticraft.mod.content.*;
 import dev.galacticraft.mod.content.block.environment.FallenMeteorBlock;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import dev.galacticraft.mod.content.item.FluidCanisterItem;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.events.ClientEventHandler;
@@ -67,7 +65,7 @@ import dev.galacticraft.mod.network.c2s.OpenRocketPayload;
 import dev.galacticraft.mod.particle.GCParticleTypes;
 import dev.galacticraft.mod.screen.GCMenuTypes;
 import dev.galacticraft.mod.screen.GCPlayerInventoryMenu;
-import dev.galacticraft.mod.screen.RocketMenu;
+import dev.galacticraft.mod.screen.RocketCargoMenu;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -143,6 +141,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.REGOLITH_THERMAL_DESORBER, RegolithThermalDesorberScreen::new);
         MenuScreens.register(GCMenuTypes.ISOTOPIC_CENTRIFUGE, IsotopicCentrifugeScreen::new);
         MenuScreens.register(GCMenuTypes.HELIUM3_FUSION_REACTOR, Helium3FusionReactorScreen::new);
+        MenuScreens.register(GCMenuTypes.FUSION_CELL_SYNTHESIZER, FusionCellSynthesizerScreen::new);
         MenuScreens.register(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, VacuumMetallurgicInfuserScreen::new);
         MenuScreens.register(GCMenuTypes.CHEMICAL_LEACHING_PLANT, ChemicalLeachingPlantScreen::new);
         MenuScreens.register(GCMenuTypes.COMPOSITE_AUTOCLAVE, CompositeAutoclaveScreen::new);
@@ -174,7 +173,6 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.OXYGEN_DECOMPRESSOR, OxygenDecompressorScreen::new);
         MenuScreens.register(GCMenuTypes.PLAYER_INV_GC, GCPlayerInventoryScreen::new);
         MenuScreens.register(GCMenuTypes.PET_INV_GC, GCPetInventoryScreen::new);
-        MenuScreens.register(GCMenuTypes.OXYGEN_BUBBLE_DISTRIBUTOR, OxygenBubbleDistributorScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_STORAGE_MODULE, OxygenStorageModuleScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_SEALER, OxygenSealerScreen::new);
         MenuScreens.register(GCMenuTypes.GRAVITY_NORMALIZER, GravityNormalizerScreen::new);
@@ -229,13 +227,12 @@ public class GalacticraftClient implements ClientModInitializer {
             dev.galacticraft.mod.client.render.vehicle.VehicleInstrumentRenderer.clearCache();
             dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard.clearSession();
             dev.galacticraft.mod.client.command.GCBenchCommand.resetSession();
+            dev.galacticraft.mod.research.ClientResearchCache.reset();
         });
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
-        MenuScreens.register(GCMenuTypes.ROCKET_WORKBENCH, RocketWorkbenchScreen::new);
         MenuScreens.register(GCMenuTypes.HANGAR_TERMINAL, HangarTerminalScreen::new);
         MenuScreens.register(GCMenuTypes.ROCKET_CARGO, RocketCargoScreen::new);
         MenuScreens.register(GCMenuTypes.PART_ASSEMBLER, PartAssemblerScreen::new);
-        MenuScreens.register(GCMenuTypes.ROCKET, RocketInventoryScreen::new);
         MenuScreens.register(GCMenuTypes.PARACHEST, ParachestScreen::new);
         MenuScreens.register(GCMenuTypes.VEHICLE_PART_FABRICATOR, VehiclePartFabricatorScreen::new);
         MenuScreens.register(GCMenuTypes.ASTRO_MINER_BASE, dev.galacticraft.mod.client.gui.screen.ingame.AstroMinerBaseScreen::new);
@@ -259,12 +256,9 @@ public class GalacticraftClient implements ClientModInitializer {
         EntityRendererRegistry.register(GCEntityTypes.ARCH_GREY, GreyEntityRenderer::arch);
         EntityRendererRegistry.register(GCEntityTypes.SLIMELING, SlimelingEntityRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.FALLING_METEOR, FallingMeteorRenderer::new);
-        EntityRendererRegistry.register(GCEntityTypes.BUBBLE, BubbleEntityRenderer::new);
-        EntityRendererRegistry.register(GCEntityTypes.ROCKET, RocketEntityRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.MODULAR_ROCKET_FLIGHT, ModularRocketFlightEntityRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.DETACHED_STAGE, DetachedStageEntityRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.LANDER, LanderEntityRenderer::new);
-        EntityRendererRegistry.register(GCEntityTypes.BUGGY, BuggyRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.MODULAR_VEHICLE, ModularVehicleRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.VEHICLE_PART, VehiclePartRenderer::new);
         EntityRendererRegistry.register(GCEntityTypes.PARACHEST, ParachestRenderer::new);
@@ -451,7 +445,6 @@ public class GalacticraftClient implements ClientModInitializer {
             return (float) (Math.ceil(percentage * 6.0) / 6.0);
         });
 
-        BuiltinItemRendererRegistry.INSTANCE.register(GCItems.ROCKET, new RocketItemRenderer());
         for (Item flag : GCItems.FLAGS.colorMap().values()) {
             BuiltinItemRendererRegistry.INSTANCE.register(flag, new FlagItemRenderer());
         }
@@ -464,7 +457,7 @@ public class GalacticraftClient implements ClientModInitializer {
         BuiltinItemRendererRegistry.INSTANCE.register(GCItems.AEROSPACE_MANUAL, dev.galacticraft.mod.client.render.item.AerospaceTabletItemRenderer.INSTANCE);
 
         InventoryTabRegistry.INSTANCE.register(GCItems.OXYGEN_MASK.getDefaultInstance(), () -> ClientPlayNetworking.send(new OpenGcInventoryPayload()), GCPlayerInventoryMenu.class);
-        InventoryTabRegistry.INSTANCE.register(GCItems.ROCKET.getDefaultInstance(), () -> ClientPlayNetworking.send(new OpenRocketPayload()), player -> player.getVehicle() instanceof RocketEntity, RocketMenu.class);
+        InventoryTabRegistry.INSTANCE.register(GCBlocks.ROCKET_PART_COMMAND.asItem().getDefaultInstance(), () -> ClientPlayNetworking.send(new OpenRocketPayload()), player -> player.getVehicle() instanceof ModularRocketFlightEntity, RocketCargoMenu.class);
 
         GCRenderTypes.init();
         ModelLoadingPlugin.register(GCModelLoader.INSTANCE);

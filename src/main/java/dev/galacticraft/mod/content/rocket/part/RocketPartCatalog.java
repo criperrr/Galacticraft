@@ -391,6 +391,10 @@ public final class RocketPartCatalog {
         return this.familiesById.get(familyId);
     }
 
+    public @NotNull java.util.Collection<RocketPartFamily> allFamilies() {
+        return Collections.unmodifiableCollection(this.familiesById.values());
+    }
+
     public @NotNull RocketPartSpec defaultSpecFor(@NotNull RocketPartCategory category) {
         Objects.requireNonNull(category, "category");
         return this.defaultsByCategory.get(category);

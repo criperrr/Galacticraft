@@ -4,7 +4,7 @@
   "era": 5,
   "grid_x": 11,
   "grid_y": -4,
-  "icon_item": "galacticraft:corrosive_acid_liner",
+  "icon_item": "galacticraft:compressed_niobium",
   "id": "galacticraft:research/refractory_carbide_foundry",
   "location_requirement": {
     "label": "Hyperbaric Acid (>=50 atm)",

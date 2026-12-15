@@ -41,6 +41,7 @@
       "galacticraft:ore_copper_large_moon",
       "galacticraft:ore_tin_small_moon",
       "galacticraft:ore_tin_middle_moon",
+      "galacticraft:ore_tin_upper_moon",
       "galacticraft:ore_aluminum_moon",
       "galacticraft:ore_silicon_moon",
       "galacticraft:ore_iron_moon",
@@ -74,5 +75,5 @@
     "water_ambient": [],
     "water_creature": []
   },
-  "temperature": 2.0
+  "temperature": 1.4
 }

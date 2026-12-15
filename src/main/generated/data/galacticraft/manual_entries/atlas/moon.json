@@ -28,8 +28,8 @@
         {
           "color": -12877066,
           "label": "block.galacticraft.lunar_sapphire_ore",
-          "max_y": 18,
-          "min_y": -44,
+          "max_y": 36,
+          "min_y": 4,
           "ore_item": "galacticraft:lunar_sapphire_ore",
           "rarity": 1.8
         },

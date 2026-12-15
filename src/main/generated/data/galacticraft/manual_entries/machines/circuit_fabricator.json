@@ -21,7 +21,7 @@
     {
       "type": "crafting",
       "caption": "manual.galacticraft.entry.circuit_fabricator.recipe_cap",
-      "recipe_id": "galacticraft:basic_wafer",
+      "recipe_id": "galacticraft:circuit_fabricator",
       "title": "manual.galacticraft.entry.circuit_fabricator.recipe"
     }
   ],

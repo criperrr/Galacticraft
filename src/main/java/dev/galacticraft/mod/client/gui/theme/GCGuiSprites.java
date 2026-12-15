@@ -66,7 +66,6 @@ public final class GCGuiSprites {
     public static final ResourceLocation OXYGEN_COMPRESSOR = tex("o2_compressor.png");
     public static final ResourceLocation OXYGEN_DECOMPRESSOR = tex("o2_decompressor.png");
     public static final ResourceLocation OXYGEN_STORAGE = tex("o2_storage.png");
-    public static final ResourceLocation OXYGEN_BUBBLE = tex("o2_bubble.png");
     public static final ResourceLocation OXYGEN_SEALER = tex("o2_sealer.png");
     public static final ResourceLocation OXYGEN_DETECTOR = tex("o2_detector.png");
     public static final ResourceLocation FOOD_CANNER = tex("canner.png");

@@ -24,7 +24,6 @@ package dev.galacticraft.mod.village;
 
 import com.google.common.collect.ImmutableSet;
 import dev.galacticraft.mod.Constant;
-import dev.galacticraft.mod.tag.GCStructureTags;
 import dev.galacticraft.mod.world.poi.GCPointOfInterestTypes;
 import net.fabricmc.fabric.api.object.builder.v1.trade.TradeOfferHelper;
 import net.minecraft.core.Registry;
@@ -39,7 +38,6 @@ import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import org.jetbrains.annotations.Nullable;
 
 public class GCVillagerProfessions {
@@ -58,11 +56,10 @@ public class GCVillagerProfessions {
         });
         TradeOfferHelper.registerVillagerOffers(LUNAR_CARTOGRAPHER, 2, factories -> {
             factories.add(new VillagerTrades.EmeraldForItems(Items.GLASS_PANE, 11, 16, 10));
-            factories.add(new VillagerTrades.TreasureMapForEmeralds(13, GCStructureTags.MOON_RUINS, "filled_map.moon_ruins", MapDecorationTypes.RED_X, 12, 5));
+            factories.add(new VillagerTrades.ItemsForEmeralds(Items.SPYGLASS, 8, 1, 5));
         });
         TradeOfferHelper.registerVillagerOffers(LUNAR_CARTOGRAPHER, 3, factories -> {
             factories.add(new VillagerTrades.EmeraldForItems(Items.COMPASS, 1, 12, 20));
-//            factories.add(new GalacticraftTradeOffers.SellMapFactory(14, GalacticraftStructures.MOON_RUINS, MapIcon.Type.MANSION, 12, 10));
         });
         TradeOfferHelper.registerVillagerOffers(LUNAR_CARTOGRAPHER, 4, factories -> {
             factories.add(new VillagerTrades.ItemsForEmeralds(Items.ITEM_FRAME, 7, 1, 15));

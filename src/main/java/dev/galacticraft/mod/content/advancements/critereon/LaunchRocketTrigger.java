@@ -24,9 +24,8 @@ package dev.galacticraft.mod.content.advancements.critereon;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.galacticraft.api.rocket.LaunchStage;
 import dev.galacticraft.mod.content.advancements.GCTriggers;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
+import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
 import net.minecraft.advancements.Criterion;
 import net.minecraft.advancements.critereon.ContextAwarePredicate;
 import net.minecraft.advancements.critereon.EntityPredicate;
@@ -43,10 +42,10 @@ public class LaunchRocketTrigger extends SimpleCriterionTrigger<LaunchRocketTrig
 
     public void trigger(ServerPlayer player) {
         this.trigger(player, conditions -> {
-            if (player.getVehicle() instanceof RocketEntity rocket) {
-                if (rocket.getLaunchStage().ordinal() >= LaunchStage.LAUNCHED.ordinal()) {
-                    return player.getVehicle().getPassengers().size() >= 1 && player.getVehicle().getPassengers().get(0) instanceof ServerPlayer;
-                }
+            if (player.getVehicle() instanceof ModularRocketFlightEntity rocket) {
+                return rocket.getFlightPhase() != ModularRocketFlightEntity.FlightPhase.LANDED
+                        && !rocket.getPassengers().isEmpty()
+                        && rocket.getPassengers().get(0) instanceof ServerPlayer;
             }
             return false;
         });

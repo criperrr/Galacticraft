@@ -102,7 +102,9 @@ public class GCKeyBinds {
 
     public static void handleKeybinds(Minecraft client) {
         if (client.level != null && client.player != null) {
-            if (ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive() || ClientTelescopeController.isActive()) {
+            if (ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()
+                    || ClientTelescopeController.isActive()
+                    || dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.isActive()) {
                 while (OPEN_CELESTIAL_SCREEN.consumeClick()) {
                 }
                 while (OPEN_ROCKET_INVENTORY.consumeClick()) {

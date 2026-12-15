@@ -32,7 +32,6 @@ public class GCBlockEntityRenderer {
         // Specialized world-effect BERs (each also renders its approved v4 animated sub-parts)
         BlockEntityRenderers.register(GCBlockEntityTypes.BASIC_SOLAR_PANEL, SolarPanelBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ADVANCED_SOLAR_PANEL, SolarPanelBlockEntityRenderer::new);
-        BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_BUBBLE_DISTRIBUTOR, BubbleDistributorRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.GRAVITY_NORMALIZER, GravityNormalizerRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ROCKET_WORKBENCH, RocketWorkbenchBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.FLAG, FlagBlockEntityRenderer::new);
@@ -55,6 +54,7 @@ public class GCBlockEntityRenderer {
         BlockEntityRenderers.register(GCBlockEntityTypes.FOOD_CANNER, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.REGOLITH_THERMAL_DESORBER, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ISOTOPIC_CENTRIFUGE, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.FUSION_CELL_SYNTHESIZER, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.VACUUM_METALLURGIC_INFUSER, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.CHEMICAL_LEACHING_PLANT, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.COMPOSITE_AUTOCLAVE, GCMachineAnimationRenderer::new);

@@ -116,6 +116,9 @@ public final class EnvironmentHudOverlay {
     }
 
     public static void onHudRender(@NotNull GuiGraphics graphics, @NotNull DeltaTracker delta) {
+        if (dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.isActive()) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.level == null || mc.player == null || mc.player.isSpectator()) {
             return;

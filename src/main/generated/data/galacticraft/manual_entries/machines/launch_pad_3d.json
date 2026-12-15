@@ -9,14 +9,9 @@
       "caption": "manual.galacticraft.entry.launch_pad_3d.caption",
       "layers": [
         [
-          "PPP",
-          "PPP",
-          "PPP"
-        ],
-        [
-          "   ",
-          "   ",
-          "  F"
+          "PPP ",
+          "PPPF",
+          "PPP "
         ]
       ],
       "palette": {

@@ -30,7 +30,6 @@ import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
 import dev.galacticraft.mod.content.block.entity.CryogenicChamberBlockEntity;
 import dev.galacticraft.mod.content.block.entity.CryogenicChamberPartBlockEntity;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.tag.GCFluidTags;
 import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
@@ -41,8 +40,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -114,17 +111,6 @@ public abstract class CameraMixin {
                 this.setRotation(yRot, 0.0F);
                 this.move(-4.1F, 0.3F, 0.0F);
             }
-        } else if (!detached && entity.isPassenger() && entity.getVehicle() instanceof RocketEntity rocket) {
-            float pitch = rocket.getViewXRot(partialTicks);
-            float yaw = rocket.getViewYRot(partialTicks);
-            this.setRotation(this.getYRot() + yaw - rocket.getInitialYRot(), this.getXRot() + pitch);
-
-            Quaternionf rotation = new Quaternionf();
-            rotation.rotateYXZ(-yaw * Mth.DEG_TO_RAD, pitch * Mth.DEG_TO_RAD, 0);
-            Vector3f vector = new Vector3f(0.0F, 1.12F, 0.0F);
-            vector.rotate(rotation);
-            vector.y += 1.6F;
-            this.setPosition(rocket.getPosition(partialTicks).add(new Vec3(vector)));
         }
     }
 

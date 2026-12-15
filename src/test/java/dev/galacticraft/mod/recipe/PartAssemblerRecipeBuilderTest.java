@@ -65,8 +65,8 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Missing criteria throws IllegalStateException")
         void buildWithoutCriteria_throwsIllegalStateException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .pattern(" R ")
                     .define('R', Items.REDSTONE_TORCH);
 
@@ -78,7 +78,7 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Missing schematic throws IllegalStateException")
         void buildWithoutSchematic_throwsIllegalStateException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
                     .pattern(" R ")
                     .define('R', Items.REDSTONE_TORCH);
@@ -91,9 +91,9 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Missing pattern rows throws IllegalStateException")
         void buildWithoutPattern_throwsIllegalStateException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .unlockedBy("has_plate", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.TIER_1_HEAVY_DUTY_PLATE))
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC);
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND);
 
             IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
                     builder.createRecipe(Constant.id("test_no_pattern")));
@@ -103,7 +103,7 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Pattern with mismatched row widths throws IllegalArgumentException")
         void patternWithMismatchedWidth_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE);
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND);
             builder.pattern(" R ");
 
             assertThrows(IllegalArgumentException.class, () -> builder.pattern("  "));
@@ -112,7 +112,7 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Defining whitespace symbol throws IllegalArgumentException")
         void defineSpaceCharacter_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE);
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND);
 
             assertThrows(IllegalArgumentException.class, () -> builder.define(' ', Items.REDSTONE_TORCH));
         }
@@ -120,7 +120,7 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Defining duplicate symbol throws IllegalArgumentException")
         void defineDuplicateSymbol_throwsIllegalArgumentException() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .define('R', Items.REDSTONE_TORCH);
 
             assertThrows(IllegalArgumentException.class, () -> builder.define('R', Items.LEVER));
@@ -135,8 +135,8 @@ class PartAssemblerRecipeBuilderTest {
         @DisplayName("Valid builder correctly configures PartAssemblerRecipe")
         void buildValidRecipe_createsExpectedPartAssemblerRecipe() {
             RocketPartStats stats = new RocketPartStats(1200.0, 850.0, 0L, 3.5, 2200.0);
-            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_ENGINE, 1)
-                    .schematic(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC)
+            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_ENGINE, 1)
+                    .schematic(GCItems.PART_SCHEMATIC_ENGINE)
                     .define('F', Items.FLINT_AND_STEEL)
                     .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
                     .pattern(" F ")
@@ -145,20 +145,20 @@ class PartAssemblerRecipeBuilderTest {
                     .assemblyTime(320)
                     .scrapByproduct(GCItems.COMPRESSED_TIN, 1)
                     .partStats(stats)
-                    .unlockedBy("has_schematic", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC))
+                    .unlockedBy("has_schematic", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_ENGINE))
                     .createRecipe(Constant.id("test_rocket_engine"));
 
             assertNotNull(recipe);
             assertEquals(320, recipe.getAssemblyTime());
-            assertTrue(recipe.getSchematic().test(new ItemStack(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC)));
-            assertFalse(recipe.getSchematic().test(new ItemStack(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)));
+            assertTrue(recipe.getSchematic().test(new ItemStack(GCItems.PART_SCHEMATIC_ENGINE)));
+            assertFalse(recipe.getSchematic().test(new ItemStack(GCItems.PART_SCHEMATIC_COMMAND)));
             assertEquals(1, recipe.getScrapByproduct().getCount());
             assertEquals(GCItems.COMPRESSED_TIN, recipe.getScrapByproduct().getItem());
             assertTrue(recipe.getPartStats().isPresent());
             assertEquals(stats, recipe.getPartStats().get());
 
             ItemStack resultStack = recipe.getResultItem(registryAccess);
-            assertEquals(GCItems.ROCKET_ENGINE, resultStack.getItem());
+            assertEquals(GCItems.ROCKET_PART_ENGINE, resultStack.getItem());
             assertEquals(stats, resultStack.get(GCDataComponents.ROCKET_PART_STATS));
             assertNotNull(resultStack.get(GCDataComponents.PART_INTEGRITY));
         }
@@ -166,11 +166,11 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Default assembly time is 200 ticks")
         void defaultAssemblyTime_is200Ticks() {
-            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+            PartAssemblerRecipe recipe = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern(" R ")
-                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_CONE_SCHEMATIC))
+                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_COMMAND))
                     .createRecipe(Constant.id("test_default_time"));
 
             assertEquals(200, recipe.getAssemblyTime());
@@ -181,28 +181,28 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Assembly time is clamped to at least 1 tick")
         void assemblyTime_clampedToAtLeastOne() {
-            PartAssemblerRecipe recipeNegative = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+            PartAssemblerRecipe recipeNegative = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern(" R ")
                     .assemblyTime(-50)
-                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_CONE_SCHEMATIC))
+                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_COMMAND))
                     .createRecipe(Constant.id("test_clamped_time"));
 
-            PartAssemblerRecipe recipeZero = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+            PartAssemblerRecipe recipeZero = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern(" R ")
                     .assemblyTime(0)
-                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_CONE_SCHEMATIC))
+                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_COMMAND))
                     .createRecipe(Constant.id("test_clamped_zero_time"));
 
-            PartAssemblerRecipe recipeMinValue = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+            PartAssemblerRecipe recipeMinValue = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern(" R ")
                     .assemblyTime(Integer.MIN_VALUE)
-                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_CONE_SCHEMATIC))
+                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_COMMAND))
                     .createRecipe(Constant.id("test_clamped_min_time"));
 
             assertEquals(1, recipeNegative.getAssemblyTime());
@@ -214,12 +214,12 @@ class PartAssemblerRecipeBuilderTest {
         @DisplayName("Scrap byproduct defensively copies external ItemStack before and after createRecipe")
         void scrapByproduct_defensivelyCopiesExternalItemStack() {
             ItemStack externalStack = new ItemStack(GCItems.COMPRESSED_STEEL, 2);
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
-                    .schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC)
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
+                    .schematic(GCItems.PART_SCHEMATIC_COMMAND)
                     .define('R', Items.REDSTONE_TORCH)
                     .pattern(" R ")
                     .scrapByproduct(externalStack)
-                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_CONE_SCHEMATIC));
+                    .unlockedBy("has_cone", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_COMMAND));
 
             // Mutate external stack after passing to builder, before createRecipe
             externalStack.setCount(64);
@@ -242,7 +242,7 @@ class PartAssemblerRecipeBuilderTest {
                     "",
                     recipe.getSchematic(),
                     recipe.getPattern(),
-                    new ItemStack(GCItems.NOSE_CONE),
+                    new ItemStack(GCItems.ROCKET_PART_COMMAND),
                     directByproduct,
                     200,
                     recipe.getPartStats()
@@ -254,18 +254,18 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("Scrap byproduct helper methods assign correct ItemStacks")
         void byproductHelpers_produceCorrectItemStack() {
-            PartAssemblerRecipeBuilder builder1 = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder1 = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .scrapByproduct(GCItems.COMPRESSED_TITANIUM);
-            PartAssemblerRecipeBuilder builder2 = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder2 = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .scrapByproduct(GCItems.COMPRESSED_IRON, 2);
-            PartAssemblerRecipeBuilder builder3 = PartAssemblerRecipeBuilder.create(GCItems.NOSE_CONE)
+            PartAssemblerRecipeBuilder builder3 = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_COMMAND)
                     .scrapByproduct(new ItemStack(GCItems.COMPRESSED_STEEL, 3));
 
-            builder1.schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC).pattern("X").define('X', Items.IRON_INGOT)
+            builder1.schematic(GCItems.PART_SCHEMATIC_COMMAND).pattern("X").define('X', Items.IRON_INGOT)
                     .unlockedBy("u", InventoryChangeTrigger.TriggerInstance.hasItems(Items.IRON_INGOT));
-            builder2.schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC).pattern("X").define('X', Items.IRON_INGOT)
+            builder2.schematic(GCItems.PART_SCHEMATIC_COMMAND).pattern("X").define('X', Items.IRON_INGOT)
                     .unlockedBy("u", InventoryChangeTrigger.TriggerInstance.hasItems(Items.IRON_INGOT));
-            builder3.schematic(GCItems.BASIC_ROCKET_CONE_SCHEMATIC).pattern("X").define('X', Items.IRON_INGOT)
+            builder3.schematic(GCItems.PART_SCHEMATIC_COMMAND).pattern("X").define('X', Items.IRON_INGOT)
                     .unlockedBy("u", InventoryChangeTrigger.TriggerInstance.hasItems(Items.IRON_INGOT));
 
             PartAssemblerRecipe r1 = (PartAssemblerRecipe) builder1.createRecipe(Constant.id("r1"));
@@ -285,8 +285,8 @@ class PartAssemblerRecipeBuilderTest {
         @Test
         @DisplayName("getResult returns the target item")
         void getResult_returnsResultItem() {
-            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.HEAVY_ROCKET_FIN);
-            assertEquals(GCItems.HEAVY_ROCKET_FIN, builder.getResult());
+            PartAssemblerRecipeBuilder builder = PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_UTILITY);
+            assertEquals(GCItems.ROCKET_PART_UTILITY, builder.getResult());
         }
     }
 
@@ -298,15 +298,15 @@ class PartAssemblerRecipeBuilderTest {
         @DisplayName("Recipe created via builder encodes and decodes losslessly via MapCodec")
         void testBuilderCreatedRecipe_codecRoundtrip() {
             RocketPartStats stats = new RocketPartStats(1800.0, 1100.0, 405000L, 4.0, 2600.0);
-            PartAssemblerRecipe original = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_BOOSTER)
-                    .schematic(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC)
+            PartAssemblerRecipe original = (PartAssemblerRecipe) PartAssemblerRecipeBuilder.create(GCItems.ROCKET_PART_ENGINE)
+                    .schematic(GCItems.PART_SCHEMATIC_ENGINE)
                     .define('M', GCItems.COMPRESSED_METEORIC_IRON)
                     .define('Y', Items.YELLOW_WOOL)
                     .pattern("MYM")
                     .assemblyTime(350)
                     .scrapByproduct(GCItems.COMPRESSED_IRON, 2)
                     .partStats(stats)
-                    .unlockedBy("u", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC))
+                    .unlockedBy("u", InventoryChangeTrigger.TriggerInstance.hasItems(GCItems.PART_SCHEMATIC_ENGINE))
                     .createRecipe(Constant.id("test_booster_roundtrip"));
 
             JsonElement json = PartAssemblerRecipe.Serializer.CODEC.codec()
@@ -315,7 +315,7 @@ class PartAssemblerRecipeBuilderTest {
 
             assertTrue(json.isJsonObject());
             assertEquals(350, json.getAsJsonObject().get("assembly_time").getAsInt());
-            assertEquals("galacticraft:basic_rocket_engine_schematic",
+            assertEquals("galacticraft:part_schematic_engine",
                     json.getAsJsonObject().getAsJsonObject("schematic").get("item").getAsString());
 
             PartAssemblerRecipe decoded = PartAssemblerRecipe.Serializer.CODEC.codec()

@@ -4,7 +4,7 @@
   "era": 5,
   "grid_x": 12,
   "grid_y": -2,
-  "icon_item": "galacticraft:cryo_magnet_suspension",
+  "icon_item": "galacticraft:advanced_wafer",
   "id": "galacticraft:research/orbital_nanofabrication",
   "location_requirement": {
     "label": "0.0G Orbit / Asteroids",

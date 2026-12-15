@@ -41,7 +41,7 @@
           "type": "minecraft:range_choice",
           "input": "galacticraft:mars/continents",
           "max_exclusive": -0.25,
-          "min_inclusive": -1.0,
+          "min_inclusive": -100.0,
           "when_in_range": {
             "type": "minecraft:mul",
             "argument1": {
@@ -98,13 +98,13 @@
         "argument1": {
           "type": "minecraft:range_choice",
           "input": "galacticraft:mars/continents",
-          "max_exclusive": 1.0,
+          "max_exclusive": 100.0,
           "min_inclusive": 0.3,
           "when_in_range": {
             "type": "minecraft:range_choice",
             "input": "galacticraft:mars/erosion",
             "max_exclusive": -0.15,
-            "min_inclusive": -1.0,
+            "min_inclusive": -100.0,
             "when_in_range": {
               "type": "minecraft:mul",
               "argument1": {
@@ -169,7 +169,7 @@
             "type": "minecraft:range_choice",
             "input": "galacticraft:mars/vegetation",
             "max_exclusive": -0.3,
-            "min_inclusive": -1.0,
+            "min_inclusive": -100.0,
             "when_in_range": {
               "type": "minecraft:mul",
               "argument1": {

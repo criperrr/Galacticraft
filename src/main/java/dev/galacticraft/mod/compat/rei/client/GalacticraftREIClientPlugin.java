@@ -36,6 +36,7 @@ import dev.galacticraft.mod.client.gui.screen.ingame.ElectricCompressorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricFurnaceScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectrolyticSeparatorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.FoodCannerScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.FusionCellSynthesizerScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.GasCompressorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.Helium3FusionReactorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.IsotopicCentrifugeScreen;
@@ -55,7 +56,6 @@ import dev.galacticraft.mod.compat.rei.client.category.AerospaceProcessCategory;
 import dev.galacticraft.mod.compat.rei.client.category.DefaultCanningCategory;
 import dev.galacticraft.mod.compat.rei.client.category.DefaultCompressingCategory;
 import dev.galacticraft.mod.compat.rei.client.category.DefaultFabricationCategory;
-import dev.galacticraft.mod.compat.rei.client.category.DefaultRocketCategory;
 import dev.galacticraft.mod.compat.rei.client.category.ElectricArcFurnaceCategory;
 import dev.galacticraft.mod.compat.rei.client.category.ElectricCompressingCategory;
 import dev.galacticraft.mod.compat.rei.client.category.ElectricFurnaceCategory;
@@ -66,7 +66,6 @@ import dev.galacticraft.mod.compat.rei.common.GalacticraftREIServerPlugin;
 import dev.galacticraft.mod.compat.rei.common.display.AerospaceProcessDisplay;
 import dev.galacticraft.mod.compat.rei.common.display.CanningDisplayGenerator;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultFabricationDisplay;
-import dev.galacticraft.mod.compat.rei.common.display.DefaultRocketDisplay;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultShapedCompressingDisplay;
 import dev.galacticraft.mod.compat.rei.common.display.DefaultShapelessCompressingDisplay;
 import dev.galacticraft.mod.compat.rei.common.display.ElectricArcFurnaceDisplay;
@@ -86,18 +85,17 @@ import dev.galacticraft.mod.recipe.ChemicalLeachingRecipe;
 import dev.galacticraft.mod.recipe.CompositeAutoclaveRecipe;
 import dev.galacticraft.mod.recipe.ElectrolyticRecipe;
 import dev.galacticraft.mod.recipe.FabricationRecipe;
+import dev.galacticraft.mod.recipe.FusionCellRecipe;
 import dev.galacticraft.mod.recipe.FusionReactorRecipe;
 import dev.galacticraft.mod.recipe.GCRecipes;
 import dev.galacticraft.mod.recipe.MetallurgicInfusingRecipe;
 import dev.galacticraft.mod.recipe.PartAssemblerRecipe;
-import dev.galacticraft.mod.recipe.RocketRecipe;
 import dev.galacticraft.mod.recipe.SabatierRecipe;
 import dev.galacticraft.mod.recipe.ShapedCompressingRecipe;
 import dev.galacticraft.mod.recipe.ShapelessCompressingRecipe;
 import dev.galacticraft.mod.recipe.TelemetryAnalysisRecipe;
 import dev.galacticraft.mod.recipe.ThermalDesorptionRecipe;
 import dev.galacticraft.mod.screen.FoodCannerMenu;
-import dev.galacticraft.mod.screen.RocketWorkbenchMenu;
 import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
@@ -139,11 +137,11 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.add(new ElectricFurnaceCategory());
         registry.add(new ElectricArcFurnaceCategory());
         registry.add(new DefaultCanningCategory());
-        registry.add(new DefaultRocketCategory());
 
         registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.THERMAL_DESORPTION, ProcessKind.THERMAL_DESORPTION));
         registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.ISOTOPIC_SEPARATION, ProcessKind.ISOTOPIC_CENTRIFUGE));
         registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.MHD_FUSION, ProcessKind.FUSION_REACTOR));
+        registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.FUSION_CELL_SYNTHESIS, ProcessKind.FUSION_CELL_SYNTHESIS));
         registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.METALLURGIC_INFUSING, ProcessKind.METALLURGIC_INFUSING));
         registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.CHEMICAL_LEACHING, ProcessKind.CHEMICAL_LEACHING));
         registry.add(new AerospaceProcessCategory(GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE, ProcessKind.COMPOSITE_AUTOCLAVE));
@@ -163,12 +161,12 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.addWorkstations(GalacticraftREIServerPlugin.COMPRESSING, EntryStacks.of(GCBlocks.COMPRESSOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTRIC_COMPRESSING, EntryStacks.of(GCBlocks.ELECTRIC_COMPRESSOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.CANNING, EntryStacks.of(GCBlocks.FOOD_CANNER));
-        registry.addWorkstations(GalacticraftREIServerPlugin.ROCKET, EntryStacks.of(GCBlocks.ROCKET_WORKBENCH));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTRIC_SMELTING, EntryStacks.of(GCBlocks.ELECTRIC_FURNACE));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTRIC_BLASTING, EntryStacks.of(GCBlocks.ELECTRIC_ARC_FURNACE));
         registry.addWorkstations(GalacticraftREIServerPlugin.THERMAL_DESORPTION, EntryStacks.of(GCBlocks.REGOLITH_THERMAL_DESORBER));
         registry.addWorkstations(GalacticraftREIServerPlugin.ISOTOPIC_SEPARATION, EntryStacks.of(GCBlocks.ISOTOPIC_CENTRIFUGE));
         registry.addWorkstations(GalacticraftREIServerPlugin.MHD_FUSION, EntryStacks.of(GCBlocks.HELIUM3_FUSION_REACTOR));
+        registry.addWorkstations(GalacticraftREIServerPlugin.FUSION_CELL_SYNTHESIS, EntryStacks.of(GCBlocks.FUSION_CELL_SYNTHESIZER));
         registry.addWorkstations(GalacticraftREIServerPlugin.METALLURGIC_INFUSING, EntryStacks.of(GCBlocks.VACUUM_METALLURGIC_INFUSER));
         registry.addWorkstations(GalacticraftREIServerPlugin.CHEMICAL_LEACHING, EntryStacks.of(GCBlocks.CHEMICAL_LEACHING_PLANT));
         registry.addWorkstations(GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE, EntryStacks.of(GCBlocks.COMPOSITE_AUTOCLAVE));
@@ -206,7 +204,6 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.registerRecipeFiller(ShapelessCompressingRecipe.class, GCRecipes.COMPRESSING_TYPE, ElectricShapelessCompressingDisplay::new);
         registry.registerRecipeFiller(SmeltingRecipe.class, RecipeType.SMELTING, ElectricFurnaceDisplay::new);
         registry.registerRecipeFiller(BlastingRecipe.class, RecipeType.BLASTING, ElectricArcFurnaceDisplay::new);
-        registry.registerRecipeFiller(RocketRecipe.class, GCRecipes.ROCKET_TYPE, DefaultRocketDisplay::new);
 
         registry.registerRecipeFiller(ThermalDesorptionRecipe.class, GCRecipes.THERMAL_DESORPTION_TYPE,
                 h -> new AerospaceProcessDisplay(GalacticraftREIServerPlugin.THERMAL_DESORPTION, AerospaceRecipeCatalog.fromThermalDesorption(h.id(), h.value())));
@@ -214,6 +211,8 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
                 h -> new AerospaceProcessDisplay(GalacticraftREIServerPlugin.ISOTOPIC_SEPARATION, AerospaceRecipeCatalog.fromCentrifuge(h.id(), h.value())));
         registry.registerRecipeFiller(FusionReactorRecipe.class, GCRecipes.FUSION_REACTOR_TYPE,
                 h -> new AerospaceProcessDisplay(GalacticraftREIServerPlugin.MHD_FUSION, AerospaceRecipeCatalog.fromFusionReactor(h.id(), h.value())));
+        registry.registerRecipeFiller(FusionCellRecipe.class, GCRecipes.FUSION_CELL_SYNTHESIS_TYPE,
+                h -> new AerospaceProcessDisplay(GalacticraftREIServerPlugin.FUSION_CELL_SYNTHESIS, AerospaceRecipeCatalog.fromFusionCellSynthesis(h.id(), h.value())));
         registry.registerRecipeFiller(MetallurgicInfusingRecipe.class, GCRecipes.METALLURGIC_INFUSING_TYPE,
                 h -> new AerospaceProcessDisplay(GalacticraftREIServerPlugin.METALLURGIC_INFUSING, AerospaceRecipeCatalog.fromMetallurgicInfusing(h.id(), h.value())));
         registry.registerRecipeFiller(ChemicalLeachingRecipe.class, GCRecipes.CHEMICAL_LEACHING_TYPE,
@@ -296,6 +295,7 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.registerContainerClickArea(new Rectangle(31, 97, 120, 10), RegolithThermalDesorberScreen.class, GalacticraftREIServerPlugin.THERMAL_DESORPTION);
         registry.registerContainerClickArea(new Rectangle(106, 97, 50, 16), IsotopicCentrifugeScreen.class, GalacticraftREIServerPlugin.ISOTOPIC_SEPARATION);
         registry.registerContainerClickArea(new Rectangle(68, 96, 126, 12), Helium3FusionReactorScreen.class, GalacticraftREIServerPlugin.MHD_FUSION);
+        registry.registerContainerClickArea(new Rectangle(68, 84, 116, 16), FusionCellSynthesizerScreen.class, GalacticraftREIServerPlugin.FUSION_CELL_SYNTHESIS);
         registry.registerContainerClickArea(new Rectangle(52, 96, 130, 10), VacuumMetallurgicInfuserScreen.class, GalacticraftREIServerPlugin.METALLURGIC_INFUSING);
         registry.registerContainerClickArea(new Rectangle(54, 97, 126, 10), ChemicalLeachingPlantScreen.class, GalacticraftREIServerPlugin.CHEMICAL_LEACHING);
         registry.registerContainerClickArea(new Rectangle(76, 96, 106, 10), CompositeAutoclaveScreen.class, GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE);
@@ -346,9 +346,6 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
                         FoodCannerBlockEntity.INPUT_SLOT,
                         FoodCannerBlockEntity.INPUT_SLOT + FoodCannerBlockEntity.INPUT_LENGTH
                 )
-        ));
-        registry.register(SimpleTransferHandler.create(RocketWorkbenchMenu.class, GalacticraftREIServerPlugin.ROCKET,
-                new SimpleTransferHandler.IntRange(0, 15)
         ));
     }
 }

@@ -99,8 +99,6 @@ public interface Config {
 
     float meteorSpawnMultiplier();
 
-    double bossHealthMultiplier();
-
     String defaultWorldDifficulty();
 
     boolean showDifficultyPromptOnNewWorld();

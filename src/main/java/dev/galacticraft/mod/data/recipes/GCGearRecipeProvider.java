@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.data.recipes;
 
+import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.api.data.recipe.GCCookingRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.GCShapedRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.GCShapelessRecipeBuilder;
@@ -340,6 +341,19 @@ public class GCGearRecipeProvider extends FabricRecipeProvider {
         titaniumSmithing(output, RecipeCategory.TOOLS, GCItems.DESH_PICKAXE, GCItems.TITANIUM_PICKAXE);
         titaniumSmithing(output, RecipeCategory.TOOLS, GCItems.DESH_HOE, GCItems.TITANIUM_HOE);
         titaniumSmithing(output, RecipeCategory.TOOLS, GCItems.DESH_SHOVEL, GCItems.TITANIUM_SHOVEL);
+
+        // Initial Era 3 survival synthesis route (supplementing Crashed Probe salvage & duplication)
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.TITANTIUM_UPGRADE_SMITHING_TEMPLATE, 1)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('A', GCItemTags.ASTEROID_ROCKS)
+                .pattern("TDT")
+                .pattern("AWA")
+                .pattern("TDT")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_TITANIUM), has(GCItems.COMPRESSED_TITANIUM))
+                .emiDefaultRecipe(true)
+                .save(output, Constant.id("titanium_upgrade_smithing_template_synthesis"));
 
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.TITANTIUM_UPGRADE_SMITHING_TEMPLATE, 2)
                 .define('D', ConventionalItemTags.DIAMOND_GEMS)

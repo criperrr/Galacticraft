@@ -21,6 +21,7 @@
   "title": "Aneutronic D-3He MHD Fusion",
   "unlocked_recipes": [
     "galacticraft:helium3_fusion_reactor",
+    "galacticraft:fusion_cell_synthesizer",
     "galacticraft:helium3_fusion_cell"
   ],
   "unlocks": [

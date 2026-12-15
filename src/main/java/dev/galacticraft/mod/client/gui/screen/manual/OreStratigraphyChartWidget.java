@@ -104,8 +104,8 @@ public final class OreStratigraphyChartWidget {
         String row1 = "G: " + precision.formatGravity(this.env)
                 + " | P: " + precision.formatPressure(this.env)
                 + " | Solar: " + precision.formatSolar(this.env);
-        String acidNote = this.env.corrosiveAcid()
-                ? (precision.hazardsConfirmed() ? " | H2SO4!" : " | Acid?")
+        String acidNote = this.env.corrosiveAcid() && precision.hazardsConfirmed()
+                ? " | H2SO4!"
                 : "";
         String row2 = "Temp: " + precision.formatTemperatureC(this.env)
                 + " | dV: " + precision.formatDeltaV(this.env) + acidNote;
@@ -134,7 +134,9 @@ public final class OreStratigraphyChartWidget {
         graphics.drawString(font, stratLabel, x + 6, axisY, 0xFF7DD3FC, false);
         graphics.drawString(font, "-64", chartX, axisY, 0xFF64748B, false);
         graphics.drawString(font, "0", chartX + mapYToX(0, chartW) - 3, axisY, 0xFF64748B, false);
-        graphics.drawString(font, "+64", chartX + mapYToX(64, chartW) - 8, axisY, 0xFF64748B, false);
+        if (chartW >= 105) {
+            graphics.drawString(font, "+64", chartX + mapYToX(64, chartW) - 8, axisY, 0xFF64748B, false);
+        }
         graphics.drawString(font, "+128", chartX + chartW - font.width("+128"), axisY, 0xFF64748B, false);
 
         int rowsStartY = axisY + 12;
@@ -147,7 +149,7 @@ public final class OreStratigraphyChartWidget {
             ManualPage.PlanetStratigraphyPage.OreBand band = this.page.ores().get(i);
             int ry = rowsStartY + i * 20;
 
-            boolean identified = precision.oresIdentified() || i == 0;
+            boolean identified = precision.oresIdentified();
             Item item = BuiltInRegistries.ITEM.get(band.oreItem());
             if (identified && item != Items.AIR) {
                 graphics.pose().pushPose();
@@ -173,19 +175,19 @@ public final class OreStratigraphyChartWidget {
             int ux1 = chartX + mapYToX(estMinY, chartW);
             int ux2 = chartX + Math.max(ux1 - chartX + 4, mapYToX(estMaxY, chartW));
 
-            // Translucent outer uncertainty band when not yet 100% verified
-            if (yUncert > 0) {
-                int softColor = (0x44 << 24) | (band.color() & 0x00FFFFFF);
-                graphics.fill(ux1, ry + 3, ux2, ry + 12, softColor);
+            if (precision.isExact()) {
+                int bx1 = chartX + mapYToX(band.minY(), chartW);
+                int bx2 = chartX + Math.max(bx1 - chartX + 4, mapYToX(band.maxY(), chartW));
+                int fillColor = (0xDD << 24) | (band.color() & 0x00FFFFFF);
+                graphics.fill(bx1, ry + 3, bx2, ry + 12, fillColor);
+                graphics.renderOutline(bx1, ry + 3, Math.max(4, bx2 - bx1), 9, 0xFF000000 | (band.color() & 0x00FFFFFF));
+            } else {
+                // Only render the uncertainty range when not yet 100% verified (never leak exact minY..maxY!)
+                int softAlpha = precision.tier() == PlanetarySurveyPrecision.TIER_THEORETICAL ? 0x55 : 0x88;
+                int softFill = (softAlpha << 24) | (band.color() & 0x00FFFFFF);
+                graphics.fill(ux1, ry + 3, ux2, ry + 12, softFill);
+                graphics.renderOutline(ux1, ry + 3, Math.max(4, ux2 - ux1), 9, 0x88000000 | (band.color() & 0x00FFFFFF));
             }
-
-            int bx1 = chartX + mapYToX(band.minY(), chartW);
-            int bx2 = chartX + Math.max(bx1 - chartX + 4, mapYToX(band.maxY(), chartW));
-            int coreAlpha = precision.isExact() ? 0xDD : (precision.tier() == PlanetarySurveyPrecision.TIER_THEORETICAL ? 0x66 : 0xAA);
-            int fillColor = (coreAlpha << 24) | (band.color() & 0x00FFFFFF);
-            graphics.fill(bx1, ry + 3, bx2, ry + 12, fillColor);
-            graphics.renderOutline(ux1, ry + 3, Math.max(4, ux2 - ux1), 9,
-                    (precision.isExact() ? 0xFF000000 : 0x88000000) | (band.color() & 0x00FFFFFF));
 
             String rarity = identified ? precision.formatOreRarity(band.rarityMultiplier()) : "?x";
             int rarityW = font.width(rarity);

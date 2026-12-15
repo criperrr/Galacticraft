@@ -222,4 +222,98 @@ class AerospaceManualCodecAndDataTest {
         assertEquals(0, tier3.oreYUncertainty());
         assertFalse(tier3.formatGravity(dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment.MARS).contains("-"));
     }
+
+    @Test
+    void progressionCatalogHas60ValidAcyclicMissionsAndRealAssets() {
+        assertEquals(8, ManualProgressionCatalog.stages().size(), "Expected 8 planetary progression stages");
+        assertEquals(60, ManualProgressionCatalog.totalMissionCount(), "Expected 60 concrete progression missions");
+
+        Set<String> seenIds = new HashSet<>();
+        for (ManualProgressionCatalog.PlanetStage stage : ManualProgressionCatalog.stages()) {
+            assertFalse(stage.nodes().isEmpty(), "Stage must not be empty: " + stage.id());
+            assertTrue(stage.solarX() > 0.0F && stage.solarX() < 1.0F, "Invalid solarX on " + stage.id());
+            assertTrue(stage.solarY() > 0.0F && stage.solarY() < 1.0F, "Invalid solarY on " + stage.id());
+
+            Set<String> coords = new HashSet<>();
+            for (ManualProgressionCatalog.MissionNode node : stage.nodes()) {
+                assertTrue(seenIds.add(node.id()), "Duplicate mission id: " + node.id());
+                assertTrue(coords.add(node.gx() + "," + node.gy()), "Overlapping tech tree coords in " + stage.id() + ": " + node.id());
+                assertFalse(node.checklist().isEmpty(), "Mission checklist empty: " + node.id());
+
+                for (String req : node.prerequisites()) {
+                    assertTrue(seenIds.contains(req), "Mission " + node.id() + " references unknown or forward prereq: " + req);
+                }
+                for (ManualProgressionCatalog.CheckItem check : node.checklist()) {
+                    if (check.requiredResearch() != null) {
+                        assertNotNull(ResearchCatalog.get(check.requiredResearch()),
+                                "Mission " + node.id() + " references invalid research node: " + check.requiredResearch());
+                    }
+                }
+                if (node.actionTarget() == ManualProgressionCatalog.ActionTarget.RESEARCH_NODE) {
+                    ResourceLocation rnId = ResourceLocation.tryParse(node.actionArg());
+                    assertNotNull(rnId, "Invalid research actionArg on " + node.id());
+                    assertNotNull(ResearchCatalog.get(rnId), "Unknown research actionArg on " + node.id() + ": " + rnId);
+                } else if (node.actionTarget() == ManualProgressionCatalog.ActionTarget.WORKSHOP) {
+                    ResourceLocation eId = ResourceLocation.tryParse(node.actionArg());
+                    assertNotNull(eId, "Invalid workshop actionArg on " + node.id());
+                    boolean found = ManualCatalog.builtInEntries().stream()
+                            .anyMatch(e -> e.id().equals(eId) && (e.tab() == ManualTab.MACHINES || e.tab() == ManualTab.MATERIALS));
+                    assertTrue(found, "Mission " + node.id() + " workshop link must point to a MACHINES/MATERIALS entry: " + eId);
+                } else if (node.actionTarget() == ManualProgressionCatalog.ActionTarget.ATLAS_PLANET) {
+                    String targetPath = node.actionArg();
+                    boolean foundAtlas = ManualCatalog.builtInEntries().stream()
+                            .filter(e -> e.tab() == ManualTab.ATLAS)
+                            .flatMap(e -> e.pages().stream())
+                            .filter(p -> p instanceof ManualPage.PlanetStratigraphyPage)
+                            .map(p -> ((ManualPage.PlanetStratigraphyPage) p).bodyId().getPath())
+                            .anyMatch(bp -> bp.equalsIgnoreCase(targetPath));
+                    assertTrue(foundAtlas, "Mission " + node.id() + " atlas link does not match any Atlas bodyId path: " + targetPath);
+                }
+            }
+        }
+
+        // Verify Helium-3 Fusion Reactor 3D multiblock matches the canonical 26-block hollow 3x3x3 torus
+        ManualEntry fusionEntry = ManualCatalog.builtInEntries().stream()
+                .filter(e -> e.id().equals(ManualCatalog.ENTRY_MULTIBLOCK_FUSION_REACTOR))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing ENTRY_MULTIBLOCK_FUSION_REACTOR in ManualCatalog"));
+        ManualPage.Multiblock3DPage fusionMb = fusionEntry.pages().stream()
+                .filter(p -> p instanceof ManualPage.Multiblock3DPage)
+                .map(p -> (ManualPage.Multiblock3DPage) p)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Fusion reactor entry must include Multiblock3DPage"));
+        assertEquals(3, fusionMb.layers().size(), "Fusion reactor must have 3 Y layers");
+        assertEquals(' ', fusionMb.layers().get(1).get(1).charAt(1), "Fusion reactor center core (Y=1, center) must be empty air");
+        int fusionBlockCount = 0;
+        for (List<String> layer : fusionMb.layers()) {
+            for (String row : layer) {
+                for (int i = 0; i < row.length(); i++) {
+                    if (!Character.isWhitespace(row.charAt(i))) {
+                        fusionBlockCount++;
+                    }
+                }
+            }
+        }
+        assertEquals(26, fusionBlockCount, "Helium-3 Fusion Reactor 3x3x3 multiblock must have exactly 26 non-air blocks");
+
+        // Verify all 8 wallpaper PNGs, 9 app/ship icons, and core planet 3D cube textures exist in resources
+        Path resRoot = Stream.of(
+                        Path.of("src/main/resources/assets/galacticraft/textures/gui/tablet"),
+                        Path.of("../src/main/resources/assets/galacticraft/textures/gui/tablet"),
+                        Path.of("Galacticraft/src/main/resources/assets/galacticraft/textures/gui/tablet")
+                )
+                .filter(Files::isDirectory)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Tablet texture directory missing"));
+
+        for (String wp : List.of("wp_moon", "wp_earth", "wp_mars", "wp_deep", "wp_saturn", "wp_neptune", "wp_venus", "wp_station")) {
+            assertTrue(Files.isRegularFile(resRoot.resolve("wallpapers/" + wp + ".png")), "Missing wallpaper PNG: " + wp);
+        }
+        for (String icon : List.of("app_home", "app_route", "app_atlas", "app_machines", "app_camera", "app_lab", "app_search", "app_settings", "mini_ship")) {
+            assertTrue(Files.isRegularFile(resRoot.resolve(icon + ".png")), "Missing tablet icon PNG: " + icon);
+        }
+        for (String body : List.of("earth", "station", "moon", "mars", "asteroid", "mercury", "venus", "jupiter", "saturn", "uranus", "neptune")) {
+            assertTrue(Files.isRegularFile(resRoot.resolve("planets/cube_" + body + ".png")), "Missing 3D planet cube strip PNG: " + body);
+        }
+    }
 }

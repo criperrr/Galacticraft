@@ -5,16 +5,16 @@
     "B": {
       "item": "galacticraft:battery"
     },
-    "C": {
-      "item": "galacticraft:superconducting_coil"
-    },
     "S": {
       "item": "galacticraft:compressed_steel"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
     }
   },
   "pattern": [
     "SSS",
-    "BCB",
+    "BWB",
     "SSS"
   ],
   "result": {

@@ -1,0 +1,36 @@
+{
+  "icon_item": "galacticraft:hangar_terminal",
+  "id": "galacticraft:machines/modular_hangar_3d",
+  "lock_hint_key": "manual.galacticraft.hint.era1_rocketry",
+  "order": 12,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "caption": "manual.galacticraft.entry.modular_hangar_3d.caption",
+      "layers": [
+        [
+          "PPP ",
+          "PPPT",
+          "PPP "
+        ]
+      ],
+      "palette": {
+        "P": "galacticraft:reinforced_launch_pad",
+        "T": "galacticraft:hangar_terminal"
+      },
+      "title": "manual.galacticraft.entry.modular_hangar_3d.mb_title"
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.modular_hangar_3d.recipe_cap",
+      "recipe_id": "galacticraft:hangar_terminal",
+      "title": "manual.galacticraft.entry.modular_hangar_3d.recipe"
+    }
+  ],
+  "related_items": [
+    "galacticraft:hangar_terminal",
+    "galacticraft:reinforced_launch_pad"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.modular_hangar_3d.title"
+}

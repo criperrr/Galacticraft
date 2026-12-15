@@ -67,7 +67,7 @@ public final class ManualTooltipAndKeyBridge {
         );
 
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
-            if (!stack.isEmpty() && ManualManager.INSTANCE.findEntryForItem(stack.getItem()).isPresent()) {
+            if (TabletPreferences.tooltipKeyHint() && !stack.isEmpty() && ManualManager.INSTANCE.findEntryForItem(stack.getItem()).isPresent()) {
                 lines.add(Component.translatable(
                         "tooltip.galacticraft.open_aerospace_manual",
                         GCKeyBinds.OPEN_AEROSPACE_MANUAL.getTranslatedKeyMessage()

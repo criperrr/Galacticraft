@@ -28,6 +28,7 @@ import dev.galacticraft.mod.research.AstroDiscovery;
 import dev.galacticraft.mod.research.ExperimentRecord;
 import dev.galacticraft.mod.research.ResearchDomain;
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -42,7 +43,8 @@ import java.util.function.Consumer;
 /**
  * S2C synchronization snapshot for the KSP+ planetary laboratory research economy:
  * primary Science Points ({@code SP}), 5 Scientific Domains, physical Milestones,
- * Science Archives, Astro Atlas discoveries, CommNet relays, and live experiment log.
+ * Science Archives, Astro Atlas discoveries, CommNet relays, part family overrides,
+ * and live experiment log.
  */
 public record SyncResearchProgressPayload(
         int sciencePoints,
@@ -57,12 +59,23 @@ public record SyncResearchProgressPayload(
         int activeRelayCount,
         int networkBonusPct,
         @NotNull List<String> relaySummaries,
-        @NotNull List<String> experimentLog
+        @NotNull List<String> experimentLog,
+        @NotNull List<String> unlockedPartOverrides,
+        @NotNull List<String> lockedPartOverrides
 ) implements S2CPayload {
     public static final ResourceLocation ID = Constant.id("sync_research_progress");
     public static final Type<SyncResearchProgressPayload> TYPE = new Type<>(ID);
+    public static final int MAX_LIST_ELEMENTS = 4096;
     public static volatile Consumer<SyncResearchProgressPayload> CLIENT_HANDLER = payload -> {
     };
+
+    private static int readBoundedCount(@NotNull ByteBuf buf, @NotNull String fieldName) {
+        int count = ByteBufCodecs.VAR_INT.decode(buf);
+        if (count < 0 || count > MAX_LIST_ELEMENTS) {
+            throw new DecoderException("SyncResearchProgressPayload." + fieldName + " count out of bounds: " + count);
+        }
+        return count;
+    }
 
     public static final StreamCodec<ByteBuf, SyncResearchProgressPayload> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -71,12 +84,12 @@ public record SyncResearchProgressPayload(
             int totalSp = ByteBufCodecs.VAR_INT.decode(buf);
             boolean quantumBoost = ByteBufCodecs.BOOL.decode(buf);
 
-            int nodeCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<ResourceLocation> nodes = new ArrayList<>(Math.max(0, nodeCount));
+            int nodeCount = readBoundedCount(buf, "unlockedNodes");
+            List<ResourceLocation> nodes = new ArrayList<>(nodeCount);
             for (int i = 0; i < nodeCount; i++) {
                 nodes.add(ResourceLocation.STREAM_CODEC.decode(buf));
             }
-            int domainCount = ByteBufCodecs.VAR_INT.decode(buf);
+            int domainCount = readBoundedCount(buf, "domainPoints");
             int[] points = new int[ResearchDomain.values().length];
             for (int i = 0; i < domainCount; i++) {
                 int val = ByteBufCodecs.VAR_INT.decode(buf);
@@ -84,19 +97,19 @@ public record SyncResearchProgressPayload(
                     points[i] = val;
                 }
             }
-            int milestoneCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<String> milestones = new ArrayList<>(Math.max(0, milestoneCount));
+            int milestoneCount = readBoundedCount(buf, "completedMilestones");
+            List<String> milestones = new ArrayList<>(milestoneCount);
             for (int i = 0; i < milestoneCount; i++) {
                 milestones.add(ByteBufCodecs.STRING_UTF8.decode(buf));
             }
-            int bodyCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<ResourceLocation> bodies = new ArrayList<>(Math.max(0, bodyCount));
+            int bodyCount = readBoundedCount(buf, "mappedBodies");
+            List<ResourceLocation> bodies = new ArrayList<>(bodyCount);
             for (int i = 0; i < bodyCount; i++) {
                 bodies.add(ResourceLocation.STREAM_CODEC.decode(buf));
             }
 
-            int archiveCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<ExperimentRecord> archives = new ArrayList<>(Math.max(0, archiveCount));
+            int archiveCount = readBoundedCount(buf, "scienceArchives");
+            List<ExperimentRecord> archives = new ArrayList<>(archiveCount);
             for (int i = 0; i < archiveCount; i++) {
                 String key = ByteBufCodecs.STRING_UTF8.decode(buf);
                 String title = ByteBufCodecs.STRING_UTF8.decode(buf);
@@ -109,8 +122,8 @@ public record SyncResearchProgressPayload(
                 archives.add(new ExperimentRecord(key, title, planet, lab, dom, maxSp, colSp, runs));
             }
 
-            int atlasCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<AstroDiscovery> atlas = new ArrayList<>(Math.max(0, atlasCount));
+            int atlasCount = readBoundedCount(buf, "astroAtlas");
+            List<AstroDiscovery> atlas = new ArrayList<>(atlasCount);
             for (int i = 0; i < atlasCount; i++) {
                 String id = ByteBufCodecs.STRING_UTF8.decode(buf);
                 String name = ByteBufCodecs.STRING_UTF8.decode(buf);
@@ -124,21 +137,34 @@ public record SyncResearchProgressPayload(
             int relays = ByteBufCodecs.VAR_INT.decode(buf);
             int bonusPct = ByteBufCodecs.VAR_INT.decode(buf);
 
-            int relaySummaryCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<String> relaysInfo = new ArrayList<>(Math.max(0, relaySummaryCount));
+            int relaySummaryCount = readBoundedCount(buf, "relaySummaries");
+            List<String> relaysInfo = new ArrayList<>(relaySummaryCount);
             for (int i = 0; i < relaySummaryCount; i++) {
                 relaysInfo.add(ByteBufCodecs.STRING_UTF8.decode(buf));
             }
 
-            int logCount = ByteBufCodecs.VAR_INT.decode(buf);
-            List<String> logs = new ArrayList<>(Math.max(0, logCount));
+            int logCount = readBoundedCount(buf, "experimentLog");
+            List<String> logs = new ArrayList<>(logCount);
             for (int i = 0; i < logCount; i++) {
                 logs.add(ByteBufCodecs.STRING_UTF8.decode(buf));
             }
 
+            int unlockedPartsCount = readBoundedCount(buf, "unlockedPartOverrides");
+            List<String> unlockedParts = new ArrayList<>(unlockedPartsCount);
+            for (int i = 0; i < unlockedPartsCount; i++) {
+                unlockedParts.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+            }
+
+            int lockedPartsCount = readBoundedCount(buf, "lockedPartOverrides");
+            List<String> lockedParts = new ArrayList<>(lockedPartsCount);
+            for (int i = 0; i < lockedPartsCount; i++) {
+                lockedParts.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+            }
+
             return new SyncResearchProgressPayload(
                     sp, totalSp, quantumBoost, nodes, points, milestones, bodies,
-                    archives, atlas, relays, bonusPct, relaysInfo, logs
+                    archives, atlas, relays, bonusPct, relaysInfo, logs,
+                    unlockedParts, lockedParts
             );
         }
 
@@ -196,6 +222,14 @@ public record SyncResearchProgressPayload(
             }
             ByteBufCodecs.VAR_INT.encode(buf, payload.experimentLog.size());
             for (String s : payload.experimentLog) {
+                ByteBufCodecs.STRING_UTF8.encode(buf, s);
+            }
+            ByteBufCodecs.VAR_INT.encode(buf, payload.unlockedPartOverrides.size());
+            for (String s : payload.unlockedPartOverrides) {
+                ByteBufCodecs.STRING_UTF8.encode(buf, s);
+            }
+            ByteBufCodecs.VAR_INT.encode(buf, payload.lockedPartOverrides.size());
+            for (String s : payload.lockedPartOverrides) {
                 ByteBufCodecs.STRING_UTF8.encode(buf, s);
             }
         }

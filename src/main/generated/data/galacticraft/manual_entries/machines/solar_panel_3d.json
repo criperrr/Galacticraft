@@ -9,14 +9,7 @@
       "caption": "manual.galacticraft.entry.solar_panel_3d.caption",
       "layers": [
         [
-          " B ",
-          " W ",
-          " E "
-        ],
-        [
-          "   ",
-          "   ",
-          "   "
+          "BWE"
         ]
       ],
       "palette": {

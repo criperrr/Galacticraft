@@ -99,7 +99,7 @@ public class MoonSurfaceOutcropFeature extends Feature<NoneFeatureConfiguration>
                     continue;
                 }
 
-                BlockState replacement = pickPatchBlock(random, biome, distSq / maxDistSq);
+                BlockState replacement = pickPatchBlock(random, biome, distSq / maxDistSq, by);
                 level.setBlock(pos, replacement, Block.UPDATE_CLIENTS);
 
                 if (distSq < maxDistSq * 0.4 && random.nextBoolean()) {
@@ -118,7 +118,7 @@ public class MoonSurfaceOutcropFeature extends Feature<NoneFeatureConfiguration>
             BlockPos clusterCenter = new BlockPos(cx, cy, cz);
 
             if (!level.getBlockState(clusterCenter.below()).isAir()) {
-                level.setBlock(clusterCenter, pickBoulderRock(random, biome), Block.UPDATE_CLIENTS);
+                level.setBlock(clusterCenter, pickBoulderRock(random, biome, cy), Block.UPDATE_CLIENTS);
             }
 
             int blocksInBoulder = 5 + random.nextInt(5);
@@ -128,7 +128,7 @@ public class MoonSurfaceOutcropFeature extends Feature<NoneFeatureConfiguration>
                 int oy = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, ox, oz) - (random.nextInt(3) == 0 ? 0 : 1);
                 BlockPos target = new BlockPos(ox, oy, oz);
                 if (!level.getBlockState(target.below()).isAir()) {
-                    level.setBlock(target, pickBoulderRock(random, biome), Block.UPDATE_CLIENTS);
+                    level.setBlock(target, pickBoulderRock(random, biome, oy), Block.UPDATE_CLIENTS);
                 }
             }
         }
@@ -136,24 +136,16 @@ public class MoonSurfaceOutcropFeature extends Feature<NoneFeatureConfiguration>
         return true;
     }
 
-    private static BlockState pickPatchBlock(RandomSource random, Holder<Biome> biome, double normalizedDist) {
+    private static BlockState pickPatchBlock(RandomSource random, Holder<Biome> biome, double normalizedDist, int y) {
         int roll = random.nextInt(24);
         if (roll == 0) {
             return MOON_SURFACE_ORES[random.nextInt(MOON_SURFACE_ORES.length)];
         }
         if (biome.is(GCBiomes.Moon.COMET_TUNDRA)) {
-            if (normalizedDist < 0.5 && roll < 12) {
+            if (y <= 67 && normalizedDist < 0.4 && roll < 8) {
                 return GCBlocks.DENSE_ICE.defaultBlockState();
             }
             return roll < 18 ? GCBlocks.MOON_SURFACE_ROCK.defaultBlockState() : GCBlocks.COBBLED_MOON_ROCK.defaultBlockState();
-        }
-        if (biome.is(GCBiomes.Moon.OLIVINE_SPIKES)) {
-            if (roll < 6) {
-                return GCBlocks.RICH_OLIVINE_BASALT.defaultBlockState();
-            } else if (roll < 15) {
-                return GCBlocks.OLIVINE_BASALT.defaultBlockState();
-            }
-            return GCBlocks.MOON_BASALT.defaultBlockState();
         }
         if (biome.is(GCBiomes.Moon.BASALTIC_MARE)) {
             if (roll < 14) {
@@ -174,17 +166,12 @@ public class MoonSurfaceOutcropFeature extends Feature<NoneFeatureConfiguration>
         }
     }
 
-    private static BlockState pickBoulderRock(RandomSource random, Holder<Biome> biome) {
+    private static BlockState pickBoulderRock(RandomSource random, Holder<Biome> biome, int y) {
         if (random.nextInt(4) == 0) {
             return MOON_SURFACE_ORES[random.nextInt(MOON_SURFACE_ORES.length)];
         }
-        if (biome.is(GCBiomes.Moon.COMET_TUNDRA) && random.nextInt(3) == 0) {
+        if (biome.is(GCBiomes.Moon.COMET_TUNDRA) && y <= 67 && random.nextInt(5) == 0) {
             return GCBlocks.DENSE_ICE.defaultBlockState();
-        }
-        if (biome.is(GCBiomes.Moon.OLIVINE_SPIKES)) {
-            return random.nextInt(3) == 0
-                    ? GCBlocks.RICH_OLIVINE_BASALT.defaultBlockState()
-                    : GCBlocks.OLIVINE_BASALT.defaultBlockState();
         }
         int roll = random.nextInt(10);
         if (roll < 4) {

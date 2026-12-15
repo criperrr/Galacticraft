@@ -106,7 +106,6 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
 
     public static final long DEFAULT_CYCLE_GAS_MB = 10L;
     public static final int DEFAULT_CYCLE_TICKS = 40;
-    public static final int CELL_SYNTHESIS_TICKS = 100;
 
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
@@ -166,7 +165,6 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
     private int plasmaTempMk = 0;
     private int burnTime = 0;
     private int burnDuration = DEFAULT_CYCLE_TICKS;
-    private int cellSynthesisProgress = 0;
     private long activeGenerationRate = 0L;
     private boolean cryoCooled = false;
 
@@ -537,10 +535,6 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
         return this.cryoCooled;
     }
 
-    public int getCellSynthesisProgress() {
-        return this.cellSynthesisProgress;
-    }
-
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
@@ -549,7 +543,6 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
         tag.putInt("plasma_temp_mk", this.plasmaTempMk);
         tag.putInt("burn_time", this.burnTime);
         tag.putInt("burn_duration", this.burnDuration);
-        tag.putInt("cell_synthesis_progress", this.cellSynthesisProgress);
     }
 
     @Override
@@ -560,7 +553,6 @@ public class Helium3FusionReactorBlockEntity extends MachineBlockEntity {
         this.plasmaTempMk = tag.getInt("plasma_temp_mk");
         this.burnTime = tag.getInt("burn_time");
         this.burnDuration = tag.contains("burn_duration") ? Math.max(1, tag.getInt("burn_duration")) : DEFAULT_CYCLE_TICKS;
-        this.cellSynthesisProgress = tag.getInt("cell_synthesis_progress");
     }
 
     @Override

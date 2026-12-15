@@ -54,6 +54,7 @@ public class GCConfiguredFeature {
     public static final ResourceKey<ConfiguredFeature<?, ?>> VENUS_LAVA_LAKE = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("venus_lava_lake"));
     public static final ResourceKey<ConfiguredFeature<?, ?>> VENUS_VAPOR_POOL = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("venus_vapor_pool"));
     public static final ResourceKey<ConfiguredFeature<?, ?>> VENUS_VOLCANO = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("venus_volcano"));
+    public static final ResourceKey<ConfiguredFeature<?, ?>> IO_VOLCANO = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("io_volcano"));
     public static final ResourceKey<ConfiguredFeature<?, ?>> VENUS_METEOR = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("venus_meteor"));
     public static final ResourceKey<ConfiguredFeature<?, ?>> VENUS_SURFACE_OUTCROP = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("venus_surface_outcrop"));
     public static final ResourceKey<ConfiguredFeature<?, ?>> VENUS_CRASHED_PROBE = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("venus_crashed_probe"));
@@ -68,6 +69,7 @@ public class GCConfiguredFeature {
     // GAS & ICE GIANT HYPERBARIC CORE FEATURES (Y = -64..-20)
     // =========================================================================
     public static final ResourceKey<ConfiguredFeature<?, ?>> URANUS_DIAMOND_RAIN_GEODE = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("uranus_diamond_rain_geode"));
+    public static final ResourceKey<ConfiguredFeature<?, ?>> NEPTUNE_DIAMOND_RAIN_GEODE = ResourceKey.create(Registries.CONFIGURED_FEATURE, Constant.id("neptune_diamond_rain_geode"));
 
     public static void bootstrapRegistries(BootstrapContext<ConfiguredFeature<?, ?>> context) {
         context.register(OIL_LAKE, new ConfiguredFeature<>(Feature.LAKE,
@@ -104,6 +106,34 @@ public class GCConfiguredFeature {
                 .addPyroclasticOre(GCBlocks.VENUS_TIN_ORE.defaultBlockState())
                 .addPyroclasticOre(GCBlocks.VENUS_ALUMINUM_ORE.defaultBlockState())
                 .pyroclasticOreChance(5)
+                .spawnPyroclasticScoria(true)
+                .spawnFumaroles(true)
+                .build()
+        );
+
+        // Dedicated hyper-volcanic silicate/sulfur volcano system for Io:
+        registerPlanetVolcano(context, IO_VOLCANO, PlanetaryVolcanoConfig.builder()
+                .regionSize(440.0)
+                .spread(0.75)
+                .defaultFrequency(0.0F)
+                .biomeFrequency(GCBiomes.Io.VOLCANIC_CALDERA, 0.58F)
+                .biomeFrequency(GCBiomes.Io.SILICATE_FLOWS, 0.24F)
+                .radiusRange(42, 76)
+                .heightRange(26, 52)
+                .craterRadiusRange(10, 20)
+                .volcanoType(PlanetaryVolcanoConfig.VolcanoType.MIXED)
+                .rocks(
+                        GCBlocks.IO_SILICATE_BASALT.defaultBlockState(),
+                        GCBlocks.IO_VOLCANIC_ROCK.defaultBlockState(),
+                        GCBlocks.IO_MAGMA_CRUST.defaultBlockState(),
+                        Blocks.MAGMA_BLOCK.defaultBlockState(),
+                        Blocks.LAVA.defaultBlockState()
+                )
+                .addPyroclasticOre(GCBlocks.IO_PALLADIUM_ORE.defaultBlockState())
+                .addPyroclasticOre(GCBlocks.IO_SULFUR_ORE.defaultBlockState())
+                .addPyroclasticOre(GCBlocks.IO_TITANIUM_ORE.defaultBlockState())
+                .addPyroclasticOre(GCBlocks.IO_SULFUR_CRUST.defaultBlockState())
+                .pyroclasticOreChance(4)
                 .spawnPyroclasticScoria(true)
                 .spawnFumaroles(true)
                 .build()
@@ -194,6 +224,34 @@ public class GCConfiguredFeature {
                         new GeodeCrackSettings(0.95D, 1.8D, 2),
                         0.35D,
                         0.12D,
+                        true,
+                        UniformInt.of(3, 5),
+                        UniformInt.of(2, 4),
+                        UniformInt.of(1, 2),
+                        -12,
+                        12,
+                        0.05D,
+                        1
+                )));
+        context.register(NEPTUNE_DIAMOND_RAIN_GEODE, new ConfiguredFeature<>(Feature.GEODE,
+                new GeodeConfiguration(
+                        new GeodeBlockSettings(
+                                BlockStateProvider.simple(Blocks.AIR),
+                                BlockStateProvider.simple(GCBlocks.NEPTUNE_ABYSSAL_MANTLE_ROCK),
+                                BlockStateProvider.simple(GCBlocks.URANUS_DIAMOND_BEARING_ROCK),
+                                BlockStateProvider.simple(GCBlocks.NEPTUNE_ABYSSAL_MANTLE_ROCK),
+                                BlockStateProvider.simple(GCBlocks.NEPTUNE_ABYSSAL_MANTLE_ROCK),
+                                List.of(
+                                        GCBlocks.URANUS_DIAMOND_BEARING_ROCK.defaultBlockState(),
+                                        Blocks.AMETHYST_CLUSTER.defaultBlockState()
+                                ),
+                                BlockTags.FEATURES_CANNOT_REPLACE,
+                                BlockTags.INVALID_SPAWN_INSIDE
+                        ),
+                        new GeodeLayerSettings(1.5D, 2.0D, 2.8D, 3.6D),
+                        new GeodeCrackSettings(0.95D, 1.8D, 2),
+                        0.38D,
+                        0.14D,
                         true,
                         UniformInt.of(3, 5),
                         UniformInt.of(2, 4),

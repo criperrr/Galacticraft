@@ -25,16 +25,12 @@ package dev.galacticraft.mod.mixin.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.galacticraft.mod.client.gui.screen.manual.AerospaceTabletAnimator;
 import dev.galacticraft.mod.client.render.item.AerospaceTabletItemRenderer;
-import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
 import dev.galacticraft.mod.content.item.AerospaceManualItem;
-import dev.galacticraft.mod.content.item.RocketItem;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -89,27 +85,6 @@ public abstract class ItemInHandRendererMixin {
                     player, primaryArm, partialTicks, equippedProgress, swingProgress, poseStack, buffer, combinedLight
             );
             ci.cancel();
-        }
-    }
-
-    @Inject(method = "renderItem", at = @At("HEAD"), cancellable = true)
-    private void gc$hideRocketItem(LivingEntity livingEntity, ItemStack itemStack, ItemDisplayContext itemDisplayContext, boolean bl, PoseStack poseStack, MultiBufferSource multiBufferSource, int n, CallbackInfo ci) {
-        if (itemStack.getItem() instanceof RocketItem) {
-            if (livingEntity.getVehicle() instanceof AdvancedVehicle) {
-                ci.cancel();
-                return;
-            }
-
-            // If there is a rocket in both hands, only render the one in the off-hand
-            switch (itemDisplayContext) {
-                case THIRD_PERSON_RIGHT_HAND:
-                case FIRST_PERSON_RIGHT_HAND: {
-                    if (livingEntity.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof RocketItem) {
-                        ci.cancel();
-                        return;
-                    }
-                }
-            }
         }
     }
 }

@@ -105,6 +105,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(RecipeCategory.CENTRIFUGE, "Isotopic Centrifugation");
         this.add(RecipeCategory.THERMAL_DESORPTION, "Thermal Desorption");
         this.add(RecipeCategory.FUSION_REACTOR, "Helium-3 Fusion");
+        this.add(RecipeCategory.FUSION_CELL_SYNTHESIS, "Fusion Cell Synthesis");
         this.add(RecipeCategory.GAS_PRESSURIZATION, "Gas Pressurization");
         this.add(RecipeCategory.REFINING, "Fuel Refining");
         this.add(RecipeCategory.WATER_PURIFICATION, "Water Purification");
@@ -444,7 +445,6 @@ public class GCTranslationProvider extends TranslationProvider {
             this.block(entry.getValue(), color == PipeColor.CLEAR ? "Sealable Fluid Pipe" : TranslationProvider.normalizeName(color.getName()) + " Sealable Fluid Pipe");
         }
         this.block(GCBlocks.GLASS_FLUID_PIPE, "Glass Fluid Pipe");
-        this.block(GCBlocks.FUELING_PAD, "Fueling Pad");
         this.block(GCBlocks.ROCKET_LAUNCH_PAD, "Rocket Launch Pad");
         this.block(GCBlocks.REINFORCED_LAUNCH_PAD, "Reinforced Launch Pad");
         this.block(GCBlocks.GANTRY_TRUSS, "Gantry Truss");
@@ -785,6 +785,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.REGOLITH_THERMAL_DESORBER, "Regolith Thermal Desorber");
         this.block(GCBlocks.ISOTOPIC_CENTRIFUGE, "Isotopic Centrifuge");
         this.block(GCBlocks.HELIUM3_FUSION_REACTOR, "Helium-3 Fusion Reactor");
+        this.block(GCBlocks.FUSION_CELL_SYNTHESIZER, "Fusion Cell Synthesizer");
         this.block(GCBlocks.VACUUM_METALLURGIC_INFUSER, "Vacuum Metallurgic Infuser");
         this.block(GCBlocks.CHEMICAL_LEACHING_PLANT, "Chemical Leaching Plant");
         this.block(GCBlocks.COMPOSITE_AUTOCLAVE, "Composite Autoclave");
@@ -814,7 +815,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.GRAVITY_NORMALIZER, "Gravity Normalizer");
         this.block(GCBlocks.STATION_CONTROLLER, "Station Controller");
         this.block(GCBlocks.DOCKING_PORT, "Orbital Docking Port");
-        this.block(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR, "Bubble Distributor");
         this.block(GCBlocks.OXYGEN_DECOMPRESSOR, "Oxygen Decompressor");
         this.block(GCBlocks.OXYGEN_COMPRESSOR, "Oxygen Compressor");
         this.block(GCBlocks.GAS_COMPRESSOR, "Gas Compressor");
@@ -966,7 +966,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.TIN_CANISTER, "Tin Canister");
         this.item(GCItems.THERMAL_CLOTH, "Thermal Cloth");
         this.item(GCItems.ISOTHERMAL_FABRIC, "Isothermal Fabric");
-        this.item(GCItems.ORION_DRIVE, "Orion Drive");
         this.item(GCItems.ATMOSPHERIC_VALVE, "Atmospheric Valve");
         this.item(GCItems.AMBIENT_THERMAL_CONTROLLER, "Ambient Thermal Controller");
         this.item(GCItems.RADIOISOTOPE_CORE, "Radioisotope Core");
@@ -1098,41 +1097,13 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.ISOTHERMAL_PADDING_LEGGINGS, "Isothermal Padding Leggings");
         this.item(GCItems.ISOTHERMAL_PADDING_BOOTS, "Isothermal Padding Boots");
 
-        // VEHICLES
-        this.item(GCItems.BUGGY, "Buggy");
-        this.item(GCItems.ROCKET, "Rocket");
-
-        // ROCKET PARTS
-        this.item(GCItems.NOSE_CONE, "Nose Cone");
-        this.item(GCItems.HEAVY_NOSE_CONE, "Heavy Nose Cone");
-        this.item(GCItems.ROCKET_FIN, "Rocket Fin");
-        this.item(GCItems.HEAVY_ROCKET_FIN, "Heavy Rocket Fin");
-        this.item(GCItems.ROCKET_ENGINE, "Rocket Engine");
-        this.item(GCItems.HEAVY_ROCKET_ENGINE, "Heavy Rocket Engine");
-        this.item(GCItems.ROCKET_BOOSTER, "Rocket Booster");
-
-        // BUGGY PARTS
-        this.item(GCItems.BUGGY_WHEEL, "Buggy Wheel");
-        this.item(GCItems.BUGGY_SEAT, "Buggy Seat");
-        this.item(GCItems.BUGGY_STORAGE, "Buggy Storage");
-
         // SCHEMATICS
-        this.item(GCItems.BASIC_ROCKET_CONE_SCHEMATIC, "Basic Rocket Cone Schematic");
-        this.item(GCItems.BASIC_ROCKET_BODY_SCHEMATIC, "Basic Rocket Body Schematic");
-        this.item(GCItems.BASIC_ROCKET_FINS_SCHEMATIC, "Basic Rocket Fins Schematic");
-        this.item(GCItems.BASIC_ROCKET_ENGINE_SCHEMATIC, "Basic Rocket Engine Schematic");
-
         this.item(GCItems.PART_SCHEMATIC_COMMAND, "Command Part Schematic");
         this.item(GCItems.PART_SCHEMATIC_ENGINE, "Engine Part Schematic");
         this.item(GCItems.PART_SCHEMATIC_TANK, "Propellant Tank Part Schematic");
         this.item(GCItems.PART_SCHEMATIC_ADAPTER, "Adapter Part Schematic");
         this.item(GCItems.PART_SCHEMATIC_PAYLOAD, "Payload Part Schematic");
         this.item(GCItems.PART_SCHEMATIC_UTILITY, "Utility Part Schematic");
-
-        this.item(GCItems.TIER_2_ROCKET_SCHEMATIC, "Tier 2 Rocket Schematic");
-        this.item(GCItems.CARGO_ROCKET_SCHEMATIC, "Cargo Rocket Schematic");
-        this.item(GCItems.MOON_BUGGY_SCHEMATIC, "Moon Buggy Schematic");
-        this.item(GCItems.TIER_3_ROCKET_SCHEMATIC, "Tier 3 Rocket Schematic");
         this.item(GCItems.ASTRO_MINER_SCHEMATIC, "Astro Miner Schematic");
 
         // LEGACY_MUSIC_DISCS
@@ -1384,8 +1355,6 @@ public class GCTranslationProvider extends TranslationProvider {
 
     protected void generateEntityTranslations() {
         this.entity(GCEntityTypes.ARCH_GREY, "Arch Grey");
-        this.entity(GCEntityTypes.BUBBLE, "Bubble");
-        this.entity(GCEntityTypes.BUGGY, "Buggy");
         this.entity(GCEntityTypes.COMET_CUBE, "Comet Cube");
         this.entity(GCEntityTypes.EVOLVED_CREEPER, "Evolved Creeper");
         this.entity(GCEntityTypes.EVOLVED_ENDERMAN, "Evolved Enderman");
@@ -1403,7 +1372,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(GCEntityTypes.MOON_VILLAGER.getDescriptionId() + ".none", "Moon Villager");
         this.entity(GCEntityTypes.OLI_GRUB, "Oli Grub");
         this.entity(GCEntityTypes.PARACHEST, "Parachest");
-        this.entity(GCEntityTypes.ROCKET, "Rocket");
         this.entity(GCEntityTypes.RUMBLER, "Rumbler");
         this.entity(GCEntityTypes.SLIMELING, "Slimeling");
         this.entity(GCEntityTypes.GRAPPLE, "Grapple Hook");
@@ -1488,7 +1456,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(GCBiomes.Moon.COMET_TUNDRA, "Comet Tundra");
         this.add(GCBiomes.Moon.LUNAR_HIGHLANDS, "Lunar Highlands");
         this.add(GCBiomes.Moon.LUNAR_LOWLANDS, "Lunar Lowlands");
-        this.add(GCBiomes.Moon.OLIVINE_SPIKES, "Olivine Spikes");
         this.add(GCBiomes.SPACE, "Space");
         this.add(GCBiomes.Mars.MARS_FLAT, "Mars Flat");
         this.add(GCBiomes.Mars.MARS_CANYON, "Mars Canyon");
@@ -1719,7 +1686,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.GLOWSTONE_LANTERN, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.GLOWSTONE_TORCH, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.MOON_CHEESE_WHEEL, "Can be placed and eaten like a cake. Made with all-natural Moon cheese.");
-        this.blockDesc(GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR, "Creates a breathable bubble of oxygen in a small area.");
         this.blockDesc(GCBlocks.OXYGEN_DECOMPRESSOR, "Empties oxygen tanks.");
         this.blockDesc(GCBlocks.OXYGEN_COLLECTOR, "Collects oxygen from nearby crops and trees.");
         this.blockDesc(GCBlocks.OXYGEN_DETECTOR, "Will emit a redstone signal when surrounded by oxygen.");
@@ -1737,6 +1703,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.REGOLITH_THERMAL_DESORBER, "Heats lunar and mercurian regolith above 700°C in vacuum to desorb solar volatile gases and recover titanium and silicon.");
         this.blockDesc(GCBlocks.ISOTOPIC_CENTRIFUGE, "Magnetically separates Helium-3 from solar volatile gas and enriched planetary ores using a superconducting coil.");
         this.blockDesc(GCBlocks.HELIUM3_FUSION_REACTOR, "3x3x3 multiblock aneutronic D-3He MHD fusion reactor controller generating 2,500-5,000 GJ/t cleanly with zero radiation.");
+        this.blockDesc(GCBlocks.FUSION_CELL_SYNTHESIZER, "High-energy magnetic containment synthesizer that assembles sealed Helium-3 Fusion Cells.");
         this.blockDesc(GCBlocks.FUSION_REACTOR_CASING, "Niobium-titanium structural containment casing for the 3x3x3 Helium-3 Fusion Reactor torus.");
         this.blockDesc(GCBlocks.FUSION_MAGNET_COIL, "Nb3Sn superconducting toroidal field magnet required at the 4 corners and top/bottom core of the Helium-3 Fusion Reactor.");
         this.blockDesc(GCBlocks.FUSION_PLASMA_GLASS, "Sapphire-reinforced vacuum window for viewing the live MHD plasma core inside the Helium-3 Fusion Reactor.");
@@ -1821,8 +1788,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Config.SHOW_DIFFICULTY_PROMPT, "Show Difficulty Prompt on New World");
         this.add(Config.SHOW_DIFFICULTY_PROMPT_DESC, "Automatically displays the Difficulty Selection screen the first time you join a new world.");
         this.add(Config.METEOR_SPAWN_MULTIPLIER, "Meteor Spawn Multiplier");
-        this.add(Config.BOSS_HEALTH_MODIFIER, "Boss Health Modifier");
-        this.add(Config.BOSS_HEALTH_MODIFIER_DESC, "Multiplies All GC5 Bosses Health By This Value");
         this.add(Config.ENABLE_SPACE_STATION_CREATION, "Enable Space Station Creation");
 
         this.add(Config.DISABLED_DIMENSIONS, "Disabled Dimensions");
@@ -1914,7 +1879,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.ALREADY_SEALED, "Already Sealed");
         this.add(MachineStatus.AREA_TOO_LARGE, "Area Too Large");
         this.add(MachineStatus.SEALED, "Sealed");
-        this.add(MachineStatus.DISTRIBUTING, "Distributing");
         this.add(MachineStatus.REFINING, "Refining");
         this.add(MachineStatus.MISSING_OIL, "Missing Oil");
         this.add(MachineStatus.FUEL_TANK_FULL, "Fuel Tank Full");
@@ -1941,6 +1905,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.SEPARATING, "Separating Isotopes");
         this.add(MachineStatus.FUSING, "MHD Fusion Active");
         this.add(MachineStatus.FUSING_CRYO, "MHD Fusion (<2K Cryo)");
+        this.add(MachineStatus.SYNTHESIZING_FUSION_CELL, "Synthesizing Fusion Cell");
         this.add(MachineStatus.MISSING_COIL, "Missing Superconducting Coil");
         this.add(MachineStatus.MISSING_FUSION_FUEL, "Missing D / 3He Gas");
         this.add(MachineStatus.GAS_TANK_FULL, "Gas Tank Full");
@@ -2027,10 +1992,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.ALPHA_WARNING_2, "Please report all issues you find.");
         this.add(Ui.ALPHA_WARNING_3, "Press [ESC] or click to continue.");
         this.add(Ui.ALPHA_WARNING_HEADER, "WARNING");
-        this.add(Ui.BUBBLE_CURRENT_SIZE, "Current Size: %s");
-        this.add(Ui.BUBBLE_NOT_VISIBLE, "Bubble Not Visible");
-        this.add(Ui.BUBBLE_TARGET_SIZE, "Target Size: ");
-        this.add(Ui.BUBBLE_VISIBLE, "Bubble Visible");
 
         this.add(Ui.COLLECTING, "Collecting: %s/t");
         this.add(Ui.CURRENT_OXYGEN, "Oxygen: %s");
@@ -2051,6 +2012,56 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(Ui.SOLAR_TRACKER_FIXED, "FIXED");
         this.add(Ui.REFINERY_REFINING, "REFINING");
         this.add(Ui.REFINERY_IDLE, "IDLE");
+        this.add(Ui.FUSION_SYNTH_PROGRESS, "CONFINING %s%% • %s gJ/t");
+        this.add(Ui.FUSION_SYNTH_STANDBY, "CONFINEMENT STANDBY");
+        this.add("ui.galacticraft.part_assembler.locked_part_admin", "[R&D] Part family '%s' is locked by server administration.");
+        this.add("commands.galacticraft.admin.research.unknown_node", "Unknown research node: %s");
+        this.add("commands.galacticraft.admin.research.unlocked_node", "Unlocked research node: %s");
+        this.add("commands.galacticraft.admin.research.locked_node", "Locked research node: %s");
+        this.add("commands.galacticraft.admin.research.unlocked_all", "Unlocked all research nodes (%s updated).");
+        this.add("commands.galacticraft.admin.research.locked_all", "Locked all research nodes (%s updated).");
+        this.add("commands.galacticraft.admin.research.unlocked_era", "Unlocked Era 1-%s research nodes (%s updated).");
+        this.add("commands.galacticraft.admin.research.locked_era", "Locked Era %s-6 research nodes (%s updated).");
+        this.add("commands.galacticraft.admin.research.status", "R&D Status: %s/%s nodes | SP: %s | Domains: %s | Part Overrides (+%s / -%s)");
+        this.add("commands.galacticraft.admin.part.unknown_family", "Unknown rocket part family: %s");
+        this.add("commands.galacticraft.admin.part.unlocked", "Unlocked rocket part family: %s");
+        this.add("commands.galacticraft.admin.part.locked", "Locked rocket part family: %s");
+        this.add("commands.galacticraft.admin.part.unlocked_all", "Unlocked all rocket part families (%s updated).");
+        this.add("commands.galacticraft.admin.part.locked_all", "Locked all rocket part families (%s updated).");
+        this.add("commands.galacticraft.admin.science.unknown_pool", "Unknown science pool: %s (expected sp, all, thermodynamics, cryogenics, structures, electromagnetism, or nuclear_plasma)");
+        this.add("commands.galacticraft.admin.science.added_sp", "Added +%s SP (total: %s SP).");
+        this.add("commands.galacticraft.admin.science.added_domain", "Added +%s %s points (total: %s).");
+        this.add("commands.galacticraft.admin.science.added_all", "Added +%s SP and +%s points to all 5 scientific domains.");
+        this.add("ui.galacticraft.rd_terminal.cost", "Cost: %s");
+        this.add("ui.galacticraft.rd_terminal.milestone", "Milestone: %s");
+        this.add("ui.galacticraft.rd_terminal.zoom_hint", "%s NODES • ZOOM %s%% • DRAG / SCROLL");
+        this.add("ui.galacticraft.rd_terminal.no_archives", "No scientific reports recorded yet.");
+        this.add("ui.galacticraft.rd_terminal.no_archives_hint", "Complete experiments in Telescope, Bench, Geo, Env, or 0G labs.");
+        this.add("ui.galacticraft.rd_terminal.atlas_captures", "OBSERVATORY TELESCOPE CAPTURES (%s DISCOVERIES)");
+        this.add("ui.galacticraft.rd_terminal.gravity", "GRAVITY");
+        this.add("ui.galacticraft.rd_terminal.temp", "TEMP.");
+        this.add("ui.galacticraft.rd_terminal.solar_day", "SOLAR DAY");
+        this.add("ui.galacticraft.rd_terminal.atmosphere", "ATMOSPHERE");
+        this.add("ui.galacticraft.rd_terminal.signal_lat", "SIGNAL / LAT.");
+        this.add("ui.galacticraft.rd_terminal.active_relays", "ACTIVE RELAYS");
+        this.add("ui.galacticraft.rd_terminal.science_label", "SCIENCE: %s");
+        this.add("ui.galacticraft.rd_terminal.sync_data", "SYNC DATA");
+        this.add("ui.galacticraft.rd_terminal.status_unlocked", "✓ UNLOCKED");
+        this.add("ui.galacticraft.rd_terminal.status_ready", "● READY TO RESEARCH");
+        this.add("ui.galacticraft.rd_terminal.status_locked", "LOCKED");
+        this.add("ui.galacticraft.rd_terminal.unlocks_header", "UNLOCKS:");
+        this.add("ui.galacticraft.rd_terminal.btn_researched", "RESEARCHED ✓");
+        this.add("ui.galacticraft.rd_terminal.btn_research", "RESEARCH NODE");
+        this.add("ui.galacticraft.rd_terminal.btn_requirements", "REQUIREMENTS");
+        this.add("ui.galacticraft.rd_terminal.btn_etch", "ETCH SCHEMATIC");
+        this.add("research.galacticraft.milestone.none", "None");
+        for (var entry : dev.galacticraft.mod.research.ResearchMilestone.allDefaultLabels().entrySet()) {
+            this.add(dev.galacticraft.mod.research.ResearchMilestone.translationKey(entry.getKey()), entry.getValue());
+        }
+        for (var node : dev.galacticraft.mod.research.ResearchCatalog.allNodes()) {
+            this.add(node.titleTranslationKey(), node.title());
+            this.add(node.summaryTranslationKey(), node.summary());
+        }
         this.add(Ui.LAUNCH_CONTROLLER_LOCAL_FREQ, "Loc:");
         this.add(Ui.LAUNCH_CONTROLLER_DEST_FREQ, "Dst:");
         this.add(Ui.LAUNCH_CONTROLLER_AUTO_LAUNCH, "Auto: %s");
@@ -2256,6 +2267,8 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.hint.moon_ephemeris", "Use an Observatory Telescope on Earth at night to lock Earth-Moon Orbital Ephemeris.");
 
         this.add("manual.galacticraft.multiblock.drag_hint", "Drag to rotate 3D • Use [-][+][ALL] for layers");
+        this.add("manual.galacticraft.multiblock.pin", "+ Pin Materials to HUD");
+        this.add("manual.galacticraft.atlas.drag_hint", "Drag to rotate 3D planet");
         this.add("manual.galacticraft.recipe.unavailable", "Recipe unavailable in current datapack: %s");
         this.add("manual.galacticraft.sim.title", "Planetary Flight Viability Calculator (Live Physics)");
         this.add("manual.galacticraft.atlas.surveyed", "SURVEYED");
@@ -2268,6 +2281,57 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.precision.hint.probe_or_geo", "Improve: Send Science Probe or use Geological/Env Analyzer.");
         this.add("manual.galacticraft.precision.hint.insitu", "Improve: Complete 2 in-situ lab assays/researches for 100% exact data.");
         this.add("manual.galacticraft.precision.hint.complete", "Full astrophysical & geological precision verified.");
+
+        // Aerospace Pad OS Tablet UI, AstroCam, Progression Map & Settings
+        this.add("manual.galacticraft.back", "< Back");
+        this.add("manual.galacticraft.app.home", "Home");
+        this.add("manual.galacticraft.app.progression", "Progression");
+        this.add("manual.galacticraft.app.atlas", "Atlas");
+        this.add("manual.galacticraft.app.workshop", "Workshop 3D");
+        this.add("manual.galacticraft.app.camera", "Photos");
+        this.add("manual.galacticraft.app.research", "Research");
+        this.add("manual.galacticraft.app.settings", "Settings");
+        this.add("manual.galacticraft.home.here", "HERE");
+        this.add("manual.galacticraft.home.open_atlas_3d", "Open 3D Inspector & Ores >");
+        this.add("manual.galacticraft.atlas.inspector_title", "3D Planetary Inspector");
+        this.add("manual.galacticraft.prog.hint_closed", "Click any planet to open its mission Tech Tree");
+        this.add("manual.galacticraft.prog.hint_open", "Click another planet to switch trees");
+        this.add("manual.galacticraft.lab.unlock_at_terminal", "Unlock at R&D Terminal");
+        this.add("manual.galacticraft.search.btn", "Search");
+        this.add("manual.galacticraft.search.placeholder", "Search planets, missions, machines, research, photos...");
+        this.add("manual.galacticraft.search.empty", "No matching entries found.");
+        this.add("manual.galacticraft.camera.title", "AstroCam Optical Viewfinder");
+        this.add("manual.galacticraft.camera.tab_camera", "Camera");
+        this.add("manual.galacticraft.camera.tab_gallery", "Gallery");
+        this.add("manual.galacticraft.camera.ready_hint", "Ready — Launch fullscreen optical viewfinder");
+        this.add("manual.galacticraft.camera.filter", "Optical Lens Filter");
+        this.add("manual.galacticraft.camera.grid", "3x3 Framing Grid");
+        this.add("manual.galacticraft.camera.stamp", "NASA Telemetry Stamp (XYZ)");
+        this.add("manual.galacticraft.camera.selfie", "Selfie Mode (3rd Person)");
+        this.add("manual.galacticraft.camera.launch_btn", "OPEN CAMERA VIEWFINDER");
+        this.add("manual.galacticraft.camera.all_photos", "< All Photos");
+        this.add("manual.galacticraft.camera.set_wp", "Set as Tablet Wallpaper");
+        this.add("manual.galacticraft.camera.wp_active", "Active Tablet Wallpaper");
+        this.add("manual.galacticraft.camera.folder", "Folder");
+        this.add("manual.galacticraft.camera.delete", "Delete");
+        this.add("manual.galacticraft.camera.empty_gallery", "No photos yet. Open the Camera to capture your expedition!");
+        this.add("manual.galacticraft.settings.appearance", "Appearance");
+        this.add("manual.galacticraft.settings.hud", "HUD & Controls");
+        this.add("manual.galacticraft.settings.about", "About Tablet");
+        this.add("manual.galacticraft.settings.wallpapers", "Tablet Wallpapers (8 Themes)");
+        this.add("manual.galacticraft.settings.accent", "Accent Color");
+        this.add("manual.galacticraft.settings.compact", "Compact Layout (4x Scale)");
+        this.add("manual.galacticraft.settings.pinned_hud", "Show Pinned Mission HUD");
+        this.add("manual.galacticraft.settings.tooltip_hint", "Show [G] Manual Hint on Tooltips");
+        this.add("manual.galacticraft.settings.ui_sounds", "Tactile Tablet UI Sounds");
+        this.add("manual.galacticraft.wp.moon", "Lunar Orbit");
+        this.add("manual.galacticraft.wp.earth", "Earth Horizon");
+        this.add("manual.galacticraft.wp.mars", "Mars Dusk");
+        this.add("manual.galacticraft.wp.deep", "Deep Space");
+        this.add("manual.galacticraft.wp.saturn", "Saturn Rings");
+        this.add("manual.galacticraft.wp.neptune", "Neptune Aurora");
+        this.add("manual.galacticraft.wp.venus", "Venus Storm");
+        this.add("manual.galacticraft.wp.station", "0G Station");
         this.add("manual.galacticraft.precision.hazards.unknown", "Surface hazards unconfirmed — observe with Telescope or send a Probe.");
         this.add("manual.galacticraft.precision.hazards.partial", "Atmosphere detected — send Spectrometer Probe or Env Chamber for hazards.");
         this.add("manual.galacticraft.precision.unknown_mineral", "Unknown Mineral");
@@ -2338,8 +2402,29 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.solar_panel_3d.warn1", "Beyond Mars, transition to Radioisotope RTGs, Atomic Batteries, or Helium-3 MHD Fusion!");
 
         this.add("manual.galacticraft.entry.cryo_3d.title", "3D: Cryogenic Chamber");
-        this.add("manual.galacticraft.entry.cryo_3d.mb_title", "Cryogenic Chamber + Oxygen Modules");
+        this.add("manual.galacticraft.entry.cryo_3d.mb_title", "Cryogenic Chamber (1x3 Vertical Tower)");
         this.add("manual.galacticraft.entry.cryo_3d.caption", "3-block tall stasis chamber allowing off-world sleep and fast-forwarding planetary nights.");
+
+        this.add("manual.galacticraft.entry.modular_hangar_3d.title", "3D: Modular Rocket Hangar");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.mb_title", "Reinforced Launch Pad + Hangar Terminal");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.caption", "Place a flat deck of Reinforced Launch Pads (3x3 up to 15x15) with a Hangar Terminal adjacent to the edge.");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.recipe", "Hangar Terminal Crafting");
+        this.add("manual.galacticraft.entry.modular_hangar_3d.recipe_cap", "Detects the connected pad deck, manages rocket staging, fueling, cargo, and launches.");
+
+        this.add("manual.galacticraft.entry.landing_pad_3d.title", "3D: Autonomous Landing Pad");
+        this.add("manual.galacticraft.entry.landing_pad_3d.mb_title", "Reinforced Pad + Landing Pad Terminal");
+        this.add("manual.galacticraft.entry.landing_pad_3d.caption", "Place a Reinforced Launch Pad deck (min 3x3) with a Landing Pad Terminal adjacent to enable beacon-guided touchdowns.");
+        this.add("manual.galacticraft.entry.landing_pad_3d.recipe", "Landing Pad Terminal Crafting");
+        this.add("manual.galacticraft.entry.landing_pad_3d.recipe_cap", "Broadcasts a precision landing beacon for reusable rockets and cargo landers.");
+
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.title", "3D: Helium-3 Fusion Reactor");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.mb_title", "3x3x3 Toroidal D-3He Tokamak (26 Blocks)");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.caption", "Hollow 3x3x3 torus (keep center Y=1 block AIR!): 16 Casings, 6 Magnet Coils, 3 Plasma Glass, 1 Controller.");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.h1", "Aneutronic D-3He Plasma Confinement");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.body1", "Build the 3x3x3 toroidal shell leaving the central core block empty. Bottom and top layers use 8 Fusion Reactor Casings around 1 central Fusion Magnet Coil; the middle ring places 4 Magnet Coils at the corners, 3 Plasma Glass walls, and the Helium-3 Fusion Reactor controller in front.");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.tip1", "Once all 26 blocks are placed, the shell transforms into a unified 3D Tokamak generating 2,500–5,000 gJ/t from Helium-3 Fusion Cells.");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.recipe", "Fusion Reactor Controller Crafting");
+        this.add("manual.galacticraft.entry.fusion_reactor_3d.recipe_cap", "Requires Nb3Sn Superconducting Coils and high-tier composites.");
 
         this.add("manual.galacticraft.entry.circuit_fabricator.title", "Circuit Fabricator");
         this.add("manual.galacticraft.entry.circuit_fabricator.h1", "Silicon Wafer Photolithography");

@@ -96,7 +96,7 @@ public class VenusLavaLakeFeature extends Feature<NoneFeatureConfiguration> {
 
                     if (isBorder) {
                         BlockState checkState = level.getBlockState(position.offset(x, y, z));
-                        if (y >= 4 && !checkState.liquid()) {
+                        if (y >= 4 && checkState.liquid()) {
                             return false;
                         }
                         if (y < 4 && !checkState.isSolid() && !checkState.is(fluidState.getBlock())) {

@@ -23,11 +23,7 @@
 package dev.galacticraft.mod.mixin.client;
 
 import dev.galacticraft.api.gravity.GravityFieldLookup;
-import dev.galacticraft.mod.content.entity.vehicle.AdvancedVehicle;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.content.item.AerospaceManualItem;
-import dev.galacticraft.mod.content.item.RocketItem;
-import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -73,13 +69,6 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> extends EntityM
     @Final
     public ModelPart hat;
 
-    @Inject(at = @At("HEAD"), method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V")
-    private void standInRocketGC(T livingEntity, float f, float g, float h, float i, float j, CallbackInfo ci) {
-        if (this.riding && livingEntity.getVehicle() instanceof RocketEntity) {
-            this.riding = false;
-        }
-    }
-
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getMainArm()Lnet/minecraft/world/entity/HumanoidArm;"))
     private void gc$modifyPlayerAnim(LivingEntity entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
         if (entity.getPose() == Pose.SWIMMING || entity.getSwimAmount(1.0F) > 0.01F) {
@@ -112,39 +101,6 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> extends EntityM
 
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void gc$overridePlayerAnim(LivingEntity entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
-        boolean mainHand = entity.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof RocketItem;
-        boolean offHand = entity.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof RocketItem;
-        if (mainHand || offHand) {
-            if (entity.getVehicle() instanceof AdvancedVehicle) {
-                float angularSwingArm;
-                if (GravityFieldLookup.getEffectiveGravity(entity.level(), entity.getX(), entity.getY(), entity.getZ()) < 0.8F) {
-                    angularSwingArm = Mth.cos(f * 0.1162F) * 2.0F * g;
-                } else {
-                    angularSwingArm = Mth.cos(f * 0.6662F) * g;
-                }
-
-                boolean rightHanded = entity.getMainArm() == HumanoidArm.RIGHT;
-                if ((mainHand && rightHanded) || (offHand && !rightHanded)) {
-                    this.rightArm.xRot = -angularSwingArm;
-                    this.rightArm.zRot = 0.0F;
-                    this.rightArm.yRot = 0.0F;
-                    AnimationUtils.bobModelPart(this.rightArm, h, 1.0f);
-                }
-                if ((offHand && rightHanded) || (mainHand && !rightHanded)) {
-                    this.leftArm.xRot = angularSwingArm;
-                    this.leftArm.zRot = 0.0F;
-                    this.leftArm.yRot = 0.0F;
-                    AnimationUtils.bobModelPart(this.leftArm, h, -1.0f);
-                }
-            } else {
-                // HANDS UP!
-                float armXRot = Mth.PI + 0.3F;
-                float armZRot = 0.1F * Mth.PI;
-                this.leftArm.setRotation(armXRot, 0.0F, armZRot);
-                this.rightArm.setRotation(armXRot, 0.0F, -armZRot);
-            }
-        }
-
         boolean mainTablet = entity.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof AerospaceManualItem;
         boolean offTablet = entity.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof AerospaceManualItem;
         if (mainTablet || offTablet) {

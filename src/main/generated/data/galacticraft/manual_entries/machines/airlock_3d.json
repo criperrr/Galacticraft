@@ -12,10 +12,10 @@
           "FFFF"
         ],
         [
-          "F  F"
+          "FSSF"
         ],
         [
-          "F  F"
+          "FSSF"
         ],
         [
           "FCFF"
@@ -23,7 +23,8 @@
       ],
       "palette": {
         "C": "galacticraft:air_lock_controller",
-        "F": "galacticraft:air_lock_frame"
+        "F": "galacticraft:air_lock_frame",
+        "S": "galacticraft:air_lock_seal"
       },
       "title": "manual.galacticraft.entry.airlock_3d.mb_title"
     },

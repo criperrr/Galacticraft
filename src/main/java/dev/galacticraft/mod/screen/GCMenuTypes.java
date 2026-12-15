@@ -54,6 +54,7 @@ public class GCMenuTypes {
     public static final MenuType<RegolithThermalDesorberMenu> REGOLITH_THERMAL_DESORBER = SynchronizedMenuType.create(RegolithThermalDesorberMenu::new);
     public static final MenuType<IsotopicCentrifugeMenu> ISOTOPIC_CENTRIFUGE = SynchronizedMenuType.create(IsotopicCentrifugeMenu::new);
     public static final MenuType<Helium3FusionReactorMenu> HELIUM3_FUSION_REACTOR = SynchronizedMenuType.create(Helium3FusionReactorMenu::new);
+    public static final MenuType<FusionCellSynthesizerMenu> FUSION_CELL_SYNTHESIZER = SynchronizedMenuType.create(FusionCellSynthesizerMenu::new);
     public static final MenuType<VacuumMetallurgicInfuserMenu> VACUUM_METALLURGIC_INFUSER = SynchronizedMenuType.create(VacuumMetallurgicInfuserMenu::new);
     public static final MenuType<ChemicalLeachingPlantMenu> CHEMICAL_LEACHING_PLANT = SynchronizedMenuType.create(ChemicalLeachingPlantMenu::new);
     public static final MenuType<CompositeAutoclaveMenu> COMPOSITE_AUTOCLAVE = SynchronizedMenuType.create(CompositeAutoclaveMenu::new);
@@ -82,7 +83,6 @@ public class GCMenuTypes {
     public static final MenuType<OxygenSealerMenu> OXYGEN_SEALER = SynchronizedMenuType.create(OxygenSealerMenu::new);
     public static final MenuType<GravityNormalizerMenu> GRAVITY_NORMALIZER = SynchronizedMenuType.create(GravityNormalizerMenu::new);
     public static final MenuType<StationControllerMenu> STATION_CONTROLLER = SynchronizedMenuType.create(StationControllerMenu::new);
-    public static final MenuType<OxygenBubbleDistributorMenu> OXYGEN_BUBBLE_DISTRIBUTOR = SynchronizedMenuType.create(OxygenBubbleDistributorMenu::new);
 
     public static final MenuType<MachineMenu<OxygenStorageModuleBlockEntity>> OXYGEN_STORAGE_MODULE = SynchronizedMenuType.create(MachineMenu::new, 8, 110);
     public static final MenuType<MachineMenu<EnergyStorageModuleBlockEntity>> ENERGY_STORAGE_MODULE = SynchronizedMenuType.create(MachineMenu::new, 8, 110);
@@ -98,12 +98,10 @@ public class GCMenuTypes {
     public static final MenuType<GCPetInventoryMenu> PET_INV_GC = new ExtendedScreenHandlerType<>(GCPetInventoryMenu::new, ByteBufCodecs.INT);
 
     public static final MenuType<AirlockControllerMenu> AIRLOCK_CONTROLLER_MENU = new MenuType<>(AirlockControllerMenu::new, FeatureFlags.VANILLA_SET);
-    public static final MenuType<RocketWorkbenchMenu> ROCKET_WORKBENCH = new ExtendedScreenHandlerType<>(RocketWorkbenchMenu::new, RocketWorkbenchMenu.OpeningData.CODEC);
     public static final MenuType<HangarTerminalMenu> HANGAR_TERMINAL = new ExtendedScreenHandlerType<>(HangarTerminalMenu::new, HangarTerminalOpeningData.STREAM_CODEC);
     public static final MenuType<LandingPadTerminalMenu> LANDING_PAD_TERMINAL = new ExtendedScreenHandlerType<>(LandingPadTerminalMenu::new, net.minecraft.core.BlockPos.STREAM_CODEC);
     public static final MenuType<RocketCargoMenu> ROCKET_CARGO = new ExtendedScreenHandlerType<>(RocketCargoMenu::new, RocketCargoMenu.OpeningData.STREAM_CODEC);
     public static final MenuType<PartAssemblerMenu> PART_ASSEMBLER = SynchronizedMenuType.create(PartAssemblerMenu::new);
-    public static final MenuType<RocketMenu> ROCKET = new ExtendedScreenHandlerType<>(RocketMenu::new, ByteBufCodecs.INT);
     public static final MenuType<ParachestMenu> PARACHEST = new ExtendedScreenHandlerType<>(ParachestMenu::new, ParachestMenu.OpeningData.STREAM_CODEC);
     public static final MenuType<VehiclePartFabricatorMenu> VEHICLE_PART_FABRICATOR = new ExtendedScreenHandlerType<>(VehiclePartFabricatorMenu::new, BlockPos.STREAM_CODEC);
     public static final MenuType<AstroMinerBaseMenu> ASTRO_MINER_BASE = new ExtendedScreenHandlerType<>(AstroMinerBaseMenu::new, BlockPos.STREAM_CODEC);
@@ -127,6 +125,7 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.REGOLITH_THERMAL_DESORBER_MENU), REGOLITH_THERMAL_DESORBER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ISOTOPIC_CENTRIFUGE_MENU), ISOTOPIC_CENTRIFUGE);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.HELIUM3_FUSION_REACTOR_MENU), HELIUM3_FUSION_REACTOR);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.FUSION_CELL_SYNTHESIZER_MENU), FUSION_CELL_SYNTHESIZER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.VACUUM_METALLURGIC_INFUSER_MENU), VACUUM_METALLURGIC_INFUSER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.CHEMICAL_LEACHING_PLANT_MENU), CHEMICAL_LEACHING_PLANT);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.COMPOSITE_AUTOCLAVE_MENU), COMPOSITE_AUTOCLAVE);
@@ -151,7 +150,6 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_COMPRESSOR_MENU), OXYGEN_COMPRESSOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.GAS_COMPRESSOR_MENU), GAS_COMPRESSOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_DECOMPRESSOR_MENU), OXYGEN_DECOMPRESSOR);
-        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.BUBBLE_DISTRIBUTOR_MENU), OXYGEN_BUBBLE_DISTRIBUTOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_SEALER_MENU), OXYGEN_SEALER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.GRAVITY_NORMALIZER_MENU), GRAVITY_NORMALIZER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.STATION_CONTROLLER_MENU), STATION_CONTROLLER);
@@ -167,12 +165,10 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.FOOD_CANNER_MENU), FOOD_CANNER);
 
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.AIR_LOCK_CONTROLLER_MENU), AIRLOCK_CONTROLLER_MENU);
-        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET_WORKBENCH_MENU), ROCKET_WORKBENCH);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.HANGAR_TERMINAL_MENU), HANGAR_TERMINAL);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.LANDING_PAD_TERMINAL_MENU), LANDING_PAD_TERMINAL);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET_CARGO_MENU), ROCKET_CARGO);
         Registry.register(BuiltInRegistries.MENU, Constant.id("part_assembler_menu"), PART_ASSEMBLER);
-        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ROCKET), ROCKET);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.PARACHEST), PARACHEST);
         Registry.register(BuiltInRegistries.MENU, Constant.id("vehicle_part_fabricator_menu"), VEHICLE_PART_FABRICATOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id("astro_miner_base_menu"), ASTRO_MINER_BASE);

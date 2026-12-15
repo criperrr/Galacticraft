@@ -42,6 +42,7 @@ import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
 import dev.galacticraft.mod.content.rocket.part.SchematicGridLayout;
 import dev.galacticraft.mod.content.rocket.part.SchematicGridLayout.SlotRequirement;
 import dev.galacticraft.mod.network.c2s.SelectPartBuilderConfigPayload;
+import dev.galacticraft.mod.research.ResearchRecipeGate;
 import dev.galacticraft.mod.screen.DynamicSchematicSlot;
 import dev.galacticraft.mod.screen.PartAssemblerMenu;
 import net.fabricmc.api.EnvType;
@@ -537,15 +538,17 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         if (mouseIn(mouseX, mouseY, px + 21, cy, 96, 15)) {
             RocketPartFamily family = this.menu.be.getResolvedModularFamily();
             if (family != null) {
-                List<Component> lines = List.of(
-                        Component.literal(family.displayName()).withStyle(ChatFormatting.AQUA),
-                        Component.translatable(
-                                family.variants().size() == 1
-                                        ? "ui.galacticraft.part_assembler.variant_single"
-                                        : "ui.galacticraft.part_assembler.variants_plural",
-                                family.variants().size()
-                        ).withStyle(ChatFormatting.GRAY)
-                );
+                List<Component> lines = new ArrayList<>(3);
+                lines.add(Component.literal(family.displayName()).withStyle(ChatFormatting.AQUA));
+                lines.add(Component.translatable(
+                        family.variants().size() == 1
+                                ? "ui.galacticraft.part_assembler.variant_single"
+                                : "ui.galacticraft.part_assembler.variants_plural",
+                        family.variants().size()
+                ).withStyle(ChatFormatting.GRAY));
+                if (!ResearchRecipeGate.isPartFamilyUnlockedClient(this.minecraft != null ? this.minecraft.player : null, family.familyId())) {
+                    lines.add(ResearchRecipeGate.lockedPartHintMessage(family.familyId()));
+                }
                 graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
                 return;
             }
@@ -943,10 +946,15 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
         // Family selector display inset between < and >
         int famBoxX = px + 21;
         int famBoxW = 96;
+        boolean familyLocked = !ResearchRecipeGate.isPartFamilyUnlockedClient(
+                this.minecraft != null ? this.minecraft.player : null,
+                family.familyId()
+        );
         graphics.fill(famBoxX, cy, famBoxX + famBoxW, cy + 15, COLOR_BG_INSET);
-        graphics.renderOutline(famBoxX, cy, famBoxW, 15, COLOR_BORDER_SECTION);
-        String famLabel = this.font.plainSubstrByWidth(family.displayName(), famBoxW - 6);
-        graphics.drawCenteredString(this.font, famLabel, famBoxX + famBoxW / 2, cy + 4, COLOR_TEXT_PRIMARY);
+        graphics.renderOutline(famBoxX, cy, famBoxW, 15, familyLocked ? COLOR_TEXT_BAD : COLOR_BORDER_SECTION);
+        String displayLabel = familyLocked ? ("[!] " + family.displayName()) : family.displayName();
+        String famLabel = this.font.plainSubstrByWidth(displayLabel, famBoxW - 6);
+        graphics.drawCenteredString(this.font, famLabel, famBoxX + famBoxW / 2, cy + 4, familyLocked ? COLOR_TEXT_GOLD : COLOR_TEXT_PRIMARY);
 
         // Parametric rows or fixed-spec badge
         if (this.hasParametricControls(family)) {
@@ -1231,7 +1239,26 @@ public class PartAssemblerScreen extends MachineScreen<RocketWorkbenchBlockEntit
                 break;
             }
         }
-        RocketPartFamily nextFamily = families.get(Math.floorMod(idx + delta, families.size()));
+        var player = this.minecraft != null ? this.minecraft.player : null;
+        RocketPartFamily nextFamily = null;
+        RocketPartFamily firstLockedSkipped = null;
+        int stepDir = delta >= 0 ? 1 : -1;
+        for (int attempt = 1; attempt <= families.size(); attempt++) {
+            RocketPartFamily candidate = families.get(Math.floorMod(idx + attempt * stepDir, families.size()));
+            if (ResearchRecipeGate.isPartFamilyUnlockedClient(player, candidate.familyId())) {
+                nextFamily = candidate;
+                break;
+            }
+            if (firstLockedSkipped == null) {
+                firstLockedSkipped = candidate;
+            }
+        }
+        if (nextFamily == null) {
+            if (player != null && firstLockedSkipped != null) {
+                player.displayClientMessage(ResearchRecipeGate.lockedPartHintMessage(firstLockedSkipped.familyId()), true);
+            }
+            return;
+        }
         RocketPartSpec nextSpec = nextFamily.defaultVariant();
         this.sendConfigUpdate(
                 nextFamily.familyId(),

@@ -25,31 +25,16 @@ package dev.galacticraft.mod.client.model;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.galacticraft.mod.Constant;
-import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
 public class GCRenderTypes {
     public static final ResourceLocation OBJ_ATLAS = Constant.id("textures/atlas/obj.png");
-
-    @Nullable
-    private static ShaderInstance rendertypeBubbleShader;
-
-    public static final RenderStateShard.ShaderStateShard BUBBLE_SHADER = new RenderStateShard.ShaderStateShard(
-            GCRenderTypes::getRendertypeBubbleShader
-    );
-
-    @Nullable
-    public static ShaderInstance getRendertypeBubbleShader() {
-        return rendertypeBubbleShader;
-    }
 
     public static final BiFunction<ResourceLocation, Boolean, RenderType> OBJ = Util.memoize(
             (texture, composite) -> {
@@ -62,20 +47,6 @@ public class GCRenderTypes {
                         .setOverlayState(RenderType.OVERLAY)
                         .createCompositeState(true));
             }
-    );
-
-    private static final BiFunction<ResourceLocation, Boolean, RenderType> BUBBLE = Util.memoize(
-            ((texture, composite) -> {
-                RenderType.CompositeState compositeState = RenderType.CompositeState.builder()
-                        .setShaderState(BUBBLE_SHADER)
-                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
-                        .setTransparencyState(RenderType.TRANSLUCENT_TRANSPARENCY)
-                        .setCullState(RenderType.NO_CULL)
-                        .setWriteMaskState(RenderType.COLOR_WRITE)
-                        .setOverlayState(RenderType.OVERLAY)
-                        .createCompositeState(composite);
-                return RenderType.create("entity_bubble", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.TRIANGLES, RenderType.TRANSIENT_BUFFER_SIZE, false, true, compositeState);
-            })
     );
 
     private static final Function<ResourceLocation, RenderType> ENTITY_TRANSLUCENT_NO_DEPTH_WRITE = Util.memoize(
@@ -109,14 +80,6 @@ public class GCRenderTypes {
         return OBJ.apply(texture, outline);
     }
 
-    public static RenderType bubble(ResourceLocation texture, boolean outline) {
-        return BUBBLE.apply(texture, outline);
-    }
-
-    public static RenderType bubble(ResourceLocation texture) {
-        return bubble(texture, true);
-    }
-
     /**
      * Translucent entity quad RenderType with depth-test enabled and depth-write disabled ({@link RenderType#COLOR_WRITE}),
      * preventing vehicle windshields, blur discs, and scan beams from occluding BlockEntities (launch platforms, docked rockets)
@@ -127,8 +90,5 @@ public class GCRenderTypes {
     }
 
     public static void init() {
-        CoreShaderRegistrationCallback.EVENT.register(context -> {
-            context.register(Constant.id("rendertype_bubble"), DefaultVertexFormat.NEW_ENTITY, shader -> rendertypeBubbleShader = shader);
-        });
     }
 }

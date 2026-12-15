@@ -30,6 +30,7 @@ import dev.galacticraft.mod.api.data.recipe.ChemicalLeachingRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.CircuitFabricatorRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.CompositeAutoclaveRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.ElectrolyticRecipeBuilder;
+import dev.galacticraft.mod.api.data.recipe.FusionCellRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.FusionReactorRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.GCShapedRecipeBuilder;
 import dev.galacticraft.mod.api.data.recipe.GCShapelessRecipeBuilder;
@@ -104,14 +105,14 @@ public class GCMachineRecipes extends FabricRecipeProvider {
         GCShapedRecipeBuilder.crafting(RecipeCategory.TRANSPORTATION, GCItems.STATION_CORE_MODULE)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)
                 .define('S', GCBlocks.OXYGEN_SEALER)
-                .define('G', GCBlocks.GRAVITY_NORMALIZER)
+                .define('H', GCItems.TIER_1_HEAVY_DUTY_PLATE)
                 .define('D', GCBlocks.DOCKING_PORT)
                 .define('P', GCBlocks.BASIC_SOLAR_PANEL)
                 .define('C', GCBlocks.AIR_LOCK_CONTROLLER)
                 .pattern("APA")
-                .pattern("SGC")
+                .pattern("SHC")
                 .pattern("ADA")
-                .unlockedBy(getHasName(GCBlocks.GRAVITY_NORMALIZER), has(GCBlocks.GRAVITY_NORMALIZER))
+                .unlockedBy(getHasName(GCBlocks.DOCKING_PORT), has(GCBlocks.DOCKING_PORT))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -244,23 +245,11 @@ public class GCMachineRecipes extends FabricRecipeProvider {
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.ENERGY_STORAGE_MODULE)
                 .define('S', GCItems.COMPRESSED_STEEL)
                 .define('B', GCItems.BATTERY)
-                .define('C', GCItems.SUPERCONDUCTING_COIL)
+                .define('W', GCItems.ADVANCED_WAFER)
                 .pattern("SSS")
-                .pattern("BCB")
+                .pattern("BWB")
                 .pattern("SSS")
-                .unlockedBy(getHasName(GCItems.SUPERCONDUCTING_COIL), has(GCItems.SUPERCONDUCTING_COIL))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .define('F', GCItems.OXYGEN_FAN)
-                .define('V', GCItems.OXYGEN_VENT)
-                .define('A', GCItems.COMPRESSED_ALUMINUM)
-                .pattern("SFS")
-                .pattern("VAV")
-                .pattern("SFS")
-                .unlockedBy(getHasName(GCItems.OXYGEN_FAN), has(GCItems.OXYGEN_FAN))
+                .unlockedBy(getHasName(GCItems.BATTERY), has(GCItems.BATTERY))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -442,6 +431,18 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .pattern("GSG")
                 .pattern("NGN")
                 .unlockedBy(getHasName(GCItems.LUNAR_SAPPHIRE), has(GCItems.LUNAR_SAPPHIRE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.FUSION_CELL_SYNTHESIZER)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('C', GCItems.SUPERCONDUCTING_COIL)
+                .define('G', GCBlocks.FUSION_PLASMA_GLASS)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern("NCN")
+                .pattern("CGC")
+                .pattern("NWN")
+                .unlockedBy(getHasName(GCItems.SUPERCONDUCTING_COIL), has(GCItems.SUPERCONDUCTING_COIL))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -645,12 +646,12 @@ public class GCMachineRecipes extends FabricRecipeProvider {
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.OBSERVATORY_TELESCOPE)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)
                 .define('G', Items.GLASS)
-                .define('L', GCItems.SENSOR_LENS)
+                .define('P', Items.GLASS_PANE)
                 .define('W', GCItems.BASIC_WAFER)
-                .pattern("ALA")
+                .pattern("APA")
                 .pattern("AGA")
                 .pattern("AWA")
-                .unlockedBy(getHasName(GCItems.SENSOR_LENS), has(GCItems.SENSOR_LENS))
+                .unlockedBy(getHasName(GCItems.BASIC_WAFER), has(GCItems.BASIC_WAFER))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -717,9 +718,9 @@ public class GCMachineRecipes extends FabricRecipeProvider {
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.TELEMETRY_ANALYZER)
                 .define('S', GCItems.COMPRESSED_STEEL)
                 .define('W', GCItems.ADVANCED_WAFER)
-                .define('L', GCItems.SENSOR_LENS)
+                .define('P', Items.GLASS_PANE)
                 .define('M', GCItems.FREQUENCY_MODULE)
-                .pattern("SLS")
+                .pattern("SPS")
                 .pattern("MWM")
                 .pattern("SSS")
                 .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
@@ -1471,11 +1472,19 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .time(100)
                 .save(output, Constant.id("saturn_helium_mantle_rock"));
 
-        // Aneutronic D-3He MHD Fusion Reactor Recipe
+        // Aneutronic D-3He MHD Fusion Reactor Recipe (generates power only; cells are synthesized in FusionCellSynthesizer)
         FusionReactorRecipeBuilder.create(Gases.HELIUM_3_ID, 10L, Gases.DEUTERIUM_ID, 10L, 2500L)
                 .cycleTicks(40)
-                .outputCell(GCItems.HELIUM3_FUSION_CELL)
                 .save(output, Constant.id("d_he3_mhd_fusion"));
+
+        // Fusion Cell Synthesizer Recipes (250 gJ/t magnetic confinement synthesis)
+        FusionCellRecipeBuilder.create(GCItems.HELIUM3_FUSION_CELL, 1)
+                .requires(GCItems.HELIUM3_CELL)
+                .requires(GCBlocks.DENSE_ICE)
+                .requires(GCItems.SUPERCONDUCTING_COIL)
+                .time(200)
+                .energyPerTick(250L)
+                .save(output, Constant.id("helium3_fusion_cell"));
 
         // Vacuum Metallurgic Infuser Recipes (60 GJ/t, internal Mekanism-style agent buffer)
         MetallurgicInfusingRecipeBuilder.create(
@@ -1664,6 +1673,10 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .outputGas(Gases.DEUTERIUM, 250L)
                 .time(60)
                 .save(output, Constant.id("deuterium_from_dense_ice"));
+        CentrifugeRecipeBuilder.create(GCBlocks.TRITON_XENON_CLATHRATE_ORE)
+                .outputGas(Gases.XENON, 250L)
+                .time(60)
+                .save(output, Constant.id("xenon_from_triton_clathrate"));
         CentrifugeRecipeBuilder.create(GCBlocks.SATURN_HELIUM_MANTLE_ROCK)
                 .outputGas(Gases.HELIUM_3, 350L)
                 .time(60)

@@ -110,7 +110,7 @@ public final class InnerAndJovianMoonBiomes {
         if (volcanicSurface) {
             gen.addCarver(GenerationStep.Carving.AIR, GCConfiguredCarvers.IO_CANYON_CARVER);
             gen.addFeature(GenerationStep.Decoration.LAKES, GCPlacedFeatures.MERCURY_LAVA_LAKE);
-            gen.addFeature(GenerationStep.Decoration.SURFACE_STRUCTURES, GCPlacedFeatures.VENUS_VOLCANO);
+            gen.addFeature(GenerationStep.Decoration.SURFACE_STRUCTURES, GCPlacedFeatures.IO_VOLCANO);
         }
         gen.addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, GCOrePlacedFeatures.ORE_PALLADIUM_IO);
         gen.addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, GCOrePlacedFeatures.ORE_SULFIDE_IO);

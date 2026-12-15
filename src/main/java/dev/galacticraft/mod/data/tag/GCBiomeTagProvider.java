@@ -44,8 +44,7 @@ public class GCBiomeTagProvider extends FabricTagProvider<Biome> {
                 .add(GCBiomes.Moon.COMET_TUNDRA)
                 .add(GCBiomes.Moon.BASALTIC_MARE)
                 .add(GCBiomes.Moon.LUNAR_HIGHLANDS)
-                .add(GCBiomes.Moon.LUNAR_LOWLANDS)
-                .add(GCBiomes.Moon.OLIVINE_SPIKES);
+                .add(GCBiomes.Moon.LUNAR_LOWLANDS);
 
         this.tag(GCBiomeTags.MARS)
                 .add(GCBiomes.Mars.MARS_FLAT)
@@ -185,9 +184,6 @@ public class GCBiomeTagProvider extends FabricTagProvider<Biome> {
                 .add(GCBiomes.Triton.NITROGEN_GEYSERS)
                 .add(GCBiomes.Triton.POLAR_ICE_CAP)
                 .add(GCBiomes.Triton.SUPERIONIC_CAVERNS);
-
-        this.tag(GCBiomeTags.MOON_RUINS_HAS_STRUCTURE)
-                .add(GCBiomes.Moon.BASALTIC_MARE);
 
         this.tag(BiomeTags.WITHOUT_PATROL_SPAWNS)
                 .addTag(GCBiomeTags.MOON)
