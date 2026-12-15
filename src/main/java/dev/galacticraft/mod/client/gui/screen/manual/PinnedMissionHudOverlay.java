@@ -58,7 +58,7 @@ public final class PinnedMissionHudOverlay {
 
     public static void onHudRender(@NotNull GuiGraphics graphics, @NotNull DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null || mc.level == null || mc.player.isSpectator()) {
+        if (!TabletPreferences.showPinnedHud() || mc.options.hideGui || mc.player == null || mc.level == null || mc.player.isSpectator()) {
             return;
         }
         ManualReaderAttachment state = mc.player.getAttached(GCAttachments.MANUAL_READER);

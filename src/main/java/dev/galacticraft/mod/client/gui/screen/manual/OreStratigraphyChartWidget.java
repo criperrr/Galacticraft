@@ -134,7 +134,9 @@ public final class OreStratigraphyChartWidget {
         graphics.drawString(font, stratLabel, x + 6, axisY, 0xFF7DD3FC, false);
         graphics.drawString(font, "-64", chartX, axisY, 0xFF64748B, false);
         graphics.drawString(font, "0", chartX + mapYToX(0, chartW) - 3, axisY, 0xFF64748B, false);
-        graphics.drawString(font, "+64", chartX + mapYToX(64, chartW) - 8, axisY, 0xFF64748B, false);
+        if (chartW >= 105) {
+            graphics.drawString(font, "+64", chartX + mapYToX(64, chartW) - 8, axisY, 0xFF64748B, false);
+        }
         graphics.drawString(font, "+128", chartX + chartW - font.width("+128"), axisY, 0xFF64748B, false);
 
         int rowsStartY = axisY + 12;

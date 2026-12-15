@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.client.gui.screen.manual;
 
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.galacticraft.mod.manual.ManualPage;
@@ -195,7 +196,13 @@ public final class Multiblock3DRendererWidget {
         }
     }
 
+    public void resetBounds() {
+        this.lastW = 0;
+    }
+
     private void renderMultiblock3D(@NotNull GuiGraphics graphics, int centerX, int centerY, float scale) {
+        graphics.flush();
+        RenderSystem.enableDepthTest();
         PoseStack pose = graphics.pose();
         pose.pushPose();
         pose.translate(centerX, centerY, 150.0F);
@@ -231,10 +238,11 @@ public final class Multiblock3DRendererWidget {
         buffer.endBatch();
         Lighting.setupForFlatItems();
         pose.popPose();
+        RenderSystem.disableDepthTest();
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) {
+        if (button != 0 || this.lastW <= 0) {
             return false;
         }
         int btnY = this.lastY + 3;

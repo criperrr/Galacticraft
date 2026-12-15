@@ -22,17 +22,18 @@
 
 package dev.galacticraft.mod.client.gui.screen.manual;
 
-import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile;
-import dev.galacticraft.api.rocket.part.data.RocketMaterialTrait;
-import dev.galacticraft.mod.attachments.GCAttachments;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.mod.attachments.ManualReaderAttachment;
-import dev.galacticraft.mod.content.GCCelestialBodies;
-import dev.galacticraft.mod.content.rocket.part.RocketMaterialRegistry;
+import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
+import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.manual.ManualCatalog;
 import dev.galacticraft.mod.manual.ManualEntry;
 import dev.galacticraft.mod.manual.ManualManager;
 import dev.galacticraft.mod.manual.ManualPage;
+import dev.galacticraft.mod.manual.ManualProgressionCatalog;
 import dev.galacticraft.mod.manual.ManualTab;
+import dev.galacticraft.mod.manual.PlanetarySurveyPrecision;
 import dev.galacticraft.mod.network.c2s.UpdateManualStatePayload;
 import dev.galacticraft.mod.research.ClientResearchCache;
 import dev.galacticraft.mod.research.ResearchCatalog;
@@ -45,13 +46,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -61,44 +63,72 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Interactive 6-Tab Sci-Fi Aerospace Manual ({@code AEROSPACE_MANUAL}) Screen.
- *
+ * Aerospace Pad OS — Minecraft Aerospace Datapad Screen ({@code AEROSPACE_MANUAL}):
  * <ul>
- *   <li><b>Tab 1 (Mission):</b> "What's My Next Step?" Era advisor + Live Pre-Launch Checklists.</li>
- *   <li><b>Tab 2 (Materials):</b> 14 Tinkers' Structural Materials + Interactive Planetary Flight Viability Simulator.</li>
- *   <li><b>Tab 3 (Machines):</b> Ponder-style 3D Multiblock viewer + Chemical Flowcharts + Live Recipes.</li>
- *   <li><b>Tab 4 (Atlas):</b> 10 Solar System bodies with live telemetry &amp; Y-depth Ore Stratigraphy charts.</li>
- *   <li><b>Tab 5 (Lab Log):</b> All 55 research nodes organized by planetary location ({@code ✔}/{@code ▶}/{@code 🔒}).</li>
- *   <li><b>Tab 6 (Index):</b> Accent-insensitive global search, favorites/unread filters, item hyperlinks &amp; EMI/REI bridge.</li>
+ *   <li><b>Home:</b> 8 real-image space wallpapers (or custom player camera photos), 2 beveled
+ *       progress/planet widgets, 3x2 beveled app launcher, Hotbar-style dock, and Spotlight search.</li>
+ *   <li><b>Progression:</b> Interactive Solar System map with 8 shaded 3D voxel planet cubes +
+ *       animated player ship + slide-out side drawer with 60 branching Tech Tree missions.</li>
+ *   <li><b>Atlas:</b> Shaded 3D voxel planet grid (known / {@code AQUI} / {@code ?}) + interactive
+ *       top-down isometric 3D planet inspector and Ore Stratigraphy charts.</li>
+ *   <li><b>Workshop 3D:</b> Ponder-style 3D multiblock viewer, live 3x3 crafting recipes &amp; flows.</li>
+ *   <li><b>AstroCam (Photos):</b> Real fullscreen optical viewfinder camera + expedition gallery +
+ *       set-as-wallpaper integration.</li>
+ *   <li><b>Research:</b> Exact 1:1 {@link ResearchTerminalViewWidget} (360-deg 55-hex constellation,
+ *       Science Archives, and Atlas &amp; CommNet).</li>
+ *   <li><b>Settings:</b> Persisted client themes, accents, HUD toggles, and device telemetry.</li>
  * </ul>
  */
 @Environment(EnvType.CLIENT)
 @SuppressWarnings("UnstableApiUsage")
 public class AerospaceManualScreen extends Screen {
+    public enum TabletApp {
+        HOME,
+        PROGRESSION,
+        ATLAS,
+        PLANET_INSPECTOR,
+        WORKSHOP,
+        CAMERA,
+        RESEARCH,
+        SETTINGS
+    }
+
+    private record ClickZone(int x, int y, int w, int h, @NotNull Runnable action) {
+        boolean contains(double mx, double my) {
+            return mx >= this.x && mx < this.x + this.w && my >= this.y && my < this.y + this.h;
+        }
+    }
+
+    private record SpotlightHit(
+            @NotNull String tag,
+            int tagColor,
+            @NotNull String title,
+            @NotNull String subtitle,
+            @NotNull String normalizedHaystack,
+            @NotNull Runnable onSelect
+    ) {
+    }
+
     private static final Pattern DIACRITICS = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
 
-    private static final String[] LAB_LOCATIONS = {
-            "ALL", "Earth", "Moon", "0G / Asteroids", "Mars", "Mercury", "Venus", "Outer Giants"
-    };
-
-    // Preserved across re-opens during the same client session & mirrored live onto the 3D handheld tablet
+    // Preserved static session APIs (mirrored onto the 3D handheld tablet item renderer!)
     private static ManualTab sessionTab = ManualTab.MISSION;
     private static @Nullable ResourceLocation sessionEntryId = ManualCatalog.ENTRY_MISSION_OVERVIEW;
-    private static float sessionScrollY = 0.0F;
-    private static String lastFlightSummary = "Terra -> Lua | Ready to simulate";
+    private static String lastFlightSummary = "Terra -> Lua | Ready";
 
     public static @NotNull ManualTab getSessionTab() {
         return sessionTab;
@@ -110,7 +140,7 @@ public class AerospaceManualScreen extends Screen {
             return entry;
         }
         List<ManualEntry> entries = ManualManager.INSTANCE.entriesForTab(sessionTab);
-        return entries.isEmpty() ? null : entries.get(0);
+        return entries.isEmpty() ? null : entries.getFirst();
     }
 
     public static int getCurrentEra() {
@@ -132,137 +162,144 @@ public class AerospaceManualScreen extends Screen {
         lastFlightSummary = summary;
     }
 
-    private final Deque<ResourceLocation> backHistory = new ArrayDeque<>();
-    private final Deque<ResourceLocation> forwardHistory = new ArrayDeque<>();
-    private boolean openAnimationTriggered = false;
+    public static @NotNull AerospaceManualScreen openCameraResult(@Nullable String capturedPhotoId) {
+        AerospaceManualScreen screen = new AerospaceManualScreen((ResourceLocation) null);
+        screen.activeApp = TabletApp.CAMERA;
+        screen.cameraGalleryMode = capturedPhotoId != null;
+        screen.selectedPhotoId = capturedPhotoId;
+        return screen;
+    }
 
-    private ManualTab activeTab;
-    private @Nullable ManualEntry selectedEntry;
+    // Navigation & layout state
+    private final @Nullable ResourceLocation initialEntryId;
+    private TabletApp activeApp = TabletApp.HOME;
+    private final Deque<TabletApp> navHistory = new ArrayDeque<>();
+    private int lastResearchRevision = -1;
+    private float animSeconds = 0.0F;
 
-    // Responsive panel geometry
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private int sidebarX;
-    private int sidebarW;
-    private int contentX;
-    private int contentY;
-    private int contentW;
-    private int contentH;
+    // Frame geometry
+    private int frameX, frameY, frameW, frameH;
+    private int dispX, dispY, dispW, dispH;
+    private int bodyX, bodyY, bodyW, bodyH;
+    private int dockY;
 
-    // Viewport scrolling & pre-measured layout blocks (NEVER recomputed in render())
-    private float scrollY = 0.0F;
-    private float targetScrollY = 0.0F;
-    private int contentTotalHeight = 0;
-    private int sidebarScroll = 0;
-    private final List<MeasuredBlock> measuredBlocks = new ArrayList<>();
-    private final List<ClickZone> activeClickZones = new ArrayList<>();
+    // Click zones: separated so TopBar/Dock ALWAYS win before viewport clicks!
+    private final List<ClickZone> chromeZones = new ArrayList<>();
+    private final List<ClickZone> contentZones = new ArrayList<>();
+    private @Nullable List<FormattedCharSequence> pendingTooltip = null;
 
-    // Interactive widgets
-    private @Nullable EditBox searchBox;
-    private String searchQuery = "";
-    private boolean filterFavoritesOnly = false;
-    private boolean filterUnreadOnly = false;
-    private int labLocationIdx = 0;
-    private @Nullable FlightViabilityCalculatorWidget flightCalculator;
-    private final List<Multiblock3DRendererWidget> multiblockWidgets = new ArrayList<>();
+    // Progression (Solar System Map + Slide-Out Mission Tech Tree Drawer)
+    private int solarSelectedStageIdx = 0;
+    private boolean solarDrawerOpen = false;
+    private String selectedMissionId = "t1";
+    private float missionDetailScroll = 0.0F;
+    private final Map<String, MissionStatus> frameStatusCache = new HashMap<>();
 
-    // Deferred tooltip state (always flushed AFTER disableScissor())
-    private @Nullable ItemStack hoveredTooltipStack;
-    private @Nullable List<Component> hoveredTooltipLines;
+    // Atlas & 3D Planet Inspector
+    private @Nullable ResourceLocation selectedAtlasEntryId = ManualCatalog.ENTRY_ATLAS_MOON;
+    private float atlasGridScroll = 0.0F;
+    private float planetInspectorYawOffset = 0.0F;
+    private boolean draggingPlanetCube = false;
+    private double planetDragLastX = 0.0;
+    private float planetRightScroll = 0.0F;
+    private final Map<ResourceLocation, OreStratigraphyChartWidget> stratWidgets = new HashMap<>();
+
+    // Workshop 3D
+    private @Nullable ResourceLocation selectedWorkshopEntryId = ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD;
+    private float workshopListScroll = 0.0F;
+    private float workshopDetailScroll = 0.0F;
+    private final Map<ResourceLocation, Multiblock3DRendererWidget> multiblockWidgets = new HashMap<>();
+
+    // AstroCam (Camera & Gallery)
+    private boolean cameraGalleryMode = false;
+    private TabletPhotoAlbumManager.OpticalFilter camFilter = TabletPhotoAlbumManager.OpticalFilter.NORMAL;
+    private boolean camGrid = true;
+    private boolean camStamp = true;
+    private boolean camSelfie = false;
+    private String galleryFilter = "ALL";
+    private @Nullable String selectedPhotoId = null;
+    private float galleryScroll = 0.0F;
+
+    // Research (Exact 1:1 AerospaceRdTerminalScreen replica)
+    private final ResearchTerminalViewWidget researchWidget = new ResearchTerminalViewWidget();
+
+    // Settings
+    private int settingsSubTab = 0; // 0=Appearance, 1=HUD & Controls, 2=About
+
+    // Spotlight Search Overlay (Ctrl+F, accent-insensitive!)
+    private boolean spotlightOpen = false;
+    private @Nullable EditBox spotlightBox;
+    private int spotlightSelectedIdx = 0;
+    private List<SpotlightHit> spotlightResults = List.of();
+
+    public AerospaceManualScreen() {
+        this(null);
+    }
 
     public AerospaceManualScreen(@Nullable ResourceLocation initialEntryId) {
         super(Component.translatable("manual.galacticraft.title"));
-        if (initialEntryId != null) {
-            ManualEntry target = ManualManager.INSTANCE.get(initialEntryId);
-            if (target != null) {
-                this.activeTab = target.tab();
-                this.selectedEntry = target;
-            } else {
-                this.activeTab = sessionTab;
-                this.selectedEntry = ManualManager.INSTANCE.get(sessionEntryId);
-            }
-        } else {
-            this.activeTab = sessionTab;
-            this.selectedEntry = ManualManager.INSTANCE.get(sessionEntryId);
-            this.scrollY = sessionScrollY;
-            this.targetScrollY = sessionScrollY;
-        }
-        if (this.selectedEntry == null) {
-            List<ManualEntry> entries = ManualManager.INSTANCE.entriesForTab(this.activeTab);
-            if (!entries.isEmpty()) {
-                this.selectedEntry = entries.get(0);
-            }
-        }
+        this.initialEntryId = initialEntryId;
     }
 
     @Override
     protected void init() {
         super.init();
-        if (!this.openAnimationTriggered) {
-            this.openAnimationTriggered = true;
-            AerospaceTabletAnimator.beginOpen();
-        }
-        this.panelW = Math.min(416, Math.max(296, this.width - 36));
-        this.panelH = Math.min(250, Math.max(196, this.height - 34));
-        this.panelX = (this.width - this.panelW) / 2;
-        this.panelY = (this.height - this.panelH) / 2;
+        TabletPreferences.ensureLoaded();
+        TabletPhotoAlbumManager.ensureLoaded();
 
-        this.sidebarX = this.panelX + 6;
-        this.sidebarW = Math.min(120, Math.max(96, this.panelW / 3 - 14));
-        this.contentX = this.sidebarX + this.sidebarW + 6;
-        this.contentY = this.panelY + 42;
-        this.contentW = this.panelX + this.panelW - this.contentX - 6;
-        this.contentH = this.panelY + this.panelH - this.contentY - 6;
+        computeLayout();
 
-        int searchW = Math.min(110, Math.max(72, this.panelW / 4));
-        this.searchBox = new EditBox(this.font, this.panelX + this.panelW - searchW - 24, this.panelY + 5, searchW, 13,
-                Component.translatable("manual.galacticraft.search"));
-        this.searchBox.setBordered(true);
-        this.searchBox.setValue(this.searchQuery);
-        this.searchBox.setHint(Component.translatable("manual.galacticraft.search_hint"));
-        this.searchBox.setResponder(q -> {
-            this.searchQuery = q;
-            this.sidebarScroll = 0;
-            if (!q.isBlank() && this.activeTab != ManualTab.INDEX) {
-                this.activeTab = ManualTab.INDEX;
-                rebuildLayout();
-            } else if (this.activeTab == ManualTab.INDEX) {
-                rebuildLayout();
-            }
+        // Spotlight search EditBox (toggles BOTH visible & active!)
+        int boxW = Math.min(260, this.dispW - 40);
+        int boxX = this.dispX + (this.dispW - boxW) / 2;
+        int boxY = this.dispY + 30;
+        this.spotlightBox = new EditBox(this.font, boxX + 6, boxY + 6, boxW - 28, 14, Component.translatable("manual.galacticraft.search.placeholder"));
+        this.spotlightBox.setBordered(false);
+        this.spotlightBox.setMaxLength(64);
+        this.spotlightBox.setResponder(q -> {
+            this.spotlightSelectedIdx = 0;
+            rebuildSpotlightResults(q);
         });
-        this.addRenderableWidget(this.searchBox);
+        this.spotlightBox.setVisible(this.spotlightOpen);
+        this.spotlightBox.active = this.spotlightOpen;
+        this.addRenderableWidget(this.spotlightBox);
 
-        if (this.selectedEntry != null) {
-            markEntryRead(this.selectedEntry.id());
+        // Apply deep-link if opened via [G] tooltip or toast!
+        if (this.initialEntryId != null && this.navHistory.isEmpty() && this.activeApp == TabletApp.HOME) {
+            openManualEntry(this.initialEntryId);
         }
-        rebuildLayout();
+
+        // Default progression focus to current frontier planet
+        this.solarSelectedStageIdx = computeFrontierStageIndex();
+        ManualProgressionCatalog.PlanetStage stage = ManualProgressionCatalog.stages().get(this.solarSelectedStageIdx);
+        this.selectedMissionId = pickDefaultMissionForStage(stage);
+        this.lastResearchRevision = ClientResearchCache.revision();
     }
 
-    @Override
-    public void resize(@NotNull Minecraft mc, int width, int height) {
-        super.resize(mc, width, height);
-        rebuildLayout();
-    }
+    private void computeLayout() {
+        boolean compact = TabletPreferences.compactLayout() || this.width < 420 || this.height < 250;
+        int marginX = compact ? 6 : 16;
+        int marginY = compact ? 6 : 12;
+        this.frameW = Mth.clamp(this.width - marginX * 2, 306, compact ? 420 : 560);
+        this.frameH = Mth.clamp(this.height - marginY * 2, 168, compact ? 256 : 338);
+        this.frameX = (this.width - this.frameW) / 2;
+        this.frameY = (this.height - this.frameH) / 2;
 
-    @Override
-    public void onClose() {
-        sessionTab = this.activeTab;
-        sessionEntryId = this.selectedEntry != null ? this.selectedEntry.id() : sessionEntryId;
-        sessionScrollY = this.targetScrollY;
-        AerospaceTabletAnimator.beginClose();
-        super.onClose();
-    }
+        int bezelX = compact ? 8 : 10;
+        int bezelTop = compact ? 8 : 10;
+        int bezelBot = compact ? 7 : 9;
+        this.dispX = this.frameX + bezelX;
+        this.dispY = this.frameY + bezelTop;
+        this.dispW = this.frameW - bezelX * 2;
+        this.dispH = this.frameH - bezelTop - bezelBot;
 
-    @Override
-    public void renderBackground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Intentionally skip Minecraft 1.21's Gaussian menu blur so the 3D tablet and text stay 100% razor sharp!
-        float reveal = AerospaceTabletAnimator.screenRevealAlpha();
-        if (reveal > 0.01F) {
-            int alpha = Math.round(reveal * 96.0F);
-            graphics.fill(0, 0, this.width, this.height, (alpha << 24) | 0x040914);
-        }
+        int statusH = 15;
+        int dockH = 30;
+        this.bodyX = this.dispX + 6;
+        this.bodyY = this.dispY + statusH + 2;
+        this.bodyW = this.dispW - 12;
+        this.bodyH = Math.max(80, this.dispH - statusH - dockH - 4);
+        this.dockY = this.dispY + this.dispH - dockH + 2;
     }
 
     @Override
@@ -270,1233 +307,1405 @@ public class AerospaceManualScreen extends Screen {
         return false;
     }
 
-    // =========================================================================
-    // NAVIGATION & PERSISTED PLAYER ATTACHMENT STATE
-    // =========================================================================
-
-    private void selectTab(@NotNull ManualTab tab) {
-        if (this.activeTab == tab) {
-            return;
-        }
-        this.activeTab = tab;
-        sessionTab = tab;
-        this.sidebarScroll = 0;
-        this.scrollY = 0.0F;
-        this.targetScrollY = 0.0F;
-        List<ManualEntry> entries = ManualManager.INSTANCE.entriesForTab(tab);
-        if (!entries.isEmpty()) {
-            this.selectedEntry = entries.get(0);
-            sessionEntryId = this.selectedEntry.id();
-            markEntryRead(this.selectedEntry.id());
-        }
-        rebuildLayout();
-    }
-
-    private void navigateTo(@NotNull ResourceLocation entryId, boolean recordHistory) {
-        ManualEntry next = ManualManager.INSTANCE.get(entryId);
-        if (next == null) {
-            return;
-        }
-        if (recordHistory && this.selectedEntry != null && !this.selectedEntry.id().equals(entryId)) {
-            this.backHistory.push(this.selectedEntry.id());
-            this.forwardHistory.clear();
-        }
-        this.activeTab = next.tab();
-        this.selectedEntry = next;
-        sessionTab = next.tab();
-        sessionEntryId = next.id();
-        this.scrollY = 0.0F;
-        this.targetScrollY = 0.0F;
-        markEntryRead(entryId);
-        rebuildLayout();
-    }
-
-    private void navigateBack() {
-        if (this.backHistory.isEmpty()) {
-            return;
-        }
-        ResourceLocation prev = this.backHistory.pop();
-        if (this.selectedEntry != null) {
-            this.forwardHistory.push(this.selectedEntry.id());
-        }
-        navigateTo(prev, false);
-    }
-
-    private void navigateForward() {
-        if (this.forwardHistory.isEmpty()) {
-            return;
-        }
-        ResourceLocation next = this.forwardHistory.pop();
-        if (this.selectedEntry != null) {
-            this.backHistory.push(this.selectedEntry.id());
-        }
-        navigateTo(next, false);
-    }
-
-    private ManualReaderAttachment readerState() {
-        Player player = Minecraft.getInstance().player;
-        if (player == null) {
-            return ManualReaderAttachment.EMPTY;
-        }
-        ManualReaderAttachment attached = player.getAttached(GCAttachments.MANUAL_READER);
-        return attached != null ? attached : ManualReaderAttachment.EMPTY;
-    }
-
-    private void applyLocalReaderState(ManualReaderAttachment updated) {
-        Player player = Minecraft.getInstance().player;
-        if (player != null) {
-            player.setAttached(GCAttachments.MANUAL_READER, updated);
-        }
-    }
-
-    private void markEntryRead(@NotNull ResourceLocation entryId) {
-        ManualReaderAttachment cur = readerState();
-        if (!cur.isRead(entryId)) {
-            applyLocalReaderState(cur.withRead(entryId));
-            ClientPlayNetworking.send(UpdateManualStatePayload.markRead(entryId));
-        }
-    }
-
-    private void toggleFavorite(@NotNull ResourceLocation entryId) {
-        applyLocalReaderState(readerState().withFavoriteToggled(entryId));
-        ClientPlayNetworking.send(UpdateManualStatePayload.toggleFavorite(entryId));
-    }
-
-    private void pinMission(@NotNull ManualReaderAttachment.PinnedMission mission) {
-        applyLocalReaderState(readerState().withPinnedMission(mission));
-        ClientPlayNetworking.send(UpdateManualStatePayload.setPin(mission));
-    }
-
-    private void clearPin() {
-        applyLocalReaderState(readerState().withPinnedMission(null));
-        ClientPlayNetworking.send(UpdateManualStatePayload.clearPin());
-    }
-
-    private void togglePinCollapse() {
-        applyLocalReaderState(readerState().withPinCollapsedToggled());
-        ClientPlayNetworking.send(UpdateManualStatePayload.togglePinCollapse());
-    }
-
-    private int computeCurrentEra() {
-        int maxEra = 1;
-        for (ResourceLocation id : ClientResearchCache.unlockedNodes()) {
-            ResearchNode node = ResearchCatalog.get(id);
-            if (node != null) {
-                maxEra = Math.max(maxEra, node.era());
+    @Override
+    public void tick() {
+        super.tick();
+        int rev = ClientResearchCache.revision();
+        if (rev != this.lastResearchRevision) {
+            this.lastResearchRevision = rev;
+            this.stratWidgets.clear();
+            if (this.spotlightOpen && this.spotlightBox != null) {
+                rebuildSpotlightResults(this.spotlightBox.getValue());
             }
         }
-        return maxEra;
     }
-
-    // =========================================================================
-    // PRE-MEASURED LAYOUT ENGINE (REBUILT ONLY ON TAB / ENTRY / RESIZE)
-    // =========================================================================
-
-    private void rebuildLayout() {
-        this.measuredBlocks.clear();
-        this.multiblockWidgets.clear();
-        int blockW = Math.max(120, this.contentW - 14);
-
-        if (this.activeTab == ManualTab.MISSION) {
-            this.measuredBlocks.add(buildNextStepAdvisorBlock(blockW));
-        }
-
-        if (this.activeTab == ManualTab.LAB_LOG) {
-            this.measuredBlocks.add(buildLabLogLocationBlock(blockW));
-        }
-
-        if (this.activeTab == ManualTab.INDEX) {
-            this.measuredBlocks.add(buildGlobalIndexBlock(blockW));
-        }
-
-        ManualEntry entry = this.selectedEntry;
-        if (entry == null) {
-            recomputeTotalHeight();
-            return;
-        }
-
-        boolean unlocked = entry.isUnlocked(ClientResearchCache.unlockedNodes());
-        if (!unlocked) {
-            this.measuredBlocks.add(buildLockedHintBlock(entry, blockW));
-            recomputeTotalHeight();
-            return;
-        }
-
-        for (ManualPage page : entry.pages()) {
-            if (page instanceof ManualPage.TextPage textPage) {
-                this.measuredBlocks.add(buildTextPageBlock(textPage, blockW));
-            } else if (page instanceof ManualPage.CraftingPage craftingPage) {
-                this.measuredBlocks.add(buildCraftingPageBlock(craftingPage, blockW));
-            } else if (page instanceof ManualPage.InfuserPage infuserPage) {
-                this.measuredBlocks.add(buildInfuserPageBlock(infuserPage, blockW));
-            } else if (page instanceof ManualPage.PartMaterialPage matPage) {
-                this.measuredBlocks.add(buildPartMaterialBlock(matPage, blockW));
-            } else if (page instanceof ManualPage.Multiblock3DPage mbPage) {
-                Multiblock3DRendererWidget widget = new Multiblock3DRendererWidget(mbPage);
-                this.multiblockWidgets.add(widget);
-                this.measuredBlocks.add(buildMultiblockBlock(mbPage, widget));
-            } else if (page instanceof ManualPage.PlanetStratigraphyPage planetPage) {
-                OreStratigraphyChartWidget widget = new OreStratigraphyChartWidget(planetPage);
-                this.measuredBlocks.add(buildPlanetStratigraphyBlock(widget));
-            } else if (page instanceof ManualPage.FlowchartPage flowPage) {
-                this.measuredBlocks.add(buildFlowchartBlock(flowPage, blockW));
-            } else if (page instanceof ManualPage.LaunchChecklistPage checkPage) {
-                this.measuredBlocks.add(buildChecklistBlock(entry, checkPage, blockW));
-            }
-        }
-        recomputeTotalHeight();
-    }
-
-    private void recomputeTotalHeight() {
-        int total = 6;
-        for (MeasuredBlock block : this.measuredBlocks) {
-            total += block.height() + 8;
-        }
-        this.contentTotalHeight = total;
-        int maxScroll = Math.max(0, this.contentTotalHeight - (this.contentH - 22));
-        this.targetScrollY = Mth.clamp(this.targetScrollY, 0.0F, maxScroll);
-        this.scrollY = Mth.clamp(this.scrollY, 0.0F, maxScroll);
-    }
-
-    private MeasuredBlock buildNextStepAdvisorBlock(int w) {
-        int era = computeCurrentEra();
-        ResearchNode recommended = findNextRecommendedNode();
-        String headline = Component.translatable("manual.galacticraft.advisor.headline", era).getString();
-        String detail = recommended != null
-                ? ("Next Target: " + recommended.title() + " (" + recommended.sourceLabName()
-                        + " | " + recommended.spCost() + " SP | " + recommended.locationRequirement().label() + ")")
-                : Component.translatable("manual.galacticraft.advisor.complete").getString();
-        List<FormattedCharSequence> wrapped = this.font.split(Component.literal(detail), w - 16);
-        int h = 28 + wrapped.size() * 10 + (recommended != null ? 16 : 0);
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D2137);
-            g.fill(x, y, x + bw, y + 1, 0xFF38BDF8);
-            g.fill(x, y, x + 2, y + h, 0xFF38BDF8);
-            String spInfo = "SP:" + ClientResearchCache.sciencePoints() + " | "
-                    + ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount();
-            int spW = this.font.width(spInfo);
-            String trimmedHeadline = this.font.plainSubstrByWidth(headline, Math.max(40, bw - spW - 18));
-            g.drawString(this.font, trimmedHeadline, x + 7, y + 5, 0xFF7DD3FC, false);
-            g.drawString(this.font, spInfo, x + bw - spW - 6, y + 5, 0xFF94A3B8, false);
-
-            int cy = y + 18;
-            for (FormattedCharSequence line : wrapped) {
-                g.drawString(this.font, line, x + 7, cy, 0xFFE2E8F0, false);
-                cy += 10;
-            }
-            if (recommended != null) {
-                int bx = x + 7;
-                int by = cy + 2;
-                int btnW = Math.min(130, bw - 14);
-                drawActionButton(g, bx, by, btnW, 13, "Pin Next Step to HUD", mx, my);
-                this.activeClickZones.add(new ClickZone(bx, by, btnW, 13, () -> pinMission(
-                        new ManualReaderAttachment.PinnedMission(
-                                ManualCatalog.ENTRY_MISSION_OVERVIEW,
-                                "Next: " + recommended.title(),
-                                List.of("Lab: " + recommended.sourceLabName(),
-                                        "Loc: " + recommended.locationRequirement().label(),
-                                        "Cost: " + recommended.spCost() + " SP (" + recommended.domain().shortCode() + ")"),
-                                List.of(recommended.iconItemId()),
-                                false
-                        )
-                )));
-            }
-        });
-    }
-
-    private @Nullable ResearchNode findNextRecommendedNode() {
-        Set<ResourceLocation> unlocked = ClientResearchCache.unlockedNodes();
-        ResearchNode best = null;
-        for (ResearchNode node : ResearchCatalog.allNodes()) {
-            if (unlocked.contains(node.id())) {
-                continue;
-            }
-            boolean prereqsMet = true;
-            for (ResourceLocation p : node.prerequisites()) {
-                if (!unlocked.contains(p)) {
-                    prereqsMet = false;
-                    break;
-                }
-            }
-            if (prereqsMet) {
-                if (best == null || node.era() < best.era() || (node.era() == best.era() && node.spCost() < best.spCost())) {
-                    best = node;
-                }
-            }
-        }
-        return best;
-    }
-
-    private MeasuredBlock buildLockedHintBlock(ManualEntry entry, int w) {
-        ResearchNode reqNode = ResearchCatalog.get(entry.requiredResearchId());
-        String lockTitle = Component.translatable("manual.galacticraft.locked.banner").getString();
-        String hintText = Component.translatable(entry.lockHintKey()).getString();
-        List<FormattedCharSequence> wrappedHint = this.font.split(Component.literal(hintText), w - 16);
-        int h = 64 + wrappedHint.size() * 10 + (reqNode != null ? 30 : 0);
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC1E1428);
-            g.fill(x, y, x + bw, y + 1, 0xFFF59E0B);
-            g.fill(x, y, x + 2, y + h, 0xFFF59E0B);
-            g.drawString(this.font, lockTitle, x + 8, y + 6, 0xFFFBBF24, false);
-            g.drawString(this.font, Component.translatable(entry.titleKey()), x + 8, y + 18, 0xFFF1F5F9, false);
-
-            int cy = y + 32;
-            for (FormattedCharSequence line : wrappedHint) {
-                g.drawString(this.font, line, x + 8, cy, 0xFFE2E8F0, false);
-                cy += 10;
-            }
-            if (reqNode != null) {
-                cy += 6;
-                g.drawString(this.font, "Research Node: " + reqNode.title(), x + 8, cy, 0xFF7DD3FC, false);
-                g.drawString(this.font, "Lab: " + reqNode.sourceLabName() + " | " + reqNode.locationRequirement().label(),
-                        x + 8, cy + 11, 0xFF94A3B8, false);
-                g.drawString(this.font, "Cost: " + reqNode.spCost() + " SP + " + reqNode.requiredDomainPoints()
-                        + " " + reqNode.domain().shortCode(), x + 8, cy + 22, 0xFFFBBF24, false);
-            }
-        });
-    }
-
-    private MeasuredBlock buildTextPageBlock(ManualPage.TextPage page, int w) {
-        boolean hasHeading = !page.headingKey().isEmpty();
-        List<FormattedCharSequence> bodyLines = this.font.split(Component.translatable(page.bodyKey()), w - 12);
-        boolean hasCallout = !page.calloutKey().isEmpty();
-        List<FormattedCharSequence> calloutLines = hasCallout
-                ? this.font.split(Component.translatable(page.calloutKey()), w - 22)
-                : List.of();
-        boolean hasItems = !page.showcaseItems().isEmpty();
-        boolean hasLinks = !page.linkEntries().isEmpty();
-
-        int h = 6 + (hasHeading ? 15 : 0) + bodyLines.size() * 10 + 4
-                + (hasCallout ? calloutLines.size() * 10 + 14 : 0)
-                + (hasItems ? 24 : 0)
-                + (hasLinks ? 18 : 0);
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            int cy = y;
-            if (hasHeading) {
-                g.drawString(this.font, Component.translatable(page.headingKey()), x + 2, cy, 0xFF7DD3FC, false);
-                g.fill(x + 2, cy + 11, x + bw - 2, cy + 12, 0x5538BDF8);
-                cy += 15;
-            }
-            for (FormattedCharSequence line : bodyLines) {
-                g.drawString(this.font, line, x + 2, cy, 0xFFE2E8F0, false);
-                cy += 10;
-            }
-            cy += 4;
-            if (hasCallout) {
-                int boxH = calloutLines.size() * 10 + 8;
-                int accent = switch (page.calloutStyle().toLowerCase(Locale.ROOT)) {
-                    case "warn" -> 0xFFF59E0B;
-                    case "tip" -> 0xFF10B981;
-                    default -> 0xFF38BDF8;
-                };
-                int bg = switch (page.calloutStyle().toLowerCase(Locale.ROOT)) {
-                    case "warn" -> 0xBB2B1D0A;
-                    case "tip" -> 0xBB08241C;
-                    default -> 0xBB0C1F33;
-                };
-                g.fill(x + 2, cy, x + bw - 2, cy + boxH, bg);
-                g.fill(x + 2, cy, x + 4, cy + boxH, accent);
-                int ty = cy + 4;
-                for (FormattedCharSequence line : calloutLines) {
-                    g.drawString(this.font, line, x + 8, ty, 0xFFF1F5F9, false);
-                    ty += 10;
-                }
-                cy += boxH + 6;
-            }
-            if (hasItems) {
-                int ix = x + 4;
-                for (ResourceLocation itemId : page.showcaseItems()) {
-                    Item item = BuiltInRegistries.ITEM.get(itemId);
-                    if (item == Items.AIR) {
-                        continue;
-                    }
-                    ItemStack stack = new ItemStack(item);
-                    g.fill(ix - 1, cy - 1, ix + 17, cy + 17, 0xFF132238);
-                    g.renderOutline(ix - 1, cy - 1, 18, 18, 0xFF2B4C73);
-                    g.renderFakeItem(stack, ix, cy);
-                    if (mx >= ix && mx < ix + 16 && my >= cy && my < cy + 16) {
-                        this.hoveredTooltipStack = stack;
-                    }
-                    Optional<ResourceLocation> target = ManualManager.INSTANCE.findEntryForItemId(itemId);
-                    if (target.isPresent()) {
-                        ResourceLocation dest = target.get();
-                        this.activeClickZones.add(new ClickZone(ix, cy, 16, 16, () -> navigateTo(dest, true)));
-                    }
-                    ix += 22;
-                    if (ix + 18 > x + bw) {
-                        break;
-                    }
-                }
-                cy += 24;
-            }
-            if (hasLinks) {
-                int lx = x + 2;
-                for (ResourceLocation targetId : page.linkEntries()) {
-                    ManualEntry target = ManualManager.INSTANCE.get(targetId);
-                    if (target == null) {
-                        continue;
-                    }
-                    String lbl = "-> " + Component.translatable(target.titleKey()).getString();
-                    int btnW = Math.min(bw - 4, this.font.width(lbl) + 10);
-                    if (lx + btnW > x + bw) {
-                        break;
-                    }
-                    drawActionButton(g, lx, cy, btnW, 13, lbl, mx, my);
-                    this.activeClickZones.add(new ClickZone(lx, cy, btnW, 13, () -> navigateTo(targetId, true)));
-                    lx += btnW + 4;
-                }
-            }
-        });
-    }
-
-    private MeasuredBlock buildCraftingPageBlock(ManualPage.CraftingPage page, int w) {
-        // Resolve recipe ONCE during layout build (never in render())
-        ClientLevel level = Minecraft.getInstance().level;
-        Recipe<?> resolved = null;
-        ItemStack resultStack = ItemStack.EMPTY;
-        List<Ingredient> ingredients = List.of();
-        int gridW = 3;
-
-        if (level != null) {
-            Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(page.recipeId());
-            if (holder.isPresent()) {
-                resolved = holder.get().value();
-                RegistryAccess access = level.registryAccess();
-                resultStack = resolved.getResultItem(access);
-                ingredients = resolved.getIngredients();
-                if (resolved instanceof ShapedRecipe shaped) {
-                    gridW = shaped.getWidth();
-                }
-            }
-        }
-
-        final Recipe<?> finalRecipe = resolved;
-        final ItemStack finalResult = resultStack;
-        final List<Ingredient> finalIngredients = ingredients;
-        final int finalGridW = Math.max(1, gridW);
-        int h = finalRecipe != null ? 92 : 34;
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D1829);
-            g.fill(x, y, x + bw, y + 1, 0xFF38BDF8);
-            String title = page.titleKey().isEmpty()
-                    ? page.recipeId().getPath()
-                    : Component.translatable(page.titleKey()).getString();
-            g.drawString(this.font, title, x + 6, y + 5, 0xFF7DD3FC, false);
-
-            if (finalRecipe == null) {
-                g.drawString(this.font, Component.translatable("manual.galacticraft.recipe.unavailable", page.recipeId().toString()),
-                        x + 6, y + 18, 0xFFF59E0B, false);
-                return;
-            }
-
-            int gx = x + 10;
-            int gy = y + 20;
-            for (int slot = 0; slot < Math.min(9, finalIngredients.size()); slot++) {
-                int col = slot % finalGridW;
-                int row = slot / finalGridW;
-                int sx = gx + col * 19;
-                int sy = gy + row * 19;
-                g.fill(sx, sy, sx + 17, sy + 17, 0xFF132238);
-                g.renderOutline(sx, sy, 17, 17, 0xFF2B4C73);
-                ItemStack ingStack = pickIngredientStack(finalIngredients.get(slot));
-                if (!ingStack.isEmpty()) {
-                    g.renderFakeItem(ingStack, sx + 1, sy + 1);
-                    if (mx >= sx && mx < sx + 17 && my >= sy && my < sy + 17) {
-                        this.hoveredTooltipStack = ingStack;
-                    }
-                    Optional<ResourceLocation> linked = ManualManager.INSTANCE.findEntryForItem(ingStack.getItem());
-                    if (linked.isPresent()) {
-                        ResourceLocation dest = linked.get();
-                        this.activeClickZones.add(new ClickZone(sx, sy, 17, 17, () -> navigateTo(dest, true)));
-                    }
-                }
-            }
-
-            // Arrow + result slot
-            int ax = gx + 68;
-            int ay = gy + 20;
-            g.drawString(this.font, "=>", ax, ay + 4, 0xFF38BDF8, false);
-            int rx = ax + 22;
-            g.fill(rx - 1, ay - 1, rx + 19, ay + 19, 0xFF15324E);
-            g.renderOutline(rx - 1, ay - 1, 20, 20, 0xFF38BDF8);
-            g.renderFakeItem(finalResult, rx + 1, ay + 1);
-            g.renderItemDecorations(this.font, finalResult, rx + 1, ay + 1);
-            if (mx >= rx && mx < rx + 18 && my >= ay && my < ay + 18) {
-                this.hoveredTooltipStack = finalResult;
-            }
-
-            // Pin recipe button
-            int pinX = rx + 28;
-            int pinW = Math.min(72, x + bw - pinX - 6);
-            if (pinW >= 42) {
-                drawActionButton(g, pinX, ay + 2, pinW, 13, "Pin HUD", mx, my);
-                this.activeClickZones.add(new ClickZone(pinX, ay + 2, pinW, 13, () -> {
-                    Set<ResourceLocation> tracked = new LinkedHashSet<>();
-                    List<String> summary = new ArrayList<>();
-                    summary.add("Craft: " + finalResult.getHoverName().getString());
-                    for (Ingredient ing : finalIngredients) {
-                        ItemStack s = pickIngredientStack(ing);
-                        if (!s.isEmpty()) {
-                            tracked.add(BuiltInRegistries.ITEM.getKey(s.getItem()));
-                        }
-                    }
-                    ResourceLocation eid = this.selectedEntry != null ? this.selectedEntry.id() : ManualCatalog.ENTRY_MISSION_OVERVIEW;
-                    pinMission(new ManualReaderAttachment.PinnedMission(eid, title, summary, new ArrayList<>(tracked), false));
-                }));
-            }
-
-            if (!page.captionKey().isEmpty()) {
-                g.drawString(this.font, this.font.plainSubstrByWidth(Component.translatable(page.captionKey()).getString(), bw - 12),
-                        x + 6, y + h - 11, 0xFF94A3B8, false);
-            }
-        });
-    }
-
-    private MeasuredBlock buildInfuserPageBlock(ManualPage.InfuserPage page, int w) {
-        int h = 68;
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D1829);
-            g.fill(x, y, x + bw, y + 1, 0xFF10B981);
-            String title = page.titleKey().isEmpty()
-                    ? Component.translatable(page.machineKey()).getString()
-                    : Component.translatable(page.titleKey()).getString();
-            g.drawString(this.font, title, x + 6, y + 5, 0xFF34D399, false);
-            String mach = Component.translatable(page.machineKey()).getString();
-            g.drawString(this.font, mach, x + bw - this.font.width(mach) - 6, y + 5, 0xFF94A3B8, false);
-
-            int sx = x + 10;
-            int sy = y + 22;
-            for (ResourceLocation inId : page.inputItems()) {
-                Item item = BuiltInRegistries.ITEM.get(inId);
-                if (item != Items.AIR) {
-                    ItemStack st = new ItemStack(item);
-                    g.fill(sx, sy, sx + 18, sy + 18, 0xFF132238);
-                    g.renderOutline(sx, sy, 18, 18, 0xFF2B4C73);
-                    g.renderFakeItem(st, sx + 1, sy + 1);
-                    if (mx >= sx && mx < sx + 18 && my >= sy && my < sy + 18) {
-                        this.hoveredTooltipStack = st;
-                    }
-                    sx += 22;
-                }
-            }
-            g.drawString(this.font, "=>", sx + 4, sy + 5, 0xFF34D399, false);
-            int ox = sx + 24;
-            Item outItem = BuiltInRegistries.ITEM.get(page.outputItem());
-            if (outItem != Items.AIR) {
-                ItemStack outStack = new ItemStack(outItem);
-                g.fill(ox, sy, ox + 18, sy + 18, 0xFF133329);
-                g.renderOutline(ox, sy, 18, 18, 0xFF10B981);
-                g.renderFakeItem(outStack, ox + 1, sy + 1);
-                if (mx >= ox && mx < ox + 18 && my >= sy && my < sy + 18) {
-                    this.hoveredTooltipStack = outStack;
-                }
-            }
-            if (!page.processNoteKey().isEmpty()) {
-                g.drawString(this.font, this.font.plainSubstrByWidth(Component.translatable(page.processNoteKey()).getString(), bw - 12),
-                        x + 6, y + h - 13, 0xFFCBD5E1, false);
-            }
-        });
-    }
-
-    private MeasuredBlock buildPartMaterialBlock(ManualPage.PartMaterialPage page, int w) {
-        if (page.includeFlightSimulator()) {
-            if (this.flightCalculator == null) {
-                this.flightCalculator = new FlightViabilityCalculatorWidget();
-            }
-            FlightViabilityCalculatorWidget calc = this.flightCalculator;
-            int h = calc.preferredHeight() + 18;
-            return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-                calc.render(g, this.font, x, y, bw, mx, my);
-                int by = y + calc.preferredHeight() + 3;
-                drawActionButton(g, x + 4, by, 128, 13, "Pin Flight Plan to HUD", mx, my);
-                this.activeClickZones.add(new ClickZone(x + 4, by, 128, 13, () -> pinMission(
-                        new ManualReaderAttachment.PinnedMission(
-                                ManualCatalog.ENTRY_MATERIALS_SIMULATOR,
-                                "Flight Plan",
-                                calc.buildPinSummaryLines(),
-                                List.of(),
-                                false
-                        )
-                )));
-            });
-        }
-
-        List<RocketMaterialProfile> profiles = new ArrayList<>();
-        if (page.materialIds().isEmpty()) {
-            profiles.addAll(RocketMaterialRegistry.structuralProfiles());
-        } else {
-            for (ResourceLocation id : page.materialIds()) {
-                RocketMaterialRegistry.getById(id).ifPresent(profiles::add);
-            }
-        }
-        int rowH = 34;
-        int h = 18 + profiles.size() * rowH;
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            if (!page.titleKey().isEmpty()) {
-                g.drawString(this.font, Component.translatable(page.titleKey()), x + 2, y + 2, 0xFFFBBF24, false);
-            }
-            int cy = y + 16;
-            for (RocketMaterialProfile prof : profiles) {
-                g.fill(x, cy, x + bw, cy + rowH - 3, 0xCC0D1829);
-                g.fill(x, cy, x + 2, cy + rowH - 3, 0xFF000000 | (prof.rgbColor() & 0x00FFFFFF));
-                ItemStack icon = RocketMaterialRegistry.createDisplayStack(prof);
-                if (!icon.isEmpty()) {
-                    g.renderFakeItem(icon, x + 5, cy + 7);
-                    if (mx >= x + 5 && mx < x + 21 && my >= cy + 7 && my < cy + 23) {
-                        this.hoveredTooltipStack = icon;
-                    }
-                }
-                g.drawString(this.font, prof.displayName(), x + 25, cy + 4, 0xFFF1F5F9, false);
-                String stats = String.format(Locale.ROOT, "Mass %+.0f%% | %+.0fK | %.2fx atm | %.2fx HP",
-                        prof.massModifier() * 100.0, prof.thermalBonusKelvin(), prof.pressureMultiplier(), prof.integrityMultiplier());
-                g.drawString(this.font, this.font.plainSubstrByWidth(stats, bw - 30), x + 25, cy + 14, 0xFF94A3B8, false);
-                if (!prof.traits().isEmpty()) {
-                    StringBuilder tb = new StringBuilder();
-                    for (RocketMaterialTrait t : prof.traits()) {
-                        if (!tb.isEmpty()) {
-                            tb.append(", ");
-                        }
-                        tb.append(t.displayName());
-                    }
-                    g.drawString(this.font, this.font.plainSubstrByWidth("Trait: " + tb, bw - 30), x + 25, cy + 23, 0xFF38BDF8, false);
-                }
-                cy += rowH;
-            }
-        });
-    }
-
-    private MeasuredBlock buildMultiblockBlock(ManualPage.Multiblock3DPage page, Multiblock3DRendererWidget widget) {
-        int h = widget.preferredHeight() + 18;
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            widget.render(g, this.font, x, y, bw, mx, my);
-            int by = y + widget.preferredHeight() + 3;
-            drawActionButton(g, x + 4, by, 132, 13, "Pin Multiblock to HUD", mx, my);
-            this.activeClickZones.add(new ClickZone(x + 4, by, 132, 13, () -> {
-                ResourceLocation eid = this.selectedEntry != null ? this.selectedEntry.id() : ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD;
-                pinMission(new ManualReaderAttachment.PinnedMission(
-                        eid,
-                        Component.translatable(page.titleKey()).getString(),
-                        widget.materialSummaryLines(),
-                        widget.materialBlockIds(),
-                        false
-                ));
-            }));
-        });
-    }
-
-    private MeasuredBlock buildPlanetStratigraphyBlock(OreStratigraphyChartWidget widget) {
-        int h = widget.preferredHeight();
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            List<Component> tip = new ArrayList<>();
-            widget.render(g, this.font, x, y, bw, mx, my, tip);
-            if (!tip.isEmpty()) {
-                this.hoveredTooltipLines = tip;
-            }
-        });
-    }
-
-    private MeasuredBlock buildFlowchartBlock(ManualPage.FlowchartPage page, int w) {
-        int stepH = 26;
-        int h = 24 + page.steps().size() * stepH + (page.captionKey().isEmpty() ? 0 : 14);
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D1829);
-            g.fill(x, y, x + bw, y + 1, 0xFF38BDF8);
-            g.drawString(this.font, Component.translatable(page.titleKey()), x + 6, y + 5, 0xFF7DD3FC, false);
-
-            int cy = y + 19;
-            for (int i = 0; i < page.steps().size(); i++) {
-                ManualPage.FlowchartPage.FlowStep step = page.steps().get(i);
-                g.fill(x + 6, cy, x + bw - 6, cy + 20, 0xFF132238);
-                g.fill(x + 6, cy, x + 8, cy + 20, step.accentColor());
-                Item item = BuiltInRegistries.ITEM.get(step.iconItem());
-                if (item != Items.AIR) {
-                    ItemStack st = new ItemStack(item);
-                    g.renderFakeItem(st, x + 11, cy + 2);
-                    if (mx >= x + 11 && mx < x + 27 && my >= cy + 2 && my < cy + 18) {
-                        this.hoveredTooltipStack = st;
-                    }
-                }
-                String title = Component.translatable(step.titleKey()).getString();
-                g.drawString(this.font, this.font.plainSubstrByWidth(title, bw - 38), x + 30, cy + 2, 0xFFF1F5F9, false);
-                if (!step.detailKey().isEmpty()) {
-                    String det = Component.translatable(step.detailKey()).getString();
-                    g.drawString(this.font, this.font.plainSubstrByWidth(det, bw - 38), x + 30, cy + 11, 0xFF94A3B8, false);
-                }
-                if (i + 1 < page.steps().size()) {
-                    g.drawString(this.font, "v", x + 16, cy + 19, 0xFF38BDF8, false);
-                }
-                cy += stepH;
-            }
-            if (!page.captionKey().isEmpty()) {
-                g.drawString(this.font, this.font.plainSubstrByWidth(Component.translatable(page.captionKey()).getString(), bw - 12),
-                        x + 6, y + h - 11, 0xFF94A3B8, false);
-            }
-        });
-    }
-
-    private MeasuredBlock buildChecklistBlock(ManualEntry entry, ManualPage.LaunchChecklistPage page, int w) {
-        int h = 36 + page.requirements().size() * 18;
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D1829);
-            g.fill(x, y, x + bw, y + 1, 0xFF38BDF8);
-            String title = Component.translatable(page.titleKey()).getString();
-            g.drawString(this.font, title, x + 6, y + 5, 0xFF7DD3FC, false);
-
-            drawActionButton(g, x + bw - 74, y + 3, 68, 12, "Pin HUD", mx, my);
-            this.activeClickZones.add(new ClickZone(x + bw - 74, y + 3, 68, 12, () -> {
-                List<String> lines = new ArrayList<>();
-                List<ResourceLocation> tracked = new ArrayList<>();
-                for (ManualPage.LaunchChecklistPage.ChecklistRequirement req : page.requirements()) {
-                    lines.add(Component.translatable(req.labelKey()).getString());
-                    if (!req.acceptedItems().isEmpty()) {
-                        tracked.add(req.acceptedItems().get(0));
-                    }
-                }
-                pinMission(new ManualReaderAttachment.PinnedMission(entry.id(), title, lines, tracked, false));
-            }));
-
-            Player player = Minecraft.getInstance().player;
-            int cy = y + 21;
-            for (ManualPage.LaunchChecklistPage.ChecklistRequirement req : page.requirements()) {
-                int owned = 0;
-                ItemStack preview = ItemStack.EMPTY;
-                for (ResourceLocation itemId : req.acceptedItems()) {
-                    Item it = BuiltInRegistries.ITEM.get(itemId);
-                    if (it != Items.AIR) {
-                        if (preview.isEmpty()) {
-                            preview = new ItemStack(it);
-                        }
-                        if (player != null) {
-                            owned += PinnedMissionHudOverlay.countItemInPlayer(player, it);
-                        }
-                    }
-                }
-                boolean ok = owned >= req.minCount();
-                if (!preview.isEmpty()) {
-                    g.pose().pushPose();
-                    g.pose().translate(x + 6, cy - 1, 0);
-                    g.pose().scale(0.75F, 0.75F, 1.0F);
-                    g.renderFakeItem(preview, 0, 0);
-                    g.pose().popPose();
-                }
-                String label = Component.translatable(req.labelKey()).getString();
-                g.drawString(this.font, this.font.plainSubstrByWidth(label, bw - 68), x + 22, cy + 2,
-                        ok ? 0xFF4ADE80 : (req.critical() ? 0xFFFCA5A5 : 0xFFFBBF24), false);
-                String status = ok ? ("✔ " + owned + "/" + req.minCount()) : (req.critical() ? "✖ MISSING" : "○ OPT");
-                g.drawString(this.font, status, x + bw - this.font.width(status) - 6, cy + 2,
-                        ok ? 0xFF4ADE80 : (req.critical() ? 0xFFF87171 : 0xFFFBBF24), false);
-                cy += 18;
-            }
-        });
-    }
-
-    private MeasuredBlock buildLabLogLocationBlock(int w) {
-        List<ResearchNode> filtered = new ArrayList<>();
-        for (ResearchNode node : ResearchCatalog.allNodes()) {
-            if (matchesLabLocationFilter(node, this.labLocationIdx)) {
-                filtered.add(node);
-            }
-        }
-        int h = 42 + filtered.size() * 20;
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D1829);
-            g.fill(x, y, x + bw, y + 1, 0xFFEC4899);
-            g.drawString(this.font, Component.translatable("manual.galacticraft.lablog.header"), x + 6, y + 5, 0xFFF472B6, false);
-
-            // Location filter pill buttons
-            int fx = x + 6;
-            int fy = y + 18;
-            for (int i = 0; i < LAB_LOCATIONS.length; i++) {
-                String loc = LAB_LOCATIONS[i];
-                int pw = this.font.width(loc) + 6;
-                if (fx + pw > x + bw - 4) {
-                    break;
-                }
-                boolean sel = i == this.labLocationIdx;
-                g.fill(fx, fy, fx + pw, fy + 12, sel ? 0xFF831843 : 0xFF132238);
-                g.renderOutline(fx, fy, pw, 12, sel ? 0xFFEC4899 : 0xFF2B4C73);
-                g.drawString(this.font, loc, fx + 3, fy + 2, sel ? 0xFFFFFFFF : 0xFF94A3B8, false);
-                int idx = i;
-                this.activeClickZones.add(new ClickZone(fx, fy, pw, 12, () -> {
-                    this.labLocationIdx = idx;
-                    rebuildLayout();
-                }));
-                fx += pw + 3;
-            }
-
-            Set<ResourceLocation> unlocked = ClientResearchCache.unlockedNodes();
-            int cy = y + 36;
-            for (ResearchNode node : filtered) {
-                boolean done = unlocked.contains(node.id());
-                boolean prereqsOk = true;
-                for (ResourceLocation p : node.prerequisites()) {
-                    if (!unlocked.contains(p)) {
-                        prereqsOk = false;
-                        break;
-                    }
-                }
-                boolean avail = !done && prereqsOk;
-                String icon = done ? "✔" : (avail ? "▶" : "🔒");
-                int color = done ? 0xFF4ADE80 : (avail ? 0xFF38BDF8 : 0xFF64748B);
-
-                g.drawString(this.font, icon, x + 6, cy + 2, color, false);
-                g.drawString(this.font, this.font.plainSubstrByWidth(node.title(), bw - 92), x + 18, cy + 2,
-                        done ? 0xFFD1FAE5 : (avail ? 0xFFF1F5F9 : 0xFF94A3B8), false);
-                String meta = "E" + node.era() + " " + node.spCost() + "SP";
-                g.drawString(this.font, meta, x + bw - this.font.width(meta) - 6, cy + 2, color, false);
-                g.drawString(this.font, this.font.plainSubstrByWidth(node.sourceLabName() + " • " + node.locationRequirement().label(), bw - 26),
-                        x + 18, cy + 11, 0xFF64748B, false);
-
-                List<ManualEntry> linkedEntries = ManualManager.INSTANCE.entriesUnlockedBy(node.id());
-                if (!linkedEntries.isEmpty()) {
-                    ResourceLocation target = linkedEntries.get(0).id();
-                    this.activeClickZones.add(new ClickZone(x + 4, cy, bw - 8, 19, () -> navigateTo(target, true)));
-                }
-                cy += 20;
-            }
-        });
-    }
-
-    private static boolean matchesLabLocationFilter(ResearchNode node, int idx) {
-        if (idx == 0) {
-            return true;
-        }
-        String label = node.locationRequirement().label().toLowerCase(Locale.ROOT);
-        List<ResourceLocation> bodies = node.locationRequirement().allowedBodies();
-        return switch (idx) {
-            case 1 -> label.contains("any") || bodies.contains(GCCelestialBodies.EARTH.location());
-            case 2 -> label.contains("moon") || label.contains("vacuum") || bodies.contains(GCCelestialBodies.MOON.location());
-            case 3 -> label.contains("0.0g") || label.contains("asteroid") || bodies.contains(GCCelestialBodies.ASTEROID.location());
-            case 4 -> label.contains("mars") || bodies.contains(GCCelestialBodies.MARS.location());
-            case 5 -> label.contains("mercury") || bodies.contains(GCCelestialBodies.MERCURY.location());
-            case 6 -> label.contains("venus") || label.contains("hyperbaric") || bodies.contains(GCCelestialBodies.VENUS.location());
-            case 7 -> label.contains("jupiter") || label.contains("saturn") || label.contains("uranus") || label.contains("neptune")
-                    || bodies.contains(GCCelestialBodies.JUPITER.location())
-                    || bodies.contains(GCCelestialBodies.SATURN.location())
-                    || bodies.contains(GCCelestialBodies.URANUS.location())
-                    || bodies.contains(GCCelestialBodies.NEPTUNE.location());
-            default -> true;
-        };
-    }
-
-    private MeasuredBlock buildGlobalIndexBlock(int w) {
-        String normQuery = normalizeForSearch(this.searchQuery);
-        ManualReaderAttachment state = readerState();
-        List<ManualEntry> matches = new ArrayList<>();
-        for (ManualEntry e : ManualManager.INSTANCE.allEntries()) {
-            if (this.filterFavoritesOnly && !state.isFavorite(e.id())) {
-                continue;
-            }
-            if (this.filterUnreadOnly && state.isRead(e.id())) {
-                continue;
-            }
-            if (normQuery.isEmpty() || matchesQuery(e, normQuery)) {
-                matches.add(e);
-            }
-        }
-        String viewerName = RecipeViewerBridge.activeViewerName();
-        int h = 38 + Math.max(1, matches.size()) * 20;
-
-        return new MeasuredBlock(h, (g, x, y, bw, mx, my) -> {
-            g.fill(x, y, x + bw, y + h, 0xCC0D1829);
-            g.fill(x, y, x + bw, y + 1, 0xFF60A5FA);
-            g.drawString(this.font, Component.translatable("manual.galacticraft.index.header", matches.size()), x + 6, y + 5, 0xFF93C5FD, false);
-
-            // Filter toggles
-            drawActionButton(g, x + 6, y + 17, 68, 12, (this.filterFavoritesOnly ? "★ " : "☆ ") + "Favorites", mx, my);
-            this.activeClickZones.add(new ClickZone(x + 6, y + 17, 68, 12, () -> {
-                this.filterFavoritesOnly = !this.filterFavoritesOnly;
-                rebuildLayout();
-            }));
-            drawActionButton(g, x + 78, y + 17, 62, 12, (this.filterUnreadOnly ? "● " : "○ ") + "Unread", mx, my);
-            this.activeClickZones.add(new ClickZone(x + 78, y + 17, 62, 12, () -> {
-                this.filterUnreadOnly = !this.filterUnreadOnly;
-                rebuildLayout();
-            }));
-
-            int cy = y + 34;
-            if (matches.isEmpty()) {
-                g.drawString(this.font, Component.translatable("manual.galacticraft.index.no_results"), x + 8, cy + 2, 0xFF94A3B8, false);
-                return;
-            }
-            for (ManualEntry entry : matches) {
-                boolean unlocked = entry.isUnlocked(ClientResearchCache.unlockedNodes());
-                Item item = BuiltInRegistries.ITEM.get(entry.iconItem());
-                ItemStack stack = item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
-                if (!stack.isEmpty()) {
-                    g.renderFakeItem(stack, x + 6, cy + 1);
-                    if (mx >= x + 6 && mx < x + 22 && my >= cy + 1 && my < cy + 17) {
-                        this.hoveredTooltipStack = stack;
-                    }
-                }
-                String title = (unlocked ? "" : "🔒 ") + Component.translatable(entry.titleKey()).getString();
-                int btnReserve = viewerName.isEmpty() ? 10 : 48;
-                g.drawString(this.font, this.font.plainSubstrByWidth(title, bw - 30 - btnReserve), x + 26, cy + 5,
-                        unlocked ? 0xFFE2E8F0 : 0xFFF59E0B, false);
-                this.activeClickZones.add(new ClickZone(x + 4, cy, bw - btnReserve - 8, 18, () -> navigateTo(entry.id(), true)));
-
-                if (!viewerName.isEmpty() && !stack.isEmpty()) {
-                    int vx = x + bw - 42;
-                    drawActionButton(g, vx, cy + 3, 36, 12, viewerName, mx, my);
-                    this.activeClickZones.add(new ClickZone(vx, cy + 3, 36, 12, () -> RecipeViewerBridge.openRecipeFor(stack)));
-                }
-                cy += 20;
-            }
-        });
-    }
-
-    private static boolean matchesQuery(ManualEntry entry, String normQuery) {
-        String title = normalizeForSearch(Component.translatable(entry.titleKey()).getString());
-        if (title.contains(normQuery) || entry.id().getPath().contains(normQuery)) {
-            return true;
-        }
-        for (ResourceLocation rel : entry.relatedItems()) {
-            if (rel.getPath().contains(normQuery)) {
-                return true;
-            }
-            Item item = BuiltInRegistries.ITEM.get(rel);
-            if (item != Items.AIR && normalizeForSearch(item.getDescription().getString()).contains(normQuery)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String normalizeForSearch(String input) {
-        if (input == null || input.isEmpty()) {
-            return "";
-        }
-        String nfd = Normalizer.normalize(input, Normalizer.Form.NFD);
-        return DIACRITICS.matcher(nfd).replaceAll("").toLowerCase(Locale.ROOT).trim();
-    }
-
-    public static ItemStack pickIngredientStack(Ingredient ingredient) {
-        ItemStack[] items = ingredient.getItems();
-        if (items.length == 0) {
-            return ItemStack.EMPTY;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        long step = (mc != null && mc.level != null) ? (mc.level.getGameTime() / 20L) : 0L;
-        int idx = (int) Math.floorMod(step, items.length);
-        return items[idx];
-    }
-
-    // =========================================================================
-    // RENDERING (SCISSORED VIEWPORT + DEFERRED TOOLTIPS)
-    // =========================================================================
 
     @Override
-    public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.activeClickZones.clear();
-        this.hoveredTooltipStack = null;
-        this.hoveredTooltipLines = null;
-
-        float reveal = AerospaceTabletAnimator.screenRevealAlpha();
-        if (this.searchBox != null) {
-            this.searchBox.setVisible(reveal >= 0.88F);
+    public void render(@NotNull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        this.chromeZones.clear();
+        this.contentZones.clear();
+        this.frameStatusCache.clear();
+        this.pendingTooltip = null;
+        this.researchWidget.resetBounds();
+        for (Multiblock3DRendererWidget mb : this.multiblockWidgets.values()) {
+            mb.resetBounds();
         }
-        if (reveal < 0.04F) {
-            // Let the first-person 3D two-handed tablet raise & camera zoom play cleanly without overlay clutter
+
+        Minecraft mc = this.minecraft;
+        this.animSeconds = GCGuiAnimator.getCalmSeconds(mc != null ? mc.level : null, partialTick);
+        int accent = TabletPreferences.accentColor();
+
+        // Darkened world backdrop
+        g.fill(0, 0, this.width, this.height, 0x99040812);
+
+        // 1. Physical Minecraft Aerospace Datapad Chassis
+        ManualTabletTheme.drawDatapadChassis(g, this.frameX, this.frameY, this.frameW, this.frameH, accent, this.animSeconds);
+
+        // 2. Display Wallpaper (8 real space PNGs OR custom player AstroCam photo!)
+        ResourceLocation customPhotoTex = TabletPhotoAlbumManager.activeCustomWallpaperTexture();
+        ManualTabletTheme.drawWallpaperBackdrop(g, this.dispX, this.dispY, this.dispW, this.dispH, customPhotoTex, accent, this.animSeconds);
+
+        // 3. Status Bar (Time, Current Planet, Era/SP, Signal, Battery)
+        renderStatusBar(g, accent);
+
+        // 4. Active App Body
+        if (this.activeApp == TabletApp.HOME) {
+            renderHomeScreen(g, mouseX, mouseY, accent);
+        } else {
+            renderAppWindowShell(g, mouseX, mouseY, accent);
+        }
+
+        // 5. Floating Hotbar-Style Aerospace Dock
+        renderHotbarDock(g, mouseX, mouseY, accent);
+
+        // 6. Spotlight Search Modal (Ctrl+F) on top of everything
+        if (this.spotlightOpen) {
+            renderSpotlightModal(g, mouseX, mouseY, accent);
+        }
+
+        super.render(g, mouseX, mouseY, partialTick);
+
+        if (this.pendingTooltip != null && !this.pendingTooltip.isEmpty()) {
+            g.renderTooltip(this.font, this.pendingTooltip, mouseX, mouseY);
+        }
+    }
+
+    private void renderStatusBar(GuiGraphics g, int accent) {
+        Minecraft mc = this.minecraft;
+        g.fillGradient(this.dispX, this.dispY, this.dispX + this.dispW, this.dispY + 15, 0xA8040812, 0x20040812);
+
+        long dayTime = (mc != null && mc.level != null) ? mc.level.getDayTime() : 6000L;
+        int hour = (int) (((dayTime / 1000L) + 6) % 24);
+        int min = (int) (((dayTime % 1000L) * 60) / 1000);
+        long sol = (dayTime / 24000L) + 1L;
+        PlanetaryEnvironment env = (mc != null && mc.level != null) ? PlanetaryEnvironment.fromLevel(mc.level) : PlanetaryEnvironment.EARTH;
+        String bodyLabel = Component.translatableWithFallback("planet.galacticraft." + env.id().getPath(), env.displayName()).getString();
+
+        String leftTxt = String.format(Locale.ROOT, "%02d:%02d  Sol %d • %s (%.2fg)", hour, min, sol, bodyLabel, env.gravityG());
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(leftTxt), this.dispX + 7, this.dispY + 4, 0xFFE2E8F0, 0.72F, 0, this.dispW / 2 + 20);
+
+        String eraPill = "ERA " + getCurrentEra() + " • " + ClientResearchCache.sciencePoints() + " SP";
+        int pillW = Math.round(this.font.width(eraPill) * 0.70F) + 10;
+        int pillX = this.dispX + this.dispW - pillW - 28;
+        g.fill(pillX, this.dispY + 3, pillX + pillW, this.dispY + 12, 0xCC0C1422);
+        GCGuiTheme.drawOutline(g, pillX, this.dispY + 3, pillW, 9, ManualTabletTheme.withAlpha(accent, 0x88));
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(eraPill), pillX + pillW / 2, this.dispY + 5, accent, 0.70F, 1, pillW - 4);
+
+        // Battery glyph right
+        int batX = this.dispX + this.dispW - 22;
+        GCGuiTheme.drawOutline(g, batX, this.dispY + 4, 15, 7, 0xCCCBD5E1);
+        g.fill(batX + 2, this.dispY + 6, batX + 12, this.dispY + 9, GCGuiTheme.EMERALD);
+        g.fill(batX + 15, this.dispY + 6, batX + 17, this.dispY + 9, 0xCCCBD5E1);
+    }
+
+    // =========================================================================
+    // HOME SCREEN (2 BEVELED WIDGETS + 3x2 BEVELED 64x64 APP ICONS)
+    // =========================================================================
+    private void renderHomeScreen(GuiGraphics g, int mouseX, int mouseY, int accent) {
+        int leftW = Math.round(this.bodyW * 0.47F);
+        int rightX = this.bodyX + leftW + 10;
+        int rightW = this.bodyW - leftW - 10;
+
+        // Widget 1: Space Program Progression
+        int w1H = Math.round(this.bodyH * 0.62F);
+        boolean w1Hov = inRect(mouseX, mouseY, this.bodyX, this.bodyY + 2, leftW, w1H);
+        ManualTabletTheme.drawBevelPane(g, this.bodyX, this.bodyY + 2, leftW, w1H, 0xC40B121E, w1Hov ? accent : 0x667DA5D2);
+        int frontierIdx = computeFrontierStageIndex();
+        ManualProgressionCatalog.PlanetStage stage = ManualProgressionCatalog.stages().get(frontierIdx);
+        int totalDone = countCompletedMissionsTotal();
+        int totalAll = ManualProgressionCatalog.totalMissionCount();
+        int pct = totalAll > 0 ? Math.round((totalDone * 100.0F) / totalAll) : 0;
+
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(stage.code() + " • " + stage.label()), this.bodyX + 8, this.bodyY + 8, accent, 0.72F, 0, leftW - 44);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(stage.twist()), this.bodyX + 8, this.bodyY + 17, 0xFFFFFFFF, 0.78F, 0, leftW - 40);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(pct + "%"), this.bodyX + leftW - 8, this.bodyY + 10, GCGuiTheme.EMERALD, 0.76F, 2, 32);
+
+        // Mini orbit rail (6 dots)
+        int railY = this.bodyY + 32;
+        g.fill(this.bodyX + 12, railY + 3, this.bodyX + leftW - 12, railY + 5, 0x33FFFFFF);
+        int dots = 6;
+        int stepX = Math.max(12, (leftW - 28) / (dots - 1));
+        for (int i = 0; i < dots; i++) {
+            int dx = this.bodyX + 14 + i * stepX;
+            boolean done = isStageComplete(i);
+            boolean now = i == frontierIdx;
+            int col = done ? GCGuiTheme.EMERALD : (now ? accent : 0xFF334155);
+            g.fill(dx - 4, railY, dx + 4, railY + 8, now ? col : 0xFF0E1726);
+            GCGuiTheme.drawOutline(g, dx - 4, railY, 8, 8, col);
+        }
+
+        // Next 3 concrete missions inside widget
+        int my = this.bodyY + 46;
+        List<ManualProgressionCatalog.MissionNode> preview = collectPreviewMissions(stage, 3);
+        for (ManualProgressionCatalog.MissionNode nd : preview) {
+            if (my + 15 > this.bodyY + w1H - 12) {
+                break;
+            }
+            MissionStatus st = evaluateMissionStatus(nd);
+            boolean rowHov = inRect(mouseX, mouseY, this.bodyX + 7, my, leftW - 14, 14);
+            int bg = st == MissionStatus.AVAILABLE ? ManualTabletTheme.withAlpha(accent, rowHov ? 0x48 : 0x2E) : (rowHov ? 0x44FFFFFF : 0x66060B14);
+            g.fill(this.bodyX + 7, my, this.bodyX + leftW - 7, my + 14, bg);
+            GCGuiTheme.drawOutline(g, this.bodyX + 7, my, leftW - 14, 14, st == MissionStatus.AVAILABLE ? accent : 0x33FFFFFF);
+            String sym = st == MissionStatus.DONE ? "✔" : (st == MissionStatus.AVAILABLE ? "▶" : "·");
+            int sCol = st == MissionStatus.DONE ? GCGuiTheme.EMERALD : (st == MissionStatus.AVAILABLE ? accent : GCGuiTheme.AMBER);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(sym + " " + nd.title()), this.bodyX + 11, my + 4, sCol, 0.68F, 0, leftW - 26);
+            this.contentZones.add(new ClickZone(this.bodyX + 7, my, leftW - 14, 14, () -> {
+                this.solarSelectedStageIdx = nd.stageIdx();
+                this.selectedMissionId = nd.id();
+                this.solarDrawerOpen = true;
+                navigateTo(TabletApp.PROGRESSION);
+            }));
+            my += 16;
+        }
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(totalDone + "/" + totalAll + " missões  •  Abrir Mapa ›"), this.bodyX + 8, this.bodyY + w1H - 10, 0xFF94A3B8, 0.66F, 0, leftW - 16);
+        this.contentZones.add(new ClickZone(this.bodyX, this.bodyY + 2, leftW, w1H, () -> {
+            this.solarDrawerOpen = false;
+            navigateTo(TabletApp.PROGRESSION);
+        }));
+
+        // Widget 2: Current Planet with live shaded 3D Voxel Planet Cube!
+        int w2Y = this.bodyY + w1H + 7;
+        int w2H = Math.max(44, this.bodyH - w1H - 9);
+        boolean w2Hov = inRect(mouseX, mouseY, this.bodyX, w2Y, leftW, w2H);
+        ManualTabletTheme.drawBevelPane(g, this.bodyX, w2Y, leftW, w2H, 0xC40B121E, w2Hov ? accent : 0x667DA5D2);
+        Minecraft mc = this.minecraft;
+        PlanetaryEnvironment curEnv = (mc != null && mc.level != null) ? PlanetaryEnvironment.fromLevel(mc.level) : PlanetaryEnvironment.EARTH;
+        String curPath = curEnv.id().getPath();
+        String curName = Component.translatableWithFallback("planet.galacticraft." + curPath, curEnv.displayName()).getString();
+
+        int cubeBox = Math.min(38, w2H - 10);
+        int cbx = this.bodyX + 7;
+        int cby = w2Y + (w2H - cubeBox) / 2;
+        g.fill(cbx, cby, cbx + cubeBox, cby + cubeBox, 0xBB050A14);
+        GCGuiTheme.drawOutline(g, cbx, cby, cubeBox, cubeBox, 0x557DA5D2);
+        PlanetVoxelCubeRenderer.renderPlanetCube(g, this.font, curPath, cbx + cubeBox * 0.5F, cby + cubeBox * 0.5F + 1.0F, cubeBox * 0.28F, 0.785F + this.animSeconds * 0.35F, true, false);
+
+        int tx = cbx + cubeBox + 8;
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(curName), tx, w2Y + 8, 0xFFFFFFFF, 0.84F, 0, leftW - cubeBox - 46);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.home.here"), this.bodyX + leftW - 8, w2Y + 9, GCGuiTheme.EMERALD, 0.68F, 2, 34);
+        String statsLine = String.format(Locale.ROOT, "%.2fg • %.2f atm", curEnv.gravityG(), curEnv.pressureAtm());
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(statsLine), tx, w2Y + 20, 0xFFCBD5E1, 0.68F, 0, leftW - cubeBox - 18);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.home.open_atlas_3d"), tx, w2Y + 30, accent, 0.64F, 0, leftW - cubeBox - 18);
+        this.contentZones.add(new ClickZone(this.bodyX, w2Y, leftW, w2H, () -> openPlanetInspectorByPath(curPath)));
+
+        // Right 3x2 App Launcher Grid (6 crisp Minecraft beveled 64x64 PNG icons)
+        record AppTile(TabletApp app, ResourceLocation icon, String labelKey, @Nullable String badge) {}
+        int photosCount = TabletPhotoAlbumManager.photos().size();
+        List<AppTile> tiles = List.of(
+                new AppTile(TabletApp.PROGRESSION, ManualTabletTheme.ICON_ROUTE, "manual.galacticraft.app.progression", String.valueOf(countStageRemaining(frontierIdx))),
+                new AppTile(TabletApp.ATLAS, ManualTabletTheme.ICON_ATLAS, "manual.galacticraft.app.atlas", null),
+                new AppTile(TabletApp.WORKSHOP, ManualTabletTheme.ICON_MACHINES, "manual.galacticraft.app.workshop", null),
+                new AppTile(TabletApp.CAMERA, ManualTabletTheme.ICON_CAMERA, "manual.galacticraft.app.camera", photosCount > 0 ? String.valueOf(photosCount) : null),
+                new AppTile(TabletApp.RESEARCH, ManualTabletTheme.ICON_LAB, "manual.galacticraft.app.research", ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount()),
+                new AppTile(TabletApp.SETTINGS, ManualTabletTheme.ICON_SETTINGS, "manual.galacticraft.app.settings", null)
+        );
+
+        int iconSize = Mth.clamp(Math.min(rightW / 4, this.bodyH / 3 - 12), 26, 40);
+        int cellW = rightW / 3;
+        int cellH = this.bodyH / 2;
+        for (int i = 0; i < tiles.size(); i++) {
+            AppTile t = tiles.get(i);
+            int col = i % 3;
+            int row = i / 3;
+            int cx = rightX + col * cellW + cellW / 2;
+            int cy = this.bodyY + row * cellH + cellH / 2 - 4;
+            int ix = cx - iconSize / 2;
+            int iy = cy - iconSize / 2;
+            boolean hov = inRect(mouseX, mouseY, ix - 4, iy - 4, iconSize + 8, iconSize + 18);
+            int lift = hov ? -2 : 0;
+            ManualTabletTheme.drawAppIconTile(g, t.icon(), ix, iy + lift, iconSize, false, hov, accent);
+
+            if (t.badge() != null && !t.badge().isEmpty()) {
+                int bw = Math.max(12, Math.round(this.font.width(t.badge()) * 0.62F) + 6);
+                int bx = ix + iconSize - bw + 3;
+                int by = iy + lift - 3;
+                g.fill(bx, by, bx + bw, by + 10, 0xFF0284C7);
+                GCGuiTheme.drawOutline(g, bx, by, bw, 10, 0xFF7DD3FC);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(t.badge()), bx + bw / 2, by + 2, 0xFFFFFFFF, 0.62F, 1, bw - 2);
+            }
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(t.labelKey()), cx, iy + iconSize + 4 + lift, 0xFFFFFFFF, 0.70F, 1, cellW - 4);
+            this.contentZones.add(new ClickZone(ix - 6, iy - 4, iconSize + 12, iconSize + 18, () -> {
+                if (t.app() == TabletApp.PROGRESSION) {
+                    this.solarDrawerOpen = false;
+                }
+                navigateTo(t.app());
+            }));
+        }
+    }
+
+    // =========================================================================
+    // APP WINDOW SHELL + TOP BAR
+    // =========================================================================
+    private void renderAppWindowShell(GuiGraphics g, int mouseX, int mouseY, int accent) {
+        ManualTabletTheme.drawBevelPane(g, this.bodyX, this.bodyY, this.bodyW, this.bodyH, 0xEA0A111D, 0x887DA5D2);
+
+        // Top Bar (height 20px)
+        int topH = 20;
+        g.fill(this.bodyX + 1, this.bodyY + 1, this.bodyX + this.bodyW - 1, this.bodyY + topH, 0xDD070C16);
+        g.fill(this.bodyX + 1, this.bodyY + topH, this.bodyX + this.bodyW - 1, this.bodyY + topH + 1, 0x557DA5D2);
+
+        // Back button
+        int backW = 42;
+        boolean backHov = inRect(mouseX, mouseY, this.bodyX + 5, this.bodyY + 3, backW, 14);
+        ManualTabletTheme.drawActionButton(g, this.bodyX + 5, this.bodyY + 3, backW, 14, backHov, false, accent);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.back"), this.bodyX + 5 + backW / 2, this.bodyY + 7, 0xFFF8FAFC, 0.70F, 1, backW - 4);
+        this.chromeZones.add(new ClickZone(this.bodyX + 5, this.bodyY + 3, backW, 14, this::navigateBack));
+
+        Component title = switch (this.activeApp) {
+            case PROGRESSION -> Component.translatable("manual.galacticraft.app.progression");
+            case ATLAS -> Component.translatable("manual.galacticraft.app.atlas");
+            case PLANET_INSPECTOR -> Component.translatable("manual.galacticraft.atlas.inspector_title");
+            case WORKSHOP -> Component.translatable("manual.galacticraft.app.workshop");
+            case CAMERA -> Component.translatable("manual.galacticraft.app.camera");
+            case RESEARCH -> Component.translatable("manual.galacticraft.app.research");
+            case SETTINGS -> Component.translatable("manual.galacticraft.app.settings");
+            default -> Component.translatable("manual.galacticraft.title");
+        };
+        GCGuiTheme.drawScaledText(g, this.font, title, this.bodyX + backW + 12, this.bodyY + 7, 0xFFFFFFFF, 0.80F, 0, this.bodyW - backW - 120);
+
+        // Right topbar slot: Camera/Gallery toggle when in CAMERA, otherwise Spotlight button
+        if (this.activeApp == TabletApp.CAMERA) {
+            int segW = 104;
+            int segX = this.bodyX + this.bodyW - segW - 5;
+            boolean camHov = inRect(mouseX, mouseY, segX, this.bodyY + 3, 50, 14);
+            boolean galHov = inRect(mouseX, mouseY, segX + 52, this.bodyY + 3, 52, 14);
+            ManualTabletTheme.drawActionButton(g, segX, this.bodyY + 3, 50, 14, camHov, !this.cameraGalleryMode, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.tab_camera"), segX + 25, this.bodyY + 7, 0xFFFFFFFF, 0.68F, 1, 46);
+            ManualTabletTheme.drawActionButton(g, segX + 52, this.bodyY + 3, 52, 14, galHov, this.cameraGalleryMode, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.tab_gallery"), segX + 78, this.bodyY + 7, 0xFFFFFFFF, 0.68F, 1, 48);
+            this.chromeZones.add(new ClickZone(segX, this.bodyY + 3, 50, 14, () -> {
+                this.cameraGalleryMode = false;
+                this.selectedPhotoId = null;
+            }));
+            this.chromeZones.add(new ClickZone(segX + 52, this.bodyY + 3, 52, 14, () -> this.cameraGalleryMode = true));
+        } else {
+            int sBtnW = 54;
+            int sBtnX = this.bodyX + this.bodyW - sBtnW - 5;
+            boolean sHov = inRect(mouseX, mouseY, sBtnX, this.bodyY + 3, sBtnW, 14);
+            ManualTabletTheme.drawActionButton(g, sBtnX, this.bodyY + 3, sBtnW, 14, sHov, false, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.search.btn"), sBtnX + sBtnW / 2, this.bodyY + 7, 0xFFE2E8F0, 0.68F, 1, sBtnW - 4);
+            this.chromeZones.add(new ClickZone(sBtnX, this.bodyY + 3, sBtnW, 14, () -> setSpotlightOpen(true)));
+        }
+
+        int cx = this.bodyX + 6;
+        int cy = this.bodyY + topH + 5;
+        int cw = this.bodyW - 12;
+        int ch = Math.max(40, this.bodyH - topH - 10);
+
+        switch (this.activeApp) {
+            case PROGRESSION -> renderProgressionApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case ATLAS -> renderAtlasApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case PLANET_INSPECTOR -> renderPlanetInspectorApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case WORKSHOP -> renderWorkshopApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case CAMERA -> renderCameraApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case RESEARCH -> {
+                this.researchWidget.render(g, this.font, cx, cy, cw, ch, mouseX, mouseY, this.animSeconds);
+                this.pendingTooltip = this.researchWidget.takeTooltip();
+            }
+            case SETTINGS -> renderSettingsApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            default -> {
+            }
+        }
+    }
+
+    // =========================================================================
+    // APP 1: PROGRESSION — SOLAR SYSTEM MAP + SLIDE-OUT TECH TREE SIDE DRAWER
+    // =========================================================================
+    private void renderProgressionApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        int drawerW = this.solarDrawerOpen ? Math.max(150, Math.round(w * 0.50F)) : 0;
+        int mapW = this.solarDrawerOpen ? (w - drawerW - 6) : w;
+        int frontierIdx = computeFrontierStageIndex();
+
+        // LEFT / FULL: Interactive Solar System Map
+        ManualTabletTheme.drawBevelPane(g, x, y, mapW, h, 0xEE040814, 0x667DA5D2);
+        g.flush();
+        g.enableScissor(x + 1, y + 1, x + mapW - 1, y + h - 1);
+        try {
+            GCGuiTheme.drawStarfield(g, x + 2, y + 2, mapW - 4, h - 4, 19, 55, this.animSeconds);
+            float sunX = x - mapW * 0.04F;
+            float sunY = y + h * 0.52F;
+            // Warm glowing Sun on left edge
+            GCGuiTheme.drawEllipseOutline(g, sunX, sunY, 22, 22, 0.0F, 24, 0x44FBBF24);
+            GCGuiTheme.drawEllipseOutline(g, sunX, sunY, 14, 14, 0.0F, 20, 0xCCFDE047);
+
+            List<ManualProgressionCatalog.PlanetStage> stages = ManualProgressionCatalog.stages();
+            int[] px = new int[stages.size()];
+            int[] py = new int[stages.size()];
+            for (int i = 0; i < stages.size(); i++) {
+                ManualProgressionCatalog.PlanetStage st = stages.get(i);
+                px[i] = x + Math.round(st.solarX() * mapW);
+                py[i] = y + Math.round(st.solarY() * h);
+                float r = (float) Math.hypot(px[i] - sunX, py[i] - sunY);
+                GCGuiTheme.drawEllipseArc(g, sunX, sunY, r, r, 0.0F, -0.82F, 0.82F, 24, i == 4, i == 4 ? 0x38CBD5E1 : 0x2238BDF8);
+            }
+
+            // Progression path segments connecting planets in order
+            for (int i = 0; i < stages.size() - 1; i++) {
+                boolean done = isStageComplete(i);
+                boolean active = i == frontierIdx;
+                int segCol = done ? 0xCC34D399 : (active ? ManualTabletTheme.withAlpha(accent, 0xDD) : 0x4494A3B8);
+                GCGuiTheme.drawSegment(g, px[i], py[i], px[i + 1], py[i + 1], active ? 2 : 1, segCol);
+            }
+
+            // 8 Spinning 3D Voxel Planet Cubes + Badges + Little Spaceship
+            int boxSz = this.solarDrawerOpen ? 24 : 30;
+            for (int i = 0; i < stages.size(); i++) {
+                ManualProgressionCatalog.PlanetStage st = stages.get(i);
+                int cx = px[i];
+                int cy = py[i];
+                int rem = countStageRemaining(i);
+                boolean done = rem == 0;
+                boolean here = i == frontierIdx;
+                boolean sel = this.solarDrawerOpen && i == this.solarSelectedStageIdx;
+                boolean hov = inRect(mouseX, mouseY, cx - boxSz / 2 - 2, cy - boxSz / 2 - 2, boxSz + 4, boxSz + 14);
+
+                int borderCol = sel ? 0xFFFFFFFF : (done ? GCGuiTheme.EMERALD : (here ? accent : (hov ? 0xFF93C5FD : 0xFF475569)));
+                g.fill(cx - boxSz / 2, cy - boxSz / 2, cx + boxSz / 2, cy + boxSz / 2, 0xCC070D1A);
+                GCGuiTheme.drawOutline(g, cx - boxSz / 2, cy - boxSz / 2, boxSz, boxSz, borderCol);
+
+                PlanetVoxelCubeRenderer.renderPlanetCube(
+                        g, this.font, st.planetVisualId(), cx, cy + 1.0F, boxSz * 0.28F,
+                        0.785F + this.animSeconds * 0.34F + i * 0.5F, true, false
+                );
+
+                // Badge corner
+                String bTxt = done ? "✔" : String.valueOf(rem);
+                int bCol = done ? GCGuiTheme.EMERALD : accent;
+                g.fill(cx + boxSz / 2 - 9, cy + boxSz / 2 - 8, cx + boxSz / 2 + 1, cy + boxSz / 2 + 1, bCol);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(bTxt), cx + boxSz / 2 - 4, cy + boxSz / 2 - 6, 0xFF041320, 0.58F, 1, 10);
+
+                // Planet short label below
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(st.shortLabel()), cx, cy + boxSz / 2 + 3, sel ? accent : 0xFFE2E8F0, 0.64F, 1, 46);
+
+                // Animated little spaceship hovering above player's frontier planet
+                if (here) {
+                    int bob = Math.round(Mth.sin(this.animSeconds * 3.0F) * 2.0F);
+                    RenderSystem.enableBlend();
+                    RenderSystem.defaultBlendFunc();
+                    g.blit(ManualTabletTheme.MINI_SHIP, cx - 7, cy - boxSz / 2 - 15 + bob, 14, 14, 0, 0, 32, 32, 32, 32);
+                    RenderSystem.disableBlend();
+                }
+
+                final int stageIndex = i;
+                addClampedZone(this.contentZones, cx - boxSz / 2 - 2, cy - boxSz / 2 - 2, boxSz + 4, boxSz + 14, x, y, mapW, h, () -> {
+                    this.solarSelectedStageIdx = stageIndex;
+                    this.solarDrawerOpen = true;
+                    this.selectedMissionId = pickDefaultMissionForStage(stages.get(stageIndex));
+                    this.missionDetailScroll = 0.0F;
+                });
+            }
+
+            // Top & bottom hint pills inside solar map
+            int totalDone = countCompletedMissionsTotal();
+            int totalAll = ManualProgressionCatalog.totalMissionCount();
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(totalDone + "/" + totalAll + " missões"), x + 7, y + 5, GCGuiTheme.EMERALD, 0.68F, 0, mapW - 14);
+            Component bottomHint = Component.translatable(this.solarDrawerOpen
+                    ? "manual.galacticraft.prog.hint_open"
+                    : "manual.galacticraft.prog.hint_closed");
+            GCGuiTheme.drawScaledText(g, this.font, bottomHint, x + 7, y + h - 10, 0xFF94A3B8, 0.62F, 0, mapW - 14);
+            g.flush();
+        } finally {
+            g.disableScissor();
+        }
+
+        // RIGHT SLIDE-OUT DRAWER: Planet Tech Tree (Top Half) + Compact Mission Detail (Bottom Half)
+        if (this.solarDrawerOpen) {
+            int dx = x + mapW + 6;
+            renderProgressionSideDrawer(g, dx, y, drawerW, h, mouseX, mouseY, accent);
+        }
+    }
+
+    private void renderProgressionSideDrawer(GuiGraphics g, int dx, int dy, int dw, int dh, int mouseX, int mouseY, int accent) {
+        ManualProgressionCatalog.PlanetStage stage = ManualProgressionCatalog.stages().get(Mth.clamp(this.solarSelectedStageIdx, 0, ManualProgressionCatalog.stages().size() - 1));
+        ManualTabletTheme.drawBevelPane(g, dx, dy, dw, dh, 0xEE0B1322, accent);
+
+        // Header (24px)
+        int done = stage.nodes().size() - countStageRemaining(this.solarSelectedStageIdx);
+        float pct = stage.nodes().isEmpty() ? 1.0F : (float) done / stage.nodes().size();
+        g.fill(dx + 1, dy + 1, dx + dw - 1, dy + 24, 0xDD070D19);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(stage.label() + " (" + done + "/" + stage.nodes().size() + ")"), dx + 7, dy + 4, 0xFFFFFFFF, 0.78F, 0, dw - 44);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(stage.twist()), dx + 7, dy + 14, accent, 0.64F, 0, dw - 44);
+        ManualTabletTheme.drawProgressRing(g, dx + dw - 28, dy + 12, 8.0F, pct, pct >= 0.99F ? GCGuiTheme.EMERALD : accent);
+
+        // Close drawer [X]
+        int clX = dx + dw - 16;
+        boolean clHov = inRect(mouseX, mouseY, clX, dy + 5, 12, 12);
+        ManualTabletTheme.drawActionButton(g, clX, dy + 5, 12, 12, clHov, false, 0xFFF87171);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal("x"), clX + 6, dy + 8, 0xFFE2E8F0, 0.68F, 1, 10);
+        this.contentZones.add(new ClickZone(clX, dy + 5, 12, 12, () -> this.solarDrawerOpen = false));
+
+        // Top Half: Planet Branching Tech Tree (FTB Quests / Advancements style!)
+        int treeY = dy + 25;
+        int treeH = Math.max(66, Math.round((dh - 25) * 0.48F));
+        g.fill(dx + 2, treeY, dx + dw - 2, treeY + treeH, 0xFF060B15);
+        g.fill(dx + 2, treeY + treeH, dx + dw - 2, treeY + treeH + 1, 0x557DA5D2);
+
+        Map<String, ManualProgressionCatalog.MissionNode> stageMap = new HashMap<>();
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            stageMap.put(nd.id(), nd);
+        }
+
+        // Draw prerequisite connectors inside this planet's tree
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            int bx = dx + 10 + Math.round((nd.gx() / 100.0F) * (dw - 20));
+            int by = treeY + 10 + Math.round((nd.gy() / 100.0F) * (treeH - 22));
+            MissionStatus bSt = evaluateMissionStatus(nd);
+            for (String reqId : nd.prerequisites()) {
+                ManualProgressionCatalog.MissionNode pre = stageMap.get(reqId);
+                if (pre == null) {
+                    continue;
+                }
+                int ax = dx + 10 + Math.round((pre.gx() / 100.0F) * (dw - 20));
+                int ay = treeY + 10 + Math.round((pre.gy() / 100.0F) * (treeH - 22));
+                int lCol = bSt == MissionStatus.DONE ? GCGuiTheme.EMERALD : (bSt == MissionStatus.AVAILABLE ? accent : 0x5594A3B8);
+                GCGuiTheme.drawSegment(g, ax, ay, bx, by, bSt == MissionStatus.LOCKED ? 1 : 2, lCol);
+            }
+        }
+
+        // Draw clickable quest nodes
+        ManualProgressionCatalog.MissionNode selected = stageMap.getOrDefault(this.selectedMissionId, stage.nodes().getFirst());
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            int nx = dx + 10 + Math.round((nd.gx() / 100.0F) * (dw - 20));
+            int ny = treeY + 10 + Math.round((nd.gy() / 100.0F) * (treeH - 22));
+            int nSz = nd.major() ? 18 : 15;
+            MissionStatus st = evaluateMissionStatus(nd);
+            boolean isSel = nd.id().equals(selected.id());
+            boolean hov = inRect(mouseX, mouseY, nx - nSz / 2 - 1, ny - nSz / 2 - 1, nSz + 2, nSz + 2);
+
+            int fillCol = st == MissionStatus.DONE ? 0xFF0E3427 : (st == MissionStatus.AVAILABLE ? 0xFF0F2D49 : 0xFF121A29);
+            int bordCol = isSel ? 0xFFFFFFFF : (st == MissionStatus.DONE ? GCGuiTheme.EMERALD : (st == MissionStatus.AVAILABLE ? accent : 0xFF475569));
+            if (nd.major()) {
+                GCGuiTheme.drawOutline(g, nx - nSz / 2 - 2, ny - nSz / 2 - 2, nSz + 4, nSz + 4, 0x66FACC15);
+            }
+            g.fill(nx - nSz / 2, ny - nSz / 2, nx + nSz / 2, ny + nSz / 2, fillCol);
+            GCGuiTheme.drawOutline(g, nx - nSz / 2, ny - nSz / 2, nSz, nSz, bordCol);
+
+            Item iconItem = BuiltInRegistries.ITEM.get(nd.iconItemId());
+            float iScale = nd.major() ? 0.72F : 0.62F;
+            g.pose().pushPose();
+            g.pose().translate(nx - 8.0F * iScale, ny - 8.0F * iScale, 0);
+            g.pose().scale(iScale, iScale, 1.0F);
+            g.renderFakeItem(new ItemStack(iconItem == Items.AIR ? Items.COMPASS : iconItem), 0, 0);
+            g.pose().popPose();
+
+            if (hov) {
+                this.pendingTooltip = List.of(Component.literal(nd.title()).getVisualOrderText());
+            }
+            this.contentZones.add(new ClickZone(nx - nSz / 2 - 2, ny - nSz / 2 - 2, nSz + 4, nSz + 4, () -> {
+                this.selectedMissionId = nd.id();
+                this.missionDetailScroll = 0.0F;
+            }));
+        }
+
+        // Bottom Half: Compact Selected Mission Detail Card
+        int detY = treeY + treeH + 4;
+        int detH = Math.max(40, dy + dh - detY - 4);
+        MissionStatus selSt = evaluateMissionStatus(selected);
+        int stCol = selSt == MissionStatus.DONE ? GCGuiTheme.EMERALD : (selSt == MissionStatus.AVAILABLE ? accent : GCGuiTheme.AMBER);
+        String stLabel = selSt == MissionStatus.DONE ? "✔ CONCLUÍDA" : (selSt == MissionStatus.AVAILABLE ? "▶ DISPONÍVEL" : "🔒 BLOQUEADA");
+
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(stLabel), dx + 7, detY, stCol, 0.64F, 0, dw - 14);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.title()), dx + 7, detY + 9, 0xFFFFFFFF, 0.76F, 0, dw - 14);
+
+        int cy = detY + 21;
+        // Live checklist items (checks REAL player inventory + ClientResearchCache!)
+        for (ManualProgressionCatalog.CheckItem item : selected.checklist()) {
+            if (cy + 11 > dy + dh - 26) {
+                break;
+            }
+            int owned = evaluateCheckProgress(item);
+            boolean ok = owned >= item.needCount();
+            int rowCol = ok ? GCGuiTheme.EMERALD : (item.critical() ? 0xFFFCA5A5 : 0xFFCBD5E1);
+            g.fill(dx + 6, cy, dx + dw - 6, cy + 10, 0x5508101E);
+            String prefix = ok ? "✔ " : (item.critical() ? "! " : "○ ");
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(prefix + item.label()), dx + 9, cy + 2, rowCol, 0.64F, 0, dw - 44);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(Math.min(owned, item.needCount()) + "/" + item.needCount()), dx + dw - 9, cy + 2, ok ? GCGuiTheme.EMERALD : GCGuiTheme.AMBER, 0.64F, 2, 26);
+            cy += 12;
+        }
+
+        if (cy + 18 < dy + dh - 22) {
+            g.fill(dx + 6, cy, dx + 8, cy + 12, GCGuiTheme.AMBER);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.whyGate()), dx + 11, cy + 2, 0xFFCBD5E1, 0.62F, 0, dw - 18);
+            cy += 14;
+        }
+        if (cy + 10 < dy + dh - 20) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("✦ " + selected.unlocksToy()), dx + 7, cy, 0xFFA7F3D0, 0.62F, 0, dw - 14);
+        }
+
+        // Bottom action buttons: Primary Action + Pin HUD
+        int btnY = dy + dh - 19;
+        int pinW = 36;
+        int actW = Math.max(40, dw - pinW - 16);
+        boolean actHov = inRect(mouseX, mouseY, dx + 6, btnY, actW, 14);
+        ManualTabletTheme.drawActionButton(g, dx + 6, btnY, actW, 14, actHov, true, accent);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(selected.actionLabel()), dx + 6 + actW / 2, btnY + 4, 0xFFFFFFFF, 0.68F, 1, actW - 6);
+        this.contentZones.add(new ClickZone(dx + 6, btnY, actW, 14, () -> executeMissionAction(selected)));
+
+        int pinX = dx + 10 + actW;
+        boolean pinHov = inRect(mouseX, mouseY, pinX, btnY, pinW, 14);
+        ManualTabletTheme.drawActionButton(g, pinX, btnY, pinW, 14, pinHov, false, accent);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal("📌 HUD"), pinX + pinW / 2, btnY + 4, 0xFFE2E8F0, 0.66F, 1, pinW - 4);
+        this.contentZones.add(new ClickZone(pinX, btnY, pinW, 14, () -> pinMissionToHud(selected)));
+    }
+
+    // =========================================================================
+    // APP 2: ATLAS ESTELAR (3D VOXEL PLANET GRID + ISOMETRIC INSPECTOR)
+    // =========================================================================
+    private void renderAtlasApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        List<ManualEntry> entries = ManualManager.INSTANCE.entriesForTab(ManualTab.ATLAS);
+        Minecraft mc = this.minecraft;
+        String currentBodyPath = (mc != null && mc.level != null) ? PlanetaryEnvironment.fromLevel(mc.level).id().getPath() : "earth";
+
+        int cols = w >= 380 ? 4 : (w >= 260 ? 3 : 2);
+        int gap = 6;
+        int cardW = (w - gap * (cols - 1) - 8) / cols;
+        int cardH = 56;
+        int rows = (entries.size() + cols - 1) / cols;
+        int totalH = rows * (cardH + gap);
+        float maxScroll = Math.max(0.0F, totalH - h);
+        this.atlasGridScroll = Mth.clamp(this.atlasGridScroll, 0.0F, maxScroll);
+
+        g.flush();
+        g.enableScissor(x, y, x + w, y + h);
+        try {
+            for (int i = 0; i < entries.size(); i++) {
+                ManualEntry entry = entries.get(i);
+                Optional<ManualPage.PlanetStratigraphyPage> stratOpt = findStratigraphyPage(entry);
+                String bodyPath = stratOpt.map(p -> p.bodyId().getPath()).orElse("moon");
+                ResourceLocation bodyId = stratOpt.map(ManualPage.PlanetStratigraphyPage::bodyId).orElse(PlanetaryEnvironment.MOON.id());
+
+                int col = i % cols;
+                int row = i / cols;
+                int cx = x + col * (cardW + gap);
+                int cy = y + row * (cardH + gap) - Math.round(this.atlasGridScroll);
+                if (cy + cardH < y || cy > y + h) {
+                    continue;
+                }
+
+                boolean isHere = bodyPath.equalsIgnoreCase(currentBodyPath) || ("overworld".equals(currentBodyPath) && "earth".equals(bodyPath));
+                PlanetarySurveyPrecision prec = PlanetarySurveyPrecision.evaluateLive(bodyId);
+                boolean discovered = isHere || prec.precisionPct() > 25 || "earth".equals(bodyPath);
+                boolean hov = inRect(mouseX, mouseY, cx, cy, cardW, cardH) && inRect(mouseX, mouseY, x, y, w, h);
+
+                ManualTabletTheme.drawBevelPane(g, cx, cy, cardW, cardH, hov ? 0xE618263C : 0xCC0D1727, isHere ? GCGuiTheme.EMERALD : (discovered ? (hov ? accent : 0x667DA5D2) : 0x88F59E0B));
+
+                int cubeSz = 30;
+                g.fill(cx + 5, cy + 5, cx + 5 + cubeSz, cy + 5 + cubeSz, 0xCC050A14);
+                GCGuiTheme.drawOutline(g, cx + 5, cy + 5, cubeSz, cubeSz, 0x447DA5D2);
+                PlanetVoxelCubeRenderer.renderPlanetCube(
+                        g, this.font, bodyPath, cx + 5 + cubeSz * 0.5F, cy + 5 + cubeSz * 0.5F + 1.0F,
+                        cubeSz * 0.28F, 0.785F + this.animSeconds * 0.30F + i * 0.35F, discovered, false
+                );
+
+                String title = Component.translatable(entry.titleKey()).getString();
+                int tx = cx + 10 + cubeSz;
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(title), tx, cy + 7, 0xFFFFFFFF, 0.74F, 0, cardW - cubeSz - 14);
+                String status = isHere ? "AQUI" : (discovered ? prec.precisionPct() + "%" : "?");
+                int sCol = isHere ? GCGuiTheme.EMERALD : (discovered ? accent : GCGuiTheme.AMBER);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(status), tx, cy + 18, sCol, 0.68F, 0, cardW - cubeSz - 14);
+
+                ManualTabletTheme.drawProgressBar(g, cx + 5, cy + cardH - 11, cardW - 10, 5, prec.precisionPct() / 100.0F, prec.precisionPct() >= 100 ? GCGuiTheme.EMERALD : sCol);
+
+                addClampedZone(this.contentZones, cx, cy, cardW, cardH, x, y, w, h, () -> {
+                    this.selectedAtlasEntryId = entry.id();
+                    this.planetRightScroll = 0.0F;
+                    this.planetInspectorYawOffset = 0.0F;
+                    navigateTo(TabletApp.PLANET_INSPECTOR);
+                });
+            }
+            g.flush();
+        } finally {
+            g.disableScissor();
+        }
+
+        if (maxScroll > 1.0F) {
+            ManualTabletTheme.drawScrollbar(g, x + w - 5, y, h, this.atlasGridScroll / maxScroll, (float) h / totalH, false, accent);
+        }
+    }
+
+    private void renderPlanetInspectorApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        ManualEntry entry = ManualManager.INSTANCE.get(this.selectedAtlasEntryId);
+        if (entry == null) {
+            entry = ManualManager.INSTANCE.get(ManualCatalog.ENTRY_ATLAS_MOON);
+        }
+        if (entry == null) {
+            return;
+        }
+        Optional<ManualPage.PlanetStratigraphyPage> stratOpt = findStratigraphyPage(entry);
+        String bodyPath = stratOpt.map(p -> p.bodyId().getPath()).orElse("moon");
+        ResourceLocation bodyId = stratOpt.map(ManualPage.PlanetStratigraphyPage::bodyId).orElse(PlanetaryEnvironment.MOON.id());
+        Minecraft mc = this.minecraft;
+        String currentBodyPath = (mc != null && mc.level != null) ? PlanetaryEnvironment.fromLevel(mc.level).id().getPath() : "earth";
+        boolean isHere = bodyPath.equalsIgnoreCase(currentBodyPath) || ("overworld".equals(currentBodyPath) && "earth".equals(bodyPath));
+        PlanetarySurveyPrecision prec = PlanetarySurveyPrecision.evaluateLive(bodyId);
+        boolean discovered = isHere || prec.precisionPct() > 25 || "earth".equals(bodyPath);
+
+        // Left 38%: Large Draggable Top-Down Isometric 3D Shaded Planet Cube Stage
+        int leftW = Math.max(96, Math.round(w * 0.38F));
+        ManualTabletTheme.drawBevelPane(g, x, y, leftW, h, 0xEE050A14, accent);
+        GCGuiTheme.drawStarfield(g, x + 2, y + 2, leftW - 4, h - 4, 73, 42, this.animSeconds);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(entry.titleKey()), x + leftW / 2, y + 6, 0xFFFFFFFF, 0.84F, 1, leftW - 10);
+
+        float cubeHalf = Mth.clamp(Math.min(leftW, h - 34) * 0.24F, 16.0F, 36.0F);
+        PlanetVoxelCubeRenderer.renderPlanetCube(
+                g, this.font, bodyPath, x + leftW * 0.5F, y + h * 0.5F + 2.0F, cubeHalf,
+                0.785F + this.animSeconds * 0.26F + this.planetInspectorYawOffset, discovered, true
+        );
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.multiblock.drag_hint"), x + leftW / 2, y + h - 12, 0xFF94A3B8, 0.62F, 1, leftW - 8);
+
+        // Right 62%: Ore Stratigraphy & Live Telemetry Chart
+        int rx = x + leftW + 6;
+        int rw = w - leftW - 6;
+        ManualTabletTheme.drawBevelPane(g, rx, y, rw, h, 0xDD0B1322, 0x667DA5D2);
+        if (stratOpt.isPresent()) {
+            OreStratigraphyChartWidget widget = this.stratWidgets.computeIfAbsent(entry.id(), k -> new OreStratigraphyChartWidget(stratOpt.get()));
+            int totalH = widget.preferredHeight() + 8;
+            float maxScroll = Math.max(0.0F, totalH - h);
+            this.planetRightScroll = Mth.clamp(this.planetRightScroll, 0.0F, maxScroll);
+            List<Component> tip = new ArrayList<>();
+            g.flush();
+            g.enableScissor(rx + 2, y + 2, rx + rw - 2, y + h - 2);
+            try {
+                widget.render(g, this.font, rx + 4, y + 4 - Math.round(this.planetRightScroll), rw - 10, mouseX, mouseY, tip);
+                g.flush();
+            } finally {
+                g.disableScissor();
+            }
+            if (!tip.isEmpty() && inRect(mouseX, mouseY, rx, y, rw, h)) {
+                this.pendingTooltip = tip.stream().map(Component::getVisualOrderText).toList();
+            }
+            if (maxScroll > 1.0F) {
+                ManualTabletTheme.drawScrollbar(g, rx + rw - 5, y + 2, h - 4, this.planetRightScroll / maxScroll, (float) h / totalH, false, accent);
+            }
+        }
+    }
+
+    // =========================================================================
+    // APP 3: OFICINA 3D (3D MULTIBLOCKS, LIVE RECIPES & CHEMICAL FLOWS)
+    // =========================================================================
+    private void renderWorkshopApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        List<ManualEntry> entries = new ArrayList<>(ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES));
+        entries.addAll(ManualManager.INSTANCE.entriesForTab(ManualTab.MATERIALS));
+        if (entries.isEmpty()) {
+            return;
+        }
+        ManualEntry selected = ManualManager.INSTANCE.get(this.selectedWorkshopEntryId);
+        if (selected == null || !entries.contains(selected)) {
+            selected = entries.getFirst();
+            this.selectedWorkshopEntryId = selected.id();
+        }
+
+        // Left 34%: Entry List
+        int leftW = Math.max(90, Math.round(w * 0.34F));
+        ManualTabletTheme.drawBevelPane(g, x, y, leftW, h, 0xDD0B1322, 0x667DA5D2);
+        int rowH = 18;
+        int listTotalH = entries.size() * (rowH + 3) + 6;
+        float listMaxScroll = Math.max(0.0F, listTotalH - h);
+        this.workshopListScroll = Mth.clamp(this.workshopListScroll, 0.0F, listMaxScroll);
+
+        g.flush();
+        g.enableScissor(x + 2, y + 2, x + leftW - 2, y + h - 2);
+        try {
+            for (int i = 0; i < entries.size(); i++) {
+                ManualEntry e = entries.get(i);
+                int ry = y + 4 + i * (rowH + 3) - Math.round(this.workshopListScroll);
+                if (ry + rowH < y || ry > y + h) {
+                    continue;
+                }
+                boolean act = e.id().equals(selected.id());
+                boolean hov = inRect(mouseX, mouseY, x + 4, ry, leftW - 10, rowH) && inRect(mouseX, mouseY, x, y, leftW, h);
+                g.fill(x + 4, ry, x + leftW - 6, ry + rowH, act ? ManualTabletTheme.withAlpha(accent, 0x44) : (hov ? 0x33FFFFFF : 0x55060B14));
+                GCGuiTheme.drawOutline(g, x + 4, ry, leftW - 10, rowH, act ? accent : 0x33FFFFFF);
+                Item iconItem = BuiltInRegistries.ITEM.get(e.iconItem());
+                g.pose().pushPose();
+                g.pose().translate(x + 6, ry + 2, 0);
+                g.pose().scale(0.80F, 0.80F, 1.0F);
+                g.renderFakeItem(new ItemStack(iconItem == Items.AIR ? Items.CRAFTING_TABLE : iconItem), 0, 0);
+                g.pose().popPose();
+                GCGuiTheme.drawScaledText(g, this.font, Component.translatable(e.titleKey()), x + 22, ry + 6, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.68F, 0, leftW - 30);
+                addClampedZone(this.contentZones, x + 4, ry, leftW - 10, rowH, x, y, leftW, h, () -> {
+                    this.selectedWorkshopEntryId = e.id();
+                    this.workshopDetailScroll = 0.0F;
+                });
+            }
+            g.flush();
+        } finally {
+            g.disableScissor();
+        }
+
+        // Right 66%: Entry Pages (3D Multiblock, Crafting Grid, Flowchart, Text)
+        int rx = x + leftW + 6;
+        int rw = w - leftW - 6;
+        ManualTabletTheme.drawBevelPane(g, rx, y, rw, h, 0xDD0B1322, 0x667DA5D2);
+
+        int contentTotalH = estimateWorkshopHeight(selected, rw - 16);
+        float maxScroll = Math.max(0.0F, contentTotalH - h);
+        this.workshopDetailScroll = Mth.clamp(this.workshopDetailScroll, 0.0F, maxScroll);
+
+        g.flush();
+        g.enableScissor(rx + 2, y + 2, rx + rw - 2, y + h - 2);
+        try {
+            int cy = y + 6 - Math.round(this.workshopDetailScroll);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(selected.titleKey()), rx + 8, cy, accent, 0.86F, 0, rw - 18);
+            cy += 15;
+
+            for (ManualPage page : selected.pages()) {
+                if (page instanceof ManualPage.Multiblock3DPage mbPage) {
+                    Multiblock3DRendererWidget mb = this.multiblockWidgets.computeIfAbsent(selected.id(), k -> new Multiblock3DRendererWidget(mbPage));
+                    mb.render(g, this.font, rx + 6, cy, rw - 14, mouseX, mouseY);
+                    cy += mb.preferredHeight() + 8;
+                } else if (page instanceof ManualPage.CraftingPage craftPage) {
+                    cy += renderCraftingPage(g, craftPage, rx + 6, cy, rw - 14) + 8;
+                } else if (page instanceof ManualPage.FlowchartPage flowPage) {
+                    cy += renderFlowchartPage(g, flowPage, rx + 6, cy, rw - 14, accent) + 8;
+                } else if (page instanceof ManualPage.TextPage textPage) {
+                    if (!textPage.headingKey().isEmpty()) {
+                        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(textPage.headingKey()), rx + 8, cy, GCGuiTheme.EMERALD, 0.76F, 0, rw - 18);
+                        cy += 11;
+                    }
+                    List<FormattedCharSequence> lines = this.font.split(Component.translatable(textPage.bodyKey()), Math.max(80, rw - 20));
+                    for (FormattedCharSequence line : lines) {
+                        g.drawString(this.font, line, rx + 8, cy, 0xFFCBD5E1, false);
+                        cy += 10;
+                    }
+                    cy += 6;
+                }
+            }
+            g.flush();
+        } finally {
+            g.disableScissor();
+        }
+        if (maxScroll > 1.0F) {
+            ManualTabletTheme.drawScrollbar(g, rx + rw - 5, y + 2, h - 4, this.workshopDetailScroll / maxScroll, (float) h / contentTotalH, false, accent);
+        }
+    }
+
+    private int estimateWorkshopHeight(ManualEntry entry, int availW) {
+        int h = 26;
+        for (ManualPage page : entry.pages()) {
+            if (page instanceof ManualPage.Multiblock3DPage mbPage) {
+                Multiblock3DRendererWidget mb = this.multiblockWidgets.computeIfAbsent(entry.id(), k -> new Multiblock3DRendererWidget(mbPage));
+                h += mb.preferredHeight() + 8;
+            } else if (page instanceof ManualPage.CraftingPage) {
+                h += 82;
+            } else if (page instanceof ManualPage.FlowchartPage) {
+                h += 68;
+            } else if (page instanceof ManualPage.TextPage textPage) {
+                h += 18 + this.font.split(Component.translatable(textPage.bodyKey()), Math.max(80, availW)).size() * 10;
+            }
+        }
+        return h + 16;
+    }
+
+    private int renderCraftingPage(GuiGraphics g, ManualPage.CraftingPage page, int x, int y, int w) {
+        int boxH = 74;
+        g.fill(x, y, x + w, y + boxH, 0xCC09111E);
+        GCGuiTheme.drawOutline(g, x, y, w, boxH, 0xFF28415C);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, GCGuiTheme.AMBER, 0.72F, 0, w - 12);
+
+        ClientLevel level = this.minecraft != null ? this.minecraft.level : null;
+        Optional<RecipeHolder<?>> holderOpt = level != null ? level.getRecipeManager().byKey(page.recipeId()) : Optional.empty();
+        int gx = x + 10;
+        int gy = y + 17;
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                int sx = gx + c * 18;
+                int sy = gy + r * 18;
+                g.fill(sx, sy, sx + 16, sy + 16, 0xFF0E1726);
+                GCGuiTheme.drawOutline(g, sx, sy, 16, 16, 0xFF2B3F59);
+            }
+        }
+        if (holderOpt.isPresent()) {
+            Recipe<?> rec = holderOpt.get().value();
+            RegistryAccess access = level.registryAccess();
+            List<Ingredient> ings = rec.getIngredients();
+            int cols = (rec instanceof ShapedRecipe shaped) ? shaped.getWidth() : 3;
+            for (int i = 0; i < Math.min(9, ings.size()); i++) {
+                ItemStack[] matching = ings.get(i).getItems();
+                if (matching.length > 0) {
+                    int r = i / Math.max(1, cols);
+                    int c = i % Math.max(1, cols);
+                    int idx = (int) (this.animSeconds * 0.8F) % matching.length;
+                    g.renderFakeItem(matching[idx], gx + c * 18, gy + r * 18);
+                }
+            }
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("==>"), gx + 62, gy + 22, GCGuiTheme.CYAN, 0.90F, 0, 24);
+            int ox = gx + 90;
+            int oy = gy + 18;
+            g.fill(ox - 2, oy - 2, ox + 18, oy + 18, 0xFF13273D);
+            GCGuiTheme.drawOutline(g, ox - 2, oy - 2, 20, 20, GCGuiTheme.CYAN);
+            ItemStack out = rec.getResultItem(access);
+            g.renderFakeItem(out, ox, oy);
+            g.renderItemDecorations(this.font, out, ox, oy);
+        }
+        return boxH;
+    }
+
+    private int renderFlowchartPage(GuiGraphics g, ManualPage.FlowchartPage page, int x, int y, int w, int accent) {
+        int boxH = 60;
+        g.fill(x, y, x + w, y + boxH, 0xCC09111E);
+        GCGuiTheme.drawOutline(g, x, y, w, boxH, 0xFF28415C);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable(page.titleKey()), x + 6, y + 4, accent, 0.72F, 0, w - 12);
+
+        List<ManualPage.FlowchartPage.FlowStep> steps = page.steps();
+        int count = Math.max(1, Math.min(4, steps.size()));
+        int sw = (w - 14 - (count - 1) * 10) / count;
+        for (int i = 0; i < count; i++) {
+            ManualPage.FlowchartPage.FlowStep st = steps.get(i);
+            int sx = x + 7 + i * (sw + 10);
+            int sy = y + 17;
+            g.fill(sx, sy, sx + sw, sy + 36, 0xFF121E32);
+            GCGuiTheme.drawOutline(g, sx, sy, sw, 36, 0xFF334E6E);
+            Item item = BuiltInRegistries.ITEM.get(st.iconItem());
+            g.renderFakeItem(new ItemStack(item == Items.AIR ? Items.IRON_INGOT : item), sx + sw / 2 - 8, sy + 3);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(st.titleKey()), sx + sw / 2, sy + 22, 0xFFE2E8F0, 0.62F, 1, sw - 4);
+            if (i < count - 1) {
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("->"), sx + sw + 5, sy + 14, accent, 0.72F, 1, 10);
+            }
+        }
+        return boxH;
+    }
+
+    // =========================================================================
+    // APP 4: ASTROCAM (LIVE VIEWFINDER LAUNCHER + EXPEDITION PHOTO GALLERY)
+    // =========================================================================
+    private void renderCameraApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        List<TabletPhotoAlbumManager.PhotoRecord> allPhotos = TabletPhotoAlbumManager.photos();
+
+        // MODE 1: CAMERA LAUNCHER & OPTICAL CONTROLS
+        if (!this.cameraGalleryMode) {
+            int ctrlW = Math.min(168, Math.round(w * 0.44F));
+            int prevW = w - ctrlW - 6;
+
+            // Left: Viewfinder preview box (shows latest photo or current planet wallpaper!)
+            ManualTabletTheme.drawBevelPane(g, x, y, prevW, h, 0xFF040811, accent);
+            ResourceLocation previewTex = !allPhotos.isEmpty()
+                    ? TabletPhotoAlbumManager.textureFor(allPhotos.getFirst().id())
+                    : TabletPreferences.activeWallpaper().texture();
+            if (previewTex != null) {
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                g.blit(previewTex, x + 2, y + 2, prevW - 4, h - 4, 0, 0, 640, 360, 640, 360);
+                RenderSystem.disableBlend();
+            }
+            g.fill(x + 2, y + 2, x + prevW - 2, y + h - 2, 0x44040812);
+            if (this.camGrid) {
+                g.fill(x + prevW / 3, y + 4, x + prevW / 3 + 1, y + h - 4, 0x38FFFFFF);
+                g.fill(x + (prevW * 2) / 3, y + 4, x + (prevW * 2) / 3 + 1, y + h - 4, 0x38FFFFFF);
+                g.fill(x + 4, y + h / 3, x + prevW - 4, y + h / 3 + 1, 0x38FFFFFF);
+                g.fill(x + 4, y + (h * 2) / 3, x + prevW - 4, y + (h * 2) / 3 + 1, 0x38FFFFFF);
+            }
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.ready_hint"), x + prevW / 2, y + h / 2 - 4, 0xFFFFFFFF, 0.78F, 1, prevW - 16);
+
+            // Right: Optical Settings + Launch Fullscreen Camera Shutter
+            int cx = x + prevW + 6;
+            ManualTabletTheme.drawBevelPane(g, cx, y, ctrlW, h, 0xDD0B1322, 0x667DA5D2);
+            int cy = y + 8;
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.filter"), cx + 7, cy, 0xFF94A3B8, 0.66F, 0, ctrlW - 14);
+            cy += 11;
+            int fx = cx + 7;
+            for (TabletPhotoAlbumManager.OpticalFilter f : TabletPhotoAlbumManager.OpticalFilter.values()) {
+                int fw = Math.max(26, Math.round(this.font.width(f.label()) * 0.64F) + 8);
+                if (fx + fw > cx + ctrlW - 6) {
+                    fx = cx + 7;
+                    cy += 15;
+                }
+                boolean act = f == this.camFilter;
+                boolean hov = inRect(mouseX, mouseY, fx, cy, fw, 13);
+                ManualTabletTheme.drawActionButton(g, fx, cy, fw, 13, hov, act, accent);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(f.label()), fx + fw / 2, cy + 4, 0xFFFFFFFF, 0.62F, 1, fw - 4);
+                this.contentZones.add(new ClickZone(fx, cy, fw, 13, () -> this.camFilter = f));
+                fx += fw + 3;
+            }
+            cy += 20;
+
+            cy = drawSettingsToggleRow(g, cx + 7, cy, ctrlW - 14, Component.translatable("manual.galacticraft.camera.grid"), this.camGrid, () -> this.camGrid = !this.camGrid);
+            cy = drawSettingsToggleRow(g, cx + 7, cy, ctrlW - 14, Component.translatable("manual.galacticraft.camera.stamp"), this.camStamp, () -> this.camStamp = !this.camStamp);
+            drawSettingsToggleRow(g, cx + 7, cy, ctrlW - 14, Component.translatable("manual.galacticraft.camera.selfie"), this.camSelfie, () -> this.camSelfie = !this.camSelfie);
+
+            int btnY = y + h - 24;
+            boolean openHov = inRect(mouseX, mouseY, cx + 7, btnY, ctrlW - 14, 18);
+            ManualTabletTheme.drawActionButton(g, cx + 7, btnY, ctrlW - 14, 18, openHov, true, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.launch_btn"), cx + ctrlW / 2, btnY + 6, 0xFFFFFFFF, 0.74F, 1, ctrlW - 20);
+            this.contentZones.add(new ClickZone(cx + 7, btnY, ctrlW - 14, 18, () -> {
+                if (this.minecraft != null) {
+                    this.minecraft.setScreen(new TabletCameraOverlayScreen(this.camFilter, this.camGrid, this.camStamp, this.camSelfie));
+                }
+            }));
             return;
         }
 
-        // Subtle crisp dark edge tint (no Gaussian blur!)
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
-
-        float zoomScale = AerospaceTabletAnimator.screenZoomScale();
-        boolean scaling = zoomScale < 0.999F;
-        if (scaling) {
-            graphics.pose().pushPose();
-            float cx = this.panelX + this.panelW * 0.5F;
-            float cy = this.panelY + this.panelH * 0.5F;
-            graphics.pose().translate(cx, cy, 0.0F);
-            graphics.pose().scale(zoomScale, zoomScale, 1.0F);
-            graphics.pose().translate(-cx, -cy, 0.0F);
-        }
-
-        // Metallic 3D Aerospace Tablet outer chassis bezel + ergonomic left/right grips + camera/LEDs
-        renderTabletChassisBezel(graphics);
-
-        // Inner backlit glass screen frame
-        graphics.fill(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + this.panelH, 0xF508101D);
-        graphics.renderOutline(this.panelX, this.panelY, this.panelW, this.panelH, 0xFF38BDF8);
-        graphics.fill(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + 22, 0xFF0E1B2F);
-        graphics.fill(this.panelX, this.panelY + 22, this.panelX + this.panelW, this.panelY + 23, 0xFF38BDF8);
-
-        // Top bar: Back [<], Forward [>], Title, Era badge, Close [X]
-        drawNavButton(graphics, this.panelX + 5, this.panelY + 5, 14, 13, "<", !this.backHistory.isEmpty(), mouseX, mouseY);
-        drawNavButton(graphics, this.panelX + 21, this.panelY + 5, 14, 13, ">", !this.forwardHistory.isEmpty(), mouseX, mouseY);
-        graphics.drawString(this.font, Component.translatable("manual.galacticraft.header", computeCurrentEra()),
-                this.panelX + 40, this.panelY + 8, 0xFF7DD3FC, false);
-
-        // Close button
-        int closeX = this.panelX + this.panelW - 18;
-        drawActionButton(graphics, closeX, this.panelY + 5, 13, 13, "X", mouseX, mouseY);
-
-        // 6 Tab Strip
-        ManualTab[] tabs = ManualTab.values();
-        int tabAreaW = this.panelW - 12;
-        int tabW = tabAreaW / tabs.length;
-        int tabY = this.panelY + 25;
-        for (int i = 0; i < tabs.length; i++) {
-            ManualTab tab = tabs[i];
-            int tx = this.panelX + 6 + i * tabW;
-            boolean active = tab == this.activeTab;
-            boolean hovered = inRect(mouseX, mouseY, tx, tabY, tabW - 2, 14);
-            graphics.fill(tx, tabY, tx + tabW - 2, tabY + 14, active ? 0xFF17324F : (hovered ? 0xFF12263C : 0xFF0B1626));
-            graphics.fill(tx, tabY, tx + tabW - 2, tabY + (active ? 2 : 1), active ? tab.accentColor() : 0xFF243B55);
-            String label = Component.translatable(tab.translationKey()).getString();
-            String trimmed = this.font.plainSubstrByWidth(label, tabW - 8);
-            graphics.drawString(this.font, trimmed, tx + (tabW - 2 - this.font.width(trimmed)) / 2, tabY + 3,
-                    active ? 0xFFFFFFFF : 0xFF94A3B8, false);
-        }
-
-        // Left Sidebar (Chapter List)
-        renderSidebar(graphics, mouseX, mouseY);
-
-        // Right Content Panel + Header (Breadcrumb, Favorite ★, Unpin HUD)
-        renderContentPanel(graphics, mouseX, mouseY, partialTick);
-
-        if (scaling) {
-            graphics.pose().popPose();
-        }
-
-        // Render EditBox directly (never calling super.render's blur!)
-        if (this.searchBox != null && this.searchBox.isVisible()) {
-            this.searchBox.render(graphics, mouseX, mouseY, partialTick);
-        }
-
-        // Flush tooltips LAST (always outside enableScissor)
-        if (!scaling) {
-            if (this.hoveredTooltipStack != null && !this.hoveredTooltipStack.isEmpty()) {
-                graphics.renderTooltip(this.font, this.hoveredTooltipStack, mouseX, mouseY);
-            } else if (this.hoveredTooltipLines != null && !this.hoveredTooltipLines.isEmpty()) {
-                graphics.renderComponentTooltip(this.font, this.hoveredTooltipLines, mouseX, mouseY);
+        // MODE 2A: SINGLE PHOTO FULL VIEWER (with Use as Tablet Wallpaper!)
+        TabletPhotoAlbumManager.PhotoRecord openPhoto = TabletPhotoAlbumManager.byId(this.selectedPhotoId);
+        if (openPhoto != null) {
+            int infoW = Math.min(162, Math.round(w * 0.42F));
+            int imgW = w - infoW - 6;
+            ManualTabletTheme.drawBevelPane(g, x, y, imgW, h, 0xFF040811, accent);
+            ResourceLocation tex = TabletPhotoAlbumManager.textureFor(openPhoto.id());
+            if (tex != null) {
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                g.blit(tex, x + 2, y + 2, imgW - 4, h - 4, 0, 0, 640, 360, 640, 360);
+                RenderSystem.disableBlend();
             }
+            if (openPhoto.stamped()) {
+                g.fill(x + 6, y + h - 24, x + Math.min(imgW - 6, 174), y + h - 5, 0xBB050A14);
+                g.fill(x + 6, y + h - 24, x + 8, y + h - 5, accent);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.planetName() + " • " + openPhoto.gravity() + " • " + openPhoto.temperature()), x + 11, y + h - 21, accent, 0.64F, 0, imgW - 20);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.coords() + " • " + openPhoto.solLabel()), x + 11, y + h - 12, 0xFFCBD5E1, 0.62F, 0, imgW - 20);
+            }
+
+            int ix = x + imgW + 6;
+            ManualTabletTheme.drawBevelPane(g, ix, y, infoW, h, 0xDD0B1322, 0x667DA5D2);
+            boolean backHov = inRect(mouseX, mouseY, ix + 6, y + 6, 62, 13);
+            ManualTabletTheme.drawActionButton(g, ix + 6, y + 6, 62, 13, backHov, false, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.all_photos"), ix + 37, y + 10, 0xFFE2E8F0, 0.64F, 1, 56);
+            this.contentZones.add(new ClickZone(ix + 6, y + 6, 62, 13, () -> this.selectedPhotoId = null));
+
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.caption()), ix + 7, y + 25, 0xFFFFFFFF, 0.76F, 0, infoW - 14);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.planetName() + " • " + openPhoto.solLabel()), ix + 7, y + 36, accent, 0.66F, 0, infoW - 14);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.coords()), ix + 7, y + 47, 0xFFCBD5E1, 0.64F, 0, infoW - 14);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.gravity() + " • " + openPhoto.temperature()), ix + 7, y + 57, 0xFF94A3B8, 0.64F, 0, infoW - 14);
+
+            // Set as Tablet Wallpaper button!
+            boolean isCurrentWp = openPhoto.id().equals(TabletPreferences.customPhotoId());
+            int wpBtnY = y + h - 42;
+            boolean wpHov = inRect(mouseX, mouseY, ix + 6, wpBtnY, infoW - 12, 15);
+            ManualTabletTheme.drawActionButton(g, ix + 6, wpBtnY, infoW - 12, 15, wpHov, true, isCurrentWp ? GCGuiTheme.EMERALD : accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(isCurrentWp ? "manual.galacticraft.camera.wp_active" : "manual.galacticraft.camera.set_wp"), ix + infoW / 2, wpBtnY + 5, 0xFFFFFFFF, 0.64F, 1, infoW - 18);
+            this.contentZones.add(new ClickZone(ix + 6, wpBtnY, infoW - 12, 15, () -> TabletPreferences.setCustomPhotoId(openPhoto.id())));
+
+            // Favorite, Open Folder, Delete row
+            int rowY = y + h - 22;
+            int subW = (infoW - 18) / 3;
+            boolean favHov = inRect(mouseX, mouseY, ix + 6, rowY, subW, 15);
+            ManualTabletTheme.drawActionButton(g, ix + 6, rowY, subW, 15, favHov, openPhoto.favorite(), GCGuiTheme.AMBER);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(openPhoto.favorite() ? "★" : "☆"), ix + 6 + subW / 2, rowY + 4, 0xFFFDE047, 0.78F, 1, subW - 2);
+            this.contentZones.add(new ClickZone(ix + 6, rowY, subW, 15, () -> TabletPhotoAlbumManager.toggleFavorite(openPhoto.id())));
+
+            boolean dirHov = inRect(mouseX, mouseY, ix + 9 + subW, rowY, subW, 15);
+            ManualTabletTheme.drawActionButton(g, ix + 9 + subW, rowY, subW, 15, dirHov, false, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.folder"), ix + 9 + subW + subW / 2, rowY + 5, 0xFFE2E8F0, 0.62F, 1, subW - 2);
+            this.contentZones.add(new ClickZone(ix + 9 + subW, rowY, subW, 15, TabletPhotoAlbumManager::openAlbumFolder));
+
+            boolean delHov = inRect(mouseX, mouseY, ix + 12 + subW * 2, rowY, subW, 15);
+            ManualTabletTheme.drawActionButton(g, ix + 12 + subW * 2, rowY, subW, 15, delHov, false, 0xFFF87171);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.delete"), ix + 12 + subW * 2 + subW / 2, rowY + 5, 0xFFFCA5A5, 0.62F, 1, subW - 2);
+            this.contentZones.add(new ClickZone(ix + 12 + subW * 2, rowY, subW, 15, () -> {
+                TabletPhotoAlbumManager.deletePhoto(openPhoto.id());
+                this.selectedPhotoId = null;
+            }));
+            return;
         }
-    }
 
-    private void renderTabletChassisBezel(GuiGraphics g) {
-        int bx0 = this.panelX - 10;
-        int by0 = this.panelY - 10;
-        int bx1 = this.panelX + this.panelW + 10;
-        int by1 = this.panelY + this.panelH + 10;
+        // MODE 2B: GALLERY GRID
+        List<TabletPhotoAlbumManager.PhotoRecord> filtered = allPhotos.stream()
+                .filter(p -> "ALL".equals(this.galleryFilter) || ("FAV".equals(this.galleryFilter) ? p.favorite() : p.planetName().equals(this.galleryFilter)))
+                .toList();
 
-        // Outer metallic titanium shell
-        g.fill(bx0, by0, bx1, by1, 0xFF1E2B3E);
-        g.renderOutline(bx0, by0, bx1 - bx0, by1 - by0, 0xFF475E7A);
-        g.fill(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2, 0xFF27384F);
+        // Filter bar
+        int fx = x;
+        String[] baseFilters = {"ALL", "FAV"};
+        for (String f : baseFilters) {
+            String lbl = "ALL".equals(f) ? "Todas" : "★ Favoritas";
+            int fw = Math.round(this.font.width(lbl) * 0.68F) + 10;
+            boolean act = f.equals(this.galleryFilter);
+            ManualTabletTheme.drawActionButton(g, fx, y, fw, 13, inRect(mouseX, mouseY, fx, y, fw, 13), act, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(lbl), fx + fw / 2, y + 4, 0xFFFFFFFF, 0.66F, 1, fw - 4);
+            this.contentZones.add(new ClickZone(fx, y, fw, 13, () -> {
+                this.galleryFilter = f;
+                this.galleryScroll = 0.0F;
+            }));
+            fx += fw + 4;
+        }
 
-        // Left & right ergonomic rubberized grips
-        g.fill(bx0 - 4, by0 + 16, bx0 + 3, by1 - 16, 0xFF111824);
-        g.fill(bx0 - 4, this.panelY + this.panelH / 2 - 22, bx0 - 2, this.panelY + this.panelH / 2 + 22, 0xFF38BDF8);
-        g.fill(bx1 - 3, by0 + 16, bx1 + 4, by1 - 16, 0xFF111824);
-        g.fill(bx1 + 2, this.panelY + this.panelH / 2 - 22, bx1 + 4, this.panelY + this.panelH / 2 + 22, 0xFF38BDF8);
+        int gridY = y + 18;
+        int gridH = Math.max(30, h - 18);
+        if (filtered.isEmpty()) {
+            ManualTabletTheme.drawBevelPane(g, x, gridY, w, gridH, 0xAA08101C, 0x447DA5D2);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.empty_gallery"), x + w / 2, gridY + gridH / 2 - 4, 0xFF94A3B8, 0.76F, 1, w - 20);
+            return;
+        }
 
-        // Top bezel camera lens + green power LED + bottom pill bar
-        int midX = this.panelX + this.panelW / 2;
-        g.fill(midX - 3, by0 + 3, midX + 3, by0 + 8, 0xFF0A101A);
-        g.fill(midX - 1, by0 + 4, midX + 1, by0 + 6, 0xFF38BDF8);
-        g.fill(midX + 10, by0 + 4, midX + 14, by0 + 7, 0xFF4ADE80);
-        g.fill(midX - 24, by1 - 6, midX + 24, by1 - 4, 0xFF475E7A);
-    }
+        int cols = w >= 340 ? 3 : 2;
+        int gap = 6;
+        int cardW = (w - gap * (cols - 1) - 8) / cols;
+        int cardH = 68;
+        int rows = (filtered.size() + cols - 1) / cols;
+        int totalH = rows * (cardH + gap);
+        float maxScroll = Math.max(0.0F, totalH - gridH);
+        this.galleryScroll = Mth.clamp(this.galleryScroll, 0.0F, maxScroll);
 
-    private void renderSidebar(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.fill(this.sidebarX, this.contentY, this.sidebarX + this.sidebarW, this.contentY + this.contentH, 0xCC0A1322);
-        graphics.renderOutline(this.sidebarX, this.contentY, this.sidebarW, this.contentH, 0xFF1E3A5F);
-
-        List<ManualEntry> entries = ManualManager.INSTANCE.entriesForTab(this.activeTab);
-        ManualReaderAttachment state = readerState();
-        Set<ResourceLocation> unlockedNodes = ClientResearchCache.unlockedNodes();
-
-        graphics.enableScissor(this.sidebarX + 1, this.contentY + 1, this.sidebarX + this.sidebarW - 1, this.contentY + this.contentH - 1);
+        g.flush();
+        g.enableScissor(x, gridY, x + w, gridY + gridH);
         try {
-            int rowH = 20;
-            int cursorY = this.contentY + 4 - this.sidebarScroll;
-            for (ManualEntry entry : entries) {
-                boolean selected = this.selectedEntry != null && this.selectedEntry.id().equals(entry.id());
-                boolean unlocked = entry.isUnlocked(unlockedNodes);
-                boolean hov = inRect(mouseX, mouseY, this.sidebarX + 2, cursorY, this.sidebarW - 4, rowH - 2);
-                if (cursorY + rowH >= this.contentY && cursorY <= this.contentY + this.contentH) {
-                    int bg = selected ? 0xFF1A3A5C : (hov ? 0xFF132842 : 0x00000000);
-                    if (bg != 0) {
-                        graphics.fill(this.sidebarX + 2, cursorY, this.sidebarX + this.sidebarW - 2, cursorY + rowH - 2, bg);
-                    }
-                    if (selected) {
-                        graphics.fill(this.sidebarX + 2, cursorY, this.sidebarX + 4, cursorY + rowH - 2, this.activeTab.accentColor());
-                    }
-                    Item item = BuiltInRegistries.ITEM.get(entry.iconItem());
-                    if (item != Items.AIR) {
-                        graphics.pose().pushPose();
-                        graphics.pose().translate(this.sidebarX + 6, cursorY + 2, 0);
-                        graphics.pose().scale(0.75F, 0.75F, 1.0F);
-                        graphics.renderFakeItem(new ItemStack(item), 0, 0);
-                        graphics.pose().popPose();
-                    }
-                    String prefix = !unlocked ? "🔒 " : (state.isFavorite(entry.id()) ? "★ " : (!state.isRead(entry.id()) ? "● " : ""));
-                    String text = prefix + Component.translatable(entry.titleKey()).getString();
-                    int col = !unlocked ? 0xFFF59E0B : (selected ? 0xFFFFFFFF : 0xFFCBD5E1);
-                    graphics.drawString(this.font, this.font.plainSubstrByWidth(text, this.sidebarW - 24),
-                            this.sidebarX + 20, cursorY + 5, col, false);
+            for (int i = 0; i < filtered.size(); i++) {
+                TabletPhotoAlbumManager.PhotoRecord ph = filtered.get(i);
+                int col = i % cols;
+                int row = i / cols;
+                int cx = x + col * (cardW + gap);
+                int cy = gridY + row * (cardH + gap) - Math.round(this.galleryScroll);
+                if (cy + cardH < gridY || cy > gridY + gridH) {
+                    continue;
                 }
-                cursorY += rowH;
-            }
-        } finally {
-            graphics.disableScissor();
-        }
-    }
-
-    private void renderContentPanel(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(this.contentX, this.contentY, this.contentX + this.contentW, this.contentY + this.contentH, 0xCC0A1322);
-        graphics.renderOutline(this.contentX, this.contentY, this.contentW, this.contentH, 0xFF1E3A5F);
-
-        // Sub-header bar (Breadcrumb + Favorite + HUD Pin Status)
-        graphics.fill(this.contentX + 1, this.contentY + 1, this.contentX + this.contentW - 1, this.contentY + 18, 0xFF102036);
-        String breadcrumb = Component.translatable(this.activeTab.translationKey()).getString();
-        if (this.selectedEntry != null) {
-            breadcrumb += " > " + Component.translatable(this.selectedEntry.titleKey()).getString();
-        }
-        ManualReaderAttachment state = readerState();
-        int rightReserve = state.pinnedMission().isPresent() ? 78 : 22;
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(breadcrumb, this.contentW - rightReserve - 10),
-                this.contentX + 6, this.contentY + 5, 0xFFE2E8F0, false);
-
-        if (this.selectedEntry != null) {
-            boolean fav = state.isFavorite(this.selectedEntry.id());
-            int favX = this.contentX + this.contentW - 18;
-            drawActionButton(graphics, favX, this.contentY + 3, 14, 12, fav ? "★" : "☆", mouseX, mouseY);
-        }
-
-        if (state.pinnedMission().isPresent()) {
-            int unpinX = this.contentX + this.contentW - 72;
-            drawActionButton(graphics, unpinX, this.contentY + 3, 52, 12, "Unpin HUD", mouseX, mouseY);
-            this.activeClickZones.add(new ClickZone(unpinX, this.contentY + 3, 52, 12, this::clearPin));
-        }
-
-        // Smooth scrollable scissored viewport
-        int vx = this.contentX + 2;
-        int vy = this.contentY + 20;
-        int vw = this.contentW - 4;
-        int vh = this.contentH - 22;
-
-        this.scrollY = Mth.lerp(Math.min(1.0F, partialTick * 0.45F), this.scrollY, this.targetScrollY);
-
-        graphics.enableScissor(vx, vy, vx + vw, vy + vh);
-        try {
-            int cursorY = vy + 4 - Math.round(this.scrollY);
-            int blockW = vw - 10;
-            for (MeasuredBlock block : this.measuredBlocks) {
-                int blockBottom = cursorY + block.height();
-                if (blockBottom >= vy && cursorY <= vy + vh) {
-                    block.renderer().render(graphics, vx + 4, cursorY, blockW, mouseX, mouseY);
+                boolean hov = inRect(mouseX, mouseY, cx, cy, cardW, cardH) && inRect(mouseX, mouseY, x, gridY, w, gridH);
+                ManualTabletTheme.drawBevelPane(g, cx, cy, cardW, cardH, 0xDD0B1322, hov ? accent : 0x667DA5D2);
+                ResourceLocation tex = TabletPhotoAlbumManager.textureFor(ph.id());
+                if (tex != null) {
+                    RenderSystem.enableBlend();
+                    RenderSystem.defaultBlendFunc();
+                    g.blit(tex, cx + 2, cy + 2, cardW - 4, cardH - 20, 0, 0, 640, 360, 640, 360);
+                    RenderSystem.disableBlend();
                 }
-                cursorY += block.height() + 8;
+                if (ph.favorite()) {
+                    GCGuiTheme.drawScaledText(g, this.font, Component.literal("★"), cx + cardW - 8, cy + 4, 0xFFFDE047, 0.74F, 1, 10);
+                }
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(ph.caption()), cx + 5, cy + cardH - 14, 0xFFFFFFFF, 0.64F, 0, cardW - 10);
+                addClampedZone(this.contentZones, cx, cy, cardW, cardH, x, gridY, w, gridH, () -> this.selectedPhotoId = ph.id());
             }
+            g.flush();
         } finally {
-            graphics.disableScissor();
-        }
-
-        // Scrollbar
-        if (this.contentTotalHeight > vh) {
-            int barH = Math.max(18, (int) ((float) vh * vh / this.contentTotalHeight));
-            int maxScroll = Math.max(1, this.contentTotalHeight - vh);
-            int barY = vy + (int) ((this.scrollY / maxScroll) * (vh - barH));
-            graphics.fill(vx + vw - 3, vy, vx + vw - 1, vy + vh, 0x44223344);
-            graphics.fill(vx + vw - 3, barY, vx + vw - 1, barY + barH, 0xCC38BDF8);
+            g.disableScissor();
         }
     }
 
     // =========================================================================
-    // INPUT HANDLING
+    // APP 6: SETTINGS (8 REAL IMAGE WALLPAPERS, 7 ACCENTS, HUD TOGGLES, ABOUT)
     // =========================================================================
+    private void renderSettingsApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        int leftW = Math.min(114, Math.round(w * 0.28F));
+        ManualTabletTheme.drawBevelPane(g, x, y, leftW, h, 0xDD0B1322, 0x667DA5D2);
+        String[] tabKeys = {
+                "manual.galacticraft.settings.appearance",
+                "manual.galacticraft.settings.hud",
+                "manual.galacticraft.settings.about"
+        };
+        for (int i = 0; i < tabKeys.length; i++) {
+            int ty = y + 5 + i * 20;
+            boolean act = this.settingsSubTab == i;
+            boolean hov = inRect(mouseX, mouseY, x + 4, ty, leftW - 8, 17);
+            g.fill(x + 4, ty, x + leftW - 4, ty + 17, act ? ManualTabletTheme.withAlpha(accent, 0x44) : (hov ? 0x2AFFFFFF : 0x55060B14));
+            GCGuiTheme.drawOutline(g, x + 4, ty, leftW - 8, 17, act ? accent : 0x33FFFFFF);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(tabKeys[i]), x + 8, ty + 6, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.68F, 0, leftW - 16);
+            final int idx = i;
+            this.contentZones.add(new ClickZone(x + 4, ty, leftW - 8, 17, () -> this.settingsSubTab = idx));
+        }
 
+        int rx = x + leftW + 6;
+        int rw = w - leftW - 6;
+        ManualTabletTheme.drawBevelPane(g, rx, y, rw, h, 0xDD0B1322, 0x667DA5D2);
+
+        if (this.settingsSubTab == 0) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.settings.wallpapers"), rx + 8, y + 7, 0xFF94A3B8, 0.68F, 0, rw - 16);
+            int cols = 4;
+            int gap = 5;
+            int swW = (rw - 16 - gap * (cols - 1)) / cols;
+            int swH = Math.min(34, Math.max(22, (h - 76) / 2));
+            for (int i = 0; i < TabletPreferences.WALLPAPERS.size(); i++) {
+                TabletPreferences.WallpaperPreset wp = TabletPreferences.WALLPAPERS.get(i);
+                int sx = rx + 8 + (i % cols) * (swW + gap);
+                int sy = y + 18 + (i / cols) * (swH + gap);
+                boolean act = wp.id().equals(TabletPreferences.wallpaperId());
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                g.blit(wp.texture(), sx, sy, swW, swH, 0, 0, 640, 360, 640, 360);
+                RenderSystem.disableBlend();
+                g.fillGradient(sx, sy + swH / 2, sx + swW, sy + swH, 0x00000000, 0xBB000000);
+                GCGuiTheme.drawOutline(g, sx, sy, swW, swH, act ? accent : 0x66CBD5E1);
+                GCGuiTheme.drawScaledText(g, this.font, Component.translatable(wp.labelKey()), sx + 3, sy + swH - 8, 0xFFFFFFFF, 0.58F, 0, swW - 6);
+                this.contentZones.add(new ClickZone(sx, sy, swW, swH, () -> TabletPreferences.setWallpaperId(wp.id())));
+            }
+
+            int accY = y + 24 + (swH + gap) * 2;
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.settings.accent"), rx + 8, accY, 0xFF94A3B8, 0.68F, 0, rw - 16);
+            int dotY = accY + 11;
+            for (int i = 0; i < TabletPreferences.ACCENT_PALETTE.length; i++) {
+                int col = TabletPreferences.ACCENT_PALETTE[i];
+                int dx = rx + 8 + i * 20;
+                boolean act = col == TabletPreferences.accentColor();
+                g.fill(dx, dotY, dx + 14, dotY + 14, col);
+                GCGuiTheme.drawOutline(g, dx - 1, dotY - 1, 16, 16, act ? 0xFFFFFFFF : 0xFF090E17);
+                this.contentZones.add(new ClickZone(dx - 1, dotY - 1, 16, 16, () -> TabletPreferences.setAccentColor(col)));
+            }
+
+            int compY = dotY + 20;
+            if (compY + 18 < y + h) {
+                drawSettingsToggleRow(g, rx + 8, compY, rw - 16, Component.translatable("manual.galacticraft.settings.compact"), TabletPreferences.compactLayout(), () -> {
+                    TabletPreferences.setCompactLayout(!TabletPreferences.compactLayout());
+                    computeLayout();
+                });
+            }
+        } else if (this.settingsSubTab == 1) {
+            int cy = y + 10;
+            cy = drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.pinned_hud"), TabletPreferences.showPinnedHud(), () -> TabletPreferences.setShowPinnedHud(!TabletPreferences.showPinnedHud()));
+            cy = drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.tooltip_hint"), TabletPreferences.tooltipKeyHint(), () -> TabletPreferences.setTooltipKeyHint(!TabletPreferences.tooltipKeyHint()));
+            drawSettingsToggleRow(g, rx + 8, cy, rw - 16, Component.translatable("manual.galacticraft.settings.ui_sounds"), TabletPreferences.uiSounds(), () -> TabletPreferences.setUiSounds(!TabletPreferences.uiSounds()));
+        } else {
+            int cy = y + 10;
+            cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Modelo", "Aerospace Pad Mk.V", 0xFFFFFFFF);
+            cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Sistema", "GC-OS 5.0 (MC 1.21.1 Fabric)", accent);
+            cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Progresso", "Era " + getCurrentEra() + " • " + countCompletedMissionsTotal() + "/" + ManualProgressionCatalog.totalMissionCount() + " Missões", GCGuiTheme.EMERALD);
+            cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Pesquisa", ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount() + " Nós • " + ClientResearchCache.sciencePoints() + " SP", 0xFFF472B6);
+            drawAboutRow(g, rx + 8, cy, rw - 16, "AstroCam", TabletPhotoAlbumManager.photos().size() + " Foto(s) Salvas", 0xFF7DD3FC);
+        }
+    }
+
+    private int drawSettingsToggleRow(GuiGraphics g, int x, int y, int w, Component label, boolean on, Runnable onToggle) {
+        g.fill(x, y, x + w, y + 17, 0x88060B15);
+        GCGuiTheme.drawOutline(g, x, y, w, 17, 0x447DA5D2);
+        GCGuiTheme.drawScaledText(g, this.font, label, x + 6, y + 6, 0xFFE2E8F0, 0.68F, 0, w - 38);
+        ManualTabletTheme.drawToggleSwitch(g, x + w - 28, y + 3, on);
+        this.contentZones.add(new ClickZone(x, y, w, 17, onToggle));
+        return y + 21;
+    }
+
+    private int drawAboutRow(GuiGraphics g, int x, int y, int w, String k, String v, int valCol) {
+        g.fill(x, y, x + w, y + 16, 0x88060B15);
+        GCGuiTheme.drawOutline(g, x, y, w, 16, 0x447DA5D2);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(k), x + 6, y + 5, 0xFF94A3B8, 0.68F, 0, w / 2);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(v), x + w - 6, y + 5, valCol, 0.68F, 2, w / 2 + 24);
+        return y + 19;
+    }
+
+    // =========================================================================
+    // FLOATING HOTBAR-STYLE DOCK
+    // =========================================================================
+    private void renderHotbarDock(GuiGraphics g, int mouseX, int mouseY, int accent) {
+        record DockItem(@Nullable TabletApp app, ResourceLocation icon, String tooltipKey, Runnable onClick) {}
+        List<DockItem> items = List.of(
+                new DockItem(TabletApp.HOME, ManualTabletTheme.ICON_HOME, "manual.galacticraft.app.home", () -> navigateTo(TabletApp.HOME)),
+                new DockItem(TabletApp.PROGRESSION, ManualTabletTheme.ICON_ROUTE, "manual.galacticraft.app.progression", () -> {
+                    this.solarDrawerOpen = false;
+                    navigateTo(TabletApp.PROGRESSION);
+                }),
+                new DockItem(TabletApp.ATLAS, ManualTabletTheme.ICON_ATLAS, "manual.galacticraft.app.atlas", () -> navigateTo(TabletApp.ATLAS)),
+                new DockItem(TabletApp.WORKSHOP, ManualTabletTheme.ICON_MACHINES, "manual.galacticraft.app.workshop", () -> navigateTo(TabletApp.WORKSHOP)),
+                new DockItem(TabletApp.CAMERA, ManualTabletTheme.ICON_CAMERA, "manual.galacticraft.app.camera", () -> navigateTo(TabletApp.CAMERA)),
+                new DockItem(TabletApp.RESEARCH, ManualTabletTheme.ICON_LAB, "manual.galacticraft.app.research", () -> navigateTo(TabletApp.RESEARCH)),
+                new DockItem(null, ManualTabletTheme.ICON_SEARCH, "manual.galacticraft.search.btn", () -> setSpotlightOpen(!this.spotlightOpen)),
+                new DockItem(TabletApp.SETTINGS, ManualTabletTheme.ICON_SETTINGS, "manual.galacticraft.app.settings", () -> navigateTo(TabletApp.SETTINGS))
+        );
+
+        int iconSz = 18;
+        int gap = 5;
+        int dockW = items.size() * iconSz + (items.size() - 1) * gap + 12;
+        int dockX = this.dispX + (this.dispW - dockW) / 2;
+        ManualTabletTheme.drawBevelPane(g, dockX, this.dockY, dockW, 24, 0xD80B121F, 0x777DA5D2);
+
+        for (int i = 0; i < items.size(); i++) {
+            DockItem item = items.get(i);
+            int ix = dockX + 6 + i * (iconSz + gap);
+            int iy = this.dockY + 3;
+            boolean act = item.app() != null && (item.app() == this.activeApp || (item.app() == TabletApp.ATLAS && this.activeApp == TabletApp.PLANET_INSPECTOR));
+            boolean hov = inRect(mouseX, mouseY, ix, iy, iconSz, iconSz);
+            ManualTabletTheme.drawAppIconTile(g, item.icon(), ix, iy + (hov ? -2 : 0), iconSz, act, hov, accent);
+            if (hov) {
+                this.pendingTooltip = List.of(Component.translatable(item.tooltipKey()).getVisualOrderText());
+            }
+            this.chromeZones.add(new ClickZone(ix - 1, iy - 2, iconSz + 2, iconSz + 4, item.onClick()));
+        }
+    }
+
+    // =========================================================================
+    // SPOTLIGHT GLOBAL SEARCH OVERLAY (Ctrl+F, DIACRITIC-INSENSITIVE!)
+    // =========================================================================
+    private void setSpotlightOpen(boolean open) {
+        this.spotlightOpen = open;
+        if (this.spotlightBox != null) {
+            this.spotlightBox.setVisible(open);
+            this.spotlightBox.active = open;
+            this.spotlightBox.setFocused(open);
+            if (open) {
+                this.setFocused(this.spotlightBox);
+                this.spotlightSelectedIdx = 0;
+                rebuildSpotlightResults(this.spotlightBox.getValue());
+            }
+        }
+    }
+
+    private void rebuildSpotlightResults(@NotNull String rawQuery) {
+        String q = normalizeSearch(rawQuery);
+        List<SpotlightHit> all = new ArrayList<>();
+
+        for (ManualProgressionCatalog.PlanetStage st : ManualProgressionCatalog.stages()) {
+            all.add(new SpotlightHit("PLANETA", 0xFF38BDF8, st.label(), st.code() + " • " + st.twist(),
+                    normalizeSearch(st.label() + " " + st.shortLabel() + " " + st.twist()),
+                    () -> {
+                        this.solarSelectedStageIdx = ManualProgressionCatalog.stages().indexOf(st);
+                        this.solarDrawerOpen = true;
+                        this.selectedMissionId = pickDefaultMissionForStage(st);
+                        navigateTo(TabletApp.PROGRESSION);
+                    }));
+            for (ManualProgressionCatalog.MissionNode nd : st.nodes()) {
+                all.add(new SpotlightHit("MISSÃO", 0xFF34D399, nd.title(), st.label() + " • " + nd.shortLabel(),
+                        normalizeSearch(nd.title() + " " + nd.shortLabel() + " " + nd.whyGate() + " " + nd.unlocksToy()),
+                        () -> {
+                            this.solarSelectedStageIdx = nd.stageIdx();
+                            this.selectedMissionId = nd.id();
+                            this.solarDrawerOpen = true;
+                            navigateTo(TabletApp.PROGRESSION);
+                        }));
+            }
+        }
+        for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.ATLAS)) {
+            String title = Component.translatable(e.titleKey()).getString();
+            all.add(new SpotlightHit("ATLAS", 0xFFA78BFA, title, "Atlas Estelar 3D", normalizeSearch(title + " " + e.id().getPath()),
+                    () -> {
+                        this.selectedAtlasEntryId = e.id();
+                        navigateTo(TabletApp.PLANET_INSPECTOR);
+                    }));
+        }
+        for (ResearchNode rn : ResearchCatalog.allNodes()) {
+            String title = rn.localizedTitle().getString();
+            all.add(new SpotlightHit("P&D", 0xFFF472B6, title, "Era " + rn.era() + " • " + rn.spCost() + " SP",
+                    normalizeSearch(title + " " + rn.sourceLabName() + " " + String.join(" ", rn.unlocks())),
+                    () -> {
+                        this.researchWidget.focusNode(rn.id());
+                        navigateTo(TabletApp.RESEARCH);
+                    }));
+        }
+        for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES)) {
+            String title = Component.translatable(e.titleKey()).getString();
+            all.add(new SpotlightHit("OFICINA", 0xFFF59E0B, title, "Oficina 3D & Receitas", normalizeSearch(title + " " + e.id().getPath()),
+                    () -> {
+                        this.selectedWorkshopEntryId = e.id();
+                        this.workshopDetailScroll = 0.0F;
+                        navigateTo(TabletApp.WORKSHOP);
+                    }));
+        }
+        for (TabletPhotoAlbumManager.PhotoRecord ph : TabletPhotoAlbumManager.photos()) {
+            all.add(new SpotlightHit("FOTO", 0xFF7DD3FC, ph.caption(), ph.planetName() + " • " + ph.solLabel(),
+                    normalizeSearch(ph.caption() + " " + ph.planetName() + " foto camera"),
+                    () -> {
+                        this.cameraGalleryMode = true;
+                        this.selectedPhotoId = ph.id();
+                        navigateTo(TabletApp.CAMERA);
+                    }));
+        }
+
+        List<SpotlightHit> matched = new ArrayList<>();
+        for (SpotlightHit hit : all) {
+            if (q.isEmpty() || hit.normalizedHaystack().contains(q)) {
+                matched.add(hit);
+                if (matched.size() >= 8) {
+                    break;
+                }
+            }
+        }
+        this.spotlightResults = matched;
+        if (this.spotlightSelectedIdx >= this.spotlightResults.size()) {
+            this.spotlightSelectedIdx = 0;
+        }
+    }
+
+    private void renderSpotlightModal(GuiGraphics g, int mouseX, int mouseY, int accent) {
+        g.fill(this.dispX, this.dispY, this.dispX + this.dispW, this.dispY + this.dispH, 0xAA040812);
+        int boxW = Math.min(260, this.dispW - 40);
+        int boxH = Math.min(182, this.dispH - 54);
+        int boxX = this.dispX + (this.dispW - boxW) / 2;
+        int boxY = this.dispY + 30;
+        ManualTabletTheme.drawBevelPane(g, boxX, boxY, boxW, boxH, 0xF50A1220, accent);
+        g.fill(boxX + 2, boxY + 23, boxX + boxW - 2, boxY + 24, 0x557DA5D2);
+
+        // Close [x]
+        int clX = boxX + boxW - 16;
+        ManualTabletTheme.drawActionButton(g, clX, boxY + 5, 12, 12, inRect(mouseX, mouseY, clX, boxY + 5, 12, 12), false, 0xFFF87171);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal("x"), clX + 6, boxY + 8, 0xFFFFFFFF, 0.68F, 1, 10);
+        this.chromeZones.add(new ClickZone(clX, boxY + 5, 12, 12, () -> setSpotlightOpen(false)));
+
+        int ry = boxY + 28;
+        if (this.spotlightResults.isEmpty()) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.search.empty"), boxX + boxW / 2, ry + 18, 0xFF94A3B8, 0.72F, 1, boxW - 16);
+            return;
+        }
+        for (int i = 0; i < this.spotlightResults.size() && ry + 17 < boxY + boxH - 4; i++) {
+            SpotlightHit hit = this.spotlightResults.get(i);
+            boolean sel = i == this.spotlightSelectedIdx;
+            boolean hov = inRect(mouseX, mouseY, boxX + 5, ry, boxW - 10, 17);
+            g.fill(boxX + 5, ry, boxX + boxW - 5, ry + 17, sel ? ManualTabletTheme.withAlpha(accent, 0x44) : (hov ? 0x26FFFFFF : 0x55060B15));
+            GCGuiTheme.drawOutline(g, boxX + 5, ry, boxW - 10, 17, sel ? accent : 0x22FFFFFF);
+
+            g.fill(boxX + 8, ry + 3, boxX + 42, ry + 13, 0xCC0D1829);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(hit.tag()), boxX + 25, ry + 5, hit.tagColor(), 0.58F, 1, 32);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(hit.title()), boxX + 46, ry + 3, 0xFFFFFFFF, 0.68F, 0, boxW - 60);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(hit.subtitle()), boxX + 46, ry + 11, 0xFF94A3B8, 0.58F, 0, boxW - 60);
+
+            this.chromeZones.add(new ClickZone(boxX + 5, ry, boxW - 10, 17, () -> {
+                setSpotlightOpen(false);
+                hit.onSelect().run();
+            }));
+            ry += 19;
+        }
+    }
+
+    // =========================================================================
+    // INPUT HANDLING (CHROME FIRST, SCISSOR-SAFE, REVEAL-ALPHA GATED)
+    // =========================================================================
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 3) {
-            navigateBack();
+        if (AerospaceTabletAnimator.screenRevealAlpha() < 0.5F) {
             return true;
         }
-        if (button == 4) {
-            navigateForward();
+        if (this.spotlightOpen && super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-
-        // Top bar navigation
         if (button == 0) {
-            if (inRect(mouseX, mouseY, this.panelX + 5, this.panelY + 5, 14, 13)) {
-                navigateBack();
-                return true;
-            }
-            if (inRect(mouseX, mouseY, this.panelX + 21, this.panelY + 5, 14, 13)) {
-                navigateForward();
-                return true;
-            }
-            if (inRect(mouseX, mouseY, this.panelX + this.panelW - 18, this.panelY + 5, 13, 13)) {
-                this.onClose();
-                return true;
-            }
-            // Favorite toggle
-            if (this.selectedEntry != null && inRect(mouseX, mouseY, this.contentX + this.contentW - 18, this.contentY + 3, 14, 12)) {
-                toggleFavorite(this.selectedEntry.id());
-                return true;
-            }
-            // 6 Tabs
-            ManualTab[] tabs = ManualTab.values();
-            int tabW = (this.panelW - 12) / tabs.length;
-            int tabY = this.panelY + 25;
-            for (int i = 0; i < tabs.length; i++) {
-                int tx = this.panelX + 6 + i * tabW;
-                if (inRect(mouseX, mouseY, tx, tabY, tabW - 2, 14)) {
-                    selectTab(tabs[i]);
+            // 1. TopBar, Dock & Spotlight Modal ALWAYS processed first
+            for (ClickZone z : this.chromeZones) {
+                if (z.contains(mouseX, mouseY)) {
+                    playUiClick();
+                    z.action().run();
                     return true;
                 }
             }
-            // Sidebar chapter selection
-            if (inRect(mouseX, mouseY, this.sidebarX, this.contentY, this.sidebarW, this.contentH)) {
-                List<ManualEntry> entries = ManualManager.INSTANCE.entriesForTab(this.activeTab);
-                int idx = (int) ((mouseY - (this.contentY + 4) + this.sidebarScroll) / 20);
-                if (idx >= 0 && idx < entries.size()) {
-                    navigateTo(entries.get(idx).id(), true);
+            if (this.spotlightOpen) {
+                setSpotlightOpen(false);
+                return true;
+            }
+            // 2. App-specific interactive widgets
+            if (this.activeApp == TabletApp.RESEARCH) {
+                if (this.researchWidget.mouseClicked(mouseX, mouseY, button, this.font, this::openPlanetInspectorByPath)) {
+                    playUiClick();
+                    return true;
+                }
+            } else if (this.activeApp == TabletApp.WORKSHOP) {
+                Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
+                if (mb != null && mb.mouseClicked(mouseX, mouseY, button)) {
+                    return true;
+                }
+            } else if (this.activeApp == TabletApp.PLANET_INSPECTOR) {
+                int leftW = Math.max(96, Math.round((this.bodyW - 12) * 0.38F));
+                if (inRect(mouseX, mouseY, this.bodyX + 6, this.bodyY + 25, leftW, this.bodyH - 30)) {
+                    this.draggingPlanetCube = true;
+                    this.planetDragLastX = mouseX;
                     return true;
                 }
             }
-        }
-
-        // Delegate to interactive widgets inside viewport
-        if (inRect(mouseX, mouseY, this.contentX, this.contentY + 20, this.contentW, this.contentH - 20)) {
-            if (this.flightCalculator != null && this.flightCalculator.mouseClicked(mouseX, mouseY, button)) {
-                rebuildLayout();
-                return true;
-            }
-            for (Multiblock3DRendererWidget mb : this.multiblockWidgets) {
-                if (mb.mouseClicked(mouseX, mouseY, button)) {
+            // 3. Content zones
+            for (ClickZone z : this.contentZones) {
+                if (z.contains(mouseX, mouseY)) {
+                    playUiClick();
+                    z.action().run();
                     return true;
                 }
             }
         }
-
-        if (button == 0) {
-            for (ClickZone zone : this.activeClickZones) {
-                if (inRect(mouseX, mouseY, zone.x, zone.y, zone.w, zone.h)) {
-                    zone.action.run();
-                    return true;
-                }
-            }
-        }
-
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        for (Multiblock3DRendererWidget mb : this.multiblockWidgets) {
-            if (mb.mouseDragged(dragX, dragY)) {
+        if (this.draggingPlanetCube && button == 0) {
+            this.planetInspectorYawOffset += (float) ((mouseX - this.planetDragLastX) * 0.025);
+            this.planetDragLastX = mouseX;
+            return true;
+        }
+        if (this.activeApp == TabletApp.RESEARCH && this.researchWidget.mouseDragged(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (this.activeApp == TabletApp.WORKSHOP) {
+            Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
+            if (mb != null && mb.mouseDragged(dragX, dragY)) {
                 return true;
             }
         }
@@ -1505,54 +1714,360 @@ public class AerospaceManualScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        for (Multiblock3DRendererWidget mb : this.multiblockWidgets) {
+        this.draggingPlanetCube = false;
+        this.researchWidget.mouseReleased(button);
+        for (Multiblock3DRendererWidget mb : this.multiblockWidgets.values()) {
             mb.mouseReleased();
         }
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollYDelta) {
-        if (inRect(mouseX, mouseY, this.sidebarX, this.contentY, this.sidebarW, this.contentH)) {
-            int maxSide = Math.max(0, ManualManager.INSTANCE.entriesForTab(this.activeTab).size() * 20 - this.contentH + 12);
-            this.sidebarScroll = Mth.clamp(this.sidebarScroll - (int) (scrollYDelta * 16.0), 0, maxSide);
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.spotlightOpen) {
             return true;
         }
-        if (inRect(mouseX, mouseY, this.contentX, this.contentY, this.contentW, this.contentH)) {
-            int maxScroll = Math.max(0, this.contentTotalHeight - (this.contentH - 22));
-            this.targetScrollY = Mth.clamp(this.targetScrollY - (float) (scrollYDelta * 20.0), 0.0F, maxScroll);
+        float delta = (float) (-scrollY * 18.0);
+        if (this.activeApp == TabletApp.RESEARCH && this.researchWidget.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollYDelta);
+        if (this.activeApp == TabletApp.ATLAS) {
+            this.atlasGridScroll = Math.max(0.0F, this.atlasGridScroll + delta);
+            return true;
+        }
+        if (this.activeApp == TabletApp.PLANET_INSPECTOR) {
+            this.planetRightScroll = Math.max(0.0F, this.planetRightScroll + delta);
+            return true;
+        }
+        if (this.activeApp == TabletApp.WORKSHOP) {
+            int leftW = Math.max(90, Math.round((this.bodyW - 12) * 0.34F));
+            if (mouseX < this.bodyX + 6 + leftW) {
+                this.workshopListScroll = Math.max(0.0F, this.workshopListScroll + delta);
+            } else {
+                this.workshopDetailScroll = Math.max(0.0F, this.workshopDetailScroll + delta);
+            }
+            return true;
+        }
+        if (this.activeApp == TabletApp.CAMERA && this.cameraGalleryMode && this.selectedPhotoId == null) {
+            this.galleryScroll = Math.max(0.0F, this.galleryScroll + delta);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private void drawNavButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean enabled, int mx, int my) {
-        boolean hov = enabled && inRect(mx, my, x, y, w, h);
-        g.fill(x, y, x + w, y + h, hov ? 0xFF1E3A5F : 0xFF102036);
-        g.renderOutline(x, y, w, h, enabled ? (hov ? 0xFF38BDF8 : 0xFF2B4C73) : 0xFF1A293C);
-        g.drawString(this.font, label, x + (w - this.font.width(label)) / 2, y + 3, enabled ? 0xFFE2E8F0 : 0xFF475569, false);
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_F) {
+            setSpotlightOpen(!this.spotlightOpen);
+            return true;
+        }
+        if (this.spotlightOpen) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                setSpotlightOpen(false);
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_DOWN && !this.spotlightResults.isEmpty()) {
+                this.spotlightSelectedIdx = (this.spotlightSelectedIdx + 1) % this.spotlightResults.size();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_UP && !this.spotlightResults.isEmpty()) {
+                this.spotlightSelectedIdx = (this.spotlightSelectedIdx - 1 + this.spotlightResults.size()) % this.spotlightResults.size();
+                return true;
+            }
+            if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && !this.spotlightResults.isEmpty()) {
+                SpotlightHit hit = this.spotlightResults.get(this.spotlightSelectedIdx);
+                setSpotlightOpen(false);
+                hit.onSelect().run();
+                return true;
+            }
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        if (keyCode == GLFW.GLFW_KEY_BACKSPACE && this.activeApp != TabletApp.HOME) {
+            navigateBack();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    private void drawActionButton(GuiGraphics g, int x, int y, int w, int h, String label, int mx, int my) {
-        boolean hov = inRect(mx, my, x, y, w, h);
-        g.fill(x, y, x + w, y + h, hov ? 0xFF1D426B : 0xFF132238);
-        g.renderOutline(x, y, w, h, hov ? 0xFF38BDF8 : 0xFF2B4C73);
-        String trimmed = this.font.plainSubstrByWidth(label, w - 4);
-        g.drawString(this.font, trimmed, x + (w - this.font.width(trimmed)) / 2, y + 2, hov ? 0xFFFFFFFF : 0xFFCBD5E1, false);
+    @Override
+    public void onClose() {
+        persistSession();
+        super.onClose();
+    }
+
+    @Override
+    public void removed() {
+        persistSession();
+        super.removed();
+    }
+
+    // =========================================================================
+    // NAVIGATION, PROGRESSION EVALUATION & HELPERS
+    // =========================================================================
+    private void navigateTo(@NotNull TabletApp next) {
+        if (this.activeApp != next) {
+            this.navHistory.push(this.activeApp);
+            this.activeApp = next;
+        }
+        syncSessionFromApp();
+    }
+
+    private void navigateBack() {
+        this.activeApp = this.navHistory.isEmpty() ? TabletApp.HOME : this.navHistory.pop();
+        syncSessionFromApp();
+    }
+
+    private void syncSessionFromApp() {
+        switch (this.activeApp) {
+            case ATLAS, PLANET_INSPECTOR -> {
+                sessionTab = ManualTab.ATLAS;
+                sessionEntryId = this.selectedAtlasEntryId;
+            }
+            case WORKSHOP -> {
+                sessionTab = ManualTab.MACHINES;
+                sessionEntryId = this.selectedWorkshopEntryId;
+            }
+            case RESEARCH -> sessionTab = ManualTab.LAB_LOG;
+            default -> {
+                sessionTab = ManualTab.MISSION;
+                sessionEntryId = ManualCatalog.ENTRY_MISSION_OVERVIEW;
+            }
+        }
+    }
+
+    private void persistSession() {
+        syncSessionFromApp();
+    }
+
+    private void openManualEntry(@NotNull ResourceLocation entryId) {
+        ManualEntry entry = ManualManager.INSTANCE.get(entryId);
+        if (entry == null) {
+            return;
+        }
+        if (entry.tab() == ManualTab.ATLAS) {
+            this.selectedAtlasEntryId = entry.id();
+            navigateTo(TabletApp.PLANET_INSPECTOR);
+        } else if (entry.tab() == ManualTab.MACHINES || entry.tab() == ManualTab.MATERIALS) {
+            this.selectedWorkshopEntryId = entry.id();
+            this.workshopDetailScroll = 0.0F;
+            navigateTo(TabletApp.WORKSHOP);
+        } else if (entry.tab() == ManualTab.LAB_LOG) {
+            navigateTo(TabletApp.RESEARCH);
+        } else {
+            this.solarDrawerOpen = true;
+            navigateTo(TabletApp.PROGRESSION);
+        }
+    }
+
+    private void openPlanetInspectorByPath(@NotNull String bodyPath) {
+        String norm = "overworld".equals(bodyPath) ? "earth" : ("asteroid".equals(bodyPath) ? "asteroids" : bodyPath);
+        for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.ATLAS)) {
+            Optional<ManualPage.PlanetStratigraphyPage> st = findStratigraphyPage(e);
+            if (st.isPresent() && (st.get().bodyId().getPath().equalsIgnoreCase(norm) || st.get().bodyId().getPath().equalsIgnoreCase(bodyPath))) {
+                this.selectedAtlasEntryId = e.id();
+                this.planetRightScroll = 0.0F;
+                this.planetInspectorYawOffset = 0.0F;
+                navigateTo(TabletApp.PLANET_INSPECTOR);
+                return;
+            }
+        }
+        navigateTo(TabletApp.ATLAS);
+    }
+
+    private void executeMissionAction(@NotNull ManualProgressionCatalog.MissionNode node) {
+        switch (node.actionTarget()) {
+            case ATLAS_PLANET -> openPlanetInspectorByPath(node.actionArg());
+            case WORKSHOP -> {
+                ResourceLocation id = ResourceLocation.tryParse(node.actionArg());
+                if (id != null) {
+                    this.selectedWorkshopEntryId = id;
+                    this.workshopDetailScroll = 0.0F;
+                }
+                navigateTo(TabletApp.WORKSHOP);
+            }
+            case RESEARCH_NODE -> {
+                ResourceLocation id = ResourceLocation.tryParse(node.actionArg());
+                if (id != null) {
+                    this.researchWidget.focusNode(id);
+                }
+                navigateTo(TabletApp.RESEARCH);
+            }
+            case CAMERA -> navigateTo(TabletApp.CAMERA);
+        }
+    }
+
+    private void pinMissionToHud(@NotNull ManualProgressionCatalog.MissionNode node) {
+        TabletPreferences.setShowPinnedHud(true);
+        List<String> lines = new ArrayList<>();
+        List<ResourceLocation> tracked = new ArrayList<>();
+        for (ManualProgressionCatalog.CheckItem c : node.checklist()) {
+            lines.add("• " + c.label());
+            if (c.itemId() != null) {
+                tracked.add(c.itemId());
+            }
+        }
+        ManualProgressionCatalog.PlanetStage stage = ManualProgressionCatalog.stages().get(Mth.clamp(node.stageIdx(), 0, ManualProgressionCatalog.stages().size() - 1));
+        if (ClientPlayNetworking.canSend(UpdateManualStatePayload.TYPE)) {
+            ClientPlayNetworking.send(UpdateManualStatePayload.setPin(
+                    new ManualReaderAttachment.PinnedMission(stage.atlasEntryId(), node.title(), lines, tracked, false)
+            ));
+        }
+    }
+
+    private enum MissionStatus {
+        DONE,
+        AVAILABLE,
+        LOCKED
+    }
+
+    private int evaluateCheckProgress(@NotNull ManualProgressionCatalog.CheckItem item) {
+        if (item.requiredResearch() != null) {
+            return ClientResearchCache.isUnlocked(item.requiredResearch()) ? 1 : 0;
+        }
+        if (item.requiredMilestone() != null) {
+            return ClientResearchCache.hasMilestone(item.requiredMilestone()) ? 1 : 0;
+        }
+        if (item.itemId() != null && this.minecraft != null && this.minecraft.player != null) {
+            Item mcItem = BuiltInRegistries.ITEM.get(item.itemId());
+            if (mcItem != Items.AIR) {
+                return PinnedMissionHudOverlay.countItemInPlayer(this.minecraft.player, mcItem);
+            }
+        }
+        return 0;
+    }
+
+    private MissionStatus evaluateMissionStatus(@NotNull ManualProgressionCatalog.MissionNode node) {
+        MissionStatus cached = this.frameStatusCache.get(node.id());
+        if (cached != null) {
+            return cached;
+        }
+        boolean allChecksMet = !node.checklist().isEmpty();
+        for (ManualProgressionCatalog.CheckItem item : node.checklist()) {
+            if (evaluateCheckProgress(item) < item.needCount()) {
+                allChecksMet = false;
+                break;
+            }
+        }
+        MissionStatus result;
+        if (allChecksMet) {
+            result = MissionStatus.DONE;
+        } else {
+            result = MissionStatus.AVAILABLE;
+            for (String reqId : node.prerequisites()) {
+                ManualProgressionCatalog.MissionNode pre = ManualProgressionCatalog.nodeById(reqId);
+                if (pre != null && evaluateMissionStatus(pre) != MissionStatus.DONE) {
+                    result = MissionStatus.LOCKED;
+                    break;
+                }
+            }
+        }
+        this.frameStatusCache.put(node.id(), result);
+        return result;
+    }
+
+    private int countStageRemaining(int stageIdx) {
+        ManualProgressionCatalog.PlanetStage stage = ManualProgressionCatalog.stages().get(stageIdx);
+        int rem = 0;
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            if (evaluateMissionStatus(nd) != MissionStatus.DONE) {
+                rem++;
+            }
+        }
+        return rem;
+    }
+
+    private boolean isStageComplete(int stageIdx) {
+        return countStageRemaining(stageIdx) == 0;
+    }
+
+    private int countCompletedMissionsTotal() {
+        int done = 0;
+        for (ManualProgressionCatalog.MissionNode nd : ManualProgressionCatalog.allNodes()) {
+            if (evaluateMissionStatus(nd) == MissionStatus.DONE) {
+                done++;
+            }
+        }
+        return done;
+    }
+
+    private int computeFrontierStageIndex() {
+        List<ManualProgressionCatalog.PlanetStage> stages = ManualProgressionCatalog.stages();
+        for (int i = 0; i < stages.size(); i++) {
+            if (countStageRemaining(i) > 0) {
+                return i;
+            }
+        }
+        return stages.size() - 1;
+    }
+
+    private String pickDefaultMissionForStage(@NotNull ManualProgressionCatalog.PlanetStage stage) {
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            if (evaluateMissionStatus(nd) == MissionStatus.AVAILABLE) {
+                return nd.id();
+            }
+        }
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            if (evaluateMissionStatus(nd) != MissionStatus.DONE) {
+                return nd.id();
+            }
+        }
+        return stage.nodes().getFirst().id();
+    }
+
+    private List<ManualProgressionCatalog.MissionNode> collectPreviewMissions(@NotNull ManualProgressionCatalog.PlanetStage stage, int max) {
+        List<ManualProgressionCatalog.MissionNode> out = new ArrayList<>();
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            if (evaluateMissionStatus(nd) == MissionStatus.AVAILABLE && out.size() < max) {
+                out.add(nd);
+            }
+        }
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            if (evaluateMissionStatus(nd) == MissionStatus.LOCKED && out.size() < max) {
+                out.add(nd);
+            }
+        }
+        for (ManualProgressionCatalog.MissionNode nd : stage.nodes()) {
+            if (evaluateMissionStatus(nd) == MissionStatus.DONE && out.size() < max) {
+                out.add(nd);
+            }
+        }
+        return out;
+    }
+
+    private static Optional<ManualPage.PlanetStratigraphyPage> findStratigraphyPage(@NotNull ManualEntry entry) {
+        for (ManualPage p : entry.pages()) {
+            if (p instanceof ManualPage.PlanetStratigraphyPage strat) {
+                return Optional.of(strat);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public static @NotNull String normalizeSearch(@Nullable String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
+        return DIACRITICS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT).trim();
+    }
+
+    private void playUiClick() {
+        if (this.minecraft != null && TabletPreferences.uiSounds()) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+    }
+
+    private static void addClampedZone(List<ClickZone> zones, int x, int y, int w, int h, int cx, int cy, int cw, int ch, Runnable action) {
+        int x0 = Math.max(x, cx);
+        int y0 = Math.max(y, cy);
+        int x1 = Math.min(x + w, cx + cw);
+        int y1 = Math.min(y + h, cy + ch);
+        if (x1 > x0 && y1 > y0) {
+            zones.add(new ClickZone(x0, y0, x1 - x0, y1 - y0, action));
+        }
     }
 
     private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
-    @FunctionalInterface
-    private interface BlockRenderer {
-        void render(GuiGraphics graphics, int x, int y, int width, int mouseX, int mouseY);
-    }
-
-    private record MeasuredBlock(int height, BlockRenderer renderer) {
-    }
-
-    private record ClickZone(int x, int y, int w, int h, Runnable action) {
     }
 }
