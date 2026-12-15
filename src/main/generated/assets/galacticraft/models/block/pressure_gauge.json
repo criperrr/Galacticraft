@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "galacticraft:block/pressure_gauge_front",
+    "side": "galacticraft:block/pressure_gauge_side",
+    "top": "galacticraft:block/pressure_gauge_side"
+  }
+}
