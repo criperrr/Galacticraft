@@ -222,4 +222,54 @@ class AerospaceManualCodecAndDataTest {
         assertEquals(0, tier3.oreYUncertainty());
         assertFalse(tier3.formatGravity(dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment.MARS).contains("-"));
     }
+
+    @Test
+    void progressionCatalogHas60ValidAcyclicMissionsAndRealAssets() {
+        assertEquals(8, ManualProgressionCatalog.stages().size(), "Expected 8 planetary progression stages");
+        assertEquals(60, ManualProgressionCatalog.totalMissionCount(), "Expected 60 concrete progression missions");
+
+        Set<String> seenIds = new HashSet<>();
+        for (ManualProgressionCatalog.PlanetStage stage : ManualProgressionCatalog.stages()) {
+            assertFalse(stage.nodes().isEmpty(), "Stage must not be empty: " + stage.id());
+            assertTrue(stage.solarX() > 0.0F && stage.solarX() < 1.0F, "Invalid solarX on " + stage.id());
+            assertTrue(stage.solarY() > 0.0F && stage.solarY() < 1.0F, "Invalid solarY on " + stage.id());
+
+            Set<String> coords = new HashSet<>();
+            for (ManualProgressionCatalog.MissionNode node : stage.nodes()) {
+                assertTrue(seenIds.add(node.id()), "Duplicate mission id: " + node.id());
+                assertTrue(coords.add(node.gx() + "," + node.gy()), "Overlapping tech tree coords in " + stage.id() + ": " + node.id());
+                assertFalse(node.checklist().isEmpty(), "Mission checklist empty: " + node.id());
+
+                for (String req : node.prerequisites()) {
+                    assertTrue(seenIds.contains(req), "Mission " + node.id() + " references unknown or forward prereq: " + req);
+                }
+                for (ManualProgressionCatalog.CheckItem check : node.checklist()) {
+                    if (check.requiredResearch() != null) {
+                        assertNotNull(ResearchCatalog.get(check.requiredResearch()),
+                                "Mission " + node.id() + " references invalid research node: " + check.requiredResearch());
+                    }
+                }
+            }
+        }
+
+        // Verify all 8 wallpaper PNGs, 9 app/ship icons, and core planet 3D cube textures exist in resources
+        Path resRoot = Stream.of(
+                        Path.of("src/main/resources/assets/galacticraft/textures/gui/tablet"),
+                        Path.of("../src/main/resources/assets/galacticraft/textures/gui/tablet"),
+                        Path.of("Galacticraft/src/main/resources/assets/galacticraft/textures/gui/tablet")
+                )
+                .filter(Files::isDirectory)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Tablet texture directory missing"));
+
+        for (String wp : List.of("wp_moon", "wp_earth", "wp_mars", "wp_deep", "wp_saturn", "wp_neptune", "wp_venus", "wp_station")) {
+            assertTrue(Files.isRegularFile(resRoot.resolve("wallpapers/" + wp + ".png")), "Missing wallpaper PNG: " + wp);
+        }
+        for (String icon : List.of("app_home", "app_route", "app_atlas", "app_machines", "app_camera", "app_lab", "app_search", "app_settings", "mini_ship")) {
+            assertTrue(Files.isRegularFile(resRoot.resolve(icon + ".png")), "Missing tablet icon PNG: " + icon);
+        }
+        for (String body : List.of("earth", "station", "moon", "mars", "asteroid", "mercury", "venus", "jupiter", "saturn", "uranus", "neptune")) {
+            assertTrue(Files.isRegularFile(resRoot.resolve("planets/cube_" + body + ".png")), "Missing 3D planet cube strip PNG: " + body);
+        }
+    }
 }

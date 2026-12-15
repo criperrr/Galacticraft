@@ -25,11 +25,16 @@ package dev.galacticraft.mod.world.gen;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.galacticraft.mod.world.biome.GCBiomes;
+import dev.galacticraft.mod.world.biome.source.GCMultiNoiseBiomeSourceParameterLists;
 import dev.galacticraft.mod.world.gen.density.AnalyticalErosionDensity;
 import dev.galacticraft.mod.world.gen.density.CraterFieldDensityFunction;
 import dev.galacticraft.mod.world.gen.density.SmoothMinDensityFunction;
 import net.minecraft.SharedConstants;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -130,5 +136,74 @@ class WorldgenIntegrityTest {
         String step7 = features.get(7).toString();
         assertFalse(step6.contains("neptune_diamond_rain_geode"), "Neptune diamond geode must not sit in UNDERGROUND_ORES");
         assertTrue(step7.contains("neptune_diamond_rain_geode"), "Neptune diamond geode must sit in UNDERGROUND_DECORATION");
+    }
+
+    @Test
+    void moonOlivineSpikesRemovedAndSurfacePresetsHaveZeroCaveLeaks() {
+        Path root = projectRoot();
+        assertFalse(Files.exists(root.resolve("src/main/generated/data/galacticraft/worldgen/biome/olivine_spikes.json")),
+                "olivine_spikes biome json must be removed");
+        assertFalse(Files.exists(root.resolve("src/main/generated/data/galacticraft/worldgen/placed_feature/moon_olivine_spike_surface.json")),
+                "moon_olivine_spike_surface placed feature must be removed");
+
+        // Verify Moon preset uses exactly the 4 realistic lunar biomes
+        Climate.ParameterList<ResourceKey<Biome>> moonList = GCMultiNoiseBiomeSourceParameterLists.MOON_PRESET.provider().apply(k -> k);
+        Set<ResourceKey<Biome>> moonBiomes = Set.of(
+                GCBiomes.Moon.BASALTIC_MARE,
+                GCBiomes.Moon.LUNAR_LOWLANDS,
+                GCBiomes.Moon.LUNAR_HIGHLANDS,
+                GCBiomes.Moon.COMET_TUNDRA
+        );
+        for (float t : new float[]{-0.9f, -0.6f, -0.3f, 0.0f, 0.5f, 0.9f}) {
+            for (float c : new float[]{-0.9f, -0.4f, -0.1f, 0.1f, 0.5f, 0.9f}) {
+                ResourceKey<Biome> found = moonList.findValue(Climate.target(t, 0.0f, c, 0.0f, 0.0f, 0.0f));
+                assertTrue(moonBiomes.contains(found), "Unexpected Moon biome: " + found);
+            }
+        }
+
+        // Verify Mercury surface (depth <= 0.10) never leaks subterranean 3D cave biomes
+        Climate.ParameterList<ResourceKey<Biome>> mercuryList = GCMultiNoiseBiomeSourceParameterLists.MERCURY_PRESET.provider().apply(k -> k);
+        Set<ResourceKey<Biome>> mercurySurface = Set.of(
+                GCBiomes.Mercury.POLAR_DARK_CRATERS,
+                GCBiomes.Mercury.CALORIS_BASIN,
+                GCBiomes.Mercury.SMOOTH_LAVA_PLAINS,
+                GCBiomes.Mercury.INTER_CRATER_PLAINS,
+                GCBiomes.Mercury.CHAOTIC_TERRAIN
+        );
+        for (float t : new float[]{-0.9f, -0.5f, -0.1f, 0.4f, 0.9f}) {
+            for (float h : new float[]{-0.8f, 0.0f, 0.8f}) {
+                for (float c : new float[]{-0.9f, -0.5f, -0.2f, 0.2f, 0.6f, 0.9f}) {
+                    for (float e : new float[]{-0.8f, 0.0f, 0.8f}) {
+                        for (float w : new float[]{-0.8f, 0.0f, 0.8f}) {
+                            ResourceKey<Biome> found = mercuryList.findValue(Climate.target(t, h, c, e, 0.0f, w));
+                            assertTrue(mercurySurface.contains(found),
+                                    "Mercury subterranean cave biome leaked onto surface: " + found
+                                            + " at (t=" + t + ", h=" + h + ", c=" + c + ", e=" + e + ", w=" + w + ")");
+                        }
+                    }
+                }
+            }
+        }
+
+        // Verify Mars surface (depth = 0.0) never leaks subterranean 3D cave biomes
+        Climate.ParameterList<ResourceKey<Biome>> marsList = GCMultiNoiseBiomeSourceParameterLists.MARS_PRESET.provider().apply(k -> k);
+        Set<ResourceKey<Biome>> marsCaves = Set.of(
+                GCBiomes.Mars.MARS_ICE_CAVERNS,
+                GCBiomes.Mars.MARS_LAVA_TUBES,
+                GCBiomes.Mars.MARS_DEEP_CAVERNS
+        );
+        for (float t : new float[]{-0.9f, -0.3f, 0.3f, 0.9f}) {
+            for (float h : new float[]{-0.8f, 0.0f, 0.8f}) {
+                for (float c : new float[]{-0.8f, -0.1f, 0.5f, 0.9f}) {
+                    for (float e : new float[]{-0.8f, 0.0f, 0.8f}) {
+                        for (float w : new float[]{-0.8f, 0.0f, 0.8f}) {
+                            ResourceKey<Biome> found = marsList.findValue(Climate.target(t, h, c, e, 0.0f, w));
+                            assertFalse(marsCaves.contains(found),
+                                    "Mars subterranean cave biome leaked onto surface: " + found);
+                        }
+                    }
+                }
+            }
+        }
     }
 }
