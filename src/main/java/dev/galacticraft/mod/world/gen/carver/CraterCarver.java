@@ -177,7 +177,7 @@ public class CraterCarver extends WorldCarver<CraterCarverConfig> {
                     if (isMoon) {
                         BlockState floorState = pickMoonCraterFloor(craterBiome, fresh, worldX, bottomDigY, worldZ, normSq);
                         chunk.setBlockState(mutable, floorState, false);
-                        if (craterBiome.is(GCBiomes.Moon.BASALTIC_MARE) || craterBiome.is(GCBiomes.Moon.OLIVINE_SPIKES)) {
+                        if (craterBiome.is(GCBiomes.Moon.BASALTIC_MARE)) {
                             if (!chunk.getBlockState(copy).isAir()) {
                                 chunk.setBlockState(copy, GCBlocks.MOON_BASALT.defaultBlockState(), false);
                             }
@@ -204,7 +204,6 @@ public class CraterCarver extends WorldCarver<CraterCarverConfig> {
 
     private static boolean isMoonBiome(Holder<Biome> biome) {
         return biome.is(GCBiomes.Moon.BASALTIC_MARE)
-                || biome.is(GCBiomes.Moon.OLIVINE_SPIKES)
                 || biome.is(GCBiomes.Moon.COMET_TUNDRA)
                 || biome.is(GCBiomes.Moon.LUNAR_HIGHLANDS)
                 || biome.is(GCBiomes.Moon.LUNAR_LOWLANDS);
@@ -255,12 +254,6 @@ public class CraterCarver extends WorldCarver<CraterCarverConfig> {
                 return GCBlocks.MOON_SURFACE_ROCK.defaultBlockState();
             }
             return (hash % 7 == 0) ? GCBlocks.MOON_SURFACE_ROCK.defaultBlockState() : GCBlocks.MOON_BASALT.defaultBlockState();
-        }
-        if (biome.is(GCBiomes.Moon.OLIVINE_SPIKES)) {
-            if (normalizedDistSq < 0.35 && (hash % 4 == 0)) {
-                return GCBlocks.RICH_OLIVINE_BASALT.defaultBlockState();
-            }
-            return (hash % 3 == 0) ? GCBlocks.OLIVINE_BASALT.defaultBlockState() : GCBlocks.MOON_BASALT.defaultBlockState();
         }
         if (biome.is(GCBiomes.Moon.COMET_TUNDRA)) {
             if (normalizedDistSq < 0.45 && (hash % 3 != 0)) {

@@ -44,8 +44,7 @@ public class GCBiomeTagProvider extends FabricTagProvider<Biome> {
                 .add(GCBiomes.Moon.COMET_TUNDRA)
                 .add(GCBiomes.Moon.BASALTIC_MARE)
                 .add(GCBiomes.Moon.LUNAR_HIGHLANDS)
-                .add(GCBiomes.Moon.LUNAR_LOWLANDS)
-                .add(GCBiomes.Moon.OLIVINE_SPIKES);
+                .add(GCBiomes.Moon.LUNAR_LOWLANDS);
 
         this.tag(GCBiomeTags.MARS)
                 .add(GCBiomes.Mars.MARS_FLAT)

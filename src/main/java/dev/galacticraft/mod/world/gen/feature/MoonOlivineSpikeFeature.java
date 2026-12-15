@@ -37,10 +37,10 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /**
- * Generates volcanic olivine-basalt spires and crystalline olivine clusters on the surface of
- * the {@code olivine_spikes} biome and inside subterranean lunar caves, inspired by
- * MorePlanets's {@code WorldGenInfectedPurloniteCrystal} / {@code ChunkGeneratorKoentus},
- * Zollern-Galaxy's {@code WorldGenZolniumCrystals}, and GalaxySpace's crystal formations.
+ * Generates volcanic olivine-basalt spires and crystalline olivine clusters inside
+ * subterranean lunar caves, inspired by MorePlanets's {@code WorldGenInfectedPurloniteCrystal} /
+ * {@code ChunkGeneratorKoentus}, Zollern-Galaxy's {@code WorldGenZolniumCrystals}, and
+ * GalaxySpace's crystal formations.
  */
 public class MoonOlivineSpikeFeature extends Feature<NoneFeatureConfiguration> {
 

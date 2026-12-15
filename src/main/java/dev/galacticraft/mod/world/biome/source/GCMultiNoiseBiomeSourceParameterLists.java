@@ -189,51 +189,43 @@ public class GCMultiNoiseBiomeSourceParameterLists {
     @Contract("_ -> new")
     private static <T> Climate.@NotNull ParameterList<T> generateMoon(Function<ResourceKey<Biome>, T> biomeRegistry) {
         ImmutableList.Builder<Pair<Climate.ParameterPoint, T>> builder = ImmutableList.builder();
-        // Aligns all 5 Moon biomes with GCDensityFunctions.Moon elevation splines:
-        // 1. Maria Basins [-1.0, -0.35]:
-        //    - BASALTIC_MARE: vast dark basaltic maria plains (temperature [-0.35, 1.0])
-        //    - OLIVINE_SPIKES: mantle-uplift olivine basalt & crystalline spike basins (temperature [-1.0, -0.35])
-        // 2. Lunar Regolith Plains [-0.35, 0.25]:
-        //    - LUNAR_LOWLANDS: classic GC4 ChunkProviderMoon rolling regolith plains (temperature [-0.45, 1.0])
-        //    - COMET_TUNDRA: shadowed cometary ice & regolith plains (temperature [-1.0, -0.45])
-        // 3. Lunar Highlands [0.25, 1.0]:
-        //    - LUNAR_HIGHLANDS: elevated cratered highlands & lunar mountain ranges
+        // Realistic 4-biome lunar geology aligned 100% with GCDensityFunctions.Moon elevation splines:
+        // 1. Shadowed Polar / Cometary Basins (temperature [-1.0, -0.58], continentalness [-1.0, 0.28]):
+        //    - COMET_TUNDRA: permanently shadowed cold basins & crater floors holding cometary water-ice deposits
+        // 2. Volcanic Maria Basins (temperature [-0.58, 1.0], continentalness [-1.0, -0.22]):
+        //    - BASALTIC_MARE: low-lying dark basaltic lava plains (Y ~ 60..69)
+        // 3. Lunar Regolith Plains (temperature [-0.58, 1.0], continentalness [-0.22, 0.28]):
+        //    - LUNAR_LOWLANDS: rolling gray regolith plains (Y ~ 69..88)
+        // 4. Lunar Highlands (all temperatures, continentalness [0.28, 1.0]):
+        //    - LUNAR_HIGHLANDS: elevated cratered anorthositic highlands & mountain massifs (Y ~ 88..135)
         writeBiomeParameters(builder::add,
-                Parameter.span(-0.35F, 1.0F),
+                Parameter.span(-1.0F, -0.58F),
                 FULL_RANGE,
-                Parameter.span(-1.0F, -0.35F),
-                FULL_RANGE,
-                FULL_RANGE,
-                0.0F,
-                biomeRegistry.apply(GCBiomes.Moon.BASALTIC_MARE));
-        writeBiomeParameters(builder::add,
-                Parameter.span(-1.0F, -0.35F),
-                FULL_RANGE,
-                Parameter.span(-1.0F, -0.35F),
-                FULL_RANGE,
-                FULL_RANGE,
-                0.0F,
-                biomeRegistry.apply(GCBiomes.Moon.OLIVINE_SPIKES));
-        writeBiomeParameters(builder::add,
-                Parameter.span(-0.45F, 1.0F),
-                FULL_RANGE,
-                Parameter.span(-0.35F, 0.25F),
-                FULL_RANGE,
-                FULL_RANGE,
-                0.0F,
-                biomeRegistry.apply(GCBiomes.Moon.LUNAR_LOWLANDS));
-        writeBiomeParameters(builder::add,
-                Parameter.span(-1.0F, -0.45F),
-                FULL_RANGE,
-                Parameter.span(-0.35F, 0.25F),
+                Parameter.span(-1.0F, 0.28F),
                 FULL_RANGE,
                 FULL_RANGE,
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Moon.COMET_TUNDRA));
         writeBiomeParameters(builder::add,
+                Parameter.span(-0.58F, 1.0F),
+                FULL_RANGE,
+                Parameter.span(-1.0F, -0.22F),
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(0.25F, 1.0F),
+                0.0F,
+                biomeRegistry.apply(GCBiomes.Moon.BASALTIC_MARE));
+        writeBiomeParameters(builder::add,
+                Parameter.span(-0.58F, 1.0F),
+                FULL_RANGE,
+                Parameter.span(-0.22F, 0.28F),
+                FULL_RANGE,
+                FULL_RANGE,
+                0.0F,
+                biomeRegistry.apply(GCBiomes.Moon.LUNAR_LOWLANDS));
+        writeBiomeParameters(builder::add,
+                FULL_RANGE,
+                FULL_RANGE,
+                Parameter.span(0.28F, 1.0F),
                 FULL_RANGE,
                 FULL_RANGE,
                 0.0F,
@@ -323,7 +315,7 @@ public class GCMultiNoiseBiomeSourceParameterLists {
         // Replicates GC4 GenLayerVenusSurround: VENUS_FLAT [-0.15, 0.35] always surrounds VENUS_MOUNTAIN [0.35, 1.0]
         // and separates it from VENUS_VALLEY [-1.0, -0.15], aligning biome boundaries 100% with terrain elevation splines.
         writeBiomeParameters(builder::add,
-                HOT,
+                FULL_RANGE,
                 FULL_RANGE,
                 Parameter.span(-1.0F, -0.15F),
                 FULL_RANGE,
@@ -331,7 +323,7 @@ public class GCMultiNoiseBiomeSourceParameterLists {
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Venus.VENUS_VALLEY));
         writeBiomeParameters(builder::add,
-                HOT,
+                FULL_RANGE,
                 FULL_RANGE,
                 Parameter.span(-0.15F, 0.35F),
                 FULL_RANGE,
@@ -339,7 +331,7 @@ public class GCMultiNoiseBiomeSourceParameterLists {
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Venus.VENUS_FLAT));
         writeBiomeParameters(builder::add,
-                HOT,
+                FULL_RANGE,
                 FULL_RANGE,
                 Parameter.span(0.35F, 1.0F),
                 FULL_RANGE,
@@ -412,115 +404,113 @@ public class GCMultiNoiseBiomeSourceParameterLists {
         ImmutableList.Builder<Pair<Climate.ParameterPoint, T>> builder = ImmutableList.builder();
 
         Parameter surfaceDepth = Parameter.span(-1.0F, 0.18F);
+        Parameter polarTemp = Parameter.span(-1.0F, -0.45F);
+        Parameter nonPolarTemp = Parameter.span(-0.45F, 1.0F);
 
         // ==========================================
-        // 1. SURFACE BIOMES (depth <= 0.18, Y >= 115)
+        // 1. SURFACE BIOMES (depth <= 0.18, 100% 6D coverage — zero cave-biome surface leaks)
+        // Strictly aligned with GCDensityFunctions.Mercury continentalness splines:
+        //   - Polar Dark Craters: T in [-1.0, -0.45] across all C
+        //   - Caloris Basin:      T in [-0.45, 1.0], C in [-1.0, -0.35] (Y ~ 70..85)
+        //   - Smooth Lava Plains: T in [-0.45, 1.0], C in [-0.35, 0.00] (Y ~ 115)
+        //   - Inter-Crater Plains:T in [-0.45, 1.0], C in [0.00, 0.45]  (Y ~ 120)
+        //   - Chaotic Terrain:    T in [-0.45, 1.0], C in [0.45, 1.00]  (Y ~ 160..220)
         // ==========================================
 
-        // Polar Dark Craters: Cold and Polar shadows
         writeMercury3dBiome(
                 builder::add,
-                COLD,
+                polarTemp,
                 FULL_RANGE,
                 FULL_RANGE,
-                ERODED,
+                FULL_RANGE,
                 surfaceDepth,
                 FULL_RANGE,
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.POLAR_DARK_CRATERS)
         );
-
-        // Caloris Basin: Deep impact depression, low continentalness (-1.0 to -0.15), elevated daytime temp
         writeMercury3dBiome(
                 builder::add,
-                WARM,
-                DRY,
-                Parameter.span(-1.0F, -0.15F),
-                SOMEWHAT_ERODED,
+                nonPolarTemp,
+                FULL_RANGE,
+                Parameter.span(-1.0F, -0.35F),
+                FULL_RANGE,
                 surfaceDepth,
-                Parameter.span(-0.6F, 0.4F),
+                FULL_RANGE,
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.CALORIS_BASIN)
         );
-
-        // Smooth Lava Plains: Low-relief volcanic smooth plains, transition lowlands (-0.35 to 0.05)
         writeMercury3dBiome(
                 builder::add,
-                Parameter.span(-0.2F, 0.5F),
-                SOMEWHAT_DRY,
-                Parameter.span(-0.35F, 0.05F),
-                Parameter.span(0.1F, 1.0F),
+                nonPolarTemp,
+                FULL_RANGE,
+                Parameter.span(-0.35F, 0.00F),
+                FULL_RANGE,
                 surfaceDepth,
-                Parameter.span(-0.7F, -0.1F),
+                FULL_RANGE,
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.SMOOTH_LAVA_PLAINS)
         );
-
-        // Chaotic Terrain: Antipodal jagged broken blocks, high continentalness (0.35 to 1.0), high weirdness
         writeMercury3dBiome(
                 builder::add,
-                HOT,
-                DRY,
-                Parameter.span(0.35F, 1.0F),
-                NOT_VERY_ERODED,
-                surfaceDepth,
-                Parameter.span(0.30F, 1.0F),
-                0.0F,
-                biomeRegistry.apply(GCBiomes.Mercury.CHAOTIC_TERRAIN)
-        );
-
-        // Inter-Crater Plains: Primary base undulating cratered terrain, bridging the entire mid-crust
-        writeMercury3dBiome(
-                builder::add,
-                Parameter.span(-0.2F, 0.6F),
+                nonPolarTemp,
                 FULL_RANGE,
-                Parameter.span(-0.15F, 0.45F),
+                Parameter.span(0.00F, 0.45F),
                 FULL_RANGE,
                 surfaceDepth,
                 FULL_RANGE,
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.INTER_CRATER_PLAINS)
         );
+        writeMercury3dBiome(
+                builder::add,
+                nonPolarTemp,
+                FULL_RANGE,
+                Parameter.span(0.45F, 1.00F),
+                FULL_RANGE,
+                surfaceDepth,
+                FULL_RANGE,
+                0.0F,
+                biomeRegistry.apply(GCBiomes.Mercury.CHAOTIC_TERRAIN)
+        );
 
         // ==========================================
-        // 2. MONUMENTAL SUBTERRANEAN 3D BIOMES (depth > 0.18, Y < 115)
+        // 2. MONUMENTAL SUBTERRANEAN 3D BIOMES (depth > 0.18, 100% 6D coverage)
         // ==========================================
 
-        // (A) Volatile Hollow Labyrinth: Shallow subsurface (Y = 65 to 115 -> depth 0.15 to 0.45)
+        // (A) Volatile Hollow Labyrinth: Shallow subsurface (depth 0.18 to 0.45, central weirdness)
         writeMercury3dBiome(
                 builder::add,
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(-0.3F, 1.0F),
+                FULL_RANGE,
                 FULL_RANGE,
                 Parameter.span(0.18F, 0.45F),
-                Parameter.span(-0.4F, 0.4F),
+                Parameter.span(-0.40F, 0.40F),
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.HOLLOW_LABYRINTH)
         );
 
-        // (B) Colossal Lava Tubes: Horizontal conduits (Y = 20 to 95 -> depth 0.40 to 0.85)
+        // (B) Colossal Lava Tubes: Mid-crust horizontal conduits (depth 0.45 to 0.78, central weirdness)
         writeMercury3dBiome(
                 builder::add,
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(-1.0F, 0.3F),
                 FULL_RANGE,
-                Parameter.span(0.40F, 0.85F),
-                Parameter.span(-0.4F, 0.4F),
+                FULL_RANGE,
+                Parameter.span(0.45F, 0.78F),
+                Parameter.span(-0.40F, 0.40F),
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.COLOSSAL_LAVA_TUBES)
         );
 
-        // (C) Tectonic Chasms: Deep vertical canyons (Y = -30 to 110 -> depth 0.25 to 1.10)
-        // High weirdness fault zones
+        // (C) Tectonic Chasms: Deep vertical canyons (depth 0.18 to 1.15, high weirdness fault zones)
         writeMercury3dBiome(
                 builder::add,
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(0.25F, 1.10F),
+                Parameter.span(0.18F, 1.15F),
                 Parameter.span(0.40F, 1.0F),
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.TECTONIC_CHASMS)
@@ -531,33 +521,33 @@ public class GCMultiNoiseBiomeSourceParameterLists {
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(0.25F, 1.10F),
+                Parameter.span(0.18F, 1.15F),
                 Parameter.span(-1.0F, -0.40F),
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.TECTONIC_CHASMS)
         );
 
-        // (D) Megabreccia Caverns: Domed halls (Y = -30 to 50 -> depth 0.70 to 1.20)
+        // (D) Megabreccia Caverns: Domed halls (depth 0.78 to 1.15, central weirdness)
         writeMercury3dBiome(
                 builder::add,
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(0.70F, 1.20F),
+                Parameter.span(0.78F, 1.15F),
                 Parameter.span(-0.40F, 0.40F),
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.MEGABRECCIA_CAVERNS)
         );
 
-        // (E) Magma Depths: Basal gallery (Y = -64 to -10 -> depth 1.15 to 1.60)
+        // (E) Magma Depths: Basal gallery (depth 1.15 to 2.0)
         writeMercury3dBiome(
                 builder::add,
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
                 FULL_RANGE,
-                Parameter.span(1.15F, 1.60F),
+                Parameter.span(1.15F, 2.0F),
                 FULL_RANGE,
                 0.0F,
                 biomeRegistry.apply(GCBiomes.Mercury.MAGMA_DEPTHS)
@@ -568,7 +558,7 @@ public class GCMultiNoiseBiomeSourceParameterLists {
 
     /**
      * Generates a 100%-complete, zero-gap 6D Multi-Noise parameter list for an outer planet
-     * with 5 surface biomes (aligned with continentalness splines & temperature) and 3 subterranean 3D biomes.
+     * with 5 surface biomes (aligned with continentalness splines and temperature) and 3 subterranean 3D biomes.
      *
      * <p>Strictly enforces SKILL.md Section 7:
      * <ul>
@@ -812,7 +802,7 @@ public class GCMultiNoiseBiomeSourceParameterLists {
 
     /**
      * Generates a 100%-complete 6D Multi-Noise parameter list for a 4-biome moon
-     * (3 surface biomes partitioned across continentalness + 1 subterranean 3D biome at depth >= 0.18).
+     * (3 surface biomes partitioned across continentalness + 1 subterranean 3D biome at {@code depth >= 0.18}).
      */
     private static <T> Climate.@NotNull ParameterList<T> buildMoon3dBiomes(
             Function<ResourceKey<Biome>, T> biomeRegistry,
