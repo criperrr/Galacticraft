@@ -76,6 +76,7 @@ public final class TabletCameraOverlayScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        AerospaceTabletAnimator.reset();
         Minecraft mc = this.minecraft;
         if (mc != null && this.previousCameraType == null) {
             this.previousCameraType = mc.options.getCameraType();

@@ -121,6 +121,7 @@ public final class ManualTabletTheme {
         ResourceLocation tex = customPhotoTex != null ? customPhotoTex : preset.texture();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         g.blit(tex, dx, dy, dw, dh, 0.0F, 0.0F, 640, 360, 640, 360);
         RenderSystem.disableBlend();
 
@@ -173,6 +174,7 @@ public final class ManualTabletTheme {
         g.fill(x + 2, y + 2, x + size + 2, y + size + 2, 0x77000000);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         g.blit(iconTex, x, y, size, size, 0.0F, 0.0F, 64, 64, 64, 64);
         RenderSystem.disableBlend();
 

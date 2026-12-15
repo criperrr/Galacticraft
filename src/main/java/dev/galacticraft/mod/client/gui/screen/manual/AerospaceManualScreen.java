@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.gui.screen.manual;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.galacticraft.mod.attachments.ManualReaderAttachment;
+import dev.galacticraft.mod.client.GCKeyBinds;
 import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
@@ -246,6 +247,7 @@ public class AerospaceManualScreen extends Screen {
         super.init();
         TabletPreferences.ensureLoaded();
         TabletPhotoAlbumManager.ensureLoaded();
+        AerospaceTabletAnimator.beginOpen();
 
         computeLayout();
 
@@ -300,11 +302,25 @@ public class AerospaceManualScreen extends Screen {
         this.bodyW = this.dispW - 12;
         this.bodyH = Math.max(80, this.dispH - statusH - dockH - 4);
         this.dockY = this.dispY + this.dispH - dockH + 2;
+
+        if (this.spotlightBox != null) {
+            int boxW = Math.min(260, this.dispW - 40);
+            int boxX = this.dispX + (this.dispW - boxW) / 2;
+            int boxY = this.dispY + 30;
+            this.spotlightBox.setX(boxX + 6);
+            this.spotlightBox.setY(boxY + 6);
+            this.spotlightBox.setWidth(boxW - 28);
+        }
     }
 
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public void renderBackground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Override default MC 1.21.1 renderBlurredBackground() so the tablet glass renders 100% razor-sharp!
     }
 
     @Override
@@ -335,8 +351,25 @@ public class AerospaceManualScreen extends Screen {
         this.animSeconds = GCGuiAnimator.getCalmSeconds(mc != null ? mc.level : null, partialTick);
         int accent = TabletPreferences.accentColor();
 
-        // Darkened world backdrop
-        g.fill(0, 0, this.width, this.height, 0x99040812);
+        float revealAlpha = AerospaceTabletAnimator.screenRevealAlpha();
+        if (revealAlpha <= 0.02F) {
+            return;
+        }
+
+        // Darkened world backdrop fading in smoothly as the 3D handheld tablet locks into eye level
+        int backdropAlpha = Math.round(0x99 * revealAlpha);
+        g.fill(0, 0, this.width, this.height, (backdropAlpha << 24) | 0x040812);
+
+        float zoom = AerospaceTabletAnimator.screenZoomScale();
+        boolean scaled = zoom < 0.999F;
+        if (scaled) {
+            g.pose().pushPose();
+            float cx = this.width * 0.5F;
+            float cy = this.height * 0.5F;
+            g.pose().translate(cx, cy, 0.0F);
+            g.pose().scale(zoom, zoom, 1.0F);
+            g.pose().translate(-cx, -cy, 0.0F);
+        }
 
         // 1. Physical Minecraft Aerospace Datapad Chassis
         ManualTabletTheme.drawDatapadChassis(g, this.frameX, this.frameY, this.frameW, this.frameH, accent, this.animSeconds);
@@ -364,6 +397,10 @@ public class AerospaceManualScreen extends Screen {
         }
 
         super.render(g, mouseX, mouseY, partialTick);
+
+        if (scaled) {
+            g.pose().popPose();
+        }
 
         if (this.pendingTooltip != null && !this.pendingTooltip.isEmpty()) {
             g.renderTooltip(this.font, this.pendingTooltip, mouseX, mouseY);
@@ -407,7 +444,7 @@ public class AerospaceManualScreen extends Screen {
         int rightW = this.bodyW - leftW - 10;
 
         // Widget 1: Space Program Progression
-        int w1H = Math.round(this.bodyH * 0.62F);
+        int w1H = Math.round(this.bodyH * 0.59F);
         boolean w1Hov = inRect(mouseX, mouseY, this.bodyX, this.bodyY + 2, leftW, w1H);
         ManualTabletTheme.drawBevelPane(g, this.bodyX, this.bodyY + 2, leftW, w1H, 0xC40B121E, w1Hov ? accent : 0x667DA5D2);
         int frontierIdx = computeFrontierStageIndex();
@@ -434,9 +471,10 @@ public class AerospaceManualScreen extends Screen {
             GCGuiTheme.drawOutline(g, dx - 4, railY, 8, 8, col);
         }
 
-        // Next 3 concrete missions inside widget
+        // Dynamic concrete mission rows inside widget (fills cleanly with no awkward blank gap)
         int my = this.bodyY + 46;
-        List<ManualProgressionCatalog.MissionNode> preview = collectPreviewMissions(stage, 3);
+        int maxRows = Math.max(2, (w1H - 58) / 16);
+        List<ManualProgressionCatalog.MissionNode> preview = collectPreviewMissions(stage, Math.min(5, maxRows));
         for (ManualProgressionCatalog.MissionNode nd : preview) {
             if (my + 15 > this.bodyY + w1H - 12) {
                 break;
@@ -1786,17 +1824,23 @@ public class AerospaceManualScreen extends Screen {
             navigateBack();
             return true;
         }
+        if (GCKeyBinds.OPEN_AEROSPACE_MANUAL.matches(keyCode, scanCode)) {
+            this.onClose();
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public void onClose() {
+        AerospaceTabletAnimator.beginClose();
         persistSession();
         super.onClose();
     }
 
     @Override
     public void removed() {
+        AerospaceTabletAnimator.beginClose();
         persistSession();
         super.removed();
     }
