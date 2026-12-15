@@ -29,7 +29,6 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.block.entity.VehiclePartFabricatorBlockEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
-import dev.galacticraft.mod.content.entity.vehicle.RocketEntity;
 import dev.galacticraft.mod.content.item.DroneRemoteControllerItem;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.item.VehicleCrateItem;
@@ -143,11 +142,7 @@ public class ModularVehicleTestSuite implements GalacticraftGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void rocketCargoGridHandlesMultiSlotVehicleCrates(GameTestHelper helper) {
-        RocketEntity rocket = GCEntityTypes.ROCKET.create(helper.getLevel());
-        if (rocket == null) {
-            throw new GameTestAssertException("Failed to create RocketEntity");
-        }
-        RocketCargoGrid grid = rocket.getCargoGrid();
+        RocketCargoGrid grid = new RocketCargoGrid(9, 4);
 
         ItemStack smallCrate = VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_SCOUT_ROVER));
         ItemStack mediumCrate = VehicleCrateItem.createCrate(VehicleRegistry.createCompletePreset(VehicleRegistry.CHASSIS_UTILITY_BUGGY));

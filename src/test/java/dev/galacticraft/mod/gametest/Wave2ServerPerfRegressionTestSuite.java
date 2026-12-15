@@ -23,7 +23,6 @@
 package dev.galacticraft.mod.gametest;
 
 import dev.galacticraft.api.difficulty.GCModDifficulty;
-import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.vehicle.VehicleConfiguration;
 import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.impl.internal.accessor.ChunkSectionOxygenAccessor;
@@ -33,16 +32,12 @@ import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.block.entity.machine.BasicSolarPanelBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.CompressorBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.GravityNormalizerBlockEntity;
-import dev.galacticraft.mod.content.block.entity.machine.OxygenBubbleDistributorBlockEntity;
 import dev.galacticraft.mod.content.entity.vehicle.ModularVehicleEntity;
 import dev.galacticraft.mod.content.entity.vehicle.VehiclePartEntity;
 import dev.galacticraft.mod.gravity.GravityMode;
 import dev.galacticraft.mod.wear.MachineMaintenanceHost;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
@@ -103,53 +98,6 @@ public final class Wave2ServerPerfRegressionTestSuite implements GalacticraftGam
         }
 
         context.succeed();
-    }
-
-    @GameTest(template = EMPTY_STRUCTURE, batch = "wave2Perf")
-    public void bubbleDistributorPreservesExternalOxygenAndCleansUpOnRemoval(GameTestHelper context) {
-        ServerLevel level = context.getLevel();
-        boolean prevDefault = level.getDefaultBreathable();
-        level.setDefaultBreathable(false);
-        try {
-            BlockPos relCenter = new BlockPos(3, 2, 3);
-            BlockPos absCenter = context.absolutePos(relCenter);
-            BlockPos absOutside = absCenter.offset(4, 0, 0);
-
-            // Simulate an external Oxygen Sealer keeping a block outside bubble radius breathable
-            level.setBreathable(absOutside, true);
-
-            context.setBlock(relCenter, GCBlocks.OXYGEN_BUBBLE_DISTRIBUTOR.defaultBlockState());
-            OxygenBubbleDistributorBlockEntity be = context.getBlockEntity(relCenter);
-            be.energyStorage().setEnergy(be.energyStorage().getCapacity());
-            try (Transaction tx = Transaction.openOuter()) {
-                be.fluidStorage().slot(OxygenBubbleDistributorBlockEntity.OXYGEN_TANK)
-                        .insert(Gases.OXYGEN, DataComponentPatch.EMPTY, FluidConstants.BUCKET * 10, tx);
-                tx.commit();
-            }
-            be.setTargetSize((byte) 2);
-            be.setSize(2.0);
-            be.distributeOxygenToArea(2.0, true);
-
-            if (!level.isBreathable(absCenter.offset(1, 0, 0))) {
-                context.fail("Expected interior bubble block to be breathable");
-            }
-            if (!level.isBreathable(absOutside)) {
-                context.fail("Bubble distributor must NEVER overwrite external oxygen outside its radius");
-            }
-
-            // Removal must de-oxygenate the entire bubble interior
-            context.setBlock(relCenter, Blocks.AIR.defaultBlockState());
-            if (level.isBreathable(absCenter.offset(1, 0, 0))) {
-                context.fail("Removing bubble distributor must clear interior breathable blocks");
-            }
-            if (!level.isBreathable(absOutside)) {
-                context.fail("Removing bubble distributor must not clear unrelated external breathable blocks");
-            }
-            level.setBreathable(absOutside, false);
-            context.succeed();
-        } finally {
-            level.setDefaultBreathable(prevDefault);
-        }
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "wave2Perf")

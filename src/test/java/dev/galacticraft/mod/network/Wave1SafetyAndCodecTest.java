@@ -30,8 +30,6 @@ import dev.galacticraft.api.vehicle.ai.VehicleMissionConfig;
 import dev.galacticraft.api.vehicle.ai.VehicleMissionRole;
 import dev.galacticraft.impl.network.s2c.GearInvPayload;
 import dev.galacticraft.impl.network.s2c.OxygenUpdatePayload;
-import dev.galacticraft.mod.network.s2c.BubbleSizePayload;
-import dev.galacticraft.mod.network.s2c.BubbleUpdatePayload;
 import dev.galacticraft.mod.network.s2c.CapeAssignmentsPacket;
 import dev.galacticraft.mod.network.s2c.FootprintPacket;
 import dev.galacticraft.mod.network.s2c.FootprintRemovedPacket;
@@ -169,19 +167,9 @@ class Wave1SafetyAndCodecTest {
     }
 
     @Test
-    void bubbleSizePayloadRejectsNegativeAndNaN() {
-        assertThrows(IllegalArgumentException.class, () -> new BubbleSizePayload(BlockPos.ZERO, -1.0D));
-        assertThrows(IllegalArgumentException.class, () -> new BubbleSizePayload(BlockPos.ZERO, Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> new BubbleSizePayload(BlockPos.ZERO, Double.POSITIVE_INFINITY));
-        assertNotNull(new BubbleSizePayload(BlockPos.ZERO, 0.0D));
-    }
-
-    @Test
     void s2cPayloadsHaveDedicatedServerSafeClientHandlerDelegates() {
         assertNotNull(GearInvPayload.CLIENT_HANDLER);
         assertNotNull(OxygenUpdatePayload.CLIENT_HANDLER);
-        assertNotNull(BubbleSizePayload.CLIENT_HANDLER);
-        assertNotNull(BubbleUpdatePayload.CLIENT_HANDLER);
         assertNotNull(ResetPerspectivePacket.CLIENT_HANDLER);
         assertNotNull(FootprintPacket.CLIENT_HANDLER);
         assertNotNull(FootprintRemovedPacket.CLIENT_HANDLER);

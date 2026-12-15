@@ -26,6 +26,7 @@ import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.item.FluidCanisterItem;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.recipe.FusionCellRecipe;
 import dev.galacticraft.mod.recipe.GCRecipes;
 import dev.galacticraft.mod.world.biome.GCBiomes;
 import dev.galacticraft.mod.world.gen.feature.GCOrePlacedFeatures;
@@ -209,15 +210,25 @@ public class OuterPlanetsExoticMineralogyTestSuite implements GalacticraftGameTe
             return;
         }
 
-        // Helium-3 Fusion Cell synthesis (HELIUM3_CELL + DENSE_ICE + SUPERCONDUCTING_COIL)
-        CraftingInput fusionInput = CraftingInput.of(3, 1, List.of(
+        // Helium-3 Fusion Cell synthesis must NOT exist on the vanilla crafting table,
+        // and MUST be synthesized via the dedicated Fusion Cell Synthesizer machine.
+        CraftingInput craftingTableInput = CraftingInput.of(3, 1, List.of(
                 new ItemStack(GCItems.HELIUM3_CELL),
                 new ItemStack(GCBlocks.DENSE_ICE),
                 new ItemStack(GCItems.SUPERCONDUCTING_COIL)
         ));
-        var fusionRecipe = manager.getRecipeFor(RecipeType.CRAFTING, fusionInput, level);
-        if (fusionRecipe.isEmpty() || !fusionRecipe.get().value().getResultItem(registryAccess).is(GCItems.HELIUM3_FUSION_CELL)) {
-            context.fail("Crafting recipe missing for HELIUM3_FUSION_CELL");
+        if (manager.getRecipeFor(RecipeType.CRAFTING, craftingTableInput, level).isPresent()) {
+            context.fail("HELIUM3_FUSION_CELL must not be craftable on a vanilla crafting table");
+            return;
+        }
+        FusionCellRecipe.Input synthInput = new FusionCellRecipe.Input(List.of(
+                new ItemStack(GCItems.HELIUM3_CELL),
+                new ItemStack(GCBlocks.DENSE_ICE),
+                new ItemStack(GCItems.SUPERCONDUCTING_COIL)
+        ));
+        var fusionSynthRecipe = manager.getRecipeFor(GCRecipes.FUSION_CELL_SYNTHESIS_TYPE, synthInput, level);
+        if (fusionSynthRecipe.isEmpty() || !fusionSynthRecipe.get().value().getResultItem(registryAccess).is(GCItems.HELIUM3_FUSION_CELL)) {
+            context.fail("Fusion Cell Synthesizer recipe missing for HELIUM3_FUSION_CELL");
             return;
         }
 
