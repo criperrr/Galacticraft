@@ -25,6 +25,7 @@ package dev.galacticraft.mod.mixin.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.galacticraft.mod.client.accessor.GameRendererAccessor;
 import dev.galacticraft.mod.client.gui.screen.manual.AerospaceTabletAnimator;
+import dev.galacticraft.mod.client.gui.screen.manual.AstroCamController;
 import dev.galacticraft.mod.client.render.astro.AstroSpyglassManager;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
@@ -132,7 +133,8 @@ public abstract class GameRendererMixin implements GameRendererAccessor {
 
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void gc$hideHandInTelescope(Camera camera, float partialTick, Matrix4f projectionMatrix, CallbackInfo ci) {
-        if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()) {
+        if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive()
+                || ClientRocketRemoteController.isActive() || AstroCamController.isActive()) {
             ci.cancel();
         }
     }
@@ -140,6 +142,7 @@ public abstract class GameRendererMixin implements GameRendererAccessor {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void gc$applyAerospaceTabletZoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Double> cir) {
         double mult = AerospaceTabletAnimator.fovMultiplier()
+                * AstroCamController.fovMultiplier()
                 * dev.galacticraft.mod.client.render.vehicle.VehicleDrivingHud.getFirstPersonFovMultiplier();
         if (mult < 0.999) {
             cir.setReturnValue(cir.getReturnValue() * mult);

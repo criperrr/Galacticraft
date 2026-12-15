@@ -57,6 +57,9 @@ public final class PinnedMissionHudOverlay {
     }
 
     public static void onHudRender(@NotNull GuiGraphics graphics, @NotNull DeltaTracker delta) {
+        if (AstroCamController.isActive()) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (!TabletPreferences.showPinnedHud() || mc.options.hideGui || mc.player == null || mc.level == null || mc.player.isSpectator()) {
             return;

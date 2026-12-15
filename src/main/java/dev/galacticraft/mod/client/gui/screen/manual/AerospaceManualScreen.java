@@ -168,6 +168,10 @@ public class AerospaceManualScreen extends Screen {
         screen.activeApp = TabletApp.CAMERA;
         screen.cameraGalleryMode = capturedPhotoId != null;
         screen.selectedPhotoId = capturedPhotoId;
+        screen.camFilter = AstroCamController.currentFilter();
+        screen.camGrid = AstroCamController.isGridEnabled();
+        screen.camStamp = AstroCamController.isStampEnabled();
+        screen.camSelfie = AstroCamController.isSelfieEnabled();
         return screen;
     }
 
@@ -1266,9 +1270,7 @@ public class AerospaceManualScreen extends Screen {
             ManualTabletTheme.drawActionButton(g, cx + 7, btnY, ctrlW - 14, 18, openHov, true, accent);
             GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.camera.launch_btn"), cx + ctrlW / 2, btnY + 6, 0xFFFFFFFF, 0.74F, 1, ctrlW - 20);
             this.contentZones.add(new ClickZone(cx + 7, btnY, ctrlW - 14, 18, () -> {
-                if (this.minecraft != null) {
-                    this.minecraft.setScreen(new TabletCameraOverlayScreen(this.camFilter, this.camGrid, this.camStamp, this.camSelfie));
-                }
+                AstroCamController.enter(this.camFilter, this.camGrid, this.camStamp, this.camSelfie);
             }));
             return;
         }

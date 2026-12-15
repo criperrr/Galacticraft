@@ -27,6 +27,7 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.GalacticraftClient;
 import dev.galacticraft.mod.client.GCKeyBinds;
 import dev.galacticraft.mod.client.gui.screen.ingame.VehicleClientBridge;
+import dev.galacticraft.mod.client.gui.screen.manual.AstroCamController;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
@@ -82,6 +83,32 @@ public class MinecraftMixin {
             KeyMapping.releaseAll();
             ci.cancel();
             return;
+        }
+        // In AstroCam live mode, keep WASD/Jump/Sneak/Sprint/F5 100% free while preventing
+        // accidental mining, block placing, inventory/chat opening, or item swapping!
+        if (AstroCamController.isActive() && this.screen == null) {
+            this.options.keyAttack.setDown(false);
+            this.options.keyUse.setDown(false);
+            while (this.options.keyAttack.consumeClick()) {
+            }
+            while (this.options.keyUse.consumeClick()) {
+            }
+            while (this.options.keyPickItem.consumeClick()) {
+            }
+            while (this.options.keyDrop.consumeClick()) {
+            }
+            while (this.options.keySwapOffhand.consumeClick()) {
+            }
+            while (this.options.keyInventory.consumeClick()) {
+            }
+            while (this.options.keyChat.consumeClick()) {
+            }
+            while (this.options.keyCommand.consumeClick()) {
+            }
+            while (this.options.keySocialInteractions.consumeClick()) {
+            }
+            while (this.options.keyAdvancements.consumeClick()) {
+            }
         }
         // Intercept F (keySwapOffhand) before vanilla consumes it when riding a rocket, so [F] opens rocket cargo
         if (this.screen == null && this.player != null
@@ -149,6 +176,9 @@ public class MinecraftMixin {
             ci.cancel();
         } else if (ClientRocketRemoteController.isActive()) {
             ClientRocketRemoteController.exitControl();
+            ci.cancel();
+        } else if (AstroCamController.isActive()) {
+            AstroCamController.exit(true);
             ci.cancel();
         }
     }

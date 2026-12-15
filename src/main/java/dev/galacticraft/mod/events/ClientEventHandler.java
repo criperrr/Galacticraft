@@ -67,12 +67,14 @@ public class ClientEventHandler {
         HudRenderCallback.EVENT.register(CountdownOverlay::renderCountdown);
         HudRenderCallback.EVENT.register(RocketPartPlacementPreviewRenderer::renderHud);
         HudRenderCallback.EVENT.register(dev.galacticraft.mod.client.gui.screen.manual.PinnedMissionHudOverlay::onHudRender);
+        dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.registerEvents();
     }
 
     public static void initializeSatelliteSkybox(Minecraft minecraft, ClientLevel level) {
         PlatformHologramRenderer.clearCache();
         HangarTerminalBlockEntity.clearClientTerminals();
         dev.galacticraft.mod.client.gui.screen.manual.AerospaceTabletAnimator.reset();
+        dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.exit(false);
         dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
         dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
         dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();

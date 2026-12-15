@@ -25,11 +25,13 @@ package dev.galacticraft.mod.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.galacticraft.mod.client.gui.screen.manual.AstroCamController;
 import dev.galacticraft.mod.client.render.astro.AstroSkyEngine;
 import dev.galacticraft.mod.client.render.astro.AstroSpyglassManager;
 import dev.galacticraft.mod.client.render.astro.ClientTelescopeController;
 import dev.galacticraft.mod.client.render.rocket.ClientRocketRemoteController;
 import dev.galacticraft.mod.client.render.vehicle.ClientDroneRemoteController;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,6 +51,10 @@ public class MouseHandlerMixin {
         if (ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()) {
             return;
         }
+        if (AstroCamController.isActive() && Minecraft.getInstance().screen == null) {
+            AstroCamController.onScroll(vertical);
+            return;
+        }
         if (!AstroSkyEngine.CONFIG.enableSpyglassZoom || !AstroSpyglassManager.isInUse() || !AstroSpyglassManager.onMouseScroll(vertical)) {
             original.call(window, horizontal, vertical);
         }
@@ -57,6 +63,10 @@ public class MouseHandlerMixin {
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void gc$blockMouseButtonsInTelescope(long window, int button, int action, int modifiers, CallbackInfo ci) {
         if (ClientTelescopeController.isActive() || ClientDroneRemoteController.isActive() || ClientRocketRemoteController.isActive()) {
+            ci.cancel();
+            return;
+        }
+        if (AstroCamController.isActive() && Minecraft.getInstance().screen == null && AstroCamController.onMousePress(button, action)) {
             ci.cancel();
         }
     }
@@ -83,6 +93,11 @@ public class MouseHandlerMixin {
         }
         if (ClientRocketRemoteController.isActive()) {
             ClientRocketRemoteController.onMouseTurn(yawDelta, pitchDelta);
+            return;
+        }
+        if (AstroCamController.isActive()) {
+            double damp = AstroCamController.turnDamping();
+            original.call(player, yawDelta / damp, pitchDelta / damp);
             return;
         }
         original.call(player, yawDelta, pitchDelta);
