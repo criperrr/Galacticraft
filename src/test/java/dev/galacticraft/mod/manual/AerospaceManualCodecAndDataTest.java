@@ -249,8 +249,52 @@ class AerospaceManualCodecAndDataTest {
                                 "Mission " + node.id() + " references invalid research node: " + check.requiredResearch());
                     }
                 }
+                if (node.actionTarget() == ManualProgressionCatalog.ActionTarget.RESEARCH_NODE) {
+                    ResourceLocation rnId = ResourceLocation.tryParse(node.actionArg());
+                    assertNotNull(rnId, "Invalid research actionArg on " + node.id());
+                    assertNotNull(ResearchCatalog.get(rnId), "Unknown research actionArg on " + node.id() + ": " + rnId);
+                } else if (node.actionTarget() == ManualProgressionCatalog.ActionTarget.WORKSHOP) {
+                    ResourceLocation eId = ResourceLocation.tryParse(node.actionArg());
+                    assertNotNull(eId, "Invalid workshop actionArg on " + node.id());
+                    boolean found = ManualCatalog.builtInEntries().stream()
+                            .anyMatch(e -> e.id().equals(eId) && (e.tab() == ManualTab.MACHINES || e.tab() == ManualTab.MATERIALS));
+                    assertTrue(found, "Mission " + node.id() + " workshop link must point to a MACHINES/MATERIALS entry: " + eId);
+                } else if (node.actionTarget() == ManualProgressionCatalog.ActionTarget.ATLAS_PLANET) {
+                    String targetPath = node.actionArg();
+                    boolean foundAtlas = ManualCatalog.builtInEntries().stream()
+                            .filter(e -> e.tab() == ManualTab.ATLAS)
+                            .flatMap(e -> e.pages().stream())
+                            .filter(p -> p instanceof ManualPage.PlanetStratigraphyPage)
+                            .map(p -> ((ManualPage.PlanetStratigraphyPage) p).bodyId().getPath())
+                            .anyMatch(bp -> bp.equalsIgnoreCase(targetPath));
+                    assertTrue(foundAtlas, "Mission " + node.id() + " atlas link does not match any Atlas bodyId path: " + targetPath);
+                }
             }
         }
+
+        // Verify Helium-3 Fusion Reactor 3D multiblock matches the canonical 26-block hollow 3x3x3 torus
+        ManualEntry fusionEntry = ManualCatalog.builtInEntries().stream()
+                .filter(e -> e.id().equals(ManualCatalog.ENTRY_MULTIBLOCK_FUSION_REACTOR))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing ENTRY_MULTIBLOCK_FUSION_REACTOR in ManualCatalog"));
+        ManualPage.Multiblock3DPage fusionMb = fusionEntry.pages().stream()
+                .filter(p -> p instanceof ManualPage.Multiblock3DPage)
+                .map(p -> (ManualPage.Multiblock3DPage) p)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Fusion reactor entry must include Multiblock3DPage"));
+        assertEquals(3, fusionMb.layers().size(), "Fusion reactor must have 3 Y layers");
+        assertEquals(' ', fusionMb.layers().get(1).get(1).charAt(1), "Fusion reactor center core (Y=1, center) must be empty air");
+        int fusionBlockCount = 0;
+        for (List<String> layer : fusionMb.layers()) {
+            for (String row : layer) {
+                for (int i = 0; i < row.length(); i++) {
+                    if (!Character.isWhitespace(row.charAt(i))) {
+                        fusionBlockCount++;
+                    }
+                }
+            }
+        }
+        assertEquals(26, fusionBlockCount, "Helium-3 Fusion Reactor 3x3x3 multiblock must have exactly 26 non-air blocks");
 
         // Verify all 8 wallpaper PNGs, 9 app/ship icons, and core planet 3D cube textures exist in resources
         Path resRoot = Stream.of(

@@ -30,15 +30,20 @@ import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.manual.ManualCatalog;
 import dev.galacticraft.mod.manual.ManualEntry;
 import dev.galacticraft.mod.manual.ManualManager;
+import dev.galacticraft.mod.manual.ManualPage;
+import dev.galacticraft.mod.manual.ManualProgressionCatalog;
 import dev.galacticraft.mod.research.ResearchCatalog;
 import dev.galacticraft.mod.research.ResearchManager;
 import dev.galacticraft.mod.research.TeamResearchState;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
 import java.util.Optional;
@@ -132,6 +137,45 @@ public class AerospaceManualTestSuite implements GalacticraftGameTest {
                 || fetched.pinnedMission().isEmpty()
                 || !fetched.pinnedMission().get().entryId().equals(ManualCatalog.ENTRY_LAUNCH_CHECKLIST_MOON)) {
             context.fail("GCAttachments.MANUAL_READER failed to store/retrieve reader state: " + fetched);
+            return;
+        }
+
+        context.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "aerospaceManual", timeoutTicks = 60)
+    public void progressionItemsAndWorkshopMultiblockBlocksResolveInRegistriesTest(GameTestHelper context) {
+        // Every single icon & checklist item across all 60 progression missions must exist in BuiltInRegistries.ITEM
+        for (ManualProgressionCatalog.MissionNode node : ManualProgressionCatalog.allNodes()) {
+            if (BuiltInRegistries.ITEM.get(node.iconItemId()) == Items.AIR) {
+                context.fail("Mission " + node.id() + " iconItemId is unregistered (AIR): " + node.iconItemId());
+                return;
+            }
+            for (ManualProgressionCatalog.CheckItem check : node.checklist()) {
+                if (check.itemId() != null && BuiltInRegistries.ITEM.get(check.itemId()) == Items.AIR) {
+                    context.fail("Mission " + node.id() + " check itemId is unregistered (AIR): " + check.itemId());
+                    return;
+                }
+            }
+        }
+
+        // Every block in every 3D Workshop multiblock palette must exist in BuiltInRegistries.BLOCK
+        int mbCount = 0;
+        for (ManualEntry entry : ManualCatalog.builtInEntries()) {
+            for (ManualPage page : entry.pages()) {
+                if (page instanceof ManualPage.Multiblock3DPage mb) {
+                    mbCount++;
+                    for (ResourceLocation blockId : mb.palette().values()) {
+                        if (BuiltInRegistries.BLOCK.get(blockId) == Blocks.AIR) {
+                            context.fail("Multiblock " + entry.id() + " references unregistered block: " + blockId);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        if (mbCount < 7) {
+            context.fail("Expected at least 7 3D multiblock entries in Workshop (including Fusion Reactor, Hangar, Landing Pad), found " + mbCount);
             return;
         }
 
