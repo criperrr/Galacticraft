@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "galacticraft:moon_buggy_schematic"
+            "items": "galacticraft:chassis_bench"
           }
         ]
       },
@@ -18,7 +18,7 @@
     },
     "icon": {
       "count": 1,
-      "id": "galacticraft:moon_buggy_schematic"
+      "id": "galacticraft:chassis_bench"
     },
     "title": {
       "translate": "advancement.galacticraft.buggy_schematic.title"

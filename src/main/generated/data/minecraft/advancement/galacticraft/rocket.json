@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "galacticraft:rocket"
+            "items": "galacticraft:rocket_part_command"
           }
         ]
       },
@@ -18,7 +18,7 @@
     },
     "icon": {
       "count": 1,
-      "id": "galacticraft:rocket"
+      "id": "galacticraft:rocket_part_command"
     },
     "title": {
       "translate": "advancement.galacticraft.rocket.title"

@@ -20,6 +20,9 @@
   "sp_cost": 300,
   "summary": "Elastic iron-titanium Desh mineralogy unlocks high-shock armor, tools and precision valves.",
   "title": "Martian Desh Alloys & Valves",
+  "unlocked_recipes": [
+    "galacticraft:titanium_upgrade_smithing_template_synthesis"
+  ],
   "unlocks": [
     "Cryo-Thermal EVA Suit",
     "Atmospheric Valve",

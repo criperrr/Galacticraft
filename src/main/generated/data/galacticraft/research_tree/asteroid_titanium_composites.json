@@ -19,6 +19,9 @@
   "sp_cost": 530,
   "summary": "Metallic M-type asteroid ilmenite cuts aerospace dry weight by 40% with titanium EVA armor and COPVs.",
   "title": "Asteroid Ilmenite Titanium Grade",
+  "unlocked_recipes": [
+    "galacticraft:astro_miner_schematic"
+  ],
   "unlocks": [
     "Hyperbaric Hazard EVA Suit",
     "Composite Autoclave",

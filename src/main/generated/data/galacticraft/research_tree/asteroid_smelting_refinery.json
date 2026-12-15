@@ -4,7 +4,7 @@
   "era": 4,
   "grid_x": 9,
   "grid_y": -3,
-  "icon_item": "galacticraft:electrostatic_levitator_ring",
+  "icon_item": "galacticraft:electric_arc_furnace",
   "id": "galacticraft:research/asteroid_smelting_refinery",
   "location_requirement": {
     "label": "0.0G Orbit / Asteroids",

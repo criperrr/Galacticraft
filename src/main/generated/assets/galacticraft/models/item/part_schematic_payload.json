@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "galacticraft:item/cargo_rocket_schematic"
+    "layer0": "galacticraft:item/part_schematic_payload"
   }
 }

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "galacticraft:asteroid_rocks"
+    },
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TDT",
+    "AWA",
+    "TDT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:titanium_upgrade_smithing_template"
+  }
+}

@@ -44,12 +44,12 @@
       "type": "infuser",
       "inputs": [
         "galacticraft:niobium_oxide",
-        "galacticraft:aluminum_ingot"
+        "minecraft:iron_ingot"
       ],
       "machine": "block.galacticraft.vacuum_metallurgic_infuser",
       "note": "manual.galacticraft.entry.niobium_chain.infuser_note",
       "output": "galacticraft:ferroniobium_ingot",
-      "recipe_id": "galacticraft:ferroniobium_ingot",
+      "recipe_id": "galacticraft:metallurgic_infusing/ferroniobium_from_iron",
       "title": "manual.galacticraft.entry.niobium_chain.infuser_title"
     }
   ],

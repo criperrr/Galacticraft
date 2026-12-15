@@ -1,0 +1,18 @@
+{
+  "type": "galacticraft:fusion_cell_synthesis",
+  "ingredients": [
+    {
+      "item": "galacticraft:helium3_cell"
+    },
+    {
+      "item": "galacticraft:dense_ice"
+    },
+    {
+      "item": "galacticraft:superconducting_coil"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:helium3_fusion_cell"
+  }
+}

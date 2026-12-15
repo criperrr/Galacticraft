@@ -4,7 +4,7 @@
   "era": 4,
   "grid_x": -9,
   "grid_y": -1,
-  "icon_item": "galacticraft:cryo_thermal_exchanger",
+  "icon_item": "galacticraft:water_purifier",
   "id": "galacticraft:research/closed_ecosystem_bioreactors",
   "location_requirement": {
     "allowed_bodies": [

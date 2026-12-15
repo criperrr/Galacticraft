@@ -4,7 +4,7 @@
   "era": 2,
   "grid_x": -7,
   "grid_y": 2,
-  "icon_item": "galacticraft:raman_laser_spectrometer",
+  "icon_item": "galacticraft:sensor_glasses",
   "id": "galacticraft:research/precision_spectroscopy_optics",
   "location_requirement": {
     "allowed_bodies": [

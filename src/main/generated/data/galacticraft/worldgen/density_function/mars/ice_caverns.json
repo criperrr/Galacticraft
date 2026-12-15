@@ -2,7 +2,7 @@
   "type": "minecraft:range_choice",
   "input": "galacticraft:mars/temperature",
   "max_exclusive": -0.45,
-  "min_inclusive": -1.0,
+  "min_inclusive": -100.0,
   "when_in_range": {
     "type": "minecraft:range_choice",
     "input": {

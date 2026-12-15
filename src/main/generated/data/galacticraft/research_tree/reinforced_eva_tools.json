@@ -4,7 +4,7 @@
   "era": 1,
   "grid_x": -4,
   "grid_y": 1,
-  "icon_item": "galacticraft:precision_drafting_stylus",
+  "icon_item": "galacticraft:standard_wrench",
   "id": "galacticraft:research/reinforced_eva_tools",
   "prerequisites": [
     "galacticraft:research/field_metrology_instruments"
