@@ -58,6 +58,7 @@ public class GCPlacedFeatures {
     public static final ResourceKey<PlacedFeature> VENUS_VAPOR_POOL = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("venus_vapor_pool"));
     public static final ResourceKey<PlacedFeature> VENUS_FLAT_VAPOR_POOL = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("venus_flat_vapor_pool"));
     public static final ResourceKey<PlacedFeature> VENUS_VOLCANO = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("venus_volcano"));
+    public static final ResourceKey<PlacedFeature> IO_VOLCANO = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("io_volcano"));
     public static final ResourceKey<PlacedFeature> VENUS_METEOR = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("venus_meteor"));
     public static final ResourceKey<PlacedFeature> VENUS_SURFACE_OUTCROP = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("venus_surface_outcrop"));
     public static final ResourceKey<PlacedFeature> VENUS_CRASHED_PROBE = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("venus_crashed_probe"));
@@ -71,6 +72,7 @@ public class GCPlacedFeatures {
 
     // GAS & ICE GIANT HYPERBARIC CORE FEATURES (Y = -64..-20)
     public static final ResourceKey<PlacedFeature> URANUS_DIAMOND_RAIN_GEODE = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("uranus_diamond_rain_geode"));
+    public static final ResourceKey<PlacedFeature> NEPTUNE_DIAMOND_RAIN_GEODE = ResourceKey.create(Registries.PLACED_FEATURE, Constant.id("neptune_diamond_rain_geode"));
 
     public static void bootstrapRegistries(BootstrapContext<PlacedFeature> context) {
         HolderGetter<ConfiguredFeature<?, ?>> configuredFeatureLookup = context.lookup(Registries.CONFIGURED_FEATURE);
@@ -133,6 +135,7 @@ public class GCPlacedFeatures {
         // TFCVolcanoes cellular multi-chunk volcano placement: runs once per chunk so all chunks overlapping
         // a rare Voronoi cell center shape their 16x16 slice of the volcano seamlessly
         registerPlanetVolcanoPlacement(context, configuredFeatureLookup, VENUS_VOLCANO, GCConfiguredFeature.VENUS_VOLCANO);
+        registerPlanetVolcanoPlacement(context, configuredFeatureLookup, IO_VOLCANO, GCConfiguredFeature.IO_VOLCANO);
         // Multi-chunk cellular planetary meteor impact crater placement on Venus
         registerPlanetMeteorPlacement(context, configuredFeatureLookup, VENUS_METEOR, GCConfiguredFeature.VENUS_METEOR);
         // Geological basalt/scorched rock patches with scattered surface ore blocks
@@ -200,6 +203,12 @@ public class GCPlacedFeatures {
         // =====================================================================
         context.register(URANUS_DIAMOND_RAIN_GEODE, new PlacedFeature(configuredFeatureLookup.getOrThrow(GCConfiguredFeature.URANUS_DIAMOND_RAIN_GEODE), List.of(
                 RarityFilter.onAverageOnceEvery(12),
+                InSquarePlacement.spread(),
+                HeightRangePlacement.uniform(VerticalAnchor.absolute(-58), VerticalAnchor.absolute(-24)),
+                BiomeFilter.biome()
+        )));
+        context.register(NEPTUNE_DIAMOND_RAIN_GEODE, new PlacedFeature(configuredFeatureLookup.getOrThrow(GCConfiguredFeature.NEPTUNE_DIAMOND_RAIN_GEODE), List.of(
+                RarityFilter.onAverageOnceEvery(10),
                 InSquarePlacement.spread(),
                 HeightRangePlacement.uniform(VerticalAnchor.absolute(-58), VerticalAnchor.absolute(-24)),
                 BiomeFilter.biome()

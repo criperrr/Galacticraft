@@ -71,6 +71,10 @@ public class PlanetaryVolcanoFeature extends Feature<PlanetaryVolcanoConfig> {
      */
     public static final Map<ResourceKey<Level>, Set<BlockPos>> VOLCANO_CENTERS = new ConcurrentHashMap<>();
 
+    public static void clearServerCaches() {
+        VOLCANO_CENTERS.clear();
+    }
+
     public PlanetaryVolcanoFeature(Codec<PlanetaryVolcanoConfig> codec) {
         super(codec);
     }
@@ -95,10 +99,18 @@ public class PlanetaryVolcanoFeature extends Feature<PlanetaryVolcanoConfig> {
         int centerX = DensityCellular2D.fastFloor(cell.x());
         int centerZ = DensityCellular2D.fastFloor(cell.z());
 
-        // 2. Check biome frequency at the deterministic cell center (ported from CinderFeatureNoise.getFrequency)
+        // 2. Query exact terrain base height at the volcano center FIRST so surface biomes are sampled above underground 3D biomes
+        ChunkGenerator generator = context.chunkGenerator();
+        RandomState randomState = level.getLevel().getChunkSource().randomState();
+        int centerGroundY = generator.getBaseHeight(centerX, centerZ, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1;
+        if (centerGroundY < 56 || centerGroundY >= 170) {
+            return false;
+        }
+
+        // 3. Check biome frequency at the deterministic cell center surface (ported from CinderFeatureNoise.getFrequency)
         Holder<Biome> centerBiome = level.getUncachedNoiseBiome(
                 QuartPos.fromBlock(centerX),
-                QuartPos.fromBlock(80),
+                QuartPos.fromBlock(centerGroundY + 2),
                 QuartPos.fromBlock(centerZ)
         );
         float frequency = config.getFrequency(centerBiome);
@@ -106,7 +118,7 @@ public class PlanetaryVolcanoFeature extends Feature<PlanetaryVolcanoConfig> {
             return false;
         }
 
-        // 3. Deterministically derive volcano morphology, radius, height, and crater radius from cell.id()
+        // 4. Deterministically derive volcano morphology, radius, height, and crater radius from cell.id()
         long cellHash = DensityCellular2D.hash(cell.id(), seed, 0x6A09E667F3BCC908L);
         VolcanoType morphType = resolveVolcanoType(config.volcanoType(), cellHash);
 
@@ -139,14 +151,6 @@ public class PlanetaryVolcanoFeature extends Feature<PlanetaryVolcanoConfig> {
         // Quick bounding check: skip chunk if it is completely outside the volcano's reach
         double chunkDist = Math.hypot(sampleX - centerX, sampleZ - centerZ);
         if (chunkDist > outerRadius + 20.0) {
-            return false;
-        }
-
-        // 4. Query exact terrain base height at the volcano center via ChunkGenerator.getBaseHeight (no chunk load required)
-        ChunkGenerator generator = context.chunkGenerator();
-        RandomState randomState = level.getLevel().getChunkSource().randomState();
-        int centerGroundY = generator.getBaseHeight(centerX, centerZ, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1;
-        if (centerGroundY < 82 || centerGroundY >= 170) {
             return false;
         }
 
@@ -355,7 +359,7 @@ public class PlanetaryVolcanoFeature extends Feature<PlanetaryVolcanoConfig> {
     }
 
     /**
-     * Ported from {@code TremorEvent.VolcanoType} & {@code CenteredFeatureNoise.calculateEasing}:
+     * Ported from {@code TremorEvent.VolcanoType} and {@code CenteredFeatureNoise.calculateEasing}:
      * computes the normalized slope height in [0.0, 1.0] for distance fraction {@code u} in [0.0, 1.0].
      */
     private static double computeVolcanoEasing(VolcanoType type, double u) {

@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.world.biome;
 
 import dev.galacticraft.mod.content.GCSounds;
+import dev.galacticraft.mod.world.gen.feature.GCPlacedFeatures;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
@@ -69,18 +71,21 @@ public class NeptuneBiomes {
     public static Biome createDiamondRainCaverns(HolderGetter<PlacedFeature> placedFeatures, HolderGetter<ConfiguredWorldCarver<?>> worldCarvers) {
         var mobBuilder = new MobSpawnSettings.Builder();
         var genBuilder = new BiomeGenerationSettings.Builder(placedFeatures, worldCarvers);
+        genBuilder.addFeature(GenerationStep.Decoration.UNDERGROUND_DECORATION, GCPlacedFeatures.NEPTUNE_DIAMOND_RAIN_GEODE);
         return createBiome(genBuilder, mobBuilder, -0.8F, 0x244882, 0x1C3B6C, 0x162F57);
     }
 
     public static Biome createCryoMagmaTubes(HolderGetter<PlacedFeature> placedFeatures, HolderGetter<ConfiguredWorldCarver<?>> worldCarvers) {
         var mobBuilder = new MobSpawnSettings.Builder();
         var genBuilder = new BiomeGenerationSettings.Builder(placedFeatures, worldCarvers);
+        genBuilder.addFeature(GenerationStep.Decoration.UNDERGROUND_DECORATION, GCPlacedFeatures.NEPTUNE_DIAMOND_RAIN_GEODE);
         return createBiome(genBuilder, mobBuilder, -0.6F, 0x22447C, 0x1A3866, 0x152D52);
     }
 
     public static Biome createAbyssalMantleDepths(HolderGetter<PlacedFeature> placedFeatures, HolderGetter<ConfiguredWorldCarver<?>> worldCarvers) {
         var mobBuilder = new MobSpawnSettings.Builder();
         var genBuilder = new BiomeGenerationSettings.Builder(placedFeatures, worldCarvers);
+        genBuilder.addFeature(GenerationStep.Decoration.UNDERGROUND_DECORATION, GCPlacedFeatures.NEPTUNE_DIAMOND_RAIN_GEODE);
         return createBiome(genBuilder, mobBuilder, -0.4F, 0x1F4075, 0x183460, 0x132A4D);
     }
 

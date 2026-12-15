@@ -33,6 +33,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.QuartPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -55,12 +56,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -103,15 +106,29 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
                     Codec.LONG.fieldOf("par2").forGetter(generator -> generator.seed)
             ).apply(instance, AsteroidChunkGenerator::new));
 
+    private record SeededState(long effectiveSeed, Climate.Sampler climateSampler) {
+    }
+
     private final ResourceKey<Level> dimensionKey;
     private final long seed;
-    private final Climate.Sampler climateSampler;
+    private volatile SeededState seededState;
 
     public AsteroidChunkGenerator(BiomeSource biomeSource, ResourceKey<Level> dimensionKey, long seed) {
         super(biomeSource);
         this.dimensionKey = dimensionKey;
         this.seed = seed;
-        this.climateSampler = createAsteroidClimateSampler(seed);
+        this.seededState = new SeededState(seed, createAsteroidClimateSampler(seed));
+    }
+
+    @Override
+    public @NotNull ChunkGeneratorStructureState createState(@NotNull HolderLookup<StructureSet> structureSetLookup, @NotNull RandomState randomState, long worldSeed) {
+        long derivedSeed = mix64(worldSeed ^ (this.seed * 0x9E37_79B9_7F4A_7C15L));
+        this.seededState = new SeededState(derivedSeed, createAsteroidClimateSampler(derivedSeed));
+        return super.createState(structureSetLookup, randomState, worldSeed);
+    }
+
+    public long getEffectiveSeed() {
+        return this.seededState.effectiveSeed();
     }
 
     public enum SpectralType {
@@ -223,7 +240,7 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
                 QuartPos.fromBlock(blockX),
                 QuartPos.fromBlock(blockY),
                 QuartPos.fromBlock(blockZ),
-                this.climateSampler
+                this.seededState.climateSampler()
         );
         if (biome.is(GCBiomes.Asteroid.INNER_SILICATE_BELT)) {
             return SpectralType.SILICATE;
@@ -250,7 +267,7 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
             @NotNull ChunkAccess chunk
     ) {
         return CompletableFuture.supplyAsync(Util.wrapThreadWithTaskName("init_biomes", () -> {
-            chunk.fillBiomesFromNoise(this.biomeSource, this.climateSampler);
+            chunk.fillBiomesFromNoise(this.biomeSource, this.seededState.climateSampler());
             return chunk;
         }), Util.backgroundExecutor());
     }
@@ -307,7 +324,7 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
     }
 
     private @Nullable AsteroidBody getCellAsteroid(int cx, int cy, int cz) {
-        long cellHash = mix64(this.seed
+        long cellHash = mix64(this.seededState.effectiveSeed()
                 ^ (cx * 0x9E37_79B9_7F4A_7C15L)
                 ^ (cy * 0xBF58_476D_1CE4_E5B9L)
                 ^ (cz * 0x94D0_49BB_1331_11EBL));
@@ -685,7 +702,7 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
     }
 
     private void generateMicroDebris(ChunkAccess chunk, int chunkMinX, int chunkMinZ, BlockPos.MutableBlockPos mutablePos) {
-        long chunkHash = mix64(this.seed ^ (chunkMinX * 0x9E37_79B9_7F4A_7C15L) ^ (chunkMinZ * 0xBF58_476D_1CE4_E5B9L));
+        long chunkHash = mix64(this.seededState.effectiveSeed() ^ (chunkMinX * 0x9E37_79B9_7F4A_7C15L) ^ (chunkMinZ * 0xBF58_476D_1CE4_E5B9L));
         Random rng = new Random(chunkHash);
 
         SpectralType chunkType = classifySpectralType(chunkMinX + 8, 128, chunkMinZ + 8);

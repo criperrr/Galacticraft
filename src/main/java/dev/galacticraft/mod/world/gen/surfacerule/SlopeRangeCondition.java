@@ -75,12 +75,21 @@ public record SlopeRangeCondition(int minDelta, int maxDelta) implements Surface
             int localZ = this.context.blockZ & 15;
             ChunkAccess chunk = this.context.chunk;
 
-            int north = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, Math.max(localZ - 1, 0));
-            int south = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, Math.min(localZ + 1, 15));
-            int west = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, Math.max(localX - 1, 0), localZ);
-            int east = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, Math.min(localX + 1, 15), localZ);
+            int zMin = Math.max(localZ - 1, 0);
+            int zMax = Math.min(localZ + 1, 15);
+            int xMin = Math.max(localX - 1, 0);
+            int xMax = Math.min(localX + 1, 15);
 
-            int maxSlope = Math.max(Math.abs(south - north), Math.abs(east - west));
+            int north = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, zMin);
+            int south = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, zMax);
+            int west = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, xMin, localZ);
+            int east = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, xMax, localZ);
+
+            // Normalize one-sided chunk-edge deltas (span == 1) to match interior 2-block spans
+            int dz = Math.abs(south - north) * (zMax - zMin == 1 ? 2 : 1);
+            int dx = Math.abs(east - west) * (xMax - xMin == 1 ? 2 : 1);
+
+            int maxSlope = Math.max(dz, dx);
             return maxSlope >= this.minDelta && maxSlope <= this.maxDelta;
         }
     }

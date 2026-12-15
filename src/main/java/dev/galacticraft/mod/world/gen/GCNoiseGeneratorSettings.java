@@ -227,11 +227,13 @@ public class GCNoiseGeneratorSettings {
                 NoiseSettings.create(-64, 384, 1, 2),
                 GCBlocks.TITAN_WATER_ICE_ROCK.defaultBlockState(),
                 GCBlocks.LIQUID_METHANE.defaultBlockState(),
-                GCNoiseGeneratorSettings.outerPlanetRouter(
+                GCNoiseGeneratorSettings.moonRouter(
                         densityLookup,
                         noiseLookup,
                         GCDensityFunctions.Titan.CONTINENTS,
+                        GCDensityFunctions.Titan.EROSION,
                         GCDensityFunctions.Titan.DEPTH,
+                        GCDensityFunctions.Titan.RIDGES,
                         GCDensityFunctions.Titan.SOLID_TERRAIN,
                         GCDensityFunctions.Titan.FINAL_DENSITY
                 ),
@@ -249,11 +251,13 @@ public class GCNoiseGeneratorSettings {
                 NoiseSettings.create(-64, 384, 1, 2),
                 GCBlocks.ENCELADUS_ICE_CRUST.defaultBlockState(),
                 Blocks.WATER.defaultBlockState(),
-                GCNoiseGeneratorSettings.outerPlanetRouter(
+                GCNoiseGeneratorSettings.moonRouter(
                         densityLookup,
                         noiseLookup,
                         GCDensityFunctions.Enceladus.CONTINENTS,
+                        GCDensityFunctions.Enceladus.EROSION,
                         GCDensityFunctions.Enceladus.DEPTH,
+                        GCDensityFunctions.Enceladus.RIDGES,
                         GCDensityFunctions.Enceladus.SOLID_TERRAIN,
                         GCDensityFunctions.Enceladus.FINAL_DENSITY
                 ),
@@ -271,11 +275,13 @@ public class GCNoiseGeneratorSettings {
                 NoiseSettings.create(-64, 384, 1, 2),
                 GCBlocks.TITANIA_ICE_SILICATE.defaultBlockState(),
                 Blocks.AIR.defaultBlockState(),
-                GCNoiseGeneratorSettings.outerPlanetRouter(
+                GCNoiseGeneratorSettings.moonRouter(
                         densityLookup,
                         noiseLookup,
                         GCDensityFunctions.Titania.CONTINENTS,
+                        GCDensityFunctions.Titania.EROSION,
                         GCDensityFunctions.Titania.DEPTH,
+                        GCDensityFunctions.Titania.RIDGES,
                         GCDensityFunctions.Titania.SOLID_TERRAIN,
                         GCDensityFunctions.Titania.FINAL_DENSITY
                 ),
@@ -293,11 +299,13 @@ public class GCNoiseGeneratorSettings {
                 NoiseSettings.create(-64, 384, 1, 2),
                 GCBlocks.OBERON_DARK_ROCK.defaultBlockState(),
                 Blocks.AIR.defaultBlockState(),
-                GCNoiseGeneratorSettings.outerPlanetRouter(
+                GCNoiseGeneratorSettings.moonRouter(
                         densityLookup,
                         noiseLookup,
                         GCDensityFunctions.Oberon.CONTINENTS,
+                        GCDensityFunctions.Oberon.EROSION,
                         GCDensityFunctions.Oberon.DEPTH,
+                        GCDensityFunctions.Oberon.RIDGES,
                         GCDensityFunctions.Oberon.SOLID_TERRAIN,
                         GCDensityFunctions.Oberon.FINAL_DENSITY
                 ),
@@ -315,11 +323,13 @@ public class GCNoiseGeneratorSettings {
                 NoiseSettings.create(-64, 384, 1, 2),
                 GCBlocks.TRITON_NITROGEN_ICE.defaultBlockState(),
                 Blocks.AIR.defaultBlockState(),
-                GCNoiseGeneratorSettings.outerPlanetRouter(
+                GCNoiseGeneratorSettings.moonRouter(
                         densityLookup,
                         noiseLookup,
                         GCDensityFunctions.Triton.CONTINENTS,
+                        GCDensityFunctions.Triton.EROSION,
                         GCDensityFunctions.Triton.DEPTH,
+                        GCDensityFunctions.Triton.RIDGES,
                         GCDensityFunctions.Triton.SOLID_TERRAIN,
                         GCDensityFunctions.Triton.FINAL_DENSITY
                 ),
@@ -551,7 +561,7 @@ public class GCNoiseGeneratorSettings {
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Mercury.DEPTH),
                 GCDensityFunctions.getFunction(densityLookup, NoiseRouterData.RIDGES),
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Mercury.SOLID_TERRAIN), // initialDensityWithoutJaggedness (true planetary surface for preliminarySurfaceLevel)
-                DensityFunctions.interpolated(DensityFunctions.blendDensity(finalDensity)),
+                DensityFunctions.blendDensity(finalDensity),
                 DensityFunctions.zero(),
                 DensityFunctions.zero(),
                 DensityFunctions.zero()
@@ -567,15 +577,15 @@ public class GCNoiseGeneratorSettings {
                 DensityFunctions.zero(), // fluidLevelFloodednessNoise
                 DensityFunctions.zero(), // fluidLevelSpreadNoise
                 DensityFunctions.zero(), // lavaNoise
-                DensityFunctions.shiftedNoise2d(
+                DensityFunctions.flatCache(DensityFunctions.shiftedNoise2d(
                         shiftX, shiftZ, 0.25, noiseLookup.getOrThrow(Noises.TEMPERATURE)
-                ), // temperature
-                DensityFunctions.shiftedNoise2d(
+                )), // temperature
+                DensityFunctions.flatCache(DensityFunctions.shiftedNoise2d(
                         shiftX, shiftZ, 0.25, noiseLookup.getOrThrow(Noises.VEGETATION)
-                ), // vegetation
+                )), // vegetation
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Moon.CONTINENTS), // continents
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Moon.EROSION), // erosion
-                GCDensityFunctions.getFunction(densityLookup, NoiseRouterData.DEPTH), // depth
+                DensityFunctions.zero(), // depth (avoid pulling Overworld NoiseRouterData.DEPTH DAG)
                 GCDensityFunctions.getFunction(densityLookup, NoiseRouterData.RIDGES), // ridges
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Moon.SOLID_TERRAIN), // initialDensityWithoutJaggedness
                 DensityFunctions.blendDensity(finalDensity), // finalDensity
@@ -616,18 +626,18 @@ public class GCNoiseGeneratorSettings {
                 DensityFunctions.zero(), // fluidLevelFloodednessNoise
                 DensityFunctions.zero(), // fluidLevelSpreadNoise
                 DensityFunctions.zero(), // lavaNoise
-                DensityFunctions.shiftedNoise2d(
+                DensityFunctions.flatCache(DensityFunctions.shiftedNoise2d(
                         shiftX, shiftZ, 0.25, noiseLookup.getOrThrow(Noises.TEMPERATURE)
-                ), // temperature
-                DensityFunctions.shiftedNoise2d(
+                )), // temperature
+                DensityFunctions.flatCache(DensityFunctions.shiftedNoise2d(
                         shiftX, shiftZ, 0.25, noiseLookup.getOrThrow(Noises.VEGETATION)
-                ), // vegetation
+                )), // vegetation
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Venus.CONTINENTS), // continents
                 GCDensityFunctions.getFunction(densityLookup, NoiseRouterData.EROSION), // erosion
-                GCDensityFunctions.getFunction(densityLookup, NoiseRouterData.DEPTH), // depth
+                DensityFunctions.zero(), // depth (avoid pulling Overworld NoiseRouterData.DEPTH DAG)
                 GCDensityFunctions.getFunction(densityLookup, NoiseRouterData.RIDGES), // ridges
                 GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Venus.SOLID_TERRAIN), // initialDensityWithoutJaggedness
-                DensityFunctions.blendDensity(GCDensityFunctions.getFunction(densityLookup, GCDensityFunctions.Venus.FINAL_DENSITY)), // finalDensity
+                DensityFunctions.blendDensity(finalDensity), // finalDensity
                 DensityFunctions.zero(), // veinToggle
                 DensityFunctions.zero(), // veinRidged
                 DensityFunctions.zero()  // veinGap

@@ -46,7 +46,29 @@ public record SmoothMinDensityFunction(
 
     public static final KeyDispatchDataCodec<SmoothMinDensityFunction> CODEC = KeyDispatchDataCodec.of(CODEC_MAP);
 
-    private static final ThreadLocal<double[]> SCRATCH_B = ThreadLocal.withInitial(() -> new double[0]);
+    private static final ThreadLocal<ScratchStack> SCRATCH = ThreadLocal.withInitial(ScratchStack::new);
+
+    private static final class ScratchStack {
+        private double[][] buffers = new double[4][];
+        private int depth = 0;
+
+        double[] acquire(int length) {
+            int idx = this.depth++;
+            if (idx >= this.buffers.length) {
+                this.buffers = java.util.Arrays.copyOf(this.buffers, this.buffers.length * 2);
+            }
+            double[] buf = this.buffers[idx];
+            if (buf == null || buf.length != length) {
+                buf = new double[length];
+                this.buffers[idx] = buf;
+            }
+            return buf;
+        }
+
+        void release() {
+            this.depth--;
+        }
+    }
 
     @Override
     public double compute(FunctionContext ctx) {
@@ -61,31 +83,27 @@ public record SmoothMinDensityFunction(
 
     @Override
     public void fillArray(double[] out, ContextProvider provider) {
-        double[] bufB = SCRATCH_B.get();
-        if (bufB.length < out.length) {
-            bufB = new double[out.length];
-            SCRATCH_B.set(bufB);
-        }
-        // Only allocate an exact-length view if lengths differ (Minecraft cell arrays are fixed size per chunk)
-        if (bufB.length != out.length) {
-            bufB = new double[out.length];
-            SCRATCH_B.set(bufB);
-        }
-        this.a.fillArray(out, provider);
-        this.b.fillArray(bufB, provider);
-        if (this.k <= 1e-6) {
-            for (int i = 0; i < out.length; i++) {
-                out[i] = Math.min(out[i], bufB[i]);
+        ScratchStack stack = SCRATCH.get();
+        double[] bufB = stack.acquire(out.length);
+        try {
+            this.a.fillArray(out, provider);
+            this.b.fillArray(bufB, provider);
+            if (this.k <= 1e-6) {
+                for (int i = 0; i < out.length; i++) {
+                    out[i] = Math.min(out[i], bufB[i]);
+                }
+                return;
             }
-            return;
-        }
-        double invK = 1.0 / this.k;
-        double quarterK = this.k * 0.25;
-        for (int i = 0; i < out.length; i++) {
-            double va = out[i];
-            double vb = bufB[i];
-            double h = Math.max(this.k - Math.abs(va - vb), 0.0) * invK;
-            out[i] = Math.min(va, vb) - h * h * quarterK;
+            double invK = 1.0 / this.k;
+            double quarterK = this.k * 0.25;
+            for (int i = 0; i < out.length; i++) {
+                double va = out[i];
+                double vb = bufB[i];
+                double h = Math.max(this.k - Math.abs(va - vb), 0.0) * invK;
+                out[i] = Math.min(va, vb) - h * h * quarterK;
+            }
+        } finally {
+            stack.release();
         }
     }
 
