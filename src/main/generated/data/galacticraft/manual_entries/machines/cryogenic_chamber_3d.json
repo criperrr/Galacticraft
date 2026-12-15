@@ -10,24 +10,17 @@
       "caption": "manual.galacticraft.entry.cryo_3d.caption",
       "layers": [
         [
-          "M M",
-          " C ",
-          "M M"
+          "C"
         ],
         [
-          "   ",
-          " P ",
-          "   "
+          "P"
         ],
         [
-          "   ",
-          " P ",
-          "   "
+          "P"
         ]
       ],
       "palette": {
         "C": "galacticraft:cryogenic_chamber",
-        "M": "galacticraft:oxygen_storage_module",
         "P": "galacticraft:cryogenic_chamber_part"
       },
       "title": "manual.galacticraft.entry.cryo_3d.mb_title"
