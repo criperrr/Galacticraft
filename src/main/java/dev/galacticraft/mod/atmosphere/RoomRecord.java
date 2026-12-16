@@ -59,6 +59,7 @@ public final class RoomRecord {
     public int maxZ = Integer.MIN_VALUE;
 
     public long roomAdjacentMergeTicks = 0L;
+    public long nextExpansionCheckTick = 0L;
     public boolean rebuildPending = false;
     public long lastSyncTick = Long.MIN_VALUE;
     public int lastComparatorSignal = -1;

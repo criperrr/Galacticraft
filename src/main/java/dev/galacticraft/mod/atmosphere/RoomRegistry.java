@@ -96,13 +96,17 @@ public final class RoomRegistry {
         final int roomId;
         final LongOpenHashSet visitedInterior = new LongOpenHashSet();
         final LongOpenHashSet visitedShell = new LongOpenHashSet();
+        final LongOpenHashSet foundSealers = new LongOpenHashSet(4);
         final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
-        final int maxVolume;
+        final int searchCap;
+        final boolean dissolveOnFail;
         boolean failed = false;
 
-        PendingRebuild(int roomId, long seedPos, int maxVolume) {
+        PendingRebuild(int roomId, long seedPos, long originSealerPos, int searchCap, boolean dissolveOnFail) {
             this.roomId = roomId;
-            this.maxVolume = maxVolume;
+            this.searchCap = searchCap;
+            this.dissolveOnFail = dissolveOnFail;
+            this.foundSealers.add(originSealerPos);
             this.queue.enqueue(seedPos);
         }
     }
@@ -291,9 +295,26 @@ public final class RoomRegistry {
     public void onSealerRemoved(@NotNull BlockPos pos) {
         long packed = pos.asLong();
         this.discoveryRetryAt.remove(packed);
-        for (RoomRecord room : data().rooms().values()) {
+        RoomRegistrySavedData store = data();
+        IntArrayList toDissolve = null;
+        for (RoomRecord room : store.rooms().values()) {
             if (room.sealers.remove(packed)) {
-                data().setDirty();
+                store.setDirty();
+                if (room.sealers.isEmpty() && (!room.breaches.isEmpty() || room.state == AtmosphereState.DEPRESSURIZED)) {
+                    if (toDissolve == null) {
+                        toDissolve = new IntArrayList(2);
+                    }
+                    toDissolve.add(room.id);
+                }
+            }
+        }
+        if (toDissolve != null) {
+            for (int i = 0; i < toDissolve.size(); i++) {
+                RoomRecord dead = store.rooms().get(toDissolve.getInt(i));
+                if (dead != null) {
+                    applyBitSetToRoom(dead, false);
+                    removeRoom(store, dead.id);
+                }
             }
         }
     }
@@ -402,10 +423,21 @@ public final class RoomRegistry {
             }
         }
 
-        // 3. If a block became airtight near an unassigned sealer, flag discovery
-        if (!this.sealers.isEmpty() && !AirtightFaceHelper.isFullyAirtightBlock(this.level, pos, oldState)
+        // 3. If a block became airtight, wake unassigned sealers AND probe nearby breached/remodeled rooms
+        if (!AirtightFaceHelper.isFullyAirtightBlock(this.level, pos, oldState)
                 && AirtightFaceHelper.isFullyAirtightBlock(this.level, pos, newState)) {
-            this.discoveryDirty = true;
+            if (!this.sealers.isEmpty()) {
+                this.discoveryDirty = true;
+                this.discoveryRetryAt.clear();
+            }
+            for (RoomRecord room : store.rooms().values()) {
+                if (!room.breaches.isEmpty()
+                        && !this.pendingRebuilds.containsKey(room.id)
+                        && room.containsOrNear(pos.getX(), pos.getY(), pos.getZ(), 16.0)
+                        && countActiveSealers(room) > 0) {
+                    scheduleRebuild(room, false);
+                }
+            }
         }
     }
 
@@ -451,7 +483,7 @@ public final class RoomRegistry {
                         || room.state == AtmosphereState.DEPRESSURIZED || room.state == AtmosphereState.CONTAMINATED) {
                     room.state = AtmosphereState.REPRESSURIZING;
                 }
-                scheduleRebuild(room);
+                scheduleRebuild(room, true);
             }
             data().setDirty();
             notifyRoomChanged(room);
@@ -514,7 +546,7 @@ public final class RoomRegistry {
         return -1;
     }
 
-    private void scheduleRebuild(@NotNull RoomRecord room) {
+    private void scheduleRebuild(@NotNull RoomRecord room, boolean dissolveOnFail) {
         if (room.sealers.isEmpty()) {
             return;
         }
@@ -523,8 +555,8 @@ public final class RoomRegistry {
             long sealerPacked = it.nextLong();
             BlockPos above = BlockPos.of(sealerPacked).above();
             if (this.level.isLoaded(above)) {
-                int maxVol = Math.max(1, room.sealers.size()) * SealerManager.MAX_SEALER_VOLUME;
-                this.pendingRebuilds.put(room.id, new PendingRebuild(room.id, above.asLong(), maxVol));
+                int searchCap = Math.max(room.sealers.size(), Math.min(Math.max(1, this.sealers.size()), 8)) * SealerManager.MAX_SEALER_VOLUME;
+                this.pendingRebuilds.put(room.id, new PendingRebuild(room.id, above.asLong(), sealerPacked, searchCap, dissolveOnFail));
                 return;
             }
         }
@@ -635,7 +667,12 @@ public final class RoomRegistry {
                 }
 
                 task.visitedInterior.add(packed);
-                if (task.visitedInterior.size() > task.maxVolume) {
+                this.neighborCursor.set(x, y - 1, z);
+                OxygenSealerBlockEntity belowSealer = this.sealers.get(this.neighborCursor);
+                if (belowSealer != null && !belowSealer.isRemoved() && belowSealer.hasEnergy() && belowSealer.hasOxygen() && !belowSealer.isBlocked()) {
+                    task.foundSealers.add(this.neighborCursor.asLong());
+                }
+                if (task.visitedInterior.size() > task.searchCap) {
                     task.failed = true;
                     break;
                 }
@@ -665,7 +702,10 @@ public final class RoomRegistry {
             if (task.failed || task.queue.isEmpty()) {
                 this.pendingRebuilds.remove(roomId);
                 room.rebuildPending = false;
-                if (!task.failed && !task.visitedInterior.isEmpty()) {
+                boolean withinSealerBudget = !task.failed
+                        && !task.visitedInterior.isEmpty()
+                        && task.visitedInterior.size() <= Math.max(1, task.foundSealers.size()) * SealerManager.MAX_SEALER_VOLUME;
+                if (withinSealerBudget) {
                     unindexRoom(room);
                     // Clear BitSet on removed blocks if previously breathable
                     if (room.bitSetBreathable) {
@@ -681,15 +721,25 @@ public final class RoomRegistry {
                     room.interior.addAll(task.visitedInterior);
                     room.shell.clear();
                     room.shell.addAll(task.visitedShell);
+                    room.sealers.addAll(task.foundSealers);
+                    room.breaches.clear();
+                    room.roomAdjacentMergeTicks = 0L;
                     room.recomputeBounds();
                     // Preserve conserved air mass (n), clamping only to max overpressure
                     room.airUnits = Math.min(room.airUnits, room.volume * RoomAtmospherePhysics.MAX_INTERIOR_OVERPRESSURE);
+                    if (room.pressure() >= RoomAtmospherePhysics.NOMINAL_SEALED_PRESSURE && room.breathableFraction >= 0.99) {
+                        room.state = AtmosphereState.SEALED;
+                    } else {
+                        room.state = AtmosphereState.REPRESSURIZING;
+                    }
                     indexRoom(room);
                     if (room.bitSetBreathable) {
                         applyBitSetToRoom(room, true);
                     }
+                    syncSealersState(room);
                     store.setDirty();
-                } else if (task.failed) {
+                    notifyRoomChanged(room);
+                } else if (task.dissolveOnFail) {
                     // Enclosure actually still leaks beyond volume cap -> depressurize & dissolve
                     applyBitSetToRoom(room, false);
                     removeRoom(store, room.id);
@@ -719,7 +769,7 @@ public final class RoomRegistry {
                     if (existing.sealers.add(sealerPacked)) {
                         store.setDirty();
                     }
-                    sealer.setRoomState(existing.state);
+                    sealer.setRoomState(existing.state, !existing.breaches.isEmpty());
                     continue;
                 }
             }
@@ -737,7 +787,7 @@ public final class RoomRegistry {
                 for (long sp : created.sealers) {
                     OxygenSealerBlockEntity s = this.sealers.get(BlockPos.of(sp));
                     if (s != null) {
-                        s.setRoomState(created.state);
+                        s.setRoomState(created.state, !created.breaches.isEmpty());
                     }
                 }
             }
@@ -762,6 +812,7 @@ public final class RoomRegistry {
         }
         queue.enqueue(start.asLong());
 
+        int searchCap = Math.max(1, Math.min(this.sealers.size(), 8)) * SealerManager.MAX_SEALER_VOLUME;
         boolean anyLegacyBreathable = false;
 
         while (!queue.isEmpty()) {
@@ -806,7 +857,7 @@ public final class RoomRegistry {
                 foundSealers.add(this.neighborCursor.asLong());
             }
 
-            if (interior.size() > foundSealers.size() * SealerManager.MAX_SEALER_VOLUME) {
+            if (interior.size() > searchCap) {
                 return null;
             }
 
@@ -828,7 +879,7 @@ public final class RoomRegistry {
             }
         }
 
-        if (interior.isEmpty()) {
+        if (interior.isEmpty() || interior.size() > foundSealers.size() * SealerManager.MAX_SEALER_VOLUME) {
             return null;
         }
 
@@ -1096,10 +1147,16 @@ public final class RoomRegistry {
             store.setDirty();
         }
 
-        // 8. Visuals, positional hiss sound, and explosive decompression on active external leaks
-        if (hasExternalBreach && (nextState == AtmosphereState.LEAKING || nextState == AtmosphereState.COMPENSATED_LEAK
-                || nextState == AtmosphereState.CONTAMINATED)) {
-            emitBreachEffects(room, now);
+        // 8. Visuals, positional hiss sound, explosive decompression, and periodic expansion probe
+        if (hasExternalBreach) {
+            if (nextState == AtmosphereState.LEAKING || nextState == AtmosphereState.COMPENSATED_LEAK
+                    || nextState == AtmosphereState.CONTAMINATED) {
+                emitBreachEffects(room, now);
+            }
+            if (activeSealerCount > 0 && now >= room.nextExpansionCheckTick && !this.pendingRebuilds.containsKey(room.id)) {
+                room.nextExpansionCheckTick = now + 40L;
+                scheduleRebuild(room, false);
+            }
         }
 
         // 9. Mark dirty on significant state/mass change and notify sensors + nearby clients
@@ -1164,11 +1221,12 @@ public final class RoomRegistry {
     }
 
     private void syncSealersState(@NotNull RoomRecord room) {
+        boolean hasBreaches = !room.breaches.isEmpty();
         LongIterator it = room.sealers.iterator();
         while (it.hasNext()) {
             OxygenSealerBlockEntity sealer = this.sealers.get(BlockPos.of(it.nextLong()));
             if (sealer != null && !sealer.isRemoved()) {
-                sealer.setRoomState(room.state);
+                sealer.setRoomState(room.state, hasBreaches);
             }
         }
     }

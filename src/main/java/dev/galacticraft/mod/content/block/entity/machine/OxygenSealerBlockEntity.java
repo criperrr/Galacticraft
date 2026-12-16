@@ -63,6 +63,7 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
     public static final int SEAL_CHECK_TIME = 20;
 
     private @Nullable AtmosphereState roomState = null;
+    private boolean roomHasBreaches = false;
     private boolean hasEnergy = false;
     private boolean hasOxygen = false;
     private boolean blocked = false;
@@ -161,7 +162,8 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
             case REPRESSURIZING -> GCMachineStatuses.REPRESSURIZING;
             case COMPENSATED_LEAK, LEAKING -> GCMachineStatuses.SEAL_LEAKING;
             case CONTAMINATED -> GCMachineStatuses.SEAL_CONTAMINATED;
-            case DEPRESSURIZED, SUSPENDED -> GCMachineStatuses.AREA_TOO_LARGE;
+            case DEPRESSURIZED -> this.roomHasBreaches ? GCMachineStatuses.SEAL_LEAKING : GCMachineStatuses.AREA_TOO_LARGE;
+            case SUSPENDED -> GCMachineStatuses.AREA_TOO_LARGE;
         };
     }
 
@@ -206,6 +208,14 @@ public class OxygenSealerBlockEntity extends MachineBlockEntity {
 
     public void setRoomState(@Nullable AtmosphereState roomState) {
         this.roomState = roomState;
+        if (roomState == null) {
+            this.roomHasBreaches = false;
+        }
+    }
+
+    public void setRoomState(@Nullable AtmosphereState roomState, boolean hasBreaches) {
+        this.roomState = roomState;
+        this.roomHasBreaches = hasBreaches;
     }
 
     public boolean hasEnergy() {
