@@ -177,6 +177,14 @@ public class GCItems {
             Constant.Item.AEROSPACE_REPAIR_KIT,
             new AerospaceRepairKitItem(new Item.Properties().rarity(Rarity.UNCOMMON))
     );
+    public static final LeakDetectorItem LEAK_DETECTOR = ITEMS.register(
+            Constant.Item.LEAK_DETECTOR,
+            new LeakDetectorItem(new Item.Properties().stacksTo(1))
+    );
+    public static final EmergencySealantItem EMERGENCY_SEALANT = ITEMS.register(
+            Constant.Item.EMERGENCY_SEALANT,
+            new EmergencySealantItem(new Item.Properties().stacksTo(16))
+    );
 
     // BENCH-SPECIFIC LABORATORY UPGRADES (UNIQUE PER BENCH)
     public static final Item OPTICAL_ACHROMAT_LENS = registerLabUpgrade(Constant.Item.OPTICAL_ACHROMAT_LENS, Rarity.COMMON, "Observatory Telescope", "Primary Optics", "+25% sharpness & wider focus window");

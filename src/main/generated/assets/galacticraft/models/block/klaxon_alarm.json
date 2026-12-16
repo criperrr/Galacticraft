@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "galacticraft:block/klaxon_alarm_off",
+    "side": "galacticraft:block/klaxon_alarm_side",
+    "top": "galacticraft:block/klaxon_alarm_side"
+  }
+}

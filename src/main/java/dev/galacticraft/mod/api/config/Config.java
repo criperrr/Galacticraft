@@ -69,6 +69,18 @@ public interface Config {
 
     long maxSealingPower();
 
+    double roomLeakK();
+
+    double roomSealerCompRate();
+
+    double roomSealerFillRate();
+
+    long roomO2DropletsPerAu();
+
+    boolean explosiveDecompression();
+
+    int maxRoomsPerLevel();
+
     long refineryEnergyConsumptionRate();
 
     long fuelLoaderEnergyConsumptionRate();

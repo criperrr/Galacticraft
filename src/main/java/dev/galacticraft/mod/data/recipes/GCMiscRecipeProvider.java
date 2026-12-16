@@ -471,6 +471,53 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TOOLS, GCItems.LEAK_DETECTOR)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('G', ConventionalItemTags.GLASS_PANES)
+                .define('R', ConventionalItemTags.REDSTONE_DUSTS)
+                .pattern("AGA")
+                .pattern("AWA")
+                .pattern(" R ")
+                .unlockedBy(getHasName(GCItems.BASIC_WAFER), has(GCItems.BASIC_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.TOOLS, GCItems.EMERGENCY_SEALANT, 4)
+                .define('T', GCItems.TIN_CANISTER)
+                .define('S', Items.SLIME_BALL)
+                .define('R', GCItemTags.SILICONS)
+                .pattern(" R ")
+                .pattern("STS")
+                .pattern(" R ")
+                .unlockedBy(getHasName(GCItems.TIN_CANISTER), has(GCItems.TIN_CANISTER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.REDSTONE, GCBlocks.PRESSURE_GAUGE)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('G', ConventionalItemTags.GLASS_PANES)
+                .define('C', Items.COMPARATOR)
+                .define('V', GCItems.OXYGEN_VENT)
+                .pattern("AGA")
+                .pattern("ACA")
+                .pattern("AVA")
+                .unlockedBy(getHasName(GCItems.OXYGEN_VENT), has(GCItems.OXYGEN_VENT))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.REDSTONE, GCBlocks.KLAXON_ALARM)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('R', Items.REDSTONE_LAMP)
+                .define('N', Items.NOTE_BLOCK)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("ARA")
+                .pattern("ANA")
+                .pattern("AWA")
+                .unlockedBy(getHasName(GCItems.BASIC_WAFER), has(GCItems.BASIC_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ATMOSPHERIC_VALVE)
                 .define('D', GCItems.DESH_INGOT)
                 .define('V', GCItems.OXYGEN_VENT)

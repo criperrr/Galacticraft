@@ -89,6 +89,8 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<OxygenDecompressorBlockEntity> OXYGEN_DECOMPRESSOR = register(Constant.Block.OXYGEN_DECOMPRESSOR, OxygenDecompressorBlockEntity::new, GCBlocks.OXYGEN_DECOMPRESSOR);
     public static final BlockEntityType<OxygenDetectorBlockEntity> OXYGEN_DETECTOR = register(Constant.Block.OXYGEN_DETECTOR, OxygenDetectorBlockEntity::new, GCBlocks.OXYGEN_DETECTOR);
     public static final BlockEntityType<OxygenSealerBlockEntity> OXYGEN_SEALER = register(Constant.Block.OXYGEN_SEALER, OxygenSealerBlockEntity::new, GCBlocks.OXYGEN_SEALER);
+    public static final BlockEntityType<PressureGaugeBlockEntity> PRESSURE_GAUGE = register(Constant.Block.PRESSURE_GAUGE, PressureGaugeBlockEntity::new, GCBlocks.PRESSURE_GAUGE);
+    public static final BlockEntityType<KlaxonAlarmBlockEntity> KLAXON_ALARM = register(Constant.Block.KLAXON_ALARM, KlaxonAlarmBlockEntity::new, GCBlocks.KLAXON_ALARM);
     public static final BlockEntityType<GravityNormalizerBlockEntity> GRAVITY_NORMALIZER = register(Constant.Block.GRAVITY_NORMALIZER, GravityNormalizerBlockEntity::new, GCBlocks.GRAVITY_NORMALIZER);
     public static final BlockEntityType<StationControllerBlockEntity> STATION_CONTROLLER = register(Constant.Block.STATION_CONTROLLER, StationControllerBlockEntity::new, GCBlocks.STATION_CONTROLLER);
     public static final BlockEntityType<dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity> DOCKING_PORT = register(Constant.Block.DOCKING_PORT, dev.galacticraft.mod.content.block.entity.station.DockingPortBlockEntity::new, GCBlocks.DOCKING_PORT);

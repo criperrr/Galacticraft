@@ -461,6 +461,9 @@ public class GalacticraftClient implements ClientModInitializer {
 
         GCRenderTypes.init();
         ModelLoadingPlugin.register(GCModelLoader.INSTANCE);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(dev.galacticraft.mod.client.render.RoomBreachHighlightRenderer::render);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState.clear());
 
         TooltipComponentCallback.EVENT.register(data -> {
             if (data instanceof CannedFoodTooltip canned) {

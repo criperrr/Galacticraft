@@ -79,8 +79,14 @@ public class ConfigImpl implements Config {
     private long oxygenCompressorEnergyConsumptionRate = Constant.Energy.T1_MACHINE_ENERGY_USAGE;
     private long oxygenDecompressorEnergyConsumptionRate = Constant.Energy.T1_MACHINE_ENERGY_USAGE;
     private long oxygenSealerEnergyConsumptionRate = Constant.Energy.T1_MACHINE_ENERGY_USAGE;
-    private long oxygenSealerOxygenConsumptionRate = 1000;
+    private long oxygenSealerOxygenConsumptionRate = 50;
     private long maxSealingPower = 1024;
+    private double roomLeakK = 38.0;
+    private double roomSealerCompRate = 8.0;
+    private double roomSealerFillRate = 20.0;
+    private long roomO2DropletsPerAu = 200L;
+    private boolean explosiveDecompression = true;
+    private int maxRoomsPerLevel = 512;
     private long refineryEnergyConsumptionRate = Constant.Energy.T2_MACHINE_ENERGY_USAGE;
     private long fuelLoaderEnergyConsumptionRate = Constant.Energy.T1_MACHINE_ENERGY_USAGE;
     private long foodCannerEnergyConsumptionRate = Constant.Energy.T1_MACHINE_ENERGY_USAGE;
@@ -306,6 +312,36 @@ public class ConfigImpl implements Config {
 
     public void setMaxSealingPower(long amount) {
         this.maxSealingPower = amount;
+    }
+
+    @Override
+    public double roomLeakK() {
+        return this.roomLeakK;
+    }
+
+    @Override
+    public double roomSealerCompRate() {
+        return this.roomSealerCompRate;
+    }
+
+    @Override
+    public double roomSealerFillRate() {
+        return this.roomSealerFillRate;
+    }
+
+    @Override
+    public long roomO2DropletsPerAu() {
+        return this.roomO2DropletsPerAu;
+    }
+
+    @Override
+    public boolean explosiveDecompression() {
+        return this.explosiveDecompression;
+    }
+
+    @Override
+    public int maxRoomsPerLevel() {
+        return this.maxRoomsPerLevel;
     }
 
     @Override

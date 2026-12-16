@@ -1879,6 +1879,9 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add(MachineStatus.ALREADY_SEALED, "Already Sealed");
         this.add(MachineStatus.AREA_TOO_LARGE, "Area Too Large");
         this.add(MachineStatus.SEALED, "Sealed");
+        this.add(MachineStatus.REPRESSURIZING, "Repressurizing");
+        this.add(MachineStatus.SEAL_LEAKING, "Hull Breach");
+        this.add(MachineStatus.SEAL_CONTAMINATED, "Contaminated");
         this.add(MachineStatus.REFINING, "Refining");
         this.add(MachineStatus.MISSING_OIL, "Missing Oil");
         this.add(MachineStatus.FUEL_TANK_FULL, "Fuel Tank Full");
@@ -2763,6 +2766,16 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.THERMAL_HEATING_COIL, "Thermal Heating Coil");
         this.item(GCItems.ACTUATOR_MODULE, "Servo Actuator Module");
         this.item(GCItems.AEROSPACE_REPAIR_KIT, "Aerospace Field Repair Kit");
+        this.item(GCItems.LEAK_DETECTOR, "Atmospheric Leak Detector");
+        this.item(GCItems.EMERGENCY_SEALANT, "Emergency Hull Sealant");
+        this.block(GCBlocks.PRESSURE_GAUGE, "Room Pressure Gauge");
+        this.block(GCBlocks.KLAXON_ALARM, "Habitat Klaxon Alarm");
+        this.block(GCBlocks.TEMPORARY_SEALANT, "Temporary Sealant Foam");
+        this.add("message.galacticraft.leak_detector.leaks_found", "Leak Detector: %s breach/leak point(s) highlighted (10s)");
+        this.add("message.galacticraft.leak_detector.sealed", "Leak Detector: Room sealed (%s kPa, %s blocks)");
+        this.add("message.galacticraft.leak_detector.no_room", "Leak Detector: No pressurized enclosure detected");
+        this.add("message.galacticraft.pressure_gauge.reading", "Room #%s | %s kPa | O2 %s%% | %s | Breaches: %s");
+        this.add("message.galacticraft.pressure_gauge.unsealed", "Pressure Gauge: Unsealed / Vacuum");
         this.add(MachineStatus.MISSING_COMPONENTS, "Missing Internal Parts");
         this.add("wear.galacticraft.state.nominal", "Nominal");
         this.add("wear.galacticraft.state.worn", "Worn");

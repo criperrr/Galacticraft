@@ -39,9 +39,9 @@ import java.util.function.IntFunction;
  * (temperature, atmospheric pressure, radiation) and unified part wear across all dimensions.
  */
 public enum GCModDifficulty implements StringRepresentable {
-    EASY(0, "easy", 0.25F, 200, 0.35F, 0.35F, 15.0F, 0.0F, HudMode.FULL, false),
-    NORMAL(1, "normal", 1.0F, 160, 1.0F, 1.0F, 2.5F, 1.0F, HudMode.ESSENTIAL, false),
-    HARDCORE(2, "hardcore", 2.0F, 40, 2.0F, 1.6F, 0.0F, 1.75F, HudMode.MINIMAL_ICONS, true);
+    EASY(0, "easy", 0.25F, 200, 0.35F, 0.35F, 15.0F, 0.0F, HudMode.FULL, false, 0.65F, 0.5F, 0.6F, 6),
+    NORMAL(1, "normal", 1.0F, 160, 1.0F, 1.0F, 2.5F, 1.0F, HudMode.ESSENTIAL, false, 1.0F, 1.0F, 1.0F, 3),
+    HARDCORE(2, "hardcore", 2.0F, 40, 2.0F, 1.6F, 0.0F, 1.75F, HudMode.MINIMAL_ICONS, true, 1.5F, 1.6F, 1.5F, 1);
 
     /**
      * Inverted HUD telemetry detail level: higher difficulty provides less on-screen assistance.
@@ -71,6 +71,10 @@ public enum GCModDifficulty implements StringRepresentable {
     private final float partWearMultiplier;
     private final HudMode hudMode;
     private final boolean radiationPersistent;
+    private final float leakRateScale;
+    private final float disasterFrequencyScale;
+    private final float disasterSeverityScale;
+    private final int disasterGraceDays;
 
     GCModDifficulty(
             int id,
@@ -82,7 +86,11 @@ public enum GCModDifficulty implements StringRepresentable {
             float radiationDecayPerSec,
             float partWearMultiplier,
             HudMode hudMode,
-            boolean radiationPersistent
+            boolean radiationPersistent,
+            float leakRateScale,
+            float disasterFrequencyScale,
+            float disasterSeverityScale,
+            int disasterGraceDays
     ) {
         this.id = id;
         this.serializedName = serializedName;
@@ -94,6 +102,10 @@ public enum GCModDifficulty implements StringRepresentable {
         this.partWearMultiplier = partWearMultiplier;
         this.hudMode = hudMode;
         this.radiationPersistent = radiationPersistent;
+        this.leakRateScale = leakRateScale;
+        this.disasterFrequencyScale = disasterFrequencyScale;
+        this.disasterSeverityScale = disasterSeverityScale;
+        this.disasterGraceDays = disasterGraceDays;
     }
 
     public int id() {
@@ -135,6 +147,22 @@ public enum GCModDifficulty implements StringRepresentable {
 
     public boolean radiationPersistent() {
         return this.radiationPersistent;
+    }
+
+    public float leakRateScale() {
+        return this.leakRateScale;
+    }
+
+    public float disasterFrequencyScale() {
+        return this.disasterFrequencyScale;
+    }
+
+    public float disasterSeverityScale() {
+        return this.disasterSeverityScale;
+    }
+
+    public int disasterGraceDays() {
+        return this.disasterGraceDays;
     }
 
     public @NotNull String translationKey() {

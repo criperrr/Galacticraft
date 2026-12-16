@@ -155,6 +155,17 @@ public class Galacticraft implements ModInitializer {
         CapeRegistry.bootstrap();
         CapesLoader.loadAsync();
         GCEventHandlers.init();
+        dev.galacticraft.api.atmosphere.RoomBlockChangeHook.setListener((lvl, pos, oldState, newState) -> {
+            if (!lvl.isClientSide) {
+                lvl.galacticraft$getSealerManager().onBlockChanged(pos, oldState, newState);
+            }
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents.TAGS_LOADED.register((registries, client) ->
+                dev.galacticraft.mod.atmosphere.AirtightFaceHelper.clearCache());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((serverLevel, chunk) ->
+                serverLevel.galacticraft$getSealerManager().onChunkUnload(chunk.getPos()));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_LOAD.register((serverLevel, chunk) ->
+                serverLevel.galacticraft$getSealerManager().onChunkLoad(chunk.getPos()));
         dev.galacticraft.mod.content.vehicle.mining.AsteroidDepletionCarver.register();
         dev.galacticraft.mod.content.vehicle.mining.AstroMinerSimulationManager.register();
         GCCauldronInteraction.init();

@@ -138,6 +138,14 @@ public abstract class LevelChunkMixin extends ChunkAccess implements ChunkOxygen
         dev.galacticraft.api.gravity.GravityFieldLookup.onBlockChanged(this.level, pos);
     }
 
+    @Inject(method = "setBlockState", at = @At("RETURN"))
+    private void notifyRoomRegistryOnBlockChange(BlockPos pos, BlockState blockState, boolean bl, CallbackInfoReturnable<BlockState> cir) {
+        BlockState oldState = cir.getReturnValue();
+        if (oldState != null && oldState != blockState && !this.level.isClientSide) {
+            dev.galacticraft.api.atmosphere.RoomBlockChangeHook.onBlockChanged(this.level, pos, oldState, blockState);
+        }
+    }
+
     @WrapOperation(method = "setBlockState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;onPlace(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V", ordinal = 0))
     private void extinguishFire(BlockState newState, Level level, BlockPos pos, BlockState oldState, boolean bl, Operation<Void> original) {
         if (level.isBreathable(pos) || !GCEventHandlers.extinguishBlock(level, pos, newState)) {

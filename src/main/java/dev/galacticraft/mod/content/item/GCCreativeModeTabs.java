@@ -494,6 +494,8 @@ public class GCCreativeModeTabs {
                 output.accept(OXYGEN_COMPRESSOR);
                 output.accept(GAS_COMPRESSOR);
                 output.accept(OXYGEN_DETECTOR);
+                output.accept(PRESSURE_GAUGE);
+                output.accept(KLAXON_ALARM);
                 output.accept(OXYGEN_STORAGE_MODULE);
                 output.accept(FOOD_CANNER);
                 output.accept(AIR_LOCK_FRAME);
@@ -763,6 +765,8 @@ public class GCCreativeModeTabs {
 
                 output.accept(STANDARD_WRENCH);
                 output.accept(AEROSPACE_REPAIR_KIT);
+                output.accept(LEAK_DETECTOR);
+                output.accept(EMERGENCY_SEALANT);
                 output.accept(GRAPPLE_HOOK);
                 output.accept(AEROSPACE_MANUAL);
 

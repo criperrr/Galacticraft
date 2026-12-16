@@ -444,6 +444,9 @@ public interface Translations {
         String ALREADY_SEALED = "ui.galacticraft.status.already_sealed";
         String AREA_TOO_LARGE = "ui.galacticraft.status.area_too_large";
         String SEALED = "ui.galacticraft.status.sealed";
+        String REPRESSURIZING = "ui.galacticraft.status.repressurizing";
+        String SEAL_LEAKING = "ui.galacticraft.status.seal_leaking";
+        String SEAL_CONTAMINATED = "ui.galacticraft.status.seal_contaminated";
         String REFINING = "ui.galacticraft.status.refining";
         String MISSING_OIL = "ui.galacticraft.status.missing_oil";
         String FUEL_TANK_FULL = "ui.galacticraft.status.fuel_tank_full";

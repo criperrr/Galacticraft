@@ -141,6 +141,9 @@ public final class ClientPayloadHandlers {
                 dev.galacticraft.mod.manual.ManualClientBridge.onResearchNodesUnlocked(newlyUnlocked);
             }
         };
+
+        RoomStateSyncPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState::applyRoomState;
+        RoomBreachHighlightPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState::applyHighlight;
     }
 
     public static void openCelestialScreen(OpenCelestialScreenPayload payload) {

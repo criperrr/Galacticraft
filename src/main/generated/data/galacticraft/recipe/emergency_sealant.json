@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "R": {
+      "tag": "c:silicon"
+    },
+    "S": {
+      "item": "minecraft:slime_ball"
+    },
+    "T": {
+      "item": "galacticraft:tin_canister"
+    }
+  },
+  "pattern": [
+    " R ",
+    "STS",
+    " R "
+  ],
+  "result": {
+    "count": 4,
+    "id": "galacticraft:emergency_sealant"
+  }
+}
