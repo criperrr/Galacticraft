@@ -965,9 +965,6 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.OXYGEN_DETECTOR,
                 GCBlocks.PRESSURE_GAUGE,
                 GCBlocks.KLAXON_ALARM,
-                GCBlocks.VACUUM_GLASS,
-                GCBlocks.CLEAR_VACUUM_GLASS,
-                GCBlocks.STRONG_VACUUM_GLASS,
                 GCBlocks.OXYGEN_COMPRESSOR,
                 GCBlocks.GAS_COMPRESSOR,
                 GCBlocks.OXYGEN_STORAGE_MODULE,
@@ -1437,6 +1434,8 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                         GCBlocks.METEORIC_IRON_DOOR,
                         GCBlocks.PLAYER_TRANSPORT_TUBE,
                         GCBlocks.CANNED_FOOD,
+                        GCBlocks.VACUUM_GLASS,
+                        GCBlocks.CLEAR_VACUUM_GLASS,
                         GCBlocks.STRONG_VACUUM_GLASS,
                         GCBlocks.OLIVINE_GLASS,
                         GCBlocks.OLIVINE_GLASS_PANE
