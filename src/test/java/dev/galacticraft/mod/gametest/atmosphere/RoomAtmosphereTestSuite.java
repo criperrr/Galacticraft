@@ -302,6 +302,86 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
         }
     }
 
+    @GameTest(batch = "nonBreathable", template = EMPTY_STRUCTURE, timeoutTicks = 140)
+    public void testRemodelingRoomWithVacuumGlassAndPolishedTuffReseals(GameTestHelper helper) {
+        BlockPos origin = helper.absolutePos(new BlockPos(1, ELEVATED_Y + 55, 1));
+        ServerLevel level = helper.getLevel();
+        // Start with a smaller 5x4x5 Vacuum Glass + Polished Tuff room
+        buildVacuumGlassRoom(level, origin, 5, 4, 5);
+
+        BlockPos sealerPos = origin.offset(2, 1, 2);
+        BlockPos interiorPos = origin.offset(2, 2, 2);
+        placePoweredSealer(level, sealerPos, true);
+
+        helper.runAfterDelay(25, () -> {
+            RoomRegistry registry = level.galacticraft$getSealerManager().getRoomRegistry();
+            RoomRecord room = registry.getRoomAt(interiorPos);
+            helper.assertTrue(room != null && room.breaches.isEmpty(),
+                    "Initial Vacuum Glass + Polished Tuff room must seal");
+
+            // Remodel/expand room to 8x4x7 WITHOUT plugging the old wall blocks
+            for (int y = 1; y < 3; y++) {
+                for (int z = 1; z < 4; z++) {
+                    level.setBlockAndUpdate(origin.offset(4, y, z), Blocks.AIR.defaultBlockState());
+                }
+                for (int x = 1; x < 4; x++) {
+                    level.setBlockAndUpdate(origin.offset(x, y, 4), Blocks.AIR.defaultBlockState());
+                }
+            }
+            buildVacuumGlassRoom(level, origin, 8, 4, 7);
+            // Clear the old interior partition blocks so the expanded 8x4x7 space is open inside
+            for (int x = 1; x < 7; x++) {
+                for (int y = 1; y < 3; y++) {
+                    for (int z = 1; z < 6; z++) {
+                        BlockPos p = origin.offset(x, y, z);
+                        if (!p.equals(sealerPos)) {
+                            level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+            }
+        });
+
+        helper.runAfterDelay(105, () -> {
+            try {
+                RoomRegistry registry = level.galacticraft$getSealerManager().getRoomRegistry();
+                RoomRecord room = registry.getRoomAt(interiorPos);
+                helper.assertTrue(room != null, "Expanded 8x4x7 room must remain registered");
+                helper.assertTrue(room.breaches.isEmpty(),
+                        "Ghost breaches from old wall must be cleared after remodeling, remaining=" + room.breaches.size());
+                helper.assertTrue(room.volume >= 55,
+                        "Expanded 8x4x7 room volume should grow to ~60 blocks, got " + room.volume);
+                helper.assertTrue(room.state == AtmosphereState.SEALED || room.state == AtmosphereState.REPRESSURIZING,
+                        "Expanded room must repressurize/seal, got " + room.state);
+                helper.succeed();
+            } finally {
+                clearBox(level, origin, 8, 4, 7);
+            }
+        });
+    }
+
+    private static void buildVacuumGlassRoom(ServerLevel level, BlockPos origin, int dx, int dy, int dz) {
+        BlockState floor = Blocks.POLISHED_TUFF.defaultBlockState();
+        BlockState ceiling = Blocks.POLISHED_TUFF.defaultBlockState();
+        BlockState wall = GCBlocks.VACUUM_GLASS.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int x = 0; x < dx; x++) {
+            for (int y = 0; y < dy; y++) {
+                for (int z = 0; z < dz; z++) {
+                    if (y == 0) {
+                        level.setBlockAndUpdate(origin.offset(x, y, z), floor);
+                    } else if (y == dy - 1) {
+                        level.setBlockAndUpdate(origin.offset(x, y, z), ceiling);
+                    } else if (x == 0 || x == dx - 1 || z == 0 || z == dz - 1) {
+                        level.setBlockAndUpdate(origin.offset(x, y, z), wall);
+                    } else {
+                        level.setBlockAndUpdate(origin.offset(x, y, z), air);
+                    }
+                }
+            }
+        }
+    }
+
     private static void buildBox(ServerLevel level, BlockPos origin, int dx, int dy, int dz) {
         BlockState wall = Blocks.IRON_BLOCK.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
