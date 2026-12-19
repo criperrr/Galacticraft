@@ -520,6 +520,7 @@ public class GCModelProvider extends FabricModelProvider {
         generator.createTrivialCube(GCBlocks.TEMPORARY_SEALANT);
         createPressureGaugeModel(generator);
         createKlaxonAlarmModel(generator);
+        createBulkheadDoorModel(generator);
 
         createV4ActiveMachine(generator, GCBlocks.RESEARCH_WORKBENCH);
         createV4ActiveMachine(generator, GCBlocks.OBSERVATORY_TELESCOPE);
@@ -1042,6 +1043,7 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.AEROSPACE_REPAIR_KIT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LEAK_DETECTOR, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.EMERGENCY_SEALANT, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCBlocks.BULKHEAD_DOOR.asItem(), ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RADIOISOTOPE_CORE, ModelTemplates.FLAT_ITEM);
 
         // BENCH-SPECIFIC LABORATORY UPGRADES
@@ -1781,6 +1783,33 @@ public class GCModelProvider extends FabricModelProvider {
                                 dev.galacticraft.mod.content.block.special.KlaxonAlarmBlock.ALARMING, onModel, offModel))
                         .with(BlockModelGenerators.createHorizontalFacingDispatch())
         );
+    }
+
+    private void createBulkheadDoorModel(BlockModelGenerators generator) {
+        ResourceLocation closedLower = Constant.id("block/bulkhead_door_closed_lower");
+        ResourceLocation closedUpper = Constant.id("block/bulkhead_door_closed_upper");
+        ResourceLocation openLower = Constant.id("block/bulkhead_door_open_lower");
+        ResourceLocation openUpper = Constant.id("block/bulkhead_door_open_upper");
+
+        PropertyDispatch.C2<net.minecraft.world.level.block.state.properties.DoubleBlockHalf, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.special.BulkheadDoorBlock.HALF,
+                dev.galacticraft.mod.content.block.special.BulkheadDoorBlock.OPEN
+        );
+        dispatch.select(net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER, false,
+                Variant.variant().with(VariantProperties.MODEL, closedLower));
+        dispatch.select(net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER, false,
+                Variant.variant().with(VariantProperties.MODEL, closedUpper));
+        dispatch.select(net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER, true,
+                Variant.variant().with(VariantProperties.MODEL, openLower));
+        dispatch.select(net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER, true,
+                Variant.variant().with(VariantProperties.MODEL, openUpper));
+
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(GCBlocks.BULKHEAD_DOOR)
+                        .with(dispatch)
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
+        generator.skipAutoItemBlock(GCBlocks.BULKHEAD_DOOR);
     }
 
     private void generateAliasedFlatItem(ItemModelGenerators generator, Item item, ResourceLocation texture) {

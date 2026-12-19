@@ -2770,7 +2770,11 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.EMERGENCY_SEALANT, "Emergency Hull Sealant");
         this.block(GCBlocks.PRESSURE_GAUGE, "Room Pressure Gauge");
         this.block(GCBlocks.KLAXON_ALARM, "Habitat Klaxon Alarm");
+        this.block(GCBlocks.BULKHEAD_DOOR, "Airtight Bulkhead Door");
         this.block(GCBlocks.TEMPORARY_SEALANT, "Temporary Sealant Foam");
+        this.add("message.galacticraft.bulkhead.auto_on", "Bulkhead Auto-Containment: ENABLED");
+        this.add("message.galacticraft.bulkhead.auto_off", "Bulkhead Auto-Containment: MANUAL");
+        this.add("message.galacticraft.bulkhead.override", "Bulkhead Emergency Override active (3s)");
         this.add("message.galacticraft.leak_detector.leaks_found", "Leak Detector: %s breach/leak point(s) highlighted (10s)");
         this.add("message.galacticraft.leak_detector.sealed", "Leak Detector: Room sealed (%s kPa, %s blocks)");
         this.add("message.galacticraft.leak_detector.no_room", "Leak Detector: No pressurized enclosure detected");

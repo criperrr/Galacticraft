@@ -114,6 +114,22 @@ public class GalacticraftClient implements ClientModInitializer {
         long startInitTime = System.currentTimeMillis();
         Constant.LOGGER.info("Starting client initialization.");
         dev.galacticraft.mod.network.s2c.ClientPayloadHandlers.registerAll();
+        dev.galacticraft.api.client.GCThemeAccess.Holder.register(new dev.galacticraft.api.client.GCThemeAccess() {
+            @Override
+            public void drawOledPanel(net.minecraft.client.gui.GuiGraphics graphics, int x, int y, int width, int height, int borderColor, boolean scanlines) {
+                dev.galacticraft.mod.client.gui.theme.GCGuiTheme.drawOledPanel(graphics, x, y, width, height, borderColor, scanlines);
+            }
+
+            @Override
+            public void drawStatusLed(net.minecraft.client.gui.GuiGraphics graphics, int x, int y, int color, boolean active) {
+                dev.galacticraft.mod.client.gui.theme.GCGuiTheme.drawStatusLed(graphics, x, y, active ? color : 0xFF334155, active ? 1.0F : 0.0F);
+            }
+
+            @Override
+            public void drawScaledText(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.gui.Font font, net.minecraft.network.chat.Component text, int x, int y, int color, float scale, int align, int maxWidth) {
+                dev.galacticraft.mod.client.gui.theme.GCGuiTheme.drawScaledText(graphics, font, text, x, y, color, scale, align, maxWidth);
+            }
+        });
         ClientEventHandler.init();
         dev.galacticraft.mod.suit.SuitProtectionCalculator.setClientDifficultySupplier(dev.galacticraft.mod.client.difficulty.ClientDifficultyState::getCurrentDifficulty);
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {

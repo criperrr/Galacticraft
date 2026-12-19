@@ -22,8 +22,10 @@
 
 package dev.galacticraft.mod.lookup;
 
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.multiblock.MultiVoxelMaster;
+import dev.galacticraft.api.wear.WearableBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.item.SingleVariantFixedItemBackedFluidStorage;
 import dev.galacticraft.mod.api.pipe.FluidPipe;
@@ -201,5 +203,45 @@ public class GCApiLookupProviders {
                 (tank, direction) -> tank.getFluidStorage(),
                 GCBlockEntityTypes.WATER_TANK
         );
+
+        WearableBlock.LOOKUP.registerFallback((world, pos, state, blockEntity, direction) -> {
+            MachineBlockEntity machine = dev.galacticraft.mod.wear.MachineMaintenanceHandler.resolveMachine(world, pos);
+            if (!(machine instanceof dev.galacticraft.mod.wear.MachineMaintenanceHost host) || host.gc$getMaintenanceSpec() == null) {
+                return null;
+            }
+            return new WearableBlock() {
+                private GCModDifficulty resolveDifficulty() {
+                    if (world instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                        return dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+                    }
+                    return GCModDifficulty.NORMAL;
+                }
+
+                @Override
+                public float integrity() {
+                    host.gc$ensureComponentsInitialized(this.resolveDifficulty());
+                    return host.gc$getAggregateIntegrity();
+                }
+
+                @Override
+                public java.util.List<net.minecraft.world.item.ItemStack> requiredRepairParts(GCModDifficulty difficulty) {
+                    return host.gc$getRequiredRepairParts(difficulty);
+                }
+
+                @Override
+                public boolean applyWear(float baseWearAmount, GCModDifficulty difficulty) {
+                    host.gc$ensureComponentsInitialized(difficulty);
+                    float before = host.gc$getAggregateIntegrity();
+                    host.gc$applyMaintenanceWear(baseWearAmount, difficulty);
+                    return host.gc$getAggregateIntegrity() < before - 0.0001F;
+                }
+
+                @Override
+                public boolean repair(java.util.List<net.minecraft.world.item.ItemStack> suppliedParts, RepairContext context) {
+                    host.gc$ensureComponentsInitialized(this.resolveDifficulty());
+                    return host.gc$tryAutonomousRepair(suppliedParts, context);
+                }
+            };
+        });
     }
 }

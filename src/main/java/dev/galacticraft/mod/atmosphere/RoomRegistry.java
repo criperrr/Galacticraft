@@ -22,7 +22,9 @@
 
 package dev.galacticraft.mod.atmosphere;
 
+import dev.galacticraft.api.atmosphere.AtmosphereEvents;
 import dev.galacticraft.api.atmosphere.AtmosphereState;
+import dev.galacticraft.api.atmosphere.RoomSnapshot;
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
@@ -273,6 +275,18 @@ public final class RoomRegistry {
     public @Nullable RoomRecord getInteriorRoomAt(int x, int y, int z) {
         int id = getRoomIdAt(x, y, z);
         return id > 0 ? data().rooms().get(id) : null;
+    }
+
+    public static @NotNull RoomSnapshot toSnapshot(@NotNull RoomRecord room) {
+        return new RoomSnapshot(
+                room.id,
+                room.volume,
+                room.pressure(),
+                room.breathableFraction,
+                room.state,
+                room.breaches.size(),
+                room.sealers.size()
+        );
     }
 
     public @Nullable RoomRecord getRoomById(int roomId) {
@@ -531,6 +545,7 @@ public final class RoomRegistry {
         this.pendingRebuilds.remove(room.id);
         data().setDirty();
         notifyRoomChanged(room);
+        AtmosphereEvents.ROOM_BREACHED.invoker().onRoomBreached(this.level, toSnapshot(room), breachPos.immutable());
     }
 
     private int findAdjacentRoomId(@NotNull BlockPos breachPos, int selfRoomId) {
@@ -1015,6 +1030,7 @@ public final class RoomRegistry {
         applyBitSetToRoom(primary, primary.bitSetBreathable);
         store.setDirty();
         notifyRoomChanged(primary);
+        AtmosphereEvents.ROOM_MERGED.invoker().onRoomMerged(this.level, primary.id, secondary.id);
     }
 
     private void stepRoomPhysics(
@@ -1136,6 +1152,9 @@ public final class RoomRegistry {
         }
         room.state = nextState;
         syncSealersState(room);
+        if (nextState != prevState) {
+            AtmosphereEvents.ROOM_STATE_CHANGED.invoker().onStateChanged(this.level, toSnapshot(room), prevState);
+        }
 
         // 7. Apply BitSet hysteresis ONLY on flip (zero redundant chunk writes)
         boolean nextBitSet = RoomAtmospherePhysics.updateBreathableHysteresis(
@@ -1479,6 +1498,10 @@ public final class RoomRegistry {
 
     private @NotNull ExternalAtmosphere sampleExternalAtmosphere() {
         Holder<CelestialBody<?, ?>> body = this.level.galacticraft$getCelestialBody();
+        if (!this.level.getDefaultBreathable() && (body == null || body.value().atmosphere().breathable())) {
+            // Dimension was explicitly forced non-breathable (e.g., vacuum test arena or custom airless override)
+            return new ExternalAtmosphere(0.0, 0.0);
+        }
         boolean breathable = this.level.getDefaultBreathable() || (body != null && body.value().atmosphere().breathable());
         PlanetaryHazardProfiles.Profile profile = PlanetaryHazardProfiles.resolve(this.level.dimension(), body);
         return new ExternalAtmosphere(profile.basePressureAtm(), breathable ? 1.0 : 0.0);

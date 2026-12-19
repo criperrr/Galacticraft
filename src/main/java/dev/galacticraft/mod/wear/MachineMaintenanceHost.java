@@ -24,6 +24,7 @@ package dev.galacticraft.mod.wear;
 
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.wear.MachineMaintenanceSpec;
+import dev.galacticraft.api.wear.WearableBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +32,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Duck interface injected onto {@code MachineBlockEntity} for transversal replaceable component
@@ -65,6 +68,12 @@ public interface MachineMaintenanceHost {
     boolean gc$trySwapFromPlayerInventory(@NotNull ServerPlayer player, int slotIndex, boolean allowExtract);
 
     boolean gc$tryFieldRepairComponent(@NotNull Player player);
+
+    float gc$getAggregateIntegrity();
+
+    @NotNull List<ItemStack> gc$getRequiredRepairParts(@NotNull GCModDifficulty difficulty);
+
+    boolean gc$tryAutonomousRepair(@NotNull List<ItemStack> suppliedParts, @NotNull WearableBlock.RepairContext context);
 
     @NotNull MachineMaintenanceSnapshot gc$buildMaintenanceSnapshot(@NotNull GCModDifficulty difficulty);
 
