@@ -1,0 +1,26 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 4800,
+    "min_inclusive": 2400
+  },
+  "effects": [
+    {
+      "type": "galacticraft:radiation_dose",
+      "added_msv_per_hour": 75.0
+    },
+    {
+      "type": "galacticraft:part_wear_rate",
+      "multiplier": 2.0
+    }
+  ],
+  "severity": "high",
+  "sky_effect": "galacticraft:radiation_surge",
+  "targets": "#galacticraft:environment/jovian_radiation",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 2000,
+    "min_inclusive": 1200
+  },
+  "weight": 1.25
+}

@@ -1,0 +1,33 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 5400,
+    "min_inclusive": 3000
+  },
+  "effects": [
+    {
+      "type": "galacticraft:block_impact",
+      "interval_ticks": 90,
+      "max_size": 2,
+      "projectile_kind": "volcanic_ejecta"
+    },
+    {
+      "type": "galacticraft:collector_clog",
+      "efficiency_multiplier": 0.15
+    },
+    {
+      "type": "galacticraft:solar_output",
+      "multiplier": 0.0
+    }
+  ],
+  "min_interval_days": 2.5,
+  "severity": "extreme",
+  "sky_effect": "galacticraft:volcanic_ash",
+  "targets": "#galacticraft:environment/volcanic_body",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 1800,
+    "min_inclusive": 1000
+  },
+  "weight": 1.15
+}

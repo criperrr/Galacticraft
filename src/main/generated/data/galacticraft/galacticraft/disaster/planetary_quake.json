@@ -1,0 +1,24 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 2400,
+    "min_inclusive": 1200
+  },
+  "effects": [
+    {
+      "type": "galacticraft:ground_shake",
+      "breach_chance_per_second": 0.14,
+      "intensity": 1.0
+    }
+  ],
+  "min_interval_days": 2.8,
+  "severity": "extreme",
+  "sky_effect": "galacticraft:planetary_quake",
+  "targets": "#galacticraft:environment/tectonic_active",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 1200,
+    "min_inclusive": 600
+  },
+  "weight": 0.95
+}

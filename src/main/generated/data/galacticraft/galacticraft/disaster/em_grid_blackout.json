@@ -1,0 +1,25 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 3600,
+    "min_inclusive": 1800
+  },
+  "effects": [
+    {
+      "type": "galacticraft:grid_surge",
+      "drain_per_pulse": 1200,
+      "wear_amount": 1.5
+    }
+  ],
+  "fallback_dimension_types": "galacticraft:disaster_targets/orbital_station",
+  "min_interval_days": 2.5,
+  "severity": "moderate",
+  "sky_effect": "galacticraft:em_blackout",
+  "targets": "#galacticraft:environment/any_planetary",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 1600,
+    "min_inclusive": 800
+  },
+  "weight": 0.75
+}

@@ -1,0 +1,27 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 6600,
+    "min_inclusive": 3600
+  },
+  "effects": [
+    {
+      "type": "galacticraft:thermal_load",
+      "multiplier": 2.5
+    },
+    {
+      "type": "galacticraft:temperature_offset",
+      "crack_regular_glass": true,
+      "delta_celsius": -55.0
+    }
+  ],
+  "severity": "high",
+  "sky_effect": "galacticraft:cryo_wave",
+  "targets": "#galacticraft:environment/cold_body",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 2200,
+    "min_inclusive": 1200
+  },
+  "weight": 1.2
+}

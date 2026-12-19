@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "galacticraft:block/meteor_deflector_bottom",
+    "side": "galacticraft:block/meteor_deflector_side",
+    "top": "galacticraft:block/meteor_deflector_top"
+  }
+}

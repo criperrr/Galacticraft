@@ -1,0 +1,33 @@
+{
+  "era": 2,
+  "icon_item": "galacticraft:meteor_deflector",
+  "id": "galacticraft:mission/planetary_disasters",
+  "order": 35,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.planetary_disasters.body1",
+      "callout": "manual.galacticraft.entry.planetary_disasters.tip1",
+      "callout_style": "warning",
+      "heading": "manual.galacticraft.entry.planetary_disasters.h1",
+      "link_entries": [
+        "galacticraft:mission/planetary_hazards",
+        "galacticraft:machines/meteor_deflector"
+      ],
+      "showcase_items": [
+        "galacticraft:meteor_deflector",
+        "galacticraft:em_shielding_upgrade",
+        "galacticraft:bulkhead_door",
+        "galacticraft:telemetry_analyzer"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:meteor_deflector",
+    "galacticraft:em_shielding_upgrade",
+    "galacticraft:volcanic_ash",
+    "galacticraft:telemetry_analyzer"
+  ],
+  "tab": "mission",
+  "title_key": "manual.galacticraft.entry.planetary_disasters.title"
+}

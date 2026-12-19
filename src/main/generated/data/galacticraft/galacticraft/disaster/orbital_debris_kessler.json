@@ -1,0 +1,30 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 4200,
+    "min_inclusive": 2400
+  },
+  "effects": [
+    {
+      "type": "galacticraft:block_impact",
+      "interval_ticks": 75,
+      "max_size": 2,
+      "projectile_kind": "orbital_debris"
+    },
+    {
+      "type": "galacticraft:telemetry_blackout",
+      "blocks_launch": true,
+      "science_bonus_multiplier": 1.15
+    }
+  ],
+  "fallback_dimension_types": "galacticraft:disaster_targets/orbital_station",
+  "min_interval_days": 2.5,
+  "severity": "extreme",
+  "sky_effect": "galacticraft:orbital_debris",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 2000,
+    "min_inclusive": 1200
+  },
+  "weight": 1.25
+}
