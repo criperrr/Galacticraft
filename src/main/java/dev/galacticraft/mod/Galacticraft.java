@@ -160,6 +160,55 @@ public class Galacticraft implements ModInitializer {
                 lvl.galacticraft$getSealerManager().onBlockChanged(pos, oldState, newState);
             }
         });
+        dev.galacticraft.api.atmosphere.AtmosphereQuery.setProvider((lvl, pos) -> {
+            dev.galacticraft.mod.atmosphere.RoomRegistry reg = lvl.galacticraft$getSealerManager().getRoomRegistry();
+            if (reg == null) {
+                return java.util.Optional.empty();
+            }
+            dev.galacticraft.mod.atmosphere.RoomRecord room = reg.getRoomAt(pos);
+            return room != null ? java.util.Optional.of(dev.galacticraft.mod.atmosphere.RoomRegistry.toSnapshot(room)) : java.util.Optional.empty();
+        });
+        dev.galacticraft.api.environment.EnvironmentSubject.Holder.setEvaluator(
+                dev.galacticraft.mod.environment.PlayerEnvironmentManager::evaluateEntity
+        );
+        dev.galacticraft.api.logistics.LaunchQuery.setProvider(new dev.galacticraft.api.logistics.LaunchQuery.Provider() {
+            @Override
+            public java.util.List<dev.galacticraft.api.logistics.LaunchQuery.PadInfo> listPads(net.minecraft.server.MinecraftServer server) {
+                return dev.galacticraft.mod.world.data.LaunchFrequencySavedData.get(server).allRegistrations().stream()
+                        .map(reg -> new dev.galacticraft.api.logistics.LaunchQuery.PadInfo(
+                                reg.frequency(), reg.pos(), reg.displayName(), reg.landingPadOnly()))
+                        .toList();
+            }
+
+            @Override
+            public java.util.Optional<dev.galacticraft.api.logistics.LaunchQuery.PadInfo> findPad(net.minecraft.server.MinecraftServer server, int frequency) {
+                var reg = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.get(server).resolveRegistration(frequency);
+                return reg != null
+                        ? java.util.Optional.of(new dev.galacticraft.api.logistics.LaunchQuery.PadInfo(
+                                reg.frequency(), reg.pos(), reg.displayName(), reg.landingPadOnly()))
+                        : java.util.Optional.empty();
+            }
+
+            @Override
+            public boolean requestDispatch(net.minecraft.server.level.ServerLevel sourceLevel, int sourceFrequency, int destinationFrequency) {
+                if (sourceFrequency <= 0 || destinationFrequency <= 0 || sourceFrequency == destinationFrequency) {
+                    return false;
+                }
+                var reg = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.get(sourceLevel.getServer()).resolveRegistration(sourceFrequency);
+                if (reg == null || !reg.pos().dimension().equals(sourceLevel.dimension()) || !sourceLevel.isLoaded(reg.pos().pos())) {
+                    return false;
+                }
+                var be = sourceLevel.getBlockEntity(reg.pos().pos());
+                if (be instanceof dev.galacticraft.mod.content.block.entity.machine.LaunchControllerBlockEntity ctrl) {
+                    ctrl.setDestinationFrequency(destinationFrequency);
+                    return ctrl.triggerManualAutonomousLaunch(sourceLevel);
+                }
+                if (be instanceof dev.galacticraft.mod.content.block.entity.ModularPadHost host && host.isPadFormed()) {
+                    return host.startAutonomousLaunchSequence(sourceFrequency, destinationFrequency, host.getHostBlockPos());
+                }
+                return false;
+            }
+        });
         net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents.TAGS_LOADED.register((registries, client) ->
                 dev.galacticraft.mod.atmosphere.AirtightFaceHelper.clearCache());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((serverLevel, chunk) ->

@@ -27,6 +27,7 @@ import dev.galacticraft.api.wear.MachineMaintenanceSpec;
 import dev.galacticraft.api.wear.PartWear;
 import dev.galacticraft.api.wear.PartWearService;
 import dev.galacticraft.api.wear.WearState;
+import dev.galacticraft.api.wear.WearableBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.wear.MachineMaintenanceHost;
 import dev.galacticraft.mod.wear.MachineMaintenanceRegistry;
@@ -642,6 +643,108 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
                 true
         );
         return true;
+    }
+
+    @Override
+    public float gc$getAggregateIntegrity() {
+        MachineMaintenanceSpec spec = this.gc$getMaintenanceSpec();
+        if (spec == null) {
+            return PartWear.MAX_INTEGRITY;
+        }
+        if (!this.gc$componentsInitialized || this.gc$installedComponents == null || this.gc$installedComponents.isEmpty()) {
+            return PartWear.MAX_INTEGRITY;
+        }
+        int size = this.gc$installedComponents.size();
+        float sum = 0.0F;
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = this.gc$installedComponents.get(i);
+            if (!stack.isEmpty()) {
+                sum += PartWearService.getIntegrity(stack);
+            }
+        }
+        return sum / (float) size;
+    }
+
+    @Override
+    public @NotNull List<ItemStack> gc$getRequiredRepairParts(@NotNull GCModDifficulty difficulty) {
+        MachineMaintenanceSpec spec = this.gc$getMaintenanceSpec();
+        if (spec == null) {
+            return List.of();
+        }
+        this.gc$ensureComponentsInitialized(difficulty);
+        if (this.gc$installedComponents == null) {
+            return List.of();
+        }
+        List<ItemStack> needed = new ArrayList<>();
+        for (int i = 0; i < this.gc$installedComponents.size(); i++) {
+            ItemStack current = this.gc$installedComponents.get(i);
+            if (current.isEmpty() || PartWearService.getIntegrity(current) < PartWear.MAX_INTEGRITY - PartWear.PRISTINE_EPSILON) {
+                needed.add(new ItemStack(spec.expectedItem(i, this.gc$hardcoreLayout)));
+            }
+        }
+        return needed;
+    }
+
+    @Override
+    public boolean gc$tryAutonomousRepair(@NotNull List<ItemStack> suppliedParts, @NotNull WearableBlock.RepairContext context) {
+        MachineMaintenanceSpec spec = this.gc$getMaintenanceSpec();
+        if (spec == null || this.gc$installedComponents == null || this.gc$installedComponents.isEmpty()) {
+            return false;
+        }
+        boolean anyRepaired = false;
+
+        // 1. Install matching supplied spare parts into empty or strictly more worn slots
+        if (!suppliedParts.isEmpty()) {
+            for (int i = 0; i < this.gc$installedComponents.size(); i++) {
+                Item expected = spec.expectedItem(i, this.gc$hardcoreLayout);
+                ItemStack current = this.gc$installedComponents.get(i);
+                float currentInt = current.isEmpty() ? -1.0F : PartWearService.getIntegrity(current);
+                for (ItemStack spare : suppliedParts) {
+                    if (!spare.isEmpty() && spare.is(expected)) {
+                        float spareInt = PartWearService.getIntegrity(spare);
+                        if (spareInt > currentInt + PartWear.PRISTINE_EPSILON) {
+                            this.gc$installedComponents.set(i, spare.copyWithCount(1));
+                            spare.shrink(1);
+                            anyRepaired = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Repair the most worn installed component according to context ceiling (FIELD=85%, HANGAR=100%)
+        float cap = context == WearableBlock.RepairContext.HANGAR ? PartWear.MAX_INTEGRITY : PartWearService.FIELD_REPAIR_CAP;
+        int bestIdx = -1;
+        float lowest = cap - PartWear.PRISTINE_EPSILON;
+        for (int i = 0; i < this.gc$installedComponents.size(); i++) {
+            ItemStack stack = this.gc$installedComponents.get(i);
+            if (!stack.isEmpty()) {
+                float integrity = PartWearService.getIntegrity(stack);
+                if (integrity < lowest) {
+                    lowest = integrity;
+                    bestIdx = i;
+                }
+            }
+        }
+        if (bestIdx >= 0) {
+            ItemStack target = this.gc$installedComponents.get(bestIdx);
+            boolean repaired = context == WearableBlock.RepairContext.HANGAR
+                    ? PartWearService.repairFull(target)
+                    : PartWearService.repairField(target);
+            if (repaired) {
+                anyRepaired = true;
+            }
+        }
+
+        if (anyRepaired) {
+            this.gc$refreshVisualCellsAndSync(true);
+            Level level = this.gc$self().getLevel();
+            if (level != null && !level.isClientSide) {
+                level.playSound(null, this.gc$self().getBlockPos(), dev.galacticraft.mod.content.GCSounds.SUIT_REPAIR_TOOL, SoundSource.BLOCKS, 0.55F, 1.05F);
+            }
+        }
+        return anyRepaired;
     }
 
     @Override
