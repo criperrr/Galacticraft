@@ -90,6 +90,11 @@ public class GCEventHandlers {
         });
         ServerTickEvents.END_WORLD_TICK.register(GCEventHandlers::onWorldTick);
         ServerTickEvents.END_SERVER_TICK.register(GCEventHandlers::onServerTick);
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer deadPlayer) {
+                dev.galacticraft.api.disaster.DisasterQuery.recordCasualty(deadPlayer.serverLevel());
+            }
+        });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             recoverPlayerFromUnavailableDimension(server, handler.player);
@@ -98,6 +103,7 @@ public class GCEventHandlers {
             dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(handler.player);
             DifficultyProfileSavedData.syncToPlayer(handler.player);
             PlayerEnvironmentManager.onPlayerJoin(handler.player);
+            dev.galacticraft.mod.disaster.PlanetaryDisasterManager.onPlayerEnterDimension(handler.player);
             ServerLevel joinLevel = handler.player.serverLevel();
             Holder<CelestialBody<?, ?>> joinBody = joinLevel.galacticraft$getCelestialBody();
             if (joinBody != null && joinBody.value().isSatellite()) {
@@ -125,6 +131,8 @@ public class GCEventHandlers {
             GCConfigUtil.clearServer(server);
             PlayerEnvironmentManager.clearServerCaches();
             GCVenusAtmosphereHandler.clearServerCaches();
+            dev.galacticraft.mod.disaster.PlanetaryDisasterManager.clearServerCaches();
+            dev.galacticraft.mod.disaster.MeteorDeflectorRegistry.clearAll();
             dev.galacticraft.mod.world.gen.feature.PlanetaryVolcanoFeature.clearServerCaches();
             dev.galacticraft.mod.network.c2s.RcsThrustPayload.clearAll();
             dev.galacticraft.mod.network.c2s.SensorMachineTelemetryProbePayload.clearAll();
@@ -205,6 +213,7 @@ public class GCEventHandlers {
         ServerPlayNetworking.send(player, packet);
         dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(player);
         PlayerEnvironmentManager.onPlayerChangeWorld(player);
+        dev.galacticraft.mod.disaster.PlanetaryDisasterManager.onPlayerEnterDimension(player);
         Holder<CelestialBody<?, ?>> destBody = destination.galacticraft$getCelestialBody();
         if (destBody != null && destBody.value().isSatellite()) {
             destination.getChunk(0, 0);
@@ -237,6 +246,7 @@ public class GCEventHandlers {
         GCVenusAtmosphereHandler.onWorldTick(level);
         GCGasGiantAtmosphereHandler.onWorldTick(level);
         PlayerEnvironmentManager.onWorldTick(level);
+        dev.galacticraft.mod.disaster.PlanetaryDisasterManager.onWorldTick(level);
         ReactiveSampleContainmentHandler.tickWorld(level);
     }
 

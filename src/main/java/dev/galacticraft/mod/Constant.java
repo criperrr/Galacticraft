@@ -482,6 +482,7 @@ public interface Constant {
         String KLAXON_ALARM = "klaxon_alarm";
         String TEMPORARY_SEALANT = "temporary_sealant";
         String BULKHEAD_DOOR = "bulkhead_door";
+        String METEOR_DEFLECTOR = "meteor_deflector";
         String GRAVITY_NORMALIZER = "gravity_normalizer";
         String STATION_CONTROLLER = "station_controller";
         String DOCKING_PORT = "docking_port";
@@ -746,6 +747,8 @@ public interface Constant {
         String AEROSPACE_REPAIR_KIT = "aerospace_repair_kit";
         String LEAK_DETECTOR = "leak_detector";
         String EMERGENCY_SEALANT = "emergency_sealant";
+        String EM_SHIELDING_UPGRADE = "em_shielding_upgrade";
+        String VOLCANIC_ASH = "volcanic_ash";
         String LIQUID_CANISTER = "liquid_canister";
         //FOOD
         String MOON_CHEESE_WHEEL = "moon_cheese_wheel";

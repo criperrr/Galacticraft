@@ -77,6 +77,7 @@ public class ClientEventHandler {
         dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.exit(false);
         dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
         dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
+        dev.galacticraft.mod.client.environment.ClientDisasterState.reset();
         dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
         dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
         dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
@@ -90,6 +91,7 @@ public class ClientEventHandler {
         OxygenOverlay.clientTick();
         LanderOverlay.clientTick();
         ClientDifficultyState.clientTick(client);
+        dev.galacticraft.mod.client.environment.ClientDisasterState.clientTick(client);
         dev.galacticraft.mod.client.sounds.ClientAcousticController.clientTick(client);
         dev.galacticraft.mod.client.sounds.ClientHazardAudioController.clientTick(client);
         dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.clientTick(client);

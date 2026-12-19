@@ -97,5 +97,6 @@ public class GCDimensionTagProvider extends FabricTagProvider<DimensionType> {
                 .add(GCDimensionTypes.OBERON)
                 .add(GCDimensionTypes.TRITON);
         this.tag(GCDimensionTypeTags.ALLOWS_MOB_SPAWNING);
+        this.tag(dev.galacticraft.api.disaster.DisasterTargetTags.ORBITAL_STATION);
     }
 }

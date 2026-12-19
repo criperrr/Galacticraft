@@ -31,6 +31,8 @@ import net.minecraft.world.level.block.Block;
 public class GCBlockTags {
     public static final TagKey<Block> SEALABLE = galacticraftTag("sealable");
     public static final TagKey<Block> UNSEALABLE = galacticraftTag("unsealable");
+    public static final TagKey<Block> METEOR_RESISTANT = galacticraftTag("meteor_resistant");
+    public static final TagKey<Block> CORROSION_RESISTANT = galacticraftTag("corrosion_resistant");
 
     public static final TagKey<Block> FOOTPRINTS = galacticraftTag("footprints");
 

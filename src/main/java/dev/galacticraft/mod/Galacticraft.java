@@ -105,6 +105,8 @@ public class Galacticraft implements ModInitializer {
         GCTriggers.register();
         GCCreativeModeTabs.register();
         GCApiLookupProviders.register();
+        dev.galacticraft.mod.disaster.DisasterGameRules.init();
+        dev.galacticraft.mod.disaster.MeteorDeflectorRegistry.init();
         GCRecipes.register();
         GCEntityDataSerializers.register();
         GCEntityTypes.register();
@@ -171,6 +173,9 @@ public class Galacticraft implements ModInitializer {
         dev.galacticraft.api.environment.EnvironmentSubject.Holder.setEvaluator(
                 dev.galacticraft.mod.environment.PlayerEnvironmentManager::evaluateEntity
         );
+        dev.galacticraft.api.disaster.DisasterQuery.setProvider(
+                dev.galacticraft.mod.disaster.PlanetaryDisasterManager.QUERY_PROVIDER
+        );
         dev.galacticraft.api.logistics.LaunchQuery.setProvider(new dev.galacticraft.api.logistics.LaunchQuery.Provider() {
             @Override
             public java.util.List<dev.galacticraft.api.logistics.LaunchQuery.PadInfo> listPads(net.minecraft.server.MinecraftServer server) {
@@ -191,6 +196,9 @@ public class Galacticraft implements ModInitializer {
 
             @Override
             public boolean requestDispatch(net.minecraft.server.level.ServerLevel sourceLevel, int sourceFrequency, int destinationFrequency) {
+                if (dev.galacticraft.mod.disaster.PlanetaryDisasterManager.isLaunchBlockedByDisaster(sourceLevel)) {
+                    return false;
+                }
                 if (sourceFrequency <= 0 || destinationFrequency <= 0 || sourceFrequency == destinationFrequency) {
                     return false;
                 }

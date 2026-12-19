@@ -43,6 +43,8 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MISSION_OVERVIEW = Constant.id("mission/getting_started");
     public static final ResourceLocation ENTRY_DIFFICULTY_PROFILES = Constant.id("mission/difficulty_profiles");
     public static final ResourceLocation ENTRY_PLANETARY_HAZARDS = Constant.id("mission/planetary_hazards");
+    public static final ResourceLocation ENTRY_PLANETARY_DISASTERS = Constant.id("mission/planetary_disasters");
+    public static final ResourceLocation ENTRY_MACHINE_METEOR_DEFLECTOR = Constant.id("machines/meteor_deflector");
     public static final ResourceLocation ENTRY_LAUNCH_CHECKLIST_MOON = Constant.id("mission/lunar_checklist");
     public static final ResourceLocation ENTRY_LAUNCH_CHECKLIST_MARS = Constant.id("mission/mars_checklist");
     public static final ResourceLocation ENTRY_LAUNCH_CHECKLIST_VENUS = Constant.id("mission/venus_checklist");
@@ -1405,6 +1407,50 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.recipe_index.tip1",
                                 List.of(Constant.id("compressor"), Constant.id("circuit_fabricator"), Constant.id("rocket_workbench"), Constant.id("telemetry_analyzer")),
                                 List.of(ENTRY_MISSION_OVERVIEW, ENTRY_MATERIALS_SIMULATOR, ENTRY_MULTIBLOCK_LAUNCH_PAD)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_PLANETARY_DISASTERS,
+                ManualTab.MISSION,
+                2,
+                35,
+                "manual.galacticraft.entry.planetary_disasters.title",
+                Constant.id("meteor_deflector"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id("volcanic_ash"), Constant.id("telemetry_analyzer")),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.planetary_disasters.h1",
+                                "manual.galacticraft.entry.planetary_disasters.body1",
+                                "warning",
+                                "manual.galacticraft.entry.planetary_disasters.tip1",
+                                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id("bulkhead_door"), Constant.id("telemetry_analyzer")),
+                                List.of(ENTRY_PLANETARY_HAZARDS, ENTRY_MACHINE_METEOR_DEFLECTOR)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MACHINE_METEOR_DEFLECTOR,
+                ManualTab.MACHINES,
+                2,
+                85,
+                "manual.galacticraft.entry.meteor_deflector.title",
+                Constant.id("meteor_deflector"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id(Constant.Block.STRONG_VACUUM_GLASS)),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.meteor_deflector.h1",
+                                "manual.galacticraft.entry.meteor_deflector.body1",
+                                "tip",
+                                "manual.galacticraft.entry.meteor_deflector.tip1",
+                                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id(Constant.Block.STRONG_VACUUM_GLASS), Constant.id("volcanic_ash")),
+                                List.of(ENTRY_PLANETARY_DISASTERS, ENTRY_MULTIBLOCK_AIRLOCK)
                         )
                 )
         ));

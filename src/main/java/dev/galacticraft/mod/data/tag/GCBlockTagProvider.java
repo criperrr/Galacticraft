@@ -97,7 +97,45 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 .add(GCBlocks.VACUUM_GLASS)
                 .add(GCBlocks.CLEAR_VACUUM_GLASS)
                 .add(GCBlocks.STRONG_VACUUM_GLASS)
-                .add(GCBlocks.TEMPORARY_SEALANT);
+                .add(GCBlocks.TEMPORARY_SEALANT)
+                .add(GCBlocks.METEOR_DEFLECTOR);
+        this.tag(GCBlockTags.METEOR_RESISTANT)
+                .add(Blocks.OBSIDIAN)
+                .add(Blocks.CRYING_OBSIDIAN)
+                .add(Blocks.REINFORCED_DEEPSLATE)
+                .add(Blocks.NETHERITE_BLOCK)
+                .add(GCBlocks.STRONG_VACUUM_GLASS)
+                .add(GCBlocks.BULKHEAD_DOOR)
+                .add(GCBlocks.AIR_LOCK_FRAME)
+                .add(GCBlocks.AIR_LOCK_CONTROLLER)
+                .add(GCBlocks.AIR_LOCK_SEAL)
+                .add(GCBlocks.METEOR_DEFLECTOR)
+                .add(GCBlocks.FALLEN_METEOR)
+                .add(GCBlocks.TITANIUM_BLOCK)
+                .add(GCBlocks.METEORIC_IRON_BLOCK)
+                .add(GCBlocks.DESH_BLOCK)
+                .add(GCBlocks.LEAD_BLOCK)
+                .add(GCBlocks.NIOBIUM_BLOCK);
+        this.tag(GCBlockTags.CORROSION_RESISTANT)
+                .add(Blocks.OBSIDIAN)
+                .add(Blocks.CRYING_OBSIDIAN)
+                .add(Blocks.NETHERITE_BLOCK)
+                .add(GCBlocks.VACUUM_GLASS)
+                .add(GCBlocks.CLEAR_VACUUM_GLASS)
+                .add(GCBlocks.STRONG_VACUUM_GLASS)
+                .add(GCBlocks.BULKHEAD_DOOR)
+                .add(GCBlocks.AIR_LOCK_FRAME)
+                .add(GCBlocks.AIR_LOCK_CONTROLLER)
+                .add(GCBlocks.AIR_LOCK_SEAL)
+                .add(GCBlocks.METEOR_DEFLECTOR)
+                .add(GCBlocks.TITANIUM_BLOCK)
+                .add(GCBlocks.LEAD_BLOCK)
+                .add(GCBlocks.NIOBIUM_BLOCK)
+                .add(GCBlocks.SCORCHED_VENUS_ROCK)
+                .add(GCBlocks.SOFT_VENUS_ROCK)
+                .add(GCBlocks.HARD_VENUS_ROCK)
+                .add(GCBlocks.VOLCANIC_ROCK)
+                .add(GCBlocks.PUMICE);
         this.tag(GCBlockTags.UNSEALABLE)
                 .forceAddTag(BlockTags.LEAVES)
                 .add(Blocks.MANGROVE_ROOTS)
@@ -1259,6 +1297,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                         GCBlocks.AIR_LOCK_FRAME,
                         GCBlocks.AIR_LOCK_CONTROLLER,
                         GCBlocks.BULKHEAD_DOOR,
+                        GCBlocks.METEOR_DEFLECTOR,
                         GCBlocks.DOCKING_PORT,
                         GCBlocks.GRAVITY_NORMALIZER,
                         GCBlocks.STATION_CONTROLLER,

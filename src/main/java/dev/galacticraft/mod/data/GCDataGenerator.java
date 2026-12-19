@@ -86,6 +86,7 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
         pack.addProvider(GCBiomeTagProvider::new);
         pack.addProvider(GCDamageTypeTagProvider::new);
         pack.addProvider(GCDimensionTagProvider::new);
+        pack.addProvider(GCCelestialBodyTagProvider::new);
         pack.addProvider(GCEntityTypeTagProvider::new);
         pack.addProvider(GCFluidTagProvider::new);
 
@@ -107,6 +108,7 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
         pack.addProvider(BootstrapDataProvider.create("Galaxies", GalaxyImpl::bootstrapRegistries));
         pack.addProvider(BootstrapDataProvider.create("Celestial Bodies", GCCelestialBodies::bootstrapRegistries));
         pack.addProvider(BootstrapDataProvider.create("Celestial Teleporters", GCTeleporterTypes::bootstrapRegistries));
+        pack.addProvider(BootstrapDataProvider.create("Planetary Disasters", dev.galacticraft.mod.disaster.GCDisasters::bootstrapRegistries));
 
         // misc
         pack.addProvider(BootstrapDataProvider.create("Jukebox Songs", GCJukeboxSongs::bootstrapRegistries));
@@ -151,6 +153,7 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
         builder.add(AddonRegistries.GALAXY, GalaxyImpl::bootstrapRegistries);
         builder.add(AddonRegistries.CELESTIAL_BODY, Lifecycle.stable(), GCCelestialBodies::bootstrapRegistries);
         builder.add(AddonRegistries.CELESTIAL_TELEPORTER, Lifecycle.stable(), GCTeleporterTypes::bootstrapRegistries);
+        builder.add(AddonRegistries.DISASTER, Lifecycle.stable(), dev.galacticraft.mod.disaster.GCDisasters::bootstrapRegistries);
 
         // misc
         builder.add(Registries.DAMAGE_TYPE, Lifecycle.stable(), GCDamageTypes::bootstrapRegistries);

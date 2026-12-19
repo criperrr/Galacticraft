@@ -37,6 +37,9 @@ public class TelemetryAnalyzerMenu extends MachineMenu<TelemetryAnalyzerBlockEnt
     private int lastDomainAwarded;
     private int lastDomainOrdinal;
     private int lastMatchedRecipeFlag;
+    private int forecastPhaseOrdinal;
+    private int forecastEtaSeconds;
+    private int forecastOrbitalFlag;
 
     public TelemetryAnalyzerMenu(int syncId, @NotNull ServerPlayer player, @NotNull TelemetryAnalyzerBlockEntity machine) {
         super(GCMenuTypes.TELEMETRY_ANALYZER, syncId, player, machine);
@@ -61,6 +64,9 @@ public class TelemetryAnalyzerMenu extends MachineMenu<TelemetryAnalyzerBlockEnt
         data.registerInt(this.be::getLastDomainAwarded, this::setLastDomainAwarded);
         data.registerInt(this.be::getLastDomainOrdinal, this::setLastDomainOrdinal);
         data.registerInt(this.be::getLastMatchedRecipeFlag, this::setLastMatchedRecipeFlag);
+        data.registerInt(this.be::getForecastPhaseOrdinal, this::setForecastPhaseOrdinal);
+        data.registerInt(this.be::getForecastEtaSeconds, this::setForecastEtaSeconds);
+        data.registerInt(this.be::getForecastOrbitalFlag, this::setForecastOrbitalFlag);
     }
 
     public int getProgress() {
@@ -109,5 +115,29 @@ public class TelemetryAnalyzerMenu extends MachineMenu<TelemetryAnalyzerBlockEnt
 
     public void setLastMatchedRecipeFlag(int lastMatchedRecipeFlag) {
         this.lastMatchedRecipeFlag = lastMatchedRecipeFlag;
+    }
+
+    public int getForecastPhaseOrdinal() {
+        return this.forecastPhaseOrdinal;
+    }
+
+    public void setForecastPhaseOrdinal(int forecastPhaseOrdinal) {
+        this.forecastPhaseOrdinal = forecastPhaseOrdinal;
+    }
+
+    public int getForecastEtaSeconds() {
+        return this.forecastEtaSeconds;
+    }
+
+    public void setForecastEtaSeconds(int forecastEtaSeconds) {
+        this.forecastEtaSeconds = forecastEtaSeconds;
+    }
+
+    public int getForecastOrbitalFlag() {
+        return this.forecastOrbitalFlag;
+    }
+
+    public void setForecastOrbitalFlag(int forecastOrbitalFlag) {
+        this.forecastOrbitalFlag = forecastOrbitalFlag;
     }
 }

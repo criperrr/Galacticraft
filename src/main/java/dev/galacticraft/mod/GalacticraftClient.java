@@ -228,6 +228,7 @@ public class GalacticraftClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             dev.galacticraft.mod.client.difficulty.ClientDifficultyState.reset();
             dev.galacticraft.mod.client.environment.ClientEnvironmentState.reset();
+            dev.galacticraft.mod.client.environment.ClientDisasterState.reset();
             dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
             dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
             dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();

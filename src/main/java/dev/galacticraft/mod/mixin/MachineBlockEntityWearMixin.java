@@ -83,6 +83,11 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
     private static final String TAG_SLOT_INDEX = "slot";
     @Unique
     private static final String TAG_VISUAL_CELLS = "gc_maint_vis";
+    @Unique
+    private static final String TAG_EM_SHIELDED = "gc_em_shielded";
+
+    @Unique
+    private boolean gc$emShielded = false;
 
     @Unique
     private @Nullable NonNullList<ItemStack> gc$installedComponents = null;
@@ -869,8 +874,24 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
         }
     }
 
+    @Override
+    public boolean gc$isEmShielded() {
+        return this.gc$emShielded;
+    }
+
+    @Override
+    public void gc$setEmShielded(boolean shielded) {
+        if (this.gc$emShielded != shielded) {
+            this.gc$emShielded = shielded;
+            this.gc$self().setChanged();
+        }
+    }
+
     @Inject(method = "saveAdditional", at = @At("TAIL"))
     private void gc$saveMaintenanceComponents(CompoundTag tag, HolderLookup.Provider lookup, CallbackInfo ci) {
+        if (this.gc$emShielded) {
+            tag.putBoolean(TAG_EM_SHIELDED, true);
+        }
         if (!this.gc$componentsInitialized || this.gc$installedComponents == null) {
             return;
         }
@@ -896,6 +917,7 @@ public abstract class MachineBlockEntityWearMixin implements MachineMaintenanceH
     @Inject(method = "loadAdditional", at = @At("TAIL"))
     private void gc$loadMaintenanceComponents(CompoundTag tag, HolderLookup.Provider lookup, CallbackInfo ci) {
         this.gc$invalidateMaintenanceCaches();
+        this.gc$emShielded = tag.getBoolean(TAG_EM_SHIELDED);
         // Client-side BER visual sync packet path (compact byte array from populateUpdateTag)
         if (tag.contains(TAG_VISUAL_CELLS, Tag.TAG_BYTE_ARRAY)) {
             this.gc$clientVisualCells = Arrays.copyOf(tag.getByteArray(TAG_VISUAL_CELLS), tag.getByteArray(TAG_VISUAL_CELLS).length);

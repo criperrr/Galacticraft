@@ -34,6 +34,7 @@ public class GCCommands {
             GCDifficultyCommand.register(dispatcher);
             GCAdminCommand.register(dispatcher);
             GCRoomCommand.register(dispatcher);
+            GCDisasterCommand.register(dispatcher);
 
             if (Galacticraft.CONFIG.enableGcHouston()) {
                 GCHoustonCommand.register(dispatcher);

@@ -168,6 +168,47 @@ public final class EnvironmentHudOverlay {
         if (room != null) {
             renderRoomAtmosphereBadge(graphics, mc.font, mc.player, room, mode, screenW, screenH, animSeconds);
         }
+
+        // Planetary disaster warning / active alert banner (C2)
+        dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
+                dev.galacticraft.mod.client.environment.ClientDisasterState.getLatest();
+        if (disaster != null && disaster.hasDisaster()) {
+            renderDisasterBanner(graphics, mc.font, disaster, mode, screenW, animSeconds);
+        }
+    }
+
+    private static void renderDisasterBanner(
+            @NotNull GuiGraphics graphics,
+            @NotNull Font font,
+            @NotNull dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster,
+            @NotNull GCModDifficulty.HudMode mode,
+            int screenW,
+            float animSeconds
+    ) {
+        dev.galacticraft.api.disaster.DisasterPhase phase = dev.galacticraft.api.disaster.DisasterPhase.byId(disaster.phaseOrdinal());
+        if (phase == dev.galacticraft.api.disaster.DisasterPhase.NONE) {
+            return;
+        }
+        dev.galacticraft.api.disaster.DisasterSeverity severity = dev.galacticraft.api.disaster.DisasterSeverity.byId(disaster.severityOrdinal());
+        int accent = switch (severity) {
+            case EXTREME -> GCGuiTheme.CORAL;
+            case HIGH -> GCGuiTheme.AMBER;
+            case MODERATE -> GCGuiTheme.CYAN;
+        };
+        boolean pulse = phase == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE
+                && severity == dev.galacticraft.api.disaster.DisasterSeverity.EXTREME
+                && GCGuiAnimator.pulse(animSeconds, 4.0F) > 0.5F;
+        Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
+        int secs = Math.max(1, disaster.ticksRemaining() / 20);
+        String prefix = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "WARNING: " : "ACTIVE: ";
+        String text = mode == GCModDifficulty.HudMode.MINIMAL_ICONS
+                ? (phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " + name.getString() : "!! " + name.getString())
+                : (prefix + name.getString() + " (" + secs + "s)");
+        int pillW = Math.max(108, Math.min(220, font.width(text) + 18));
+        int x = (screenW - pillW) / 2;
+        int y = 6;
+        drawPill(graphics, x, y, pillW, 14, accent, true, pulse);
+        GCGuiTheme.drawScaledText(graphics, font, Component.literal(text), x + pillW / 2, y + 4, accent, 0.72F, 1, pillW - 8);
     }
 
     private static void renderRoomAtmosphereBadge(
