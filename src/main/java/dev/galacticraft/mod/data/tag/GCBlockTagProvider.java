@@ -1258,6 +1258,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.MACHINE_PART,
                         GCBlocks.AIR_LOCK_FRAME,
                         GCBlocks.AIR_LOCK_CONTROLLER,
+                        GCBlocks.BULKHEAD_DOOR,
                         GCBlocks.DOCKING_PORT,
                         GCBlocks.GRAVITY_NORMALIZER,
                         GCBlocks.STATION_CONTROLLER,

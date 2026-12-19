@@ -744,13 +744,59 @@ public final class ResearchCatalog {
         NODES.clear();
         NODES.putAll(BUILTIN_NODES);
         NODES.putAll(loadedNodes);
+        mergeApiContributions();
         rebuildDerivedIndices();
     }
 
     public static synchronized void resetToBuiltInDefaults() {
         NODES.clear();
         NODES.putAll(BUILTIN_NODES);
+        mergeApiContributions();
         rebuildDerivedIndices();
+    }
+
+    private static void mergeApiContributions() {
+        int index = 0;
+        for (dev.galacticraft.api.research.ResearchContributions.NodeContribution contrib :
+                dev.galacticraft.api.research.ResearchContributions.customNodes().values()) {
+            if (NODES.containsKey(contrib.id())) {
+                continue;
+            }
+            ResearchBranch branch = resolveBranchOrFallback(contrib.branchId());
+            double angle = dev.galacticraft.api.research.ResearchContributions.automaticSectorAngle(contrib.id().getNamespace());
+            int radius = Math.max(2, contrib.era() * 2 + (index % 3));
+            int gx = (int) Math.round(Math.cos(angle) * radius);
+            int gy = (int) Math.round(Math.sin(angle) * radius);
+            NODES.put(contrib.id(), new ResearchNode(
+                    contrib.id(),
+                    Math.max(1, contrib.era()),
+                    branch,
+                    ResearchDomain.STRUCTURES,
+                    Math.max(1, contrib.spCost()),
+                    0,
+                    null,
+                    gx,
+                    gy,
+                    contrib.prerequisites(),
+                    ResearchLocationRequirement.ANY,
+                    "Research Workbench",
+                    contrib.title(),
+                    contrib.summary(),
+                    List.of(),
+                    contrib.iconItemId()
+            ));
+            index++;
+        }
+    }
+
+    private static @NotNull ResearchBranch resolveBranchOrFallback(@NotNull ResourceLocation branchId) {
+        String path = branchId.getPath();
+        for (ResearchBranch branch : ResearchBranch.values()) {
+            if (branch.getSerializedName().equals(path)) {
+                return branch;
+            }
+        }
+        return ResearchBranch.LIFE_SUPPORT_BASES;
     }
 
     public static @NotNull Collection<ResearchNode> builtInNodes() {

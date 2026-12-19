@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.environment;
 
 import dev.galacticraft.api.difficulty.GCModDifficulty;
+import dev.galacticraft.api.environment.EnvironmentSubject;
 import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.api.suit.AcidProtection;
 import dev.galacticraft.api.suit.SpaceSuitModule;
@@ -174,18 +175,49 @@ public final class PlayerEnvironmentManager {
     }
 
     /**
+     * Evaluates planetary environment and suit protection for any {@link LivingEntity} with full
+     * player-entity physics parity (backing {@link EnvironmentSubject#evaluate}).
+     */
+    public static @NotNull EnvironmentSubject.Evaluation evaluateEntity(
+            @NotNull ServerLevel level,
+            @NotNull LivingEntity entity
+    ) {
+        GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
+        EnvironmentSnapshot snapshot = evaluateEnvironmentForEntity(level, entity);
+        SuitProtectionProfile suit = SuitProtectionCalculator.calculate(entity, level.dimension(), snapshot.ambientTempC(), difficulty);
+        return new EnvironmentSubject.Evaluation(
+                difficulty,
+                snapshot.ambientTempC(),
+                snapshot.pressureAtm(),
+                snapshot.radiationMSvPerHour(),
+                snapshot.sheltered(),
+                snapshot.vacuum(),
+                snapshot.hyperbaric(),
+                suit.minSafeTempC(),
+                suit.maxSafeTempC(),
+                suit.isProtectedFromVacuum(),
+                suit.maxSafePressureAtm(),
+                suit.radiationShielding()
+        );
+    }
+
+    /**
      * Evaluates the physical environment around the player, including shelter neutralization
      * (sealed habitats, pressurized vehicles, rockets, landers, cryo chambers), sky/cavern
      * radiation shielding, volcanic/lava heat, and unshielded radioisotope cores.
      */
     public static @NotNull EnvironmentSnapshot evaluateEnvironment(@NotNull ServerLevel level, @NotNull ServerPlayer player) {
+        return evaluateEnvironmentForEntity(level, player);
+    }
+
+    public static @NotNull EnvironmentSnapshot evaluateEnvironmentForEntity(@NotNull ServerLevel level, @NotNull LivingEntity entity) {
         ResourceKey<Level> dimension = level.dimension();
         Holder<CelestialBody<?, ?>> bodyHolder = level.galacticraft$getCelestialBody();
         BlockPos.MutableBlockPos cursor = SCRATCH_POS.get();
 
-        int eyeX = Mth.floor(player.getX());
-        int eyeY = Mth.floor(player.getEyeY());
-        int eyeZ = Mth.floor(player.getZ());
+        int eyeX = Mth.floor(entity.getX());
+        int eyeY = Mth.floor(entity.getEyeY());
+        int eyeZ = Mth.floor(entity.getZ());
         cursor.set(eyeX, eyeY, eyeZ);
 
         boolean canSeeSky = level.canSeeSky(cursor);
@@ -197,10 +229,10 @@ public final class PlayerEnvironmentManager {
         boolean naturalSafeDim = level.getDefaultBreathable() && (bodyHolder == null || bodyHolder.value().atmosphere().breathable());
         // Use explicit coordinates instead of mutated cursor (computeSkyCoverFactor advances cursor upward)
         boolean sealedHabitat = !level.getDefaultBreathable() && level.isBreathable(eyeX, eyeY, eyeZ);
-        boolean pressurizedCabin = isInsidePressurizedCabin(player);
+        boolean pressurizedCabin = isEntityInsidePressurizedCabin(entity);
         boolean sheltered = sealedHabitat || pressurizedCabin;
 
-        float hotspotFactor = computeLocalHotspotFactor(level, dimension, eyeX, Mth.floor(player.getY()), eyeZ, cursor);
+        float hotspotFactor = computeLocalHotspotFactor(level, dimension, eyeX, Mth.floor(entity.getY()), eyeZ, cursor);
 
         // On airless bodies, cast a short directional ray toward the visible Sun so standing in the shadow
         // of a crater rim, wall, or base overhang triggers the abrupt vacuum cryo-drop even when zenith sky is open.
@@ -208,12 +240,12 @@ public final class PlayerEnvironmentManager {
         if (canSeeSky && !naturalSafeDim && !sheltered && dayFactor > 0.08F) {
             PlanetaryHazardProfiles.Profile baseProfile = PlanetaryHazardProfiles.resolve(dimension, bodyHolder);
             if (baseProfile.basePressureAtm() < 0.01F) {
-                directSunHit = isDirectSunlightClear(level, player.getX(), player.getEyeY(), player.getZ(), sunAngle, cursor);
+                directSunHit = isDirectSunlightClear(level, entity.getX(), entity.getEyeY(), entity.getZ(), sunAngle, cursor);
             }
         }
 
         EnvironmentSnapshot raw = PlanetaryHazardProfiles.sample(
-                dimension, bodyHolder, player.getY(), dayFactor, directSunHit, skyCoverFactor, hotspotFactor
+                dimension, bodyHolder, entity.getY(), dayFactor, directSunHit, skyCoverFactor, hotspotFactor
         );
 
         float ambientTempC = raw.ambientTempC();
@@ -222,7 +254,7 @@ public final class PlayerEnvironmentManager {
 
         // Local block heat sources (lava / magma / volcanic rock) on planetary/space dimensions outside sealed habitats
         if (!sheltered && !naturalSafeDim) {
-            ambientTempC += computeLocalBlockHeatBonus(level, eyeX, Mth.floor(player.getY()), eyeZ, cursor);
+            ambientTempC += computeLocalBlockHeatBonus(level, eyeX, Mth.floor(entity.getY()), eyeZ, cursor);
         }
 
         // Shelter neutralization — incorporate live room pressure & external contamination (e.g. Venus influx)
@@ -262,7 +294,7 @@ public final class PlayerEnvironmentManager {
         }
 
         // Unshielded RADIOISOTOPE_CORE in inventory emits local ionizing radiation
-        if (hasRadioisotopeCore(player)) {
+        if (entity instanceof ServerPlayer serverPlayer && hasRadioisotopeCore(serverPlayer)) {
             radMSvH += RADIOISOTOPE_CORE_RAD_MSV_H;
         }
 
@@ -314,14 +346,18 @@ public final class PlayerEnvironmentManager {
     }
 
     public static boolean isInsidePressurizedCabin(@NotNull ServerPlayer player) {
-        if (player.isInCryoSleep()) {
+        return isEntityInsidePressurizedCabin(player);
+    }
+
+    public static boolean isEntityInsidePressurizedCabin(@NotNull LivingEntity entity) {
+        if (entity instanceof ServerPlayer player && player.isInCryoSleep()) {
             return true;
         }
-        Block inBlock = player.getInBlockState().getBlock();
+        Block inBlock = entity.getInBlockState().getBlock();
         if (inBlock instanceof CryogenicChamberBlock || inBlock instanceof CryogenicChamberPart) {
             return true;
         }
-        Entity vehicle = player.getVehicle();
+        Entity vehicle = entity.getVehicle();
         if (vehicle instanceof ModularVehicleEntity modularVehicle && modularVehicle.isPressurizedCabin()) {
             return true;
         }
