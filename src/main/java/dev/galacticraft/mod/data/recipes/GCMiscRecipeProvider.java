@@ -518,6 +518,18 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.BUILDING_BLOCKS, GCBlocks.BULKHEAD_DOOR)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('G', GCBlocks.VACUUM_GLASS)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("SGS")
+                .pattern("SWS")
+                .pattern("SAS")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_STEEL), has(GCItems.COMPRESSED_STEEL))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.ATMOSPHERIC_VALVE)
                 .define('D', GCItems.DESH_INGOT)
                 .define('V', GCItems.OXYGEN_VENT)

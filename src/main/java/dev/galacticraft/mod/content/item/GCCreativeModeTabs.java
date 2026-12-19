@@ -500,6 +500,7 @@ public class GCCreativeModeTabs {
                 output.accept(FOOD_CANNER);
                 output.accept(AIR_LOCK_FRAME);
                 output.accept(AIR_LOCK_CONTROLLER);
+                output.accept(BULKHEAD_DOOR);
                 output.accept(ROCKET_WORKBENCH);
                 output.accept(HANGAR_TERMINAL);
                 output.accept(CHASSIS_BENCH);

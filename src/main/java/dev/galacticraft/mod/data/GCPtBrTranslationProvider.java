@@ -602,7 +602,11 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add(GCItems.EMERGENCY_SEALANT, "Selante de Emergência de Casco");
         builder.add(GCBlocks.PRESSURE_GAUGE, "Manômetro de Pressão de Sala");
         builder.add(GCBlocks.KLAXON_ALARM, "Alarme Klaxon de Habitat");
+        builder.add(GCBlocks.BULKHEAD_DOOR, "Porta Estanque de Antepara");
         builder.add(GCBlocks.TEMPORARY_SEALANT, "Espuma Selante Temporária");
+        builder.add("message.galacticraft.bulkhead.auto_on", "Contenção Automática da Antepara: ATIVADA");
+        builder.add("message.galacticraft.bulkhead.auto_off", "Contenção Automática da Antepara: MANUAL");
+        builder.add("message.galacticraft.bulkhead.override", "Abertura de Emergência da Antepara ativa (3s)");
         builder.add(Translations.MachineStatus.REPRESSURIZING, "Repressurizando");
         builder.add(Translations.MachineStatus.SEAL_LEAKING, "Rombo no Casco");
         builder.add(Translations.MachineStatus.SEAL_CONTAMINATED, "Atmosfera Contaminada");

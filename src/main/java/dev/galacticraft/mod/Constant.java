@@ -481,6 +481,7 @@ public interface Constant {
         String PRESSURE_GAUGE = "pressure_gauge";
         String KLAXON_ALARM = "klaxon_alarm";
         String TEMPORARY_SEALANT = "temporary_sealant";
+        String BULKHEAD_DOOR = "bulkhead_door";
         String GRAVITY_NORMALIZER = "gravity_normalizer";
         String STATION_CONTROLLER = "station_controller";
         String DOCKING_PORT = "docking_port";

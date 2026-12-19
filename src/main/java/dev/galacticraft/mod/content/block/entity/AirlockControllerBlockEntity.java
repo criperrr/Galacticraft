@@ -22,14 +22,28 @@
 
 package dev.galacticraft.mod.content.block.entity;
 
+import dev.galacticraft.api.atmosphere.AtmosphereState;
+import dev.galacticraft.api.gas.Gases;
+import dev.galacticraft.mod.Galacticraft;
+import dev.galacticraft.mod.atmosphere.RoomRecord;
+import dev.galacticraft.mod.atmosphere.RoomRegistry;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCSounds;
+import dev.galacticraft.mod.content.block.entity.machine.OxygenSealerBlockEntity;
 import dev.galacticraft.mod.screen.AirlockControllerMenu;
 import dev.galacticraft.mod.util.Translations;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -42,6 +56,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -56,6 +71,8 @@ public class AirlockControllerBlockEntity extends BlockEntity implements MenuPro
     public boolean invertSelection;
     public boolean horizontalModeEnabled;
     public boolean lastHorizontalModeEnabled;
+    public boolean cycleModeEnabled = false;
+    public boolean autoCloseOnBreach = true;
     public String ownerName = "";
 
     public boolean active;
@@ -101,7 +118,8 @@ public class AirlockControllerBlockEntity extends BlockEntity implements MenuPro
                 if (this.playerNameMatches) {
                     boolean foundPlayer = false;
                     for (Player p : playersWithin) {
-                        if (p.getUUID().equals(this.playerToOpenFor)) {
+                        if (p.getUUID().toString().equalsIgnoreCase(this.playerToOpenFor)
+                                || p.getScoreboardName().equalsIgnoreCase(this.playerToOpenFor)) {
                             foundPlayer = true;
                             break;
                         }
@@ -114,6 +132,13 @@ public class AirlockControllerBlockEntity extends BlockEntity implements MenuPro
 
             if (!this.invertSelection) {
                 this.active = !this.active;
+            }
+
+            // Auto-close airlock on breach of an adjacent room
+            if (this.autoCloseOnBreach && !this.active && this.level instanceof ServerLevel serverLevel) {
+                if (isAdjacentRoomLeaking(serverLevel)) {
+                    this.active = true;
+                }
             }
 
             if (this.protocol == null) {
@@ -136,6 +161,9 @@ public class AirlockControllerBlockEntity extends BlockEntity implements MenuPro
                         }
                     } else {
                         if (this.lastActive) {
+                            if (this.cycleModeEnabled && this.level instanceof ServerLevel serverLevel) {
+                                this.reclaimChamberAirBeforeUnseal(serverLevel);
+                            }
                             this.unsealAirLock();
                         }
                     }
@@ -214,6 +242,9 @@ public class AirlockControllerBlockEntity extends BlockEntity implements MenuPro
     public void unsealAirLock() {
         if (this.lastProtocol == null) {
             return;
+        }
+        if (this.cycleModeEnabled && this.level instanceof ServerLevel serverLevel) {
+            this.reclaimChamberAirBeforeUnseal(serverLevel);
         }
 
         int x = this.lastProtocol.minX + (this.lastProtocol.maxX - this.lastProtocol.minX) / 2;
@@ -340,6 +371,161 @@ public class AirlockControllerBlockEntity extends BlockEntity implements MenuPro
                 }
             }
         }
+    }
+
+    /**
+     * Space Engineers-style airlock depressurization cycle (PLAN_15 §4.1):
+     * when opening a chamber to vacuum, reclaims at least 90% (up to 95%) of the chamber's
+     * conserved air units back into O2 droplets inside the room's OxygenSealer tank or
+     * any adjacent {@link FluidStorage#SIDED} oxygen tank via {@link Transaction}.
+     *
+     * @return fraction of chamber air successfully reclaimed ({@code 0.0..1.0})
+     */
+    public double reclaimChamberAirBeforeUnseal(@NotNull ServerLevel serverLevel) {
+        RoomRegistry registry = serverLevel.galacticraft$getSealerManager().getRoomRegistry();
+        if (registry == null) {
+            return 0.0;
+        }
+        RoomRecord chamber = findPressurizedAdjacentChamber(registry);
+        if (chamber == null || chamber.airUnits <= 0.01) {
+            return 0.0;
+        }
+        double targetReclaimAu = chamber.airUnits * 0.95;
+        long dropletsPerAu = Math.max(1L, Galacticraft.CONFIG.roomO2DropletsPerAu());
+        long dropletsToStore = Math.max(1L, Math.round(targetReclaimAu * dropletsPerAu));
+        long stored = insertReclaimedOxygen(serverLevel, chamber, dropletsToStore);
+        double reclaimedAu = Math.min(chamber.airUnits, (double) stored / (double) dropletsPerAu);
+        if (reclaimedAu > 0.0) {
+            double originalAir = chamber.airUnits;
+            chamber.airUnits = Math.max(0.0, chamber.airUnits - reclaimedAu);
+            chamber.state = chamber.pressure() <= 0.35 ? AtmosphereState.DEPRESSURIZED : AtmosphereState.REPRESSURIZING;
+            return reclaimedAu / originalAir;
+        }
+        return 0.0;
+    }
+
+    private long insertReclaimedOxygen(@NotNull ServerLevel serverLevel, @NotNull RoomRecord chamber, long droplets) {
+        long remaining = droplets;
+        long totalInserted = 0L;
+
+        // 1. Prefer returning oxygen into the chamber's own OxygenSealer tanks
+        var it = chamber.sealers.iterator();
+        while (it.hasNext() && remaining > 0) {
+            BlockPos sealerPos = BlockPos.of(it.nextLong());
+            if (serverLevel.getBlockEntity(sealerPos) instanceof OxygenSealerBlockEntity sealer && !sealer.isRemoved()) {
+                long inserted;
+                try (Transaction tx = Transaction.openOuter()) {
+                    inserted = sealer.fluidStorage().slot(OxygenSealerBlockEntity.OXYGEN_TANK)
+                            .insert(Gases.OXYGEN, DataComponentPatch.EMPTY, remaining, tx);
+                    if (inserted > 0) {
+                        tx.commit();
+                    }
+                }
+                totalInserted += inserted;
+                remaining -= inserted;
+            }
+        }
+
+        // 2. Fallback to any adjacent FluidStorage.SIDED tank touching the AirlockController
+        if (remaining > 0) {
+            FluidVariant oxygenVariant = FluidVariant.of(Gases.OXYGEN);
+            for (Direction dir : Direction.values()) {
+                if (remaining <= 0) {
+                    break;
+                }
+                BlockPos adj = this.worldPosition.relative(dir);
+                Storage<FluidVariant> storage = FluidStorage.SIDED.find(serverLevel, adj, dir.getOpposite());
+                if (storage != null) {
+                    long inserted;
+                    try (Transaction tx = Transaction.openOuter()) {
+                        inserted = storage.insert(oxygenVariant, remaining, tx);
+                        if (inserted > 0) {
+                            tx.commit();
+                        }
+                    }
+                    totalInserted += inserted;
+                    remaining -= inserted;
+                }
+            }
+        }
+        return totalInserted;
+    }
+
+    private @Nullable RoomRecord findPressurizedAdjacentChamber(@NotNull RoomRegistry registry) {
+        RoomRecord best = null;
+        if (this.lastProtocol != null && (this.lastProtocol.minX != this.lastProtocol.maxX || this.lastProtocol.minZ != this.lastProtocol.maxZ)) {
+            BlockPos frameCenter = new BlockPos(
+                    (this.lastProtocol.minX + this.lastProtocol.maxX) / 2,
+                    (this.lastProtocol.minY + this.lastProtocol.maxY) / 2,
+                    (this.lastProtocol.minZ + this.lastProtocol.maxZ) / 2
+            );
+            best = findSmallestPressurizedRoomAround(registry, frameCenter, best);
+        }
+        best = findSmallestPressurizedRoomAround(registry, this.worldPosition, best);
+        return best;
+    }
+
+    private static @Nullable RoomRecord findSmallestPressurizedRoomAround(
+            @NotNull RoomRegistry registry,
+            @NotNull BlockPos center,
+            @Nullable RoomRecord currentBest
+    ) {
+        RoomRecord best = currentBest;
+        for (Direction dir : Direction.values()) {
+            BlockPos p = center.relative(dir);
+            RoomRecord candidate = registry.getInteriorRoomAt(p.getX(), p.getY(), p.getZ());
+            if (candidate != null && candidate.airUnits > 0.01) {
+                if (best == null || candidate.volume < best.volume) {
+                    best = candidate;
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean isAdjacentRoomLeaking(@NotNull ServerLevel serverLevel) {
+        RoomRegistry registry = serverLevel.galacticraft$getSealerManager().getRoomRegistry();
+        if (registry == null) {
+            return false;
+        }
+        for (Direction dir : Direction.values()) {
+            BlockPos p = this.worldPosition.relative(dir);
+            RoomRecord room = registry.getInteriorRoomAt(p.getX(), p.getY(), p.getZ());
+            if (room != null && room.state == AtmosphereState.LEAKING && room.pressure() < 0.95) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putBoolean("redstoneActivation", this.redstoneActivation);
+        tag.putBoolean("playerDistanceActivation", this.playerDistanceActivation);
+        tag.putInt("playerDistanceSelection", this.playerDistanceSelection);
+        tag.putBoolean("playerNameMatches", this.playerNameMatches);
+        tag.putString("playerToOpenFor", this.playerToOpenFor != null ? this.playerToOpenFor : "");
+        tag.putBoolean("invertSelection", this.invertSelection);
+        tag.putBoolean("horizontalModeEnabled", this.horizontalModeEnabled);
+        tag.putBoolean("cycleModeEnabled", this.cycleModeEnabled);
+        tag.putBoolean("autoCloseOnBreach", this.autoCloseOnBreach);
+        tag.putString("ownerName", this.ownerName != null ? this.ownerName : "");
+    }
+
+    @Override
+    protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        this.redstoneActivation = tag.getBoolean("redstoneActivation");
+        this.playerDistanceActivation = !tag.contains("playerDistanceActivation") || tag.getBoolean("playerDistanceActivation");
+        this.playerDistanceSelection = tag.getInt("playerDistanceSelection");
+        this.playerNameMatches = tag.getBoolean("playerNameMatches");
+        this.playerToOpenFor = tag.getString("playerToOpenFor");
+        this.invertSelection = tag.getBoolean("invertSelection");
+        this.horizontalModeEnabled = tag.getBoolean("horizontalModeEnabled");
+        this.cycleModeEnabled = tag.getBoolean("cycleModeEnabled");
+        this.autoCloseOnBreach = !tag.contains("autoCloseOnBreach") || tag.getBoolean("autoCloseOnBreach");
+        this.ownerName = tag.getString("ownerName");
     }
 
     @Override
