@@ -239,13 +239,14 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
 
         BlockPos sealerPos = origin.offset(2, 1, 2);
         BlockPos interiorPos = origin.offset(2, 2, 2);
-        BlockPos wallPos = origin.offset(0, 2, 2);
-        BlockPos pistonPos = origin.offset(-2, 2, 2);
-        BlockPos redstonePos = origin.offset(-2, 3, 2);
+        // Place sticky piston along the west wall plane at (0, 2, -1) facing SOUTH so its extended head at (0, 2, 0)
+        // grabs the wall block at (0, 2, 1) and pulls it sideways, exposing (0, 2, 1) directly to vacuum at (-1, 2, 1).
+        BlockPos pistonPos = origin.offset(0, 2, -1);
+        BlockPos redstonePos = origin.offset(0, 3, -1);
 
+        level.setBlockAndUpdate(origin.offset(0, 2, 0), Blocks.AIR.defaultBlockState());
         placePoweredSealer(level, sealerPos, true);
-        // Place extended sticky piston facing EAST attached to wallPos, then retract it
-        level.setBlockAndUpdate(pistonPos, Blocks.STICKY_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.EAST));
+        level.setBlockAndUpdate(pistonPos, Blocks.STICKY_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.SOUTH));
         level.setBlockAndUpdate(redstonePos, Blocks.REDSTONE_BLOCK.defaultBlockState());
 
         helper.runAfterDelay(25, () -> {
@@ -253,7 +254,7 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
             RoomRecord room = registry.getRoomAt(interiorPos);
             helper.assertTrue(room != null && room.breaches.isEmpty(), "Room should start sealed");
 
-            // Retract sticky piston -> pulls wall block outward via LevelChunk#setBlockState
+            // Retract sticky piston -> pulls wall block at (0, 2, 1) northward to (0, 2, 0), opening breach to (-1, 2, 1)
             level.setBlockAndUpdate(redstonePos, Blocks.AIR.defaultBlockState());
         });
 
@@ -265,7 +266,7 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
                         "Piston retracting a shell block must create an active breach");
                 helper.succeed();
             } finally {
-                clearBox(level, origin.offset(-3, 0, 0), 8, 5, 5);
+                clearBox(level, origin.offset(-1, 0, -2), 6, 5, 7);
             }
         });
     }
@@ -328,7 +329,7 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
                     level.setBlockAndUpdate(origin.offset(x, y, 4), Blocks.AIR.defaultBlockState());
                 }
             }
-            buildVacuumGlassRoom(level, origin, 8, 4, 7);
+            buildVacuumGlassRoom(level, origin, 8, 4, 7, sealerPos);
             // Clear the old interior partition blocks so the expanded 8x4x7 space is open inside
             for (int x = 1; x < 7; x++) {
                 for (int y = 1; y < 3; y++) {
@@ -361,6 +362,10 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
     }
 
     private static void buildVacuumGlassRoom(ServerLevel level, BlockPos origin, int dx, int dy, int dz) {
+        buildVacuumGlassRoom(level, origin, dx, dy, dz, null);
+    }
+
+    private static void buildVacuumGlassRoom(ServerLevel level, BlockPos origin, int dx, int dy, int dz, BlockPos preservePos) {
         BlockState floor = Blocks.POLISHED_TUFF.defaultBlockState();
         BlockState ceiling = Blocks.POLISHED_TUFF.defaultBlockState();
         BlockState wall = GCBlocks.VACUUM_GLASS.defaultBlockState();
@@ -368,14 +373,18 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
         for (int x = 0; x < dx; x++) {
             for (int y = 0; y < dy; y++) {
                 for (int z = 0; z < dz; z++) {
+                    BlockPos p = origin.offset(x, y, z);
+                    if (p.equals(preservePos)) {
+                        continue;
+                    }
                     if (y == 0) {
-                        level.setBlockAndUpdate(origin.offset(x, y, z), floor);
+                        level.setBlockAndUpdate(p, floor);
                     } else if (y == dy - 1) {
-                        level.setBlockAndUpdate(origin.offset(x, y, z), ceiling);
+                        level.setBlockAndUpdate(p, ceiling);
                     } else if (x == 0 || x == dx - 1 || z == 0 || z == dz - 1) {
-                        level.setBlockAndUpdate(origin.offset(x, y, z), wall);
+                        level.setBlockAndUpdate(p, wall);
                     } else {
-                        level.setBlockAndUpdate(origin.offset(x, y, z), air);
+                        level.setBlockAndUpdate(p, air);
                     }
                 }
             }
