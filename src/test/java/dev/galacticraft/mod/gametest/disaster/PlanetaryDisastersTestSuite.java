@@ -1,0 +1,434 @@
+/*
+ * Copyright (c) 2019-2026 Team Galacticraft
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package dev.galacticraft.mod.gametest.disaster;
+
+import com.mojang.authlib.GameProfile;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
+import dev.galacticraft.api.disaster.DisasterBlockDamageMode;
+import dev.galacticraft.api.disaster.DisasterDefinition;
+import dev.galacticraft.api.disaster.DisasterPhase;
+import dev.galacticraft.api.disaster.DisasterQuery;
+import dev.galacticraft.api.disaster.DisasterSnapshot;
+import dev.galacticraft.api.gas.Gases;
+import dev.galacticraft.api.registry.AddonRegistries;
+import dev.galacticraft.api.wear.WearableBlock;
+import dev.galacticraft.machinelib.api.gametest.annotation.TestSuite;
+import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.atmosphere.RoomRecord;
+import dev.galacticraft.mod.atmosphere.RoomRegistry;
+import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.block.entity.machine.BasicSolarPanelBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.MeteorDeflectorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.OxygenSealerBlockEntity;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
+import dev.galacticraft.mod.disaster.DisasterDamagePipeline;
+import dev.galacticraft.mod.disaster.DisasterGameRules;
+import dev.galacticraft.mod.disaster.GCDisasters;
+import dev.galacticraft.mod.disaster.PlanetaryDisasterManager;
+import dev.galacticraft.mod.disaster.PlanetaryDisasterSavedData;
+import dev.galacticraft.mod.gametest.GalacticraftGameTest;
+import dev.galacticraft.mod.wear.MachineMaintenanceHost;
+import eu.pb4.common.protection.api.CommonProtection;
+import eu.pb4.common.protection.api.ProtectionProvider;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
+
+/**
+ * Headless Minecraft GameTests validating C2 Planetary Disasters DoD:
+ * gamerule modes ({@code OFF | GLASS_ONLY | FULL}), {@code #meteor_resistant} protection,
+ * chest/machine BE protection (converted to {@link WearableBlock} wear), {@link RoomRegistry} breach integration,
+ * {@link MeteorDeflectorBlockEntity} interception, {@link CommonProtection} claim respect,
+ * and storyteller catalog/modifiers/uninhabited pause.
+ */
+@TestSuite("planetary_disasters")
+public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+    public void testMeteorImpactModesResistanceAndBlockEntityProtection(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DisasterBlockDamageMode prevMode = DisasterGameRules.getBlockDamageMode(level);
+        GCModDifficulty prevDiff = DifficultyProfileSavedData.get(level).getDifficulty();
+
+        try {
+            DifficultyProfileSavedData.get(level).setDifficulty(GCModDifficulty.NORMAL);
+
+            BlockPos glassPos = helper.absolutePos(new BlockPos(1, 2, 1));
+            BlockPos stonePos = helper.absolutePos(new BlockPos(2, 2, 1));
+            BlockPos strongGlassPos = helper.absolutePos(new BlockPos(3, 2, 1));
+            BlockPos chestPos = helper.absolutePos(new BlockPos(4, 2, 1));
+            BlockPos solarPos = helper.absolutePos(new BlockPos(5, 2, 1));
+
+            level.setBlockAndUpdate(glassPos, Blocks.GLASS.defaultBlockState());
+            level.setBlockAndUpdate(stonePos, Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(strongGlassPos, GCBlocks.STRONG_VACUUM_GLASS.defaultBlockState());
+            level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
+            level.setBlockAndUpdate(solarPos, GCBlocks.BASIC_SOLAR_PANEL.defaultBlockState());
+
+            // 1. OFF mode: nothing is broken
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.OFF);
+            var offOutcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, glassPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            if (offOutcome != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_GAMERULE || !level.getBlockState(glassPos).is(Blocks.GLASS)) {
+                helper.fail("OFF mode should block all disaster damage, got " + offOutcome);
+                return;
+            }
+
+            // 2. GLASS_ONLY mode: breaks regular glass, spares stone and STRONG_VACUUM_GLASS
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.GLASS_ONLY);
+            var glassOutcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, glassPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            var stoneInGlassOnly = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, stonePos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            var strongGlassOutcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, strongGlassPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            if (glassOutcome != DisasterDamagePipeline.ImpactOutcome.DESTROYED || !level.getBlockState(glassPos).isAir()) {
+                helper.fail("GLASS_ONLY should break regular glass, got " + glassOutcome);
+                return;
+            }
+            if (stoneInGlassOnly != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_GAMERULE || !level.getBlockState(stonePos).is(Blocks.STONE)) {
+                helper.fail("GLASS_ONLY should spare stone, got " + stoneInGlassOnly);
+                return;
+            }
+            if (strongGlassOutcome != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_RESISTANCE || !level.getBlockState(strongGlassPos).is(GCBlocks.STRONG_VACUUM_GLASS)) {
+                helper.fail("#meteor_resistant STRONG_VACUUM_GLASS must survive, got " + strongGlassOutcome);
+                return;
+            }
+
+            // 3. FULL mode: destroys stone, preserves #meteor_resistant, never deletes chest, converts machine hit to wear
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.FULL);
+            var stoneInFull = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, stonePos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            var chestOutcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, chestPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            if (stoneInFull != DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                helper.fail("FULL mode should destroy unreinforced stone, got " + stoneInFull);
+                return;
+            }
+            if (chestOutcome != DisasterDamagePipeline.ImpactOutcome.PROTECTED_BLOCK_ENTITY || !level.getBlockState(chestPos).is(Blocks.CHEST)) {
+                helper.fail("Chest container BE must never be destroyed, got " + chestOutcome);
+                return;
+            }
+
+            BlockEntity solarBe = level.getBlockEntity(solarPos);
+            if (!(solarBe instanceof BasicSolarPanelBlockEntity) || !(solarBe instanceof MachineMaintenanceHost host)) {
+                helper.fail("Expected BasicSolarPanelBlockEntity with MachineMaintenanceHost");
+                return;
+            }
+            host.gc$ensureComponentsInitialized(GCModDifficulty.NORMAL);
+            WearableBlock wearable = WearableBlock.LOOKUP.find(level, solarPos, level.getBlockState(solarPos), solarBe, null);
+            if (wearable == null) {
+                helper.fail("Solar panel must expose WearableBlock lookup");
+                return;
+            }
+            float beforeIntegrity = wearable.integrity();
+            var solarOutcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, solarPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            float afterIntegrity = wearable.integrity();
+            if (solarOutcome != DisasterDamagePipeline.ImpactOutcome.CONVERTED_TO_WEAR || !level.getBlockState(solarPos).is(GCBlocks.BASIC_SOLAR_PANEL)) {
+                helper.fail("Machine impact must convert to wear and preserve block, got " + solarOutcome);
+                return;
+            }
+            if (!(afterIntegrity < beforeIntegrity)) {
+                helper.fail("Expected machine integrity to drop after meteor wear: before=" + beforeIntegrity + " after=" + afterIntegrity);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            DisasterGameRules.setBlockDamageMode(level, prevMode);
+            DifficultyProfileSavedData.get(level).setDifficulty(prevDiff);
+        }
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "nonBreathable", timeoutTicks = 160)
+    public void testMeteorImpactCreatesRoomRegistryBreach(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DisasterBlockDamageMode prevMode = DisasterGameRules.getBlockDamageMode(level);
+        DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.GLASS_ONLY);
+
+        // Build sealed 5x4x5 iron room with one regular glass window
+        for (int x = 1; x <= 5; x++) {
+            for (int y = 1; y <= 4; y++) {
+                for (int z = 1; z <= 5; z++) {
+                    boolean shell = x == 1 || x == 5 || y == 1 || y == 4 || z == 1 || z == 5;
+                    helper.setBlock(x, y, z, shell ? Blocks.IRON_BLOCK : Blocks.AIR);
+                }
+            }
+        }
+        BlockPos windowLocal = new BlockPos(3, 2, 1);
+        helper.setBlock(windowLocal, Blocks.GLASS);
+        BlockPos sealerLocal = new BlockPos(3, 2, 3);
+        helper.setBlock(sealerLocal, GCBlocks.OXYGEN_SEALER);
+
+        BlockPos sealerAbs = helper.absolutePos(sealerLocal);
+        BlockPos windowAbs = helper.absolutePos(windowLocal);
+        BlockPos insideAbs = helper.absolutePos(new BlockPos(3, 2, 2));
+
+        if (level.getBlockEntity(sealerAbs) instanceof OxygenSealerBlockEntity sealer) {
+            sealer.energyStorage().setEnergy(sealer.energyStorage().getCapacity());
+            try (Transaction tx = Transaction.openOuter()) {
+                sealer.fluidStorage().slot(OxygenSealerBlockEntity.OXYGEN_TANK)
+                        .insert(Gases.OXYGEN, DataComponentPatch.EMPTY, OxygenSealerBlockEntity.MAX_OXYGEN, tx);
+                tx.commit();
+            }
+        }
+
+        helper.runAtTickTime(30, () -> {
+            try {
+                RoomRegistry reg = level.galacticraft$getSealerManager().getRoomRegistry();
+                RoomRecord room = reg != null ? reg.getRoomAt(insideAbs) : null;
+                if (room == null) {
+                    helper.fail("Expected room to be sealed before meteor impact");
+                    return;
+                }
+                var outcome = DisasterDamagePipeline.evaluateBlockImpact(
+                        level, windowAbs, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+                );
+                if (outcome != DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                    helper.fail("Expected meteor to fracture regular glass window, got " + outcome);
+                    return;
+                }
+                if (room.breaches.isEmpty()) {
+                    helper.fail("Breaking shell glass via DisasterDamagePipeline must register a RoomRegistry breach immediately");
+                    return;
+                }
+                helper.succeed();
+            } finally {
+                DisasterGameRules.setBlockDamageMode(level, prevMode);
+            }
+        });
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+    public void testMeteorDeflectorInterceptsWithinRadius(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DisasterBlockDamageMode prevMode = DisasterGameRules.getBlockDamageMode(level);
+
+        try {
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.FULL);
+            BlockPos deflectorPos = helper.absolutePos(new BlockPos(2, 2, 2));
+            BlockPos targetPos = helper.absolutePos(new BlockPos(6, 2, 2));
+
+            level.setBlockAndUpdate(deflectorPos, GCBlocks.METEOR_DEFLECTOR.defaultBlockState());
+            level.setBlockAndUpdate(targetPos, Blocks.GLASS.defaultBlockState());
+
+            BlockEntity be = level.getBlockEntity(deflectorPos);
+            if (!(be instanceof MeteorDeflectorBlockEntity deflector)) {
+                helper.fail("Expected MeteorDeflectorBlockEntity");
+                return;
+            }
+            deflector.energyStorage().setEnergy(50_000L);
+
+            var outcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, targetPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            if (outcome != DisasterDamagePipeline.ImpactOutcome.INTERCEPTED_BY_DEFENSE) {
+                helper.fail("Powered Meteor Deflector must intercept impact within 32 blocks, got " + outcome);
+                return;
+            }
+            if (!level.getBlockState(targetPos).is(Blocks.GLASS)) {
+                helper.fail("Intercepted glass block must remain intact");
+                return;
+            }
+            if (deflector.getInterceptCount() != 1) {
+                helper.fail("Expected interceptCount=1, got " + deflector.getInterceptCount());
+                return;
+            }
+            if (deflector.energyStorage().getAmount() != 50_000L - MeteorDeflectorBlockEntity.INTERCEPT_ENERGY_COST) {
+                helper.fail("Deflector must consume exact interception energy cost");
+                return;
+            }
+
+            // Unpowered deflector must not intercept
+            deflector.energyStorage().setEnergy(0L);
+            var unpoweredOutcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, targetPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            if (unpoweredOutcome != DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                helper.fail("Unpowered deflector should not intercept impact, got " + unpoweredOutcome);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            DisasterGameRules.setBlockDamageMode(level, prevMode);
+        }
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void testCommonProtectionClaimBlocksDisasterImpact(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DisasterBlockDamageMode prevMode = DisasterGameRules.getBlockDamageMode(level);
+        ResourceLocation providerId = Constant.id("gametest_claim_guard");
+        BlockPos claimedPos = helper.absolutePos(new BlockPos(3, 2, 3));
+
+        ProtectionProvider guard = new ProtectionProvider() {
+            @Override
+            public boolean isProtected(@NotNull Level world, @NotNull BlockPos pos) {
+                return world == level && pos.equals(claimedPos);
+            }
+
+            @Override
+            public boolean isAreaProtected(@NotNull Level world, @NotNull AABB area) {
+                return world == level && area.contains(claimedPos.getX() + 0.5D, claimedPos.getY() + 0.5D, claimedPos.getZ() + 0.5D);
+            }
+
+            @Override
+            public boolean canBreakBlock(@NotNull Level world, @NotNull BlockPos pos, @NotNull GameProfile profile, @Nullable Player player) {
+                return !(world == level && pos.equals(claimedPos));
+            }
+        };
+
+        try {
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.FULL);
+            level.setBlockAndUpdate(claimedPos, Blocks.GLASS.defaultBlockState());
+            CommonProtection.register(providerId, guard);
+
+            var outcome = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, claimedPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null
+            );
+            if (outcome != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_PROTECTION) {
+                helper.fail("Claimed position must be blocked by CommonProtection, got " + outcome);
+                return;
+            }
+            if (!level.getBlockState(claimedPos).is(Blocks.GLASS)) {
+                helper.fail("Claimed glass block must remain intact");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            CommonProtection.remove(providerId);
+            DisasterGameRules.setBlockDamageMode(level, prevMode);
+        }
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+    public void testCatalogForceSeedModifiersAndEmShielding(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        try {
+            Registry<DisasterDefinition> reg = level.registryAccess().registryOrThrow(AddonRegistries.DISASTER);
+            if (reg.size() < 14) {
+                helper.fail("Expected at least 14 data-driven disaster definitions, found " + reg.size());
+                return;
+            }
+
+            PlanetaryDisasterManager.clearDisasters(level);
+            PlanetaryDisasterManager.setSeed(level, 20260419L);
+
+            // Force dust storm -> solar output drops to 0.20, collector efficiency drops to 0.35
+            boolean forcedDust = PlanetaryDisasterManager.forceDisaster(level, GCDisasters.DUST_ELECTROSTATIC_STORM.location(), 0);
+            if (!forcedDust) {
+                helper.fail("Failed to force dust_electrostatic_storm");
+                return;
+            }
+            Optional<DisasterSnapshot> activeOpt = DisasterQuery.active(level);
+            if (activeOpt.isEmpty() || activeOpt.get().phase() != DisasterPhase.ACTIVE) {
+                helper.fail("Expected ACTIVE disaster snapshot in DisasterQuery");
+                return;
+            }
+            double solarMult = PlanetaryDisasterManager.getSolarOutputMultiplier(level);
+            double collectorMult = PlanetaryDisasterManager.getCollectorEfficiencyMultiplier(level);
+            if (solarMult > 0.25D || collectorMult > 0.40D) {
+                helper.fail("Dust storm modifiers not applied: solar=" + solarMult + " collector=" + collectorMult);
+                return;
+            }
+
+            // Force solar CME storm -> radiation increases and telemetry science bonus activates
+            PlanetaryDisasterManager.forceDisaster(level, GCDisasters.SOLAR_CME_STORM.location(), 0);
+            if (PlanetaryDisasterManager.getAddedRadiationMSvPerHour(level) < 30.0F) {
+                helper.fail("Expected CME storm radiation surge >= 30 mSv/h");
+                return;
+            }
+            if (PlanetaryDisasterManager.getTelemetryScienceBonusMultiplier(level) < 1.30F) {
+                helper.fail("Expected CME storm telemetry science bonus >= 1.30x");
+                return;
+            }
+
+            // Force orbital Kessler debris -> blocks orbital dispatch
+            PlanetaryDisasterManager.forceDisaster(level, GCDisasters.ORBITAL_DEBRIS_KESSLER.location(), 0);
+            if (!PlanetaryDisasterManager.isLaunchBlockedByDisaster(level)) {
+                helper.fail("Orbital debris Kessler cascade must block launches");
+                return;
+            }
+
+            // EM shielding flag persistence check on MachineBlockEntity
+            BlockPos solarPos = helper.absolutePos(new BlockPos(2, 2, 2));
+            level.setBlockAndUpdate(solarPos, GCBlocks.BASIC_SOLAR_PANEL.defaultBlockState());
+            if (!(level.getBlockEntity(solarPos) instanceof MachineMaintenanceHost host)) {
+                helper.fail("Expected MachineMaintenanceHost on solar panel");
+                return;
+            }
+            if (host.gc$isEmShielded()) {
+                helper.fail("Fresh machine should not be EM shielded by default");
+                return;
+            }
+            host.gc$setEmShielded(true);
+            if (!host.gc$isEmShielded()) {
+                helper.fail("EM shielding flag did not persist on host");
+                return;
+            }
+
+            // Uninhabited dimension storyteller pause check (no players, no logical presence)
+            ServerLevel moon = level.getServer().getLevel(dev.galacticraft.mod.world.dimension.GCDimensions.MOON);
+            if (moon != null && moon.players().isEmpty()) {
+                PlanetaryDisasterSavedData moonData = PlanetaryDisasterSavedData.get(moon);
+                long beforeNextRoll = moonData.getNextRollUtcTick();
+                PlanetaryDisasterManager.onWorldTick(moon);
+                if (moonData.getNextRollUtcTick() != beforeNextRoll) {
+                    helper.fail("Uninhabited dimension without logical presence must not advance storyteller");
+                    return;
+                }
+            }
+
+            PlanetaryDisasterManager.clearDisasters(level);
+            if (DisasterQuery.active(level).isPresent()) {
+                helper.fail("Disasters should be empty after clearDisasters");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            PlanetaryDisasterManager.clearDisasters(level);
+        }
+    }
+}
