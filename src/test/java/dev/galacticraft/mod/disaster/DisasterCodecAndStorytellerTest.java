@@ -34,6 +34,7 @@ import dev.galacticraft.api.disaster.DisasterSnapshot;
 import dev.galacticraft.mod.Constant;
 import net.minecraft.core.HolderSet;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.ConstantInt;
 import org.junit.jupiter.api.Test;
 
@@ -106,6 +107,7 @@ class DisasterCodecAndStorytellerTest {
         assertNotNull(DisasterDamagePipeline.DISASTER_PROFILE.getId());
         assertNotNull(DisasterDamagePipeline.DISASTER_PROFILE.getName());
         assertEquals("glass_only", DisasterBlockDamageMode.GLASS_ONLY.getSerializedName());
+        assertEquals("terrain_and_glass", DisasterBlockDamageMode.TERRAIN_AND_GLASS.getSerializedName());
         assertEquals(DisasterPhase.ACTIVE, DisasterPhase.byId(DisasterPhase.ACTIVE.id()));
         assertEquals(DisasterSeverity.EXTREME, DisasterSeverity.byId(DisasterSeverity.EXTREME.id()));
 
@@ -203,5 +205,52 @@ class DisasterCodecAndStorytellerTest {
                 5678L
         );
         assertEquals(1.0F, shortInst.computeIntensity(), 0.001F);
+    }
+
+    @Test
+    void intensityCategoriesAndMeteorResistanceMathScaleRealistically() {
+        assertEquals(DisasterIntensityCategory.CAT_I, DisasterIntensityCategory.fromScale(0.65F));
+        assertEquals(DisasterIntensityCategory.CAT_II, DisasterIntensityCategory.fromScale(1.00F));
+        assertEquals(DisasterIntensityCategory.CAT_III, DisasterIntensityCategory.fromScale(1.25F));
+        assertEquals(DisasterIntensityCategory.CAT_IV, DisasterIntensityCategory.fromScale(1.55F));
+
+        // Blast resistance attenuation: size 1 shatters soft regolith (0.5) & glass (0.3), stops at stone/moon rock (6.0)
+        float p1Center = DisasterWaveMath.computeMeteorLocalPressure(1, 0.0F, 0.5F);
+        assertTrue(p1Center > 2.0F && p1Center < 4.0F, "Size 1 center pressure expected 2..4, got " + p1Center);
+        float p4Center = DisasterWaveMath.computeMeteorLocalPressure(4, 0.0F, 0.5F);
+        float p4Rim = DisasterWaveMath.computeMeteorLocalPressure(4, 0.98F, 0.5F);
+        assertTrue(p4Center > 12.0F && p4Rim < 4.0F, "Size 4 pressure must decay strongly toward crater rim");
+        assertTrue(DisasterWaveMath.computeMeteorCraterRadius(7) > DisasterWaveMath.computeMeteorCraterRadius(1));
+
+        // CAT I never spawns colossal size 6..7 meteors; CAT IV unlocks them across samples
+        RandomSource rng = RandomSource.create(20260420L);
+        int maxCat1 = 0;
+        int maxCat4 = 0;
+        for (int i = 0; i < 200; i++) {
+            maxCat1 = Math.max(maxCat1, DisasterWaveMath.rollMeteorSize(rng, 0.65F, 7));
+            maxCat4 = Math.max(maxCat4, DisasterWaveMath.rollMeteorSize(rng, 1.55F, 7));
+        }
+        assertTrue(maxCat1 <= 3, "CAT I meteor sizes must stay <= 3, got " + maxCat1);
+        assertTrue(maxCat4 >= 6, "CAT IV meteor shower must unlock colossal size 6..7 impactors, got max=" + maxCat4);
+
+        // NBT intensityScale round-trip + backward-compatible fallback to 1.0F
+        var inst = new PlanetaryDisasterSavedData.ActiveDisasterInstance(
+                GCDisasters.DUST_ELECTROSTATIC_STORM.location(),
+                DisasterSeverity.HIGH,
+                DisasterPhase.ACTIVE,
+                0, 0, 1000, 1000, true, 777L, 1.48F
+        );
+        CompoundTag saved = inst.save();
+        var reloaded = PlanetaryDisasterSavedData.ActiveDisasterInstance.load(saved);
+        assertNotNull(reloaded);
+        assertEquals(1.48F, reloaded.intensityScale, 0.001F);
+        saved.remove("intensityScale");
+        var legacy = PlanetaryDisasterSavedData.ActiveDisasterInstance.load(saved);
+        assertNotNull(legacy);
+        assertEquals(1.0F, legacy.intensityScale, 0.001F);
+
+        // Shared seismic wave math: P-wave arrival + S-wave crests
+        assertTrue(DisasterWaveMath.computeSeismicWaveEnvelope(30, 1.0F) > 0.5F);
+        assertTrue(DisasterWaveMath.computeGustFactor(100L) >= 0.50F && DisasterWaveMath.computeGustFactor(100L) <= 1.50F);
     }
 }

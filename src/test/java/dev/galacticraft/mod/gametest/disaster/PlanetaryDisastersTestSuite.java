@@ -93,12 +93,20 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
             BlockPos strongGlassPos = helper.absolutePos(new BlockPos(3, 2, 1));
             BlockPos chestPos = helper.absolutePos(new BlockPos(4, 2, 1));
             BlockPos solarPos = helper.absolutePos(new BlockPos(5, 2, 1));
+            BlockPos moonTurfPos = helper.absolutePos(new BlockPos(6, 2, 1));
+            BlockPos moonRockPos = helper.absolutePos(new BlockPos(7, 2, 1));
+            BlockPos brickPos = helper.absolutePos(new BlockPos(8, 2, 1));
+            BlockPos vacGlassPos = helper.absolutePos(new BlockPos(9, 2, 1));
 
             level.setBlockAndUpdate(glassPos, Blocks.GLASS.defaultBlockState());
             level.setBlockAndUpdate(stonePos, Blocks.STONE.defaultBlockState());
             level.setBlockAndUpdate(strongGlassPos, GCBlocks.STRONG_VACUUM_GLASS.defaultBlockState());
             level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
             level.setBlockAndUpdate(solarPos, GCBlocks.BASIC_SOLAR_PANEL.defaultBlockState());
+            level.setBlockAndUpdate(moonTurfPos, GCBlocks.MOON_TURF.defaultBlockState());
+            level.setBlockAndUpdate(moonRockPos, GCBlocks.MOON_ROCK.defaultBlockState());
+            level.setBlockAndUpdate(brickPos, Blocks.BRICKS.defaultBlockState());
+            level.setBlockAndUpdate(vacGlassPos, GCBlocks.VACUUM_GLASS.defaultBlockState());
 
             // 1. OFF mode: nothing is broken
             DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.OFF);
@@ -131,6 +139,44 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
             }
             if (strongGlassOutcome != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_RESISTANCE || !level.getBlockState(strongGlassPos).is(GCBlocks.STRONG_VACUUM_GLASS)) {
                 helper.fail("#meteor_resistant STRONG_VACUUM_GLASS must survive, got " + strongGlassOutcome);
+                return;
+            }
+
+            // 2b. TERRAIN_AND_GLASS (new default): carves natural terrain respecting blast resistance, spares player bricks & Vacuum Glass
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.TERRAIN_AND_GLASS);
+            var turfSmall = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, moonTurfPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null, 2.8F, false, false
+            );
+            var rockSmall = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, moonRockPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null, 2.8F, false, false
+            );
+            var rockLarge = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, moonRockPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null, 13.5F, false, false
+            );
+            var brickTerrainMode = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, brickPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null, 40.0F, false, false
+            );
+            var vacGlassTerrainMode = DisasterDamagePipeline.evaluateBlockImpact(
+                    level, vacGlassPos, GCDisasters.METEOR_SHOWER.location(), "meteor", 1.0F, null, 40.0F, false, false
+            );
+            if (turfSmall != DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                helper.fail("TERRAIN_AND_GLASS must let size-1 meteor break soft MOON_TURF (res=0.5), got " + turfSmall);
+                return;
+            }
+            if (rockSmall != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_RESISTANCE) {
+                helper.fail("Size-1 meteor (P=2.8) must bounce off MOON_ROCK (res=6.0), got " + rockSmall);
+                return;
+            }
+            if (rockLarge != DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                helper.fail("Size-4 meteor (P=13.5) must carve MOON_ROCK (res=6.0), got " + rockLarge);
+                return;
+            }
+            if (brickTerrainMode != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_GAMERULE || !level.getBlockState(brickPos).is(Blocks.BRICKS)) {
+                helper.fail("TERRAIN_AND_GLASS must protect player-built BRICKS, got " + brickTerrainMode);
+                return;
+            }
+            if (vacGlassTerrainMode != DisasterDamagePipeline.ImpactOutcome.BLOCKED_BY_GAMERULE || !level.getBlockState(vacGlassPos).is(GCBlocks.VACUUM_GLASS)) {
+                helper.fail("TERRAIN_AND_GLASS must protect engineered VACUUM_GLASS, got " + vacGlassTerrainMode);
                 return;
             }
 
@@ -382,6 +428,35 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
             }
             if (PlanetaryDisasterManager.getTelemetryScienceBonusMultiplier(level) < 1.30F) {
                 helper.fail("Expected CME storm telemetry science bonus >= 1.30x");
+                return;
+            }
+
+            // Force solar CME storm CAT IV -> extreme radiation surge, higher science bonus, AND temporary launch lockout
+            PlanetaryDisasterManager.forceDisaster(level, GCDisasters.SOLAR_CME_STORM.location(), 0, 1.55F);
+            float radCat4 = PlanetaryDisasterManager.getAddedRadiationMSvPerHour(level);
+            if (radCat4 < 50.0F || PlanetaryDisasterManager.getTelemetryScienceBonusMultiplier(level) < 1.48F) {
+                helper.fail("Expected CAT IV CME rad >= 50 mSv/h and bonus >= 1.48x, got rad=" + radCat4);
+                return;
+            }
+            if (!PlanetaryDisasterManager.isLaunchBlockedByDisaster(level)) {
+                helper.fail("Expected CAT IV Solar CME to activate temporary launch lockout");
+                return;
+            }
+
+            // Force solar CME storm CAT I -> lighter radiation & no launch lockout
+            PlanetaryDisasterManager.forceDisaster(level, GCDisasters.SOLAR_CME_STORM.location(), 0, 0.60F);
+            if (PlanetaryDisasterManager.getAddedRadiationMSvPerHour(level) >= radCat4
+                    || PlanetaryDisasterManager.isLaunchBlockedByDisaster(level)) {
+                helper.fail("CAT I CME must have lower radiation than CAT IV and must not block launch");
+                return;
+            }
+
+            // Glass roof shelter check: isExposedToOpenSky must return false underneath VACUUM_GLASS
+            BlockPos roofPos = helper.absolutePos(new BlockPos(4, 6, 4));
+            BlockPos underRoofPos = helper.absolutePos(new BlockPos(4, 3, 4));
+            level.setBlockAndUpdate(roofPos, GCBlocks.VACUUM_GLASS.defaultBlockState());
+            if (PlanetaryDisasterManager.isExposedToOpenSky(level, underRoofPos)) {
+                helper.fail("isExposedToOpenSky must return false underneath a VACUUM_GLASS roof");
                 return;
             }
 
