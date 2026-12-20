@@ -82,6 +82,8 @@ public class GCSounds {
     public static final SoundEvent DISASTER_DEFLECTOR_BEAM = register("disaster.deflector_beam");
     public static final SoundEvent DISASTER_WARNING_SIREN = register("disaster.warning_siren");
     public static final SoundEvent DISASTER_IMPACT_THUD = register("disaster.impact_thud");
+    public static final SoundEvent DISASTER_EM_ARC = register("disaster.em_arc");
+    public static final SoundEvent DISASTER_DISTANT_THUNDER = register("disaster.distant_thunder");
 
     private static Holder.Reference<SoundEvent> registerForHolder(String id) {
         return SOUNDS.registerForHolder(id, SoundEvent.createVariableRangeEvent(Constant.id(id)));

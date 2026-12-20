@@ -25,6 +25,7 @@ package dev.galacticraft.mod.disaster;
 import dev.galacticraft.api.accessor.SatelliteAccessor;
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.disaster.CoreDisasterEffects;
+import dev.galacticraft.api.disaster.DisasterBlockDamageMode;
 import dev.galacticraft.api.disaster.DisasterDefinition;
 import dev.galacticraft.api.disaster.DisasterEffect;
 import dev.galacticraft.api.disaster.DisasterEvents;
@@ -34,7 +35,10 @@ import dev.galacticraft.api.disaster.DisasterSeverity;
 import dev.galacticraft.api.disaster.DisasterSnapshot;
 import dev.galacticraft.api.disaster.DisasterTargetTags;
 import dev.galacticraft.api.disaster.VirtualDisasterImpact;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.api.registry.AddonRegistries;
+import dev.galacticraft.api.suit.AcidProtection;
+import dev.galacticraft.api.suit.SuitProtectionProfile;
 import dev.galacticraft.api.time.UniversalClock;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.wear.WearableBlock;
@@ -42,36 +46,57 @@ import dev.galacticraft.mod.atmosphere.RoomRecord;
 import dev.galacticraft.mod.atmosphere.RoomRegistry;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.FallingMeteorEntity;
+import dev.galacticraft.mod.content.entity.damage.GCDamageTypes;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.environment.PlayerEnvironmentManager;
 import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
+import dev.galacticraft.mod.particle.GCParticleTypes;
+import dev.galacticraft.mod.particle.ScaleParticleType;
 import dev.galacticraft.mod.research.ResearchManager;
+import dev.galacticraft.mod.suit.SuitProtectionCalculator;
 import dev.galacticraft.mod.wear.MachineMaintenanceHost;
+import eu.pb4.common.protection.api.CommonProtection;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import team.reborn.energy.api.EnergyStorage;
@@ -86,7 +111,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Server-authoritative RimWorld-inspired planetary disaster storyteller and runtime effect engine.
+ * Server-authoritative RimWorld-inspired planetary disaster storyteller and runtime physics engine
+ * supporting {@code CAT I..IV} intensity tiers, realistic blast-resistance cratering, seismic
+ * S-wave jolts &amp; fissures, cryogenic freezing/frost, CME grid surges, and Venusian acid corrosion.
  */
 public final class PlanetaryDisasterManager {
     private static final int STORYTELLER_ROLL_INTERVAL_TICKS = 200; // 10 s
@@ -95,6 +122,7 @@ public final class PlanetaryDisasterManager {
     private static final EquipmentSlot[] ARMOR_SLOTS = new EquipmentSlot[]{
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
+    private static final ScaleParticleType ACID_VAPOR_BURST = new ScaleParticleType(GCParticleTypes.ACID_VAPOR_PARTICLE, 1.1F);
 
     private static final Map<ResourceKey<Level>, Set<ResourceLocation>> LOGICAL_PRESENCE = new ConcurrentHashMap<>();
 
@@ -229,7 +257,6 @@ public final class PlanetaryDisasterManager {
         GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
         boolean orbital = hasOrbitalForecastSupport(level);
         float mercyScale = Math.max(0.70F, 1.0F - data.getRecentCasualties() * 0.08F);
-        float effectiveSeverity = difficulty.disasterSeverityScale() * mercyScale;
 
         Iterator<PlanetaryDisasterSavedData.ActiveDisasterInstance> it = data.getInstances().iterator();
         while (it.hasNext()) {
@@ -250,12 +277,13 @@ public final class PlanetaryDisasterManager {
                     DisasterSnapshot snapshot = toSnapshot(inst, orbital);
                     DisasterEvents.DISASTER_START.invoker().onDisasterEvent(level, snapshot);
                     if (hasPlayers) {
-                        broadcastAlert(level, inst.disasterId, inst.severity, DisasterPhase.ACTIVE, inst.activeTicksRemaining);
+                        broadcastAlert(level, inst.disasterId, inst.severity, inst.intensityScale, DisasterPhase.ACTIVE, inst.activeTicksRemaining);
                     }
                 }
             } else if (inst.phase == DisasterPhase.ACTIVE) {
                 inst.effectTickCounter++;
                 if (hasPlayers) {
+                    float effectiveSeverity = difficulty.disasterSeverityScale() * mercyScale * inst.intensityScale;
                     applyActiveEffects(level, inst, def, difficulty, effectiveSeverity);
                 }
                 inst.activeTicksRemaining--;
@@ -299,7 +327,7 @@ public final class PlanetaryDisasterManager {
             return false;
         }
 
-        // Do not stack multiple natural events if one is already warning or extreme is running
+        // Do not stack multiple natural events if one is already running
         boolean hasExtreme = false;
         for (PlanetaryDisasterSavedData.ActiveDisasterInstance inst : data.getInstances()) {
             if (inst.severity == DisasterSeverity.EXTREME) {
@@ -352,9 +380,9 @@ public final class PlanetaryDisasterManager {
         long instanceSeed = data.nextRandomLong();
         RandomSource rng = RandomSource.create(instanceSeed);
         int duration = Math.max(200, def.durationTicks().sample(rng));
+        float intensityScale = DisasterIntensityCategory.rollScale(rng);
 
         if (!hasPlayers) {
-            // Offline logical presence (e.g., addons/colonies): publish VirtualDisasterImpact
             data.setLastDisasterEndUtcTick(utcTick + duration);
             DisasterEvents.VIRTUAL_IMPACT.invoker().onVirtualImpact(
                     level,
@@ -367,17 +395,30 @@ public final class PlanetaryDisasterManager {
         int rawWarning = Math.max(0, def.warningLeadTicks().sample(rng));
         int warningTicks = orbital ? rawWarning : Math.max(200, rawWarning / 2);
 
-        startDisasterInstance(level, data, chosenId, def, warningTicks, duration, false, instanceSeed, orbital);
+        startDisasterInstance(level, data, chosenId, def, warningTicks, duration, false, instanceSeed, intensityScale, orbital);
         return true;
     }
 
     /**
-     * Forces a specific disaster immediately (or with custom warning lead ticks) bypassing grace and cooldown.
+     * Forces a specific disaster at baseline {@code 1.0x} ({@code CAT II}) intensity.
      */
     public static boolean forceDisaster(
             @NotNull ServerLevel level,
             @NotNull ResourceLocation disasterId,
             int warningTicksOverride
+    ) {
+        return forceDisaster(level, disasterId, warningTicksOverride, 1.0F);
+    }
+
+    /**
+     * Forces a specific disaster with optional custom {@code intensityScale} ({@code 0.55..1.65};
+     * pass a value {@code <= 0} to roll a weighted {@code CAT I..IV} intensity naturally).
+     */
+    public static boolean forceDisaster(
+            @NotNull ServerLevel level,
+            @NotNull ResourceLocation disasterId,
+            int warningTicksOverride,
+            float intensityScaleOverride
     ) {
         Registry<DisasterDefinition> registry = level.registryAccess().registryOrThrow(AddonRegistries.DISASTER);
         DisasterDefinition def = registry.get(disasterId);
@@ -388,21 +429,29 @@ public final class PlanetaryDisasterManager {
         long instanceSeed = data.nextRandomLong();
         RandomSource rng = RandomSource.create(instanceSeed);
         int duration = Math.max(200, def.durationTicks().sample(rng));
+        float intensityScale = intensityScaleOverride > 0.0F
+                ? DisasterIntensityCategory.clampScale(intensityScaleOverride)
+                : DisasterIntensityCategory.rollScale(rng);
         boolean orbital = hasOrbitalForecastSupport(level);
         int warningTicks = warningTicksOverride >= 0
                 ? warningTicksOverride
                 : (orbital ? def.warningLeadTicks().sample(rng) : def.warningLeadTicks().sample(rng) / 2);
 
-        // Replace existing instance with same ID if already running
         data.getInstances().removeIf(inst -> inst.disasterId.equals(disasterId));
-        startDisasterInstance(level, data, disasterId, def, warningTicks, duration, true, instanceSeed, orbital);
+        startDisasterInstance(level, data, disasterId, def, warningTicks, duration, true, instanceSeed, intensityScale, orbital);
         syncToDimension(level);
         return true;
     }
 
-    /**
-     * Clears all active and warning disasters in {@code level}.
-     */
+    public static float getInstanceIntensityScale(@NotNull ServerLevel level, @NotNull ResourceLocation disasterId) {
+        for (var inst : PlanetaryDisasterSavedData.get(level).getInstances()) {
+            if (inst.disasterId.equals(disasterId)) {
+                return inst.intensityScale;
+            }
+        }
+        return 1.0F;
+    }
+
     public static int clearDisasters(@NotNull ServerLevel level) {
         PlanetaryDisasterSavedData data = PlanetaryDisasterSavedData.get(level);
         int count = data.getInstances().size();
@@ -436,6 +485,7 @@ public final class PlanetaryDisasterManager {
             int durationTicks,
             boolean forced,
             long instanceSeed,
+            float intensityScale,
             boolean orbital
     ) {
         DisasterPhase initialPhase = warningTicks > 0 ? DisasterPhase.WARNING : DisasterPhase.ACTIVE;
@@ -448,7 +498,8 @@ public final class PlanetaryDisasterManager {
                 durationTicks,
                 durationTicks,
                 forced,
-                instanceSeed
+                instanceSeed,
+                intensityScale
         );
         data.getInstances().add(inst);
         data.setDirty();
@@ -456,11 +507,40 @@ public final class PlanetaryDisasterManager {
         DisasterSnapshot snapshot = toSnapshot(inst, orbital);
         if (initialPhase == DisasterPhase.WARNING) {
             DisasterEvents.DISASTER_WARNING.invoker().onDisasterEvent(level, snapshot);
-            broadcastAlert(level, id, def.severity(), DisasterPhase.WARNING, warningTicks);
+            broadcastAlert(level, id, def.severity(), inst.intensityScale, DisasterPhase.WARNING, warningTicks);
         } else {
             DisasterEvents.DISASTER_START.invoker().onDisasterEvent(level, snapshot);
-            broadcastAlert(level, id, def.severity(), DisasterPhase.ACTIVE, durationTicks);
+            broadcastAlert(level, id, def.severity(), inst.intensityScale, DisasterPhase.ACTIVE, durationTicks);
         }
+    }
+
+    /**
+     * Unified shelter/sky exposure check fixing MC's glass-roof {@code canSeeSky} bypass:
+     * returns {@code true} only if the block position is at or above {@code MOTION_BLOCKING} height
+     * (blocked by Glass, Vacuum Glass, slabs, and solid roofs) and outside any sealed {@link RoomRegistry} interior.
+     */
+    public static boolean isExposedToOpenSky(@NotNull ServerLevel level, @NotNull BlockPos pos) {
+        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            return false;
+        }
+        int motionTopY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+        if (pos.getY() < motionTopY) {
+            return false;
+        }
+        RoomRegistry roomRegistry = level.galacticraft$getSealerManager().getRoomRegistry();
+        return roomRegistry == null || roomRegistry.getRoomAt(pos) == null;
+    }
+
+    /**
+     * Returns {@code true} only when {@code player} is outdoors under open sky (not under glass or solid
+     * roofs, not inside a sealed room, and not inside a pressurized vehicle/lander/cryo cabin).
+     */
+    public static boolean isPlayerExposedToOpenSky(@NotNull ServerLevel level, @NotNull ServerPlayer player) {
+        if (PlayerEnvironmentManager.isInsidePressurizedCabin(player)) {
+            return false;
+        }
+        BlockPos eyePos = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        return isExposedToOpenSky(level, eyePos);
     }
 
     private static void applyActiveEffects(
@@ -471,36 +551,85 @@ public final class PlanetaryDisasterManager {
             float effectiveSeverity
     ) {
         int tick = inst.effectTickCounter;
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(inst.intensityScale);
+        boolean isDustStorm = inst.disasterId.equals(GCDisasters.DUST_ELECTROSTATIC_STORM.location())
+                || def.skyEffect().map(GCDisasters.SKY_DUST_STORM::equals).orElse(false);
+
         for (DisasterEffect effect : def.effects()) {
             if (effect instanceof CoreDisasterEffects.BlockImpact blockImpact) {
-                int interval = Math.max(15, Math.round(blockImpact.intervalTicks() / Math.max(0.5F, effectiveSeverity)));
+                int interval = Math.max(16, Math.round(blockImpact.intervalTicks() / Math.max(0.55F, inst.intensityScale)));
                 if (tick % interval == 0) {
-                    triggerBlockImpact(level, inst, blockImpact, effectiveSeverity);
+                    triggerBlockImpact(level, inst, blockImpact, cat, effectiveSeverity);
                 }
             } else if (effect instanceof CoreDisasterEffects.GroundShake shake) {
+                if (tick % 4 == 0) {
+                    triggerSeismicJolts(level, inst, shake, cat);
+                }
                 if (tick % 20 == 0) {
-                    triggerGroundShake(level, inst, shake, effectiveSeverity);
+                    triggerGroundShakeRoomAndFissures(level, inst, shake, cat, effectiveSeverity);
                 }
             } else if (effect instanceof CoreDisasterEffects.GridSurge surge) {
                 if (tick % 40 == 0) {
-                    triggerGridSurge(level, surge, difficulty, effectiveSeverity);
+                    triggerGridSurge(level, inst, surge, cat, difficulty, effectiveSeverity);
                 }
             } else if (effect instanceof CoreDisasterEffects.EntityForce force) {
                 if (tick % 4 == 0) {
-                    applyEntityWindForce(level, force, effectiveSeverity);
+                    applyEntityWindForce(level, inst, force, effectiveSeverity);
                 }
             } else if (effect instanceof CoreDisasterEffects.Corrosion corrosion) {
-                if (tick % 40 == 0) {
-                    applyCorrosion(level, inst, corrosion, effectiveSeverity);
+                if (tick % 40 == 5) {
+                    applyCorrosion(level, inst, corrosion, cat, difficulty, effectiveSeverity);
                 }
-            } else if (effect instanceof CoreDisasterEffects.TemperatureOffset tempOffset && tempOffset.crackRegularGlass()) {
-                if (tick % 40 == 0) {
-                    crackExposedRegularGlass(level, inst, effectiveSeverity);
+                if (cat.tier() >= 2) {
+                    int lightningInterval = switch (cat) {
+                        case CAT_IV -> 110;
+                        case CAT_III -> 220;
+                        default -> 440;
+                    };
+                    if (tick % lightningInterval == 25) {
+                        triggerSulfuricCloudLightning(level, inst, cat);
+                    }
+                }
+            } else if (effect instanceof CoreDisasterEffects.TemperatureOffset tempOffset) {
+                if (tick % 4 == 0 && tempOffset.deltaCelsius() < -15.0F) {
+                    applyCryogenicPlayerFrost(level, inst, cat);
+                }
+                int freezeInterval = switch (cat) {
+                    case CAT_IV -> 14;
+                    case CAT_III -> 22;
+                    case CAT_II -> 32;
+                    case CAT_I -> 60;
+                };
+                if (tick % freezeInterval == 0 && tempOffset.deltaCelsius() < -15.0F) {
+                    applyCryogenicEnvironmentFreezing(level, inst, cat);
+                }
+                if (tempOffset.crackRegularGlass()) {
+                    int crackInterval = switch (cat) {
+                        case CAT_IV -> 16;
+                        case CAT_III -> 25;
+                        case CAT_II -> 40;
+                        case CAT_I -> 80;
+                    };
+                    if (tick % crackInterval == 0) {
+                        crackExposedRegularGlass(level, inst, effectiveSeverity);
+                    }
                 }
             } else if (effect instanceof CoreDisasterEffects.PartWearRate wearRate) {
                 if (tick % 60 == 0 && wearRate.multiplier() > 1.0F) {
                     applyAmbientMachineWear(level, wearRate.multiplier() - 1.0F, difficulty, effectiveSeverity);
                 }
+            }
+        }
+
+        // Dry electrostatic dust lightning discharges (CAT II..IV)
+        if (isDustStorm && cat.tier() >= 2) {
+            int boltInterval = switch (cat) {
+                case CAT_IV -> 90;
+                case CAT_III -> 180;
+                default -> 360;
+            };
+            if (tick % boltInterval == 15) {
+                triggerDustElectrostaticLightning(level, inst, cat);
             }
         }
     }
@@ -509,6 +638,7 @@ public final class PlanetaryDisasterManager {
             @NotNull ServerLevel level,
             @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
             @NotNull CoreDisasterEffects.BlockImpact impact,
+            @NotNull DisasterIntensityCategory cat,
             float effectiveSeverity
     ) {
         List<ServerPlayer> players = level.players();
@@ -520,15 +650,15 @@ public final class PlanetaryDisasterManager {
         if (target.isSpectator()) {
             return;
         }
-        int dx = rng.nextInt(49) - 24;
-        int dz = rng.nextInt(49) - 24;
-        int targetX = target.getBlockX() + dx;
-        int targetZ = target.getBlockZ() + dz;
-        if (!level.hasChunk(targetX >> 4, targetZ >> 4)) {
-            return;
-        }
 
         if ("lightning".equals(impact.projectileKind())) {
+            int dx = rng.nextInt(49) - 24;
+            int dz = rng.nextInt(49) - 24;
+            int targetX = target.getBlockX() + dx;
+            int targetZ = target.getBlockZ() + dz;
+            if (!level.hasChunk(targetX >> 4, targetZ >> 4)) {
+                return;
+            }
             BlockPos strikePos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(targetX, 0, targetZ));
             var outcome = DisasterDamagePipeline.evaluateBlockImpact(
                     level, strikePos.below(), inst.disasterId, "lightning", effectiveSeverity, null
@@ -544,80 +674,395 @@ public final class PlanetaryDisasterManager {
             return;
         }
 
-        // Spawn FallingMeteorEntity routed through DisasterDamagePipeline on impact
-        int spawnY = Math.min(level.getMaxBuildHeight() - 8, target.getBlockY() + 64);
+        // CAT III..IV meteor showers produce occasional dramatic multi-meteor bursts
+        int burstCount = 1;
+        if (cat == DisasterIntensityCategory.CAT_III && rng.nextFloat() < 0.25F) {
+            burstCount = 2;
+        } else if (cat == DisasterIntensityCategory.CAT_IV) {
+            float burstRoll = rng.nextFloat();
+            if (burstRoll < 0.14F) {
+                burstCount = 3;
+            } else if (burstRoll < 0.42F) {
+                burstCount = 2;
+            }
+        }
+
+        for (int b = 0; b < burstCount; b++) {
+            spawnDiagonalMeteor(level, target, inst, impact.maxSize(), rng);
+        }
+    }
+
+    private static void spawnDiagonalMeteor(
+            @NotNull ServerLevel level,
+            @NotNull ServerPlayer target,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            int maxSizeHint,
+            @NotNull RandomSource rng
+    ) {
+        // Choose intended landing coordinates around player (avoid dropping directly on player's head)
+        int landX = target.getBlockX() + rng.nextInt(57) - 28;
+        int landZ = target.getBlockZ() + rng.nextInt(57) - 28;
+        if (Math.abs(landX - target.getBlockX()) < 5 && Math.abs(landZ - target.getBlockZ()) < 5) {
+            landX += (rng.nextBoolean() ? 10 : -10);
+        }
+        if (!level.hasChunk(landX >> 4, landZ >> 4)) {
+            return;
+        }
+
+        int landY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, landX, landZ);
+        if (landY <= level.getMinBuildHeight()) {
+            landY = target.getBlockY();
+        }
+        int spawnY = Math.min(level.getMaxBuildHeight() - 8, landY + 72);
+        double dropHeight = Math.max(24.0D, spawnY - landY);
+
+        // Diagonal fiery trajectory with back-projected spawn so landing always stays in loaded vicinity
+        double angle = inst.windAngleRad + (rng.nextDouble() - 0.5D) * 0.65D;
+        double horizSpeed = 0.28D + rng.nextDouble() * 0.34D;
+        double vx = Math.cos(angle) * horizSpeed;
+        double vz = Math.sin(angle) * horizSpeed;
+        double vy = -(0.72D + rng.nextDouble() * 0.34D);
+
+        // Solve 0.5 * g * T^2 + |vy| * T = dropHeight with g = 0.035
+        double g = 0.035D;
+        double flightTicks = (-Math.abs(vy) + Math.sqrt(vy * vy + 2.0D * g * dropHeight)) / g;
+        double spawnX = landX + 0.5D - vx * flightTicks;
+        double spawnZ = landZ + 0.5D - vz * flightTicks;
+        if (!level.hasChunk(Mth.floor(spawnX) >> 4, Mth.floor(spawnZ) >> 4)) {
+            spawnX = landX + 0.5D;
+            spawnZ = landZ + 0.5D;
+            vx *= 0.25D;
+            vz *= 0.25D;
+        }
+
+        int size = DisasterWaveMath.rollMeteorSize(rng, inst.intensityScale, maxSizeHint);
         FallingMeteorEntity meteor = new FallingMeteorEntity(GCEntityTypes.FALLING_METEOR, level);
-        meteor.setPos(targetX + 0.5D, spawnY, targetZ + 0.5D);
-        int maxSize = Math.max(1, impact.maxSize());
-        meteor.setSize(1 + rng.nextInt(maxSize));
+        meteor.setPos(spawnX, spawnY, spawnZ);
+        meteor.setSize(size);
         meteor.setSourceDisasterId(inst.disasterId);
-        meteor.setDeltaMovement((rng.nextDouble() - 0.5D) * 0.25D, -0.55D, (rng.nextDouble() - 0.5D) * 0.25D);
+        meteor.setDeltaMovement(vx, vy, vz);
         level.addFreshEntity(meteor);
     }
 
-    private static void triggerGroundShake(
+    private static void triggerDustElectrostaticLightning(
             @NotNull ServerLevel level,
             @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
-            @NotNull CoreDisasterEffects.GroundShake shake,
-            float effectiveSeverity
+            @NotNull DisasterIntensityCategory cat
     ) {
-        RoomRegistry roomRegistry = level.galacticraft$getSealerManager().getRoomRegistry();
-        if (roomRegistry == null || roomRegistry.getAllRooms().isEmpty()) {
+        List<ServerPlayer> players = level.players();
+        if (players.isEmpty()) {
             return;
         }
-        RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 31L));
-        float chance = shake.breachChancePerSecond() * effectiveSeverity;
-        for (RoomRecord room : roomRegistry.getAllRooms()) {
-            if (room.shell.isEmpty() || rng.nextFloat() >= chance) {
-                continue;
-            }
-            int pickIndex = rng.nextInt(room.shell.size());
-            LongIterator it = room.shell.iterator();
-            long chosenPacked = 0L;
-            for (int i = 0; i <= pickIndex && it.hasNext(); i++) {
-                chosenPacked = it.nextLong();
-            }
-            BlockPos shellPos = BlockPos.of(chosenPacked);
-            if (level.isLoaded(shellPos)) {
-                DisasterDamagePipeline.evaluateBlockImpact(
-                        level, shellPos, inst.disasterId, "ground_shake", effectiveSeverity, null
-                );
+        RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 0x517CC1B727220A95L));
+        ServerPlayer anchor = players.get(rng.nextInt(players.size()));
+        if (anchor.isSpectator()) {
+            return;
+        }
+        int bx = anchor.getBlockX() + rng.nextInt(45) - 22;
+        int bz = anchor.getBlockZ() + rng.nextInt(45) - 22;
+        if (!level.hasChunk(bx >> 4, bz >> 4)) {
+            return;
+        }
+        int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+        if (groundY <= level.getMinBuildHeight()) {
+            return;
+        }
+        double topY = Math.min(level.getMaxBuildHeight() - 4, groundY + 26.0D + rng.nextDouble() * 14.0D);
+        DisasterEventVfxPayload boltVfx = new DisasterEventVfxPayload(
+                DisasterEventVfxPayload.KIND_DUST_LIGHTNING,
+                bx + (rng.nextDouble() - 0.5D) * 6.0D, topY, bz + (rng.nextDouble() - 0.5D) * 6.0D,
+                bx + 0.5D, groundY + 0.2D, bz + 0.5D,
+                inst.intensityScale
+        );
+        BlockPos strikePos = new BlockPos(bx, groundY, bz);
+        for (ServerPlayer near : PlayerLookup.around(level, strikePos, 160.0D)) {
+            ServerPlayNetworking.send(near, boltVfx);
+        }
+
+        // CAT IV: brief static zap if an outdoor Survival player is standing right near the discharge point
+        if (cat == DisasterIntensityCategory.CAT_IV) {
+            for (ServerPlayer player : level.players()) {
+                if (player.isCreative() || player.isSpectator() || !isPlayerExposedToOpenSky(level, player)) {
+                    continue;
+                }
+                if (player.distanceToSqr(bx + 0.5D, groundY + 0.5D, bz + 0.5D) <= 36.0D) {
+                    player.hurt(level.damageSources().lightningBolt(), 2.5F);
+                }
             }
         }
     }
 
+    private static void triggerSulfuricCloudLightning(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            @NotNull DisasterIntensityCategory cat
+    ) {
+        List<ServerPlayer> players = level.players();
+        if (players.isEmpty()) {
+            return;
+        }
+        RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 0x2545F4914F6CDD1DL));
+        ServerPlayer anchor = players.get(rng.nextInt(players.size()));
+        if (anchor.isSpectator()) {
+            return;
+        }
+        double angle = rng.nextDouble() * Math.PI * 2.0D;
+        double dist = 18.0D + rng.nextDouble() * 28.0D;
+        double x = anchor.getX() + Math.cos(angle) * dist;
+        double z = anchor.getZ() + Math.sin(angle) * dist;
+        double y1 = anchor.getY() + 34.0D + rng.nextDouble() * 12.0D;
+        double y2 = anchor.getY() + 14.0D + rng.nextDouble() * 10.0D;
+        DisasterEventVfxPayload vfx = new DisasterEventVfxPayload(
+                DisasterEventVfxPayload.KIND_ACID_LIGHTNING,
+                x, y1, z,
+                x + (rng.nextDouble() - 0.5D) * 14.0D, y2, z + (rng.nextDouble() - 0.5D) * 14.0D,
+                inst.intensityScale
+        );
+        for (ServerPlayer near : PlayerLookup.around(level, anchor.blockPosition(), 160.0D)) {
+            ServerPlayNetworking.send(near, vfx);
+        }
+    }
+
+    private static void triggerSeismicJolts(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            @NotNull CoreDisasterEffects.GroundShake shake,
+            @NotNull DisasterIntensityCategory cat
+    ) {
+        if (cat == DisasterIntensityCategory.CAT_I) {
+            return;
+        }
+        int elapsedActive = Math.max(0, inst.activeTotalTicks - inst.activeTicksRemaining);
+        float envelope = DisasterWaveMath.computeSeismicWaveEnvelope(elapsedActive, shake.intensity() * inst.intensityScale);
+        if (envelope < 0.44F) {
+            return;
+        }
+
+        RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 97L));
+        double lateralMag = switch (cat) {
+            case CAT_IV -> 0.13D;
+            case CAT_III -> 0.085D;
+            default -> 0.042D;
+        };
+        IntOpenHashSet pushedIds = new IntOpenHashSet();
+
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            AABB area = player.getBoundingBox().inflate(18.0D, 8.0D, 18.0D);
+            for (Entity entity : level.getEntities((Entity) null, area, e -> !e.isSpectator() && e.onGround() && !e.isPassenger())) {
+                if (!pushedIds.add(entity.getId())) {
+                    continue;
+                }
+                if (entity instanceof ServerPlayer sp && (sp.isCreative() || sp.getAbilities().flying || sp.onClimbable())) {
+                    continue;
+                }
+                if (!(entity instanceof LivingEntity) && !(entity instanceof ItemEntity)) {
+                    continue;
+                }
+                double dx = (rng.nextDouble() - 0.5D) * 2.0D * lateralMag * envelope;
+                double dz = (rng.nextDouble() - 0.5D) * 2.0D * lateralMag * envelope;
+
+                // Gravity-scaled vertical jolt: suppressed below 0.20g (Moon/Europa/Enceladus) so players never launch to orbit!
+                float grav = GravityFieldLookup.getEffectiveGravity(level, entity.getX(), entity.getY(), entity.getZ());
+                double dy = 0.0D;
+                if (grav >= 0.20F && cat.tier() >= 3 && rng.nextFloat() < 0.35F) {
+                    dy = Mth.clamp(0.05D + 0.07D * Math.min(1.0F, grav) * envelope, 0.0D, 0.11D);
+                }
+                Vec3 vel = entity.getDeltaMovement();
+                entity.setDeltaMovement(vel.x + dx, Math.max(vel.y, dy), vel.z + dz);
+                entity.hurtMarked = true;
+            }
+        }
+    }
+
+    private static void triggerGroundShakeRoomAndFissures(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            @NotNull CoreDisasterEffects.GroundShake shake,
+            @NotNull DisasterIntensityCategory cat,
+            float effectiveSeverity
+    ) {
+        RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 31L));
+
+        // 1. Sealed habitat shell stress breaches
+        RoomRegistry roomRegistry = level.galacticraft$getSealerManager().getRoomRegistry();
+        if (roomRegistry != null && !roomRegistry.getAllRooms().isEmpty()) {
+            float chance = shake.breachChancePerSecond() * effectiveSeverity;
+            for (RoomRecord room : roomRegistry.getAllRooms()) {
+                if (room.shell.isEmpty() || rng.nextFloat() >= chance) {
+                    continue;
+                }
+                int pickIndex = rng.nextInt(room.shell.size());
+                LongIterator it = room.shell.iterator();
+                long chosenPacked = 0L;
+                for (int i = 0; i <= pickIndex && it.hasNext(); i++) {
+                    chosenPacked = it.nextLong();
+                }
+                BlockPos shellPos = BlockPos.of(chosenPacked);
+                if (level.isLoaded(shellPos)) {
+                    DisasterDamagePipeline.evaluateBlockImpact(
+                            level, shellPos, inst.disasterId, "ground_shake", effectiveSeverity, null
+                    );
+                }
+            }
+        }
+
+        // 2. Destabilize loose suspended FallingBlocks near players (CAT II..IV)
+        DisasterBlockDamageMode mode = DisasterGameRules.getBlockDamageMode(level);
+        if (mode == DisasterBlockDamageMode.OFF || cat == DisasterIntensityCategory.CAT_I) {
+            return;
+        }
+        int elapsedActive = Math.max(0, inst.activeTotalTicks - inst.activeTicksRemaining);
+        float envelope = DisasterWaveMath.computeSeismicWaveEnvelope(elapsedActive, shake.intensity() * inst.intensityScale);
+        if (envelope < 0.42F) {
+            return;
+        }
+
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            for (int tries = 0; tries < 6; tries++) {
+                int rx = player.getBlockX() + rng.nextInt(21) - 10;
+                int ry = player.getBlockY() + rng.nextInt(9) - 2;
+                int rz = player.getBlockZ() + rng.nextInt(21) - 10;
+                cursor.set(rx, ry, rz);
+                if (!level.isLoaded(cursor) || ry <= level.getMinBuildHeight() + 1) {
+                    continue;
+                }
+                BlockState st = level.getBlockState(cursor);
+                if (st.getBlock() instanceof FallingBlock
+                        && level.getBlockState(cursor.below()).isAir()
+                        && CommonProtection.canBreakBlock(level, cursor, DisasterDamagePipeline.DISASTER_PROFILE, null)) {
+                    level.scheduleTick(cursor.immutable(), st.getBlock(), 1);
+                }
+            }
+        }
+
+        // 3. Shallow natural-terrain seismic fissures (CAT III..IV only, rate-limited per instance)
+        if (cat.tier() < 3 || mode == DisasterBlockDamageMode.GLASS_ONLY) {
+            return;
+        }
+        int fissureCooldown = cat == DisasterIntensityCategory.CAT_IV ? 200 : 300;
+        if (inst.effectTickCounter - inst.lastFissureTick < fissureCooldown) {
+            return;
+        }
+        List<ServerPlayer> players = level.players();
+        if (players.isEmpty()) {
+            return;
+        }
+        ServerPlayer anchor = players.get(rng.nextInt(players.size()));
+        if (anchor.isSpectator()) {
+            return;
+        }
+        int sx = anchor.getBlockX() + rng.nextInt(29) - 14;
+        int sz = anchor.getBlockZ() + rng.nextInt(29) - 14;
+        if (Math.abs(sx - anchor.getBlockX()) < 4 && Math.abs(sz - anchor.getBlockZ()) < 4) {
+            sx += 7;
+        }
+        if (!level.hasChunk(sx >> 4, sz >> 4)) {
+            return;
+        }
+        int baseY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz) - 1;
+        if (baseY <= level.getMinBuildHeight() + 2) {
+            return;
+        }
+
+        double dirAngle = rng.nextDouble() * Math.PI * 2.0D;
+        double dirX = Math.cos(dirAngle);
+        double dirZ = Math.sin(dirAngle);
+        int length = cat == DisasterIntensityCategory.CAT_IV ? (6 + rng.nextInt(3)) : (4 + rng.nextInt(2));
+        int depth = cat == DisasterIntensityCategory.CAT_IV ? 2 : 1;
+        int cracked = 0;
+
+        for (int step = 0; step < length; step++) {
+            int fx = Mth.floor(sx + dirX * step);
+            int fz = Mth.floor(sz + dirZ * step);
+            if (!level.hasChunk(fx >> 4, fz >> 4)) {
+                continue;
+            }
+            int colTopY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz) - 1;
+            if (Math.abs(colTopY - baseY) > 3 || colTopY <= level.getMinBuildHeight() + 2) {
+                continue;
+            }
+            for (int d = 0; d < depth; d++) {
+                BlockPos targetPos = new BlockPos(fx, colTopY - d, fz);
+                if (!DisasterDamagePipeline.isCarvableNaturalTerrain(level.getBlockState(targetPos))) {
+                    continue;
+                }
+                var out = DisasterDamagePipeline.evaluateBlockImpact(
+                        level, targetPos, inst.disasterId, "ground_shake", effectiveSeverity, null, 12.0F, false, false
+                );
+                if (out == DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                    cracked++;
+                }
+            }
+        }
+        if (cracked > 0) {
+            inst.lastFissureTick = inst.effectTickCounter;
+            level.playSound(
+                    null,
+                    sx + 0.5D, baseY + 0.5D, sz + 0.5D,
+                    SoundEvents.DEEPSLATE_BREAK,
+                    SoundSource.WEATHER,
+                    1.6F,
+                    0.55F
+            );
+        }
+    }
+
+    /**
+     * Iterates loaded chunk BlockEntities in a 3x3 chunk neighborhood around each player
+     * (100% machine coverage &amp; 10-50x faster than coordinate stepping).
+     */
     private static void triggerGridSurge(
             @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
             @NotNull CoreDisasterEffects.GridSurge surge,
+            @NotNull DisasterIntensityCategory cat,
             @NotNull GCModDifficulty difficulty,
             float effectiveSeverity
     ) {
         long drain = Math.max(100L, Math.round(surge.drainPerPulse() * effectiveSeverity));
         float wear = Math.max(0.5F, surge.wearAmount() * effectiveSeverity);
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int maxArcs = switch (cat) {
+            case CAT_IV -> 6;
+            case CAT_III -> 5;
+            case CAT_II -> 3;
+            case CAT_I -> 1;
+        };
         int arcsEmitted = 0;
+        Set<Long> visitedChunks = ConcurrentHashMap.newKeySet();
+
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) {
                 continue;
             }
             BlockPos center = player.blockPosition();
-            for (int dx = -12; dx <= 12; dx += 2) {
-                for (int dy = -6; dy <= 6; dy += 2) {
-                    for (int dz = -12; dz <= 12; dz += 2) {
-                        cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                        if (!level.isLoaded(cursor)) {
-                            continue;
-                        }
-                        BlockEntity be = level.getBlockEntity(cursor);
-                        if (be == null) {
+            int baseCx = center.getX() >> 4;
+            int baseCz = center.getZ() >> 4;
+
+            for (int cx = baseCx - 1; cx <= baseCx + 1; cx++) {
+                for (int cz = baseCz - 1; cz <= baseCz + 1; cz++) {
+                    long chunkKey = (((long) cx) << 32) ^ (cz & 0xFFFFFFFFL);
+                    if (!visitedChunks.add(chunkKey) || !level.hasChunk(cx, cz)) {
+                        continue;
+                    }
+                    LevelChunk chunk = level.getChunk(cx, cz);
+                    for (BlockEntity be : chunk.getBlockEntities().values()) {
+                        BlockPos pos = be.getBlockPos();
+                        if (pos.distSqr(center) > 256.0D) {
                             continue;
                         }
                         if (be instanceof MachineMaintenanceHost host && host.gc$isEmShielded()) {
                             continue;
                         }
-                        BlockState state = level.getBlockState(cursor);
+                        BlockState state = level.getBlockState(pos);
                         boolean hitMachine = false;
-                        EnergyStorage storage = EnergyStorage.SIDED.find(level, cursor, state, be, null);
+                        EnergyStorage storage = EnergyStorage.SIDED.find(level, pos, state, be, null);
                         if (storage != null && storage.supportsExtraction()) {
                             try (Transaction tx = Transaction.openOuter()) {
                                 if (storage.extract(drain, tx) > 0L) {
@@ -626,26 +1071,29 @@ public final class PlanetaryDisasterManager {
                                 tx.commit();
                             }
                         }
-                        WearableBlock wearable = WearableBlock.LOOKUP.find(level, cursor, state, be, null);
+                        WearableBlock wearable = WearableBlock.LOOKUP.find(level, pos, state, be, null);
                         if (wearable != null) {
                             wearable.applyWear(wear, difficulty);
                             hitMachine = true;
                         }
-                        if (hitMachine && arcsEmitted < 4) {
+                        if (hitMachine && arcsEmitted < maxArcs) {
                             arcsEmitted++;
-                            double mx = cursor.getX() + 0.5D;
-                            double my = cursor.getY() + 0.85D;
-                            double mz = cursor.getZ() + 0.5D;
+                            double mx = pos.getX() + 0.5D;
+                            double my = pos.getY() + 0.90D;
+                            double mz = pos.getZ() + 0.5D;
                             DisasterEventVfxPayload arc = new DisasterEventVfxPayload(
                                     DisasterEventVfxPayload.KIND_EM_ARC,
                                     mx, my, mz,
-                                    mx + (level.random.nextDouble() - 0.5D) * 2.2D,
-                                    my + 1.8D + level.random.nextDouble() * 1.6D,
-                                    mz + (level.random.nextDouble() - 0.5D) * 2.2D,
-                                    effectiveSeverity
+                                    mx + (level.random.nextDouble() - 0.5D) * 2.4D,
+                                    my + 1.6D + level.random.nextDouble() * 1.8D,
+                                    mz + (level.random.nextDouble() - 0.5D) * 2.4D,
+                                    inst.intensityScale
                             );
-                            for (ServerPlayer near : PlayerLookup.around(level, cursor, 96.0D)) {
+                            for (ServerPlayer near : PlayerLookup.around(level, pos, 96.0D)) {
                                 ServerPlayNetworking.send(near, arc);
+                            }
+                            if (cat.tier() >= 3) {
+                                level.sendParticles(ParticleTypes.SMOKE, mx, my, mz, 3, 0.25D, 0.2D, 0.25D, 0.02D);
                             }
                         }
                     }
@@ -656,25 +1104,163 @@ public final class PlanetaryDisasterManager {
 
     private static void applyEntityWindForce(
             @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
             @NotNull CoreDisasterEffects.EntityForce force,
             float effectiveSeverity
     ) {
-        double fx = force.forceX() * effectiveSeverity;
-        double fz = force.forceZ() * effectiveSeverity;
-        double maxSpeed = Math.max(0.1D, force.maxSpeed());
+        double baseMag = Math.hypot(force.forceX(), force.forceZ());
+        if (baseMag <= 1.0E-5D) {
+            return;
+        }
+        float gust = DisasterWaveMath.computeGustFactor(level.getGameTime());
+        // Smooth tactile gust push calibrated to prevent client prediction rubberbanding & low-G cliff flings
+        double mag = Mth.clamp(baseMag * effectiveSeverity * gust, 0.008D, 0.044D);
+        double fx = Math.cos(inst.windAngleRad) * mag;
+        double fz = Math.sin(inst.windAngleRad) * mag;
+        double maxSpeed = Math.max(0.18D, force.maxSpeed() * Math.min(1.35D, inst.intensityScale));
+        IntOpenHashSet pushedItems = new IntOpenHashSet();
+
         for (ServerPlayer player : level.players()) {
-            if (player.isSpectator() || player.getAbilities().flying) {
+            if (!player.isSpectator()
+                    && !player.isCreative()
+                    && !player.getAbilities().flying
+                    && !player.isPassenger()
+                    && isPlayerExposedToOpenSky(level, player)) {
+                double airScale = player.onGround() ? 1.0D : 0.45D;
+                Vec3 vel = player.getDeltaMovement();
+                double nx = Mth.clamp(vel.x + fx * airScale, -maxSpeed, maxSpeed);
+                double nz = Mth.clamp(vel.z + fz * airScale, -maxSpeed, maxSpeed);
+                player.setDeltaMovement(nx, vel.y, nz);
+                player.hurtMarked = true;
+            }
+
+            // Blow lightweight dropped items across the surface in strong gusts
+            if (inst.intensityScale >= 1.05F) {
+                AABB area = player.getBoundingBox().inflate(14.0D, 6.0D, 14.0D);
+                for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area)) {
+                    if (!pushedItems.add(item.getId())) {
+                        continue;
+                    }
+                    if (!isExposedToOpenSky(level, item.blockPosition())) {
+                        continue;
+                    }
+                    Vec3 iv = item.getDeltaMovement();
+                    item.setDeltaMovement(
+                            Mth.clamp(iv.x + fx * 1.35D, -maxSpeed, maxSpeed),
+                            iv.y,
+                            Mth.clamp(iv.z + fz * 1.35D, -maxSpeed, maxSpeed)
+                    );
+                }
+            }
+        }
+    }
+
+    private static void applyCryogenicPlayerFrost(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            @NotNull DisasterIntensityCategory cat
+    ) {
+        GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
+        int step = switch (cat) {
+            case CAT_IV -> 13;
+            case CAT_III -> 11;
+            case CAT_II -> 9;
+            case CAT_I -> 6;
+        };
+        int cap = switch (cat) {
+            case CAT_IV -> 132; // Strictly < 140 so vanilla never applies duplicate freeze HP damage!
+            case CAT_III -> 124;
+            case CAT_II -> 104;
+            case CAT_I -> 72;
+        };
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator() || player.isCreative() || !isPlayerExposedToOpenSky(level, player)) {
                 continue;
             }
-            BlockPos pos = player.blockPosition();
-            if (!level.canSeeSky(pos) || PlayerEnvironmentManager.isInsidePressurizedCabin(player)) {
+            var env = PlayerEnvironmentManager.evaluateEnvironment(level, player);
+            SuitProtectionProfile suit = SuitProtectionCalculator.calculate(player, level.dimension(), env.ambientTempC(), difficulty);
+            if (suit.isProtectedFromTemperature(env.ambientTempC())) {
                 continue;
             }
-            Vec3 vel = player.getDeltaMovement();
-            double nx = Mth.clamp(vel.x + fx, -maxSpeed, maxSpeed);
-            double nz = Mth.clamp(vel.z + fz, -maxSpeed, maxSpeed);
-            player.setDeltaMovement(nx, vel.y, nz);
-            player.hurtMarked = true;
+            int nextFrozen = Math.min(cap, player.getTicksFrozen() + step);
+            if (nextFrozen > player.getTicksFrozen()) {
+                player.setTicksFrozen(nextFrozen);
+            }
+        }
+    }
+
+    private static void applyCryogenicEnvironmentFreezing(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            @NotNull DisasterIntensityCategory cat
+    ) {
+        if (DisasterGameRules.getBlockDamageMode(level) == DisasterBlockDamageMode.OFF) {
+            return;
+        }
+        RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 67L));
+        int samplesPerPlayer = switch (cat) {
+            case CAT_IV -> 6;
+            case CAT_III -> 4;
+            case CAT_II -> 2;
+            case CAT_I -> 1;
+        };
+        int maxSnowLayers = cat == DisasterIntensityCategory.CAT_IV ? 2 : 1;
+
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            for (int i = 0; i < samplesPerPlayer; i++) {
+                int bx = player.getBlockX() + rng.nextInt(33) - 16;
+                int bz = player.getBlockZ() + rng.nextInt(33) - 16;
+                if (!level.hasChunk(bx >> 4, bz >> 4)) {
+                    continue;
+                }
+                int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                if (surfY <= level.getMinBuildHeight() + 2 || surfY >= level.getMaxBuildHeight() - 2) {
+                    continue;
+                }
+
+                // 1. Freeze strictly pure exposed water sources (never overwrite waterlogged slabs/stairs/pipes/chests!)
+                BlockPos belowPos = new BlockPos(bx, surfY - 1, bz);
+                BlockState belowState = level.getBlockState(belowPos);
+                if (belowState.is(Blocks.WATER) && belowState.getFluidState().isSource()) {
+                    if (CommonProtection.canBreakBlock(level, belowPos, DisasterDamagePipeline.DISASTER_PROFILE, null)
+                            && CommonProtection.canPlaceBlock(level, belowPos, DisasterDamagePipeline.DISASTER_PROFILE, null)) {
+                        level.setBlock(belowPos, Blocks.ICE.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                    continue;
+                }
+
+                // 2. Deposit thin cryo frost/snow layers in CAT II..IV on natural/non-machine sturdy surfaces
+                if (cat == DisasterIntensityCategory.CAT_I) {
+                    continue;
+                }
+                BlockPos snowPos = new BlockPos(bx, surfY, bz);
+                if (!isExposedToOpenSky(level, snowPos)) {
+                    continue;
+                }
+                if (level.getBlockEntity(belowPos) != null
+                        || !belowState.isFaceSturdy(level, belowPos, Direction.UP)
+                        || !DisasterDamagePipeline.isCarvableNaturalTerrain(belowState)) {
+                    continue;
+                }
+                if (!CommonProtection.canPlaceBlock(level, snowPos, DisasterDamagePipeline.DISASTER_PROFILE, null)) {
+                    continue;
+                }
+                BlockState current = level.getBlockState(snowPos);
+                if (current.isAir()) {
+                    BlockState snow = Blocks.SNOW.defaultBlockState();
+                    if (snow.canSurvive(level, snowPos)) {
+                        level.setBlock(snowPos, snow, Block.UPDATE_CLIENTS);
+                    }
+                } else if (current.is(Blocks.SNOW)) {
+                    int layers = current.getValue(SnowLayerBlock.LAYERS);
+                    if (layers < maxSnowLayers) {
+                        level.setBlock(snowPos, current.setValue(SnowLayerBlock.LAYERS, layers + 1), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
         }
     }
 
@@ -682,30 +1268,101 @@ public final class PlanetaryDisasterManager {
             @NotNull ServerLevel level,
             @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
             @NotNull CoreDisasterEffects.Corrosion corrosion,
+            @NotNull DisasterIntensityCategory cat,
+            @NotNull GCModDifficulty difficulty,
             float effectiveSeverity
     ) {
         RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 17L));
         int armorDamage = Math.max(1, Math.round(corrosion.armorWearRate() * effectiveSeverity));
+        DisasterBlockDamageMode mode = DisasterGameRules.getBlockDamageMode(level);
+        float oxidiseChance = switch (cat) {
+            case CAT_IV -> 0.85F;
+            case CAT_III -> 0.60F;
+            case CAT_II -> 0.35F;
+            case CAT_I -> 0.15F;
+        };
+
         for (ServerPlayer player : level.players()) {
-            if (player.isSpectator() || player.isCreative()) {
+            if (player.isSpectator()) {
                 continue;
             }
-            BlockPos pos = player.blockPosition();
-            if (!level.canSeeSky(pos) || PlayerEnvironmentManager.isInsidePressurizedCabin(player)) {
-                continue;
-            }
-            for (EquipmentSlot slot : ARMOR_SLOTS) {
-                ItemStack armor = player.getItemBySlot(slot);
-                if (!armor.isEmpty() && armor.isDamageableItem()) {
-                    armor.hurtAndBreak(armorDamage, player, slot);
+            if (!player.isCreative() && isPlayerExposedToOpenSky(level, player)) {
+                var env = PlayerEnvironmentManager.evaluateEnvironment(level, player);
+                SuitProtectionProfile suit = SuitProtectionCalculator.calculate(player, level.dimension(), env.ambientTempC(), difficulty);
+                boolean fullAcidSuit = suit.acidProtection() == AcidProtection.FULL && suit.hermeticSeal();
+
+                if (!fullAcidSuit) {
+                    for (EquipmentSlot slot : ARMOR_SLOTS) {
+                        ItemStack armor = player.getItemBySlot(slot);
+                        if (!armor.isEmpty() && armor.isDamageableItem()) {
+                            armor.hurtAndBreak(armorDamage, player, slot);
+                        }
+                    }
+                    // Direct acid sizzle + damage when exposed without full sealed acid-proof suit
+                    if (cat.tier() >= 2 || suit.acidProtection() == AcidProtection.NONE) {
+                        float acidHp = switch (cat) {
+                            case CAT_IV -> 2.0F;
+                            case CAT_III -> 1.5F;
+                            case CAT_II -> 1.0F;
+                            case CAT_I -> 0.5F;
+                        };
+                        player.hurt(level.damageSources().source(GCDamageTypes.SULFURIC_ACID), acidHp);
+                        level.playSound(
+                                null,
+                                player.getX(), player.getY() + 1.0D, player.getZ(),
+                                SoundEvents.FIRE_EXTINGUISH,
+                                SoundSource.WEATHER,
+                                0.45F,
+                                1.55F + rng.nextFloat() * 0.25F
+                        );
+                        level.sendParticles(ACID_VAPOR_BURST, player.getX(), player.getY() + 1.1D, player.getZ(), 4, 0.35D, 0.35D, 0.35D, 0.03D);
+                    }
                 }
             }
+
+            if (mode == DisasterBlockDamageMode.OFF) {
+                continue;
+            }
+
+            // Accelerate exposed copper oxidation safely (skipping double-height doors so halves never desync!)
+            for (int attempt = 0; attempt < 4; attempt++) {
+                int rx = player.getBlockX() + rng.nextInt(19) - 9;
+                int rz = player.getBlockZ() + rng.nextInt(19) - 9;
+                if (!level.hasChunk(rx >> 4, rz >> 4)) {
+                    continue;
+                }
+                int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, rx, rz) - 1;
+                if (surfY <= level.getMinBuildHeight()) {
+                    continue;
+                }
+                BlockPos sample = new BlockPos(rx, surfY, rz);
+                BlockState state = level.getBlockState(sample);
+                if (state.getBlock() instanceof WeatheringCopper copper
+                        && !state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                        && rng.nextFloat() < oxidiseChance
+                        && CommonProtection.canBreakBlock(level, sample, DisasterDamagePipeline.DISASTER_PROFILE, null)) {
+                    copper.getNext(state).ifPresent(nextState -> {
+                        level.setBlock(sample, nextState, Block.UPDATE_ALL);
+                        level.sendParticles(ACID_VAPOR_BURST, sample.getX() + 0.5D, sample.getY() + 1.05D, sample.getZ() + 0.5D, 3, 0.25D, 0.1D, 0.25D, 0.02D);
+                    });
+                }
+            }
+
+            // Direct chemical corrosion on exposed non-resistant blocks
             if (rng.nextFloat() < corrosion.blockCorrosionChance() * effectiveSeverity) {
-                BlockPos sample = pos.offset(rng.nextInt(17) - 8, rng.nextInt(5) - 2, rng.nextInt(17) - 8);
-                if (level.isLoaded(sample) && level.canSeeSky(sample.above())) {
-                    DisasterDamagePipeline.evaluateBlockImpact(
-                            level, sample, inst.disasterId, "corrosion", effectiveSeverity, null
-                    );
+                int rx = player.getBlockX() + rng.nextInt(17) - 8;
+                int rz = player.getBlockZ() + rng.nextInt(17) - 8;
+                if (level.hasChunk(rx >> 4, rz >> 4)) {
+                    int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, rx, rz) - 1;
+                    if (surfY > level.getMinBuildHeight()) {
+                        BlockPos sample = new BlockPos(rx, surfY, rz);
+                        var out = DisasterDamagePipeline.evaluateBlockImpact(
+                                level, sample, inst.disasterId, "corrosion", effectiveSeverity, null
+                        );
+                        if (out == DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                            level.sendParticles(ACID_VAPOR_BURST, sample.getX() + 0.5D, sample.getY() + 0.6D, sample.getZ() + 0.5D, 5, 0.3D, 0.2D, 0.3D, 0.03D);
+                        }
+                    }
                 }
             }
         }
@@ -722,17 +1379,20 @@ public final class PlanetaryDisasterManager {
                 continue;
             }
             BlockPos center = player.blockPosition();
-            for (int attempt = 0; attempt < 4; attempt++) {
-                BlockPos sample = center.offset(rng.nextInt(17) - 8, rng.nextInt(9) - 4, rng.nextInt(17) - 8);
-                if (!level.isLoaded(sample)) {
+            for (int attempt = 0; attempt < 5; attempt++) {
+                BlockPos sample = center.offset(rng.nextInt(19) - 9, rng.nextInt(9) - 4, rng.nextInt(19) - 9);
+                if (!level.isLoaded(sample) || !isExposedToOpenSky(level, sample.above())) {
                     continue;
                 }
                 BlockState state = level.getBlockState(sample);
                 if (DisasterDamagePipeline.isFragileGlass(level, sample, state)) {
-                    DisasterDamagePipeline.evaluateBlockImpact(
+                    var out = DisasterDamagePipeline.evaluateBlockImpact(
                             level, sample, inst.disasterId, "thermal_crack", effectiveSeverity, null
                     );
-                    break;
+                    if (out == DisasterDamagePipeline.ImpactOutcome.DESTROYED) {
+                        level.playSound(null, sample, SoundEvents.GLASS_BREAK, SoundSource.WEATHER, 0.9F, 1.15F);
+                        break;
+                    }
                 }
             }
         }
@@ -745,24 +1405,27 @@ public final class PlanetaryDisasterManager {
             float effectiveSeverity
     ) {
         float wearAmount = Math.max(0.25F, extraWearFactor * 0.75F * effectiveSeverity);
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        Set<Long> visitedChunks = ConcurrentHashMap.newKeySet();
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) {
                 continue;
             }
             BlockPos center = player.blockPosition();
-            for (int dx = -10; dx <= 10; dx += 2) {
-                for (int dy = -4; dy <= 4; dy += 2) {
-                    for (int dz = -10; dz <= 10; dz += 2) {
-                        cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                        if (!level.isLoaded(cursor) || !level.canSeeSky(cursor.above())) {
+            int baseCx = center.getX() >> 4;
+            int baseCz = center.getZ() >> 4;
+            for (int cx = baseCx - 1; cx <= baseCx + 1; cx++) {
+                for (int cz = baseCz - 1; cz <= baseCz + 1; cz++) {
+                    long chunkKey = (((long) cx) << 32) ^ (cz & 0xFFFFFFFFL);
+                    if (!visitedChunks.add(chunkKey) || !level.hasChunk(cx, cz)) {
+                        continue;
+                    }
+                    LevelChunk chunk = level.getChunk(cx, cz);
+                    for (BlockEntity be : chunk.getBlockEntities().values()) {
+                        BlockPos pos = be.getBlockPos();
+                        if (pos.distSqr(center) > 256.0D || !isExposedToOpenSky(level, pos.above())) {
                             continue;
                         }
-                        BlockEntity be = level.getBlockEntity(cursor);
-                        if (be == null) {
-                            continue;
-                        }
-                        WearableBlock wearable = WearableBlock.LOOKUP.find(level, cursor, level.getBlockState(cursor), be, null);
+                        WearableBlock wearable = WearableBlock.LOOKUP.find(level, pos, level.getBlockState(pos), be, null);
                         if (wearable != null) {
                             wearable.applyWear(wearAmount, difficulty);
                         }
@@ -772,7 +1435,7 @@ public final class PlanetaryDisasterManager {
         }
     }
 
-    // ---- Cross-system Query Modifiers (called by Solar Panels, Oxygen Collectors, Environment, Telemetry, LaunchQuery) ----
+    // ---- Cross-system Query Modifiers (scaled smoothly by inst.intensityScale CAT I..IV) ----
 
     public static double getSolarOutputMultiplier(@NotNull ServerLevel level) {
         double mult = 1.0D;
@@ -787,7 +1450,12 @@ public final class PlanetaryDisasterManager {
             }
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.SolarOutput solar) {
-                    mult *= Mth.clamp(solar.multiplier(), 0.0F, 2.0F);
+                    // Exponential optical depth scaling: base 0.20 -> CAT I ~0.38, CAT II 0.20, CAT III ~0.12, CAT IV ~0.06
+                    double base = Mth.clamp(solar.multiplier(), 0.02F, 2.0F);
+                    double scaled = base < 1.0D
+                            ? Math.pow(base, inst.intensityScale)
+                            : 1.0D + (base - 1.0D) * inst.intensityScale;
+                    mult *= Mth.clamp(scaled, 0.04D, 2.0D);
                 }
             }
         }
@@ -807,7 +1475,9 @@ public final class PlanetaryDisasterManager {
             }
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.CollectorClog clog) {
-                    mult *= Mth.clamp(clog.efficiencyMultiplier(), 0.0F, 1.0F);
+                    double base = Mth.clamp(clog.efficiencyMultiplier(), 0.05F, 1.0F);
+                    double scaled = Math.pow(base, inst.intensityScale);
+                    mult *= Mth.clamp(scaled, 0.08D, 1.0D);
                 }
             }
         }
@@ -827,7 +1497,7 @@ public final class PlanetaryDisasterManager {
             }
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.RadiationDose rad) {
-                    added += Math.max(0.0F, rad.addedMSvPerHour());
+                    added += Math.max(0.0F, rad.addedMSvPerHour()) * inst.intensityScale;
                 }
             }
         }
@@ -847,7 +1517,7 @@ public final class PlanetaryDisasterManager {
             }
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.TemperatureOffset temp) {
-                    offset += temp.deltaCelsius();
+                    offset += temp.deltaCelsius() * inst.intensityScale;
                 }
             }
         }
@@ -867,7 +1537,8 @@ public final class PlanetaryDisasterManager {
             }
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.ThermalLoad load) {
-                    mult *= Math.max(1.0F, load.multiplier());
+                    float scaled = 1.0F + Math.max(0.0F, load.multiplier() - 1.0F) * inst.intensityScale;
+                    mult *= Math.max(1.0F, scaled);
                 }
             }
         }
@@ -887,7 +1558,8 @@ public final class PlanetaryDisasterManager {
             }
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.TelemetryBlackout blackout) {
-                    mult = Math.max(mult, blackout.scienceBonusMultiplier());
+                    float scaled = 1.0F + Math.max(0.0F, blackout.scienceBonusMultiplier() - 1.0F) * inst.intensityScale;
+                    mult = Math.max(mult, scaled);
                 }
             }
         }
@@ -905,8 +1577,10 @@ public final class PlanetaryDisasterManager {
                 continue;
             }
             for (DisasterEffect effect : def.effects()) {
-                if (effect instanceof CoreDisasterEffects.TelemetryBlackout blackout && blackout.blocksLaunch()) {
-                    return true;
+                if (effect instanceof CoreDisasterEffects.TelemetryBlackout blackout) {
+                    if (blackout.blocksLaunch() || DisasterIntensityCategory.fromScale(inst.intensityScale) == DisasterIntensityCategory.CAT_IV) {
+                        return true;
+                    }
                 }
             }
         }
@@ -1061,11 +1735,11 @@ public final class PlanetaryDisasterManager {
             skyEffect = def.skyEffect().orElse(DisasterSyncPayload.NONE_ID);
             for (DisasterEffect effect : def.effects()) {
                 if (effect instanceof CoreDisasterEffects.GroundShake gs && primary.phase == DisasterPhase.ACTIVE) {
-                    shake = Math.max(shake, gs.intensity());
+                    shake = Math.max(shake, gs.intensity() * primary.intensityScale);
                 } else if (effect instanceof CoreDisasterEffects.EntityForce ef) {
-                    windStrength = Math.max(windStrength, (float) Math.hypot(ef.forceX(), ef.forceZ()) * 25.0F);
+                    windStrength = Math.max(windStrength, (float) Math.hypot(ef.forceX(), ef.forceZ()) * 28.0F * primary.intensityScale);
                 } else if (effect instanceof CoreDisasterEffects.ThermalLoad || effect instanceof CoreDisasterEffects.Corrosion) {
-                    windStrength = Math.max(windStrength, 0.75F);
+                    windStrength = Math.max(windStrength, 0.72F * primary.intensityScale);
                 }
             }
         }
@@ -1084,9 +1758,10 @@ public final class PlanetaryDisasterManager {
                 rem,
                 total,
                 intensity,
+                primary.intensityScale,
                 primary.windAngleRad,
-                Mth.clamp(windStrength, 0.0F, 1.5F),
-                shake,
+                Mth.clamp(windStrength, 0.0F, 1.85F),
+                Mth.clamp(shake, 0.0F, 1.65F),
                 elapsedActive,
                 skyEffect,
                 orbital
@@ -1097,19 +1772,18 @@ public final class PlanetaryDisasterManager {
             @NotNull ServerLevel level,
             @NotNull ResourceLocation disasterId,
             @NotNull DisasterSeverity severity,
+            float intensityScale,
             @NotNull DisasterPhase phase,
             int ticks
     ) {
         int seconds = Math.max(1, ticks / 20);
-        ChatFormatting color = switch (severity) {
-            case EXTREME -> ChatFormatting.RED;
-            case HIGH -> ChatFormatting.GOLD;
-            case MODERATE -> ChatFormatting.YELLOW;
-        };
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
         String key = phase == DisasterPhase.WARNING
                 ? "message.galacticraft.disaster.warning"
                 : "message.galacticraft.disaster.started";
-        Component msg = Component.translatable(key, disasterDisplayName(disasterId), seconds).withStyle(color);
+        Component titleWithCat = disasterDisplayName(disasterId).copy()
+                .append(Component.literal(" [" + cat.badgeLabel() + "]").withStyle(cat.chatColor()));
+        Component msg = Component.translatable(key, titleWithCat, seconds).withStyle(cat.chatColor());
         for (ServerPlayer player : level.players()) {
             player.displayClientMessage(msg, false);
         }

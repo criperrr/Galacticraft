@@ -189,19 +189,18 @@ public final class EnvironmentHudOverlay {
             return;
         }
         dev.galacticraft.api.disaster.DisasterSeverity severity = dev.galacticraft.api.disaster.DisasterSeverity.byId(disaster.severityOrdinal());
-        int accent = switch (severity) {
-            case EXTREME -> GCGuiTheme.CORAL;
-            case HIGH -> GCGuiTheme.AMBER;
-            case MODERATE -> GCGuiTheme.CYAN;
-        };
+        dev.galacticraft.mod.disaster.DisasterIntensityCategory cat =
+                dev.galacticraft.mod.disaster.DisasterIntensityCategory.fromScale(disaster.intensityScale());
+        int accent = cat.argbColor();
         boolean pulse = phase == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE
-                && severity == dev.galacticraft.api.disaster.DisasterSeverity.EXTREME
+                && (cat.tier() >= 3 || severity == dev.galacticraft.api.disaster.DisasterSeverity.EXTREME)
                 && GCGuiAnimator.pulse(animSeconds, 4.0F) > 0.5F;
         Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
         int secs = Math.max(1, disaster.ticksRemaining() / 20);
         Component label;
         if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
-            label = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ") + name.getString());
+            label = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ")
+                    + cat.badgeLabel() + " " + name.getString());
         } else {
             String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
                     ? "hud.galacticraft.disaster.warning"
@@ -209,9 +208,10 @@ public final class EnvironmentHudOverlay {
             Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
                     ? "hud.galacticraft.disaster.sat"
                     : "hud.galacticraft.disaster.local");
-            label = Component.translatable(key, name, secs).append(Component.literal(" [" + badge.getString() + "]"));
+            label = Component.translatable(key, name, secs)
+                    .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
         }
-        int pillW = Math.max(122, Math.min(248, font.width(label) + 20));
+        int pillW = Math.max(140, Math.min(286, font.width(label) + 22));
         int x = (screenW - pillW) / 2;
         int y = 6;
         drawPill(graphics, x, y, pillW, 16, accent, true, pulse);

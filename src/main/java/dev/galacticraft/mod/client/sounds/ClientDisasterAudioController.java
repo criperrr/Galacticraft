@@ -96,10 +96,40 @@ public final class ClientDisasterAudioController {
         if (dist > 128.0D * 128.0D) {
             return;
         }
-        float atten = (float) Mth.clamp(1.0D - Math.sqrt(dist) / 128.0D, 0.15D, 1.0D);
-        float vol = Mth.clamp((0.55F + scale * 0.10F) * atten, 0.10F, 0.90F);
-        float pitch = Mth.clamp(1.05F - scale * 0.08F, 0.65F, 1.10F);
+        float atten = (float) Mth.clamp(1.0D - Math.sqrt(dist) / (128.0D + scale * 12.0D), 0.15D, 1.0D);
+        float vol = Mth.clamp((0.55F + scale * 0.09F) * atten, 0.12F, 0.98F);
+        float pitch = Mth.clamp(1.08F - scale * 0.075F, 0.55F, 1.12F);
         mc.getSoundManager().play(new OneShotDisasterSound(GCSounds.DISASTER_IMPACT_THUD, vol, pitch));
+    }
+
+    public static void playEmArc(double x, double y, double z, float scale) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.getSoundManager() == null) {
+            return;
+        }
+        double dist = mc.player.distanceToSqr(x, y, z);
+        if (dist > 110.0D * 110.0D) {
+            return;
+        }
+        float atten = (float) Mth.clamp(1.0D - Math.sqrt(dist) / 110.0D, 0.12D, 1.0D);
+        float vol = Mth.clamp(0.52F * Mth.clamp(scale, 0.6F, 1.5F) * atten, 0.08F, 0.85F);
+        float pitch = 0.88F + (mc.level != null ? mc.level.random.nextFloat() * 0.24F : 0.12F);
+        mc.getSoundManager().play(new OneShotDisasterSound(GCSounds.DISASTER_EM_ARC, vol, pitch));
+    }
+
+    public static void playDistantThunder(double x, double y, double z, float scale) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.getSoundManager() == null) {
+            return;
+        }
+        double dist = mc.player.distanceToSqr(x, y, z);
+        if (dist > 160.0D * 160.0D) {
+            return;
+        }
+        float atten = (float) Mth.clamp(1.0D - Math.sqrt(dist) / 160.0D, 0.18D, 1.0D);
+        float vol = Mth.clamp(0.60F * Mth.clamp(scale, 0.7F, 1.5F) * atten, 0.14F, 0.92F);
+        float pitch = 0.78F + (mc.level != null ? mc.level.random.nextFloat() * 0.18F : 0.08F);
+        mc.getSoundManager().play(new OneShotDisasterSound(GCSounds.DISASTER_DISTANT_THUNDER, vol, pitch));
     }
 
     public static void clientTick(
@@ -107,6 +137,7 @@ public final class ClientDisasterAudioController {
             @Nullable DisasterSyncPayload data,
             @NotNull DisasterVisualProfile profile,
             float intensity,
+            float intensityScale,
             float shelterFactor,
             float gustFactor
     ) {
@@ -144,10 +175,11 @@ public final class ClientDisasterAudioController {
             default -> 0.0F;
         };
 
-        float targetVol = Mth.clamp(baseGain * intensity * shelterGain * Mth.clamp(gustFactor, 0.75F, 1.25F), 0.01F, 0.95F);
+        float catGain = Mth.clamp(0.70F + 0.30F * intensityScale, 0.55F, 1.30F);
+        float targetVol = Mth.clamp(baseGain * catGain * intensity * shelterGain * Mth.clamp(gustFactor, 0.75F, 1.25F), 0.01F, 0.98F);
         float targetPitch = profile.audioStructuralConduction()
-                ? Mth.clamp(0.88F + intensity * 0.16F, 0.80F, 1.15F)
-                : Mth.clamp(Mth.lerp(shelterFactor, 0.92F + (gustFactor - 1.0F) * 0.24F, 0.74F), 0.65F, 1.25F);
+                ? Mth.clamp(0.86F + intensity * 0.12F + (intensityScale - 1.0F) * 0.08F, 0.75F, 1.18F)
+                : Mth.clamp(Mth.lerp(shelterFactor, 0.90F + (gustFactor - 1.0F) * 0.26F + (intensityScale - 1.0F) * 0.08F, 0.72F), 0.64F, 1.28F);
         activeLoop.updateTargets(targetVol, targetPitch);
     }
 

@@ -45,6 +45,7 @@ public record DisasterSyncPayload(
         int ticksRemaining,
         int totalTicks,
         float intensity,
+        float intensityScale,
         float windAngleRad,
         float windStrength,
         float shakeIntensity,
@@ -70,13 +71,14 @@ public record DisasterSyncPayload(
                     int rem = buf.readVarInt();
                     int total = buf.readVarInt();
                     float intensity = buf.readFloat();
+                    float intensityScale = buf.readFloat();
                     float windAngle = buf.readFloat();
                     float windStrength = buf.readFloat();
                     float shake = buf.readFloat();
                     int elapsed = buf.readVarInt();
                     ResourceLocation sky = buf.readResourceLocation();
                     boolean orbital = buf.readBoolean();
-                    return new DisasterSyncPayload(has, id, sev, phase, rem, total, intensity, windAngle, windStrength, shake, elapsed, sky, orbital);
+                    return new DisasterSyncPayload(has, id, sev, phase, rem, total, intensity, intensityScale, windAngle, windStrength, shake, elapsed, sky, orbital);
                 }
 
                 @Override
@@ -88,6 +90,7 @@ public record DisasterSyncPayload(
                     buf.writeVarInt(value.ticksRemaining);
                     buf.writeVarInt(value.totalTicks);
                     buf.writeFloat(value.intensity);
+                    buf.writeFloat(value.intensityScale);
                     buf.writeFloat(value.windAngleRad);
                     buf.writeFloat(value.windStrength);
                     buf.writeFloat(value.shakeIntensity);
@@ -98,7 +101,7 @@ public record DisasterSyncPayload(
             };
 
     public static @NotNull DisasterSyncPayload clear() {
-        return new DisasterSyncPayload(false, NONE_ID, (byte) 0, (byte) 0, 0, 0, 0.0F, 0.0F, 0.0F, 0.0F, 0, NONE_ID, false);
+        return new DisasterSyncPayload(false, NONE_ID, (byte) 0, (byte) 0, 0, 0, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0, NONE_ID, false);
     }
 
     @Override

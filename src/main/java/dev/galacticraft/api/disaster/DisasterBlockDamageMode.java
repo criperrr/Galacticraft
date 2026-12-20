@@ -33,9 +33,11 @@ import org.jetbrains.annotations.NotNull;
 public enum DisasterBlockDamageMode implements StringRepresentable {
     /** Disasters and meteors never destroy blocks. */
     OFF("off"),
-    /** Disasters only fracture fragile unreinforced glass blocks (default multiplayer-safe mode). */
+    /** Disasters only fracture fragile unreinforced glass blocks. */
     GLASS_ONLY("glass_only"),
-    /** Disasters can destroy non-resistant terrain and structures while still protecting inventory block entities and claims. */
+    /** Disasters carve natural planetary terrain and fracture fragile glass while sparing player structures, claims, and block entities (default). */
+    TERRAIN_AND_GLASS("terrain_and_glass"),
+    /** Disasters can destroy non-resistant terrain and structures while still protecting block entities and claims. */
     FULL("full");
 
     private final String serializedName;

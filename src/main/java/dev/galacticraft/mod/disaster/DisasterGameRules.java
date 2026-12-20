@@ -41,7 +41,7 @@ public final class DisasterGameRules {
             GameRuleRegistry.register(
                     "gcDisasterBlockDamage",
                     GameRules.Category.MISC,
-                    GameRuleFactory.createEnumRule(DisasterBlockDamageMode.GLASS_ONLY)
+                    GameRuleFactory.createEnumRule(DisasterBlockDamageMode.TERRAIN_AND_GLASS)
             );
 
     public static @NotNull DisasterBlockDamageMode getBlockDamageMode(@NotNull ServerLevel level) {

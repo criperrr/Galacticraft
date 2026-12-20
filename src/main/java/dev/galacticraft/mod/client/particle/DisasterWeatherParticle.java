@@ -74,11 +74,11 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
                 this.rCol = 0.82F + this.random.nextFloat() * 0.14F;
                 this.gCol = 0.46F + this.random.nextFloat() * 0.12F;
                 this.bCol = 0.24F + this.random.nextFloat() * 0.08F;
-                this.quadSize = 0.32F + this.random.nextFloat() * 0.42F;
-                this.lifetime = 26 + this.random.nextInt(26);
+                this.quadSize = 0.44F + this.random.nextFloat() * 0.48F;
+                this.lifetime = 18 + this.random.nextInt(16);
                 this.gravity = 0.015F;
-                this.baseAlpha = 0.44F + this.random.nextFloat() * 0.22F;
-                this.windCoupling = 0.16F;
+                this.baseAlpha = 0.46F + this.random.nextFloat() * 0.22F;
+                this.windCoupling = 0.18F;
                 this.emissive = false;
             }
             case CRYO_CRYSTAL -> {

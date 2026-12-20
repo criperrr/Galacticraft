@@ -27,6 +27,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.galacticraft.api.disaster.DisasterPhase;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.client.model.GCRenderTypes;
+import dev.galacticraft.mod.disaster.DisasterIntensityCategory;
 import dev.galacticraft.mod.events.GCGasGiantAtmosphereHandler;
 import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
@@ -57,10 +58,31 @@ import java.util.Random;
  */
 @Environment(EnvType.CLIENT)
 public final class PlanetaryDisasterWorldRenderer {
-    private static final int MAX_VFX_EVENTS = 24;
-    private static final int BOLIDE_POOL_SIZE = 28;
+    private static final int MAX_VFX_EVENTS = 28;
+    private static final int BOLIDE_POOL_SIZE = 44;
     private static final int CANOPY_HALF = 8;
     private static final float CANOPY_CELL = 18.0F;
+
+    // Precomputed unit-hemisphere lookup tables for zero-allocation meteor fireball domes
+    private static final int DOME_RINGS = 4;
+    private static final int DOME_SEGS = 12;
+    private static final float[] DOME_RING_Y = new float[DOME_RINGS + 1];
+    private static final float[] DOME_RING_R = new float[DOME_RINGS + 1];
+    private static final float[] DOME_SEG_COS = new float[DOME_SEGS + 1];
+    private static final float[] DOME_SEG_SIN = new float[DOME_SEGS + 1];
+
+    static {
+        for (int r = 0; r <= DOME_RINGS; r++) {
+            double elev = (r * Math.PI * 0.5D) / DOME_RINGS;
+            DOME_RING_Y[r] = (float) Math.sin(elev);
+            DOME_RING_R[r] = (float) Math.cos(elev);
+        }
+        for (int s = 0; s <= DOME_SEGS; s++) {
+            double ang = (s * Math.PI * 2.0D) / DOME_SEGS;
+            DOME_SEG_COS[s] = (float) Math.cos(ang);
+            DOME_SEG_SIN[s] = (float) Math.sin(ang);
+        }
+    }
 
     private static final class ActiveVfx {
         final byte kind;
@@ -122,7 +144,8 @@ public final class PlanetaryDisasterWorldRenderer {
         }
         int maxAge = switch (payload.eventKind()) {
             case DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM -> 14;
-            case DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE -> 18;
+            case DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE -> 22 + Math.round(Mth.clamp(payload.scale(), 1.0F, 7.0F) * 2.0F);
+            case DisasterEventVfxPayload.KIND_DUST_LIGHTNING, DisasterEventVfxPayload.KIND_ACID_LIGHTNING -> 10;
             default -> 9;
         };
         long seed = Double.doubleToLongBits(payload.x1() * 31.0D + payload.z2() * 17.0D) ^ System.nanoTime();
@@ -141,7 +164,8 @@ public final class PlanetaryDisasterWorldRenderer {
             @NotNull LocalPlayer player,
             @Nullable DisasterSyncPayload data,
             @NotNull DisasterVisualProfile profile,
-            float intensity
+            float intensity,
+            float intensityScale
     ) {
         Iterator<ActiveVfx> it = ACTIVE_VFX.iterator();
         while (it.hasNext()) {
@@ -155,19 +179,27 @@ public final class PlanetaryDisasterWorldRenderer {
                 && intensity > 0.05F
                 && data != null
                 && DisasterPhase.byId(data.phaseOrdinal()) != DisasterPhase.NONE;
-        for (SkyBolide b : BOLIDES) {
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
+        int activeCap = switch (cat) {
+            case CAT_IV -> 42;
+            case CAT_III -> 32;
+            case CAT_II -> 22;
+            case CAT_I -> 12;
+        };
+        for (int i = 0; i < BOLIDES.length; i++) {
+            SkyBolide b = BOLIDES[i];
             if (b.active) {
                 b.azimuth += b.speedAz;
                 b.startElev -= b.speedEl;
                 if (++b.age >= b.maxAge || b.startElev < 0.06F) {
                     b.active = false;
                 }
-            } else if (spawnBolides && level.random.nextFloat() < 0.09F * intensity) {
+            } else if (i < activeCap && spawnBolides && level.random.nextFloat() < 0.095F * intensity * intensityScale) {
                 b.active = true;
                 b.azimuth = level.random.nextFloat() * Mth.TWO_PI;
-                b.startElev = 0.35F + level.random.nextFloat() * 0.95F;
-                b.speedAz = (level.random.nextFloat() - 0.5F) * 0.045F;
-                b.speedEl = 0.018F + level.random.nextFloat() * 0.028F;
+                b.startElev = 0.32F + level.random.nextFloat() * 0.98F;
+                b.speedAz = (level.random.nextFloat() - 0.5F) * 0.048F;
+                b.speedEl = 0.018F + level.random.nextFloat() * 0.030F;
                 b.age = 0;
                 b.maxAge = 14 + level.random.nextInt(18);
                 b.brightness = 0.65F + level.random.nextFloat() * 0.35F;
@@ -184,6 +216,7 @@ public final class PlanetaryDisasterWorldRenderer {
         }
 
         float intensity = ClientDisasterAtmosphere.getSmoothedIntensity();
+        float intensityScale = ClientDisasterAtmosphere.getSmoothedIntensityScale();
         DisasterVisualProfile profile = ClientDisasterAtmosphere.getProfile();
         boolean hasEvents = !ACTIVE_VFX.isEmpty();
         if (intensity <= 0.005F && !hasEvents) {
@@ -203,16 +236,16 @@ public final class PlanetaryDisasterWorldRenderer {
                 && profile.hasStormCanopy()
                 && camY < Constant.ATMOSPHERE_EXIT_END
                 && !GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())) {
-            renderStormCanopy(consumers, matrix, level, camX, camY, camZ, timeSec, partialTick, profile, intensity);
+            renderStormCanopy(consumers, matrix, level, camX, camY, camZ, timeSec, partialTick, profile, intensity, intensityScale);
         }
 
-        // 2. Additive emissive phenomena (CME aurora curtains, sky bolides, deflector beams, shockwaves, EM arcs)
+        // 2. Additive emissive phenomena
         boolean anyAdditive = hasEvents
                 || (intensity > 0.01F && (profile.hasCmeAurora() || profile.hasSkyBolides()));
         if (anyAdditive) {
             VertexConsumer addBuf = consumers.getBuffer(RenderType.lightning());
             if (intensity > 0.01F && profile.hasCmeAurora()) {
-                renderCmeAuroraCurtains(addBuf, matrix, timeSec, intensity);
+                renderCmeAuroraCurtains(addBuf, matrix, timeSec, intensity, intensityScale);
             }
             if (intensity > 0.01F && profile.hasSkyBolides()) {
                 renderSkyBolides(addBuf, matrix, partialTick, intensity);
@@ -222,9 +255,14 @@ public final class PlanetaryDisasterWorldRenderer {
                     if (vfx.kind == DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM) {
                         renderDeflectorBeam(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
                     } else if (vfx.kind == DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE) {
-                        renderShockwaveRing(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
+                        renderMeteorImpactVfx(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
                     } else if (vfx.kind == DisasterEventVfxPayload.KIND_EM_ARC) {
-                        renderEmArc(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
+                        renderJaggedBolt(addBuf, matrix, vfx, camX, camY, camZ, partialTick, 6, 0.06F, 0.38F, 0.62F, 0.88F, 1.0F);
+                    } else if (vfx.kind == DisasterEventVfxPayload.KIND_DUST_LIGHTNING) {
+                        renderJaggedBolt(addBuf, matrix, vfx, camX, camY, camZ, partialTick, 10, 0.24F, 1.9F, 1.0F, 0.68F, 0.42F);
+                        renderJaggedBolt(addBuf, matrix, vfx, camX, camY, camZ, partialTick, 10, 0.09F, 1.9F, 1.0F, 0.94F, 0.88F);
+                    } else if (vfx.kind == DisasterEventVfxPayload.KIND_ACID_LIGHTNING) {
+                        renderJaggedBolt(addBuf, matrix, vfx, camX, camY, camZ, partialTick, 9, 0.28F, 2.4F, 0.72F, 1.0F, 0.35F);
                     }
                 }
             }
@@ -242,7 +280,8 @@ public final class PlanetaryDisasterWorldRenderer {
             float timeSec,
             float partialTick,
             @NotNull DisasterVisualProfile profile,
-            float intensity
+            float intensity,
+            float intensityScale
     ) {
         double worldCanopyY = Mth.clamp(ClientDisasterAtmosphere.getSurfaceAnchorY() + 34.0D, 96.0D, 148.0D);
         float spaceFade = camY <= Constant.ATMOSPHERE_FADE_START
@@ -255,12 +294,12 @@ public final class PlanetaryDisasterWorldRenderer {
         float celestialAngle = level.getTimeOfDay(partialTick);
         float starBright = Mth.clamp(1.0F - (Mth.cos(celestialAngle * Mth.TWO_PI) * 2.0F + 0.25F), 0.0F, 1.0F);
         float dayLight = Mth.lerp(starBright, 1.0F, 0.26F);
-        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.45F;
+        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.50F;
 
         float r = Mth.clamp(profile.canopyR() * dayLight + flash, 0.0F, 1.0F);
         float g = Mth.clamp(profile.canopyG() * dayLight + flash, 0.0F, 1.0F);
         float b = Mth.clamp(profile.canopyB() * dayLight + flash * 1.1F, 0.0F, 1.0F);
-        float baseAlpha = profile.canopyAlpha() * intensity * spaceFade;
+        float baseAlpha = Mth.clamp(profile.canopyAlpha() * (0.76F + 0.24F * intensityScale) * intensity * spaceFade, 0.0F, 0.78F);
 
         double driftX = ClientDisasterAtmosphere.getWindVelX() * timeSec * 5.5D;
         double driftZ = ClientDisasterAtmosphere.getWindVelZ() * timeSec * 5.5D;
@@ -285,7 +324,7 @@ public final class PlanetaryDisasterWorldRenderer {
                 float radialFade = 1.0F - (dist / maxRadius);
                 radialFade = radialFade * radialFade;
                 float wave = 0.65F + 0.35F * Mth.sin((float) (wx0 * 0.045D + wz0 * 0.035D + timeSec * 0.6D));
-                float alpha = Mth.clamp(baseAlpha * radialFade * wave, 0.0F, 0.72F);
+                float alpha = Mth.clamp(baseAlpha * radialFade * wave, 0.0F, 0.78F);
                 if (alpha < 0.01F) {
                     continue;
                 }
@@ -307,29 +346,47 @@ public final class PlanetaryDisasterWorldRenderer {
         }
     }
 
+    /**
+     * Multi-spectral CME Aurora curtains (3..6 ribbons across CAT I..IV) constrained inside
+     * radius 72..142 blocks so they never get clipped by low render distances.
+     */
     private static void renderCmeAuroraCurtains(
             @NotNull VertexConsumer buf,
             @NotNull Matrix4f matrix,
             float timeSec,
-            float intensity
+            float intensity,
+            float intensityScale
     ) {
-        int ribbons = 4;
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
+        int ribbons = switch (cat) {
+            case CAT_IV -> 6;
+            case CAT_III -> 5;
+            case CAT_II -> 4;
+            case CAT_I -> 3;
+        };
+        float peakAlpha = switch (cat) {
+            case CAT_IV -> 0.58F;
+            case CAT_III -> 0.48F;
+            case CAT_II -> 0.38F;
+            case CAT_I -> 0.25F;
+        };
         int segs = 32;
         for (int r = 0; r < ribbons; r++) {
-            float radius = 95.0F + r * 24.0F;
-            float baseY = 44.0F + r * 11.0F;
-            float height = 38.0F + (r % 2) * 14.0F;
-            float arcStart = -1.9F + r * 0.55F;
-            float arcSpan = 2.6F;
-            float phase = r * 1.45F;
+            float radius = 74.0F + r * 12.5F; // 74 .. 136.5 blocks (safe at 6-8 chunk render distance!)
+            float baseY = 38.0F + r * 7.5F;
+            float height = 34.0F + (r % 2) * 14.0F + (cat.tier() * 3.0F);
+            float arcStart = -2.35F + r * 0.48F;
+            float arcSpan = 2.9F + cat.tier() * 0.22F;
+            float phase = r * 1.35F;
 
-            // Spectral CME aurora colors: crimson -> vibrant magenta -> ionized cyan
-            float lowR = r % 2 == 0 ? 0.95F : 0.25F;
-            float lowG = r % 2 == 0 ? 0.22F : 0.85F;
-            float lowB = r % 2 == 0 ? 0.68F : 0.96F;
-            float hiR = 0.88F;
-            float hiG = 0.16F;
-            float hiB = 0.42F;
+            // Authentic 557.7nm oxygen green, 630nm crimson, and ionized violet-cyan bands
+            int palette = r % 3;
+            float lowR = palette == 0 ? 0.20F : (palette == 1 ? 0.95F : 0.30F);
+            float lowG = palette == 0 ? 0.92F : (palette == 1 ? 0.24F : 0.78F);
+            float lowB = palette == 0 ? 0.56F : (palette == 1 ? 0.68F : 1.00F);
+            float hiR = palette == 0 ? 0.62F : 0.90F;
+            float hiG = palette == 0 ? 0.20F : 0.14F;
+            float hiB = palette == 0 ? 0.85F : 0.48F;
 
             for (int i = 0; i < segs; i++) {
                 float u0 = (float) i / (float) segs;
@@ -337,16 +394,16 @@ public final class PlanetaryDisasterWorldRenderer {
                 float a0 = arcStart + u0 * arcSpan;
                 float a1 = arcStart + u1 * arcSpan;
 
-                float und0 = Mth.sin(u0 * 9.0F + timeSec * 0.85F + phase) * 8.5F;
-                float und1 = Mth.sin(u1 * 9.0F + timeSec * 0.85F + phase) * 8.5F;
+                float und0 = Mth.sin(u0 * 9.5F + timeSec * 0.90F + phase) * 7.5F;
+                float und1 = Mth.sin(u1 * 9.5F + timeSec * 0.90F + phase) * 7.5F;
 
                 float fade0 = Mth.sin(u0 * Mth.PI);
                 float fade1 = Mth.sin(u1 * Mth.PI);
-                float ray0 = 0.62F + 0.38F * Mth.sin(u0 * 24.0F - timeSec * 1.8F + phase);
-                float ray1 = 0.62F + 0.38F * Mth.sin(u1 * 24.0F - timeSec * 1.8F + phase);
+                float ray0 = 0.58F + 0.42F * Mth.sin(u0 * 26.0F - timeSec * 1.9F + phase);
+                float ray1 = 0.58F + 0.42F * Mth.sin(u1 * 26.0F - timeSec * 1.9F + phase);
 
-                float alpha0 = intensity * 0.34F * fade0 * fade0 * ray0;
-                float alpha1 = intensity * 0.34F * fade1 * fade1 * ray1;
+                float alpha0 = intensity * peakAlpha * fade0 * fade0 * ray0;
+                float alpha1 = intensity * peakAlpha * fade1 * fade1 * ray1;
                 if (alpha0 < 0.005F && alpha1 < 0.005F) {
                     continue;
                 }
@@ -374,7 +431,7 @@ public final class PlanetaryDisasterWorldRenderer {
             float partialTick,
             float intensity
     ) {
-        float skyRadius = 155.0F;
+        float skyRadius = 148.0F;
         for (SkyBolide b : BOLIDES) {
             if (!b.active) {
                 continue;
@@ -387,8 +444,8 @@ public final class PlanetaryDisasterWorldRenderer {
             }
             float az = b.azimuth + b.speedAz * partialTick;
             float el = b.startElev - b.speedEl * partialTick;
-            float tailAz = az - b.speedAz * 5.5F;
-            float tailEl = el + b.speedEl * 5.5F;
+            float tailAz = az - b.speedAz * 6.0F;
+            float tailEl = el + b.speedEl * 6.0F;
 
             float hx = Mth.cos(el) * Mth.cos(az) * skyRadius;
             float hy = Mth.sin(el) * skyRadius;
@@ -398,9 +455,8 @@ public final class PlanetaryDisasterWorldRenderer {
             float ty = Mth.sin(tailEl) * skyRadius;
             float tz = Mth.cos(tailEl) * Mth.sin(tailAz) * skyRadius;
 
-            // Thin perpendicular ribbon width in sky
-            float px = -Mth.sin(az) * 0.75F;
-            float pz = Mth.cos(az) * 0.75F;
+            float px = -Mth.sin(az) * 0.80F;
+            float pz = Mth.cos(az) * 0.80F;
 
             buf.addVertex(matrix, hx - px, hy, hz - pz).setColor(1.0F, 0.94F, 0.78F, alpha);
             buf.addVertex(matrix, hx + px, hy, hz + pz).setColor(1.0F, 0.94F, 0.78F, alpha);
@@ -427,16 +483,18 @@ public final class PlanetaryDisasterWorldRenderer {
         float y2 = (float) (vfx.y2 - camY);
         float z2 = (float) (vfx.z2 - camZ);
 
-        // Dual crossed beam ribbons (outer cyan halo + bright white core)
-        emitCrossedBeam(buf, matrix, x1, y1, z1, x2, y2, z2, 0.28F * life, 0.18F, 0.85F, 1.0F, 0.65F * life);
-        emitCrossedBeam(buf, matrix, x1, y1, z1, x2, y2, z2, 0.10F * life, 0.92F, 0.98F, 1.0F, 0.95F * life);
+        emitCrossedBeam(buf, matrix, x1, y1, z1, x2, y2, z2, 0.30F * life, 0.18F, 0.85F, 1.0F, 0.65F * life);
+        emitCrossedBeam(buf, matrix, x1, y1, z1, x2, y2, z2, 0.11F * life, 0.92F, 0.98F, 1.0F, 0.95F * life);
 
-        // Expanding plasma intercept ring around target point
-        float ringR = 0.6F + (1.0F - life) * 4.2F;
+        float ringR = 0.6F + (1.0F - life) * 4.6F;
         emitHorizontalRing(buf, matrix, x2, y2, z2, ringR, ringR + 0.55F, 0.35F, 0.92F, 1.0F, 0.80F * life);
     }
 
-    private static void renderShockwaveRing(
+    /**
+     * Renders an expanding 3D incandescent fireball hemisphere + dual elevated shockwave rings
+     * scaled to meteor size class (1..7) with Iris bloom-safe additive alpha.
+     */
+    private static void renderMeteorImpactVfx(
             @NotNull VertexConsumer buf,
             @NotNull Matrix4f matrix,
             @NotNull ActiveVfx vfx,
@@ -448,43 +506,95 @@ public final class PlanetaryDisasterWorldRenderer {
         if (life <= 0.01F) {
             return;
         }
+        float size = Mth.clamp(vfx.scale, 1.0F, 7.0F);
         float cx = (float) (vfx.x1 - camX);
         float cy = (float) (vfx.y1 - camY);
         float cz = (float) (vfx.z1 - camZ);
 
-        float maxR = 6.5F + vfx.scale * 2.6F;
-        float outerR = 0.8F + progress * maxR;
-        float innerR = Math.max(0.1F, outerR - 1.35F * (0.4F + 0.6F * life));
-        emitHorizontalRing(buf, matrix, cx, cy, cz, innerR, outerR, 1.0F, 0.58F, 0.22F, 0.72F * life * life);
+        // 1. Expanding incandescent plasma fireball dome (first 65% of impact life)
+        if (progress < 0.65F) {
+            float domeLife = 1.0F - (progress / 0.65F);
+            float domeRadius = (1.1F + size * 0.72F) * (0.35F + 0.85F * (1.0F - domeLife * domeLife));
+            float domeAlpha = Math.min(0.42F, 0.42F * domeLife * domeLife);
+            emitHemisphereDome(buf, matrix, cx, cy - 0.1F, cz, domeRadius, 1.0F, 0.55F + 0.35F * domeLife, 0.16F + 0.30F * domeLife, domeAlpha);
+        }
+
+        // 2. Dual elevated shockwave rings (inner fiery blast wave + outer high dust wave)
+        float maxR = 5.5F + size * 3.1F;
+        float outerR = 0.9F + progress * maxR;
+        float innerR = Math.max(0.1F, outerR - (1.2F + size * 0.25F) * (0.4F + 0.6F * life));
+        emitHorizontalRing(buf, matrix, cx, cy + 0.35F, cz, innerR, outerR, 1.0F, 0.62F, 0.22F, 0.65F * life * life);
+
+        float upperR = 0.6F + progress * (maxR * 0.78F);
+        float upperInner = Math.max(0.1F, upperR - 1.1F);
+        emitHorizontalRing(buf, matrix, cx, cy + 1.0F + progress * (1.2F + size * 0.35F), cz, upperInner, upperR, 1.0F, 0.85F, 0.55F, 0.40F * life * life);
     }
 
-    private static void renderEmArc(
+    private static void emitHemisphereDome(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            float cx, float cy, float cz,
+            float radius,
+            float r, float g, float b, float a
+    ) {
+        if (a <= 0.005F) {
+            return;
+        }
+        for (int ring = 0; ring < DOME_RINGS; ring++) {
+            float y0 = cy + DOME_RING_Y[ring] * radius;
+            float y1 = cy + DOME_RING_Y[ring + 1] * radius;
+            float r0 = DOME_RING_R[ring] * radius;
+            float r1 = DOME_RING_R[ring + 1] * radius;
+            float a0 = a * (1.0F - (float) ring / (float) DOME_RINGS * 0.55F);
+            float a1 = a * (1.0F - (float) (ring + 1) / (float) DOME_RINGS * 0.55F);
+
+            for (int seg = 0; seg < DOME_SEGS; seg++) {
+                float c0 = DOME_SEG_COS[seg];
+                float s0 = DOME_SEG_SIN[seg];
+                float c1 = DOME_SEG_COS[seg + 1];
+                float s1 = DOME_SEG_SIN[seg + 1];
+
+                buf.addVertex(matrix, cx + c0 * r0, y0, cz + s0 * r0).setColor(r, g, b, a0);
+                buf.addVertex(matrix, cx + c1 * r0, y0, cz + s1 * r0).setColor(r, g, b, a0);
+                buf.addVertex(matrix, cx + c1 * r1, y1, cz + s1 * r1).setColor(r, g, b, a1);
+                buf.addVertex(matrix, cx + c0 * r1, y1, cz + s0 * r1).setColor(r, g, b, a1);
+            }
+        }
+    }
+
+    private static void renderJaggedBolt(
             @NotNull VertexConsumer buf,
             @NotNull Matrix4f matrix,
             @NotNull ActiveVfx vfx,
             double camX, double camY, double camZ,
-            float partialTick
+            float partialTick,
+            int segs,
+            float halfW,
+            float maxJitter,
+            float r, float g, float b
     ) {
         float life = 1.0F - Mth.clamp((vfx.age + partialTick) / Math.max(1.0F, vfx.maxAge), 0.0F, 1.0F);
         if (life <= 0.01F) {
             return;
         }
-        SCRATCH_RNG.setSeed(vfx.seed ^ (vfx.age * 7919L));
-        int segs = 6;
-        float prevX = (float) (vfx.x1 - camX);
-        float prevY = (float) (vfx.y1 - camY);
-        float prevZ = (float) (vfx.z1 - camZ);
+        SCRATCH_RNG.setSeed(vfx.seed ^ ((vfx.age / 2) * 7919L));
+        float startX = (float) (vfx.x1 - camX);
+        float startY = (float) (vfx.y1 - camY);
+        float startZ = (float) (vfx.z1 - camZ);
         float endX = (float) (vfx.x2 - camX);
         float endY = (float) (vfx.y2 - camY);
         float endZ = (float) (vfx.z2 - camZ);
+        float prevX = startX;
+        float prevY = startY;
+        float prevZ = startZ;
 
         for (int i = 1; i <= segs; i++) {
             float f = (float) i / (float) segs;
-            float jitter = i == segs ? 0.0F : 0.35F;
-            float nx = Mth.lerp(f, (float) (vfx.x1 - camX), endX) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
-            float ny = Mth.lerp(f, (float) (vfx.y1 - camY), endY) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
-            float nz = Mth.lerp(f, (float) (vfx.z1 - camZ), endZ) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
-            emitCrossedBeam(buf, matrix, prevX, prevY, prevZ, nx, ny, nz, 0.055F, 0.62F, 0.88F, 1.0F, 0.90F * life);
+            float jitter = i == segs ? 0.0F : maxJitter;
+            float nx = Mth.lerp(f, startX, endX) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
+            float ny = Mth.lerp(f, startY, endY) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter * 0.5F;
+            float nz = Mth.lerp(f, startZ, endZ) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
+            emitCrossedBeam(buf, matrix, prevX, prevY, prevZ, nx, ny, nz, halfW, r, g, b, 0.90F * life);
             prevX = nx;
             prevY = ny;
             prevZ = nz;
@@ -510,7 +620,6 @@ public final class PlanetaryDisasterWorldRenderer {
         dy /= len;
         dz /= len;
 
-        // Orthonormal basis (u, v) perpendicular to beam direction
         float ux = Math.abs(dy) < 0.95F ? -dz : 1.0F;
         float uy = 0.0F;
         float uz = Math.abs(dy) < 0.95F ? dx : 0.0F;
@@ -528,13 +637,11 @@ public final class PlanetaryDisasterWorldRenderer {
             vz = (vz / vLen) * halfW;
         }
 
-        // Plane 1
         buf.addVertex(matrix, x1 - ux, y1 - uy, z1 - uz).setColor(r, g, b, a);
         buf.addVertex(matrix, x1 + ux, y1 + uy, z1 + uz).setColor(r, g, b, a);
         buf.addVertex(matrix, x2 + ux, y2 + uy, z2 + uz).setColor(r, g, b, a);
         buf.addVertex(matrix, x2 - ux, y2 - uy, z2 - uz).setColor(r, g, b, a);
 
-        // Plane 2
         buf.addVertex(matrix, x1 - vx, y1 - vy, z1 - vz).setColor(r, g, b, a);
         buf.addVertex(matrix, x1 + vx, y1 + vy, z1 + vz).setColor(r, g, b, a);
         buf.addVertex(matrix, x2 + vx, y2 + vy, z2 + vz).setColor(r, g, b, a);

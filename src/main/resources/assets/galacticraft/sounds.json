@@ -455,5 +455,23 @@
         "stream": false
       }
     ]
+  },
+  "disaster.em_arc": {
+    "subtitle": "subtitles.galacticraft.disaster.em_arc",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/em_arc",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.distant_thunder": {
+    "subtitle": "subtitles.galacticraft.disaster.distant_thunder",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/distant_thunder",
+        "stream": false
+      }
+    ]
   }
 }

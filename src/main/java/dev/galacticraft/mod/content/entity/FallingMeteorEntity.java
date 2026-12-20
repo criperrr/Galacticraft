@@ -87,7 +87,8 @@ public class FallingMeteorEntity extends Entity {
 
     private void onImpact(HitResult hitResult) {
         if (hitResult instanceof EntityHitResult entityHitResult) {
-            entityHitResult.getEntity().hurt(this.damageSources().source(METEOR_STRIKE), 20.0f);
+            float directDamage = 12.0F + this.getSize() * 6.0F;
+            entityHitResult.getEntity().hurt(this.damageSources().source(METEOR_STRIKE), directDamage);
         }
 
         this.fallTo(hitResult.getLocation());
@@ -95,51 +96,58 @@ public class FallingMeteorEntity extends Entity {
 
     private void spawnParticles() {
         if (this.level().isClientSide && this.isAlive()) {
+            int size = this.getSize();
             Vec3 motion = this.getDeltaMovement();
             double x = this.getX();
             double y = this.getY() + 0.5;
             double z = this.getZ();
+            int steps = Math.min(8, 2 + size);
+            double spread = 0.35 + size * 0.16;
 
-            // Long-range fiery contrail visible across the sky (up to 256 blocks)
-            for (int i = 0; i < 4; i++) {
-                double progress = i * 0.25;
-                double px = x - motion.x * progress + (this.random.nextDouble() - 0.5) * 0.6;
-                double py = y - motion.y * progress + (this.random.nextDouble() - 0.5) * 0.6;
-                double pz = z - motion.z * progress + (this.random.nextDouble() - 0.5) * 0.6;
+            // Long-range fiery contrail scaled to meteor size class (1..7)
+            for (int i = 0; i < steps; i++) {
+                double progress = (double) i / (double) steps;
+                double px = x - motion.x * progress + (this.random.nextDouble() - 0.5) * spread;
+                double py = y - motion.y * progress + (this.random.nextDouble() - 0.5) * spread;
+                double pz = z - motion.z * progress + (this.random.nextDouble() - 0.5) * spread;
 
                 this.level().addAlwaysVisibleParticle(
                         ParticleTypes.CAMPFIRE_COSY_SMOKE,
                         true,
                         px, py, pz,
-                        -motion.x * 0.08 + (this.random.nextDouble() - 0.5) * 0.03,
-                        0.04,
-                        -motion.z * 0.08 + (this.random.nextDouble() - 0.5) * 0.03
+                        -motion.x * 0.08 + (this.random.nextDouble() - 0.5) * 0.04,
+                        0.04 + size * 0.008,
+                        -motion.z * 0.08 + (this.random.nextDouble() - 0.5) * 0.04
                 );
-                this.level().addAlwaysVisibleParticle(
-                        ParticleTypes.LARGE_SMOKE,
-                        true,
-                        px, py, pz,
-                        -motion.x * 0.15,
-                        -motion.y * 0.1,
-                        -motion.z * 0.15
-                );
+                if (i % 2 == 0 || size >= 4) {
+                    this.level().addAlwaysVisibleParticle(
+                            ParticleTypes.LARGE_SMOKE,
+                            true,
+                            px, py, pz,
+                            -motion.x * 0.15,
+                            -motion.y * 0.1,
+                            -motion.z * 0.15
+                    );
+                }
                 this.level().addAlwaysVisibleParticle(
                         ParticleTypes.FLAME,
                         true,
                         px, py, pz,
-                        -motion.x * 0.2 + (this.random.nextDouble() - 0.5) * 0.08,
-                        -motion.y * 0.15,
-                        -motion.z * 0.2 + (this.random.nextDouble() - 0.5) * 0.08
+                        -motion.x * 0.22 + (this.random.nextDouble() - 0.5) * 0.10,
+                        -motion.y * 0.16,
+                        -motion.z * 0.22 + (this.random.nextDouble() - 0.5) * 0.10
                 );
             }
-            if (this.random.nextInt(2) == 0) {
+            if (size >= 3 || this.random.nextInt(2) == 0) {
                 this.level().addAlwaysVisibleParticle(
                         ParticleTypes.LAVA,
                         true,
-                        x, y, z,
-                        (this.random.nextDouble() - 0.5) * 0.2,
-                        0.1,
-                        (this.random.nextDouble() - 0.5) * 0.2
+                        x + (this.random.nextDouble() - 0.5) * spread * 0.5,
+                        y,
+                        z + (this.random.nextDouble() - 0.5) * spread * 0.5,
+                        (this.random.nextDouble() - 0.5) * 0.25,
+                        0.12,
+                        (this.random.nextDouble() - 0.5) * 0.25
                 );
             }
         }

@@ -60,7 +60,8 @@ public class FallingMeteorRenderer extends EntityRenderer<FallingMeteorEntity> {
 
     @Override
     public void render(FallingMeteorEntity entity, float yaw, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light) {
-        float scale = Math.max(0.85f, entity.getSize() * 0.55f);
+        int size = Mth.clamp(entity.getSize(), 1, 7);
+        float scale = 0.68F + (size - 1) * 0.42F; // 0.68 (micrometeorite) -> 3.20 (colossal impactor)
         float yRot = Mth.lerp(tickDelta, entity.yRotO, entity.getYRot());
         float xRot = Mth.lerp(tickDelta, entity.xRotO, entity.getXRot());
 
@@ -121,8 +122,8 @@ public class FallingMeteorRenderer extends EntityRenderer<FallingMeteorEntity> {
         double vy = tz * ux - tx * uz;
         double vz = tx * uy - ty * ux;
 
-        float baseR = 0.65F * scale;
-        float tailLen = 3.8F * scale;
+        float baseR = 0.68F * scale;
+        float tailLen = (3.4F + entity.getSize() * 0.65F) * scale;
         float tipX = (float) (tx * tailLen);
         float tipY = (float) (ty * tailLen);
         float tipZ = (float) (tz * tailLen);

@@ -44,11 +44,23 @@ public record DisasterEventVfxPayload(
         double x2,
         double y2,
         double z2,
-        float scale
+        float scale,
+        int extraData
 ) implements S2CPayload {
     public static final byte KIND_DEFLECTOR_BEAM = 0;
     public static final byte KIND_METEOR_SHOCKWAVE = 1;
     public static final byte KIND_EM_ARC = 2;
+    public static final byte KIND_DUST_LIGHTNING = 3;
+    public static final byte KIND_ACID_LIGHTNING = 4;
+
+    public DisasterEventVfxPayload(
+            byte eventKind,
+            double x1, double y1, double z1,
+            double x2, double y2, double z2,
+            float scale
+    ) {
+        this(eventKind, x1, y1, z1, x2, y2, z2, scale, 0);
+    }
 
     public static final CustomPacketPayload.Type<DisasterEventVfxPayload> TYPE =
             new CustomPacketPayload.Type<>(Constant.id("disaster_event_vfx"));
@@ -68,7 +80,8 @@ public record DisasterEventVfxPayload(
                             buf.readDouble(),
                             buf.readDouble(),
                             buf.readDouble(),
-                            buf.readFloat()
+                            buf.readFloat(),
+                            buf.readVarInt()
                     );
                 }
 
@@ -82,6 +95,7 @@ public record DisasterEventVfxPayload(
                     buf.writeDouble(value.y2);
                     buf.writeDouble(value.z2);
                     buf.writeFloat(value.scale);
+                    buf.writeVarInt(value.extraData);
                 }
             };
 

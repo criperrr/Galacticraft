@@ -83,7 +83,7 @@ public final class GCDisasters {
                         new CoreDisasterEffects.SolarOutput(0.20F),
                         new CoreDisasterEffects.PartWearRate(2.2F),
                         new CoreDisasterEffects.CollectorClog(0.35F),
-                        new CoreDisasterEffects.EntityForce(-0.015F, 0.008F, 0.24F)
+                        new CoreDisasterEffects.EntityForce(-0.022F, 0.012F, 0.34F)
                 ),
                 Optional.of(SKY_DUST_STORM),
                 Optional.empty()
@@ -99,7 +99,7 @@ public final class GCDisasters {
                 1.2F,
                 2.5F,
                 List.of(
-                        new CoreDisasterEffects.BlockImpact("meteor", 70, 3)
+                        new CoreDisasterEffects.BlockImpact("meteor", 42, 7)
                 ),
                 Optional.of(SKY_METEOR_SHOWER),
                 Optional.empty()
@@ -134,7 +134,8 @@ public final class GCDisasters {
                 2.0F,
                 List.of(
                         new CoreDisasterEffects.ThermalLoad(2.5F),
-                        new CoreDisasterEffects.TemperatureOffset(-55.0F, true)
+                        new CoreDisasterEffects.TemperatureOffset(-55.0F, true),
+                        new CoreDisasterEffects.EntityForce(-0.018F, 0.010F, 0.30F)
                 ),
                 Optional.of(SKY_CRYO_WAVE),
                 Optional.empty()

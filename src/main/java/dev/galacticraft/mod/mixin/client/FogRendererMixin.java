@@ -101,10 +101,11 @@ public class FogRendererMixin {
                             ? 1.0F
                             : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                     float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
+                    float catScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getSmoothedIntensityScale();
                     float blend = net.minecraft.util.Mth.clamp(
-                            disasterIntensity * profile.fogBlendMax() * altFade * (1.0F - 0.42F * shelter),
+                            disasterIntensity * profile.fogBlendMax() * (0.82F + 0.18F * catScale) * altFade * (1.0F - 0.42F * shelter),
                             0.0F,
-                            0.94F
+                            0.96F
                     );
                     // Modulate dust/ice/acid fog by planetary daylight so midnight storms stay dark & natural
                     float dayLight = 1.0F;
@@ -228,8 +229,9 @@ public class FogRendererMixin {
                                 ? 1.0F
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
-                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor(), profile.fogEndIndoor());
-                        float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY ? 0.0F : targetEnd * 0.12F;
+                        float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
+                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor() * fogDistScale, profile.fogEndIndoor());
+                        float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY ? 0.0F : Math.max(1.5F, targetEnd * 0.12F);
                         float lerpedStart = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveStart, targetStart);
                         effectiveStart = Math.min(effectiveStart, lerpedStart);
                     }
@@ -280,12 +282,13 @@ public class FogRendererMixin {
                                 ? 1.0F
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
-                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor(), profile.fogEndIndoor());
+                        float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
+                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor() * fogDistScale, profile.fogEndIndoor());
                         if (fogMode == FogRenderer.FogMode.FOG_SKY) {
-                            targetEnd = Math.max(targetEnd, 28.0F);
+                            targetEnd = Math.max(targetEnd, 24.0F);
                         }
                         float lerpedEnd = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveEnd, targetEnd);
-                        effectiveEnd = Math.min(effectiveEnd, Math.max(12.0F, lerpedEnd));
+                        effectiveEnd = Math.min(effectiveEnd, Math.max(10.5F, lerpedEnd));
                     }
                 }
                 return effectiveEnd;

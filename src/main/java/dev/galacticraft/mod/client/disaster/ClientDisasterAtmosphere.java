@@ -27,24 +27,35 @@ import dev.galacticraft.api.disaster.DisasterPhase;
 import dev.galacticraft.mod.client.environment.ClientEnvironmentState;
 import dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState;
 import dev.galacticraft.mod.client.sounds.ClientDisasterAudioController;
+import dev.galacticraft.mod.disaster.DisasterIntensityCategory;
+import dev.galacticraft.mod.disaster.DisasterWaveMath;
 import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
 import dev.galacticraft.mod.network.s2c.PlayerEnvironmentSyncPayload;
 import dev.galacticraft.mod.network.s2c.RoomStateSyncPayload;
+import dev.galacticraft.mod.particle.GCParticleTypes;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Authoritative client-side planetary disaster atmosphere coordinator driving smooth intensity
- * transitions, synchronized wind &amp; gust modulation, shelter/indoor occlusion, and electrostatic flashes.
+ * Authoritative client-side planetary disaster atmosphere coordinator driving smooth ramp intensity,
+ * {@code CAT I..IV} scaling, phase-locked local seismic timeline, gust modulation, shelter occlusion,
+ * meteor impact ejecta bursts, and screen/electrostatic flashes.
  */
 @Environment(EnvType.CLIENT)
 public final class ClientDisasterAtmosphere {
@@ -55,12 +66,15 @@ public final class ClientDisasterAtmosphere {
     private static DisasterPhase lastPhase = DisasterPhase.NONE;
 
     private static float smoothedIntensity = 0.0F;
+    private static float smoothedIntensityScale = 1.0F;
     private static float shelterFactor = 0.0F;
     private static float targetShelterFactor = 0.0F;
     private static float windAngleRad = 0.0F;
     private static float windStrength = 0.0F;
     private static float gustFactor = 1.0F;
     private static float flashBrightness = 0.0F;
+    private static float impactFlashAlpha = 0.0F;
+    private static int localElapsedActiveTicks = 0;
     private static double surfaceAnchorY = 72.0D;
     private static int tickCounter = 0;
 
@@ -75,6 +89,7 @@ public final class ClientDisasterAtmosphere {
         if (incomingPhase == DisasterPhase.WARNING && lastPhase != DisasterPhase.WARNING) {
             ClientDisasterAudioController.playWarningSiren();
         }
+        boolean phaseChanged = incomingPhase != lastPhase;
         lastPhase = incomingPhase;
 
         if (payload.hasDisaster()) {
@@ -82,37 +97,166 @@ public final class ClientDisasterAtmosphere {
             activeProfile = DisasterVisualProfile.resolve(payload.disasterId(), payload.skyEffectId());
             windAngleRad = payload.windAngleRad();
             windStrength = payload.windStrength();
+            // Smooth continuous local seismic clock: re-anchor only on phase transition or >3 tick drift
+            if (incomingPhase == DisasterPhase.ACTIVE) {
+                if (phaseChanged || Math.abs(localElapsedActiveTicks - payload.elapsedActiveTicks()) > 3) {
+                    localElapsedActiveTicks = payload.elapsedActiveTicks();
+                }
+            } else {
+                localElapsedActiveTicks = 0;
+            }
         } else {
             latest = null;
+            localElapsedActiveTicks = 0;
         }
     }
 
     public static void onEventVfx(@NotNull DisasterEventVfxPayload payload) {
         PlanetaryDisasterWorldRenderer.onEventVfx(payload);
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            if (payload.eventKind() == DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE) {
-                DisasterCameraShake.addImpulseAt(
-                        payload.x1(), payload.y1(), payload.z1(),
-                        mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
-                        Mth.clamp(0.42F + payload.scale() * 0.14F, 0.45F, 0.95F),
-                        84.0D
-                );
-                ClientDisasterAudioController.playImpactThud(payload.x1(), payload.y1(), payload.z1(), payload.scale());
-            } else if (payload.eventKind() == DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM) {
-                DisasterCameraShake.addImpulseAt(
-                        payload.x2(), payload.y2(), payload.z2(),
-                        mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
-                        0.28F,
-                        48.0D
-                );
-                ClientDisasterAudioController.playDeflectorBeam(payload.x1(), payload.y1(), payload.z1());
-            } else if (payload.eventKind() == DisasterEventVfxPayload.KIND_EM_ARC) {
-                DisasterCameraShake.addImpulseAt(
-                        payload.x1(), payload.y1(), payload.z1(),
-                        mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
-                        0.18F,
-                        24.0D
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (player == null || level == null) {
+            return;
+        }
+        byte kind = payload.eventKind();
+        if (kind == DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE) {
+            float size = Mth.clamp(payload.scale(), 1.0F, 7.0F);
+            double maxShakeDist = 96.0D + size * 10.0D;
+            float maxTrauma = Mth.clamp(0.45F + size * 0.095F, 0.50F, 0.98F);
+            DisasterCameraShake.addImpulseAt(
+                    payload.x1(), payload.y1(), payload.z1(),
+                    player.getX(), player.getEyeY(), player.getZ(),
+                    maxTrauma,
+                    maxShakeDist
+            );
+            ClientDisasterAudioController.playImpactThud(payload.x1(), payload.y1(), payload.z1(), size);
+
+            // Distance-attenuated brief impact flash (visible even in clear vacuum!)
+            double dist = Math.sqrt(player.distanceToSqr(payload.x1(), payload.y1(), payload.z1()));
+            if (dist < maxShakeDist) {
+                float falloff = (float) (1.0D - dist / maxShakeDist);
+                float flash = Mth.clamp((0.28F + size * 0.08F) * falloff * falloff, 0.0F, 0.68F);
+                impactFlashAlpha = Math.max(impactFlashAlpha, flash);
+            }
+
+            // Conical ejecta debris burst + rising smoke plume + fire sparks
+            spawnMeteorEjectaParticles(mc, level, payload.x1(), payload.y1(), payload.z1(), size, payload.extraData());
+        } else if (kind == DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM) {
+            DisasterCameraShake.addImpulseAt(
+                    payload.x2(), payload.y2(), payload.z2(),
+                    player.getX(), player.getEyeY(), player.getZ(),
+                    0.30F,
+                    54.0D
+            );
+            ClientDisasterAudioController.playDeflectorBeam(payload.x1(), payload.y1(), payload.z1());
+        } else if (kind == DisasterEventVfxPayload.KIND_EM_ARC) {
+            DisasterCameraShake.addImpulseAt(
+                    payload.x1(), payload.y1(), payload.z1(),
+                    player.getX(), player.getEyeY(), player.getZ(),
+                    0.20F,
+                    28.0D
+            );
+            ClientDisasterAudioController.playEmArc(payload.x1(), payload.y1(), payload.z1(), payload.scale());
+            if (mc.options.particles().get() != ParticleStatus.MINIMAL) {
+                for (int i = 0; i < 6; i++) {
+                    level.addParticle(
+                            GCParticleTypes.PLASMA_SPARK,
+                            payload.x1(), payload.y1(), payload.z1(),
+                            (level.random.nextDouble() - 0.5D) * 0.16D,
+                            0.08D + level.random.nextDouble() * 0.14D,
+                            (level.random.nextDouble() - 0.5D) * 0.16D
+                    );
+                }
+            }
+        } else if (kind == DisasterEventVfxPayload.KIND_DUST_LIGHTNING) {
+            flashBrightness = Math.max(flashBrightness, 0.72F);
+            DisasterCameraShake.addImpulseAt(
+                    payload.x2(), payload.y2(), payload.z2(),
+                    player.getX(), player.getEyeY(), player.getZ(),
+                    0.34F * Mth.clamp(payload.scale(), 0.7F, 1.4F),
+                    64.0D
+            );
+            ClientDisasterAudioController.playEmArc(payload.x2(), payload.y2(), payload.z2(), payload.scale() * 1.15F);
+            if (mc.options.particles().get() != ParticleStatus.MINIMAL) {
+                for (int i = 0; i < 10; i++) {
+                    level.addParticle(
+                            GCParticleTypes.PLASMA_SPARK,
+                            payload.x2(), payload.y2() + 0.3D, payload.z2(),
+                            (level.random.nextDouble() - 0.5D) * 0.25D,
+                            0.12D + level.random.nextDouble() * 0.22D,
+                            (level.random.nextDouble() - 0.5D) * 0.25D
+                    );
+                }
+            }
+        } else if (kind == DisasterEventVfxPayload.KIND_ACID_LIGHTNING) {
+            flashBrightness = Math.max(flashBrightness, 0.65F);
+            ClientDisasterAudioController.playDistantThunder(payload.x1(), payload.y1(), payload.z1(), payload.scale());
+        }
+    }
+
+    private static void spawnMeteorEjectaParticles(
+            @NotNull Minecraft mc,
+            @NotNull ClientLevel level,
+            double x, double y, double z,
+            float size,
+            int blockStateId
+    ) {
+        float budget = switch (mc.options.particles().get()) {
+            case ALL -> 1.0F;
+            case DECREASED -> 0.50F;
+            case MINIMAL -> 0.20F;
+        };
+        BlockState debrisState = blockStateId != 0 ? Block.stateById(blockStateId) : Blocks.STONE.defaultBlockState();
+        if (debrisState.isAir() || !debrisState.getFluidState().isEmpty()) {
+            debrisState = Blocks.STONE.defaultBlockState();
+        }
+        BlockParticleOption rockParticle = new BlockParticleOption(ParticleTypes.BLOCK, debrisState);
+        RandomSource rng = level.random;
+
+        level.addAlwaysVisibleParticle(ParticleTypes.EXPLOSION_EMITTER, true, x, y + 0.5D, z, 0.0D, 0.0D, 0.0D);
+
+        // Conical ballistic ejecta curtain of real surface regolith/rock
+        int debrisCount = Math.max(8, Math.round((24.0F + size * 6.5F) * budget));
+        double spreadSpeed = 0.22D + size * 0.085D;
+        double loftSpeed = 0.28D + size * 0.09D;
+        for (int i = 0; i < debrisCount; i++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double spd = spreadSpeed * (0.45D + rng.nextDouble() * 0.85D);
+            double vy = loftSpeed * (0.55D + rng.nextDouble() * 0.80D);
+            level.addAlwaysVisibleParticle(
+                    rockParticle,
+                    true,
+                    x + Math.cos(ang) * (0.4D + rng.nextDouble() * size * 0.35D),
+                    y + 0.25D + rng.nextDouble() * 0.6D,
+                    z + Math.sin(ang) * (0.4D + rng.nextDouble() * size * 0.35D),
+                    Math.cos(ang) * spd,
+                    vy,
+                    Math.sin(ang) * spd
+            );
+        }
+
+        // Rising incandescent smoke & magma sparks plume
+        int plumeCount = Math.max(4, Math.round((10.0F + size * 3.0F) * budget));
+        for (int i = 0; i < plumeCount; i++) {
+            double ox = (rng.nextDouble() - 0.5D) * size * 0.7D;
+            double oz = (rng.nextDouble() - 0.5D) * size * 0.7D;
+            level.addAlwaysVisibleParticle(
+                    ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                    true,
+                    x + ox, y + 0.5D + rng.nextDouble() * 1.2D, z + oz,
+                    ox * 0.04D,
+                    0.12D + rng.nextDouble() * (0.08D + size * 0.025D),
+                    oz * 0.04D
+            );
+            if (i % 2 == 0) {
+                level.addAlwaysVisibleParticle(
+                        ParticleTypes.LAVA,
+                        true,
+                        x + ox * 0.6D, y + 0.4D, z + oz * 0.6D,
+                        (rng.nextDouble() - 0.5D) * spreadSpeed * 1.1D,
+                        0.16D + rng.nextDouble() * 0.24D,
+                        (rng.nextDouble() - 0.5D) * spreadSpeed * 1.1D
                 );
             }
         }
@@ -123,12 +267,15 @@ public final class ClientDisasterAtmosphere {
         activeProfile = DisasterVisualProfile.NONE;
         lastPhase = DisasterPhase.NONE;
         smoothedIntensity = 0.0F;
+        smoothedIntensityScale = 1.0F;
         shelterFactor = 0.0F;
         targetShelterFactor = 0.0F;
         windAngleRad = 0.0F;
         windStrength = 0.0F;
         gustFactor = 1.0F;
         flashBrightness = 0.0F;
+        impactFlashAlpha = 0.0F;
+        localElapsedActiveTicks = 0;
         surfaceAnchorY = 72.0D;
         tickCounter = 0;
         DisasterCameraShake.reset();
@@ -146,21 +293,33 @@ public final class ClientDisasterAtmosphere {
 
         DisasterSyncPayload data = latest;
         float targetIntensity = (data != null && data.hasDisaster()) ? Mth.clamp(data.intensity(), 0.0F, 1.0F) : 0.0F;
+        float targetScale = (data != null && data.hasDisaster())
+                ? DisasterIntensityCategory.clampScale(data.intensityScale())
+                : 1.0F;
         smoothedIntensity = moveTowards(smoothedIntensity, targetIntensity, targetIntensity > smoothedIntensity ? 0.025F : 0.032F);
+        smoothedIntensityScale = Mth.lerp(0.15F, smoothedIntensityScale, targetScale);
         if (smoothedIntensity <= 0.002F && targetIntensity <= 0.001F) {
             smoothedIntensity = 0.0F;
             activeProfile = DisasterVisualProfile.NONE;
         }
 
-        // Smooth gust modulation (two incommensurate waves for natural non-repeating wind surges)
-        double tSec = (level.getGameTime() % 72_000L) * 0.05D;
-        gustFactor = (float) (1.0D + 0.28D * Math.sin(tSec * 0.55D) + 0.16D * Math.cos(tSec * 1.31D + 0.9D));
+        if (data != null && data.hasDisaster() && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE) {
+            localElapsedActiveTicks++;
+        }
 
-        // Decay brief electrostatic / lightning sheet flashes
+        // Phase-locked server/client gust modulation
+        gustFactor = DisasterWaveMath.computeGustFactor(level.getGameTime());
+
+        // Decay brief electrostatic / lightning & meteor impact flashes
         if (flashBrightness > 0.005F) {
-            flashBrightness *= 0.72F;
+            flashBrightness *= 0.74F;
         } else {
             flashBrightness = 0.0F;
+        }
+        if (impactFlashAlpha > 0.004F) {
+            impactFlashAlpha *= 0.78F;
+        } else {
+            impactFlashAlpha = 0.0F;
         }
 
         // Update shelter factor & surface anchor at 4 Hz (zero allocations)
@@ -169,24 +328,24 @@ public final class ClientDisasterAtmosphere {
         }
 
         if (smoothedIntensity > 0.01F) {
-            // Occasional subtle electrostatic flash in dust/acid/CME storms
+            // Subtle ambient electrostatic shimmer in dust/acid/CME storms scaled by intensityScale
             if (activeProfile.hasElectrostaticFlashes()
                     && data != null
                     && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE
-                    && level.random.nextFloat() < 0.008F * smoothedIntensity) {
-                flashBrightness = 0.45F + level.random.nextFloat() * 0.40F;
+                    && level.random.nextFloat() < 0.008F * smoothedIntensity * smoothedIntensityScale) {
+                flashBrightness = Math.max(flashBrightness, 0.35F + level.random.nextFloat() * 0.35F);
             }
 
             // Seismic P-wave -> S-wave camera vibration & gust micro-tremor
-            DisasterCameraShake.tickDisasterShake(data, activeProfile, smoothedIntensity, shelterFactor, gustFactor);
+            DisasterCameraShake.tickDisasterShake(data, activeProfile, smoothedIntensity, smoothedIntensityScale, shelterFactor, gustFactor);
 
-            // Spawn custom height-filtered weather/dust/ceiling particles
-            DisasterParticleSpawner.tick(mc, level, player, data, activeProfile, smoothedIntensity, shelterFactor);
+            // Spawn custom height-filtered weather/dust/ceiling/seismic particles
+            DisasterParticleSpawner.tick(mc, level, player, data, activeProfile, smoothedIntensity, smoothedIntensityScale, shelterFactor);
         }
 
         DisasterCameraShake.clientTick();
-        PlanetaryDisasterWorldRenderer.clientTick(level, player, data, activeProfile, smoothedIntensity);
-        ClientDisasterAudioController.clientTick(mc, data, activeProfile, smoothedIntensity, shelterFactor, gustFactor);
+        PlanetaryDisasterWorldRenderer.clientTick(level, player, data, activeProfile, smoothedIntensity, smoothedIntensityScale);
+        ClientDisasterAudioController.clientTick(mc, data, activeProfile, smoothedIntensity, smoothedIntensityScale, shelterFactor, gustFactor);
     }
 
     private static void updateShelterFactor(@NotNull ClientLevel level, @NotNull LocalPlayer player) {
@@ -218,22 +377,35 @@ public final class ClientDisasterAtmosphere {
             return;
         }
 
-        // 2. Structural roof overhead (checks eye column + 4 surrounding columns +/- 2 blocks)
-        SCRATCH_POS.set(px, py, pz);
-        if (!level.canSeeSky(SCRATCH_POS)) {
+        // 2. Structural roof overhead using MOTION_BLOCKING heightmap (recognizes Glass & Vacuum Glass roofs!)
+        boolean eyeUnderRoof = level.hasChunk(px >> 4, pz >> 4)
+                && py < level.getHeight(Heightmap.Types.MOTION_BLOCKING, px, pz);
+        if (eyeUnderRoof) {
             int covered = 1;
             int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
             for (int[] off : offsets) {
-                SCRATCH_POS.set(px + off[0], py, pz + off[1]);
-                if (!level.canSeeSky(SCRATCH_POS)) {
+                int ox = px + off[0];
+                int oz = pz + off[1];
+                if (level.hasChunk(ox >> 4, oz >> 4) && py < level.getHeight(Heightmap.Types.MOTION_BLOCKING, ox, oz)) {
                     covered++;
                 }
             }
-            targetShelterFactor = 0.55F + (covered / 5.0F) * 0.37F;
+            targetShelterFactor = 0.58F + (covered / 5.0F) * 0.36F;
         } else {
-            targetShelterFactor = 0.0F;
+            SCRATCH_POS.set(px, py, pz);
+            targetShelterFactor = !level.canSeeSky(SCRATCH_POS) ? 0.65F : 0.0F;
         }
         shelterFactor = moveTowards(shelterFactor, targetShelterFactor, 0.18F);
+    }
+
+    /**
+     * Unified fog distance multiplier applied identically to BOTH {@code fogStart} and {@code fogEnd}
+     * in {@link dev.galacticraft.mod.mixin.client.FogRendererMixin} so CAT I..IV and peak gusts never desync.
+     */
+    public static float getFogDistanceScale() {
+        float gustTighten = 0.90F + 0.14F * gustFactor; // 0.98..1.10
+        float denom = Math.max(0.55F, smoothedIntensityScale * gustTighten);
+        return Mth.clamp(1.0F / denom, 0.46F, 1.55F);
     }
 
     private static float moveTowards(float cur, float target, float step) {
@@ -255,6 +427,10 @@ public final class ClientDisasterAtmosphere {
         return smoothedIntensity;
     }
 
+    public static float getSmoothedIntensityScale() {
+        return smoothedIntensityScale;
+    }
+
     public static float getShelterFactor() {
         return shelterFactor;
     }
@@ -272,15 +448,23 @@ public final class ClientDisasterAtmosphere {
     }
 
     public static float getWindVelX() {
-        return Mth.cos(windAngleRad) * Math.max(0.25F, windStrength) * gustFactor;
+        return Mth.cos(windAngleRad) * Math.max(0.28F, windStrength) * gustFactor;
     }
 
     public static float getWindVelZ() {
-        return Mth.sin(windAngleRad) * Math.max(0.25F, windStrength) * gustFactor;
+        return Mth.sin(windAngleRad) * Math.max(0.28F, windStrength) * gustFactor;
     }
 
     public static float getFlashBrightness() {
         return flashBrightness;
+    }
+
+    public static float getImpactFlashAlpha() {
+        return impactFlashAlpha;
+    }
+
+    public static int getLocalElapsedActiveTicks() {
+        return localElapsedActiveTicks;
     }
 
     public static double getSurfaceAnchorY() {

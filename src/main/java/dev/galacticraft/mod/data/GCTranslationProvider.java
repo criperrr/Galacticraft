@@ -2799,6 +2799,12 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("subtitles.galacticraft.disaster.deflector_beam", "Meteor deflector fires");
         this.add("subtitles.galacticraft.disaster.warning_siren", "Planetary disaster alert");
         this.add("subtitles.galacticraft.disaster.impact_thud", "Seismic meteor impact");
+        this.add("subtitles.galacticraft.disaster.em_arc", "Electrostatic arc discharge");
+        this.add("subtitles.galacticraft.disaster.distant_thunder", "Sulfuric atmospheric thunder");
+        this.add("disaster.galacticraft.category.1", "CAT I — Mild");
+        this.add("disaster.galacticraft.category.2", "CAT II — Moderate");
+        this.add("disaster.galacticraft.category.3", "CAT III — Severe");
+        this.add("disaster.galacticraft.category.4", "CAT IV — Extreme");
         this.add("manual.galacticraft.entry.planetary_disasters.title", "Planetary Disasters");
         this.add("manual.galacticraft.entry.planetary_disasters.h1", "Planetary & Orbital Event Engine");
         this.add("manual.galacticraft.entry.planetary_disasters.body1", "Each celestial body experiences dynamic planetary hazards after an initial landing grace period: electrostatic dust storms on Mars, meteor showers on airless worlds and stations, solar CME storms, cryogenic cold waves, tectonic moonquakes/marsquakes, and sulfuric acid storms on Venus. The Telemetry Analyzer doubles warning lead time when linked with an orbital survey or station.");

@@ -65,6 +65,8 @@ public final class PlanetaryDisasterSavedData extends SavedData {
         public long instanceSeed;
         public int effectTickCounter;
         public float windAngleRad;
+        public float intensityScale;
+        public int lastFissureTick = -400;
 
         public ActiveDisasterInstance(
                 @NotNull ResourceLocation disasterId,
@@ -77,6 +79,21 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                 boolean forced,
                 long instanceSeed
         ) {
+            this(disasterId, severity, phase, warningTicksRemaining, warningTotalTicks, activeTicksRemaining, activeTotalTicks, forced, instanceSeed, 1.0F);
+        }
+
+        public ActiveDisasterInstance(
+                @NotNull ResourceLocation disasterId,
+                @NotNull DisasterSeverity severity,
+                @NotNull DisasterPhase phase,
+                int warningTicksRemaining,
+                int warningTotalTicks,
+                int activeTicksRemaining,
+                int activeTotalTicks,
+                boolean forced,
+                long instanceSeed,
+                float intensityScale
+        ) {
             this.disasterId = disasterId;
             this.severity = severity;
             this.phase = phase;
@@ -87,6 +104,7 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             this.forced = forced;
             this.instanceSeed = instanceSeed;
             this.windAngleRad = (float) (((instanceSeed & 0xFFFFL) / 65536.0D) * (Math.PI * 2.0D));
+            this.intensityScale = DisasterIntensityCategory.clampScale(intensityScale);
         }
 
         /**
@@ -127,6 +145,7 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             tag.putLong("seed", this.instanceSeed);
             tag.putInt("effTick", this.effectTickCounter);
             tag.putFloat("windAngle", this.windAngleRad);
+            tag.putFloat("intensityScale", this.intensityScale);
             return tag;
         }
 
@@ -135,6 +154,7 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             if (id == null) {
                 return null;
             }
+            float scale = tag.contains("intensityScale") ? tag.getFloat("intensityScale") : 1.0F;
             ActiveDisasterInstance inst = new ActiveDisasterInstance(
                     id,
                     DisasterSeverity.byId(tag.getInt("severity")),
@@ -144,7 +164,8 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                     Math.max(1, tag.getInt("actRem")),
                     Math.max(1, tag.getInt("actTotal")),
                     tag.getBoolean("forced"),
-                    tag.getLong("seed")
+                    tag.getLong("seed"),
+                    scale
             );
             inst.effectTickCounter = Math.max(0, tag.getInt("effTick"));
             if (tag.contains("windAngle")) {

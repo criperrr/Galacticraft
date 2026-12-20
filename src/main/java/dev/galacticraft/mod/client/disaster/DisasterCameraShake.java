@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.client.disaster;
 
 import dev.galacticraft.api.disaster.DisasterPhase;
+import dev.galacticraft.mod.disaster.DisasterWaveMath;
 import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -35,13 +36,13 @@ import org.jetbrains.annotations.Nullable;
  * Pure rotational GDC Trauma-squared camera vibration controller injected at {@code CameraMixin#setup}.
  * <p>
  * Never mutates player aim ({@code player.setXRot/setYRot}), never calls {@code Camera#move} (zero
- * wall-clipping), respects {@code options.screenEffectScale()}, and models authentic Apollo/InSight
- * P-wave precursor + rolling S-wave seismic pulses.
+ * wall-clipping), respects {@code options.screenEffectScale()}, and stays strictly phase-locked
+ * with server S-wave jolts via {@link DisasterWaveMath}.
  */
 @Environment(EnvType.CLIENT)
 public final class DisasterCameraShake {
-    private static final float MAX_YAW_DEG = 2.6F;
-    private static final float MAX_PITCH_DEG = 2.1F;
+    private static final float MAX_YAW_DEG = 4.2F;
+    private static final float MAX_PITCH_DEG = 3.4F;
 
     private static float impulseTrauma = 0.0F;
     private static float sustainedTrauma = 0.0F;
@@ -76,51 +77,36 @@ public final class DisasterCameraShake {
         addTrauma(maxTrauma * falloff * falloff);
     }
 
-    /**
-     * Computes realistic Apollo PSE / InSight SEIS seismic wave amplitude in {@code [0.0, 1.0]}:
-     * brief sharp P-wave arrival followed by spaced rolling S-wave pulses (natural tension &amp; relief).
-     */
-    public static float computeSeismicWaveEnvelope(int elapsedActiveTicks, float baseShakeIntensity) {
-        if (baseShakeIntensity <= 0.01F || elapsedActiveTicks < 0) {
-            return 0.0F;
-        }
-        // P-wave: first 3 seconds (0..60t) crisp compressional arrival
-        if (elapsedActiveTicks < 60) {
-            float t = elapsedActiveTicks / 60.0F;
-            return Mth.clamp(baseShakeIntensity * (0.28F + 0.34F * Mth.sin(t * Mth.PI)), 0.0F, 0.85F);
-        }
-        // S-wave: rolling 8.5s seismic swells with low floor between pulses so it feels geological, not jittery
-        float cycleSec = (elapsedActiveTicks - 60) * 0.05F;
-        float swell = 0.5F + 0.5F * Mth.sin(cycleSec * 0.74F);
-        float pulse = swell * swell * swell; // Sharp rolling crest, calm trough
-        return Mth.clamp(baseShakeIntensity * (0.14F + 0.62F * pulse), 0.0F, 0.85F);
-    }
-
     public static void tickDisasterShake(
             @Nullable DisasterSyncPayload data,
             @NotNull DisasterVisualProfile profile,
             float smoothedIntensity,
+            float intensityScale,
             float shelterFactor,
             float gustFactor
     ) {
         float targetSustained = 0.0F;
         if (data != null && data.hasDisaster() && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE) {
             if (data.shakeIntensity() > 0.01F) {
-                targetSustained = computeSeismicWaveEnvelope(data.elapsedActiveTicks(), data.shakeIntensity()) * smoothedIntensity;
-            } else if (shelterFactor < 0.75F && gustFactor > 1.15F
+                float env = DisasterWaveMath.computeSeismicWaveEnvelope(
+                        ClientDisasterAtmosphere.getLocalElapsedActiveTicks(),
+                        data.shakeIntensity()
+                );
+                targetSustained = env * smoothedIntensity;
+            } else if (shelterFactor < 0.70F && gustFactor > 1.10F
                     && (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
                     || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND)) {
-                // Subtle tactile buffeting only during outdoor peak gusts
-                targetSustained = (gustFactor - 1.15F) * 0.45F * smoothedIntensity * (1.0F - shelterFactor);
+                // Tactile gust buffeting outdoors during CAT II..IV dust/cryo storms
+                targetSustained = (gustFactor - 1.10F) * 0.55F * smoothedIntensity * intensityScale * (1.0F - shelterFactor);
             }
         }
-        sustainedTrauma = Mth.lerp(0.18F, sustainedTrauma, Mth.clamp(targetSustained, 0.0F, 0.85F));
+        sustainedTrauma = Mth.lerp(0.20F, sustainedTrauma, Mth.clamp(targetSustained, 0.0F, 0.95F));
     }
 
     public static void clientTick() {
         tickTime += 1.0F;
         if (impulseTrauma > 0.001F) {
-            impulseTrauma = Math.max(0.0F, impulseTrauma - 0.065F);
+            impulseTrauma = Math.max(0.0F, impulseTrauma - 0.055F);
         } else {
             impulseTrauma = 0.0F;
         }
@@ -144,7 +130,7 @@ public final class DisasterCameraShake {
         if (s <= 0.0001F) {
             return 0.0F;
         }
-        float t = (tickTime + partialTicks) * 0.85F;
+        float t = (tickTime + partialTicks) * 0.90F;
         float wave = 0.62F * Mth.sin(t * 2.17F) + 0.38F * Mth.cos(t * 3.73F + 1.1F);
         return wave * MAX_YAW_DEG * s;
     }
@@ -154,7 +140,7 @@ public final class DisasterCameraShake {
         if (s <= 0.0001F) {
             return 0.0F;
         }
-        float t = (tickTime + partialTicks) * 0.85F;
+        float t = (tickTime + partialTicks) * 0.90F;
         float wave = 0.58F * Mth.cos(t * 2.63F + 0.4F) + 0.42F * Mth.sin(t * 4.19F + 2.3F);
         return wave * MAX_PITCH_DEG * s;
     }

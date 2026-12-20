@@ -85,6 +85,20 @@ public final class MeteorDeflectorRegistry {
     }
 
     public static boolean tryIntercept(@NotNull ServerLevel level, @NotNull BlockPos impactPos, @NotNull String impactKind) {
+        return tryInterceptWithin(level, impactPos, impactKind, 0);
+    }
+
+    /**
+     * Checks whether any loaded, powered {@link MeteorDeflectorBlockEntity} can intercept an incoming
+     * projectile whose crater/blast footprint extends {@code extraRadius} blocks around {@code impactPos}.
+     * Performs at most a single energy deduction and beam VFX per projectile.
+     */
+    public static boolean tryInterceptWithin(
+            @NotNull ServerLevel level,
+            @NotNull BlockPos impactPos,
+            @NotNull String impactKind,
+            int extraRadius
+    ) {
         if ("ground_shake".equals(impactKind) || "corrosion".equals(impactKind) || "thermal_crack".equals(impactKind)) {
             return false;
         }
@@ -99,13 +113,15 @@ public final class MeteorDeflectorRegistry {
             }
             candidates = set.toLongArray();
         }
+        double effectiveRadius = DEFENSE_RADIUS + Math.max(0, extraRadius);
+        double effectiveRadiusSq = effectiveRadius * effectiveRadius;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (long packed : candidates) {
             cursor.set(packed);
             if (!level.isLoaded(cursor)) {
                 continue;
             }
-            if (cursor.distSqr(impactPos) > DEFENSE_RADIUS_SQ) {
+            if (cursor.distSqr(impactPos) > effectiveRadiusSq) {
                 continue;
             }
             if (level.getBlockEntity(cursor) instanceof MeteorDeflectorBlockEntity deflector) {

@@ -631,6 +631,12 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("subtitles.galacticraft.disaster.deflector_beam", "Defletor de meteoros dispara");
         builder.add("subtitles.galacticraft.disaster.warning_siren", "Alerta de desastre planetário");
         builder.add("subtitles.galacticraft.disaster.impact_thud", "Impacto sísmico de meteoro");
+        builder.add("subtitles.galacticraft.disaster.em_arc", "Descarga de arco eletrostático");
+        builder.add("subtitles.galacticraft.disaster.distant_thunder", "Trovão sulfúrico distante");
+        builder.add("disaster.galacticraft.category.1", "CAT I — Leve");
+        builder.add("disaster.galacticraft.category.2", "CAT II — Moderado");
+        builder.add("disaster.galacticraft.category.3", "CAT III — Severo");
+        builder.add("disaster.galacticraft.category.4", "CAT IV — Extremo");
         builder.add("manual.galacticraft.entry.planetary_disasters.title", "Desastres Planetários");
         builder.add("manual.galacticraft.entry.planetary_disasters.h1", "Motor de Eventos Planetários e Orbitais");
         builder.add("manual.galacticraft.entry.planetary_disasters.body1", "Cada corpo celeste apresenta eventos climáticos e geológicos dinâmicos após o período de graça inicial: tempestades de poeira eletrostática em Marte, chuvas de meteoros em mundos sem ar e estações, tempestades solares CME, ondas de frio criogênico, terremotos tectônicos (sismos lunares/marcianos) e tempestades ácidas em Vênus. O Analisador de Telemetria dobra o tempo de aviso prévio com suporte orbital.");

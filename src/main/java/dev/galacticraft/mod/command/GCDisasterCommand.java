@@ -24,6 +24,7 @@ package dev.galacticraft.mod.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -31,6 +32,7 @@ import dev.galacticraft.api.disaster.DisasterDefinition;
 import dev.galacticraft.api.disaster.DisasterQuery;
 import dev.galacticraft.api.disaster.DisasterSnapshot;
 import dev.galacticraft.api.registry.AddonRegistries;
+import dev.galacticraft.mod.disaster.DisasterIntensityCategory;
 import dev.galacticraft.mod.disaster.PlanetaryDisasterManager;
 import dev.galacticraft.mod.disaster.PlanetaryDisasterSavedData;
 import net.minecraft.ChatFormatting;
@@ -67,13 +69,24 @@ public final class GCDisasterCommand {
                                 .requires(src -> src.hasPermission(2))
                                 .then(Commands.argument("id", ResourceLocationArgument.id())
                                         .suggests(SUGGEST_DISASTERS)
-                                        .executes(ctx -> force(ctx.getSource(), ResourceLocationArgument.getId(ctx, "id"), 0))
+                                        .executes(ctx -> force(ctx.getSource(), ResourceLocationArgument.getId(ctx, "id"), 0, -1.0F))
                                         .then(Commands.argument("warningTicks", IntegerArgumentType.integer(0, 24000))
                                                 .executes(ctx -> force(
                                                         ctx.getSource(),
                                                         ResourceLocationArgument.getId(ctx, "id"),
-                                                        IntegerArgumentType.getInteger(ctx, "warningTicks")
-                                                )))))
+                                                        IntegerArgumentType.getInteger(ctx, "warningTicks"),
+                                                        -1.0F
+                                                ))
+                                                .then(Commands.argument("intensityScale", FloatArgumentType.floatArg(
+                                                                DisasterIntensityCategory.MIN_SCALE,
+                                                                DisasterIntensityCategory.MAX_SCALE
+                                                        ))
+                                                        .executes(ctx -> force(
+                                                                ctx.getSource(),
+                                                                ResourceLocationArgument.getId(ctx, "id"),
+                                                                IntegerArgumentType.getInteger(ctx, "warningTicks"),
+                                                                FloatArgumentType.getFloat(ctx, "intensityScale")
+                                                        ))))))
                         .then(Commands.literal("clear")
                                 .requires(src -> src.hasPermission(2))
                                 .executes(ctx -> clear(ctx.getSource())))
@@ -87,15 +100,30 @@ public final class GCDisasterCommand {
                                         .executes(ctx -> setSeed(ctx.getSource(), LongArgumentType.getLong(ctx, "value")))))));
     }
 
-    private static int force(@NotNull CommandSourceStack source, @NotNull ResourceLocation id, int warningTicks) {
+    private static int force(
+            @NotNull CommandSourceStack source,
+            @NotNull ResourceLocation id,
+            int warningTicks,
+            float intensityScaleOverride
+    ) {
         ServerLevel level = source.getLevel();
-        if (!PlanetaryDisasterManager.forceDisaster(level, id, warningTicks)) {
+        if (!PlanetaryDisasterManager.forceDisaster(level, id, warningTicks, intensityScaleOverride)) {
             source.sendFailure(Component.literal("Unknown disaster ID: " + id));
             return 0;
         }
+        float actualScale = PlanetaryDisasterManager.getInstanceIntensityScale(level, id);
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(actualScale);
         source.sendSuccess(
-                () -> Component.literal("Forced planetary disaster " + id + " (warning=" + warningTicks + "t) in " + level.dimension().location())
-                        .withStyle(ChatFormatting.GOLD),
+                () -> Component.literal(String.format(
+                                Locale.ROOT,
+                                "Forced planetary disaster %s [%s %.2fx] (warning=%dt) in %s",
+                                id,
+                                cat.badgeLabel(),
+                                actualScale,
+                                warningTicks,
+                                level.dimension().location()
+                        ))
+                        .withStyle(cat.chatColor()),
                 true
         );
         return Command.SINGLE_SUCCESS;
@@ -119,29 +147,30 @@ public final class GCDisasterCommand {
         PlanetaryDisasterSavedData data = PlanetaryDisasterSavedData.get(level);
         if (all.isEmpty()) {
             source.sendSuccess(
-                    () -> Component.literal(String.format(
-                            Locale.ROOT,
-                            "No active or forecasted disasters in %s (orbitalLink=%s, seed=%d, casualties=%d).",
-                            level.dimension().location(),
-                            orbital,
-                            data.getRngSeed(),
-                            data.getRecentCasualties()
-                    )).withStyle(ChatFormatting.AQUA),
+                    () -> Component.literal("No active or forecast planetary disasters in " + level.dimension().location()
+                                    + " (orbitalForecast=" + orbital + ", recentCasualties=" + data.getRecentCasualties() + ").")
+                            .withStyle(ChatFormatting.AQUA),
                     false
             );
             return Command.SINGLE_SUCCESS;
         }
         for (DisasterSnapshot snap : all) {
+            float scale = PlanetaryDisasterManager.getInstanceIntensityScale(level, snap.disasterId());
+            DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(scale);
+            int sec = Math.max(1, snap.ticksRemaining() / 20);
             source.sendSuccess(
                     () -> Component.literal(String.format(
-                            Locale.ROOT,
-                            "[%s/%s] %s — %ds remaining (orbitalLink=%s)",
-                            snap.phase().getSerializedName().toUpperCase(Locale.ROOT),
-                            snap.severity().getSerializedName().toUpperCase(Locale.ROOT),
-                            snap.disasterId(),
-                            Math.max(1, snap.ticksRemaining() / 20),
-                            snap.orbitalEnhancedForecast()
-                    )).withStyle(snap.phase().id() == 2 ? ChatFormatting.RED : ChatFormatting.GOLD),
+                                    Locale.ROOT,
+                                    "[%s] %s (%s %.2fx, %s) - %ds remaining (orbital=%s)",
+                                    snap.phase().name(),
+                                    snap.disasterId(),
+                                    cat.badgeLabel(),
+                                    scale,
+                                    snap.severity().name(),
+                                    sec,
+                                    snap.orbitalEnhancedForecast()
+                            ))
+                            .withStyle(cat.chatColor()),
                     false
             );
         }
@@ -151,32 +180,39 @@ public final class GCDisasterCommand {
     private static int list(@NotNull CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         Registry<DisasterDefinition> reg = level.registryAccess().registryOrThrow(AddonRegistries.DISASTER);
-        source.sendSuccess(
-                () -> Component.literal("Registered planetary disasters (" + reg.size() + ") for " + level.dimension().location() + ":")
-                        .withStyle(ChatFormatting.GOLD),
-                false
-        );
+        int count = 0;
         for (var entry : reg.entrySet()) {
-            boolean matches = PlanetaryDisasterManager.matchesDimension(level, entry.getValue());
-            String line = String.format(
-                    Locale.ROOT,
-                    "  %s [%s] %s",
-                    entry.getKey().location(),
-                    entry.getValue().severity().getSerializedName(),
-                    matches ? "(MATCHES)" : ""
-            );
+            ResourceLocation id = entry.getKey().location();
+            DisasterDefinition def = entry.getValue();
+            boolean matches = PlanetaryDisasterManager.matchesDimension(level, def);
             source.sendSuccess(
-                    () -> Component.literal(line).withStyle(matches ? ChatFormatting.GREEN : ChatFormatting.GRAY),
+                    () -> Component.literal(String.format(
+                                    Locale.ROOT,
+                                    " - %s [%s] weight=%.1f matchesHere=%s",
+                                    id,
+                                    def.severity().name(),
+                                    def.weight(),
+                                    matches
+                            ))
+                            .withStyle(matches ? ChatFormatting.YELLOW : ChatFormatting.GRAY),
                     false
             );
+            count++;
         }
-        return reg.size();
+        final int total = count;
+        source.sendSuccess(
+                () -> Component.literal("Total registered disasters: " + total).withStyle(ChatFormatting.AQUA),
+                false
+        );
+        return total;
     }
 
     private static int setSeed(@NotNull CommandSourceStack source, long seed) {
         PlanetaryDisasterManager.setSeed(source.getLevel(), seed);
         source.sendSuccess(
-                () -> Component.literal("Set planetary disaster storyteller seed to " + seed + ".").withStyle(ChatFormatting.AQUA),
+                () -> Component.literal("Updated disaster storyteller RNG seed to " + seed + " for "
+                                + source.getLevel().dimension().location())
+                        .withStyle(ChatFormatting.GREEN),
                 true
         );
         return Command.SINGLE_SUCCESS;
