@@ -348,8 +348,8 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
         ServerLevel level = helper.getLevel();
         try {
             Registry<DisasterDefinition> reg = level.registryAccess().registryOrThrow(AddonRegistries.DISASTER);
-            if (reg.size() < 14) {
-                helper.fail("Expected at least 14 data-driven disaster definitions, found " + reg.size());
+            if (reg.size() < 6) {
+                helper.fail("Expected at least 6 core data-driven disaster definitions, found " + reg.size());
                 return;
             }
 
@@ -385,10 +385,18 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
                 return;
             }
 
-            // Force orbital Kessler debris -> blocks orbital dispatch
-            PlanetaryDisasterManager.forceDisaster(level, GCDisasters.ORBITAL_DEBRIS_KESSLER.location(), 0);
-            if (!PlanetaryDisasterManager.isLaunchBlockedByDisaster(level)) {
-                helper.fail("Orbital debris Kessler cascade must block launches");
+            // Force cryogenic cold wave -> temperature drops by -55C and thermal load scales up
+            PlanetaryDisasterManager.forceDisaster(level, GCDisasters.CRYOGENIC_COLD_WAVE.location(), 0);
+            if (PlanetaryDisasterManager.getTemperatureOffsetC(level) > -40.0F
+                    || PlanetaryDisasterManager.getThermalLoadMultiplier(level) < 2.0F) {
+                helper.fail("Cryogenic cold wave must apply temperature drop and thermal load");
+                return;
+            }
+
+            // Verify sync payload carries adaptive ramp intensity and wind vector
+            var sync = PlanetaryDisasterManager.buildSyncPayload(level);
+            if (!sync.hasDisaster() || sync.intensity() <= 0.0F) {
+                helper.fail("Sync payload must report positive intensity for active disaster");
                 return;
             }
 

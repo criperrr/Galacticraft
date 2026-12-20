@@ -159,4 +159,49 @@ class DisasterCodecAndStorytellerTest {
         assertEquals(loaded.nextRandomLong(), reloaded.nextRandomLong());
         assertEquals(loaded.nextRandomDouble(), reloaded.nextRandomDouble(), 1.0E-12);
     }
+
+    @Test
+    void adaptiveIntensityRampSmoothlyTransitionsWarningToActiveToSubsiding() {
+        var inst = new PlanetaryDisasterSavedData.ActiveDisasterInstance(
+                GCDisasters.DUST_ELECTROSTATIC_STORM.location(),
+                DisasterSeverity.HIGH,
+                DisasterPhase.WARNING,
+                200,
+                200,
+                1000,
+                1000,
+                true,
+                1234L
+        );
+        // Start of warning: low ramp
+        assertTrue(inst.computeIntensity() > 0.0F && inst.computeIntensity() <= 0.28F);
+        inst.warningTicksRemaining = 10;
+        assertTrue(inst.computeIntensity() > 0.20F && inst.computeIntensity() <= 0.28F);
+
+        // Active ramp-in -> plateau -> fade-out
+        inst.phase = DisasterPhase.ACTIVE;
+        inst.activeTicksRemaining = 1000;
+        float startActive = inst.computeIntensity();
+        assertTrue(startActive >= 0.27F && startActive <= 0.35F);
+
+        inst.activeTicksRemaining = 500;
+        assertEquals(1.0F, inst.computeIntensity(), 0.001F);
+
+        inst.activeTicksRemaining = 50;
+        assertEquals(0.25F, inst.computeIntensity(), 0.01F);
+
+        // Short duration (240t) uses adaptive rampTicks (80t) without overlap collapse
+        var shortInst = new PlanetaryDisasterSavedData.ActiveDisasterInstance(
+                GCDisasters.PLANETARY_QUAKE.location(),
+                DisasterSeverity.EXTREME,
+                DisasterPhase.ACTIVE,
+                0,
+                0,
+                120,
+                240,
+                true,
+                5678L
+        );
+        assertEquals(1.0F, shortInst.computeIntensity(), 0.001F);
+    }
 }
