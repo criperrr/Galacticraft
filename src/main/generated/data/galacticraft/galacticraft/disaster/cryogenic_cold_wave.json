@@ -13,6 +13,12 @@
       "type": "galacticraft:temperature_offset",
       "crack_regular_glass": true,
       "delta_celsius": -55.0
+    },
+    {
+      "type": "galacticraft:entity_force",
+      "force_x": -0.018,
+      "force_z": 0.01,
+      "max_speed": 0.3
     }
   ],
   "severity": "high",

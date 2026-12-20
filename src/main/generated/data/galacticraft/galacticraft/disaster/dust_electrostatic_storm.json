@@ -19,9 +19,9 @@
     },
     {
       "type": "galacticraft:entity_force",
-      "force_x": -0.015,
-      "force_z": 0.008,
-      "max_speed": 0.24
+      "force_x": -0.022,
+      "force_z": 0.012,
+      "max_speed": 0.34
     }
   ],
   "severity": "high",
