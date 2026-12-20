@@ -7,7 +7,7 @@
   "effects": [
     {
       "type": "galacticraft:block_impact",
-      "interval_ticks": 42,
+      "interval_ticks": 64,
       "max_size": 7,
       "projectile_kind": "meteor"
     }
