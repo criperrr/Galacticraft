@@ -99,7 +99,7 @@ public final class GCDisasters {
                 1.2F,
                 2.5F,
                 List.of(
-                        new CoreDisasterEffects.BlockImpact("meteor", 42, 7)
+                        new CoreDisasterEffects.BlockImpact("meteor", 64, 7)
                 ),
                 Optional.of(SKY_METEOR_SHOWER),
                 Optional.empty()

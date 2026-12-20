@@ -84,13 +84,13 @@ public final class DisasterWaveMath {
      */
     public static float computeMeteorPeakPressure(int size) {
         return switch (Mth.clamp(size, 1, 7)) {
-            case 1 -> 2.8F;
-            case 2 -> 6.8F;
-            case 3 -> 9.5F;
-            case 4 -> 13.5F;
-            case 5 -> 18.0F;
-            case 6 -> 26.0F;
-            default -> 40.0F;
+            case 1 -> 3.2F;
+            case 2 -> 7.5F;
+            case 3 -> 11.0F;
+            case 4 -> 15.0F;
+            case 5 -> 20.0F;
+            case 6 -> 28.0F;
+            default -> 42.0F;
         };
     }
 

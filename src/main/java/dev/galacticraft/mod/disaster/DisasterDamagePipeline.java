@@ -236,7 +236,15 @@ public final class DisasterDamagePipeline {
             @NotNull ResourceLocation sourceDisasterId
     ) {
         int clampedSize = Mth.clamp(size, 1, 7);
-        BlockPos impactCenter = BlockPos.containing(position);
+        BlockPos rawImpact = BlockPos.containing(position);
+        // ProjectileUtil hits the top face of ground blocks at y = groundY + 1.0 (air block above ground);
+        // anchor crater center onto the actual struck surface block so dy=0 receives full P0 shockwave pressure.
+        BlockPos impactCenter = (level.isLoaded(rawImpact)
+                && level.getBlockState(rawImpact).isAir()
+                && rawImpact.getY() > level.getMinBuildHeight() + 1
+                && !level.getBlockState(rawImpact.below()).isAir())
+                ? rawImpact.below()
+                : rawImpact;
         float severityScale = DifficultyProfileSavedData.get(level).getDifficulty().disasterSeverityScale();
         int craterRadius = DisasterWaveMath.computeMeteorCraterRadius(clampedSize);
 
@@ -425,7 +433,7 @@ public final class DisasterDamagePipeline {
                 }
 
                 // Local vertical scan around impact Y (never jumps to a roof 20 blocks above!)
-                BlockPos rimPos = findLocalOpenSurface(level, bx, center.getY(), bz, 4);
+                BlockPos rimPos = findLocalOpenSurface(level, bx, center.getY(), bz, 2, 4);
                 if (rimPos == null || rimPos.getY() <= level.getMinBuildHeight() + 1) {
                     continue;
                 }
@@ -475,7 +483,7 @@ public final class DisasterDamagePipeline {
                 if (!level.hasChunk(bx >> 4, bz >> 4)) {
                     continue;
                 }
-                BlockPos floorAir = findLocalOpenSurface(level, bx, center.getY(), bz, scanRange);
+                BlockPos floorAir = findLocalOpenSurface(level, bx, center.getY(), bz, 2, scanRange);
                 if (floorAir == null) {
                     continue;
                 }
@@ -555,24 +563,31 @@ public final class DisasterDamagePipeline {
     }
 
     /**
-     * Finds an air position directly above a solid block within {@code +/-maxScan} of {@code refY},
-     * never jumping to high overhanging roofs or dipping into void.
+     * Finds an open air position directly above a solid block by scanning downward from
+     * {@code refY + maxUp} to {@code refY - maxDown}. Never jumps up onto overhangs, bridges,
+     * or high ceilings above the impact plane.
      */
     private static @Nullable BlockPos findLocalOpenSurface(
             @NotNull ServerLevel level,
             int x,
             int refY,
             int z,
-            int maxScan
+            int maxUp,
+            int maxDown
     ) {
-        int minY = Math.max(level.getMinBuildHeight() + 1, refY - maxScan);
-        int maxY = Math.min(level.getMaxBuildHeight() - 2, refY + maxScan);
+        int minY = Math.max(level.getMinBuildHeight() + 1, refY - maxDown);
+        int maxY = Math.min(level.getMaxBuildHeight() - 2, refY + maxUp);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int y = maxY; y >= minY; y--) {
+        // Start from the highest air cell at or below maxY so we never snap onto the top of an overhang
+        int startY = maxY;
+        while (startY >= minY && !level.getBlockState(cursor.set(x, startY, z)).isAir()) {
+            startY--;
+        }
+        for (int y = startY; y >= minY; y--) {
             cursor.set(x, y, z);
             if (!level.getBlockState(cursor).isAir()) {
                 BlockPos above = cursor.above();
-                if (above.getY() <= maxY + 1 && level.getBlockState(above).isAir()) {
+                if (level.getBlockState(above).isAir()) {
                     return above.immutable();
                 }
                 return null;
@@ -582,7 +597,7 @@ public final class DisasterDamagePipeline {
     }
 
     private static @Nullable BlockPos findLocalCraterFloor(@NotNull ServerLevel level, @NotNull BlockPos center, int maxScan) {
-        return findLocalOpenSurface(level, center.getX(), center.getY(), center.getZ(), maxScan);
+        return findLocalOpenSurface(level, center.getX(), center.getY(), center.getZ(), 1, maxScan);
     }
 
     private static boolean isPartOfAnyRoomShell(@NotNull RoomRegistry registry, @NotNull BlockPos pos) {

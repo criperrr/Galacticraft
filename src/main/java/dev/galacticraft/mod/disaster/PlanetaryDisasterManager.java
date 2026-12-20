@@ -674,17 +674,12 @@ public final class PlanetaryDisasterManager {
             return;
         }
 
-        // CAT III..IV meteor showers produce occasional dramatic multi-meteor bursts
+        // CAT III..IV meteor showers produce occasional spaced-out pairs across the sky (never clustered spam)
         int burstCount = 1;
-        if (cat == DisasterIntensityCategory.CAT_III && rng.nextFloat() < 0.25F) {
+        if (cat == DisasterIntensityCategory.CAT_III && rng.nextFloat() < 0.15F) {
             burstCount = 2;
-        } else if (cat == DisasterIntensityCategory.CAT_IV) {
-            float burstRoll = rng.nextFloat();
-            if (burstRoll < 0.14F) {
-                burstCount = 3;
-            } else if (burstRoll < 0.42F) {
-                burstCount = 2;
-            }
+        } else if (cat == DisasterIntensityCategory.CAT_IV && rng.nextFloat() < 0.22F) {
+            burstCount = 2;
         }
 
         for (int b = 0; b < burstCount; b++) {
@@ -699,15 +694,35 @@ public final class PlanetaryDisasterManager {
             int maxSizeHint,
             @NotNull RandomSource rng
     ) {
-        // Choose intended landing coordinates around player (avoid dropping directly on player's head)
-        int landX = target.getBlockX() + rng.nextInt(57) - 28;
-        int landZ = target.getBlockZ() + rng.nextInt(57) - 28;
-        if (Math.abs(landX - target.getBlockX()) < 5 && Math.abs(landZ - target.getBlockZ()) < 5) {
-            landX += (rng.nextBoolean() ? 10 : -10);
+        // Wide circular annulus (12..78 blocks, area-uniform via sqrt) with anti-clustering against previous impact
+        int landX = target.getBlockX();
+        int landZ = target.getBlockZ();
+        boolean foundSpot = false;
+        for (int attempt = 0; attempt < 6; attempt++) {
+            double theta = rng.nextDouble() * Math.PI * 2.0D;
+            double radius = 12.0D + Math.sqrt(rng.nextDouble()) * 66.0D; // 12..78 blocks spread across the horizon
+            int candX = target.getBlockX() + Mth.floor(Math.cos(theta) * radius);
+            int candZ = target.getBlockZ() + Mth.floor(Math.sin(theta) * radius);
+            if (!level.hasChunk(candX >> 4, candZ >> 4)) {
+                continue;
+            }
+            if (inst.lastMeteorX != Integer.MIN_VALUE) {
+                long ddx = (long) candX - inst.lastMeteorX;
+                long ddz = (long) candZ - inst.lastMeteorZ;
+                if (ddx * ddx + ddz * ddz < 225L) { // >= 15 blocks away from previous meteor
+                    continue;
+                }
+            }
+            landX = candX;
+            landZ = candZ;
+            foundSpot = true;
+            break;
         }
-        if (!level.hasChunk(landX >> 4, landZ >> 4)) {
+        if (!foundSpot) {
             return;
         }
+        inst.lastMeteorX = landX;
+        inst.lastMeteorZ = landZ;
 
         int landY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, landX, landZ);
         if (landY <= level.getMinBuildHeight()) {

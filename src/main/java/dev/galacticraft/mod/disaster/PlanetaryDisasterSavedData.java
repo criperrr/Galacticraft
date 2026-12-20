@@ -67,6 +67,8 @@ public final class PlanetaryDisasterSavedData extends SavedData {
         public float windAngleRad;
         public float intensityScale;
         public int lastFissureTick = -400;
+        public int lastMeteorX = Integer.MIN_VALUE;
+        public int lastMeteorZ = Integer.MIN_VALUE;
 
         public ActiveDisasterInstance(
                 @NotNull ResourceLocation disasterId,
