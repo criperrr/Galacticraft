@@ -37,9 +37,11 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.atmosphere.RoomRecord;
 import dev.galacticraft.mod.atmosphere.RoomRegistry;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.block.entity.machine.BasicSolarPanelBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.MeteorDeflectorBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.OxygenSealerBlockEntity;
+import dev.galacticraft.mod.content.entity.FallingMeteorEntity;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.disaster.DisasterDamagePipeline;
 import dev.galacticraft.mod.disaster.DisasterGameRules;
@@ -64,6 +66,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -512,6 +515,80 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
             helper.succeed();
         } finally {
             PlanetaryDisasterManager.clearDisasters(level);
+        }
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+    public void testFallingMeteorCarvesParabolicCraterInMoonRegolith(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DisasterBlockDamageMode prevMode = DisasterGameRules.getBlockDamageMode(level);
+        try {
+            DisasterGameRules.setBlockDamageMode(level, DisasterBlockDamageMode.TERRAIN_AND_GLASS);
+            BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
+
+            // Build 13x5x13 layered Moon regolith bed: MOON_ROCK bottom, MOON_DIRT middle, MOON_TURF top
+            for (int dx = 0; dx < 13; dx++) {
+                for (int dz = 0; dz < 13; dz++) {
+                    for (int dy = 0; dy < 5; dy++) {
+                        BlockPos p = origin.offset(dx, dy, dz);
+                        if (dy == 4) {
+                            level.setBlockAndUpdate(p, GCBlocks.MOON_TURF.defaultBlockState());
+                        } else if (dy >= 2) {
+                            level.setBlockAndUpdate(p, GCBlocks.MOON_DIRT.defaultBlockState());
+                        } else {
+                            level.setBlockAndUpdate(p, GCBlocks.MOON_ROCK.defaultBlockState());
+                        }
+                    }
+                }
+            }
+            // Place player-built BRICKS & VACUUM_GLASS on top right next to impact center
+            BlockPos brickPos = origin.offset(8, 5, 6);
+            BlockPos vacGlassPos = origin.offset(4, 5, 6);
+            level.setBlockAndUpdate(brickPos, Blocks.BRICKS.defaultBlockState());
+            level.setBlockAndUpdate(vacGlassPos, GCBlocks.VACUUM_GLASS.defaultBlockState());
+
+            // Simulate exact ProjectileUtil top-face hit (y = turfY + 1.0, i.e., air block right above MOON_TURF)
+            BlockPos hitAirPos = origin.offset(6, 5, 6);
+            FallingMeteorEntity meteor = new FallingMeteorEntity(GCEntityTypes.FALLING_METEOR, level);
+            meteor.setSize(4);
+            meteor.setSourceDisasterId(GCDisasters.METEOR_SHOWER.location());
+            DisasterDamagePipeline.handleMeteorImpact(
+                    level,
+                    meteor,
+                    new Vec3(hitAirPos.getX() + 0.5D, hitAirPos.getY(), hitAirPos.getZ() + 0.5D),
+                    4,
+                    GCDisasters.METEOR_SHOWER.location()
+            );
+
+            int carvedAir = 0;
+            boolean foundFallenMeteor = false;
+            for (int dx = 1; dx < 12; dx++) {
+                for (int dz = 1; dz < 12; dz++) {
+                    for (int dy = 1; dy <= 4; dy++) {
+                        var st = level.getBlockState(origin.offset(dx, dy, dz));
+                        if (st.isAir()) {
+                            carvedAir++;
+                        } else if (st.is(GCBlocks.FALLEN_METEOR)) {
+                            foundFallenMeteor = true;
+                        }
+                    }
+                }
+            }
+            if (carvedAir < 20) {
+                helper.fail("Size-4 meteor must carve a real crater in Moon regolith (>=20 air blocks), carved=" + carvedAir);
+                return;
+            }
+            if (!foundFallenMeteor) {
+                helper.fail("Expected FALLEN_METEOR embedded in the carved lunar crater (carved=" + carvedAir + ")");
+                return;
+            }
+            if (!level.getBlockState(brickPos).is(Blocks.BRICKS) || !level.getBlockState(vacGlassPos).is(GCBlocks.VACUUM_GLASS)) {
+                helper.fail("TERRAIN_AND_GLASS must preserve nearby player BRICKS and VACUUM_GLASS");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            DisasterGameRules.setBlockDamageMode(level, prevMode);
         }
     }
 }
