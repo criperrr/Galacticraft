@@ -383,5 +383,77 @@
         "stream": false
       }
     ]
+  },
+  "disaster.dust_wind": {
+    "subtitle": "subtitles.galacticraft.disaster.dust_wind",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/dust_wind_loop",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.cryo_wind": {
+    "subtitle": "subtitles.galacticraft.disaster.cryo_wind",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/cryo_wind_loop",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.quake_rumble": {
+    "subtitle": "subtitles.galacticraft.disaster.quake_rumble",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/quake_rumble_loop",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.cme_hum": {
+    "subtitle": "subtitles.galacticraft.disaster.cme_hum",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/cme_geomagnetic_hum",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.acid_sizzle": {
+    "subtitle": "subtitles.galacticraft.disaster.acid_sizzle",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/acid_sizzle_loop",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.deflector_beam": {
+    "subtitle": "subtitles.galacticraft.disaster.deflector_beam",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/deflector_beam",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.warning_siren": {
+    "subtitle": "subtitles.galacticraft.disaster.warning_siren",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/warning_siren",
+        "stream": false
+      }
+    ]
+  },
+  "disaster.impact_thud": {
+    "subtitle": "subtitles.galacticraft.disaster.impact_thud",
+    "sounds": [
+      {
+        "name": "galacticraft:disaster/impact_thud",
+        "stream": false
+      }
+    ]
   }
 }

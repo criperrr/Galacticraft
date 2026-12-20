@@ -110,7 +110,20 @@ public abstract class CameraMixin {
                 entity.xRotO = 45.0F;
                 this.setRotation(yRot, 0.0F);
                 this.move(-4.1F, 0.3F, 0.0F);
+                return;
             }
+        }
+
+        // Pure rotational Trauma² planetary disaster vibration (never clips walls or fights mouse aim)
+        if (entity != null
+                && !entity.isSpectator()
+                && !net.minecraft.client.Minecraft.getInstance().isPaused()
+                && !dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.isActive()
+                && !(entity.getVehicle() instanceof dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity)
+                && dev.galacticraft.mod.client.disaster.DisasterCameraShake.hasActiveShake()) {
+            float dYaw = dev.galacticraft.mod.client.disaster.DisasterCameraShake.getYawOffset(partialTicks);
+            float dPitch = dev.galacticraft.mod.client.disaster.DisasterCameraShake.getPitchOffset(partialTicks);
+            this.setRotation(this.getYRot() + dYaw, Mth.clamp(this.getXRot() + dPitch, -90.0F, 90.0F));
         }
     }
 

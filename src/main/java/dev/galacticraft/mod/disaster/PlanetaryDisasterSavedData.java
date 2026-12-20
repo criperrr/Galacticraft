@@ -64,6 +64,7 @@ public final class PlanetaryDisasterSavedData extends SavedData {
         public final boolean forced;
         public long instanceSeed;
         public int effectTickCounter;
+        public float windAngleRad;
 
         public ActiveDisasterInstance(
                 @NotNull ResourceLocation disasterId,
@@ -85,6 +86,32 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             this.activeTotalTicks = activeTotalTicks;
             this.forced = forced;
             this.instanceSeed = instanceSeed;
+            this.windAngleRad = (float) (((instanceSeed & 0xFFFFL) / 65536.0D) * (Math.PI * 2.0D));
+        }
+
+        /**
+         * Computes smooth normalized disaster intensity in {@code [0.0, 1.0]} with adaptive ramp-in
+         * and fade-out ({@code rampTicks = min(200, max(20, activeTotalTicks / 3))}).
+         */
+        public float computeIntensity() {
+            if (this.phase == DisasterPhase.WARNING) {
+                if (this.warningTotalTicks <= 0) {
+                    return 0.25F;
+                }
+                float progress = 1.0F - ((float) this.warningTicksRemaining / (float) this.warningTotalTicks);
+                return Math.max(0.05F, Math.min(0.28F, progress * 0.28F));
+            }
+            if (this.phase == DisasterPhase.ACTIVE) {
+                int total = Math.max(1, this.activeTotalTicks);
+                int elapsed = Math.max(0, total - this.activeTicksRemaining);
+                int rampTicks = Math.min(200, Math.max(20, total / 3));
+                float fadeIn = elapsed < rampTicks ? (0.28F + 0.72F * ((float) elapsed / (float) rampTicks)) : 1.0F;
+                float fadeOut = this.activeTicksRemaining < rampTicks
+                        ? ((float) this.activeTicksRemaining / (float) rampTicks)
+                        : 1.0F;
+                return Math.max(0.0F, Math.min(1.0F, Math.min(fadeIn, fadeOut)));
+            }
+            return 0.0F;
         }
 
         public CompoundTag save() {
@@ -99,6 +126,7 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             tag.putBoolean("forced", this.forced);
             tag.putLong("seed", this.instanceSeed);
             tag.putInt("effTick", this.effectTickCounter);
+            tag.putFloat("windAngle", this.windAngleRad);
             return tag;
         }
 
@@ -119,6 +147,9 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                     tag.getLong("seed")
             );
             inst.effectTickCounter = Math.max(0, tag.getInt("effTick"));
+            if (tag.contains("windAngle")) {
+                inst.windAngleRad = tag.getFloat("windAngle");
+            }
             return inst;
         }
     }

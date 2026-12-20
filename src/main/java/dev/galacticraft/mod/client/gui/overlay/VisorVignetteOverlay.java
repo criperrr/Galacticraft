@@ -84,8 +84,34 @@ public final class VisorVignetteOverlay {
     public static void onHudRender(@NotNull GuiGraphics graphics, @NotNull DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (mc.options.hideGui || mc.level == null || player == null
-                || player.isSpectator() || player.isCreative()) {
+        if (mc.options.hideGui || mc.level == null || player == null || player.isSpectator()) {
+            return;
+        }
+
+        // Subtle atmospheric disaster visor rim tint (rendered even in Creative so QA & exploration feel immersed; recedes indoors)
+        float disasterIntensity = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getSmoothedIntensity();
+        if (disasterIntensity > 0.01F) {
+            var dProfile = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getProfile();
+            float outdoor = 1.0F - dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
+            float dAlpha = dProfile.visorAlphaMax() * disasterIntensity * outdoor;
+            if (dAlpha > 0.008F) {
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.depthMask(false);
+                RenderSystem.setShaderColor(dProfile.visorTintR(), dProfile.visorTintG(), dProfile.visorTintB(), Mth.clamp(dAlpha, 0.0F, 0.42F));
+                ResourceLocation tex = dProfile.hasCmeAurora()
+                        ? VIGNETTE_RADIATION
+                        : (dProfile == dev.galacticraft.mod.client.disaster.DisasterVisualProfile.CRYO_WAVE ? VIGNETTE_FROST : VIGNETTE_HEAT);
+                graphics.blit(tex, 0, 0, sw, sh, 0.0F, 0.0F, 256, 256, 256, 256);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                RenderSystem.depthMask(true);
+                RenderSystem.disableBlend();
+            }
+        }
+
+        if (player.isCreative()) {
             return;
         }
 

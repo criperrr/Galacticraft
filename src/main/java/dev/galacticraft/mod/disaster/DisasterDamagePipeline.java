@@ -32,9 +32,12 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.environment.FallenMeteorBlock;
 import dev.galacticraft.mod.content.entity.FallingMeteorEntity;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
+import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.tag.GCBlockTags;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
 import eu.pb4.common.protection.api.CommonProtection;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
@@ -42,6 +45,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Position;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -205,6 +209,16 @@ public final class DisasterDamagePipeline {
                 4.0F,
                 0.55F + level.random.nextFloat() * 0.2F
         );
+
+        DisasterEventVfxPayload shockwave = new DisasterEventVfxPayload(
+                DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE,
+                position.x(), position.y() + 0.3D, position.z(),
+                position.x(), position.y() + 0.3D, position.z(),
+                Math.max(1.0F, size)
+        );
+        for (ServerPlayer player : PlayerLookup.around(level, impactCenter, 192.0D)) {
+            ServerPlayNetworking.send(player, shockwave);
+        }
 
         DisasterBlockDamageMode mode = DisasterGameRules.getBlockDamageMode(level);
         int blockRadius = Mth.clamp(1 + size / 2, 1, 3);

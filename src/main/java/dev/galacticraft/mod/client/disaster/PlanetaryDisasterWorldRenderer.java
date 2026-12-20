@@ -1,0 +1,566 @@
+/*
+ * Copyright (c) 2019-2026 Team Galacticraft
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package dev.galacticraft.mod.client.disaster;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.galacticraft.api.disaster.DisasterPhase;
+import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.client.model.GCRenderTypes;
+import dev.galacticraft.mod.events.GCGasGiantAtmosphereHandler;
+import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
+import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Sodium 0.6 and Iris Shaders-compatible 3D planetary disaster world &amp; sky VFX renderer.
+ * <p>
+ * Submits all translucent and emissive geometry strictly via {@link MultiBufferSource} using
+ * {@link RenderType#lightning()} and {@link GCRenderTypes#disasterTranslucent()}, performing
+ * camera subtraction in {@code double} precision to prevent far-coordinate float32 jitter.
+ */
+@Environment(EnvType.CLIENT)
+public final class PlanetaryDisasterWorldRenderer {
+    private static final int MAX_VFX_EVENTS = 24;
+    private static final int BOLIDE_POOL_SIZE = 28;
+    private static final int CANOPY_HALF = 8;
+    private static final float CANOPY_CELL = 18.0F;
+
+    private static final class ActiveVfx {
+        final byte kind;
+        final double x1, y1, z1;
+        final double x2, y2, z2;
+        final float scale;
+        int age;
+        final int maxAge;
+        final long seed;
+
+        ActiveVfx(byte kind, double x1, double y1, double z1, double x2, double y2, double z2, float scale, int maxAge, long seed) {
+            this.kind = kind;
+            this.x1 = x1;
+            this.y1 = y1;
+            this.z1 = z1;
+            this.x2 = x2;
+            this.y2 = y2;
+            this.z2 = z2;
+            this.scale = scale;
+            this.maxAge = maxAge;
+            this.seed = seed;
+        }
+    }
+
+    private static final class SkyBolide {
+        boolean active;
+        float azimuth;
+        float startElev;
+        float speedAz;
+        float speedEl;
+        int age;
+        int maxAge;
+        float brightness;
+    }
+
+    private static final List<ActiveVfx> ACTIVE_VFX = new ArrayList<>();
+    private static final SkyBolide[] BOLIDES = new SkyBolide[BOLIDE_POOL_SIZE];
+    private static final Random SCRATCH_RNG = new Random();
+
+    static {
+        for (int i = 0; i < BOLIDE_POOL_SIZE; i++) {
+            BOLIDES[i] = new SkyBolide();
+        }
+    }
+
+    private PlanetaryDisasterWorldRenderer() {
+    }
+
+    public static void reset() {
+        ACTIVE_VFX.clear();
+        for (SkyBolide b : BOLIDES) {
+            b.active = false;
+        }
+    }
+
+    public static void onEventVfx(@NotNull DisasterEventVfxPayload payload) {
+        if (ACTIVE_VFX.size() >= MAX_VFX_EVENTS) {
+            ACTIVE_VFX.remove(0);
+        }
+        int maxAge = switch (payload.eventKind()) {
+            case DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM -> 14;
+            case DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE -> 18;
+            default -> 9;
+        };
+        long seed = Double.doubleToLongBits(payload.x1() * 31.0D + payload.z2() * 17.0D) ^ System.nanoTime();
+        ACTIVE_VFX.add(new ActiveVfx(
+                payload.eventKind(),
+                payload.x1(), payload.y1(), payload.z1(),
+                payload.x2(), payload.y2(), payload.z2(),
+                payload.scale(),
+                maxAge,
+                seed
+        ));
+    }
+
+    public static void clientTick(
+            @NotNull ClientLevel level,
+            @NotNull LocalPlayer player,
+            @Nullable DisasterSyncPayload data,
+            @NotNull DisasterVisualProfile profile,
+            float intensity
+    ) {
+        Iterator<ActiveVfx> it = ACTIVE_VFX.iterator();
+        while (it.hasNext()) {
+            ActiveVfx vfx = it.next();
+            if (++vfx.age >= vfx.maxAge) {
+                it.remove();
+            }
+        }
+
+        boolean spawnBolides = profile.hasSkyBolides()
+                && intensity > 0.05F
+                && data != null
+                && DisasterPhase.byId(data.phaseOrdinal()) != DisasterPhase.NONE;
+        for (SkyBolide b : BOLIDES) {
+            if (b.active) {
+                b.azimuth += b.speedAz;
+                b.startElev -= b.speedEl;
+                if (++b.age >= b.maxAge || b.startElev < 0.06F) {
+                    b.active = false;
+                }
+            } else if (spawnBolides && level.random.nextFloat() < 0.09F * intensity) {
+                b.active = true;
+                b.azimuth = level.random.nextFloat() * Mth.TWO_PI;
+                b.startElev = 0.35F + level.random.nextFloat() * 0.95F;
+                b.speedAz = (level.random.nextFloat() - 0.5F) * 0.045F;
+                b.speedEl = 0.018F + level.random.nextFloat() * 0.028F;
+                b.age = 0;
+                b.maxAge = 14 + level.random.nextInt(18);
+                b.brightness = 0.65F + level.random.nextFloat() * 0.35F;
+            }
+        }
+    }
+
+    public static void render(@NotNull WorldRenderContext context) {
+        ClientLevel level = context.world();
+        PoseStack poseStack = context.matrixStack();
+        MultiBufferSource consumers = context.consumers();
+        if (level == null || poseStack == null || consumers == null) {
+            return;
+        }
+
+        float intensity = ClientDisasterAtmosphere.getSmoothedIntensity();
+        DisasterVisualProfile profile = ClientDisasterAtmosphere.getProfile();
+        boolean hasEvents = !ACTIVE_VFX.isEmpty();
+        if (intensity <= 0.005F && !hasEvents) {
+            return;
+        }
+
+        Vec3 camPos = context.camera().getPosition();
+        double camX = camPos.x;
+        double camY = camPos.y;
+        double camZ = camPos.z;
+        float partialTick = context.tickCounter().getGameTimeDeltaPartialTick(false);
+        float timeSec = ((Math.floorMod(level.getGameTime(), 72_000L)) + partialTick) * 0.05F;
+        Matrix4f matrix = poseStack.last().pose();
+
+        // 1. Translucent storm cloud/haze canopy anchored in fixed world altitude (skip on Gas Giants & space exit)
+        if (intensity > 0.01F
+                && profile.hasStormCanopy()
+                && camY < Constant.ATMOSPHERE_EXIT_END
+                && !GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())) {
+            renderStormCanopy(consumers, matrix, level, camX, camY, camZ, timeSec, partialTick, profile, intensity);
+        }
+
+        // 2. Additive emissive phenomena (CME aurora curtains, sky bolides, deflector beams, shockwaves, EM arcs)
+        boolean anyAdditive = hasEvents
+                || (intensity > 0.01F && (profile.hasCmeAurora() || profile.hasSkyBolides()));
+        if (anyAdditive) {
+            VertexConsumer addBuf = consumers.getBuffer(RenderType.lightning());
+            if (intensity > 0.01F && profile.hasCmeAurora()) {
+                renderCmeAuroraCurtains(addBuf, matrix, timeSec, intensity);
+            }
+            if (intensity > 0.01F && profile.hasSkyBolides()) {
+                renderSkyBolides(addBuf, matrix, partialTick, intensity);
+            }
+            if (hasEvents) {
+                for (ActiveVfx vfx : ACTIVE_VFX) {
+                    if (vfx.kind == DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM) {
+                        renderDeflectorBeam(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
+                    } else if (vfx.kind == DisasterEventVfxPayload.KIND_METEOR_SHOCKWAVE) {
+                        renderShockwaveRing(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
+                    } else if (vfx.kind == DisasterEventVfxPayload.KIND_EM_ARC) {
+                        renderEmArc(addBuf, matrix, vfx, camX, camY, camZ, partialTick);
+                    }
+                }
+            }
+            if (consumers instanceof MultiBufferSource.BufferSource bs) {
+                bs.endBatch(RenderType.lightning());
+            }
+        }
+    }
+
+    private static void renderStormCanopy(
+            @NotNull MultiBufferSource consumers,
+            @NotNull Matrix4f matrix,
+            @NotNull ClientLevel level,
+            double camX, double camY, double camZ,
+            float timeSec,
+            float partialTick,
+            @NotNull DisasterVisualProfile profile,
+            float intensity
+    ) {
+        double worldCanopyY = Mth.clamp(ClientDisasterAtmosphere.getSurfaceAnchorY() + 34.0D, 96.0D, 148.0D);
+        float spaceFade = camY <= Constant.ATMOSPHERE_FADE_START
+                ? 1.0F
+                : 1.0F - Mth.clamp((float) ((camY - Constant.ATMOSPHERE_FADE_START) / (double) (Constant.ATMOSPHERE_EXIT_END - Constant.ATMOSPHERE_FADE_START)), 0.0F, 1.0F);
+        if (spaceFade <= 0.01F) {
+            return;
+        }
+
+        float celestialAngle = level.getTimeOfDay(partialTick);
+        float starBright = Mth.clamp(1.0F - (Mth.cos(celestialAngle * Mth.TWO_PI) * 2.0F + 0.25F), 0.0F, 1.0F);
+        float dayLight = Mth.lerp(starBright, 1.0F, 0.26F);
+        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.45F;
+
+        float r = Mth.clamp(profile.canopyR() * dayLight + flash, 0.0F, 1.0F);
+        float g = Mth.clamp(profile.canopyG() * dayLight + flash, 0.0F, 1.0F);
+        float b = Mth.clamp(profile.canopyB() * dayLight + flash * 1.1F, 0.0F, 1.0F);
+        float baseAlpha = profile.canopyAlpha() * intensity * spaceFade;
+
+        double driftX = ClientDisasterAtmosphere.getWindVelX() * timeSec * 5.5D;
+        double driftZ = ClientDisasterAtmosphere.getWindVelZ() * timeSec * 5.5D;
+        double baseCellX = Math.floor((camX - driftX) / CANOPY_CELL) * CANOPY_CELL;
+        double baseCellZ = Math.floor((camZ - driftZ) / CANOPY_CELL) * CANOPY_CELL;
+        float maxRadius = CANOPY_HALF * CANOPY_CELL;
+
+        VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
+        for (int gx = -CANOPY_HALF; gx < CANOPY_HALF; gx++) {
+            for (int gz = -CANOPY_HALF; gz < CANOPY_HALF; gz++) {
+                double wx0 = baseCellX + gx * CANOPY_CELL + driftX;
+                double wz0 = baseCellZ + gz * CANOPY_CELL + driftZ;
+                double wx1 = wx0 + CANOPY_CELL;
+                double wz1 = wz0 + CANOPY_CELL;
+
+                double cx = (wx0 + wx1) * 0.5D - camX;
+                double cz = (wz0 + wz1) * 0.5D - camZ;
+                float dist = (float) Math.hypot(cx, cz);
+                if (dist >= maxRadius) {
+                    continue;
+                }
+                float radialFade = 1.0F - (dist / maxRadius);
+                radialFade = radialFade * radialFade;
+                float wave = 0.65F + 0.35F * Mth.sin((float) (wx0 * 0.045D + wz0 * 0.035D + timeSec * 0.6D));
+                float alpha = Mth.clamp(baseAlpha * radialFade * wave, 0.0F, 0.72F);
+                if (alpha < 0.01F) {
+                    continue;
+                }
+
+                float dy = (float) (worldCanopyY + Mth.sin((float) (wx0 * 0.04D + timeSec * 0.45D)) * 2.5F - camY);
+                float x0 = (float) (wx0 - camX);
+                float x1 = (float) (wx1 - camX);
+                float z0 = (float) (wz0 - camZ);
+                float z1 = (float) (wz1 - camZ);
+
+                buf.addVertex(matrix, x0, dy, z0).setColor(r, g, b, alpha);
+                buf.addVertex(matrix, x1, dy, z0).setColor(r, g, b, alpha);
+                buf.addVertex(matrix, x1, dy, z1).setColor(r, g, b, alpha);
+                buf.addVertex(matrix, x0, dy, z1).setColor(r, g, b, alpha);
+            }
+        }
+        if (consumers instanceof MultiBufferSource.BufferSource bs) {
+            bs.endBatch(GCRenderTypes.disasterTranslucent());
+        }
+    }
+
+    private static void renderCmeAuroraCurtains(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            float timeSec,
+            float intensity
+    ) {
+        int ribbons = 4;
+        int segs = 32;
+        for (int r = 0; r < ribbons; r++) {
+            float radius = 95.0F + r * 24.0F;
+            float baseY = 44.0F + r * 11.0F;
+            float height = 38.0F + (r % 2) * 14.0F;
+            float arcStart = -1.9F + r * 0.55F;
+            float arcSpan = 2.6F;
+            float phase = r * 1.45F;
+
+            // Spectral CME aurora colors: crimson -> vibrant magenta -> ionized cyan
+            float lowR = r % 2 == 0 ? 0.95F : 0.25F;
+            float lowG = r % 2 == 0 ? 0.22F : 0.85F;
+            float lowB = r % 2 == 0 ? 0.68F : 0.96F;
+            float hiR = 0.88F;
+            float hiG = 0.16F;
+            float hiB = 0.42F;
+
+            for (int i = 0; i < segs; i++) {
+                float u0 = (float) i / (float) segs;
+                float u1 = (float) (i + 1) / (float) segs;
+                float a0 = arcStart + u0 * arcSpan;
+                float a1 = arcStart + u1 * arcSpan;
+
+                float und0 = Mth.sin(u0 * 9.0F + timeSec * 0.85F + phase) * 8.5F;
+                float und1 = Mth.sin(u1 * 9.0F + timeSec * 0.85F + phase) * 8.5F;
+
+                float fade0 = Mth.sin(u0 * Mth.PI);
+                float fade1 = Mth.sin(u1 * Mth.PI);
+                float ray0 = 0.62F + 0.38F * Mth.sin(u0 * 24.0F - timeSec * 1.8F + phase);
+                float ray1 = 0.62F + 0.38F * Mth.sin(u1 * 24.0F - timeSec * 1.8F + phase);
+
+                float alpha0 = intensity * 0.34F * fade0 * fade0 * ray0;
+                float alpha1 = intensity * 0.34F * fade1 * fade1 * ray1;
+                if (alpha0 < 0.005F && alpha1 < 0.005F) {
+                    continue;
+                }
+
+                float r0 = radius + und0;
+                float r1 = radius + und1;
+                float x0 = Mth.cos(a0) * r0;
+                float z0 = Mth.sin(a0) * r0;
+                float x1 = Mth.cos(a1) * r1;
+                float z1 = Mth.sin(a1) * r1;
+                float yBot = baseY;
+                float yTop = baseY + height;
+
+                buf.addVertex(matrix, x0, yBot, z0).setColor(lowR, lowG, lowB, alpha0);
+                buf.addVertex(matrix, x1, yBot, z1).setColor(lowR, lowG, lowB, alpha1);
+                buf.addVertex(matrix, x1, yTop, z1).setColor(hiR, hiG, hiB, 0.0F);
+                buf.addVertex(matrix, x0, yTop, z0).setColor(hiR, hiG, hiB, 0.0F);
+            }
+        }
+    }
+
+    private static void renderSkyBolides(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            float partialTick,
+            float intensity
+    ) {
+        float skyRadius = 155.0F;
+        for (SkyBolide b : BOLIDES) {
+            if (!b.active) {
+                continue;
+            }
+            float lifeFrac = (b.age + partialTick) / Math.max(1.0F, b.maxAge);
+            float fade = Mth.sin(Mth.clamp(lifeFrac, 0.0F, 1.0F) * Mth.PI);
+            float alpha = fade * b.brightness * intensity * 0.92F;
+            if (alpha <= 0.01F) {
+                continue;
+            }
+            float az = b.azimuth + b.speedAz * partialTick;
+            float el = b.startElev - b.speedEl * partialTick;
+            float tailAz = az - b.speedAz * 5.5F;
+            float tailEl = el + b.speedEl * 5.5F;
+
+            float hx = Mth.cos(el) * Mth.cos(az) * skyRadius;
+            float hy = Mth.sin(el) * skyRadius;
+            float hz = Mth.cos(el) * Mth.sin(az) * skyRadius;
+
+            float tx = Mth.cos(tailEl) * Mth.cos(tailAz) * skyRadius;
+            float ty = Mth.sin(tailEl) * skyRadius;
+            float tz = Mth.cos(tailEl) * Mth.sin(tailAz) * skyRadius;
+
+            // Thin perpendicular ribbon width in sky
+            float px = -Mth.sin(az) * 0.75F;
+            float pz = Mth.cos(az) * 0.75F;
+
+            buf.addVertex(matrix, hx - px, hy, hz - pz).setColor(1.0F, 0.94F, 0.78F, alpha);
+            buf.addVertex(matrix, hx + px, hy, hz + pz).setColor(1.0F, 0.94F, 0.78F, alpha);
+            buf.addVertex(matrix, tx + px * 0.15F, ty, tz + pz * 0.15F).setColor(1.0F, 0.45F, 0.12F, 0.0F);
+            buf.addVertex(matrix, tx - px * 0.15F, ty, tz - pz * 0.15F).setColor(1.0F, 0.45F, 0.12F, 0.0F);
+        }
+    }
+
+    private static void renderDeflectorBeam(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            @NotNull ActiveVfx vfx,
+            double camX, double camY, double camZ,
+            float partialTick
+    ) {
+        float life = 1.0F - Mth.clamp((vfx.age + partialTick) / Math.max(1.0F, vfx.maxAge), 0.0F, 1.0F);
+        if (life <= 0.01F) {
+            return;
+        }
+        float x1 = (float) (vfx.x1 - camX);
+        float y1 = (float) (vfx.y1 - camY);
+        float z1 = (float) (vfx.z1 - camZ);
+        float x2 = (float) (vfx.x2 - camX);
+        float y2 = (float) (vfx.y2 - camY);
+        float z2 = (float) (vfx.z2 - camZ);
+
+        // Dual crossed beam ribbons (outer cyan halo + bright white core)
+        emitCrossedBeam(buf, matrix, x1, y1, z1, x2, y2, z2, 0.28F * life, 0.18F, 0.85F, 1.0F, 0.65F * life);
+        emitCrossedBeam(buf, matrix, x1, y1, z1, x2, y2, z2, 0.10F * life, 0.92F, 0.98F, 1.0F, 0.95F * life);
+
+        // Expanding plasma intercept ring around target point
+        float ringR = 0.6F + (1.0F - life) * 4.2F;
+        emitHorizontalRing(buf, matrix, x2, y2, z2, ringR, ringR + 0.55F, 0.35F, 0.92F, 1.0F, 0.80F * life);
+    }
+
+    private static void renderShockwaveRing(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            @NotNull ActiveVfx vfx,
+            double camX, double camY, double camZ,
+            float partialTick
+    ) {
+        float progress = Mth.clamp((vfx.age + partialTick) / Math.max(1.0F, vfx.maxAge), 0.0F, 1.0F);
+        float life = 1.0F - progress;
+        if (life <= 0.01F) {
+            return;
+        }
+        float cx = (float) (vfx.x1 - camX);
+        float cy = (float) (vfx.y1 - camY);
+        float cz = (float) (vfx.z1 - camZ);
+
+        float maxR = 6.5F + vfx.scale * 2.6F;
+        float outerR = 0.8F + progress * maxR;
+        float innerR = Math.max(0.1F, outerR - 1.35F * (0.4F + 0.6F * life));
+        emitHorizontalRing(buf, matrix, cx, cy, cz, innerR, outerR, 1.0F, 0.58F, 0.22F, 0.72F * life * life);
+    }
+
+    private static void renderEmArc(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            @NotNull ActiveVfx vfx,
+            double camX, double camY, double camZ,
+            float partialTick
+    ) {
+        float life = 1.0F - Mth.clamp((vfx.age + partialTick) / Math.max(1.0F, vfx.maxAge), 0.0F, 1.0F);
+        if (life <= 0.01F) {
+            return;
+        }
+        SCRATCH_RNG.setSeed(vfx.seed ^ (vfx.age * 7919L));
+        int segs = 6;
+        float prevX = (float) (vfx.x1 - camX);
+        float prevY = (float) (vfx.y1 - camY);
+        float prevZ = (float) (vfx.z1 - camZ);
+        float endX = (float) (vfx.x2 - camX);
+        float endY = (float) (vfx.y2 - camY);
+        float endZ = (float) (vfx.z2 - camZ);
+
+        for (int i = 1; i <= segs; i++) {
+            float f = (float) i / (float) segs;
+            float jitter = i == segs ? 0.0F : 0.35F;
+            float nx = Mth.lerp(f, (float) (vfx.x1 - camX), endX) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
+            float ny = Mth.lerp(f, (float) (vfx.y1 - camY), endY) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
+            float nz = Mth.lerp(f, (float) (vfx.z1 - camZ), endZ) + (SCRATCH_RNG.nextFloat() - 0.5F) * jitter;
+            emitCrossedBeam(buf, matrix, prevX, prevY, prevZ, nx, ny, nz, 0.055F, 0.62F, 0.88F, 1.0F, 0.90F * life);
+            prevX = nx;
+            prevY = ny;
+            prevZ = nz;
+        }
+    }
+
+    private static void emitCrossedBeam(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            float halfW,
+            float r, float g, float b, float a
+    ) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float dz = z2 - z1;
+        float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1.0E-4F) {
+            return;
+        }
+        dx /= len;
+        dy /= len;
+        dz /= len;
+
+        // Orthonormal basis (u, v) perpendicular to beam direction
+        float ux = Math.abs(dy) < 0.95F ? -dz : 1.0F;
+        float uy = 0.0F;
+        float uz = Math.abs(dy) < 0.95F ? dx : 0.0F;
+        float uLen = Mth.sqrt(ux * ux + uy * uy + uz * uz);
+        ux = (ux / uLen) * halfW;
+        uz = (uz / uLen) * halfW;
+
+        float vx = (dy * uz - dz * uy);
+        float vy = (dz * ux - dx * uz);
+        float vz = (dx * uy - dy * ux);
+        float vLen = Mth.sqrt(vx * vx + vy * vy + vz * vz);
+        if (vLen > 1.0E-5F) {
+            vx = (vx / vLen) * halfW;
+            vy = (vy / vLen) * halfW;
+            vz = (vz / vLen) * halfW;
+        }
+
+        // Plane 1
+        buf.addVertex(matrix, x1 - ux, y1 - uy, z1 - uz).setColor(r, g, b, a);
+        buf.addVertex(matrix, x1 + ux, y1 + uy, z1 + uz).setColor(r, g, b, a);
+        buf.addVertex(matrix, x2 + ux, y2 + uy, z2 + uz).setColor(r, g, b, a);
+        buf.addVertex(matrix, x2 - ux, y2 - uy, z2 - uz).setColor(r, g, b, a);
+
+        // Plane 2
+        buf.addVertex(matrix, x1 - vx, y1 - vy, z1 - vz).setColor(r, g, b, a);
+        buf.addVertex(matrix, x1 + vx, y1 + vy, z1 + vz).setColor(r, g, b, a);
+        buf.addVertex(matrix, x2 + vx, y2 + vy, z2 + vz).setColor(r, g, b, a);
+        buf.addVertex(matrix, x2 - vx, y2 - vy, z2 - vz).setColor(r, g, b, a);
+    }
+
+    private static void emitHorizontalRing(
+            @NotNull VertexConsumer buf,
+            @NotNull Matrix4f matrix,
+            float cx, float cy, float cz,
+            float innerR, float outerR,
+            float r, float g, float b, float a
+    ) {
+        int segs = 20;
+        for (int i = 0; i < segs; i++) {
+            float a0 = (float) (i * Math.PI * 2.0D / segs);
+            float a1 = (float) ((i + 1) * Math.PI * 2.0D / segs);
+            float c0 = Mth.cos(a0);
+            float s0 = Mth.sin(a0);
+            float c1 = Mth.cos(a1);
+            float s1 = Mth.sin(a1);
+
+            buf.addVertex(matrix, cx + c0 * innerR, cy, cz + s0 * innerR).setColor(r, g, b, 0.0F);
+            buf.addVertex(matrix, cx + c0 * outerR, cy, cz + s0 * outerR).setColor(r, g, b, a);
+            buf.addVertex(matrix, cx + c1 * outerR, cy, cz + s1 * outerR).setColor(r, g, b, a);
+            buf.addVertex(matrix, cx + c1 * innerR, cy, cz + s1 * innerR).setColor(r, g, b, 0.0F);
+        }
+    }
+}

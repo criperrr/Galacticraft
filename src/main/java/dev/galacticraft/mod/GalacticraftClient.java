@@ -228,7 +228,7 @@ public class GalacticraftClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             dev.galacticraft.mod.client.difficulty.ClientDifficultyState.reset();
             dev.galacticraft.mod.client.environment.ClientEnvironmentState.reset();
-            dev.galacticraft.mod.client.environment.ClientDisasterState.reset();
+            dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.reset();
             dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
             dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
             dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
@@ -345,6 +345,16 @@ public class GalacticraftClient implements ClientModInitializer {
         ParticleFactoryRegistry.getInstance().register(GCParticleTypes.LAUNCH_FLAME_LAUNCHED, LaunchFlameParticle.LaunchedProvider::new);
         ParticleFactoryRegistry.getInstance().register(GCParticleTypes.ACID_VAPOR_PARTICLE, AcidVaporParticle.Provider::new);
         ParticleFactoryRegistry.getInstance().register(GCParticleTypes.SPLASH_VENUS, SplashParticle.Provider::new);
+        ParticleFactoryRegistry.getInstance().register(GCParticleTypes.DUST_STORM_MOTE,
+                sprites -> DisasterWeatherParticle.provider(sprites, DisasterWeatherParticle.Kind.DUST_MOTE));
+        ParticleFactoryRegistry.getInstance().register(GCParticleTypes.CRYO_SQUALL_CRYSTAL,
+                sprites -> DisasterWeatherParticle.provider(sprites, DisasterWeatherParticle.Kind.CRYO_CRYSTAL));
+        ParticleFactoryRegistry.getInstance().register(GCParticleTypes.ACID_RAIN_STREAK,
+                sprites -> DisasterWeatherParticle.provider(sprites, DisasterWeatherParticle.Kind.ACID_STREAK));
+        ParticleFactoryRegistry.getInstance().register(GCParticleTypes.PLASMA_SPARK,
+                sprites -> DisasterWeatherParticle.provider(sprites, DisasterWeatherParticle.Kind.PLASMA_SPARK));
+        ParticleFactoryRegistry.getInstance().register(GCParticleTypes.CEILING_DUST,
+                sprites -> DisasterWeatherParticle.provider(sprites, DisasterWeatherParticle.Kind.CEILING_DUST));
 
         FluidRenderHandlerRegistry.INSTANCE.get(Fluids.WATER); // Workaround for classloading order bug
 

@@ -770,7 +770,6 @@ public class GCCreativeModeTabs {
                 output.accept(LEAK_DETECTOR);
                 output.accept(EMERGENCY_SEALANT);
                 output.accept(EM_SHIELDING_UPGRADE);
-                output.accept(VOLCANIC_ASH);
                 output.accept(GRAPPLE_HOOK);
                 output.accept(AEROSPACE_MANUAL);
 

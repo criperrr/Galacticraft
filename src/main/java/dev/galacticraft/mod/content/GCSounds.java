@@ -73,6 +73,15 @@ public class GCSounds {
     public static final SoundEvent SUIT_RCS_THRUSTER = register("suit.rcs_thruster");
     public static final SoundEvent SUIT_OXYGEN_LOW = register("suit.oxygen_low");
     public static final SoundEvent SUIT_SHIELD_OVERLOAD = register("suit.shield_overload");
+    // Planetary Disasters
+    public static final SoundEvent DISASTER_DUST_WIND = register("disaster.dust_wind");
+    public static final SoundEvent DISASTER_CRYO_WIND = register("disaster.cryo_wind");
+    public static final SoundEvent DISASTER_QUAKE_RUMBLE = register("disaster.quake_rumble");
+    public static final SoundEvent DISASTER_CME_HUM = register("disaster.cme_hum");
+    public static final SoundEvent DISASTER_ACID_SIZZLE = register("disaster.acid_sizzle");
+    public static final SoundEvent DISASTER_DEFLECTOR_BEAM = register("disaster.deflector_beam");
+    public static final SoundEvent DISASTER_WARNING_SIREN = register("disaster.warning_siren");
+    public static final SoundEvent DISASTER_IMPACT_THUD = register("disaster.impact_thud");
 
     private static Holder.Reference<SoundEvent> registerForHolder(String id) {
         return SOUNDS.registerForHolder(id, SoundEvent.createVariableRangeEvent(Constant.id(id)));

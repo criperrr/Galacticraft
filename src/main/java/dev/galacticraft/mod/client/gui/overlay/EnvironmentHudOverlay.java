@@ -127,6 +127,27 @@ public final class EnvironmentHudOverlay {
                 || mc.player.getVehicle() instanceof dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity) {
             return;
         }
+
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        float partialTick = delta.getGameTimeDeltaPartialTick(false);
+        float animSeconds = ((mc.level.getGameTime() % 24000L) + partialTick) * 0.05F * 0.45F;
+        GCModDifficulty difficulty = ClientDifficultyState.getCurrentDifficulty();
+        GCModDifficulty.HudMode mode = mc.player.isCreative()
+                ? GCModDifficulty.HudMode.ESSENTIAL
+                : difficulty.hudMode();
+        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS
+                && dev.galacticraft.mod.content.item.SensorGlassesItem.isWearing(mc.player)) {
+            mode = GCModDifficulty.HudMode.ESSENTIAL;
+        }
+
+        // Planetary disaster warning / active alert banner (rendered regardless of Overworld env HUD visibility)
+        dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
+                dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLatest();
+        if (disaster != null && disaster.hasDisaster()) {
+            renderDisasterBanner(graphics, mc.font, disaster, mode, screenW, animSeconds);
+        }
+
         if (!ClientEnvironmentState.shouldShowHud()) {
             return;
         }
@@ -137,24 +158,9 @@ public final class EnvironmentHudOverlay {
         }
         ensureCachedText(data);
 
-        GCModDifficulty difficulty = ClientDifficultyState.getCurrentDifficulty();
-        int screenW = mc.getWindow().getGuiScaledWidth();
-        int screenH = mc.getWindow().getGuiScaledHeight();
-        float partialTick = delta.getGameTimeDeltaPartialTick(false);
-        float animSeconds = ((mc.level.getGameTime() % 24000L) + partialTick) * 0.05F * 0.45F;
-
         ModularVehicleEntity vehicle = mc.player.getVehicle() instanceof ModularVehicleEntity v ? v : null;
         int vehicleRightReserveH = computeVehicleRightHudHeight(vehicle);
         boolean hasOffhand = !mc.player.getOffhandItem().isEmpty();
-
-        // Creative mode shows clean Essential planetary readouts (no panic alerts); Sensor Glasses unlocks Essential in Hardcore
-        GCModDifficulty.HudMode mode = mc.player.isCreative()
-                ? GCModDifficulty.HudMode.ESSENTIAL
-                : difficulty.hudMode();
-        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS
-                && dev.galacticraft.mod.content.item.SensorGlassesItem.isWearing(mc.player)) {
-            mode = GCModDifficulty.HudMode.ESSENTIAL;
-        }
 
         switch (mode) {
             case FULL -> renderFullWings(graphics, mc.font, data, screenW, screenH, vehicleRightReserveH, hasOffhand, animSeconds);
@@ -167,13 +173,6 @@ public final class EnvironmentHudOverlay {
                 dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState.getActiveRoom(mc.level.getGameTime());
         if (room != null) {
             renderRoomAtmosphereBadge(graphics, mc.font, mc.player, room, mode, screenW, screenH, animSeconds);
-        }
-
-        // Planetary disaster warning / active alert banner (C2)
-        dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
-                dev.galacticraft.mod.client.environment.ClientDisasterState.getLatest();
-        if (disaster != null && disaster.hasDisaster()) {
-            renderDisasterBanner(graphics, mc.font, disaster, mode, screenW, animSeconds);
         }
     }
 
@@ -200,15 +199,36 @@ public final class EnvironmentHudOverlay {
                 && GCGuiAnimator.pulse(animSeconds, 4.0F) > 0.5F;
         Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
         int secs = Math.max(1, disaster.ticksRemaining() / 20);
-        String prefix = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "WARNING: " : "ACTIVE: ";
-        String text = mode == GCModDifficulty.HudMode.MINIMAL_ICONS
-                ? (phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " + name.getString() : "!! " + name.getString())
-                : (prefix + name.getString() + " (" + secs + "s)");
-        int pillW = Math.max(108, Math.min(220, font.width(text) + 18));
+        Component label;
+        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
+            label = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ") + name.getString());
+        } else {
+            String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
+                    ? "hud.galacticraft.disaster.warning"
+                    : "hud.galacticraft.disaster.active";
+            Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
+                    ? "hud.galacticraft.disaster.sat"
+                    : "hud.galacticraft.disaster.local");
+            label = Component.translatable(key, name, secs).append(Component.literal(" [" + badge.getString() + "]"));
+        }
+        int pillW = Math.max(122, Math.min(248, font.width(label) + 20));
         int x = (screenW - pillW) / 2;
         int y = 6;
-        drawPill(graphics, x, y, pillW, 14, accent, true, pulse);
-        GCGuiTheme.drawScaledText(graphics, font, Component.literal(text), x + pillW / 2, y + 4, accent, 0.72F, 1, pillW - 8);
+        drawPill(graphics, x, y, pillW, 16, accent, true, pulse);
+        GCGuiTheme.drawScaledText(graphics, font, label, x + pillW / 2, y + 3, accent, 0.72F, 1, pillW - 10);
+
+        // Progress / countdown bar along the bottom edge of the OLED banner
+        float frac = disaster.totalTicks() > 0
+                ? Mth.clamp((float) disaster.ticksRemaining() / (float) disaster.totalTicks(), 0.0F, 1.0F)
+                : 0.0F;
+        int barX = x + 4;
+        int barY = y + 13;
+        int barW = pillW - 8;
+        graphics.fill(barX, barY, barX + barW, barY + 2, 0x60101824);
+        int fillW = Math.round(barW * frac);
+        if (fillW > 0) {
+            graphics.fill(barX, barY, barX + fillW, barY + 2, accent);
+        }
     }
 
     private static void renderRoomAtmosphereBadge(

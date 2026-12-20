@@ -56,6 +56,7 @@ public class ClientEventHandler {
         WorldRenderEvents.LAST.register(FootprintRenderer::renderFootprints);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(PlatformHologramRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(RocketPartPlacementPreviewRenderer::render);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(dev.galacticraft.mod.client.disaster.PlanetaryDisasterWorldRenderer::render);
         ClientTickEvents.END_WORLD_TICK.register(ClientEventHandler::tickFootprints);
         MachineStatusEvents.MACHINE_STATUS_CHANGED.register(GCSoundManager::onStatusChanged);
         HudRenderCallback.EVENT.register(dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay::onHudRender);
@@ -77,7 +78,7 @@ public class ClientEventHandler {
         dev.galacticraft.mod.client.gui.screen.manual.AstroCamController.exit(false);
         dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
         dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
-        dev.galacticraft.mod.client.environment.ClientDisasterState.reset();
+        dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.reset();
         dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
         dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
         dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
@@ -91,7 +92,7 @@ public class ClientEventHandler {
         OxygenOverlay.clientTick();
         LanderOverlay.clientTick();
         ClientDifficultyState.clientTick(client);
-        dev.galacticraft.mod.client.environment.ClientDisasterState.clientTick(client);
+        dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.clientTick(client);
         dev.galacticraft.mod.client.sounds.ClientAcousticController.clientTick(client);
         dev.galacticraft.mod.client.sounds.ClientHazardAudioController.clientTick(client);
         dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.clientTick(client);

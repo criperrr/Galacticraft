@@ -144,7 +144,8 @@ public final class ClientPayloadHandlers {
 
         RoomStateSyncPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState::applyRoomState;
         RoomBreachHighlightPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState::applyHighlight;
-        DisasterSyncPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.environment.ClientDisasterState::onSync;
+        DisasterSyncPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere::onSync;
+        DisasterEventVfxPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere::onEventVfx;
     }
 
     public static void openCelestialScreen(OpenCelestialScreenPayload payload) {

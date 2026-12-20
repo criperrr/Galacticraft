@@ -189,10 +189,6 @@ public class GCItems {
             Constant.Item.EM_SHIELDING_UPGRADE,
             new Item(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON))
     );
-    public static final VolcanicAshItem VOLCANIC_ASH = ITEMS.register(
-            Constant.Item.VOLCANIC_ASH,
-            new VolcanicAshItem(new Item.Properties())
-    );
 
     // BENCH-SPECIFIC LABORATORY UPGRADES (UNIQUE PER BENCH)
     public static final Item OPTICAL_ACHROMAT_LENS = registerLabUpgrade(Constant.Item.OPTICAL_ACHROMAT_LENS, Rarity.COMMON, "Observatory Telescope", "Primary Optics", "+25% sharpness & wider focus window");

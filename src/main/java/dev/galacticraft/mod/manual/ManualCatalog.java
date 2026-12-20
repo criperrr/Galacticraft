@@ -1420,7 +1420,7 @@ public final class ManualCatalog {
                 Constant.id("meteor_deflector"),
                 Optional.empty(),
                 "manual.galacticraft.hint.default",
-                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id("volcanic_ash"), Constant.id("telemetry_analyzer")),
+                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id("telemetry_analyzer")),
                 List.of(
                         new ManualPage.TextPage(
                                 "manual.galacticraft.entry.planetary_disasters.h1",
@@ -1449,7 +1449,7 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.meteor_deflector.body1",
                                 "tip",
                                 "manual.galacticraft.entry.meteor_deflector.tip1",
-                                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id(Constant.Block.STRONG_VACUUM_GLASS), Constant.id("volcanic_ash")),
+                                List.of(Constant.id("meteor_deflector"), Constant.id("em_shielding_upgrade"), Constant.id(Constant.Block.STRONG_VACUUM_GLASS)),
                                 List.of(ENTRY_PLANETARY_DISASTERS, ENTRY_MULTIBLOCK_AIRLOCK)
                         )
                 )

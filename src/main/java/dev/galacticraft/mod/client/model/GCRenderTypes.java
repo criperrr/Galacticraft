@@ -85,8 +85,31 @@ public class GCRenderTypes {
      * preventing vehicle windshields, blur discs, and scan beams from occluding BlockEntities (launch platforms, docked rockets)
      * or water rendered behind them.
      */
+    private static final RenderType DISASTER_TRANSLUCENT = RenderType.create(
+            "gc_disaster_translucent",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
+            RenderType.TRANSIENT_BUFFER_SIZE,
+            false,
+            true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderType.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderType.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(RenderType.NO_CULL)
+                    .setWriteMaskState(RenderType.COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
     public static RenderType entityTranslucentNoDepthWrite(ResourceLocation texture) {
         return ENTITY_TRANSLUCENT_NO_DEPTH_WRITE.apply(texture);
+    }
+
+    /**
+     * Sodium 0.6 and Iris Shaders-compatible translucent {@code POSITION_COLOR} RenderType
+     * for planetary storm cloud canopies and atmospheric haze sheets.
+     */
+    public static RenderType disasterTranslucent() {
+        return DISASTER_TRANSLUCENT;
     }
 
     public static void init() {

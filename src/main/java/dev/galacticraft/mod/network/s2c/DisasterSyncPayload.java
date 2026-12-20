@@ -34,8 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Consumer;
 
 /**
- * Server-safe S2C payload synchronizing active planetary disaster state, forecast ETA,
- * sky visual identifier, and camera shake intensity for the player's current dimension.
+ * Server-safe S2C payload synchronizing active planetary disaster state, smooth ramp intensity,
+ * synchronized wind vector, seismic timeline, sky effect ID, and orbital forecast status.
  */
 public record DisasterSyncPayload(
         boolean hasDisaster,
@@ -44,7 +44,11 @@ public record DisasterSyncPayload(
         byte phaseOrdinal,
         int ticksRemaining,
         int totalTicks,
+        float intensity,
+        float windAngleRad,
+        float windStrength,
         float shakeIntensity,
+        int elapsedActiveTicks,
         @NotNull ResourceLocation skyEffectId,
         boolean orbitalEnhancedForecast
 ) implements S2CPayload {
@@ -65,10 +69,14 @@ public record DisasterSyncPayload(
                     byte phase = buf.readByte();
                     int rem = buf.readVarInt();
                     int total = buf.readVarInt();
+                    float intensity = buf.readFloat();
+                    float windAngle = buf.readFloat();
+                    float windStrength = buf.readFloat();
                     float shake = buf.readFloat();
+                    int elapsed = buf.readVarInt();
                     ResourceLocation sky = buf.readResourceLocation();
                     boolean orbital = buf.readBoolean();
-                    return new DisasterSyncPayload(has, id, sev, phase, rem, total, shake, sky, orbital);
+                    return new DisasterSyncPayload(has, id, sev, phase, rem, total, intensity, windAngle, windStrength, shake, elapsed, sky, orbital);
                 }
 
                 @Override
@@ -79,14 +87,18 @@ public record DisasterSyncPayload(
                     buf.writeByte(value.phaseOrdinal);
                     buf.writeVarInt(value.ticksRemaining);
                     buf.writeVarInt(value.totalTicks);
+                    buf.writeFloat(value.intensity);
+                    buf.writeFloat(value.windAngleRad);
+                    buf.writeFloat(value.windStrength);
                     buf.writeFloat(value.shakeIntensity);
+                    buf.writeVarInt(value.elapsedActiveTicks);
                     buf.writeResourceLocation(value.skyEffectId);
                     buf.writeBoolean(value.orbitalEnhancedForecast);
                 }
             };
 
     public static @NotNull DisasterSyncPayload clear() {
-        return new DisasterSyncPayload(false, NONE_ID, (byte) 0, (byte) 0, 0, 0, 0.0F, NONE_ID, false);
+        return new DisasterSyncPayload(false, NONE_ID, (byte) 0, (byte) 0, 0, 0, 0.0F, 0.0F, 0.0F, 0.0F, 0, NONE_ID, false);
     }
 
     @Override

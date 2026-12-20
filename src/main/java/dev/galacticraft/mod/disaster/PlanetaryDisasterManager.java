@@ -42,13 +42,14 @@ import dev.galacticraft.mod.atmosphere.RoomRecord;
 import dev.galacticraft.mod.atmosphere.RoomRegistry;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.entity.FallingMeteorEntity;
-import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.environment.PlayerEnvironmentManager;
+import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
 import dev.galacticraft.mod.research.ResearchManager;
 import dev.galacticraft.mod.wear.MachineMaintenanceHost;
 import it.unimi.dsi.fastutil.longs.LongIterator;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.ChatFormatting;
@@ -66,7 +67,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -553,19 +553,6 @@ public final class PlanetaryDisasterManager {
         meteor.setSourceDisasterId(inst.disasterId);
         meteor.setDeltaMovement((rng.nextDouble() - 0.5D) * 0.25D, -0.55D, (rng.nextDouble() - 0.5D) * 0.25D);
         level.addFreshEntity(meteor);
-
-        // Volcanic eruption reward: deposit volcanic ash item near surface
-        if ("volcanic_ejecta".equals(impact.projectileKind()) && rng.nextFloat() < 0.45F) {
-            BlockPos ashPos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(targetX, 0, targetZ));
-            ItemEntity ashDrop = new ItemEntity(
-                    level,
-                    ashPos.getX() + 0.5D,
-                    ashPos.getY() + 0.5D,
-                    ashPos.getZ() + 0.5D,
-                    new ItemStack(GCItems.VOLCANIC_ASH, 1 + rng.nextInt(2))
-            );
-            level.addFreshEntity(ashDrop);
-        }
     }
 
     private static void triggerGroundShake(
@@ -608,6 +595,7 @@ public final class PlanetaryDisasterManager {
         long drain = Math.max(100L, Math.round(surge.drainPerPulse() * effectiveSeverity));
         float wear = Math.max(0.5F, surge.wearAmount() * effectiveSeverity);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int arcsEmitted = 0;
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) {
                 continue;
@@ -628,16 +616,37 @@ public final class PlanetaryDisasterManager {
                             continue;
                         }
                         BlockState state = level.getBlockState(cursor);
+                        boolean hitMachine = false;
                         EnergyStorage storage = EnergyStorage.SIDED.find(level, cursor, state, be, null);
                         if (storage != null && storage.supportsExtraction()) {
                             try (Transaction tx = Transaction.openOuter()) {
-                                storage.extract(drain, tx);
+                                if (storage.extract(drain, tx) > 0L) {
+                                    hitMachine = true;
+                                }
                                 tx.commit();
                             }
                         }
                         WearableBlock wearable = WearableBlock.LOOKUP.find(level, cursor, state, be, null);
                         if (wearable != null) {
                             wearable.applyWear(wear, difficulty);
+                            hitMachine = true;
+                        }
+                        if (hitMachine && arcsEmitted < 4) {
+                            arcsEmitted++;
+                            double mx = cursor.getX() + 0.5D;
+                            double my = cursor.getY() + 0.85D;
+                            double mz = cursor.getZ() + 0.5D;
+                            DisasterEventVfxPayload arc = new DisasterEventVfxPayload(
+                                    DisasterEventVfxPayload.KIND_EM_ARC,
+                                    mx, my, mz,
+                                    mx + (level.random.nextDouble() - 0.5D) * 2.2D,
+                                    my + 1.8D + level.random.nextDouble() * 1.6D,
+                                    mz + (level.random.nextDouble() - 0.5D) * 2.2D,
+                                    effectiveSeverity
+                            );
+                            for (ServerPlayer near : PlayerLookup.around(level, cursor, 96.0D)) {
+                                ServerPlayNetworking.send(near, arc);
+                            }
                         }
                     }
                 }
@@ -1046,20 +1055,27 @@ public final class PlanetaryDisasterManager {
         Registry<DisasterDefinition> reg = level.registryAccess().registryOrThrow(AddonRegistries.DISASTER);
         DisasterDefinition def = reg.get(primary.disasterId);
         float shake = 0.0F;
+        float windStrength = 0.0F;
         ResourceLocation skyEffect = DisasterSyncPayload.NONE_ID;
         if (def != null) {
             skyEffect = def.skyEffect().orElse(DisasterSyncPayload.NONE_ID);
-            if (primary.phase == DisasterPhase.ACTIVE) {
-                for (DisasterEffect effect : def.effects()) {
-                    if (effect instanceof CoreDisasterEffects.GroundShake gs) {
-                        shake = Math.max(shake, gs.intensity());
-                    }
+            for (DisasterEffect effect : def.effects()) {
+                if (effect instanceof CoreDisasterEffects.GroundShake gs && primary.phase == DisasterPhase.ACTIVE) {
+                    shake = Math.max(shake, gs.intensity());
+                } else if (effect instanceof CoreDisasterEffects.EntityForce ef) {
+                    windStrength = Math.max(windStrength, (float) Math.hypot(ef.forceX(), ef.forceZ()) * 25.0F);
+                } else if (effect instanceof CoreDisasterEffects.ThermalLoad || effect instanceof CoreDisasterEffects.Corrosion) {
+                    windStrength = Math.max(windStrength, 0.75F);
                 }
             }
         }
         boolean orbital = hasOrbitalForecastSupport(level);
         int rem = primary.phase == DisasterPhase.WARNING ? primary.warningTicksRemaining : primary.activeTicksRemaining;
         int total = primary.phase == DisasterPhase.WARNING ? Math.max(1, primary.warningTotalTicks) : Math.max(1, primary.activeTotalTicks);
+        float intensity = primary.computeIntensity();
+        int elapsedActive = primary.phase == DisasterPhase.ACTIVE
+                ? Math.max(0, primary.activeTotalTicks - primary.activeTicksRemaining)
+                : 0;
         return new DisasterSyncPayload(
                 true,
                 primary.disasterId,
@@ -1067,7 +1083,11 @@ public final class PlanetaryDisasterManager {
                 (byte) primary.phase.id(),
                 rem,
                 total,
+                intensity,
+                primary.windAngleRad,
+                Mth.clamp(windStrength, 0.0F, 1.5F),
                 shake,
+                elapsedActive,
                 skyEffect,
                 orbital
         );

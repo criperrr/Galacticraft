@@ -1045,7 +1045,6 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.LEAK_DETECTOR, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.EMERGENCY_SEALANT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.EM_SHIELDING_UPGRADE, ModelTemplates.FLAT_ITEM);
-        generator.generateFlatItem(GCItems.VOLCANIC_ASH, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCBlocks.BULKHEAD_DOOR.asItem(), ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RADIOISOTOPE_CORE, ModelTemplates.FLAT_ITEM);
 

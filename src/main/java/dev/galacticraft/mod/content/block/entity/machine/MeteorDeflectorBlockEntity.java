@@ -34,15 +34,16 @@ import dev.galacticraft.machinelib.api.transfer.ResourceType;
 import dev.galacticraft.machinelib.api.util.BlockFace;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.disaster.MeteorDeflectorRegistry;
+import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -131,25 +132,22 @@ public class MeteorDeflectorBlockEntity extends MachineBlockEntity {
         this.interceptCount++;
         this.setChanged();
 
-        // Spawn beam sparks from emitter up toward impact coordinates + interception audio
+        // Broadcast 3D plasma interception beam & sci-fi audio burst to nearby players
         double sx = this.worldPosition.getX() + 0.5D;
-        double sy = this.worldPosition.getY() + 1.1D;
+        double sy = this.worldPosition.getY() + 1.08D;
         double sz = this.worldPosition.getZ() + 0.5D;
         double tx = impactPos.getX() + 0.5D;
-        double ty = impactPos.getY() + 1.0D;
+        double ty = impactPos.getY() + 1.5D;
         double tz = impactPos.getZ() + 0.5D;
-        for (int i = 0; i <= 10; i++) {
-            double f = i / 10.0D;
-            level.sendParticles(
-                    ParticleTypes.END_ROD,
-                    sx + (tx - sx) * f,
-                    sy + (ty - sy) * f,
-                    sz + (tz - sz) * f,
-                    1, 0.05D, 0.05D, 0.05D, 0.01D
-            );
+        DisasterEventVfxPayload vfx = new DisasterEventVfxPayload(
+                DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM,
+                sx, sy, sz,
+                tx, ty, tz,
+                1.0F
+        );
+        for (ServerPlayer player : PlayerLookup.around(level, this.worldPosition, 192.0D)) {
+            ServerPlayNetworking.send(player, vfx);
         }
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, tx, ty, tz, 14, 0.4D, 0.4D, 0.4D, 0.12D);
-        level.playSound(null, this.worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.1F, 1.55F);
         level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
         return true;
     }
