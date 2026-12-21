@@ -80,16 +80,14 @@ public final class PlanetaryDisasterWorldRenderer {
     private static final float[] DOME_SEG_SIN = new float[DOME_SEGS + 1];
 
     static {
-        // Elevation from -0.06 rad (slightly below horizon to seal seam with fog) to +1.45 rad (soft near zenith)
+        // Full overcast sky sphere from -0.35 rad (deep below horizon to completely seal chunk silhouettes) to +pi/2 zenith
         for (int r = 0; r <= OVERCAST_RINGS; r++) {
             float frac = (float) r / (float) OVERCAST_RINGS;
-            double elev = -0.06D + frac * 1.50D;
+            double elev = -0.35D + frac * (Math.PI * 0.5D + 0.35D);
             OVERCAST_RING_Y[r] = (float) Math.sin(elev);
             OVERCAST_RING_R[r] = (float) Math.cos(elev);
-            // Smooth veil: strongest across lower/mid sky to blend horizon fog, softly thinning near sun/zenith
-            float horizonIn = Mth.clamp(frac * 4.5F, 0.25F, 1.0F);
-            float zenithSoft = 1.0F - 0.55F * frac * frac;
-            OVERCAST_RING_FADE[r] = horizonIn * zenithSoft;
+            // Full uniform storm sky cover (zero clear-sky cutout above chunk horizon!)
+            OVERCAST_RING_FADE[r] = 1.0F;
         }
         for (int s = 0; s <= OVERCAST_SEGS; s++) {
             double ang = (s * Math.PI * 2.0D) / OVERCAST_SEGS;
@@ -303,6 +301,33 @@ public final class PlanetaryDisasterWorldRenderer {
         }
     }
 
+    /**
+     * Hooked into {@code WorldRenderEvents.BEFORE_ENTITIES} (after sky + opaque terrain depth, BEFORE
+     * entities and translucent particles) so the full storm overcast sky dome seamlessly hides clear sky
+     * and chunk-horizon silhouettes while 100% of snow/dust/acid particles render crisply in front of it.
+     */
+    public static void renderSkyOvercast(@NotNull WorldRenderContext context) {
+        ClientLevel level = context.world();
+        PoseStack poseStack = context.matrixStack();
+        MultiBufferSource consumers = context.consumers();
+        if (level == null || poseStack == null || consumers == null) {
+            return;
+        }
+        float intensity = ClientDisasterAtmosphere.getSmoothedIntensity();
+        DisasterVisualProfile profile = ClientDisasterAtmosphere.getProfile();
+        if (intensity <= 0.01F || !profile.hasStormCanopy()) {
+            return;
+        }
+        double camY = context.camera().getPosition().y;
+        if (camY >= Constant.ATMOSPHERE_EXIT_END || GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())) {
+            return;
+        }
+        float partialTick = context.tickCounter().getGameTimeDeltaPartialTick(false);
+        float timeSec = ((Math.floorMod(level.getGameTime(), 72_000L)) + partialTick) * 0.05F;
+        Matrix4f matrix = poseStack.last().pose();
+        renderStormOvercastDome(consumers, matrix, camY, timeSec, intensity, ClientDisasterAtmosphere.getSmoothedIntensityScale());
+    }
+
     public static void render(@NotNull WorldRenderContext context) {
         ClientLevel level = context.world();
         PoseStack poseStack = context.matrixStack();
@@ -327,17 +352,13 @@ public final class PlanetaryDisasterWorldRenderer {
         float timeSec = ((Math.floorMod(level.getGameTime(), 72_000L)) + partialTick) * 0.05F;
         Matrix4f matrix = poseStack.last().pose();
 
-        // 1. Smooth vertex-faded overcast atmospheric sky dome + 3D wind-shear streak ribbons
+        // 1. 3D wind-shear streak ribbons (rendered after translucent terrain/particles)
         if (intensity > 0.01F
                 && camY < Constant.ATMOSPHERE_EXIT_END
-                && !GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())) {
-            if (profile.hasStormCanopy()) {
-                renderStormOvercastDome(consumers, matrix, level, camY, timeSec, partialTick, profile, intensity, intensityScale);
-            }
-            if (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
-                    || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND) {
-                renderWindShearRibbons(consumers, matrix, camX, camY, camZ, partialTick, profile, intensity);
-            }
+                && !GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())
+                && (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
+                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND)) {
+            renderWindShearRibbons(consumers, matrix, camX, camY, camZ, partialTick, profile, intensity);
         }
 
         // 2. Additive emissive phenomena
@@ -374,17 +395,14 @@ public final class PlanetaryDisasterWorldRenderer {
     }
 
     /**
-     * Smooth, continuous multi-ring overcast sky dome with per-vertex radial &amp; zenith alpha
-     * interpolation — completely eliminating flat rectangular tile grids and circular cutoff seams.
+     * Full seamless storm sky envelope using the EXACT live {@code FogRendererMixin} fog RGB at up to
+     * 98% opacity — completely erasing the clear-sky / chunk-loading horizon silhouette during storms.
      */
     private static void renderStormOvercastDome(
             @NotNull MultiBufferSource consumers,
             @NotNull Matrix4f matrix,
-            @NotNull ClientLevel level,
             double camY,
             float timeSec,
-            float partialTick,
-            @NotNull DisasterVisualProfile profile,
             float intensity,
             float intensityScale
     ) {
@@ -395,41 +413,33 @@ public final class PlanetaryDisasterWorldRenderer {
             return;
         }
 
-        float celestialAngle = level.getTimeOfDay(partialTick);
-        float starBright = Mth.clamp(1.0F - (Mth.cos(celestialAngle * Mth.TWO_PI) * 2.0F + 0.25F), 0.0F, 1.0F);
-        float dayLight = Mth.lerp(starBright, 1.0F, 0.24F);
-        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.45F;
+        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.35F;
+        float fogR = Mth.clamp(ClientDisasterAtmosphere.getLastFogR() + flash, 0.0F, 1.0F);
+        float fogG = Mth.clamp(ClientDisasterAtmosphere.getLastFogG() + flash, 0.0F, 1.0F);
+        float fogB = Mth.clamp(ClientDisasterAtmosphere.getLastFogB() + flash * 1.1F, 0.0F, 1.0F);
 
-        // Blend canopy gently with profile fog color so horizon fog and upper sky unify into one atmosphere
-        float baseR = Mth.lerp(0.45F, profile.canopyR(), profile.fogR());
-        float baseG = Mth.lerp(0.45F, profile.canopyG(), profile.fogG());
-        float baseB = Mth.lerp(0.45F, profile.canopyB(), profile.fogB());
-        float r = Mth.clamp(baseR * dayLight + flash, 0.0F, 1.0F);
-        float g = Mth.clamp(baseG * dayLight + flash, 0.0F, 1.0F);
-        float b = Mth.clamp(baseB * dayLight + flash * 1.1F, 0.0F, 1.0F);
-
-        float shelter = ClientDisasterAtmosphere.getShelterFactor();
-        float peakAlpha = Mth.clamp(
-                profile.canopyAlpha() * (0.85F + 0.25F * intensityScale) * intensity * spaceFade * (1.0F - 0.30F * shelter),
-                0.0F,
-                0.76F
-        );
-        if (peakAlpha <= 0.008F) {
+        // Smooth ramp-in from 0 to 0.98 full overcast envelope (never clips at low render distance at radius=72m)
+        float catOpacity = Mth.clamp(0.84F + 0.14F * (intensityScale - 0.55F), 0.84F, 0.99F);
+        float alpha = Mth.clamp(intensity * catOpacity * spaceFade, 0.0F, 0.99F);
+        if (alpha <= 0.008F) {
             return;
         }
 
-        float domeRadius = 112.0F;
-        float windPhase = timeSec * 0.42F;
+        float domeRadius = 72.0F;
+        float windPhase = timeSec * 0.35F;
         float windAng = ClientDisasterAtmosphere.getWindAngleRad();
         VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
 
         for (int ring = 0; ring < OVERCAST_RINGS; ring++) {
+            float frac0 = (float) ring / (float) OVERCAST_RINGS;
+            float frac1 = (float) (ring + 1) / (float) OVERCAST_RINGS;
             float y0 = OVERCAST_RING_Y[ring] * domeRadius;
             float y1 = OVERCAST_RING_Y[ring + 1] * domeRadius;
             float rad0 = OVERCAST_RING_R[ring] * domeRadius;
             float rad1 = OVERCAST_RING_R[ring + 1] * domeRadius;
-            float f0 = OVERCAST_RING_FADE[ring];
-            float f1 = OVERCAST_RING_FADE[ring + 1];
+            // Exact fog color at horizon (frac=0..0.25) gently deepening 14% overhead like heavy storm clouds
+            float shade0 = 1.0F - 0.14F * frac0 * frac0;
+            float shade1 = 1.0F - 0.14F * frac1 * frac1;
 
             for (int seg = 0; seg < OVERCAST_SEGS; seg++) {
                 float c0 = OVERCAST_SEG_COS[seg];
@@ -437,23 +447,28 @@ public final class PlanetaryDisasterWorldRenderer {
                 float c1 = OVERCAST_SEG_COS[seg + 1];
                 float s1 = OVERCAST_SEG_SIN[seg + 1];
 
-                // Gentle traveling atmospheric density waves (per-vertex continuous, zero cell borders!)
                 float ang0 = (float) (seg * Math.PI * 2.0D / OVERCAST_SEGS) - windAng;
                 float ang1 = (float) ((seg + 1) * Math.PI * 2.0D / OVERCAST_SEGS) - windAng;
-                float w00 = 0.84F + 0.16F * Mth.sin(ang0 * 3.0F + ring * 0.7F - windPhase);
-                float w10 = 0.84F + 0.16F * Mth.sin(ang1 * 3.0F + ring * 0.7F - windPhase);
-                float w01 = 0.84F + 0.16F * Mth.sin(ang0 * 3.0F + (ring + 1) * 0.7F - windPhase);
-                float w11 = 0.84F + 0.16F * Mth.sin(ang1 * 3.0F + (ring + 1) * 0.7F - windPhase);
+                float ripple0 = 1.0F + 0.035F * frac0 * Mth.sin(ang0 * 3.0F + ring * 0.8F - windPhase);
+                float ripple1 = 1.0F + 0.035F * frac1 * Mth.sin(ang1 * 3.0F + (ring + 1) * 0.8F - windPhase);
 
-                float a00 = peakAlpha * f0 * w00;
-                float a10 = peakAlpha * f0 * w10;
-                float a01 = peakAlpha * f1 * w01;
-                float a11 = peakAlpha * f1 * w11;
+                float r00 = Mth.clamp(fogR * shade0 * ripple0, 0.0F, 1.0F);
+                float g00 = Mth.clamp(fogG * shade0 * ripple0, 0.0F, 1.0F);
+                float b00 = Mth.clamp(fogB * shade0 * ripple0, 0.0F, 1.0F);
+                float r10 = Mth.clamp(fogR * shade0 * ripple1, 0.0F, 1.0F);
+                float g10 = Mth.clamp(fogG * shade0 * ripple1, 0.0F, 1.0F);
+                float b10 = Mth.clamp(fogB * shade0 * ripple1, 0.0F, 1.0F);
+                float r01 = Mth.clamp(fogR * shade1 * ripple0, 0.0F, 1.0F);
+                float g01 = Mth.clamp(fogG * shade1 * ripple0, 0.0F, 1.0F);
+                float b01 = Mth.clamp(fogB * shade1 * ripple0, 0.0F, 1.0F);
+                float r11 = Mth.clamp(fogR * shade1 * ripple1, 0.0F, 1.0F);
+                float g11 = Mth.clamp(fogG * shade1 * ripple1, 0.0F, 1.0F);
+                float b11 = Mth.clamp(fogB * shade1 * ripple1, 0.0F, 1.0F);
 
-                buf.addVertex(matrix, c0 * rad0, y0, s0 * rad0).setColor(r, g, b, a00);
-                buf.addVertex(matrix, c1 * rad0, y0, s1 * rad0).setColor(r, g, b, a10);
-                buf.addVertex(matrix, c1 * rad1, y1, s1 * rad1).setColor(r, g, b, a11);
-                buf.addVertex(matrix, c0 * rad1, y1, s0 * rad1).setColor(r, g, b, a01);
+                buf.addVertex(matrix, c0 * rad0, y0, s0 * rad0).setColor(r00, g00, b00, alpha);
+                buf.addVertex(matrix, c1 * rad0, y0, s1 * rad0).setColor(r10, g10, b10, alpha);
+                buf.addVertex(matrix, c1 * rad1, y1, s1 * rad1).setColor(r11, g11, b11, alpha);
+                buf.addVertex(matrix, c0 * rad1, y1, s0 * rad1).setColor(r01, g01, b01, alpha);
             }
         }
         if (consumers instanceof MultiBufferSource.BufferSource bs) {

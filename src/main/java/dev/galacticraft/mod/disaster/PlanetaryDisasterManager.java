@@ -595,10 +595,10 @@ public final class PlanetaryDisasterManager {
                     applyCryogenicPlayerFrost(level, inst, cat);
                 }
                 int freezeInterval = switch (cat) {
-                    case CAT_IV -> 14;
-                    case CAT_III -> 22;
-                    case CAT_II -> 32;
-                    case CAT_I -> 60;
+                    case CAT_IV -> 10;
+                    case CAT_III -> 14;
+                    case CAT_II -> 20;
+                    case CAT_I -> 40;
                 };
                 if (tick % freezeInterval == 0 && tempOffset.deltaCelsius() < -15.0F) {
                     applyCryogenicEnvironmentFreezing(level, inst, cat);
@@ -1216,10 +1216,10 @@ public final class PlanetaryDisasterManager {
         }
         RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 67L));
         int samplesPerPlayer = switch (cat) {
-            case CAT_IV -> 6;
-            case CAT_III -> 4;
-            case CAT_II -> 2;
-            case CAT_I -> 1;
+            case CAT_IV -> 42;
+            case CAT_III -> 28;
+            case CAT_II -> 16;
+            case CAT_I -> 6;
         };
         int maxSnowLayers = cat == DisasterIntensityCategory.CAT_IV ? 2 : 1;
 
@@ -1228,8 +1228,11 @@ public final class PlanetaryDisasterManager {
                 continue;
             }
             for (int i = 0; i < samplesPerPlayer; i++) {
-                int bx = player.getBlockX() + rng.nextInt(33) - 16;
-                int bz = player.getBlockZ() + rng.nextInt(33) - 16;
+                // Uniform wide 64-block circular area (sqrt radius) so frost/snow blankets distant hills evenly
+                double ang = rng.nextDouble() * Math.PI * 2.0D;
+                double radius = Math.sqrt(rng.nextDouble()) * 64.0D;
+                int bx = player.getBlockX() + Mth.floor(Math.cos(ang) * radius);
+                int bz = player.getBlockZ() + Mth.floor(Math.sin(ang) * radius);
                 if (!level.hasChunk(bx >> 4, bz >> 4)) {
                     continue;
                 }

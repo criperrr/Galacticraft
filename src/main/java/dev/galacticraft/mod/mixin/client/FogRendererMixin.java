@@ -125,6 +125,7 @@ public class FogRendererMixin {
                     fogRed = net.minecraft.util.Mth.lerp(blend, fogRed, tr);
                     fogGreen = net.minecraft.util.Mth.lerp(blend, fogGreen, tg);
                     fogBlue = net.minecraft.util.Mth.lerp(blend, fogBlue, tb);
+                    dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.setLastFogColor(fogRed, fogGreen, fogBlue);
                     com.mojang.blaze3d.systems.RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0.0F);
                 }
             }

@@ -56,6 +56,7 @@ public class ClientEventHandler {
         WorldRenderEvents.LAST.register(FootprintRenderer::renderFootprints);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(PlatformHologramRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(RocketPartPlacementPreviewRenderer::render);
+        WorldRenderEvents.BEFORE_ENTITIES.register(dev.galacticraft.mod.client.disaster.PlanetaryDisasterWorldRenderer::renderSkyOvercast);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(dev.galacticraft.mod.client.disaster.PlanetaryDisasterWorldRenderer::render);
         ClientTickEvents.END_WORLD_TICK.register(ClientEventHandler::tickFootprints);
         MachineStatusEvents.MACHINE_STATUS_CHANGED.register(GCSoundManager::onStatusChanged);

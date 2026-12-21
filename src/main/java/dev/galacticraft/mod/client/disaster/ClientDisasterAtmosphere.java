@@ -75,6 +75,9 @@ public final class ClientDisasterAtmosphere {
     private static float gustFactor = 1.0F;
     private static float flashBrightness = 0.0F;
     private static float impactFlashAlpha = 0.0F;
+    private static float lastFogR = 0.5F;
+    private static float lastFogG = 0.5F;
+    private static float lastFogB = 0.5F;
     private static int localElapsedActiveTicks = 0;
     private static double surfaceAnchorY = 72.0D;
     private static int tickCounter = 0;
@@ -542,5 +545,23 @@ public final class ClientDisasterAtmosphere {
 
     public static double getSurfaceAnchorY() {
         return surfaceAnchorY;
+    }
+
+    public static void setLastFogColor(float r, float g, float b) {
+        lastFogR = r;
+        lastFogG = g;
+        lastFogB = b;
+    }
+
+    public static float getLastFogR() {
+        return lastFogR;
+    }
+
+    public static float getLastFogG() {
+        return lastFogG;
+    }
+
+    public static float getLastFogB() {
+        return lastFogB;
     }
 }
