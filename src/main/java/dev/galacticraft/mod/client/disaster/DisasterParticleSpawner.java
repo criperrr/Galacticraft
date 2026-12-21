@@ -134,29 +134,38 @@ public final class DisasterParticleSpawner {
             }
         } else if (id.equals(GCDisasters.CRYOGENIC_COLD_WAVE.location()) || sky.equals(GCDisasters.SKY_CRYO_WAVE)) {
             int baseCount = switch (cat) {
-                case CAT_IV -> 36;
-                case CAT_III -> 28;
-                case CAT_II -> 20;
-                case CAT_I -> 12;
+                case CAT_IV -> 40;
+                case CAT_III -> 30;
+                case CAT_II -> 22;
+                case CAT_I -> 14;
             };
             int count = Math.max(2, Math.round(baseCount * intensity * budgetScale));
             for (int i = 0; i < count; i++) {
-                double sx = px + (rng.nextDouble() - 0.5D) * 26.0D - wx * 8.0D;
-                double sz = pz + (rng.nextDouble() - 0.5D) * 26.0D - wz * 8.0D;
+                double sx = px + (rng.nextDouble() - 0.5D) * 26.0D - wx * 9.0D;
+                double sz = pz + (rng.nextDouble() - 0.5D) * 26.0D - wz * 9.0D;
+                // Keep camera lens clear (>= 2.6 blocks) so crystals never pop giant right in front of the player's face
+                double dx = sx - px;
+                double dz = sz - pz;
+                if (dx * dx + dz * dz < 6.76D) {
+                    continue;
+                }
                 int bx = Mth.floor(sx);
                 int bz = Mth.floor(sz);
                 if (!level.hasChunk(bx >> 4, bz >> 4)) {
                     continue;
                 }
                 int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                if (i % 4 == 0) {
-                    // Low creeping glacial diamond-dust & snowflake mist hugging the frozen ground
-                    level.addParticle(ParticleTypes.SNOWFLAKE, sx, surfY + 0.35D + rng.nextDouble() * 2.2D, sz, wx * 0.7D, -0.02D, wz * 0.7D);
-                } else {
-                    double sy = Math.max(surfY + 0.5D, py + 0.8D + rng.nextDouble() * 9.5D);
-                    if (sy >= surfY) {
-                        level.addParticle(GCParticleTypes.CRYO_SQUALL_CRYSTAL, sx, sy, sz, wx * 0.90D, -0.06D - rng.nextDouble() * 0.05D, wz * 0.90D);
-                    }
+                double sy = (i % 3 == 0)
+                        ? (surfY + 0.35D + rng.nextDouble() * 2.0D)
+                        : Math.max(surfY + 0.5D, py + 0.6D + rng.nextDouble() * 9.0D);
+                if (sy >= surfY) {
+                    level.addParticle(
+                            GCParticleTypes.CRYO_SQUALL_CRYSTAL,
+                            sx, sy, sz,
+                            wx * (0.95D + rng.nextDouble() * 0.25D),
+                            -0.05D - rng.nextDouble() * 0.06D,
+                            wz * (0.95D + rng.nextDouble() * 0.25D)
+                    );
                 }
             }
         } else if (id.equals(GCDisasters.ACID_RAIN_CORROSIVE_FOG.location()) || sky.equals(GCDisasters.SKY_ACID_STORM)) {
@@ -176,6 +185,11 @@ public final class DisasterParticleSpawner {
             for (int i = 0; i < count; i++) {
                 double sx = px + (rng.nextDouble() - 0.5D) * 24.0D;
                 double sz = pz + (rng.nextDouble() - 0.5D) * 24.0D;
+                double dx = sx - px;
+                double dz = sz - pz;
+                if (dx * dx + dz * dz < 4.84D) {
+                    continue;
+                }
                 int bx = Mth.floor(sx);
                 int bz = Mth.floor(sz);
                 if (!level.hasChunk(bx >> 4, bz >> 4)) {

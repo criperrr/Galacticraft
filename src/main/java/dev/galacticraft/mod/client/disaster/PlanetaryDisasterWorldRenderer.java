@@ -60,8 +60,16 @@ import java.util.Random;
 public final class PlanetaryDisasterWorldRenderer {
     private static final int MAX_VFX_EVENTS = 28;
     private static final int BOLIDE_POOL_SIZE = 44;
-    private static final int CANOPY_HALF = 8;
-    private static final float CANOPY_CELL = 18.0F;
+    private static final int WIND_RIBBON_POOL_SIZE = 22;
+
+    // Precomputed smooth overcast sky dome lookup tables (zero blocky grid tiles, zero staircase cutoff!)
+    private static final int OVERCAST_RINGS = 7;
+    private static final int OVERCAST_SEGS = 32;
+    private static final float[] OVERCAST_RING_Y = new float[OVERCAST_RINGS + 1];
+    private static final float[] OVERCAST_RING_R = new float[OVERCAST_RINGS + 1];
+    private static final float[] OVERCAST_RING_FADE = new float[OVERCAST_RINGS + 1];
+    private static final float[] OVERCAST_SEG_COS = new float[OVERCAST_SEGS + 1];
+    private static final float[] OVERCAST_SEG_SIN = new float[OVERCAST_SEGS + 1];
 
     // Precomputed unit-hemisphere lookup tables for zero-allocation meteor fireball domes
     private static final int DOME_RINGS = 4;
@@ -72,6 +80,22 @@ public final class PlanetaryDisasterWorldRenderer {
     private static final float[] DOME_SEG_SIN = new float[DOME_SEGS + 1];
 
     static {
+        // Elevation from -0.06 rad (slightly below horizon to seal seam with fog) to +1.45 rad (soft near zenith)
+        for (int r = 0; r <= OVERCAST_RINGS; r++) {
+            float frac = (float) r / (float) OVERCAST_RINGS;
+            double elev = -0.06D + frac * 1.50D;
+            OVERCAST_RING_Y[r] = (float) Math.sin(elev);
+            OVERCAST_RING_R[r] = (float) Math.cos(elev);
+            // Smooth veil: strongest across lower/mid sky to blend horizon fog, softly thinning near sun/zenith
+            float horizonIn = Mth.clamp(frac * 4.5F, 0.25F, 1.0F);
+            float zenithSoft = 1.0F - 0.55F * frac * frac;
+            OVERCAST_RING_FADE[r] = horizonIn * zenithSoft;
+        }
+        for (int s = 0; s <= OVERCAST_SEGS; s++) {
+            double ang = (s * Math.PI * 2.0D) / OVERCAST_SEGS;
+            OVERCAST_SEG_COS[s] = (float) Math.cos(ang);
+            OVERCAST_SEG_SIN[s] = (float) Math.sin(ang);
+        }
         for (int r = 0; r <= DOME_RINGS; r++) {
             double elev = (r * Math.PI * 0.5D) / DOME_RINGS;
             DOME_RING_Y[r] = (float) Math.sin(elev);
@@ -118,13 +142,28 @@ public final class PlanetaryDisasterWorldRenderer {
         float brightness;
     }
 
+    private static final class WindRibbon {
+        boolean active;
+        double x, y, z;
+        double vx, vz;
+        float length;
+        float halfH;
+        int age;
+        int maxAge;
+        float alpha;
+    }
+
     private static final List<ActiveVfx> ACTIVE_VFX = new ArrayList<>();
     private static final SkyBolide[] BOLIDES = new SkyBolide[BOLIDE_POOL_SIZE];
+    private static final WindRibbon[] WIND_RIBBONS = new WindRibbon[WIND_RIBBON_POOL_SIZE];
     private static final Random SCRATCH_RNG = new Random();
 
     static {
         for (int i = 0; i < BOLIDE_POOL_SIZE; i++) {
             BOLIDES[i] = new SkyBolide();
+        }
+        for (int i = 0; i < WIND_RIBBON_POOL_SIZE; i++) {
+            WIND_RIBBONS[i] = new WindRibbon();
         }
     }
 
@@ -135,6 +174,9 @@ public final class PlanetaryDisasterWorldRenderer {
         ACTIVE_VFX.clear();
         for (SkyBolide b : BOLIDES) {
             b.active = false;
+        }
+        for (WindRibbon w : WIND_RIBBONS) {
+            w.active = false;
         }
     }
 
@@ -205,6 +247,60 @@ public final class PlanetaryDisasterWorldRenderer {
                 b.brightness = 0.65F + level.random.nextFloat() * 0.35F;
             }
         }
+
+        // Update 3D atmospheric wind-shear streak ribbons during strong Dust & Cryo windstorms
+        boolean spawnRibbons = intensity > 0.12F
+                && data != null
+                && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE
+                && (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
+                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND)
+                && ClientDisasterAtmosphere.getShelterFactor() < 0.72F;
+        int ribbonCap = switch (cat) {
+            case CAT_IV -> WIND_RIBBON_POOL_SIZE;
+            case CAT_III -> 15;
+            case CAT_II -> 9;
+            case CAT_I -> 4;
+        };
+        double dirX = Math.cos(ClientDisasterAtmosphere.getWindAngleRad());
+        double dirZ = Math.sin(ClientDisasterAtmosphere.getWindAngleRad());
+        double speed = (0.55D + 0.35D * intensityScale) * ClientDisasterAtmosphere.getGustFactor();
+        for (int i = 0; i < WIND_RIBBONS.length; i++) {
+            WindRibbon w = WIND_RIBBONS[i];
+            if (w.active) {
+                w.x += w.vx;
+                w.z += w.vz;
+                if (++w.age >= w.maxAge) {
+                    w.active = false;
+                }
+            } else if (i < ribbonCap && spawnRibbons && level.random.nextFloat() < 0.24F * intensity) {
+                // Spawn upwind and laterally spread around player, keeping >= 5 blocks clear of camera
+                double side = (level.random.nextDouble() - 0.5D) * 26.0D;
+                if (Math.abs(side) < 4.5D) {
+                    side = side < 0.0D ? -5.0D : 5.0D;
+                }
+                double upwind = 12.0D + level.random.nextDouble() * 14.0D;
+                double sx = player.getX() - dirX * upwind - dirZ * side;
+                double sz = player.getZ() - dirZ * upwind + dirX * side;
+                int bx = Mth.floor(sx);
+                int bz = Mth.floor(sz);
+                if (!level.hasChunk(bx >> 4, bz >> 4)) {
+                    continue;
+                }
+                int surfY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                double sy = Math.max(surfY + 0.6D, player.getY() + 0.5D + level.random.nextDouble() * 6.0D);
+                w.active = true;
+                w.x = sx;
+                w.y = sy;
+                w.z = sz;
+                w.vx = dirX * speed;
+                w.vz = dirZ * speed;
+                w.length = 4.5F + level.random.nextFloat() * 5.5F;
+                w.halfH = 0.06F + level.random.nextFloat() * 0.08F;
+                w.age = 0;
+                w.maxAge = 24 + level.random.nextInt(18);
+                w.alpha = 0.16F + level.random.nextFloat() * 0.16F;
+            }
+        }
     }
 
     public static void render(@NotNull WorldRenderContext context) {
@@ -231,12 +327,17 @@ public final class PlanetaryDisasterWorldRenderer {
         float timeSec = ((Math.floorMod(level.getGameTime(), 72_000L)) + partialTick) * 0.05F;
         Matrix4f matrix = poseStack.last().pose();
 
-        // 1. Translucent storm cloud/haze canopy anchored in fixed world altitude (skip on Gas Giants & space exit)
+        // 1. Smooth vertex-faded overcast atmospheric sky dome + 3D wind-shear streak ribbons
         if (intensity > 0.01F
-                && profile.hasStormCanopy()
                 && camY < Constant.ATMOSPHERE_EXIT_END
                 && !GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())) {
-            renderStormCanopy(consumers, matrix, level, camX, camY, camZ, timeSec, partialTick, profile, intensity, intensityScale);
+            if (profile.hasStormCanopy()) {
+                renderStormOvercastDome(consumers, matrix, level, camY, timeSec, partialTick, profile, intensity, intensityScale);
+            }
+            if (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
+                    || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND) {
+                renderWindShearRibbons(consumers, matrix, camX, camY, camZ, partialTick, profile, intensity);
+            }
         }
 
         // 2. Additive emissive phenomena
@@ -272,18 +373,21 @@ public final class PlanetaryDisasterWorldRenderer {
         }
     }
 
-    private static void renderStormCanopy(
+    /**
+     * Smooth, continuous multi-ring overcast sky dome with per-vertex radial &amp; zenith alpha
+     * interpolation — completely eliminating flat rectangular tile grids and circular cutoff seams.
+     */
+    private static void renderStormOvercastDome(
             @NotNull MultiBufferSource consumers,
             @NotNull Matrix4f matrix,
             @NotNull ClientLevel level,
-            double camX, double camY, double camZ,
+            double camY,
             float timeSec,
             float partialTick,
             @NotNull DisasterVisualProfile profile,
             float intensity,
             float intensityScale
     ) {
-        double worldCanopyY = Mth.clamp(ClientDisasterAtmosphere.getSurfaceAnchorY() + 34.0D, 96.0D, 148.0D);
         float spaceFade = camY <= Constant.ATMOSPHERE_FADE_START
                 ? 1.0F
                 : 1.0F - Mth.clamp((float) ((camY - Constant.ATMOSPHERE_FADE_START) / (double) (Constant.ATMOSPHERE_EXIT_END - Constant.ATMOSPHERE_FADE_START)), 0.0F, 1.0F);
@@ -293,53 +397,136 @@ public final class PlanetaryDisasterWorldRenderer {
 
         float celestialAngle = level.getTimeOfDay(partialTick);
         float starBright = Mth.clamp(1.0F - (Mth.cos(celestialAngle * Mth.TWO_PI) * 2.0F + 0.25F), 0.0F, 1.0F);
-        float dayLight = Mth.lerp(starBright, 1.0F, 0.26F);
-        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.50F;
+        float dayLight = Mth.lerp(starBright, 1.0F, 0.24F);
+        float flash = ClientDisasterAtmosphere.getFlashBrightness() * 0.45F;
 
-        float r = Mth.clamp(profile.canopyR() * dayLight + flash, 0.0F, 1.0F);
-        float g = Mth.clamp(profile.canopyG() * dayLight + flash, 0.0F, 1.0F);
-        float b = Mth.clamp(profile.canopyB() * dayLight + flash * 1.1F, 0.0F, 1.0F);
-        float baseAlpha = Mth.clamp(profile.canopyAlpha() * (0.76F + 0.24F * intensityScale) * intensity * spaceFade, 0.0F, 0.78F);
+        // Blend canopy gently with profile fog color so horizon fog and upper sky unify into one atmosphere
+        float baseR = Mth.lerp(0.45F, profile.canopyR(), profile.fogR());
+        float baseG = Mth.lerp(0.45F, profile.canopyG(), profile.fogG());
+        float baseB = Mth.lerp(0.45F, profile.canopyB(), profile.fogB());
+        float r = Mth.clamp(baseR * dayLight + flash, 0.0F, 1.0F);
+        float g = Mth.clamp(baseG * dayLight + flash, 0.0F, 1.0F);
+        float b = Mth.clamp(baseB * dayLight + flash * 1.1F, 0.0F, 1.0F);
 
-        double driftX = ClientDisasterAtmosphere.getWindVelX() * timeSec * 5.5D;
-        double driftZ = ClientDisasterAtmosphere.getWindVelZ() * timeSec * 5.5D;
-        double baseCellX = Math.floor((camX - driftX) / CANOPY_CELL) * CANOPY_CELL;
-        double baseCellZ = Math.floor((camZ - driftZ) / CANOPY_CELL) * CANOPY_CELL;
-        float maxRadius = CANOPY_HALF * CANOPY_CELL;
+        float shelter = ClientDisasterAtmosphere.getShelterFactor();
+        float peakAlpha = Mth.clamp(
+                profile.canopyAlpha() * (0.85F + 0.25F * intensityScale) * intensity * spaceFade * (1.0F - 0.30F * shelter),
+                0.0F,
+                0.76F
+        );
+        if (peakAlpha <= 0.008F) {
+            return;
+        }
+
+        float domeRadius = 112.0F;
+        float windPhase = timeSec * 0.42F;
+        float windAng = ClientDisasterAtmosphere.getWindAngleRad();
+        VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
+
+        for (int ring = 0; ring < OVERCAST_RINGS; ring++) {
+            float y0 = OVERCAST_RING_Y[ring] * domeRadius;
+            float y1 = OVERCAST_RING_Y[ring + 1] * domeRadius;
+            float rad0 = OVERCAST_RING_R[ring] * domeRadius;
+            float rad1 = OVERCAST_RING_R[ring + 1] * domeRadius;
+            float f0 = OVERCAST_RING_FADE[ring];
+            float f1 = OVERCAST_RING_FADE[ring + 1];
+
+            for (int seg = 0; seg < OVERCAST_SEGS; seg++) {
+                float c0 = OVERCAST_SEG_COS[seg];
+                float s0 = OVERCAST_SEG_SIN[seg];
+                float c1 = OVERCAST_SEG_COS[seg + 1];
+                float s1 = OVERCAST_SEG_SIN[seg + 1];
+
+                // Gentle traveling atmospheric density waves (per-vertex continuous, zero cell borders!)
+                float ang0 = (float) (seg * Math.PI * 2.0D / OVERCAST_SEGS) - windAng;
+                float ang1 = (float) ((seg + 1) * Math.PI * 2.0D / OVERCAST_SEGS) - windAng;
+                float w00 = 0.84F + 0.16F * Mth.sin(ang0 * 3.0F + ring * 0.7F - windPhase);
+                float w10 = 0.84F + 0.16F * Mth.sin(ang1 * 3.0F + ring * 0.7F - windPhase);
+                float w01 = 0.84F + 0.16F * Mth.sin(ang0 * 3.0F + (ring + 1) * 0.7F - windPhase);
+                float w11 = 0.84F + 0.16F * Mth.sin(ang1 * 3.0F + (ring + 1) * 0.7F - windPhase);
+
+                float a00 = peakAlpha * f0 * w00;
+                float a10 = peakAlpha * f0 * w10;
+                float a01 = peakAlpha * f1 * w01;
+                float a11 = peakAlpha * f1 * w11;
+
+                buf.addVertex(matrix, c0 * rad0, y0, s0 * rad0).setColor(r, g, b, a00);
+                buf.addVertex(matrix, c1 * rad0, y0, s1 * rad0).setColor(r, g, b, a10);
+                buf.addVertex(matrix, c1 * rad1, y1, s1 * rad1).setColor(r, g, b, a11);
+                buf.addVertex(matrix, c0 * rad1, y1, s0 * rad1).setColor(r, g, b, a01);
+            }
+        }
+        if (consumers instanceof MultiBufferSource.BufferSource bs) {
+            bs.endBatch(GCRenderTypes.disasterTranslucent());
+        }
+    }
+
+    /**
+     * Slender translucent wind-shear wisps streaming in the wind vector so the player can
+     * immediately read wind direction and gust velocity visually in 3D space.
+     */
+    private static void renderWindShearRibbons(
+            @NotNull MultiBufferSource consumers,
+            @NotNull Matrix4f matrix,
+            double camX, double camY, double camZ,
+            float partialTick,
+            @NotNull DisasterVisualProfile profile,
+            float intensity
+    ) {
+        boolean any = false;
+        for (WindRibbon w : WIND_RIBBONS) {
+            if (w.active) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return;
+        }
+        boolean cryo = profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND;
+        float r = cryo ? 0.86F : 0.88F;
+        float g = cryo ? 0.94F : 0.56F;
+        float b = cryo ? 1.00F : 0.32F;
 
         VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
-        for (int gx = -CANOPY_HALF; gx < CANOPY_HALF; gx++) {
-            for (int gz = -CANOPY_HALF; gz < CANOPY_HALF; gz++) {
-                double wx0 = baseCellX + gx * CANOPY_CELL + driftX;
-                double wz0 = baseCellZ + gz * CANOPY_CELL + driftZ;
-                double wx1 = wx0 + CANOPY_CELL;
-                double wz1 = wz0 + CANOPY_CELL;
-
-                double cx = (wx0 + wx1) * 0.5D - camX;
-                double cz = (wz0 + wz1) * 0.5D - camZ;
-                float dist = (float) Math.hypot(cx, cz);
-                if (dist >= maxRadius) {
-                    continue;
-                }
-                float radialFade = 1.0F - (dist / maxRadius);
-                radialFade = radialFade * radialFade;
-                float wave = 0.65F + 0.35F * Mth.sin((float) (wx0 * 0.045D + wz0 * 0.035D + timeSec * 0.6D));
-                float alpha = Mth.clamp(baseAlpha * radialFade * wave, 0.0F, 0.78F);
-                if (alpha < 0.01F) {
-                    continue;
-                }
-
-                float dy = (float) (worldCanopyY + Mth.sin((float) (wx0 * 0.04D + timeSec * 0.45D)) * 2.5F - camY);
-                float x0 = (float) (wx0 - camX);
-                float x1 = (float) (wx1 - camX);
-                float z0 = (float) (wz0 - camZ);
-                float z1 = (float) (wz1 - camZ);
-
-                buf.addVertex(matrix, x0, dy, z0).setColor(r, g, b, alpha);
-                buf.addVertex(matrix, x1, dy, z0).setColor(r, g, b, alpha);
-                buf.addVertex(matrix, x1, dy, z1).setColor(r, g, b, alpha);
-                buf.addVertex(matrix, x0, dy, z1).setColor(r, g, b, alpha);
+        for (WindRibbon w : WIND_RIBBONS) {
+            if (!w.active) {
+                continue;
             }
+            float lifeFrac = (w.age + partialTick) / Math.max(1.0F, w.maxAge);
+            float env = Mth.sin(Mth.clamp(lifeFrac, 0.0F, 1.0F) * Mth.PI);
+            float a = w.alpha * env * intensity;
+            if (a <= 0.008F) {
+                continue;
+            }
+            double hx = w.x + w.vx * partialTick;
+            double hz = w.z + w.vz * partialTick;
+            double vLen = Math.hypot(w.vx, w.vz);
+            if (vLen < 1.0E-4D) {
+                continue;
+            }
+            double ux = w.vx / vLen;
+            double uz = w.vz / vLen;
+
+            float xHead = (float) (hx - camX);
+            float yMid = (float) (w.y - camY);
+            float zHead = (float) (hz - camZ);
+            float xMid = (float) (hx - ux * (w.length * 0.45D) - camX);
+            float zMid = (float) (hz - uz * (w.length * 0.45D) - camZ);
+            float xTail = (float) (hx - ux * w.length - camX);
+            float zTail = (float) (hz - uz * w.length - camZ);
+            float hh = w.halfH;
+
+            // Tapered 2-segment vertical ribbon (0 -> peak -> 0 alpha, silky wind streak!)
+            buf.addVertex(matrix, xHead, yMid - hh * 0.25F, zHead).setColor(r, g, b, 0.0F);
+            buf.addVertex(matrix, xHead, yMid + hh * 0.25F, zHead).setColor(r, g, b, 0.0F);
+            buf.addVertex(matrix, xMid, yMid + hh, zMid).setColor(r, g, b, a);
+            buf.addVertex(matrix, xMid, yMid - hh, zMid).setColor(r, g, b, a);
+
+            buf.addVertex(matrix, xMid, yMid - hh, zMid).setColor(r, g, b, a);
+            buf.addVertex(matrix, xMid, yMid + hh, zMid).setColor(r, g, b, a);
+            buf.addVertex(matrix, xTail, yMid + hh * 0.2F, zTail).setColor(r, g, b, 0.0F);
+            buf.addVertex(matrix, xTail, yMid - hh * 0.2F, zTail).setColor(r, g, b, 0.0F);
         }
         if (consumers instanceof MultiBufferSource.BufferSource bs) {
             bs.endBatch(GCRenderTypes.disasterTranslucent());

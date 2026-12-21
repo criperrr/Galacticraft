@@ -1,5 +1,8 @@
 {
   "textures": [
-    "galacticraft:dust_storm_mote"
+    "galacticraft:dust_storm_mote_0",
+    "galacticraft:dust_storm_mote_1",
+    "galacticraft:dust_storm_mote_2",
+    "galacticraft:dust_storm_mote_3"
   ]
 }

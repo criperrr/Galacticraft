@@ -35,9 +35,9 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Custom translucent planetary disaster weather particle supporting wind-driven Martian dust motes,
- * diamond-dust cryogenic crystals, slanted Venusian acid streaks, ionized CME sparks, and indoor
- * quake ceiling dust — with smooth fade-in/fade-out and zero static allocation.
+ * Animated translucent planetary disaster weather particle supporting organic multi-variant
+ * Martian dust plumes, tumbling diamond-dust cryogenic needles, slanted Venusian acid streaks,
+ * flickering ionized CME sparks, and falling quake ceiling debris.
  */
 @Environment(EnvType.CLIENT)
 public class DisasterWeatherParticle extends TextureSheetParticle {
@@ -51,7 +51,9 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
 
     private final Kind kind;
     private final float baseAlpha;
+    private final float baseQuadSize;
     private final float windCoupling;
+    private final float rollSpeed;
     private final boolean emissive;
 
     protected DisasterWeatherParticle(
@@ -71,65 +73,88 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
 
         switch (kind) {
             case DUST_MOTE -> {
-                this.rCol = 0.82F + this.random.nextFloat() * 0.14F;
-                this.gCol = 0.46F + this.random.nextFloat() * 0.12F;
-                this.bCol = 0.24F + this.random.nextFloat() * 0.08F;
-                this.quadSize = 0.44F + this.random.nextFloat() * 0.48F;
-                this.lifetime = 18 + this.random.nextInt(16);
-                this.gravity = 0.015F;
-                this.baseAlpha = 0.46F + this.random.nextFloat() * 0.22F;
-                this.windCoupling = 0.18F;
+                this.rCol = 0.80F + this.random.nextFloat() * 0.14F;
+                this.gCol = 0.44F + this.random.nextFloat() * 0.12F;
+                this.bCol = 0.22F + this.random.nextFloat() * 0.08F;
+                this.baseQuadSize = 0.36F + this.random.nextFloat() * 0.44F;
+                this.quadSize = this.baseQuadSize;
+                this.lifetime = 20 + this.random.nextInt(16);
+                this.gravity = 0.012F;
+                this.baseAlpha = 0.36F + this.random.nextFloat() * 0.22F;
+                this.windCoupling = 0.20F;
+                this.roll = this.random.nextFloat() * Mth.TWO_PI;
+                this.oRoll = this.roll;
+                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.10F;
                 this.emissive = false;
             }
             case CRYO_CRYSTAL -> {
-                this.rCol = 0.84F + this.random.nextFloat() * 0.16F;
+                this.rCol = 0.86F + this.random.nextFloat() * 0.14F;
                 this.gCol = 0.94F + this.random.nextFloat() * 0.06F;
                 this.bCol = 1.00F;
-                this.quadSize = 0.10F + this.random.nextFloat() * 0.12F;
-                this.lifetime = 28 + this.random.nextInt(28);
-                this.gravity = 0.035F;
-                this.baseAlpha = 0.65F + this.random.nextFloat() * 0.25F;
-                this.windCoupling = 0.14F;
+                // Delicate small diamond-dust & ice-needle specks (never chunky oversized crosses!)
+                this.baseQuadSize = 0.055F + this.random.nextFloat() * 0.075F;
+                this.quadSize = this.baseQuadSize;
+                this.lifetime = 24 + this.random.nextInt(22);
+                this.gravity = 0.028F;
+                this.baseAlpha = 0.58F + this.random.nextFloat() * 0.28F;
+                this.windCoupling = 0.18F;
+                this.roll = this.random.nextFloat() * Mth.TWO_PI;
+                this.oRoll = this.roll;
+                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.24F;
                 this.emissive = true;
             }
             case ACID_STREAK -> {
-                this.rCol = 0.68F + this.random.nextFloat() * 0.14F;
-                this.gCol = 0.90F + this.random.nextFloat() * 0.10F;
-                this.bCol = 0.24F + this.random.nextFloat() * 0.10F;
-                this.quadSize = 0.18F + this.random.nextFloat() * 0.12F;
-                this.lifetime = 14 + this.random.nextInt(12);
-                this.gravity = 0.22F;
-                this.baseAlpha = 0.70F;
-                this.windCoupling = 0.08F;
+                this.rCol = 0.70F + this.random.nextFloat() * 0.14F;
+                this.gCol = 0.92F + this.random.nextFloat() * 0.08F;
+                this.bCol = 0.22F + this.random.nextFloat() * 0.10F;
+                this.baseQuadSize = 0.16F + this.random.nextFloat() * 0.10F;
+                this.quadSize = this.baseQuadSize;
+                this.lifetime = 12 + this.random.nextInt(10);
+                this.gravity = 0.26F;
+                this.baseAlpha = 0.68F;
+                this.windCoupling = 0.09F;
+                this.roll = 0.0F;
+                this.oRoll = 0.0F;
+                this.rollSpeed = 0.0F;
                 this.emissive = false;
             }
             case PLASMA_SPARK -> {
                 boolean magenta = this.random.nextBoolean();
-                this.rCol = magenta ? 0.95F : 0.32F;
-                this.gCol = magenta ? 0.35F : 0.88F;
+                this.rCol = magenta ? 0.96F : 0.34F;
+                this.gCol = magenta ? 0.38F : 0.90F;
                 this.bCol = 1.00F;
-                this.quadSize = 0.11F + this.random.nextFloat() * 0.11F;
-                this.lifetime = 12 + this.random.nextInt(14);
-                this.gravity = -0.015F;
-                this.baseAlpha = 0.85F;
-                this.windCoupling = 0.05F;
+                this.baseQuadSize = 0.07F + this.random.nextFloat() * 0.08F;
+                this.quadSize = this.baseQuadSize;
+                this.lifetime = 10 + this.random.nextInt(12);
+                this.gravity = -0.018F;
+                this.baseAlpha = 0.88F;
+                this.windCoupling = 0.06F;
+                this.roll = this.random.nextFloat() * Mth.TWO_PI;
+                this.oRoll = this.roll;
+                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.35F;
                 this.emissive = true;
             }
             case CEILING_DUST -> {
-                float shade = 0.56F + this.random.nextFloat() * 0.22F;
+                float shade = 0.56F + this.random.nextFloat() * 0.24F;
                 this.rCol = shade;
                 this.gCol = shade * 0.95F;
                 this.bCol = shade * 0.88F;
-                this.quadSize = 0.09F + this.random.nextFloat() * 0.11F;
-                this.lifetime = 24 + this.random.nextInt(22);
-                this.gravity = 0.18F;
-                this.baseAlpha = 0.72F;
+                this.baseQuadSize = 0.075F + this.random.nextFloat() * 0.085F;
+                this.quadSize = this.baseQuadSize;
+                this.lifetime = 22 + this.random.nextInt(20);
+                this.gravity = 0.20F;
+                this.baseAlpha = 0.74F;
                 this.windCoupling = 0.0F;
+                this.roll = this.random.nextFloat() * Mth.TWO_PI;
+                this.oRoll = this.roll;
+                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.28F;
                 this.emissive = false;
             }
             default -> {
+                this.baseQuadSize = 0.15F;
                 this.baseAlpha = 0.6F;
                 this.windCoupling = 0.0F;
+                this.rollSpeed = 0.0F;
                 this.emissive = false;
             }
         }
@@ -151,20 +176,34 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;
+        this.oRoll = this.roll;
         if (this.age++ >= this.lifetime) {
             this.remove();
             return;
         }
 
-        // Smooth fade-in and fade-out envelope (never pops abruptly)
+        // Smooth fade-in and fade-out envelope with subtle per-kind animation
         float frac = (float) this.age / (float) Math.max(1, this.lifetime);
         float fadeIn = Mth.clamp(frac * 5.0F, 0.0F, 1.0F);
-        float fadeOut = Mth.clamp((1.0F - frac) * 3.5F, 0.0F, 1.0F);
-        this.alpha = this.baseAlpha * fadeIn * fadeOut;
+        float fadeOut = Mth.clamp((1.0F - frac) * 3.2F, 0.0F, 1.0F);
+        float animAlpha = this.baseAlpha * fadeIn * fadeOut;
+
+        if (this.kind == Kind.DUST_MOTE) {
+            // Dust wisps softly expand and shear as they drift in the wind
+            this.quadSize = this.baseQuadSize * (0.85F + 0.55F * frac);
+        } else if (this.kind == Kind.PLASMA_SPARK) {
+            // Electric ionized flicker
+            animAlpha *= (0.62F + 0.38F * Mth.sin(this.age * 1.9F + this.roll));
+        } else if (this.kind == Kind.CRYO_CRYSTAL) {
+            // Subtle diamond-dust specular glint as crystal tumbles
+            animAlpha *= (0.74F + 0.26F * Mth.sin(this.age * 0.9F + this.roll));
+        }
+        this.alpha = Mth.clamp(animAlpha, 0.0F, 0.95F);
+        this.roll += this.rollSpeed;
 
         if (this.windCoupling > 0.0F) {
-            double targetWx = ClientDisasterAtmosphere.getWindVelX() * 0.42D;
-            double targetWz = ClientDisasterAtmosphere.getWindVelZ() * 0.42D;
+            double targetWx = ClientDisasterAtmosphere.getWindVelX() * 0.46D;
+            double targetWz = ClientDisasterAtmosphere.getWindVelZ() * 0.46D;
             this.xd = Mth.lerp(this.windCoupling, this.xd, targetWx);
             this.zd = Mth.lerp(this.windCoupling, this.zd, targetWz);
         }
@@ -172,7 +211,7 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
         this.yd -= this.gravity * 0.16D;
         this.move(this.xd, this.yd, this.zd);
 
-        if (this.onGround && (this.kind == Kind.ACID_STREAK || this.kind == Kind.CEILING_DUST)) {
+        if (this.onGround && (this.kind == Kind.ACID_STREAK || this.kind == Kind.CEILING_DUST || this.kind == Kind.CRYO_CRYSTAL)) {
             this.remove();
         }
     }

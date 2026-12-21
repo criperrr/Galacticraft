@@ -1,5 +1,8 @@
 {
   "textures": [
-    "galacticraft:ceiling_dust"
+    "galacticraft:ceiling_dust_0",
+    "galacticraft:ceiling_dust_1",
+    "galacticraft:ceiling_dust_2",
+    "galacticraft:ceiling_dust_3"
   ]
 }

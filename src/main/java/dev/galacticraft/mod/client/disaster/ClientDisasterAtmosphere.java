@@ -24,6 +24,7 @@ package dev.galacticraft.mod.client.disaster;
 
 import dev.galacticraft.api.atmosphere.AtmosphereState;
 import dev.galacticraft.api.disaster.DisasterPhase;
+import dev.galacticraft.api.gravity.GravityFieldLookup;
 import dev.galacticraft.mod.client.environment.ClientEnvironmentState;
 import dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState;
 import dev.galacticraft.mod.client.sounds.ClientDisasterAudioController;
@@ -336,6 +337,9 @@ public final class ClientDisasterAtmosphere {
                 flashBrightness = Math.max(flashBrightness, 0.35F + level.random.nextFloat() * 0.35F);
             }
 
+            // Smooth 20 Hz aerodynamic wind carry on local player (zero server packet rubberbanding!)
+            applySmoothClientWindCarry(level, player, data);
+
             // Seismic P-wave -> S-wave camera vibration & gust micro-tremor
             DisasterCameraShake.tickDisasterShake(data, activeProfile, smoothedIntensity, smoothedIntensityScale, shelterFactor, gustFactor);
 
@@ -346,6 +350,75 @@ public final class ClientDisasterAtmosphere {
         DisasterCameraShake.clientTick();
         PlanetaryDisasterWorldRenderer.clientTick(level, player, data, activeProfile, smoothedIntensity, smoothedIntensityScale);
         ClientDisasterAudioController.clientTick(mc, data, activeProfile, smoothedIntensity, smoothedIntensityScale, shelterFactor, gustFactor);
+    }
+
+    private static void applySmoothClientWindCarry(
+            @NotNull ClientLevel level,
+            @NotNull LocalPlayer player,
+            @Nullable DisasterSyncPayload data
+    ) {
+        if (data == null || !data.hasDisaster() || DisasterPhase.byId(data.phaseOrdinal()) != DisasterPhase.ACTIVE) {
+            return;
+        }
+        if (activeProfile.audioKind() != DisasterVisualProfile.AudioLoopKind.DUST_WIND
+                && activeProfile.audioKind() != DisasterVisualProfile.AudioLoopKind.CRYO_WIND) {
+            return;
+        }
+        if (windStrength <= 0.05F || shelterFactor >= 0.72F) {
+            return;
+        }
+        if (player.isSpectator() || player.getAbilities().flying || player.isPassenger() || player.onClimbable() || player.isInWater()) {
+            return;
+        }
+
+        double dirX = Math.cos(windAngleRad);
+        double dirZ = Math.sin(windAngleRad);
+        boolean windbreak = hasClientUpwindWindbreak(level, player, dirX, dirZ);
+        double exposure = Mth.clamp(1.0D - shelterFactor, 0.0D, 1.0D) * smoothedIntensity;
+        double accel = DisasterWaveMath.computeWindCarryAccel(
+                smoothedIntensityScale,
+                gustFactor,
+                player.isShiftKeyDown(),
+                windbreak,
+                player.onGround()
+        ) * exposure;
+        if (accel <= 1.0E-4D) {
+            return;
+        }
+
+        double maxSpeed = DisasterWaveMath.computeWindMaxSpeed(smoothedIntensityScale);
+        var vel = player.getDeltaMovement();
+        double nx = Mth.clamp(vel.x + dirX * accel, -maxSpeed, maxSpeed);
+        double nz = Mth.clamp(vel.z + dirZ * accel, -maxSpeed, maxSpeed);
+        double ny = vel.y;
+
+        // Subtle aerodynamic gust lift during unbraced CAT IV peak surges (gravity-scaled, never launches on low-G moons)
+        if (DisasterIntensityCategory.fromScale(smoothedIntensityScale) == DisasterIntensityCategory.CAT_IV
+                && gustFactor > 1.22F
+                && player.onGround()
+                && !player.isShiftKeyDown()
+                && !windbreak
+                && exposure > 0.65D) {
+            float grav = GravityFieldLookup.getEffectiveGravity(level, player.getX(), player.getY(), player.getZ());
+            if (grav >= 0.25F) {
+                ny = Math.max(ny, Mth.clamp(0.045D + 0.030D * Math.min(1.0F, grav), 0.04D, 0.08D));
+            }
+        }
+        player.setDeltaMovement(nx, ny, nz);
+    }
+
+    private static boolean hasClientUpwindWindbreak(@NotNull ClientLevel level, @NotNull LocalPlayer player, double dirX, double dirZ) {
+        int feetY = Mth.floor(player.getY());
+        int ux1 = Mth.floor(player.getX() - dirX * 1.15D);
+        int uz1 = Mth.floor(player.getZ() - dirZ * 1.15D);
+        int ux2 = Mth.floor(player.getX() - dirX * 2.15D);
+        int uz2 = Mth.floor(player.getZ() - dirZ * 2.15D);
+        SCRATCH_POS.set(ux1, feetY + 1, uz1);
+        if (level.hasChunk(ux1 >> 4, uz1 >> 4) && level.getBlockState(SCRATCH_POS).canOcclude()) {
+            return true;
+        }
+        SCRATCH_POS.set(ux2, feetY + 1, uz2);
+        return level.hasChunk(ux2 >> 4, uz2 >> 4) && level.getBlockState(SCRATCH_POS).canOcclude();
     }
 
     private static void updateShelterFactor(@NotNull ClientLevel level, @NotNull LocalPlayer player) {

@@ -211,20 +211,20 @@ public final class EnvironmentHudOverlay {
             label = Component.translatable(key, name, secs)
                     .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
         }
-        int pillW = Math.max(140, Math.min(286, font.width(label) + 22));
+        int pillW = Math.max(146, Math.min(294, font.width(label) + 24));
         int x = (screenW - pillW) / 2;
         int y = 6;
-        drawPill(graphics, x, y, pillW, 16, accent, true, pulse);
-        GCGuiTheme.drawScaledText(graphics, font, label, x + pillW / 2, y + 3, accent, 0.72F, 1, pillW - 10);
+        drawPill(graphics, x, y, pillW, 19, accent, true, pulse);
+        GCGuiTheme.drawScaledText(graphics, font, label, x + pillW / 2, y + 4, accent, 0.72F, 1, pillW - 12);
 
         // Progress / countdown bar along the bottom edge of the OLED banner
         float frac = disaster.totalTicks() > 0
                 ? Mth.clamp((float) disaster.ticksRemaining() / (float) disaster.totalTicks(), 0.0F, 1.0F)
                 : 0.0F;
-        int barX = x + 4;
-        int barY = y + 13;
-        int barW = pillW - 8;
-        graphics.fill(barX, barY, barX + barW, barY + 2, 0x60101824);
+        int barX = x + 5;
+        int barY = y + 15;
+        int barW = pillW - 10;
+        graphics.fill(barX, barY, barX + barW, barY + 2, 0x70101824);
         int fillW = Math.round(barW * frac);
         if (fillW > 0) {
             graphics.fill(barX, barY, barX + fillW, barY + 2, accent);

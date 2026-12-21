@@ -62,6 +62,52 @@ public final class DisasterWaveMath {
     }
 
     /**
+     * Smooth per-tick (20 Hz) horizontal aerodynamic wind acceleration shared by client prediction
+     * and server entity drag. Overcomes vanilla ground friction smoothly in CAT III..IV gusts so
+     * strong storms physically slide and carry unbraced players downwind with zero rubberbanding.
+     */
+    public static double computeWindCarryAccel(
+            float intensityScale,
+            float gustFactor,
+            boolean crouched,
+            boolean windbreak,
+            boolean onGround
+    ) {
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
+        double base = switch (cat) {
+            case CAT_IV -> 0.088D;
+            case CAT_III -> 0.056D;
+            case CAT_II -> 0.028D;
+            case CAT_I -> 0.011D;
+        };
+        // Non-linear gust surge: lull is calmer, peak gust sweeps hard
+        double gustBoost = Math.pow(Mth.clamp(gustFactor, 0.55F, 1.45F), 1.35D);
+        double accel = base * gustBoost;
+        if (crouched) {
+            accel *= 0.35D;
+        }
+        if (windbreak) {
+            accel *= 0.22D;
+        }
+        if (!onGround) {
+            accel *= 0.46D;
+        }
+        return Mth.clamp(accel, 0.0D, 0.135D);
+    }
+
+    /**
+     * Maximum safe horizontal wind-carried velocity per tick for {@code CAT I..IV}.
+     */
+    public static double computeWindMaxSpeed(float intensityScale) {
+        return switch (DisasterIntensityCategory.fromScale(intensityScale)) {
+            case CAT_IV -> 0.58D;
+            case CAT_III -> 0.46D;
+            case CAT_II -> 0.34D;
+            case CAT_I -> 0.22D;
+        };
+    }
+
+    /**
      * Horizontal crater radius in blocks for meteor size class {@code 1..7}.
      * Size 1 -> R=2 (4m), Size 3 -> R=4 (8m), Size 5 -> R=6 (12m), Size 7 -> R=8 (16m).
      */

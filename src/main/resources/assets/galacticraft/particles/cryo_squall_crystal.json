@@ -1,5 +1,8 @@
 {
   "textures": [
-    "galacticraft:cryo_squall_crystal"
+    "galacticraft:cryo_squall_crystal_0",
+    "galacticraft:cryo_squall_crystal_1",
+    "galacticraft:cryo_squall_crystal_2",
+    "galacticraft:cryo_squall_crystal_3"
   ]
 }

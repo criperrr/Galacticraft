@@ -231,7 +231,7 @@ public class FogRendererMixin {
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
                         float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
                         float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor() * fogDistScale, profile.fogEndIndoor());
-                        float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY ? 0.0F : Math.max(1.5F, targetEnd * 0.12F);
+                        float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY ? 0.0F : Math.max(0.5F, targetEnd * 0.06F);
                         float lerpedStart = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveStart, targetStart);
                         effectiveStart = Math.min(effectiveStart, lerpedStart);
                     }
