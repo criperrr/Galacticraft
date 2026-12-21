@@ -94,9 +94,9 @@ public record DisasterVisualProfile(
             AudioLoopKind.NONE, true
     );
 
-    // 3. Solar CME Storm — subtle geomagnetic horizon glow + sweeping crimson/magenta/cyan aurora curtains
+    // 3. Solar CME Storm — preserve full render distance (no unloaded-chunk illusion), subtle horizon glow + sweeping auroras
     public static final DisasterVisualProfile SOLAR_CME = new DisasterVisualProfile(
-            0.36F, 0.14F, 0.42F, 0.36F, 96.0F, 140.0F, true,
+            0.36F, 0.14F, 0.42F, 0.26F, 9999.0F, 9999.0F, true,
             false, 0.0F, 0.0F, 0.0F, 0.0F,
             true, false, true,
             0.68F, 0.28F, 0.86F, 0.20F,
@@ -112,9 +112,9 @@ public record DisasterVisualProfile(
             AudioLoopKind.CRYO_WIND, false
     );
 
-    // 5. Planetary Tectonic Quake — low mineral dust haze, ground-conducted sub-bass & P/S-wave tremor
+    // 5. Planetary Tectonic Quake — preserve full render distance (no 3-chunk fog cutoff against clear sky), subtle mineral haze
     public static final DisasterVisualProfile PLANETARY_QUAKE = new DisasterVisualProfile(
-            0.42F, 0.34F, 0.28F, 0.48F, 48.0F, 82.0F, false,
+            0.42F, 0.34F, 0.28F, 0.24F, 9999.0F, 9999.0F, false,
             false, 0.0F, 0.0F, 0.0F, 0.0F,
             false, false, false,
             0.48F, 0.40F, 0.32F, 0.14F,
