@@ -475,13 +475,16 @@ public final class ClientDisasterAtmosphere {
     }
 
     /**
-     * Unified fog distance multiplier applied identically to BOTH {@code fogStart} and {@code fogEnd}
-     * in {@link dev.galacticraft.mod.mixin.client.FogRendererMixin} so CAT I..IV and peak gusts never desync.
+     * Gentle {@code CAT I..IV} and gust fog-density factor applied to render-distance-relative fog
+     * fractions in {@link dev.galacticraft.mod.mixin.client.FogRendererMixin}. Always stays near
+     * {@code 0.78..1.08} so storms add rich atmospheric depth without ever making render distance
+     * feel reduced.
      */
     public static float getFogDistanceScale() {
-        float gustTighten = 0.90F + 0.14F * gustFactor; // 0.98..1.10
-        float denom = Math.max(0.55F, smoothedIntensityScale * gustTighten);
-        return Mth.clamp(1.0F / denom, 0.46F, 1.55F);
+        // CAT I (0.55) -> ~1.06, CAT II (1.0) -> ~0.96, CAT III (1.25) -> ~0.90, CAT IV (1.65) -> ~0.81
+        float catFactor = 1.15F - 0.19F * smoothedIntensityScale;
+        float gustFactorAdj = 1.04F - 0.06F * gustFactor;
+        return Mth.clamp(catFactor * gustFactorAdj, 0.78F, 1.08F);
     }
 
     private static float moveTowards(float cur, float target, float step) {

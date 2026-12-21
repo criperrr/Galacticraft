@@ -687,6 +687,17 @@ public final class PlanetaryDisasterManager {
         }
     }
 
+    /**
+     * Scales disaster spatial radius dynamically to the server's active player view distance
+     * (and slightly beyond when {@code viewMultiplier > 1.0}), always guarded by {@code level.hasChunk}
+     * so unloaded chunks are never force-loaded.
+     */
+    private static int getViewScaledRadiusBlocks(@NotNull ServerLevel level, float viewMultiplier, int minBlocks, int maxBlocks) {
+        int viewChunks = Math.max(4, level.getServer().getPlayerList().getViewDistance());
+        int scaled = Math.round(viewChunks * 16.0F * viewMultiplier);
+        return Mth.clamp(scaled, minBlocks, maxBlocks);
+    }
+
     private static void spawnDiagonalMeteor(
             @NotNull ServerLevel level,
             @NotNull ServerPlayer target,
@@ -694,13 +705,18 @@ public final class PlanetaryDisasterManager {
             int maxSizeHint,
             @NotNull RandomSource rng
     ) {
-        // Wide circular annulus (12..78 blocks, area-uniform via sqrt) with anti-clustering against previous impact
+        // Dynamic render-scaled annulus (14 blocks up to 1.08x view distance, e.g. 276 blocks at 16 chunks)
+        // with anti-clustering against previous impact so meteors span near, mid, and far horizon naturally.
+        int maxRange = getViewScaledRadiusBlocks(level, 1.08F, 64, 288);
         int landX = target.getBlockX();
         int landZ = target.getBlockZ();
         boolean foundSpot = false;
-        for (int attempt = 0; attempt < 6; attempt++) {
+        for (int attempt = 0; attempt < 8; attempt++) {
             double theta = rng.nextDouble() * Math.PI * 2.0D;
-            double radius = 12.0D + Math.sqrt(rng.nextDouble()) * 66.0D; // 12..78 blocks spread across the horizon
+            // Blend sqrt(u) & u so both near-mid action and dramatic distant horizon impacts happen naturally
+            double u = rng.nextDouble();
+            double radialFrac = 0.55D * Math.sqrt(u) + 0.45D * u;
+            double radius = 14.0D + radialFrac * Math.max(32.0D, maxRange - 14.0D);
             int candX = target.getBlockX() + Mth.floor(Math.cos(theta) * radius);
             int candZ = target.getBlockZ() + Mth.floor(Math.sin(theta) * radius);
             if (!level.hasChunk(candX >> 4, candZ >> 4)) {
@@ -709,7 +725,7 @@ public final class PlanetaryDisasterManager {
             if (inst.lastMeteorX != Integer.MIN_VALUE) {
                 long ddx = (long) candX - inst.lastMeteorX;
                 long ddz = (long) candZ - inst.lastMeteorZ;
-                if (ddx * ddx + ddz * ddz < 225L) { // >= 15 blocks away from previous meteor
+                if (ddx * ddx + ddz * ddz < 324L) { // >= 18 blocks away from previous meteor
                     continue;
                 }
             }
@@ -773,8 +789,11 @@ public final class PlanetaryDisasterManager {
         if (anchor.isSpectator()) {
             return;
         }
-        int bx = anchor.getBlockX() + rng.nextInt(45) - 22;
-        int bz = anchor.getBlockZ() + rng.nextInt(45) - 22;
+        int maxBoltRange = getViewScaledRadiusBlocks(level, 0.90F, 36, 224);
+        double boltAng = rng.nextDouble() * Math.PI * 2.0D;
+        double boltDist = 10.0D + Math.sqrt(rng.nextDouble()) * Math.max(20.0D, maxBoltRange - 10.0D);
+        int bx = anchor.getBlockX() + Mth.floor(Math.cos(boltAng) * boltDist);
+        int bz = anchor.getBlockZ() + Mth.floor(Math.sin(boltAng) * boltDist);
         if (!level.hasChunk(bx >> 4, bz >> 4)) {
             return;
         }
@@ -782,7 +801,7 @@ public final class PlanetaryDisasterManager {
         if (groundY <= level.getMinBuildHeight()) {
             return;
         }
-        double topY = Math.min(level.getMaxBuildHeight() - 4, groundY + 26.0D + rng.nextDouble() * 14.0D);
+        double topY = Math.min(level.getMaxBuildHeight() - 4, groundY + 32.0D + rng.nextDouble() * 18.0D);
         DisasterEventVfxPayload boltVfx = new DisasterEventVfxPayload(
                 DisasterEventVfxPayload.KIND_DUST_LIGHTNING,
                 bx + (rng.nextDouble() - 0.5D) * 6.0D, topY, bz + (rng.nextDouble() - 0.5D) * 6.0D,
@@ -790,7 +809,8 @@ public final class PlanetaryDisasterManager {
                 inst.intensityScale
         );
         BlockPos strikePos = new BlockPos(bx, groundY, bz);
-        for (ServerPlayer near : PlayerLookup.around(level, strikePos, 160.0D)) {
+        double broadcastRange = Math.max(180.0D, maxBoltRange * 1.25D);
+        for (ServerPlayer near : PlayerLookup.around(level, strikePos, broadcastRange)) {
             ServerPlayNetworking.send(near, boltVfx);
         }
 
@@ -821,19 +841,21 @@ public final class PlanetaryDisasterManager {
         if (anchor.isSpectator()) {
             return;
         }
+        int maxBoltRange = getViewScaledRadiusBlocks(level, 0.90F, 44, 224);
         double angle = rng.nextDouble() * Math.PI * 2.0D;
-        double dist = 18.0D + rng.nextDouble() * 28.0D;
+        double dist = 18.0D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, maxBoltRange - 18.0D);
         double x = anchor.getX() + Math.cos(angle) * dist;
         double z = anchor.getZ() + Math.sin(angle) * dist;
-        double y1 = anchor.getY() + 34.0D + rng.nextDouble() * 12.0D;
-        double y2 = anchor.getY() + 14.0D + rng.nextDouble() * 10.0D;
+        double y1 = anchor.getY() + 38.0D + rng.nextDouble() * 16.0D;
+        double y2 = anchor.getY() + 14.0D + rng.nextDouble() * 12.0D;
         DisasterEventVfxPayload vfx = new DisasterEventVfxPayload(
                 DisasterEventVfxPayload.KIND_ACID_LIGHTNING,
                 x, y1, z,
                 x + (rng.nextDouble() - 0.5D) * 14.0D, y2, z + (rng.nextDouble() - 0.5D) * 14.0D,
                 inst.intensityScale
         );
-        for (ServerPlayer near : PlayerLookup.around(level, anchor.blockPosition(), 160.0D)) {
+        double broadcastRange = Math.max(180.0D, maxBoltRange * 1.25D);
+        for (ServerPlayer near : PlayerLookup.around(level, anchor.blockPosition(), broadcastRange)) {
             ServerPlayNetworking.send(near, vfx);
         }
     }
@@ -973,11 +995,11 @@ public final class PlanetaryDisasterManager {
         if (anchor.isSpectator()) {
             return;
         }
-        int sx = anchor.getBlockX() + rng.nextInt(29) - 14;
-        int sz = anchor.getBlockZ() + rng.nextInt(29) - 14;
-        if (Math.abs(sx - anchor.getBlockX()) < 4 && Math.abs(sz - anchor.getBlockZ()) < 4) {
-            sx += 7;
-        }
+        int maxFissureRange = getViewScaledRadiusBlocks(level, 0.55F, 24, 144);
+        double fisAng = rng.nextDouble() * Math.PI * 2.0D;
+        double fisDist = 6.0D + Math.sqrt(rng.nextDouble()) * Math.max(14.0D, maxFissureRange - 6.0D);
+        int sx = anchor.getBlockX() + Mth.floor(Math.cos(fisAng) * fisDist);
+        int sz = anchor.getBlockZ() + Mth.floor(Math.sin(fisAng) * fisDist);
         if (!level.hasChunk(sx >> 4, sz >> 4)) {
             return;
         }
@@ -1215,12 +1237,16 @@ public final class PlanetaryDisasterManager {
             return;
         }
         RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 67L));
-        int samplesPerPlayer = switch (cat) {
+        // Scale snow & ice freezing uniformly across the player's full render distance and slightly beyond (1.08x)
+        int freezeRadius = getViewScaledRadiusBlocks(level, 1.08F, 64, 288);
+        float areaBoost = Mth.clamp(freezeRadius / 64.0F, 1.0F, 3.2F);
+        int baseSamples = switch (cat) {
             case CAT_IV -> 42;
             case CAT_III -> 28;
             case CAT_II -> 16;
             case CAT_I -> 6;
         };
+        int samplesPerPlayer = Math.min(140, Math.round(baseSamples * areaBoost));
         int maxSnowLayers = cat == DisasterIntensityCategory.CAT_IV ? 2 : 1;
 
         for (ServerPlayer player : level.players()) {
@@ -1228,9 +1254,9 @@ public final class PlanetaryDisasterManager {
                 continue;
             }
             for (int i = 0; i < samplesPerPlayer; i++) {
-                // Uniform wide 64-block circular area (sqrt radius) so frost/snow blankets distant hills evenly
+                // Uniform wide circular area (sqrt radius) matching render distance so distant terrain freezes evenly
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double radius = Math.sqrt(rng.nextDouble()) * 64.0D;
+                double radius = Math.sqrt(rng.nextDouble()) * freezeRadius;
                 int bx = player.getBlockX() + Mth.floor(Math.cos(ang) * radius);
                 int bz = player.getBlockZ() + Mth.floor(Math.sin(ang) * radius);
                 if (!level.hasChunk(bx >> 4, bz >> 4)) {

@@ -225,14 +225,17 @@ public class FogRendererMixin {
                 float disasterIntensity = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getSmoothedIntensity();
                 if (disasterIntensity > 0.005F && playerY < Constant.ATMOSPHERE_FADE_START) {
                     var profile = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getProfile();
-                    if (profile.fogEndOutdoor() < 500.0F) {
+                    if (profile.fogEndFractionOutdoor() < 0.995F) {
                         float altFade = playerY <= 320.0D
                                 ? 1.0F
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
                         float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
-                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor() * fogDistScale, profile.fogEndIndoor());
-                        float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY ? 0.0F : Math.max(0.5F, targetEnd * 0.06F);
+                        float viewBlocks = Math.max(64.0F, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0F);
+                        float outdoorStart = Math.max(6.0F, viewBlocks * profile.fogStartFractionOutdoor() * fogDistScale);
+                        float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY
+                                ? 0.0F
+                                : net.minecraft.util.Mth.lerp(shelter, outdoorStart, effectiveStart);
                         float lerpedStart = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveStart, targetStart);
                         effectiveStart = Math.min(effectiveStart, lerpedStart);
                     }
@@ -278,18 +281,17 @@ public class FogRendererMixin {
                 float disasterIntensity = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getSmoothedIntensity();
                 if (disasterIntensity > 0.005F && playerY < Constant.ATMOSPHERE_FADE_START) {
                     var profile = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getProfile();
-                    if (profile.fogEndOutdoor() < 500.0F) {
+                    if (profile.fogEndFractionOutdoor() < 0.995F) {
                         float altFade = playerY <= 320.0D
                                 ? 1.0F
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
                         float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
-                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, profile.fogEndOutdoor() * fogDistScale, profile.fogEndIndoor());
-                        if (fogMode == FogRenderer.FogMode.FOG_SKY) {
-                            targetEnd = Math.max(targetEnd, 24.0F);
-                        }
+                        // Scale fogEnd directly as a fraction of the player's full vanilla render distance (never shrinks 16ch -> 3ch!)
+                        float outdoorFraction = net.minecraft.util.Mth.clamp(profile.fogEndFractionOutdoor() * fogDistScale, 0.65F, 1.0F);
+                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, effectiveEnd * outdoorFraction, effectiveEnd);
                         float lerpedEnd = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveEnd, targetEnd);
-                        effectiveEnd = Math.min(effectiveEnd, Math.max(10.5F, lerpedEnd));
+                        effectiveEnd = Math.min(effectiveEnd, Math.max(effectiveEnd * 0.65F, lerpedEnd));
                     }
                 }
                 return effectiveEnd;

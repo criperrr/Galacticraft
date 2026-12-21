@@ -73,8 +73,8 @@ public class FallingMeteorEntity extends Entity {
 
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
-        // Ensure falling meteors remain visible high in the sky up to 256 blocks away
-        return distance < 65536.0;
+        // Ensure falling meteors remain visible across wide render distances up to 352 blocks away
+        return distance < 123904.0;
     }
 
     private void fallTo(Position position) {

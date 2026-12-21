@@ -91,6 +91,11 @@ public final class DisasterParticleSpawner {
         double wx = ClientDisasterAtmosphere.getWindVelX() * 0.40D;
         double wz = ClientDisasterAtmosphere.getWindVelZ() * 0.40D;
 
+        // Scale weather particle coverage dynamically with the player's render distance (up to 112m at 16 chunks)
+        int renderChunks = Math.max(4, mc.options.getEffectiveRenderDistance());
+        double particleMaxDist = Mth.clamp(renderChunks * 7.0D, 36.0D, 112.0D);
+        float densityBoost = Mth.clamp((float) (particleMaxDist / 48.0D), 0.85F, 1.85F);
+
         if (id.equals(GCDisasters.DUST_ELECTROSTATIC_STORM.location()) || sky.equals(GCDisasters.SKY_DUST_STORM)) {
             int baseCount = switch (cat) {
                 case CAT_IV -> 54;
@@ -98,11 +103,11 @@ public final class DisasterParticleSpawner {
                 case CAT_II -> 32;
                 case CAT_I -> 20;
             };
-            int count = Math.max(2, Math.round(baseCount * intensity * budgetScale));
+            int count = Math.max(2, Math.round(baseCount * densityBoost * intensity * budgetScale));
             for (int i = 0; i < count; i++) {
-                // Uniform wide circular field from 3.5m out to 46m so dust fills the whole horizon evenly
+                // Uniform wide circular field scaled to render distance so dust fills the whole horizon evenly
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double dist = 3.5D + Math.sqrt(rng.nextDouble()) * 42.5D;
+                double dist = 3.5D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, particleMaxDist - 3.5D);
                 double sx = px + Math.cos(ang) * dist - wx * 8.0D;
                 double sz = pz + Math.sin(ang) * dist - wz * 8.0D;
                 double dx = sx - px;
@@ -117,16 +122,16 @@ public final class DisasterParticleSpawner {
                 }
                 int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
                 double sy = (i % 2 == 0)
-                        ? (surfY + 0.25D + rng.nextDouble() * 1.8D)
-                        : Math.max(surfY + 0.5D, py + rng.nextDouble() * 10.0D);
+                        ? (surfY + 0.25D + rng.nextDouble() * 2.2D)
+                        : Math.max(surfY + 0.5D, py + rng.nextDouble() * 14.0D);
                 if (sy < surfY) {
                     continue;
                 }
                 level.addAlwaysVisibleParticle(GCParticleTypes.DUST_STORM_MOTE, false, sx, sy, sz, wx, (rng.nextDouble() - 0.35D) * 0.04D, wz);
             }
             if (DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE && rng.nextFloat() < 0.28F * intensity * intensityScale * budgetScale) {
-                double sx = px + (rng.nextDouble() - 0.5D) * 32.0D;
-                double sz = pz + (rng.nextDouble() - 0.5D) * 32.0D;
+                double sx = px + (rng.nextDouble() - 0.5D) * Math.min(96.0D, particleMaxDist);
+                double sz = pz + (rng.nextDouble() - 0.5D) * Math.min(96.0D, particleMaxDist);
                 int bx = Mth.floor(sx);
                 int bz = Mth.floor(sz);
                 if (level.hasChunk(bx >> 4, bz >> 4)) {
@@ -141,11 +146,11 @@ public final class DisasterParticleSpawner {
                 case CAT_II -> 46;
                 case CAT_I -> 28;
             };
-            int count = Math.max(3, Math.round(baseCount * intensity * budgetScale));
+            int count = Math.max(3, Math.round(baseCount * densityBoost * intensity * budgetScale));
             for (int i = 0; i < count; i++) {
-                // Uniform wide circular blizzard field from 2.6m all the way out to 48m into the distant fog!
+                // Uniform wide circular blizzard field scaled to render distance (up to 112m at 16 chunks!)
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double dist = 2.6D + Math.sqrt(rng.nextDouble()) * 45.4D;
+                double dist = 2.6D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, particleMaxDist - 2.6D);
                 double sx = px + Math.cos(ang) * dist - wx * 8.0D;
                 double sz = pz + Math.sin(ang) * dist - wz * 8.0D;
                 double dx = sx - px;
@@ -160,8 +165,8 @@ public final class DisasterParticleSpawner {
                 }
                 int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
                 double sy = (i % 3 == 0)
-                        ? (surfY + 0.35D + rng.nextDouble() * 2.6D)
-                        : Math.max(surfY + 0.5D, py + 0.5D + rng.nextDouble() * 12.0D);
+                        ? (surfY + 0.35D + rng.nextDouble() * 3.0D)
+                        : Math.max(surfY + 0.5D, py + 0.5D + rng.nextDouble() * 16.0D);
                 if (sy >= surfY) {
                     level.addAlwaysVisibleParticle(
                             GCParticleTypes.CRYO_SQUALL_CRYSTAL,
@@ -180,17 +185,17 @@ public final class DisasterParticleSpawner {
                 case CAT_II -> 44;
                 case CAT_I -> 26;
             };
-            int count = Math.max(3, Math.round(baseCount * intensity * budgetScale));
+            int count = Math.max(3, Math.round(baseCount * densityBoost * intensity * budgetScale));
             int vaporCount = switch (cat) {
-                case CAT_IV -> 10;
-                case CAT_III -> 7;
-                case CAT_II -> 5;
+                case CAT_IV -> 12;
+                case CAT_III -> 8;
+                case CAT_II -> 6;
                 case CAT_I -> 3;
             };
             for (int i = 0; i < count; i++) {
-                // Uniform wide acid downpour from 2.2m out to 44m into the corrosive fog
+                // Uniform wide acid downpour scaled to render distance
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double dist = 2.2D + Math.sqrt(rng.nextDouble()) * 41.8D;
+                double dist = 2.2D + Math.sqrt(rng.nextDouble()) * Math.max(22.0D, particleMaxDist * 0.90D - 2.2D);
                 double sx = px + Math.cos(ang) * dist;
                 double sz = pz + Math.sin(ang) * dist;
                 int bx = Mth.floor(sx);

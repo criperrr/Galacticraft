@@ -291,7 +291,8 @@ public final class DisasterDamagePipeline {
                 (float) clampedSize,
                 surfaceBlockId
         );
-        double vfxRange = 192.0D + clampedSize * 16.0D;
+        double viewBlocks = level.getServer().getPlayerList().getViewDistance() * 16.0D;
+        double vfxRange = Math.max(192.0D + clampedSize * 16.0D, viewBlocks * 1.25D);
         for (ServerPlayer player : PlayerLookup.around(level, impactCenter, vfxRange)) {
             ServerPlayNetworking.send(player, shockwave);
         }

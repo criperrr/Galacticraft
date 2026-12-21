@@ -41,8 +41,8 @@ public record DisasterVisualProfile(
         float fogG,
         float fogB,
         float fogBlendMax,
-        float fogEndOutdoor,
-        float fogEndIndoor,
+        float fogStartFractionOutdoor,
+        float fogEndFractionOutdoor,
         boolean fogEmissive,
         boolean hasStormCanopy,
         float canopyR,
@@ -69,16 +69,16 @@ public record DisasterVisualProfile(
     }
 
     public static final DisasterVisualProfile NONE = new DisasterVisualProfile(
-            0.0F, 0.0F, 0.0F, 0.0F, 9999.0F, 9999.0F, false,
+            0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, false,
             false, 0.0F, 0.0F, 0.0F, 0.0F,
             false, false, false,
             0.0F, 0.0F, 0.0F, 0.0F,
             AudioLoopKind.NONE, false
     );
 
-    // 1. Mars Electrostatic Dust Storm — butterscotch-terracotta optical depth tau, electrostatic crackle
+    // 1. Mars Electrostatic Dust Storm — butterscotch-terracotta atmospheric perspective across full render distance
     public static final DisasterVisualProfile DUST_STORM = new DisasterVisualProfile(
-            0.74F, 0.41F, 0.22F, 0.88F, 26.0F, 64.0F, false,
+            0.74F, 0.41F, 0.22F, 0.88F, 0.06F, 0.80F, false,
             true, 0.66F, 0.36F, 0.19F, 0.42F,
             false, false, true,
             0.78F, 0.46F, 0.24F, 0.28F,
@@ -87,7 +87,7 @@ public record DisasterVisualProfile(
 
     // 2. Meteor Shower — clear vacuum sky filled with incandescent bolide streaks
     public static final DisasterVisualProfile METEOR_SHOWER = new DisasterVisualProfile(
-            0.0F, 0.0F, 0.0F, 0.0F, 9999.0F, 9999.0F, false,
+            0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, false,
             false, 0.0F, 0.0F, 0.0F, 0.0F,
             false, true, false,
             0.0F, 0.0F, 0.0F, 0.0F,
@@ -96,34 +96,34 @@ public record DisasterVisualProfile(
 
     // 3. Solar CME Storm — preserve full render distance (no unloaded-chunk illusion), subtle horizon glow + sweeping auroras
     public static final DisasterVisualProfile SOLAR_CME = new DisasterVisualProfile(
-            0.36F, 0.14F, 0.42F, 0.26F, 9999.0F, 9999.0F, true,
+            0.36F, 0.14F, 0.42F, 0.26F, 1.0F, 1.0F, true,
             false, 0.0F, 0.0F, 0.0F, 0.0F,
             true, false, true,
             0.68F, 0.28F, 0.86F, 0.20F,
             AudioLoopKind.CME_HUM, true
     );
 
-    // 4. Cryogenic Cold Wave — pale glacial whiteout fog & diamond-dust ice crystals
+    // 4. Cryogenic Cold Wave — expansive glacial mist across full render distance & diamond-dust ice crystals
     public static final DisasterVisualProfile CRYO_WAVE = new DisasterVisualProfile(
-            0.62F, 0.80F, 0.94F, 0.82F, 30.0F, 68.0F, false,
+            0.62F, 0.80F, 0.94F, 0.82F, 0.08F, 0.88F, false,
             true, 0.72F, 0.86F, 0.96F, 0.36F,
             false, false, false,
             0.64F, 0.86F, 1.00F, 0.24F,
             AudioLoopKind.CRYO_WIND, false
     );
 
-    // 5. Planetary Tectonic Quake — preserve full render distance (no 3-chunk fog cutoff against clear sky), subtle mineral haze
+    // 5. Planetary Tectonic Quake — preserve full render distance (no fog cutoff against clear sky), subtle mineral haze
     public static final DisasterVisualProfile PLANETARY_QUAKE = new DisasterVisualProfile(
-            0.42F, 0.34F, 0.28F, 0.24F, 9999.0F, 9999.0F, false,
+            0.42F, 0.34F, 0.28F, 0.24F, 1.0F, 1.0F, false,
             false, 0.0F, 0.0F, 0.0F, 0.0F,
             false, false, false,
             0.48F, 0.40F, 0.32F, 0.14F,
             AudioLoopKind.QUAKE_RUMBLE, true
     );
 
-    // 6. Venus Sulfuric Acid Storm — optically heavy chartreuse-olive corrosive fog & slanted acid rain
+    // 6. Venus Sulfuric Acid Storm — expansive chartreuse-olive corrosive haze across full render distance
     public static final DisasterVisualProfile ACID_STORM = new DisasterVisualProfile(
-            0.44F, 0.56F, 0.16F, 0.90F, 24.0F, 56.0F, false,
+            0.44F, 0.56F, 0.16F, 0.90F, 0.06F, 0.82F, false,
             true, 0.42F, 0.52F, 0.16F, 0.48F,
             false, false, true,
             0.54F, 0.68F, 0.18F, 0.26F,

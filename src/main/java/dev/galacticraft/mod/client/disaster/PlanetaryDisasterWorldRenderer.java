@@ -425,7 +425,10 @@ public final class PlanetaryDisasterWorldRenderer {
             return;
         }
 
-        float domeRadius = 72.0F;
+        // Place overcast dome strictly BEHIND every loaded terrain chunk (and safely inside getDepthFar() = renderChunks*64)
+        // so 100% of loaded terrain stays crisp in front while open sky & stars behind the horizon are seamlessly veiled!
+        int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
+        float domeRadius = Mth.clamp(renderChunks * 16.5F + 24.0F, 96.0F, 560.0F);
         float windPhase = timeSec * 0.35F;
         float windAng = ClientDisasterAtmosphere.getWindAngleRad();
         VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
@@ -572,9 +575,12 @@ public final class PlanetaryDisasterWorldRenderer {
             case CAT_II -> 0.38F;
             case CAT_I -> 0.25F;
         };
+        int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
+        float baseRadius = Mth.clamp(renderChunks * 8.5F, 64.0F, 180.0F);
+        float radiusStep = Mth.clamp(renderChunks * 0.9F, 9.0F, 18.0F);
         int segs = 32;
         for (int r = 0; r < ribbons; r++) {
-            float radius = 74.0F + r * 12.5F; // 74 .. 136.5 blocks (safe at 6-8 chunk render distance!)
+            float radius = baseRadius + r * radiusStep;
             float baseY = 38.0F + r * 7.5F;
             float height = 34.0F + (r % 2) * 14.0F + (cat.tier() * 3.0F);
             float arcStart = -2.35F + r * 0.48F;
@@ -633,7 +639,8 @@ public final class PlanetaryDisasterWorldRenderer {
             float partialTick,
             float intensity
     ) {
-        float skyRadius = 148.0F;
+        int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
+        float skyRadius = Mth.clamp(renderChunks * 13.5F, 80.0F, 320.0F);
         for (SkyBolide b : BOLIDES) {
             if (!b.active) {
                 continue;
