@@ -249,8 +249,15 @@ class DisasterCodecAndStorytellerTest {
         assertNotNull(legacy);
         assertEquals(1.0F, legacy.intensityScale, 0.001F);
 
-        // Shared seismic wave math: P-wave arrival + S-wave crests
+        // Shared seismic wave math: P-wave arrival + S-wave crests & 20 Hz wind carry physics
         assertTrue(DisasterWaveMath.computeSeismicWaveEnvelope(30, 1.0F) > 0.5F);
         assertTrue(DisasterWaveMath.computeGustFactor(100L) >= 0.50F && DisasterWaveMath.computeGustFactor(100L) <= 1.50F);
+        double windCat1 = DisasterWaveMath.computeWindCarryAccel(0.65F, 1.1F, false, false, true);
+        double windCat4 = DisasterWaveMath.computeWindCarryAccel(1.55F, 1.25F, false, false, true);
+        double windCat4Crouch = DisasterWaveMath.computeWindCarryAccel(1.55F, 1.25F, true, false, true);
+        double windCat4Wall = DisasterWaveMath.computeWindCarryAccel(1.55F, 1.25F, false, true, true);
+        assertTrue(windCat4 > windCat1 * 4.0D, "CAT IV wind carry must strongly exceed CAT I breeze");
+        assertTrue(windCat4Crouch < windCat4 * 0.5D, "Crouching must strongly reduce wind carry");
+        assertTrue(windCat4Wall < windCat4 * 0.3D, "Upwind windbreak must strongly shield against wind carry");
     }
 }
