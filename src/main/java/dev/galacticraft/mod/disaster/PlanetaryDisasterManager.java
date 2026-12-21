@@ -217,6 +217,12 @@ public final class PlanetaryDisasterManager {
 
         boolean stateChanged = tickInstances(level, data, utcTick, hasPlayers);
 
+        // Planetary snow sublimation: solar warming & thin-atmosphere/vacuum pressure gradually sublimate
+        // exposed natural cryo snow directly into vapor once a cryogenic cold wave is no longer active.
+        if (hasPlayers && (level.getGameTime() % 20L == 0L)) {
+            tickPlanetarySnowSublimation(level, data);
+        }
+
         // Storyteller natural scheduling
         if (utcTick >= data.getNextRollUtcTick()) {
             data.setNextRollUtcTick(utcTick + STORYTELLER_ROLL_INTERVAL_TICKS);
@@ -1304,6 +1310,144 @@ public final class PlanetaryDisasterManager {
                     int layers = current.getValue(SnowLayerBlock.LAYERS);
                     if (layers < maxSnowLayers) {
                         level.setBlock(snowPos, current.setValue(SnowLayerBlock.LAYERS, layers + 1), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Computes the dimensionless snow sublimation driving rate ({@code 0.0..1.0}) from local planetary
+     * surface temperature, atmospheric pressure, and solar elevation.
+     * <p>
+     * Models real planetary physics (Mars/Moon Clausius-Clapeyron sublimation):
+     * <ul>
+     *   <li>Returns {@code 0.0} while a {@code cryogenic_cold_wave} is actively freezing the planet.</li>
+     *   <li>Returns {@code 0.0} on permanently cryogenic icy worlds (e.g. Europa/Enceladus/Pluto at {@code < -80 C}).</li>
+     *   <li>Sublimates smoothly when ambient surface temperature rises above {@code -2 C}, or under direct
+     *       sunlight in thin/vacuum atmospheres ({@code < 0.02 atm}) above {@code -45 C}.</li>
+     * </ul>
+     */
+    public static float computeSnowSublimationRate(float ambientTempC, float pressureAtm, float dayFactor, boolean cryoActive) {
+        if (cryoActive) {
+            return 0.0F;
+        }
+        float thermalRate = 0.0F;
+        if (ambientTempC > -2.0F) {
+            thermalRate = Mth.clamp((ambientTempC + 2.0F) / 38.0F, 0.12F, 1.0F);
+        }
+        float vacuumSolarRate = 0.0F;
+        if (pressureAtm < 0.02F && dayFactor > 0.22F && ambientTempC > -45.0F) {
+            float tempNorm = Mth.clamp((ambientTempC + 45.0F) / 55.0F, 0.0F, 1.0F);
+            float lowPressureBoost = Mth.clamp((0.02F - pressureAtm) / 0.02F, 0.25F, 1.0F);
+            vacuumSolarRate = Mth.clamp(dayFactor * tempNorm * lowPressureBoost * 0.65F, 0.0F, 0.65F);
+        }
+        return Mth.clamp(Math.max(thermalRate, vacuumSolarRate), 0.0F, 1.0F);
+    }
+
+    /**
+     * Attempts to sublimate a single exposed natural snow layer at {@code snowPos} directly into vapor
+     * (decrementing {@link SnowLayerBlock#LAYERS} or removing a 1-layer frost sheet to air without
+     * ever leaving liquid water or touching player-built roofs/blocks).
+     *
+     * @return {@code true} if a snow layer was sublimated
+     */
+    public static boolean trySublimateSnowAt(@NotNull ServerLevel level, @NotNull BlockPos snowPos) {
+        BlockState state = level.getBlockState(snowPos);
+        if (!state.is(Blocks.SNOW)) {
+            return false;
+        }
+        BlockPos belowPos = snowPos.below();
+        BlockState belowState = level.getBlockState(belowPos);
+        if (level.getBlockEntity(belowPos) != null || !DisasterDamagePipeline.isCarvableNaturalTerrain(belowState)) {
+            return false;
+        }
+        if (!isExposedToOpenSky(level, snowPos.above())) {
+            return false;
+        }
+        if (!CommonProtection.canBreakBlock(level, snowPos, DisasterDamagePipeline.DISASTER_PROFILE, null)) {
+            return false;
+        }
+        int layers = state.getValue(SnowLayerBlock.LAYERS);
+        if (layers > 1) {
+            level.setBlock(snowPos, state.setValue(SnowLayerBlock.LAYERS, layers - 1), Block.UPDATE_CLIENTS);
+        } else {
+            level.setBlock(snowPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        return true;
+    }
+
+    private static void tickPlanetarySnowSublimation(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData data
+    ) {
+        boolean cryoActive = false;
+        for (PlanetaryDisasterSavedData.ActiveDisasterInstance inst : data.getInstances()) {
+            if (inst.phase == DisasterPhase.ACTIVE
+                    && inst.disasterId.equals(GCDisasters.CRYOGENIC_COLD_WAVE.location())) {
+                cryoActive = true;
+                break;
+            }
+        }
+        if (cryoActive) {
+            return;
+        }
+
+        float sunAngle = level.getSunAngle(1.0F);
+        float dayFactor = dev.galacticraft.mod.environment.PlanetaryHazardProfiles.computeDayFactorFromSunAngle(sunAngle);
+        var bodyHolder = level.galacticraft$getCelestialBody();
+        int sublimateRadius = getViewScaledRadiusBlocks(level, 1.08F, 64, 288);
+        float areaBoost = Mth.clamp(sublimateRadius / 64.0F, 1.0F, 3.2F);
+        RandomSource rng = RandomSource.create(level.getGameTime() * 1315423911L ^ level.dimension().location().hashCode());
+
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            var rawEnv = dev.galacticraft.mod.environment.PlanetaryHazardProfiles.sample(
+                    level.dimension(), bodyHolder, player.getY(), dayFactor, true, 0.0F, 0.0F
+            );
+            float rate = computeSnowSublimationRate(rawEnv.ambientTempC(), rawEnv.pressureAtm(), dayFactor, false);
+            if (rate <= 0.01F) {
+                continue;
+            }
+
+            // Probe columns uniformly across the same render-scaled radius where cryo snow was deposited
+            int probes = Math.min(180, Math.max(12, Math.round((22.0F + 68.0F * rate) * areaBoost)));
+            int puffsSent = 0;
+            for (int i = 0; i < probes; i++) {
+                double ang = rng.nextDouble() * Math.PI * 2.0D;
+                double dist = Math.sqrt(rng.nextDouble()) * sublimateRadius;
+                int bx = player.getBlockX() + Mth.floor(Math.cos(ang) * dist);
+                int bz = player.getBlockZ() + Mth.floor(Math.sin(ang) * dist);
+                if (!level.hasChunk(bx >> 4, bz >> 4)) {
+                    continue;
+                }
+                int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                if (surfY <= level.getMinBuildHeight() + 2 || surfY >= level.getMaxBuildHeight() - 2) {
+                    continue;
+                }
+                // Check both surfY (1-layer non-blocking snow) and surfY - 1 (2+ layer solid snow)
+                BlockPos candPos = new BlockPos(bx, surfY, bz);
+                if (!level.getBlockState(candPos).is(Blocks.SNOW)) {
+                    candPos = candPos.below();
+                    if (!level.getBlockState(candPos).is(Blocks.SNOW)) {
+                        continue;
+                    }
+                }
+                if (trySublimateSnowAt(level, candPos) && puffsSent < 6) {
+                    double dSq = player.distanceToSqr(candPos.getX() + 0.5D, candPos.getY() + 0.25D, candPos.getZ() + 0.5D);
+                    if (dSq <= 2304.0D) { // <= 48 blocks: subtle rising sublimation vapor wisp
+                        level.sendParticles(
+                                net.minecraft.core.particles.ParticleTypes.CLOUD,
+                                candPos.getX() + 0.5D,
+                                candPos.getY() + 0.18D,
+                                candPos.getZ() + 0.5D,
+                                1,
+                                0.18D, 0.06D, 0.18D,
+                                0.015D
+                        );
+                        puffsSent++;
                     }
                 }
             }

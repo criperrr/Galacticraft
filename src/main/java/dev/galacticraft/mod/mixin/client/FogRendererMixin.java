@@ -232,7 +232,7 @@ public class FogRendererMixin {
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
                         float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
                         float viewBlocks = Math.max(64.0F, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0F);
-                        float outdoorStart = Math.max(6.0F, viewBlocks * profile.fogStartFractionOutdoor() * fogDistScale);
+                        float outdoorStart = net.minecraft.util.Mth.clamp(viewBlocks * profile.fogStartFractionOutdoor() * fogDistScale, 3.0F, 16.0F);
                         float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY
                                 ? 0.0F
                                 : net.minecraft.util.Mth.lerp(shelter, outdoorStart, effectiveStart);
@@ -287,11 +287,13 @@ public class FogRendererMixin {
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
                         float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
-                        // Scale fogEnd directly as a fraction of the player's full vanilla render distance (never shrinks 16ch -> 3ch!)
-                        float outdoorFraction = net.minecraft.util.Mth.clamp(profile.fogEndFractionOutdoor() * fogDistScale, 0.65F, 1.0F);
-                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, effectiveEnd * outdoorFraction, effectiveEnd);
+                        // Scale storm fog to player render distance with a cinematic sweet-spot clamp (48..155m)
+                        // so storms have thick tangible fog while preserving wide 5-9 chunk landscape depth on 16ch+
+                        float rawOutdoorEnd = effectiveEnd * profile.fogEndFractionOutdoor() * fogDistScale;
+                        float outdoorEnd = net.minecraft.util.Mth.clamp(rawOutdoorEnd, Math.min(effectiveEnd, 48.0F), Math.min(effectiveEnd, 155.0F));
+                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, outdoorEnd, effectiveEnd);
                         float lerpedEnd = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveEnd, targetEnd);
-                        effectiveEnd = Math.min(effectiveEnd, Math.max(effectiveEnd * 0.65F, lerpedEnd));
+                        effectiveEnd = Math.min(effectiveEnd, Math.max(Math.min(effectiveEnd, 44.0F), lerpedEnd));
                     }
                 }
                 return effectiveEnd;

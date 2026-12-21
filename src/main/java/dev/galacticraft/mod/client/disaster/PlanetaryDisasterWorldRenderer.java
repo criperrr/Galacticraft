@@ -418,9 +418,9 @@ public final class PlanetaryDisasterWorldRenderer {
         float fogG = Mth.clamp(ClientDisasterAtmosphere.getLastFogG() + flash, 0.0F, 1.0F);
         float fogB = Mth.clamp(ClientDisasterAtmosphere.getLastFogB() + flash * 1.1F, 0.0F, 1.0F);
 
-        // Smooth ramp-in from 0 to 0.98 full overcast envelope (never clips at low render distance at radius=72m)
-        float catOpacity = Mth.clamp(0.84F + 0.14F * (intensityScale - 0.55F), 0.84F, 0.99F);
-        float alpha = Mth.clamp(intensity * catOpacity * spaceFade, 0.0F, 0.99F);
+        // Smooth ramp-in up to 100% opaque overcast storm sky so stars never bleed through active storms
+        float catOpacity = Mth.clamp(0.94F + 0.06F * (intensityScale - 0.55F), 0.94F, 1.0F);
+        float alpha = Mth.clamp(intensity * catOpacity * spaceFade, 0.0F, 1.0F);
         if (alpha <= 0.008F) {
             return;
         }
