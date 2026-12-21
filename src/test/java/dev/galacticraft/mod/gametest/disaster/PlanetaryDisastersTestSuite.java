@@ -591,4 +591,62 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
             DisasterGameRules.setBlockDamageMode(level, prevMode);
         }
     }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+    public void testSnowSublimationClearsNaturalTerrainOnly(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos naturalGround = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos naturalSnow = naturalGround.above();
+        BlockPos playerGround = helper.absolutePos(new BlockPos(5, 2, 2));
+        BlockPos playerSnow = playerGround.above();
+        BlockPos roofedGround = helper.absolutePos(new BlockPos(8, 2, 2));
+        BlockPos roofedSnow = roofedGround.above();
+        BlockPos glassRoof = roofedSnow.above(2);
+
+        level.setBlockAndUpdate(naturalGround, GCBlocks.MARS_SURFACE_ROCK.defaultBlockState());
+        level.setBlockAndUpdate(naturalSnow, Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 2));
+
+        level.setBlockAndUpdate(playerGround, Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(playerSnow, Blocks.SNOW.defaultBlockState());
+
+        level.setBlockAndUpdate(roofedGround, GCBlocks.MARS_SURFACE_ROCK.defaultBlockState());
+        level.setBlockAndUpdate(roofedSnow, Blocks.SNOW.defaultBlockState());
+        level.setBlockAndUpdate(glassRoof, Blocks.GLASS.defaultBlockState());
+
+        // Clear EMPTY_STRUCTURE's barrier ceiling above the sky-exposed columns so they actually see open sky
+        for (int dy = 1; dy <= 12; dy++) {
+            BlockPos natAbove = naturalSnow.above(dy);
+            if (level.getBlockState(natAbove).is(Blocks.BARRIER)) {
+                level.setBlockAndUpdate(natAbove, Blocks.AIR.defaultBlockState());
+            }
+            BlockPos plyAbove = playerSnow.above(dy);
+            if (level.getBlockState(plyAbove).is(Blocks.BARRIER)) {
+                level.setBlockAndUpdate(plyAbove, Blocks.AIR.defaultBlockState());
+            }
+        }
+
+        // Step 1: 2-layer exposed natural Martian snow sublimates down to 1 layer (never liquid water)
+        boolean step1 = PlanetaryDisasterManager.trySublimateSnowAt(level, naturalSnow);
+        if (!step1 || !level.getBlockState(naturalSnow).is(Blocks.SNOW)
+                || level.getBlockState(naturalSnow).getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) != 1) {
+            helper.fail("Expected 2-layer natural Martian snow to sublimate to 1 layer");
+            return;
+        }
+        // Step 2: 1-layer exposed natural Martian snow sublimates cleanly to AIR
+        boolean step2 = PlanetaryDisasterManager.trySublimateSnowAt(level, naturalSnow);
+        if (!step2 || !level.getBlockState(naturalSnow).isAir()) {
+            helper.fail("Expected 1-layer natural Martian snow to sublimate directly to AIR");
+            return;
+        }
+        // Player-built block and roof-covered snow must NOT be touched
+        if (PlanetaryDisasterManager.trySublimateSnowAt(level, playerSnow) || !level.getBlockState(playerSnow).is(Blocks.SNOW)) {
+            helper.fail("Snow on player-built IRON_BLOCK must not be sublimated");
+            return;
+        }
+        if (PlanetaryDisasterManager.trySublimateSnowAt(level, roofedSnow) || !level.getBlockState(roofedSnow).is(Blocks.SNOW)) {
+            helper.fail("Snow sheltered under a glass roof must not be sublimated");
+            return;
+        }
+        helper.succeed();
+    }
 }

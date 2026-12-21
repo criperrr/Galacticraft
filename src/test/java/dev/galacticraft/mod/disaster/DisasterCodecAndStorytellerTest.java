@@ -260,4 +260,19 @@ class DisasterCodecAndStorytellerTest {
         assertTrue(windCat4Crouch < windCat4 * 0.5D, "Crouching must strongly reduce wind carry");
         assertTrue(windCat4Wall < windCat4 * 0.3D, "Upwind windbreak must strongly shield against wind carry");
     }
+
+    @Test
+    void testSnowSublimationRatePhysics() {
+        float activeCryo = PlanetaryDisasterManager.computeSnowSublimationRate(20.0F, 0.01F, 1.0F, true);
+        float icyWorld = PlanetaryDisasterManager.computeSnowSublimationRate(-160.0F, 0.0001F, 1.0F, false);
+        float marsNight = PlanetaryDisasterManager.computeSnowSublimationRate(-75.0F, 0.007F, 0.0F, false);
+        float marsMorning = PlanetaryDisasterManager.computeSnowSublimationRate(-18.0F, 0.007F, 0.65F, false);
+        float marsMidday = PlanetaryDisasterManager.computeSnowSublimationRate(20.0F, 0.01F, 1.0F, false);
+
+        assertEquals(0.0F, activeCryo, 1.0E-5F, "Snow must not sublimate during an active cryogenic cold wave");
+        assertEquals(0.0F, icyWorld, 1.0E-5F, "Permanently frozen icy worlds (-160 C) must keep their snow");
+        assertEquals(0.0F, marsNight, 1.0E-5F, "Freezing Martian night (-75 C) must not sublimate snow");
+        assertTrue(marsMorning > 0.05F, "Sunlit thin-atmosphere Mars morning must begin sublimating frost");
+        assertTrue(marsMidday > marsMorning, "Warm Martian midday (+20 C) must sublimate snow faster than cold morning");
+    }
 }
