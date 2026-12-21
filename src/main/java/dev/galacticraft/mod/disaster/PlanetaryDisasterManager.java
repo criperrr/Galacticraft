@@ -573,7 +573,7 @@ public final class PlanetaryDisasterManager {
                     triggerGridSurge(level, inst, surge, cat, difficulty, effectiveSeverity);
                 }
             } else if (effect instanceof CoreDisasterEffects.EntityForce force) {
-                if (tick % 4 == 0) {
+                if (tick % 2 == 0) {
                     applyEntityWindForce(level, inst, force, effectiveSeverity);
                 }
             } else if (effect instanceof CoreDisasterEffects.Corrosion corrosion) {
@@ -1127,47 +1127,98 @@ public final class PlanetaryDisasterManager {
         if (baseMag <= 1.0E-5D) {
             return;
         }
+        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(inst.intensityScale);
         float gust = DisasterWaveMath.computeGustFactor(level.getGameTime());
-        // Smooth tactile gust push calibrated to prevent client prediction rubberbanding & low-G cliff flings
-        double mag = Mth.clamp(baseMag * effectiveSeverity * gust, 0.008D, 0.044D);
-        double fx = Math.cos(inst.windAngleRad) * mag;
-        double fz = Math.sin(inst.windAngleRad) * mag;
-        double maxSpeed = Math.max(0.18D, force.maxSpeed() * Math.min(1.35D, inst.intensityScale));
-        IntOpenHashSet pushedItems = new IntOpenHashSet();
+        double dirX = Math.cos(inst.windAngleRad);
+        double dirZ = Math.sin(inst.windAngleRad);
+
+        // Escalating aerodynamic carry force across CAT I..IV:
+        // CAT I = light breeze, CAT II = steady push, CAT III = drags standing players, CAT IV = carries unbraced players in peak gusts!
+        double tierFactor = switch (cat) {
+            case CAT_IV -> 6.8D;
+            case CAT_III -> 4.6D;
+            case CAT_II -> 2.7D;
+            case CAT_I -> 1.3D;
+        };
+        double mag = Mth.clamp(baseMag * tierFactor * gust * Math.max(0.75D, effectiveSeverity / Math.max(0.55F, inst.intensityScale)), 0.015D, 0.22D);
+        double maxSpeed = switch (cat) {
+            case CAT_IV -> 0.68D;
+            case CAT_III -> 0.52D;
+            case CAT_II -> 0.36D;
+            case CAT_I -> 0.24D;
+        };
+        IntOpenHashSet pushedEntities = new IntOpenHashSet();
 
         for (ServerPlayer player : level.players()) {
             if (!player.isSpectator()
-                    && !player.isCreative()
                     && !player.getAbilities().flying
                     && !player.isPassenger()
                     && isPlayerExposedToOpenSky(level, player)) {
-                double airScale = player.onGround() ? 1.0D : 0.45D;
+                double windScale = 1.0D;
+                // Crouching braces against the surface (60% resistance)
+                if (player.isShiftKeyDown()) {
+                    windScale *= 0.40D;
+                }
+                // Standing right behind a solid windbreak/boulder upwind cuts wind by 75%
+                if (hasUpwindWindbreak(level, player.blockPosition(), dirX, dirZ)) {
+                    windScale *= 0.25D;
+                }
+                // Slightly tempered airborne acceleration so jumping players glide downwind without clipping out of chunks
+                if (!player.onGround()) {
+                    windScale *= 0.68D;
+                }
+
+                double fx = dirX * mag * windScale;
+                double fz = dirZ * mag * windScale;
                 Vec3 vel = player.getDeltaMovement();
-                double nx = Mth.clamp(vel.x + fx * airScale, -maxSpeed, maxSpeed);
-                double nz = Mth.clamp(vel.z + fz * airScale, -maxSpeed, maxSpeed);
-                player.setDeltaMovement(nx, vel.y, nz);
+                double nx = Mth.clamp(vel.x + fx, -maxSpeed, maxSpeed);
+                double nz = Mth.clamp(vel.z + fz, -maxSpeed, maxSpeed);
+                double ny = vel.y;
+
+                // CAT IV unbraced peak gusts can momentarily lift/sweep the player off their feet
+                if (cat == DisasterIntensityCategory.CAT_IV
+                        && gust > 1.18F
+                        && player.onGround()
+                        && !player.isShiftKeyDown()
+                        && windScale > 0.5D) {
+                    float grav = GravityFieldLookup.getEffectiveGravity(level, player.getX(), player.getY(), player.getZ());
+                    if (grav >= 0.20F) {
+                        ny = Math.max(ny, Mth.clamp(0.06D + 0.04D * Math.min(1.0F, grav), 0.05D, 0.10D));
+                    }
+                }
+                player.setDeltaMovement(nx, ny, nz);
                 player.hurtMarked = true;
             }
 
-            // Blow lightweight dropped items across the surface in strong gusts
-            if (inst.intensityScale >= 1.05F) {
-                AABB area = player.getBoundingBox().inflate(14.0D, 6.0D, 14.0D);
-                for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area)) {
-                    if (!pushedItems.add(item.getId())) {
+            // Strong winds (CAT II..IV) also sweep lightweight dropped items & unmounted mobs downwind
+            if (cat.tier() >= 2) {
+                AABB area = player.getBoundingBox().inflate(18.0D, 6.0D, 18.0D);
+                for (Entity entity : level.getEntities((Entity) null, area, e -> e instanceof ItemEntity || (e instanceof LivingEntity && !(e instanceof ServerPlayer)))) {
+                    if (!pushedEntities.add(entity.getId()) || entity.isPassenger() || !isExposedToOpenSky(level, entity.blockPosition())) {
                         continue;
                     }
-                    if (!isExposedToOpenSky(level, item.blockPosition())) {
-                        continue;
-                    }
-                    Vec3 iv = item.getDeltaMovement();
-                    item.setDeltaMovement(
-                            Mth.clamp(iv.x + fx * 1.35D, -maxSpeed, maxSpeed),
-                            iv.y,
-                            Mth.clamp(iv.z + fz * 1.35D, -maxSpeed, maxSpeed)
+                    double entScale = entity instanceof ItemEntity ? 1.15D : 0.72D;
+                    Vec3 ev = entity.getDeltaMovement();
+                    entity.setDeltaMovement(
+                            Mth.clamp(ev.x + dirX * mag * entScale, -maxSpeed, maxSpeed),
+                            ev.y,
+                            Mth.clamp(ev.z + dirZ * mag * entScale, -maxSpeed, maxSpeed)
                     );
+                    entity.hurtMarked = true;
                 }
             }
         }
+    }
+
+    private static boolean hasUpwindWindbreak(@NotNull ServerLevel level, @NotNull BlockPos feetPos, double windDirX, double windDirZ) {
+        int ux1 = Mth.floor(feetPos.getX() + 0.5D - windDirX * 1.2D);
+        int uz1 = Mth.floor(feetPos.getZ() + 0.5D - windDirZ * 1.2D);
+        int ux2 = Mth.floor(feetPos.getX() + 0.5D - windDirX * 2.2D);
+        int uz2 = Mth.floor(feetPos.getZ() + 0.5D - windDirZ * 2.2D);
+        BlockPos p1 = new BlockPos(ux1, feetPos.getY() + 1, uz1);
+        BlockPos p2 = new BlockPos(ux2, feetPos.getY() + 1, uz2);
+        return (level.isLoaded(p1) && level.getBlockState(p1).canOcclude())
+                || (level.isLoaded(p2) && level.getBlockState(p2).canOcclude());
     }
 
     private static void applyCryogenicPlayerFrost(
@@ -1579,6 +1630,15 @@ public final class PlanetaryDisasterManager {
             }
         }
         return mult;
+    }
+
+    public static boolean hasActiveMeteorShower(@NotNull ServerLevel level) {
+        for (var inst : PlanetaryDisasterSavedData.get(level).getInstances()) {
+            if (inst.phase == DisasterPhase.ACTIVE && inst.disasterId.equals(GCDisasters.METEOR_SHOWER.location())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isLaunchBlockedByDisaster(@NotNull ServerLevel level) {
