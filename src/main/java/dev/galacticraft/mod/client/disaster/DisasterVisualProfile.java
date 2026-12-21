@@ -76,12 +76,12 @@ public record DisasterVisualProfile(
             AudioLoopKind.NONE, false
     );
 
-    // 1. Mars Electrostatic Dust Storm — rich butterscotch-terracotta storm fog across 5-8 chunks
+    // 1. Mars Electrostatic Dust Storm — thick butterscotch-terracotta storm fog tightening dramatically in CAT III-IV
     public static final DisasterVisualProfile DUST_STORM = new DisasterVisualProfile(
-            0.74F, 0.41F, 0.22F, 0.90F, 0.025F, 0.44F, false,
+            0.74F, 0.41F, 0.22F, 0.94F, 0.014F, 0.36F, false,
             true, 0.66F, 0.36F, 0.19F, 0.42F,
             false, false, true,
-            0.78F, 0.46F, 0.24F, 0.14F,
+            0.78F, 0.46F, 0.24F, 0.16F,
             AudioLoopKind.DUST_WIND, false
     );
 
@@ -103,12 +103,12 @@ public record DisasterVisualProfile(
             AudioLoopKind.CME_HUM, true
     );
 
-    // 4. Cryogenic Cold Wave — rich glacial whiteout mist across 6-8.5 chunks & diamond-dust ice crystals
+    // 4. Cryogenic Cold Wave — rich glacial whiteout fog tightening dramatically in CAT III-IV + diamond-dust blizzard
     public static final DisasterVisualProfile CRYO_WAVE = new DisasterVisualProfile(
-            0.62F, 0.80F, 0.94F, 0.86F, 0.035F, 0.50F, false,
+            0.64F, 0.82F, 0.96F, 0.92F, 0.018F, 0.40F, false,
             true, 0.72F, 0.86F, 0.96F, 0.36F,
             false, false, false,
-            0.64F, 0.86F, 1.00F, 0.14F,
+            0.64F, 0.86F, 1.00F, 0.16F,
             AudioLoopKind.CRYO_WIND, false
     );
 
@@ -121,12 +121,12 @@ public record DisasterVisualProfile(
             AudioLoopKind.QUAKE_RUMBLE, true
     );
 
-    // 6. Venus Sulfuric Acid Storm — thick chartreuse-olive corrosive fog across 5-7 chunks
+    // 6. Venus Sulfuric Acid Storm — thick chartreuse-olive corrosive fog tightening dramatically in CAT III-IV
     public static final DisasterVisualProfile ACID_STORM = new DisasterVisualProfile(
-            0.44F, 0.56F, 0.16F, 0.92F, 0.025F, 0.42F, false,
+            0.44F, 0.56F, 0.16F, 0.95F, 0.014F, 0.34F, false,
             true, 0.42F, 0.52F, 0.16F, 0.48F,
             false, false, true,
-            0.54F, 0.68F, 0.18F, 0.14F,
+            0.54F, 0.68F, 0.18F, 0.16F,
             AudioLoopKind.ACID_SIZZLE, false
     );
 

@@ -98,21 +98,24 @@ public final class DisasterParticleSpawner {
 
         if (id.equals(GCDisasters.DUST_ELECTROSTATIC_STORM.location()) || sky.equals(GCDisasters.SKY_DUST_STORM)) {
             int baseCount = switch (cat) {
-                case CAT_IV -> 54;
-                case CAT_III -> 42;
-                case CAT_II -> 32;
-                case CAT_I -> 20;
+                case CAT_IV -> 92;
+                case CAT_III -> 66;
+                case CAT_II -> 42;
+                case CAT_I -> 22;
             };
-            int count = Math.max(2, Math.round(baseCount * densityBoost * intensity * budgetScale));
+            int count = Math.max(3, Math.round(baseCount * densityBoost * intensity * budgetScale));
             for (int i = 0; i < count; i++) {
-                // Uniform wide circular field scaled to render distance so dust fills the whole horizon evenly
+                // Stratified 2-layer field: 60% dense near-mid immersion (3.5..28m) + 40% wide horizon veil (24..112m)
+                boolean nearShell = (i % 5) < 3;
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double dist = 3.5D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, particleMaxDist - 3.5D);
-                double sx = px + Math.cos(ang) * dist - wx * 8.0D;
-                double sz = pz + Math.sin(ang) * dist - wz * 8.0D;
+                double dist = nearShell
+                        ? (3.5D + Math.sqrt(rng.nextDouble()) * 24.5D)
+                        : (22.0D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, particleMaxDist - 22.0D));
+                double sx = px + Math.cos(ang) * dist - wx * (nearShell ? 5.0D : 9.0D);
+                double sz = pz + Math.sin(ang) * dist - wz * (nearShell ? 5.0D : 9.0D);
                 double dx = sx - px;
                 double dz = sz - pz;
-                if (dx * dx + dz * dz < 12.25D) {
+                if (dx * dx + dz * dz < 10.24D) {
                     continue;
                 }
                 int bx = Mth.floor(sx);
@@ -122,40 +125,53 @@ public final class DisasterParticleSpawner {
                 }
                 int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
                 double sy = (i % 2 == 0)
-                        ? (surfY + 0.25D + rng.nextDouble() * 2.2D)
-                        : Math.max(surfY + 0.5D, py + rng.nextDouble() * 14.0D);
+                        ? (surfY + 0.20D + rng.nextDouble() * 3.2D)
+                        : Math.max(surfY + 0.45D, py + rng.nextDouble() * 14.0D);
                 if (sy < surfY) {
                     continue;
                 }
-                level.addAlwaysVisibleParticle(GCParticleTypes.DUST_STORM_MOTE, false, sx, sy, sz, wx, (rng.nextDouble() - 0.35D) * 0.04D, wz);
+                level.addAlwaysVisibleParticle(
+                        GCParticleTypes.DUST_STORM_MOTE,
+                        false,
+                        sx, sy, sz,
+                        wx * (1.15D + rng.nextDouble() * 0.35D),
+                        (rng.nextDouble() - 0.35D) * 0.05D,
+                        wz * (1.15D + rng.nextDouble() * 0.35D)
+                );
             }
-            if (DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE && rng.nextFloat() < 0.28F * intensity * intensityScale * budgetScale) {
-                double sx = px + (rng.nextDouble() - 0.5D) * Math.min(96.0D, particleMaxDist);
-                double sz = pz + (rng.nextDouble() - 0.5D) * Math.min(96.0D, particleMaxDist);
-                int bx = Mth.floor(sx);
-                int bz = Mth.floor(sz);
-                if (level.hasChunk(bx >> 4, bz >> 4)) {
-                    int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                    level.addAlwaysVisibleParticle(GCParticleTypes.PLASMA_SPARK, false, sx, surfY + 0.5D + rng.nextDouble() * 3.5D, sz, wx * 0.5D, 0.06D, wz * 0.5D);
+            if (DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE && rng.nextFloat() < 0.45F * intensity * intensityScale * budgetScale) {
+                int sparks = cat == DisasterIntensityCategory.CAT_IV ? 3 : 1;
+                for (int s = 0; s < sparks; s++) {
+                    double sx = px + (rng.nextDouble() - 0.5D) * Math.min(72.0D, particleMaxDist);
+                    double sz = pz + (rng.nextDouble() - 0.5D) * Math.min(72.0D, particleMaxDist);
+                    int bx = Mth.floor(sx);
+                    int bz = Mth.floor(sz);
+                    if (level.hasChunk(bx >> 4, bz >> 4)) {
+                        int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                        level.addAlwaysVisibleParticle(GCParticleTypes.PLASMA_SPARK, false, sx, surfY + 0.5D + rng.nextDouble() * 4.5D, sz, wx * 0.6D, 0.08D, wz * 0.6D);
+                    }
                 }
             }
         } else if (id.equals(GCDisasters.CRYOGENIC_COLD_WAVE.location()) || sky.equals(GCDisasters.SKY_CRYO_WAVE)) {
             int baseCount = switch (cat) {
-                case CAT_IV -> 84;
-                case CAT_III -> 64;
-                case CAT_II -> 46;
-                case CAT_I -> 28;
+                case CAT_IV -> 132;
+                case CAT_III -> 94;
+                case CAT_II -> 60;
+                case CAT_I -> 32;
             };
-            int count = Math.max(3, Math.round(baseCount * densityBoost * intensity * budgetScale));
+            int count = Math.max(4, Math.round(baseCount * densityBoost * intensity * budgetScale));
             for (int i = 0; i < count; i++) {
-                // Uniform wide circular blizzard field scaled to render distance (up to 112m at 16 chunks!)
+                // Stratified 2-layer blizzard: 60% dense whipping snow near-mid (2.6..28m) + 40% wide valley squall (24..112m)
+                boolean nearShell = (i % 5) < 3;
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double dist = 2.6D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, particleMaxDist - 2.6D);
-                double sx = px + Math.cos(ang) * dist - wx * 8.0D;
-                double sz = pz + Math.sin(ang) * dist - wz * 8.0D;
+                double dist = nearShell
+                        ? (2.6D + Math.sqrt(rng.nextDouble()) * 25.4D)
+                        : (22.0D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, particleMaxDist - 22.0D));
+                double sx = px + Math.cos(ang) * dist - wx * (nearShell ? 5.5D : 9.0D);
+                double sz = pz + Math.sin(ang) * dist - wz * (nearShell ? 5.5D : 9.0D);
                 double dx = sx - px;
                 double dz = sz - pz;
-                if (dx * dx + dz * dz < 6.76D) {
+                if (dx * dx + dz * dz < 6.25D) {
                     continue;
                 }
                 int bx = Mth.floor(sx);
@@ -165,37 +181,40 @@ public final class DisasterParticleSpawner {
                 }
                 int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
                 double sy = (i % 3 == 0)
-                        ? (surfY + 0.35D + rng.nextDouble() * 3.0D)
-                        : Math.max(surfY + 0.5D, py + 0.5D + rng.nextDouble() * 16.0D);
+                        ? (surfY + 0.30D + rng.nextDouble() * 3.5D)
+                        : Math.max(surfY + 0.45D, py + 0.4D + rng.nextDouble() * 15.0D);
                 if (sy >= surfY) {
                     level.addAlwaysVisibleParticle(
                             GCParticleTypes.CRYO_SQUALL_CRYSTAL,
                             false,
                             sx, sy, sz,
-                            wx * (0.95D + rng.nextDouble() * 0.25D),
-                            -0.05D - rng.nextDouble() * 0.06D,
-                            wz * (0.95D + rng.nextDouble() * 0.25D)
+                            wx * (1.15D + rng.nextDouble() * 0.35D),
+                            -0.06D - rng.nextDouble() * 0.08D,
+                            wz * (1.15D + rng.nextDouble() * 0.35D)
                     );
                 }
             }
         } else if (id.equals(GCDisasters.ACID_RAIN_CORROSIVE_FOG.location()) || sky.equals(GCDisasters.SKY_ACID_STORM)) {
             int baseCount = switch (cat) {
-                case CAT_IV -> 80;
-                case CAT_III -> 62;
-                case CAT_II -> 44;
-                case CAT_I -> 26;
+                case CAT_IV -> 124;
+                case CAT_III -> 88;
+                case CAT_II -> 56;
+                case CAT_I -> 30;
             };
-            int count = Math.max(3, Math.round(baseCount * densityBoost * intensity * budgetScale));
+            int count = Math.max(4, Math.round(baseCount * densityBoost * intensity * budgetScale));
             int vaporCount = switch (cat) {
-                case CAT_IV -> 12;
-                case CAT_III -> 8;
-                case CAT_II -> 6;
-                case CAT_I -> 3;
+                case CAT_IV -> 18;
+                case CAT_III -> 12;
+                case CAT_II -> 8;
+                case CAT_I -> 4;
             };
             for (int i = 0; i < count; i++) {
-                // Uniform wide acid downpour scaled to render distance
+                // Stratified 2-layer acid storm: 60% dense near downpour (2.2..26m) + 40% wide horizon rain (22..100m)
+                boolean nearShell = (i % 5) < 3;
                 double ang = rng.nextDouble() * Math.PI * 2.0D;
-                double dist = 2.2D + Math.sqrt(rng.nextDouble()) * Math.max(22.0D, particleMaxDist * 0.90D - 2.2D);
+                double dist = nearShell
+                        ? (2.2D + Math.sqrt(rng.nextDouble()) * 23.8D)
+                        : (20.0D + Math.sqrt(rng.nextDouble()) * Math.max(22.0D, particleMaxDist * 0.90D - 20.0D));
                 double sx = px + Math.cos(ang) * dist;
                 double sz = pz + Math.sin(ang) * dist;
                 int bx = Mth.floor(sx);
@@ -204,13 +223,13 @@ public final class DisasterParticleSpawner {
                     continue;
                 }
                 int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                double sy = Math.max(surfY + 1.0D, py + 3.5D + rng.nextDouble() * 12.5D);
+                double sy = Math.max(surfY + 1.0D, py + 3.0D + rng.nextDouble() * 13.0D);
                 if (sy < surfY) {
                     continue;
                 }
-                level.addAlwaysVisibleParticle(GCParticleTypes.ACID_RAIN_STREAK, false, sx, sy, sz, wx * 0.45D, -0.52D - rng.nextDouble() * 0.18D, wz * 0.45D);
-                if (i < vaporCount && rng.nextFloat() < 0.55F) {
-                    level.addAlwaysVisibleParticle(ACID_VAPOR_SCALED, false, sx, surfY + 0.15D, sz, 0.0D, 0.05D + rng.nextDouble() * 0.03D, 0.0D);
+                level.addAlwaysVisibleParticle(GCParticleTypes.ACID_RAIN_STREAK, false, sx, sy, sz, wx * 0.55D, -0.58D - rng.nextDouble() * 0.22D, wz * 0.55D);
+                if (i < vaporCount && rng.nextFloat() < 0.65F) {
+                    level.addAlwaysVisibleParticle(ACID_VAPOR_SCALED, false, sx, surfY + 0.15D, sz, 0.0D, 0.06D + rng.nextDouble() * 0.04D, 0.0D);
                 }
             }
         } else if (id.equals(GCDisasters.SOLAR_CME_STORM.location()) || sky.equals(GCDisasters.SKY_SOLAR_CME)) {

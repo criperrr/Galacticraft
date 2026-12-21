@@ -71,52 +71,55 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
         this.hasPhysics = true;
         this.pickSprite(sprites);
 
+        float catScale = Mth.clamp(ClientDisasterAtmosphere.getSmoothedIntensityScale(), 0.55F, 1.65F);
+        float sizeBoost = 0.80F + 0.28F * catScale; // CAT I ~0.95x -> CAT IV ~1.26x
+
         switch (kind) {
             case DUST_MOTE -> {
-                this.rCol = 0.80F + this.random.nextFloat() * 0.14F;
+                this.rCol = 0.82F + this.random.nextFloat() * 0.14F;
                 this.gCol = 0.44F + this.random.nextFloat() * 0.12F;
-                this.bCol = 0.22F + this.random.nextFloat() * 0.08F;
-                this.baseQuadSize = 0.36F + this.random.nextFloat() * 0.44F;
+                this.bCol = 0.20F + this.random.nextFloat() * 0.08F;
+                this.baseQuadSize = (0.56F + this.random.nextFloat() * 0.68F) * sizeBoost;
                 this.quadSize = this.baseQuadSize;
-                this.lifetime = 20 + this.random.nextInt(16);
-                this.gravity = 0.012F;
-                this.baseAlpha = 0.36F + this.random.nextFloat() * 0.22F;
-                this.windCoupling = 0.20F;
+                this.lifetime = 26 + this.random.nextInt(18);
+                this.gravity = 0.010F;
+                this.baseAlpha = Mth.clamp((0.46F + this.random.nextFloat() * 0.24F) * (0.82F + 0.20F * catScale), 0.35F, 0.82F);
+                this.windCoupling = 0.22F;
                 this.roll = this.random.nextFloat() * Mth.TWO_PI;
                 this.oRoll = this.roll;
-                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.10F;
+                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.14F;
                 this.emissive = false;
             }
             case CRYO_CRYSTAL -> {
-                this.rCol = 0.86F + this.random.nextFloat() * 0.14F;
-                this.gCol = 0.94F + this.random.nextFloat() * 0.06F;
+                this.rCol = 0.88F + this.random.nextFloat() * 0.12F;
+                this.gCol = 0.95F + this.random.nextFloat() * 0.05F;
                 this.bCol = 1.00F;
-                // Delicate small diamond-dust & ice-needle specks (never chunky oversized crosses!)
-                this.baseQuadSize = 0.055F + this.random.nextFloat() * 0.075F;
+                // Crisp, clearly visible diamond-dust & ice-needle squall crystals (still sleek, never clunky blocks!)
+                this.baseQuadSize = (0.105F + this.random.nextFloat() * 0.095F) * sizeBoost;
                 this.quadSize = this.baseQuadSize;
-                this.lifetime = 24 + this.random.nextInt(22);
-                this.gravity = 0.028F;
-                this.baseAlpha = 0.58F + this.random.nextFloat() * 0.28F;
-                this.windCoupling = 0.18F;
+                this.lifetime = 30 + this.random.nextInt(24);
+                this.gravity = 0.032F;
+                this.baseAlpha = Mth.clamp((0.72F + this.random.nextFloat() * 0.24F) * (0.86F + 0.16F * catScale), 0.60F, 0.96F);
+                this.windCoupling = 0.20F;
                 this.roll = this.random.nextFloat() * Mth.TWO_PI;
                 this.oRoll = this.roll;
-                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.24F;
+                this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.30F;
                 this.emissive = true;
             }
             case ACID_STREAK -> {
-                this.rCol = 0.70F + this.random.nextFloat() * 0.14F;
-                this.gCol = 0.92F + this.random.nextFloat() * 0.08F;
-                this.bCol = 0.22F + this.random.nextFloat() * 0.10F;
-                this.baseQuadSize = 0.16F + this.random.nextFloat() * 0.10F;
+                this.rCol = 0.72F + this.random.nextFloat() * 0.14F;
+                this.gCol = 0.94F + this.random.nextFloat() * 0.06F;
+                this.bCol = 0.20F + this.random.nextFloat() * 0.10F;
+                this.baseQuadSize = (0.20F + this.random.nextFloat() * 0.14F) * sizeBoost;
                 this.quadSize = this.baseQuadSize;
-                this.lifetime = 12 + this.random.nextInt(10);
-                this.gravity = 0.26F;
-                this.baseAlpha = 0.68F;
-                this.windCoupling = 0.09F;
+                this.lifetime = 14 + this.random.nextInt(12);
+                this.gravity = 0.28F;
+                this.baseAlpha = 0.84F;
+                this.windCoupling = 0.12F;
                 this.roll = 0.0F;
                 this.oRoll = 0.0F;
                 this.rollSpeed = 0.0F;
-                this.emissive = false;
+                this.emissive = true;
             }
             case PLASMA_SPARK -> {
                 boolean magenta = this.random.nextBoolean();

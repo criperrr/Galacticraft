@@ -475,16 +475,16 @@ public final class ClientDisasterAtmosphere {
     }
 
     /**
-     * Gentle {@code CAT I..IV} and gust fog-density factor applied to render-distance-relative fog
-     * fractions in {@link dev.galacticraft.mod.mixin.client.FogRendererMixin}. Always stays near
-     * {@code 0.78..1.08} so storms add rich atmospheric depth without ever making render distance
-     * feel reduced.
+     * Strong {@code CAT I..IV} and gust fog-density factor applied to render-distance-relative fog
+     * fractions in {@link dev.galacticraft.mod.mixin.client.FogRendererMixin}:
+     * {@code CAT I} stays open and misty (~1.34x), while {@code CAT IV} surges tighten optical depth
+     * dramatically (~0.52x) for a true superstorm whiteout/dustwall feel.
      */
     public static float getFogDistanceScale() {
-        // CAT I (0.55) -> ~1.06, CAT II (1.0) -> ~0.96, CAT III (1.25) -> ~0.90, CAT IV (1.65) -> ~0.81
-        float catFactor = 1.15F - 0.19F * smoothedIntensityScale;
-        float gustFactorAdj = 1.04F - 0.06F * gustFactor;
-        return Mth.clamp(catFactor * gustFactorAdj, 0.78F, 1.08F);
+        // CAT I (0.55) -> ~1.34, CAT II (1.00) -> ~1.00, CAT III (1.25) -> ~0.81, CAT IV (1.65) -> ~0.52
+        float catFactor = 1.74F - 0.74F * smoothedIntensityScale;
+        float gustFactorAdj = 1.08F - 0.12F * gustFactor;
+        return Mth.clamp(catFactor * gustFactorAdj, 0.44F, 1.42F);
     }
 
     private static float moveTowards(float cur, float target, float step) {

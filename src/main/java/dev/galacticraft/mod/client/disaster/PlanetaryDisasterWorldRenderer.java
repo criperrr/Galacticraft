@@ -60,7 +60,7 @@ import java.util.Random;
 public final class PlanetaryDisasterWorldRenderer {
     private static final int MAX_VFX_EVENTS = 28;
     private static final int BOLIDE_POOL_SIZE = 44;
-    private static final int WIND_RIBBON_POOL_SIZE = 22;
+    private static final int WIND_RIBBON_POOL_SIZE = 56;
 
     // Precomputed smooth overcast sky dome lookup tables (zero blocky grid tiles, zero staircase cutoff!)
     private static final int OVERCAST_RINGS = 7;
@@ -255,13 +255,13 @@ public final class PlanetaryDisasterWorldRenderer {
                 && ClientDisasterAtmosphere.getShelterFactor() < 0.72F;
         int ribbonCap = switch (cat) {
             case CAT_IV -> WIND_RIBBON_POOL_SIZE;
-            case CAT_III -> 15;
-            case CAT_II -> 9;
-            case CAT_I -> 4;
+            case CAT_III -> 38;
+            case CAT_II -> 22;
+            case CAT_I -> 10;
         };
         double dirX = Math.cos(ClientDisasterAtmosphere.getWindAngleRad());
         double dirZ = Math.sin(ClientDisasterAtmosphere.getWindAngleRad());
-        double speed = (0.55D + 0.35D * intensityScale) * ClientDisasterAtmosphere.getGustFactor();
+        double speed = (0.68D + 0.48D * intensityScale) * ClientDisasterAtmosphere.getGustFactor();
         for (int i = 0; i < WIND_RIBBONS.length; i++) {
             WindRibbon w = WIND_RIBBONS[i];
             if (w.active) {
@@ -270,13 +270,17 @@ public final class PlanetaryDisasterWorldRenderer {
                 if (++w.age >= w.maxAge) {
                     w.active = false;
                 }
-            } else if (i < ribbonCap && spawnRibbons && level.random.nextFloat() < 0.24F * intensity) {
-                // Spawn upwind and laterally spread around player, keeping >= 5 blocks clear of camera
-                double side = (level.random.nextDouble() - 0.5D) * 26.0D;
-                if (Math.abs(side) < 4.5D) {
-                    side = side < 0.0D ? -5.0D : 5.0D;
+            } else if (i < ribbonCap && spawnRibbons && level.random.nextFloat() < 0.42F * intensity * Math.max(0.8F, intensityScale)) {
+                // Spawn both close-mid fast wind gusts and wider volumetric valley drift curtains
+                boolean farCurtain = (i % 3 == 0);
+                double spreadSide = farCurtain ? 56.0D : 28.0D;
+                double side = (level.random.nextDouble() - 0.5D) * spreadSide;
+                if (Math.abs(side) < 3.6D) {
+                    side = side < 0.0D ? -4.0D : 4.0D;
                 }
-                double upwind = 12.0D + level.random.nextDouble() * 14.0D;
+                double upwind = farCurtain
+                        ? (20.0D + level.random.nextDouble() * 26.0D)
+                        : (10.0D + level.random.nextDouble() * 16.0D);
                 double sx = player.getX() - dirX * upwind - dirZ * side;
                 double sz = player.getZ() - dirZ * upwind + dirX * side;
                 int bx = Mth.floor(sx);
@@ -285,26 +289,29 @@ public final class PlanetaryDisasterWorldRenderer {
                     continue;
                 }
                 int surfY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                double sy = Math.max(surfY + 0.6D, player.getY() + 0.5D + level.random.nextDouble() * 6.0D);
+                double sy = farCurtain
+                        ? (surfY + 0.8D + level.random.nextDouble() * 7.0D)
+                        : Math.max(surfY + 0.45D, player.getY() + 0.2D + level.random.nextDouble() * 5.5D);
                 w.active = true;
                 w.x = sx;
                 w.y = sy;
                 w.z = sz;
-                w.vx = dirX * speed;
-                w.vz = dirZ * speed;
-                w.length = 4.5F + level.random.nextFloat() * 5.5F;
-                w.halfH = 0.06F + level.random.nextFloat() * 0.08F;
+                w.vx = dirX * speed * (farCurtain ? 1.15D : 1.0D);
+                w.vz = dirZ * speed * (farCurtain ? 1.15D : 1.0D);
+                w.length = (farCurtain ? 9.0F : 5.5F) + level.random.nextFloat() * 6.5F;
+                w.halfH = (farCurtain ? 0.34F : 0.14F) + level.random.nextFloat() * (0.16F * intensityScale);
                 w.age = 0;
-                w.maxAge = 24 + level.random.nextInt(18);
-                w.alpha = 0.16F + level.random.nextFloat() * 0.16F;
+                w.maxAge = 22 + level.random.nextInt(18);
+                w.alpha = Mth.clamp((0.20F + level.random.nextFloat() * 0.20F) * (0.72F + 0.32F * intensityScale), 0.16F, 0.52F);
             }
         }
     }
 
     /**
-     * Hooked into {@code WorldRenderEvents.BEFORE_ENTITIES} (after sky + opaque terrain depth, BEFORE
-     * entities and translucent particles) so the full storm overcast sky dome seamlessly hides clear sky
-     * and chunk-horizon silhouettes while 100% of snow/dust/acid particles render crisply in front of it.
+     * Hooked into {@code WorldRenderEvents.AFTER_ENTITIES} (where {@code context.matrixStack()} and
+     * camera frustum transforms are active, opaque terrain and entities already wrote depth, and
+     * translucent blocks and particles have NOT rendered yet) so the storm overcast sky dome seals
+     * 100% of open sky &amp; stars while all snow/dust/acid particles render crisply in front of it.
      */
     public static void renderSkyOvercast(@NotNull WorldRenderContext context) {
         ClientLevel level = context.world();
@@ -429,7 +436,7 @@ public final class PlanetaryDisasterWorldRenderer {
         // so 100% of loaded terrain stays crisp in front while open sky & stars behind the horizon are seamlessly veiled!
         int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
         float domeRadius = Mth.clamp(renderChunks * 16.5F + 24.0F, 96.0F, 560.0F);
-        float windPhase = timeSec * 0.35F;
+        float windPhase = timeSec * (0.65F + 0.45F * intensityScale);
         float windAng = ClientDisasterAtmosphere.getWindAngleRad();
         VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
 
@@ -440,9 +447,9 @@ public final class PlanetaryDisasterWorldRenderer {
             float y1 = OVERCAST_RING_Y[ring + 1] * domeRadius;
             float rad0 = OVERCAST_RING_R[ring] * domeRadius;
             float rad1 = OVERCAST_RING_R[ring + 1] * domeRadius;
-            // Exact fog color at horizon (frac=0..0.25) gently deepening 14% overhead like heavy storm clouds
-            float shade0 = 1.0F - 0.14F * frac0 * frac0;
-            float shade1 = 1.0F - 0.14F * frac1 * frac1;
+            // Exact fog color at horizon (frac=0..0.2) churning into moody storm clouds overhead (up to 24% deeper)
+            float shade0 = 1.0F - (0.18F + 0.06F * intensityScale) * frac0 * frac0;
+            float shade1 = 1.0F - (0.18F + 0.06F * intensityScale) * frac1 * frac1;
 
             for (int seg = 0; seg < OVERCAST_SEGS; seg++) {
                 float c0 = OVERCAST_SEG_COS[seg];
@@ -452,8 +459,19 @@ public final class PlanetaryDisasterWorldRenderer {
 
                 float ang0 = (float) (seg * Math.PI * 2.0D / OVERCAST_SEGS) - windAng;
                 float ang1 = (float) ((seg + 1) * Math.PI * 2.0D / OVERCAST_SEGS) - windAng;
-                float ripple0 = 1.0F + 0.035F * frac0 * Mth.sin(ang0 * 3.0F + ring * 0.8F - windPhase);
-                float ripple1 = 1.0F + 0.035F * frac1 * Mth.sin(ang1 * 3.0F + (ring + 1) * 0.8F - windPhase);
+                // Dual animated storm-cloud wave layers visibly churning across the sky canopy
+                float wave0 = 0.065F * Mth.sin(ang0 * 3.0F + ring * 1.1F - windPhase)
+                        + 0.040F * Mth.cos(ang0 * 5.0F - ring * 0.7F + windPhase * 1.35F);
+                float wave1 = 0.065F * Mth.sin(ang1 * 3.0F + ring * 1.1F - windPhase)
+                        + 0.040F * Mth.cos(ang1 * 5.0F - ring * 0.7F + windPhase * 1.35F);
+                float wave0Hi = 0.065F * Mth.sin(ang0 * 3.0F + (ring + 1) * 1.1F - windPhase)
+                        + 0.040F * Mth.cos(ang0 * 5.0F - (ring + 1) * 0.7F + windPhase * 1.35F);
+                float wave1Hi = 0.065F * Mth.sin(ang1 * 3.0F + (ring + 1) * 1.1F - windPhase)
+                        + 0.040F * Mth.cos(ang1 * 5.0F - (ring + 1) * 0.7F + windPhase * 1.35F);
+                float ripple0 = 1.0F + frac0 * wave0;
+                float ripple1 = 1.0F + frac0 * wave1;
+                float ripple0Hi = 1.0F + frac1 * wave0Hi;
+                float ripple1Hi = 1.0F + frac1 * wave1Hi;
 
                 float r00 = Mth.clamp(fogR * shade0 * ripple0, 0.0F, 1.0F);
                 float g00 = Mth.clamp(fogG * shade0 * ripple0, 0.0F, 1.0F);
@@ -461,12 +479,12 @@ public final class PlanetaryDisasterWorldRenderer {
                 float r10 = Mth.clamp(fogR * shade0 * ripple1, 0.0F, 1.0F);
                 float g10 = Mth.clamp(fogG * shade0 * ripple1, 0.0F, 1.0F);
                 float b10 = Mth.clamp(fogB * shade0 * ripple1, 0.0F, 1.0F);
-                float r01 = Mth.clamp(fogR * shade1 * ripple0, 0.0F, 1.0F);
-                float g01 = Mth.clamp(fogG * shade1 * ripple0, 0.0F, 1.0F);
-                float b01 = Mth.clamp(fogB * shade1 * ripple0, 0.0F, 1.0F);
-                float r11 = Mth.clamp(fogR * shade1 * ripple1, 0.0F, 1.0F);
-                float g11 = Mth.clamp(fogG * shade1 * ripple1, 0.0F, 1.0F);
-                float b11 = Mth.clamp(fogB * shade1 * ripple1, 0.0F, 1.0F);
+                float r01 = Mth.clamp(fogR * shade1 * ripple0Hi, 0.0F, 1.0F);
+                float g01 = Mth.clamp(fogG * shade1 * ripple0Hi, 0.0F, 1.0F);
+                float b01 = Mth.clamp(fogB * shade1 * ripple0Hi, 0.0F, 1.0F);
+                float r11 = Mth.clamp(fogR * shade1 * ripple1Hi, 0.0F, 1.0F);
+                float g11 = Mth.clamp(fogG * shade1 * ripple1Hi, 0.0F, 1.0F);
+                float b11 = Mth.clamp(fogB * shade1 * ripple1Hi, 0.0F, 1.0F);
 
                 buf.addVertex(matrix, c0 * rad0, y0, s0 * rad0).setColor(r00, g00, b00, alpha);
                 buf.addVertex(matrix, c1 * rad0, y0, s1 * rad0).setColor(r10, g10, b10, alpha);
