@@ -650,7 +650,7 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "disaster_sync", timeoutTicks = 80)
     public void testDynamicOnsetStartsCatIAndHardcoreStripsSyncTimer(@NotNull GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var diffData = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(level);

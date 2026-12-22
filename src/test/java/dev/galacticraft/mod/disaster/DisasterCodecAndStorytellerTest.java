@@ -341,13 +341,28 @@ class DisasterCodecAndStorytellerTest {
                 "Seismic peak envelope must scale strictly across CAT I..IV: "
                         + maxCat1 + ", " + maxCat2 + ", " + maxCat3 + ", " + maxCat4);
 
-        // 4. Wind carry acceleration is smooth across category thresholds (no abrupt jumps at 0.78 / 1.08 / 1.38)
+        // 4. Wind carry acceleration is smooth across category thresholds, carries strongly in CAT III/IV, and lifts players into flight in CAT IV
         for (float boundary : new float[]{0.78F, 1.08F, 1.38F}) {
             double below = DisasterWaveMath.computeWindCarryAccel(boundary - 0.005F, 1.15F, false, false, true);
             double above = DisasterWaveMath.computeWindCarryAccel(boundary + 0.005F, 1.15F, false, false, true);
             assertTrue(Math.abs(above - below) / Math.max(1.0E-4D, below) < 0.08D,
                     "Wind carry must be continuous across threshold " + boundary + ": " + below + " vs " + above);
         }
+        double cat3Carry = DisasterWaveMath.computeWindCarryAccel(1.25F, 1.15F, false, false, true);
+        double cat4Carry = DisasterWaveMath.computeWindCarryAccel(1.60F, 1.25F, false, false, true);
+        assertTrue(cat3Carry >= 0.095D, "CAT III wind must strongly carry unbraced players, got " + cat3Carry);
+        assertTrue(cat4Carry >= 0.22D, "CAT IV wind must violently sweep unbraced players, got " + cat4Carry);
+
+        double cat2Lift = DisasterWaveMath.computeWindLift(1.00F, 1.35F, false, false, true, 0.0D, 0.38F);
+        double cat4Launch = DisasterWaveMath.computeWindLift(1.60F, 1.30F, false, false, true, 0.0D, 0.38F);
+        double cat4AirSustain = DisasterWaveMath.computeWindLift(1.60F, 1.30F, false, false, false, 4.0D, 0.38F);
+        double cat4CrouchLift = DisasterWaveMath.computeWindLift(1.60F, 1.30F, true, false, true, 0.0D, 0.38F);
+        double cat4HighCeiling = DisasterWaveMath.computeWindLift(1.60F, 1.30F, false, false, false, 16.0D, 0.38F);
+        assertEquals(0.0D, cat2Lift, 1.0E-6D, "CAT II must not launch players airborne");
+        assertTrue(cat4Launch >= 0.20D, "CAT IV gust must launch unbraced outdoor player into flight, got " + cat4Launch);
+        assertTrue(cat4AirSustain > 0.02D, "CAT IV gust must sustain airborne flight turbulence, got " + cat4AirSustain);
+        assertEquals(0.0D, cat4CrouchLift, 1.0E-6D, "Crouching must cancel CAT IV aerodynamic lift");
+        assertEquals(0.0D, cat4HighCeiling, 1.0E-6D, "Altitude ceiling must prevent launching players into space");
 
         // 5. NBT round-trip for new evolution fields + legacy NBT backward compatibility
         var inst = new PlanetaryDisasterSavedData.ActiveDisasterInstance(
