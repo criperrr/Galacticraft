@@ -649,4 +649,45 @@ public final class PlanetaryDisastersTestSuite implements GalacticraftGameTest {
         }
         helper.succeed();
     }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+    public void testDynamicOnsetStartsCatIAndHardcoreStripsSyncTimer(@NotNull GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var diffData = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(level);
+        var prevDiff = diffData.getDifficulty();
+        try {
+            PlanetaryDisasterManager.clearDisasters(level);
+            // Passing <= 0 intensity starts a dynamically evolving storm strictly in CAT I
+            boolean started = PlanetaryDisasterManager.forceDisaster(level, GCDisasters.DUST_ELECTROSTATIC_STORM.location(), 0, -1.0F);
+            if (!started) {
+                helper.fail("Failed to start dynamic dust storm");
+                return;
+            }
+            float onsetScale = PlanetaryDisasterManager.getInstanceIntensityScale(level, GCDisasters.DUST_ELECTROSTATIC_STORM.location());
+            if (dev.galacticraft.mod.disaster.DisasterIntensityCategory.fromScale(onsetScale)
+                    != dev.galacticraft.mod.disaster.DisasterIntensityCategory.CAT_I) {
+                helper.fail("Dynamic storm must start strictly in CAT I, got scale=" + onsetScale);
+                return;
+            }
+
+            diffData.setDifficulty(dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL);
+            var normalPayload = PlanetaryDisasterManager.buildSyncPayload(level);
+            if (normalPayload.ticksRemaining() <= 0 || normalPayload.totalTicks() <= 0) {
+                helper.fail("NORMAL mode sync payload must retain remaining & total ticks");
+                return;
+            }
+
+            diffData.setDifficulty(dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE);
+            var hardcorePayload = PlanetaryDisasterManager.buildSyncPayload(level);
+            if (hardcorePayload.ticksRemaining() != 0 || hardcorePayload.totalTicks() != 0) {
+                helper.fail("HARDCORE mode sync payload must strip remaining & total ticks, got "
+                        + hardcorePayload.ticksRemaining() + "/" + hardcorePayload.totalTicks());
+                return;
+            }
+            helper.succeed();
+        } finally {
+            diffData.setDifficulty(prevDiff);
+            PlanetaryDisasterManager.clearDisasters(level);
+        }
+    }
 }

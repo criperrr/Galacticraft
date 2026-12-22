@@ -32,10 +32,13 @@ import dev.galacticraft.api.disaster.DisasterPhase;
 import dev.galacticraft.api.disaster.DisasterSeverity;
 import dev.galacticraft.api.disaster.DisasterSnapshot;
 import dev.galacticraft.mod.Constant;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderSet;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.ConstantInt;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -48,6 +51,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * saved-data persistence, and deterministic protection profile invariants.
  */
 class DisasterCodecAndStorytellerTest {
+
+    @BeforeAll
+    static void bootstrapMinecraft() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     @Test
     void allThirteenCoreEffectsRoundTripThroughDispatchCodec() {
@@ -175,16 +184,16 @@ class DisasterCodecAndStorytellerTest {
                 true,
                 1234L
         );
-        // Start of warning: low ramp
-        assertTrue(inst.computeIntensity() > 0.0F && inst.computeIntensity() <= 0.28F);
+        // Start of warning: subtle quadratic precursor ramp (0.02..0.18)
+        assertTrue(inst.computeIntensity() > 0.0F && inst.computeIntensity() <= 0.20F);
         inst.warningTicksRemaining = 10;
-        assertTrue(inst.computeIntensity() > 0.20F && inst.computeIntensity() <= 0.28F);
+        assertTrue(inst.computeIntensity() > 0.12F && inst.computeIntensity() <= 0.20F);
 
         // Active ramp-in -> plateau -> fade-out
         inst.phase = DisasterPhase.ACTIVE;
         inst.activeTicksRemaining = 1000;
         float startActive = inst.computeIntensity();
-        assertTrue(startActive >= 0.27F && startActive <= 0.35F);
+        assertTrue(startActive >= 0.17F && startActive <= 0.26F);
 
         inst.activeTicksRemaining = 500;
         assertEquals(1.0F, inst.computeIntensity(), 0.001F);
@@ -249,8 +258,9 @@ class DisasterCodecAndStorytellerTest {
         assertNotNull(legacy);
         assertEquals(1.0F, legacy.intensityScale, 0.001F);
 
-        // Shared seismic wave math: P-wave arrival + S-wave crests & 20 Hz wind carry physics
-        assertTrue(DisasterWaveMath.computeSeismicWaveEnvelope(30, 1.0F) > 0.5F);
+        // Shared seismic wave math: P-wave arrival (< S-wave mainshock) & 20 Hz wind carry physics
+        assertTrue(DisasterWaveMath.computeSeismicWaveEnvelope(30, 1.0F) > 0.30F);
+        assertTrue(DisasterWaveMath.computeSeismicWaveEnvelope(30, 1.55F) > 0.55F);
         assertTrue(DisasterWaveMath.computeGustFactor(100L) >= 0.50F && DisasterWaveMath.computeGustFactor(100L) <= 1.50F);
         double windCat1 = DisasterWaveMath.computeWindCarryAccel(0.65F, 1.1F, false, false, true);
         double windCat4 = DisasterWaveMath.computeWindCarryAccel(1.55F, 1.25F, false, false, true);
@@ -274,5 +284,96 @@ class DisasterCodecAndStorytellerTest {
         assertEquals(0.0F, marsNight, 1.0E-5F, "Freezing Martian night (-75 C) must not sublimate snow");
         assertTrue(marsMorning > 0.05F, "Sunlit thin-atmosphere Mars morning must begin sublimating frost");
         assertTrue(marsMidday > marsMorning, "Warm Martian midday (+20 C) must sublimate snow faster than cold morning");
+    }
+
+    @Test
+    void testOrganicStormEvolutionAndContinuousCurves() {
+        RandomSource rng = RandomSource.create(20261221L);
+
+        // 1. Natural storms ALWAYS start strictly in CAT I & clampScale rejects NaN
+        assertEquals(1.0F, DisasterIntensityCategory.clampScale(Float.NaN), 1.0E-5F);
+        for (int i = 0; i < 100; i++) {
+            float init = DisasterIntensityCategory.rollInitialCatIScale(rng);
+            assertEquals(DisasterIntensityCategory.CAT_I, DisasterIntensityCategory.fromScale(init),
+                    "Natural storm onset must always start in CAT I, got " + init);
+            assertTrue(init >= 0.56F && init <= 0.701F);
+        }
+
+        // 2. Markov evolution steps at most 1 tier per roll, can escalate to CAT IV, can fizzle at CAT I, and subsides monotonically
+        boolean reachedCat4 = false;
+        boolean fizzledAtCat1 = false;
+        for (int trial = 0; trial < 80; trial++) {
+            float scale = DisasterIntensityCategory.rollInitialCatIScale(rng);
+            boolean subsiding = false;
+            for (int step = 0; step < 12; step++) {
+                int beforeTier = DisasterIntensityCategory.fromScale(scale).tier();
+                var res = DisasterWaveMath.rollNextStormEvolution(rng, scale, subsiding, 1.0F);
+                int afterTier = DisasterIntensityCategory.fromScale(res.nextTargetScale()).tier();
+                assertTrue(Math.abs(afterTier - beforeTier) <= 1,
+                        "Storm must never jump more than 1 category per evolution step: " + beforeTier + " -> " + afterTier);
+                if (subsiding) {
+                    assertTrue(res.subsiding(), "Subsiding storm must stay subsiding");
+                    assertTrue(afterTier <= beforeTier, "Subsiding storm must never re-escalate");
+                }
+                scale = res.nextTargetScale();
+                subsiding = res.subsiding();
+                if (afterTier == 4) {
+                    reachedCat4 = true;
+                }
+                if (beforeTier == 1 && res.dissipateSoon()) {
+                    fizzledAtCat1 = true;
+                    break;
+                }
+            }
+        }
+        assertTrue(reachedCat4, "Organic evolution must be able to escalate storms up to CAT IV");
+        assertTrue(fizzledAtCat1, "Weak CAT I storms must be able to fizzle out naturally");
+
+        // 3. Seismic wave envelope peaks strictly increase CAT I < CAT II < CAT III < CAT IV (no CAT III==IV flat clipping)
+        float maxCat1 = 0.0F, maxCat2 = 0.0F, maxCat3 = 0.0F, maxCat4 = 0.0F;
+        for (int t = 60; t < 500; t += 2) {
+            maxCat1 = Math.max(maxCat1, DisasterWaveMath.computeSeismicWaveEnvelope(t, 0.60F));
+            maxCat2 = Math.max(maxCat2, DisasterWaveMath.computeSeismicWaveEnvelope(t, 1.00F));
+            maxCat3 = Math.max(maxCat3, DisasterWaveMath.computeSeismicWaveEnvelope(t, 1.25F));
+            maxCat4 = Math.max(maxCat4, DisasterWaveMath.computeSeismicWaveEnvelope(t, 1.65F));
+        }
+        assertTrue(maxCat1 < maxCat2 && maxCat2 < maxCat3 && maxCat3 < maxCat4 - 0.10F,
+                "Seismic peak envelope must scale strictly across CAT I..IV: "
+                        + maxCat1 + ", " + maxCat2 + ", " + maxCat3 + ", " + maxCat4);
+
+        // 4. Wind carry acceleration is smooth across category thresholds (no abrupt jumps at 0.78 / 1.08 / 1.38)
+        for (float boundary : new float[]{0.78F, 1.08F, 1.38F}) {
+            double below = DisasterWaveMath.computeWindCarryAccel(boundary - 0.005F, 1.15F, false, false, true);
+            double above = DisasterWaveMath.computeWindCarryAccel(boundary + 0.005F, 1.15F, false, false, true);
+            assertTrue(Math.abs(above - below) / Math.max(1.0E-4D, below) < 0.08D,
+                    "Wind carry must be continuous across threshold " + boundary + ": " + below + " vs " + above);
+        }
+
+        // 5. NBT round-trip for new evolution fields + legacy NBT backward compatibility
+        var inst = new PlanetaryDisasterSavedData.ActiveDisasterInstance(
+                GCDisasters.DUST_ELECTROSTATIC_STORM.location(),
+                DisasterSeverity.HIGH,
+                DisasterPhase.ACTIVE,
+                0, 400, 1200, 2400, false, 424242L, 0.64F, true
+        );
+        inst.targetIntensityScale = 1.22F;
+        inst.subsiding = true;
+        inst.nextEvolutionTick = 777;
+        var tag = inst.save();
+        var loaded = PlanetaryDisasterSavedData.ActiveDisasterInstance.load(tag);
+        assertNotNull(loaded);
+        assertTrue(loaded.dynamicEvolution);
+        assertTrue(loaded.subsiding);
+        assertEquals(1.22F, loaded.targetIntensityScale, 1.0E-4F);
+        assertEquals(777, loaded.nextEvolutionTick);
+
+        tag.remove("targetScale");
+        tag.remove("dynEvo");
+        tag.remove("subsiding");
+        tag.remove("nextEvoTick");
+        var legacy = PlanetaryDisasterSavedData.ActiveDisasterInstance.load(tag);
+        assertNotNull(legacy);
+        assertTrue(legacy.dynamicEvolution, "Legacy natural storm should default dynamicEvolution=true");
+        assertEquals(legacy.intensityScale, legacy.targetIntensityScale, 1.0E-4F);
     }
 }
