@@ -36,21 +36,30 @@ public final class DisasterWaveMath {
     }
 
     /**
-     * Computes realistic Apollo PSE / InSight SEIS seismic wave amplitude in {@code [0.0, 1.0]}:
-     * brief sharp P-wave arrival (0..60t) followed by rolling S-wave swells.
+     * Computes realistic Apollo PSE / InSight SEIS seismic wave amplitude in {@code [0.0, 0.98]}:
+     * brief sharp P-wave arrival (0..60t) followed by multi-harmonic S-wave / surface-wave packets
+     * that scale smoothly from mild {@code CAT I} tremors to violent {@code CAT IV} mainshocks
+     * without flat-top clipping.
      */
     public static float computeSeismicWaveEnvelope(int elapsedActiveTicks, float baseShakeIntensity) {
         if (baseShakeIntensity <= 0.01F || elapsedActiveTicks < 0) {
             return 0.0F;
         }
+        // Unclipped non-linear peak mapping: CAT I (~0.60) -> 0.36, CAT II (~1.00) -> 0.58,
+        // CAT III (~1.25) -> 0.78, CAT IV (~1.65) -> 0.98 (trauma^2: 0.13 -> 0.34 -> 0.61 -> 0.96)
+        float norm = Mth.clamp((baseShakeIntensity - 0.45F) / 1.20F, 0.0F, 1.0F);
+        float peakAmp = Mth.lerp((float) Math.pow(norm, 1.08D), 0.30F, 0.98F);
         if (elapsedActiveTicks < 60) {
             float t = elapsedActiveTicks / 60.0F;
-            return Mth.clamp(baseShakeIntensity * (0.28F + 0.36F * Mth.sin(t * Mth.PI)), 0.0F, 0.95F);
+            return Mth.clamp(peakAmp * (0.26F + 0.38F * Mth.sin(t * Mth.PI)), 0.0F, 0.98F);
         }
         float cycleSec = (elapsedActiveTicks - 60) * 0.05F;
-        float swell = 0.5F + 0.5F * Mth.sin(cycleSec * 0.74F);
-        float pulse = swell * swell * swell;
-        return Mth.clamp(baseShakeIntensity * (0.14F + 0.70F * pulse), 0.0F, 0.95F);
+        // Dual-harmonic non-metronomic wave packet envelope
+        float h1 = 0.5F + 0.5F * Mth.sin(cycleSec * 0.74F);
+        float h2 = 0.5F + 0.5F * Mth.sin(cycleSec * 1.63F + 1.2F);
+        float packet = 0.65F * h1 + 0.35F * h2;
+        float pulse = packet * packet * (0.45F + 0.55F * packet);
+        return Mth.clamp(peakAmp * (0.14F + 0.86F * pulse), 0.0F, 0.98F);
     }
 
     /**
@@ -62,9 +71,9 @@ public final class DisasterWaveMath {
     }
 
     /**
-     * Smooth per-tick (20 Hz) horizontal aerodynamic wind acceleration shared by client prediction
-     * and server entity drag. Overcomes vanilla ground friction smoothly in CAT III..IV gusts so
-     * strong storms physically slide and carry unbraced players downwind with zero rubberbanding.
+     * Smooth continuous per-tick (20 Hz) horizontal aerodynamic wind acceleration shared by client
+     * prediction and server entity drag. Uses a smooth power curve across {@code intensityScale}
+     * ({@code 0.55..1.65}) so organic storm escalation has zero abrupt category-threshold cliffs.
      */
     public static double computeWindCarryAccel(
             float intensityScale,
@@ -73,43 +82,97 @@ public final class DisasterWaveMath {
             boolean windbreak,
             boolean onGround
     ) {
-        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
-        double base = switch (cat) {
-            case CAT_IV -> 0.088D;
-            case CAT_III -> 0.056D;
-            case CAT_II -> 0.028D;
-            case CAT_I -> 0.011D;
-        };
+        float norm = Mth.clamp((intensityScale - DisasterIntensityCategory.MIN_SCALE) / 1.10F, 0.0F, 1.0F);
+        // Continuous aerodynamic drag ~ v^2: CAT I ~0.010, CAT II ~0.032, CAT III ~0.062, CAT IV ~0.112
+        double base = 0.008D + 0.104D * Math.pow(norm, 1.65D);
         // Non-linear gust surge: lull is calmer, peak gust sweeps hard
-        double gustBoost = Math.pow(Mth.clamp(gustFactor, 0.55F, 1.45F), 1.35D);
+        double gustBoost = Math.pow(Mth.clamp(gustFactor, 0.55F, 1.45F), 1.40D);
         double accel = base * gustBoost;
         if (crouched) {
-            accel *= 0.35D;
+            accel *= 0.34D;
         }
         if (windbreak) {
-            accel *= 0.22D;
+            accel *= 0.20D;
         }
         if (!onGround) {
             accel *= 0.46D;
         }
-        return Mth.clamp(accel, 0.0D, 0.135D);
+        return Mth.clamp(accel, 0.0D, 0.175D);
     }
 
     /**
-     * Maximum safe horizontal wind-carried velocity per tick for {@code CAT I..IV}.
+     * Continuous maximum safe horizontal wind-carried velocity per tick across {@code CAT I..IV}.
      */
     public static double computeWindMaxSpeed(float intensityScale) {
-        return switch (DisasterIntensityCategory.fromScale(intensityScale)) {
-            case CAT_IV -> 0.58D;
-            case CAT_III -> 0.46D;
-            case CAT_II -> 0.34D;
-            case CAT_I -> 0.22D;
+        float norm = Mth.clamp((intensityScale - DisasterIntensityCategory.MIN_SCALE) / 1.10F, 0.0F, 1.0F);
+        return Mth.lerp(norm, 0.20F, 0.70F);
+    }
+
+    /**
+     * Pure Markov storm evolution step outcome: target intensity scale, whether the storm is now
+     * in gravitational decay ({@code subsiding}), and whether a faint CAT I storm should dissipate early.
+     */
+    public record StormEvolutionStep(float nextTargetScale, boolean subsiding, boolean dissipateSoon) {
+    }
+
+    /**
+     * Computes the next organic storm evolution step from the current tier ({@code 1..4}) and
+     * difficulty severity multiplier ({@code ~0.65 Easy, 1.0 Normal, 1.35 Hardcore}).
+     * <p>
+     * Guarantees realistic planetary meteorology: storms begin at {@code CAT I} and step at most one
+     * category per cycle (escalating, holding peak stasis, or subsiding/dissipating naturally).
+     */
+    public static @NotNull StormEvolutionStep rollNextStormEvolution(
+            @NotNull RandomSource rng,
+            float currentTargetScale,
+            boolean currentlySubsiding,
+            float difficultySeverityScale
+    ) {
+        int curTier = DisasterIntensityCategory.fromScale(currentTargetScale).tier();
+        float diffBias = Mth.clamp(difficultySeverityScale, 0.55F, 1.50F);
+
+        if (currentlySubsiding) {
+            if (curTier <= 1) {
+                return new StormEvolutionStep(DisasterIntensityCategory.MIN_SCALE, true, true);
+            }
+            float nextScale = DisasterIntensityCategory.sampleScaleForTier(rng, curTier - 1);
+            return new StormEvolutionStep(nextScale, true, false);
+        }
+
+        float roll = rng.nextFloat();
+        float escalateChance = switch (curTier) {
+            case 1 -> Mth.clamp(0.54F * (0.82F + 0.18F * diffBias), 0.35F, 0.72F);
+            case 2 -> Mth.clamp(0.44F * (0.76F + 0.24F * diffBias), 0.24F, 0.64F);
+            case 3 -> Mth.clamp(0.32F * (0.68F + 0.32F * diffBias), 0.14F, 0.52F);
+            default -> 0.0F;
         };
+        float holdChance = switch (curTier) {
+            case 1 -> 0.22F;
+            case 2 -> 0.30F;
+            case 3 -> 0.34F;
+            default -> Mth.clamp(0.42F * (0.85F + 0.15F * diffBias), 0.30F, 0.55F);
+        };
+
+        if (roll < escalateChance && curTier < 4) {
+            float nextScale = DisasterIntensityCategory.sampleScaleForTier(rng, curTier + 1);
+            return new StormEvolutionStep(nextScale, false, false);
+        }
+        if (roll < escalateChance + holdChance) {
+            // Subtle organic fluctuation inside the same category
+            float drifted = DisasterIntensityCategory.sampleScaleForTier(rng, curTier);
+            return new StormEvolutionStep(drifted, false, false);
+        }
+        // Begin subsiding (or fizzle out if still a weak CAT I squall)
+        if (curTier <= 1) {
+            return new StormEvolutionStep(DisasterIntensityCategory.MIN_SCALE, true, true);
+        }
+        float nextScale = DisasterIntensityCategory.sampleScaleForTier(rng, curTier - 1);
+        return new StormEvolutionStep(nextScale, true, false);
     }
 
     /**
      * Horizontal crater radius in blocks for meteor size class {@code 1..7}.
-     * Size 1 -> R=2 (4m), Size 3 -> R=4 (8m), Size 5 -> R=6 (12m), Size 7 -> R=8 (16m).
+     * {@code Size 1 -> R=2 (4m), Size 3 -> R=4 (8m), Size 5 -> R=6 (12m), Size 7 -> R=8 (16m)}.
      */
     public static int computeMeteorCraterRadius(int size) {
         return Mth.clamp(1 + size, 2, 8);

@@ -95,6 +95,9 @@ public enum DisasterIntensityCategory {
     }
 
     public static float clampScale(float scale) {
+        if (!Float.isFinite(scale)) {
+            return 1.0F;
+        }
         return Mth.clamp(scale, MIN_SCALE, MAX_SCALE);
     }
 
@@ -109,6 +112,27 @@ public enum DisasterIntensityCategory {
             return CAT_II;
         }
         return CAT_I;
+    }
+
+    /**
+     * Rolls an initial {@code CAT I} onset intensity scale in {@code [0.56, 0.70]} so natural
+     * planetary disasters always begin gently and escalate organically instead of spawning in CAT IV.
+     */
+    public static float rollInitialCatIScale(@NotNull RandomSource rng) {
+        return 0.56F + rng.nextFloat() * 0.14F;
+    }
+
+    /**
+     * Samples a realistic continuous intensity scale inside a specific category tier ({@code 1..4}).
+     */
+    public static float sampleScaleForTier(@NotNull RandomSource rng, int tier) {
+        DisasterIntensityCategory cat = switch (Mth.clamp(tier, 1, 4)) {
+            case 1 -> CAT_I;
+            case 2 -> CAT_II;
+            case 3 -> CAT_III;
+            default -> CAT_IV;
+        };
+        return cat.minScale + rng.nextFloat() * (cat.maxScale - cat.minScale);
     }
 
     /**

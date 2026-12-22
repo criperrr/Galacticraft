@@ -93,11 +93,21 @@ public final class EnvironmentHudOverlay {
     private static Component cachedRadComp = Component.empty();
     private static Component cachedDoseComp = Component.empty();
 
+    // Zero-alloc cached disaster banner text rebuilt only when payload, difficulty, or HUD mode changes
+    private static dev.galacticraft.mod.network.s2c.DisasterSyncPayload cachedDisasterPayload = null;
+    private static GCModDifficulty cachedDisasterDifficulty = null;
+    private static GCModDifficulty.HudMode cachedDisasterMode = null;
+    private static Component cachedDisasterLabel = Component.empty();
+
     private EnvironmentHudOverlay() {
     }
 
     public static void reset() {
         cachedPayload = null;
+        cachedDisasterPayload = null;
+        cachedDisasterDifficulty = null;
+        cachedDisasterMode = null;
+        cachedDisasterLabel = Component.empty();
     }
 
     private static void ensureCachedText(@NotNull PlayerEnvironmentSyncPayload data) {
@@ -145,7 +155,7 @@ public final class EnvironmentHudOverlay {
         dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
                 dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLatest();
         if (disaster != null && disaster.hasDisaster()) {
-            renderDisasterBanner(graphics, mc.font, disaster, mode, screenW, animSeconds);
+            renderDisasterBanner(graphics, mc.font, disaster, difficulty, mode, screenW, animSeconds);
         }
 
         if (!ClientEnvironmentState.shouldShowHud()) {
@@ -180,6 +190,7 @@ public final class EnvironmentHudOverlay {
             @NotNull GuiGraphics graphics,
             @NotNull Font font,
             @NotNull dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster,
+            @NotNull GCModDifficulty difficulty,
             @NotNull GCModDifficulty.HudMode mode,
             int screenW,
             float animSeconds
@@ -195,39 +206,62 @@ public final class EnvironmentHudOverlay {
         boolean pulse = phase == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE
                 && (cat.tier() >= 3 || severity == dev.galacticraft.api.disaster.DisasterSeverity.EXTREME)
                 && GCGuiAnimator.pulse(animSeconds, 4.0F) > 0.5F;
-        Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
-        int secs = Math.max(1, disaster.ticksRemaining() / 20);
-        Component label;
-        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
-            label = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ")
-                    + cat.badgeLabel() + " " + name.getString());
-        } else {
-            String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
-                    ? "hud.galacticraft.disaster.warning"
-                    : "hud.galacticraft.disaster.active";
-            Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
-                    ? "hud.galacticraft.disaster.sat"
-                    : "hud.galacticraft.disaster.local");
-            label = Component.translatable(key, name, secs)
-                    .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
+        // Hardcore rule: NEVER reveal storm timer or countdown progress, regardless of Sensor Goggles!
+        boolean hideTimer = difficulty == GCModDifficulty.HARDCORE;
+        if (cachedDisasterPayload != disaster || cachedDisasterDifficulty != difficulty || cachedDisasterMode != mode) {
+            cachedDisasterPayload = disaster;
+            cachedDisasterDifficulty = difficulty;
+            cachedDisasterMode = mode;
+            Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
+            if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
+                cachedDisasterLabel = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ")
+                        + cat.badgeLabel() + " " + name.getString());
+            } else if (hideTimer) {
+                String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
+                        ? "hud.galacticraft.disaster.warning.notimer"
+                        : "hud.galacticraft.disaster.active.notimer";
+                Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
+                        ? "hud.galacticraft.disaster.sat"
+                        : "hud.galacticraft.disaster.local");
+                cachedDisasterLabel = Component.translatable(key, name)
+                        .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
+            } else {
+                int secs = Math.max(1, disaster.ticksRemaining() / 20);
+                String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
+                        ? "hud.galacticraft.disaster.warning"
+                        : "hud.galacticraft.disaster.active";
+                Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
+                        ? "hud.galacticraft.disaster.sat"
+                        : "hud.galacticraft.disaster.local");
+                cachedDisasterLabel = Component.translatable(key, name, secs)
+                        .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
+            }
         }
+        Component label = cachedDisasterLabel;
         int pillW = Math.max(146, Math.min(294, font.width(label) + 24));
         int x = (screenW - pillW) / 2;
         int y = 6;
         drawPill(graphics, x, y, pillW, 19, accent, true, pulse);
         GCGuiTheme.drawScaledText(graphics, font, label, x + pillW / 2, y + 4, accent, 0.72F, 1, pillW - 12);
 
-        // Progress / countdown bar along the bottom edge of the OLED banner
-        float frac = disaster.totalTicks() > 0
-                ? Mth.clamp((float) disaster.ticksRemaining() / (float) disaster.totalTicks(), 0.0F, 1.0F)
-                : 0.0F;
         int barX = x + 5;
         int barY = y + 15;
         int barW = pillW - 10;
         graphics.fill(barX, barY, barX + barW, barY + 2, 0x70101824);
-        int fillW = Math.round(barW * frac);
-        if (fillW > 0) {
-            graphics.fill(barX, barY, barX + fillW, barY + 2, accent);
+        if (hideTimer) {
+            // Live activity sweep indicator (conveys storm intensity without leaking remaining duration)
+            int segW = Math.max(18, Math.round(barW * (0.18F + 0.10F * cat.tier())));
+            float sweep = 0.5F + 0.5F * Mth.sin(animSeconds * (2.6F + 0.65F * cat.tier()));
+            int segX = barX + Math.round((barW - segW) * sweep);
+            graphics.fill(segX, barY, segX + segW, barY + 2, accent);
+        } else {
+            float frac = disaster.totalTicks() > 0
+                    ? Mth.clamp((float) disaster.ticksRemaining() / (float) disaster.totalTicks(), 0.0F, 1.0F)
+                    : 0.0F;
+            int fillW = Math.round(barW * frac);
+            if (fillW > 0) {
+                graphics.fill(barX, barY, barX + fillW, barY + 2, accent);
+            }
         }
     }
 

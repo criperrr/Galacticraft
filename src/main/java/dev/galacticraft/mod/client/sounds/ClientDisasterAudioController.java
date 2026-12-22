@@ -92,11 +92,12 @@ public final class ClientDisasterAudioController {
         if (mc.player == null || mc.getSoundManager() == null) {
             return;
         }
+        double maxAudioDist = 148.0D + scale * 16.0D; // Up to ~260m for giant size-7 meteors!
         double dist = mc.player.distanceToSqr(x, y, z);
-        if (dist > 128.0D * 128.0D) {
+        if (dist > maxAudioDist * maxAudioDist) {
             return;
         }
-        float atten = (float) Mth.clamp(1.0D - Math.sqrt(dist) / (128.0D + scale * 12.0D), 0.15D, 1.0D);
+        float atten = (float) Mth.clamp(1.0D - Math.sqrt(dist) / maxAudioDist, 0.14D, 1.0D);
         float vol = Mth.clamp((0.55F + scale * 0.09F) * atten, 0.12F, 0.98F);
         float pitch = Mth.clamp(1.08F - scale * 0.075F, 0.55F, 1.12F);
         mc.getSoundManager().play(new OneShotDisasterSound(GCSounds.DISASTER_IMPACT_THUD, vol, pitch));
@@ -148,6 +149,15 @@ public final class ClientDisasterAudioController {
         }
 
         DisasterVisualProfile.AudioLoopKind desiredKind = profile.audioKind();
+        boolean isActive = data != null && data.hasDisaster()
+                && dev.galacticraft.api.disaster.DisasterPhase.byId(data.phaseOrdinal()) == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE;
+        // Never drone earthquake rumble or acid sizzle during WARNING before arrival!
+        if (!isActive && (desiredKind == DisasterVisualProfile.AudioLoopKind.QUAKE_RUMBLE
+                || desiredKind == DisasterVisualProfile.AudioLoopKind.ACID_SIZZLE)) {
+            stopActiveLoop();
+            return;
+        }
+
         if (activeLoop == null || activeKind != desiredKind || !mc.getSoundManager().isActive(activeLoop)) {
             stopActiveLoop();
             SoundEvent sound = soundForKind(desiredKind);
@@ -167,19 +177,38 @@ public final class ClientDisasterAudioController {
                 : Mth.lerp(shelterFactor, 1.0F, 0.22F);
 
         float baseGain = switch (desiredKind) {
-            case DUST_WIND -> 0.58F;
-            case CRYO_WIND -> 0.50F;
-            case QUAKE_RUMBLE -> 0.68F;
-            case CME_HUM -> 0.42F;
-            case ACID_SIZZLE -> 0.54F;
+            case DUST_WIND -> 0.72F;
+            case CRYO_WIND -> 0.66F;
+            case QUAKE_RUMBLE -> 0.84F;
+            case CME_HUM -> 0.54F;
+            case ACID_SIZZLE -> 0.68F;
             default -> 0.0F;
         };
 
-        float catGain = Mth.clamp(0.70F + 0.30F * intensityScale, 0.55F, 1.30F);
-        float targetVol = Mth.clamp(baseGain * catGain * intensity * shelterGain * Mth.clamp(gustFactor, 0.75F, 1.25F), 0.01F, 0.98F);
-        float targetPitch = profile.audioStructuralConduction()
-                ? Mth.clamp(0.86F + intensity * 0.12F + (intensityScale - 1.0F) * 0.08F, 0.75F, 1.18F)
-                : Mth.clamp(Mth.lerp(shelterFactor, 0.90F + (gustFactor - 1.0F) * 0.26F + (intensityScale - 1.0F) * 0.08F, 0.72F), 0.64F, 1.28F);
+        float norm = Mth.clamp((intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        // Wide dynamic range: CAT I soft whisper (~0.34x) -> CAT IV roaring superstorm (~1.24x) with gust headroom
+        float catGain = Mth.lerp((float) Math.pow(norm, 1.25D), 0.34F, 1.24F);
+        float targetVol;
+        float targetPitch;
+        if (desiredKind == DisasterVisualProfile.AudioLoopKind.QUAKE_RUMBLE) {
+            // Phase-lock earthquake audio directly to the seismic P/S-wave envelope (never wind gusts!)
+            float seismic = dev.galacticraft.mod.disaster.DisasterWaveMath.computeSeismicWaveEnvelope(
+                    dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLocalElapsedActiveTicks(),
+                    data != null ? data.shakeIntensity() : 0.8F
+            );
+            float waveMod = 0.25F + 0.90F * seismic;
+            targetVol = Mth.clamp(baseGain * catGain * intensity * shelterGain * waveMod, 0.01F, 0.98F);
+            // Deeper sub-bass rumble as earthquake escalates from CAT I -> CAT IV
+            targetPitch = Mth.clamp(Mth.lerp(norm, 0.96F, 0.70F) + seismic * 0.08F, 0.64F, 1.06F);
+        } else {
+            float gustMod = desiredKind == DisasterVisualProfile.AudioLoopKind.CME_HUM
+                    ? (0.88F + 0.22F * Mth.sin((mc.level != null ? mc.level.getGameTime() : 0L) * 0.08F))
+                    : Mth.clamp(gustFactor, 0.70F, 1.32F);
+            targetVol = Mth.clamp(baseGain * catGain * intensity * shelterGain * gustMod, 0.01F, 0.98F);
+            targetPitch = profile.audioStructuralConduction()
+                    ? Mth.clamp(0.84F + intensity * 0.14F + norm * 0.16F, 0.74F, 1.22F)
+                    : Mth.clamp(Mth.lerp(shelterFactor, 0.86F + (gustFactor - 1.0F) * 0.30F + norm * 0.18F, 0.70F), 0.62F, 1.36F);
+        }
         activeLoop.updateTargets(targetVol, targetPitch);
     }
 

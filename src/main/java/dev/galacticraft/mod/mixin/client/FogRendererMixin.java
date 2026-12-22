@@ -107,7 +107,9 @@ public class FogRendererMixin {
                             0.0F,
                             0.96F
                     );
-                    // Modulate dust/ice/acid fog by planetary daylight so midnight storms stay dark & natural
+                    // Modulate dust/ice/acid fog by planetary daylight; in severe CAT III-IV Martian dust
+                    // storms (optical depth tau > 6), darken midday skies toward authentic sepia twilight,
+                    // while cryogenic blizzards preserve bright diffuse ganzfeld whiteout scattering.
                     float dayLight = 1.0F;
                     if (!profile.fogEmissive()) {
                         float celestialAngle = clientLevel.getTimeOfDay(partialTicks);
@@ -117,7 +119,15 @@ public class FogRendererMixin {
                                 1.0F
                         );
                         dayLight = net.minecraft.util.Mth.lerp(starBright, 1.0F, 0.24F);
+                        if (profile == dev.galacticraft.mod.client.disaster.DisasterVisualProfile.DUST_STORM && catScale > 1.05F) {
+                            float tauDarken = net.minecraft.util.Mth.clamp((catScale - 1.05F) * 0.70F, 0.0F, 0.42F) * disasterIntensity * (1.0F - 0.45F * shelter);
+                            dayLight *= (1.0F - tauDarken);
+                        } else if (profile == dev.galacticraft.mod.client.disaster.DisasterVisualProfile.ACID_STORM && catScale > 1.05F) {
+                            float cloudDarken = net.minecraft.util.Mth.clamp((catScale - 1.05F) * 0.45F, 0.0F, 0.28F) * disasterIntensity * (1.0F - 0.45F * shelter);
+                            dayLight *= (1.0F - cloudDarken);
+                        }
                     }
+                    dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.setLastDayLight(dayLight);
                     float flash = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFlashBrightness() * 0.25F;
                     float tr = net.minecraft.util.Mth.clamp(profile.fogR() * dayLight + flash, 0.0F, 1.0F);
                     float tg = net.minecraft.util.Mth.clamp(profile.fogG() * dayLight + flash, 0.0F, 1.0F);
@@ -230,12 +240,10 @@ public class FogRendererMixin {
                                 ? 1.0F
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
-                        float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
                         float viewBlocks = Math.max(64.0F, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0F);
-                        float outdoorStart = net.minecraft.util.Mth.clamp(viewBlocks * profile.fogStartFractionOutdoor() * fogDistScale, 0.5F, 12.0F);
                         float targetStart = fogMode == FogRenderer.FogMode.FOG_SKY
                                 ? 0.0F
-                                : net.minecraft.util.Mth.lerp(shelter, outdoorStart, effectiveStart);
+                                : dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.computeStormFogStartBlocks(profile, viewBlocks, shelter);
                         float lerpedStart = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveStart, targetStart);
                         effectiveStart = Math.min(effectiveStart, lerpedStart);
                     }
@@ -286,14 +294,9 @@ public class FogRendererMixin {
                                 ? 1.0F
                                 : net.minecraft.util.Mth.clamp((float) ((Constant.ATMOSPHERE_FADE_START - playerY) / 80.0D), 0.0F, 1.0F);
                         float shelter = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
-                        float fogDistScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getFogDistanceScale();
-                        // Scale storm fog to player render distance + CAT I..IV intensity (CAT I wide ~115-145m,
-                        // CAT IV intense ~36-58m whiteout/dustwall seamlessly sealed by the overcast sky dome!)
-                        float rawOutdoorEnd = effectiveEnd * profile.fogEndFractionOutdoor() * fogDistScale;
-                        float outdoorEnd = net.minecraft.util.Mth.clamp(rawOutdoorEnd, Math.min(effectiveEnd, 34.0F), Math.min(effectiveEnd, 148.0F));
-                        float targetEnd = net.minecraft.util.Mth.lerp(shelter, outdoorEnd, effectiveEnd);
+                        float targetEnd = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.computeStormFogEndBlocks(profile, effectiveEnd, shelter);
                         float lerpedEnd = net.minecraft.util.Mth.lerp(disasterIntensity * altFade, effectiveEnd, targetEnd);
-                        effectiveEnd = Math.min(effectiveEnd, Math.max(Math.min(effectiveEnd, 32.0F), lerpedEnd));
+                        effectiveEnd = Math.min(effectiveEnd, Math.max(11.0F, lerpedEnd));
                     }
                 }
                 return effectiveEnd;

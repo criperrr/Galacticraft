@@ -154,22 +154,34 @@ public final class GCDisasterCommand {
             );
             return Command.SINGLE_SUCCESS;
         }
+        boolean hideTimer = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(level).getDifficulty()
+                == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE && source.isPlayer();
         for (DisasterSnapshot snap : all) {
             float scale = PlanetaryDisasterManager.getInstanceIntensityScale(level, snap.disasterId());
             DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(scale);
             int sec = Math.max(1, snap.ticksRemaining() / 20);
             source.sendSuccess(
-                    () -> Component.literal(String.format(
-                                    Locale.ROOT,
-                                    "[%s] %s (%s %.2fx, %s) - %ds remaining (orbital=%s)",
-                                    snap.phase().name(),
-                                    snap.disasterId(),
-                                    cat.badgeLabel(),
-                                    scale,
-                                    snap.severity().name(),
-                                    sec,
-                                    snap.orbitalEnhancedForecast()
-                            ))
+                    () -> Component.literal(hideTimer
+                                    ? String.format(
+                                            Locale.ROOT,
+                                            "[%s] %s (%s, %s) (orbital=%s)",
+                                            snap.phase().name(),
+                                            snap.disasterId(),
+                                            cat.badgeLabel(),
+                                            snap.severity().name(),
+                                            snap.orbitalEnhancedForecast()
+                                    )
+                                    : String.format(
+                                            Locale.ROOT,
+                                            "[%s] %s (%s %.2fx, %s) - %ds remaining (orbital=%s)",
+                                            snap.phase().name(),
+                                            snap.disasterId(),
+                                            cat.badgeLabel(),
+                                            scale,
+                                            snap.severity().name(),
+                                            sec,
+                                            snap.orbitalEnhancedForecast()
+                                    ))
                             .withStyle(cat.chatColor()),
                     false
             );

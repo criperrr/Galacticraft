@@ -611,10 +611,16 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("message.galacticraft.em_shielding.installed", "Blindagem EM instalada: máquina agora imune a surtos eletromagnéticos.");
         builder.add("message.galacticraft.em_shielding.already_installed", "Esta máquina já possui Blindagem EM instalada.");
         builder.add("message.galacticraft.disaster.warning", "[ALERTA] %s detectado! Chegada em %ss.");
+        builder.add("message.galacticraft.disaster.warning.notimer", "[ALERTA] %s detectado!");
         builder.add("message.galacticraft.disaster.started", "[DESASTRE] %s está ATIVO! Duração estimada: %ss.");
+        builder.add("message.galacticraft.disaster.started.notimer", "[DESASTRE] %s está ATIVO!");
+        builder.add("message.galacticraft.disaster.escalated", "[ESCALADA] %s intensificou-se para %s!");
+        builder.add("message.galacticraft.disaster.subsiding", "[ATUALIZAÇÃO] %s enfraqueceu para %s.");
         builder.add("message.galacticraft.disaster.ended", "[NORMALIZADO] %s dissipou-se.");
         builder.add("hud.galacticraft.disaster.warning", "ALERTA: %s (%ss)");
+        builder.add("hud.galacticraft.disaster.warning.notimer", "ALERTA: %s");
         builder.add("hud.galacticraft.disaster.active", "ATIVO: %s (%ss)");
+        builder.add("hud.galacticraft.disaster.active.notimer", "ATIVO: %s");
         builder.add("hud.galacticraft.disaster.sat", "SAT");
         builder.add("hud.galacticraft.disaster.local", "LOC");
         builder.add("disaster.galacticraft.dust_electrostatic_storm", "Tempestade de Poeira Eletrostática");

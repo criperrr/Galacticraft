@@ -2779,10 +2779,16 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("message.galacticraft.em_shielding.installed", "EM Shielding Upgrade installed: machine is now immune to grid surges.");
         this.add("message.galacticraft.em_shielding.already_installed", "This machine already has EM Shielding installed.");
         this.add("message.galacticraft.disaster.warning", "[ALERT] Incoming %s detected! Impact in %ss.");
+        this.add("message.galacticraft.disaster.warning.notimer", "[ALERT] Incoming %s detected!");
         this.add("message.galacticraft.disaster.started", "[DISASTER] %s is now ACTIVE! Estimated duration: %ss.");
+        this.add("message.galacticraft.disaster.started.notimer", "[DISASTER] %s is now ACTIVE!");
+        this.add("message.galacticraft.disaster.escalated", "[ESCALATION] %s intensified to %s!");
+        this.add("message.galacticraft.disaster.subsiding", "[UPDATE] %s is weakening to %s.");
         this.add("message.galacticraft.disaster.ended", "[ALL CLEAR] %s has subsided.");
         this.add("hud.galacticraft.disaster.warning", "WARNING: %s (%ss)");
+        this.add("hud.galacticraft.disaster.warning.notimer", "WARNING: %s");
         this.add("hud.galacticraft.disaster.active", "ACTIVE: %s (%ss)");
+        this.add("hud.galacticraft.disaster.active.notimer", "ACTIVE: %s");
         this.add("hud.galacticraft.disaster.sat", "SAT");
         this.add("hud.galacticraft.disaster.local", "LOC");
         this.add("disaster.galacticraft.dust_electrostatic_storm", "Electrostatic Dust Storm");

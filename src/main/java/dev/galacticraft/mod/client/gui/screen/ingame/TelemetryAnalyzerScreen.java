@@ -140,7 +140,12 @@ public class TelemetryAnalyzerScreen extends GCMachineScreen<TelemetryAnalyzerBl
             boolean activeEvt = this.menu.getForecastPhaseOrdinal() == 2;
             col = activeEvt ? GCGuiTheme.CORAL : GCGuiTheme.AMBER;
             String satTag = this.menu.getForecastOrbitalFlag() > 0 ? "SAT" : "LOCAL";
-            readout = (activeEvt ? "ALERT ACTIVE " : "FORECAST ") + this.menu.getForecastEtaSeconds() + "s [" + satTag + "]";
+            boolean hideTimer = dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
+                    == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE
+                    || this.menu.getForecastEtaSeconds() < 0;
+            readout = hideTimer
+                    ? (activeEvt ? "ALERT ACTIVE [" : "FORECAST [") + satTag + "]"
+                    : (activeEvt ? "ALERT ACTIVE " : "FORECAST ") + this.menu.getForecastEtaSeconds() + "s [" + satTag + "]";
         } else if (this.menu.getLastSpAwarded() > 0) {
             ResearchDomain[] doms = ResearchDomain.values();
             ResearchDomain dom = doms[Math.floorMod(this.menu.getLastDomainOrdinal(), doms.length)];

@@ -61,6 +61,7 @@ import org.jetbrains.annotations.Nullable;
 @Environment(EnvType.CLIENT)
 public final class ClientDisasterAtmosphere {
     private static final BlockPos.MutableBlockPos SCRATCH_POS = new BlockPos.MutableBlockPos();
+    private static final int[][] ROOF_SAMPLE_OFFSETS = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
 
     private static @Nullable DisasterSyncPayload latest;
     private static DisasterVisualProfile activeProfile = DisasterVisualProfile.NONE;
@@ -78,6 +79,7 @@ public final class ClientDisasterAtmosphere {
     private static float lastFogR = 0.5F;
     private static float lastFogG = 0.5F;
     private static float lastFogB = 0.5F;
+    private static float lastDayLight = 1.0F;
     private static int localElapsedActiveTicks = 0;
     private static double surfaceAnchorY = 72.0D;
     private static int tickCounter = 0;
@@ -97,10 +99,16 @@ public final class ClientDisasterAtmosphere {
         lastPhase = incomingPhase;
 
         if (payload.hasDisaster()) {
+            boolean freshStorm = (latest == null || !latest.hasDisaster()
+                    || !latest.disasterId().equals(payload.disasterId())
+                    || smoothedIntensity <= 0.015F);
             latest = payload;
             activeProfile = DisasterVisualProfile.resolve(payload.disasterId(), payload.skyEffectId());
             windAngleRad = payload.windAngleRad();
             windStrength = payload.windStrength();
+            if (freshStorm) {
+                smoothedIntensityScale = DisasterIntensityCategory.clampScale(payload.intensityScale());
+            }
             // Smooth continuous local seismic clock: re-anchor only on phase transition or >3 tick drift
             if (incomingPhase == DisasterPhase.ACTIVE) {
                 if (phaseChanged || Math.abs(localElapsedActiveTicks - payload.elapsedActiveTicks()) > 3) {
@@ -174,12 +182,14 @@ public final class ClientDisasterAtmosphere {
                 }
             }
         } else if (kind == DisasterEventVfxPayload.KIND_DUST_LIGHTNING) {
-            flashBrightness = Math.max(flashBrightness, 0.72F);
+            double dist = Math.sqrt(player.distanceToSqr(payload.x2(), payload.y2(), payload.z2()));
+            float flashAtten = (float) Mth.clamp(1.0D - dist / 140.0D, 0.14D, 1.0D);
+            flashBrightness = Math.max(flashBrightness, 0.78F * flashAtten);
             DisasterCameraShake.addImpulseAt(
                     payload.x2(), payload.y2(), payload.z2(),
                     player.getX(), player.getEyeY(), player.getZ(),
-                    0.34F * Mth.clamp(payload.scale(), 0.7F, 1.4F),
-                    64.0D
+                    0.36F * Mth.clamp(payload.scale(), 0.7F, 1.5F),
+                    72.0D
             );
             ClientDisasterAudioController.playEmArc(payload.x2(), payload.y2(), payload.z2(), payload.scale() * 1.15F);
             if (mc.options.particles().get() != ParticleStatus.MINIMAL) {
@@ -194,7 +204,15 @@ public final class ClientDisasterAtmosphere {
                 }
             }
         } else if (kind == DisasterEventVfxPayload.KIND_ACID_LIGHTNING) {
-            flashBrightness = Math.max(flashBrightness, 0.65F);
+            double dist = Math.sqrt(player.distanceToSqr(payload.x1(), payload.y1(), payload.z1()));
+            float flashAtten = (float) Mth.clamp(1.0D - dist / 150.0D, 0.18D, 1.0D);
+            flashBrightness = Math.max(flashBrightness, 0.72F * flashAtten);
+            DisasterCameraShake.addImpulseAt(
+                    payload.x1(), payload.y1(), payload.z1(),
+                    player.getX(), player.getEyeY(), player.getZ(),
+                    0.30F * Mth.clamp(payload.scale(), 0.7F, 1.5F),
+                    84.0D
+            );
             ClientDisasterAudioController.playDistantThunder(payload.x1(), payload.y1(), payload.z1(), payload.scale());
         }
     }
@@ -297,13 +315,15 @@ public final class ClientDisasterAtmosphere {
 
         DisasterSyncPayload data = latest;
         float targetIntensity = (data != null && data.hasDisaster()) ? Mth.clamp(data.intensity(), 0.0F, 1.0F) : 0.0F;
-        float targetScale = (data != null && data.hasDisaster())
-                ? DisasterIntensityCategory.clampScale(data.intensityScale())
-                : 1.0F;
-        smoothedIntensity = moveTowards(smoothedIntensity, targetIntensity, targetIntensity > smoothedIntensity ? 0.025F : 0.032F);
-        smoothedIntensityScale = Mth.lerp(0.15F, smoothedIntensityScale, targetScale);
+        smoothedIntensity = moveTowards(smoothedIntensity, targetIntensity, targetIntensity > smoothedIntensity ? 0.022F : 0.028F);
+        if (data != null && data.hasDisaster()) {
+            float targetScale = DisasterIntensityCategory.clampScale(data.intensityScale());
+            // Smooth 20 Hz tracking of organic server evolution (zero sudden fog/particle snaps)
+            smoothedIntensityScale = Mth.lerp(0.10F, smoothedIntensityScale, targetScale);
+        }
         if (smoothedIntensity <= 0.002F && targetIntensity <= 0.001F) {
             smoothedIntensity = 0.0F;
+            smoothedIntensityScale = 1.0F;
             activeProfile = DisasterVisualProfile.NONE;
         }
 
@@ -326,10 +346,11 @@ public final class ClientDisasterAtmosphere {
             impactFlashAlpha = 0.0F;
         }
 
-        // Update shelter factor & surface anchor at 4 Hz (zero allocations)
+        // Sample roof/room shelter target at 4 Hz (zero alloc) and smooth shelterFactor at 20 Hz (no airlock stutter!)
         if ((tickCounter % 5) == 0) {
-            updateShelterFactor(level, player);
+            updateShelterTarget(level, player);
         }
+        shelterFactor = moveTowards(shelterFactor, targetShelterFactor, 0.045F);
 
         if (smoothedIntensity > 0.01F) {
             // Subtle ambient electrostatic shimmer in dust/acid/CME storms scaled by intensityScale
@@ -377,14 +398,16 @@ public final class ClientDisasterAtmosphere {
         double dirX = Math.cos(windAngleRad);
         double dirZ = Math.sin(windAngleRad);
         boolean windbreak = hasClientUpwindWindbreak(level, player, dirX, dirZ);
-        double exposure = Mth.clamp(1.0D - shelterFactor, 0.0D, 1.0D) * smoothedIntensity;
+        double onset = Mth.clamp(localElapsedActiveTicks / 60.0D, 0.0D, 1.0D);
+        double forceFactor = Mth.clamp(windStrength / Math.max(0.45F, smoothedIntensityScale * 0.70F), 0.72D, 1.30D);
+        double exposure = Mth.clamp(1.0D - shelterFactor, 0.0D, 1.0D) * smoothedIntensity * onset;
         double accel = DisasterWaveMath.computeWindCarryAccel(
                 smoothedIntensityScale,
                 gustFactor,
                 player.isShiftKeyDown(),
                 windbreak,
                 player.onGround()
-        ) * exposure;
+        ) * exposure * forceFactor;
         if (accel <= 1.0E-4D) {
             return;
         }
@@ -424,7 +447,7 @@ public final class ClientDisasterAtmosphere {
         return level.hasChunk(ux2 >> 4, uz2 >> 4) && level.getBlockState(SCRATCH_POS).canOcclude();
     }
 
-    private static void updateShelterFactor(@NotNull ClientLevel level, @NotNull LocalPlayer player) {
+    private static void updateShelterTarget(@NotNull ClientLevel level, @NotNull LocalPlayer player) {
         int px = Mth.floor(player.getX());
         int py = Mth.floor(player.getEyeY());
         int pz = Mth.floor(player.getZ());
@@ -442,14 +465,12 @@ public final class ClientDisasterAtmosphere {
             AtmosphereState state = AtmosphereState.byOrdinal(room.stateOrdinal());
             if (state == AtmosphereState.SEALED || state == AtmosphereState.REPRESSURIZING) {
                 targetShelterFactor = 1.0F;
-                shelterFactor = moveTowards(shelterFactor, targetShelterFactor, 0.22F);
                 return;
             }
         }
         PlayerEnvironmentSyncPayload env = ClientEnvironmentState.getLatest();
         if (env != null && env.hasFlag(PlayerEnvironmentSyncPayload.FLAG_SHELTERED)) {
             targetShelterFactor = 1.0F;
-            shelterFactor = moveTowards(shelterFactor, targetShelterFactor, 0.22F);
             return;
         }
 
@@ -458,8 +479,7 @@ public final class ClientDisasterAtmosphere {
                 && py < level.getHeight(Heightmap.Types.MOTION_BLOCKING, px, pz);
         if (eyeUnderRoof) {
             int covered = 1;
-            int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
-            for (int[] off : offsets) {
+            for (int[] off : ROOF_SAMPLE_OFFSETS) {
                 int ox = px + off[0];
                 int oz = pz + off[1];
                 if (level.hasChunk(ox >> 4, oz >> 4) && py < level.getHeight(Heightmap.Types.MOTION_BLOCKING, ox, oz)) {
@@ -471,20 +491,49 @@ public final class ClientDisasterAtmosphere {
             SCRATCH_POS.set(px, py, pz);
             targetShelterFactor = !level.canSeeSky(SCRATCH_POS) ? 0.65F : 0.0F;
         }
-        shelterFactor = moveTowards(shelterFactor, targetShelterFactor, 0.18F);
     }
 
     /**
-     * Strong {@code CAT I..IV} and gust fog-density factor applied to render-distance-relative fog
-     * fractions in {@link dev.galacticraft.mod.mixin.client.FogRendererMixin}:
-     * {@code CAT I} stays open and misty (~1.34x), while {@code CAT IV} surges tighten optical depth
-     * dramatically (~0.52x) for a true superstorm whiteout/dustwall feel.
+     * Computes render-distance-independent Beer-Lambert physical optical visibility (in blocks)
+     * across {@code CAT I..IV}: mild {@code CAT I} stays expansive (~105-120m), while brutal
+     * {@code CAT IV} closes tightly to ~13-21m (breathing down to ~11-15m on peak gusts),
+     * identically on 8ch, 16ch, and 32ch render distances. Indoors, visibility stays bounded so
+     * looking through base windows still reveals the storm outside instead of magically clearing it.
      */
-    public static float getFogDistanceScale() {
-        // CAT I (0.55) -> ~1.34, CAT II (1.00) -> ~1.00, CAT III (1.25) -> ~0.81, CAT IV (1.65) -> ~0.52
-        float catFactor = 1.74F - 0.74F * smoothedIntensityScale;
-        float gustFactorAdj = 1.08F - 0.12F * gustFactor;
-        return Mth.clamp(catFactor * gustFactorAdj, 0.44F, 1.42F);
+    public static float computeStormFogEndBlocks(@NotNull DisasterVisualProfile profile, float effectiveEnd, float shelter) {
+        float norm = Mth.clamp((smoothedIntensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        float catIBase;
+        float catIVBase;
+        if (profile == DisasterVisualProfile.CRYO_WAVE) {
+            catIBase = 118.0F;
+            catIVBase = 17.0F;
+        } else if (profile == DisasterVisualProfile.ACID_STORM) {
+            catIBase = 102.0F;
+            catIVBase = 14.5F;
+        } else {
+            catIBase = 108.0F;
+            catIVBase = 15.5F;
+        }
+        // Exponential Beer-Lambert decay (optical depth tau scales steeply in CAT III-IV)
+        float ratio = catIVBase / catIBase;
+        float baseVis = catIBase * (float) Math.pow(ratio, Math.pow(norm, 1.05D));
+        float gustBreath = Mth.clamp(1.16F - 0.22F * gustFactor, 0.80F, 1.14F);
+        float outdoorEnd = Mth.clamp(baseVis * gustBreath, 11.5F, Math.min(138.0F, effectiveEnd * 0.94F));
+        // Inside a sealed habitat/glass dome: keep interiors clear while preserving the raging storm outside windows!
+        float indoorWindowEnd = Math.min(effectiveEnd, Math.max(outdoorEnd * 1.75F, 44.0F));
+        return Mth.lerp(shelter, outdoorEnd, indoorWindowEnd);
+    }
+
+    /**
+     * Computes physical storm fog start distance (in blocks). Outdoors in CAT IV it closes right to
+     * the visor (~0.25-1.2m), while indoors it opens to ~16m so habitat interiors remain 100% crisp.
+     */
+    public static float computeStormFogStartBlocks(@NotNull DisasterVisualProfile profile, float effectiveEnd, float shelter) {
+        float outdoorEnd = computeStormFogEndBlocks(profile, effectiveEnd, 0.0F);
+        float norm = Mth.clamp((smoothedIntensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        float outdoorStart = Mth.clamp(outdoorEnd * Mth.lerp(norm, 0.09F, 0.025F), 0.25F, 10.0F);
+        float indoorStart = Math.min(effectiveEnd * 0.45F, Math.max(12.0F, outdoorEnd * 0.65F));
+        return Mth.lerp(shelter, outdoorStart, indoorStart);
     }
 
     private static float moveTowards(float cur, float target, float step) {
@@ -566,5 +615,13 @@ public final class ClientDisasterAtmosphere {
 
     public static float getLastFogB() {
         return lastFogB;
+    }
+
+    public static void setLastDayLight(float dayLight) {
+        lastDayLight = Mth.clamp(dayLight, 0.18F, 1.0F);
+    }
+
+    public static float getLastDayLight() {
+        return lastDayLight;
     }
 }

@@ -66,6 +66,10 @@ public final class PlanetaryDisasterSavedData extends SavedData {
         public int effectTickCounter;
         public float windAngleRad;
         public float intensityScale;
+        public float targetIntensityScale;
+        public boolean dynamicEvolution;
+        public boolean subsiding;
+        public int nextEvolutionTick;
         public int lastFissureTick = -400;
         public int lastMeteorX = Integer.MIN_VALUE;
         public int lastMeteorZ = Integer.MIN_VALUE;
@@ -81,7 +85,7 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                 boolean forced,
                 long instanceSeed
         ) {
-            this(disasterId, severity, phase, warningTicksRemaining, warningTotalTicks, activeTicksRemaining, activeTotalTicks, forced, instanceSeed, 1.0F);
+            this(disasterId, severity, phase, warningTicksRemaining, warningTotalTicks, activeTicksRemaining, activeTotalTicks, forced, instanceSeed, 1.0F, false);
         }
 
         public ActiveDisasterInstance(
@@ -96,6 +100,22 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                 long instanceSeed,
                 float intensityScale
         ) {
+            this(disasterId, severity, phase, warningTicksRemaining, warningTotalTicks, activeTicksRemaining, activeTotalTicks, forced, instanceSeed, intensityScale, !forced);
+        }
+
+        public ActiveDisasterInstance(
+                @NotNull ResourceLocation disasterId,
+                @NotNull DisasterSeverity severity,
+                @NotNull DisasterPhase phase,
+                int warningTicksRemaining,
+                int warningTotalTicks,
+                int activeTicksRemaining,
+                int activeTotalTicks,
+                boolean forced,
+                long instanceSeed,
+                float intensityScale,
+                boolean dynamicEvolution
+        ) {
             this.disasterId = disasterId;
             this.severity = severity;
             this.phase = phase;
@@ -107,6 +127,10 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             this.instanceSeed = instanceSeed;
             this.windAngleRad = (float) (((instanceSeed & 0xFFFFL) / 65536.0D) * (Math.PI * 2.0D));
             this.intensityScale = DisasterIntensityCategory.clampScale(intensityScale);
+            this.targetIntensityScale = this.intensityScale;
+            this.dynamicEvolution = dynamicEvolution;
+            this.subsiding = false;
+            this.nextEvolutionTick = 220 + (int) (Math.abs(instanceSeed >>> 16) % 140L);
         }
 
         /**
@@ -116,16 +140,17 @@ public final class PlanetaryDisasterSavedData extends SavedData {
         public float computeIntensity() {
             if (this.phase == DisasterPhase.WARNING) {
                 if (this.warningTotalTicks <= 0) {
-                    return 0.25F;
+                    return 0.16F;
                 }
                 float progress = 1.0F - ((float) this.warningTicksRemaining / (float) this.warningTotalTicks);
-                return Math.max(0.05F, Math.min(0.28F, progress * 0.28F));
+                // Quadratic precursor curve: sky/horizon subtly brood only in the final half of WARNING
+                return Math.max(0.02F, Math.min(0.18F, progress * progress * 0.18F));
             }
             if (this.phase == DisasterPhase.ACTIVE) {
                 int total = Math.max(1, this.activeTotalTicks);
-                int elapsed = Math.max(0, total - this.activeTicksRemaining);
+                int elapsed = Math.max(this.effectTickCounter, Math.max(0, total - this.activeTicksRemaining));
                 int rampTicks = Math.min(200, Math.max(20, total / 3));
-                float fadeIn = elapsed < rampTicks ? (0.28F + 0.72F * ((float) elapsed / (float) rampTicks)) : 1.0F;
+                float fadeIn = elapsed < rampTicks ? (0.18F + 0.82F * ((float) elapsed / (float) rampTicks)) : 1.0F;
                 float fadeOut = this.activeTicksRemaining < rampTicks
                         ? ((float) this.activeTicksRemaining / (float) rampTicks)
                         : 1.0F;
@@ -148,6 +173,10 @@ public final class PlanetaryDisasterSavedData extends SavedData {
             tag.putInt("effTick", this.effectTickCounter);
             tag.putFloat("windAngle", this.windAngleRad);
             tag.putFloat("intensityScale", this.intensityScale);
+            tag.putFloat("targetScale", this.targetIntensityScale);
+            tag.putBoolean("dynEvo", this.dynamicEvolution);
+            tag.putBoolean("subsiding", this.subsiding);
+            tag.putInt("nextEvoTick", this.nextEvolutionTick);
             return tag;
         }
 
@@ -157,6 +186,8 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                 return null;
             }
             float scale = tag.contains("intensityScale") ? tag.getFloat("intensityScale") : 1.0F;
+            boolean forced = tag.getBoolean("forced");
+            boolean dynEvo = tag.contains("dynEvo") ? tag.getBoolean("dynEvo") : !forced;
             ActiveDisasterInstance inst = new ActiveDisasterInstance(
                     id,
                     DisasterSeverity.byId(tag.getInt("severity")),
@@ -165,13 +196,21 @@ public final class PlanetaryDisasterSavedData extends SavedData {
                     Math.max(0, tag.getInt("warnTotal")),
                     Math.max(1, tag.getInt("actRem")),
                     Math.max(1, tag.getInt("actTotal")),
-                    tag.getBoolean("forced"),
+                    forced,
                     tag.getLong("seed"),
-                    scale
+                    scale,
+                    dynEvo
             );
             inst.effectTickCounter = Math.max(0, tag.getInt("effTick"));
             if (tag.contains("windAngle")) {
                 inst.windAngleRad = tag.getFloat("windAngle");
+            }
+            if (tag.contains("targetScale")) {
+                inst.targetIntensityScale = DisasterIntensityCategory.clampScale(tag.getFloat("targetScale"));
+            }
+            inst.subsiding = tag.getBoolean("subsiding");
+            if (tag.contains("nextEvoTick")) {
+                inst.nextEvolutionTick = Math.max(0, tag.getInt("nextEvoTick"));
             }
             return inst;
         }

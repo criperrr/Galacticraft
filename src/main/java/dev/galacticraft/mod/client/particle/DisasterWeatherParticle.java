@@ -79,7 +79,8 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
                 this.rCol = 0.82F + this.random.nextFloat() * 0.14F;
                 this.gCol = 0.44F + this.random.nextFloat() * 0.12F;
                 this.bCol = 0.20F + this.random.nextFloat() * 0.08F;
-                this.baseQuadSize = (0.56F + this.random.nextFloat() * 0.68F) * sizeBoost;
+                // Keep billboards crisp & volumetric (0.38..0.82) so close motes never cover half the screen
+                this.baseQuadSize = Mth.clamp((0.38F + this.random.nextFloat() * 0.36F) * sizeBoost, 0.34F, 0.84F);
                 this.quadSize = this.baseQuadSize;
                 this.lifetime = 26 + this.random.nextInt(18);
                 this.gravity = 0.010F;
@@ -94,7 +95,7 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
                 this.rCol = 0.88F + this.random.nextFloat() * 0.12F;
                 this.gCol = 0.95F + this.random.nextFloat() * 0.05F;
                 this.bCol = 1.00F;
-                // Crisp, clearly visible diamond-dust & ice-needle squall crystals (still sleek, never clunky blocks!)
+                // Crisp, clearly visible diamond-dust & ice-needle squall crystals (naturally lit at night!)
                 this.baseQuadSize = (0.105F + this.random.nextFloat() * 0.095F) * sizeBoost;
                 this.quadSize = this.baseQuadSize;
                 this.lifetime = 30 + this.random.nextInt(24);
@@ -104,7 +105,7 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
                 this.roll = this.random.nextFloat() * Mth.TWO_PI;
                 this.oRoll = this.roll;
                 this.rollSpeed = (this.random.nextFloat() - 0.5F) * 0.30F;
-                this.emissive = true;
+                this.emissive = false;
             }
             case ACID_STREAK -> {
                 this.rCol = 0.72F + this.random.nextFloat() * 0.14F;
@@ -171,7 +172,17 @@ public class DisasterWeatherParticle extends TextureSheetParticle {
 
     @Override
     protected int getLightColor(float partialTick) {
-        return this.emissive ? 0xF000F0 : super.getLightColor(partialTick);
+        if (this.emissive) {
+            return 0xF000F0;
+        }
+        int light = super.getLightColor(partialTick);
+        if (this.kind == Kind.CRYO_CRYSTAL) {
+            // Subtle moonlight specular floor (never neon fullbright at pitch-dark midnight)
+            int block = Math.max(4, (light >> 4) & 0xF);
+            int sky = Math.max(6, (light >> 20) & 0xF);
+            return (sky << 20) | (block << 4);
+        }
+        return light;
     }
 
     @Override

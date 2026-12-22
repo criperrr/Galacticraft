@@ -288,6 +288,11 @@ public final class PlanetaryDisasterManager {
                 }
             } else if (inst.phase == DisasterPhase.ACTIVE) {
                 inst.effectTickCounter++;
+                // Subtle natural compass drift so wind streams shift organically over the storm lifecycle
+                inst.windAngleRad += 0.00065F * Mth.sin((inst.effectTickCounter + (inst.instanceSeed & 0xFFL)) * 0.012F);
+                if (inst.dynamicEvolution && stepOrganicEvolution(level, inst, difficulty, hasPlayers)) {
+                    changed = true;
+                }
                 if (hasPlayers) {
                     float effectiveSeverity = difficulty.disasterSeverityScale() * mercyScale * inst.intensityScale;
                     applyActiveEffects(level, inst, def, difficulty, effectiveSeverity);
@@ -386,7 +391,8 @@ public final class PlanetaryDisasterManager {
         long instanceSeed = data.nextRandomLong();
         RandomSource rng = RandomSource.create(instanceSeed);
         int duration = Math.max(200, def.durationTicks().sample(rng));
-        float intensityScale = DisasterIntensityCategory.rollScale(rng);
+        // Natural disasters ALWAYS start gently at CAT I and evolve organically (escalate, hold, or subside)
+        float intensityScale = DisasterIntensityCategory.rollInitialCatIScale(rng);
 
         if (!hasPlayers) {
             data.setLastDisasterEndUtcTick(utcTick + duration);
@@ -401,12 +407,12 @@ public final class PlanetaryDisasterManager {
         int rawWarning = Math.max(0, def.warningLeadTicks().sample(rng));
         int warningTicks = orbital ? rawWarning : Math.max(200, rawWarning / 2);
 
-        startDisasterInstance(level, data, chosenId, def, warningTicks, duration, false, instanceSeed, intensityScale, orbital);
+        startDisasterInstance(level, data, chosenId, def, warningTicks, duration, false, instanceSeed, intensityScale, true, orbital);
         return true;
     }
 
     /**
-     * Forces a specific disaster at baseline {@code 1.0x} ({@code CAT II}) intensity.
+     * Forces a specific disaster at baseline {@code 1.0x} ({@code CAT II}) fixed intensity.
      */
     public static boolean forceDisaster(
             @NotNull ServerLevel level,
@@ -417,8 +423,9 @@ public final class PlanetaryDisasterManager {
     }
 
     /**
-     * Forces a specific disaster with optional custom {@code intensityScale} ({@code 0.55..1.65};
-     * pass a value {@code <= 0} to roll a weighted {@code CAT I..IV} intensity naturally).
+     * Forces a specific disaster with optional custom {@code intensityScale} ({@code 0.55..1.65}).
+     * Passing a value {@code <= 0} starts the disaster naturally at {@code CAT I} with full dynamic
+     * storm evolution enabled (escalating through {@code CAT II..IV} or dissipating organically).
      */
     public static boolean forceDisaster(
             @NotNull ServerLevel level,
@@ -435,16 +442,17 @@ public final class PlanetaryDisasterManager {
         long instanceSeed = data.nextRandomLong();
         RandomSource rng = RandomSource.create(instanceSeed);
         int duration = Math.max(200, def.durationTicks().sample(rng));
-        float intensityScale = intensityScaleOverride > 0.0F
-                ? DisasterIntensityCategory.clampScale(intensityScaleOverride)
-                : DisasterIntensityCategory.rollScale(rng);
+        boolean dynamicEvolution = intensityScaleOverride <= 0.0F;
+        float intensityScale = dynamicEvolution
+                ? DisasterIntensityCategory.rollInitialCatIScale(rng)
+                : DisasterIntensityCategory.clampScale(intensityScaleOverride);
         boolean orbital = hasOrbitalForecastSupport(level);
         int warningTicks = warningTicksOverride >= 0
                 ? warningTicksOverride
                 : (orbital ? def.warningLeadTicks().sample(rng) : def.warningLeadTicks().sample(rng) / 2);
 
         data.getInstances().removeIf(inst -> inst.disasterId.equals(disasterId));
-        startDisasterInstance(level, data, disasterId, def, warningTicks, duration, true, instanceSeed, intensityScale, orbital);
+        startDisasterInstance(level, data, disasterId, def, warningTicks, duration, true, instanceSeed, intensityScale, dynamicEvolution, orbital);
         syncToDimension(level);
         return true;
     }
@@ -492,6 +500,7 @@ public final class PlanetaryDisasterManager {
             boolean forced,
             long instanceSeed,
             float intensityScale,
+            boolean dynamicEvolution,
             boolean orbital
     ) {
         DisasterPhase initialPhase = warningTicks > 0 ? DisasterPhase.WARNING : DisasterPhase.ACTIVE;
@@ -505,7 +514,8 @@ public final class PlanetaryDisasterManager {
                 durationTicks,
                 forced,
                 instanceSeed,
-                intensityScale
+                intensityScale,
+                dynamicEvolution
         );
         data.getInstances().add(inst);
         data.setDirty();
@@ -517,6 +527,86 @@ public final class PlanetaryDisasterManager {
         } else {
             DisasterEvents.DISASTER_START.invoker().onDisasterEvent(level, snapshot);
             broadcastAlert(level, id, def.severity(), inst.intensityScale, DisasterPhase.ACTIVE, durationTicks);
+        }
+    }
+
+    /**
+     * Advances organic planetary storm evolution: glides {@code intensityScale} smoothly toward
+     * {@code targetIntensityScale} every tick (no sudden category pops), triggers natural gravitational
+     * settling during the final quarter of the storm, and rolls periodic Markov transitions every
+     * 12-21 seconds (escalating step-by-step from CAT I toward CAT II..IV, holding peak stasis, or
+     * dissipating naturally).
+     */
+    private static boolean stepOrganicEvolution(
+            @NotNull ServerLevel level,
+            @NotNull PlanetaryDisasterSavedData.ActiveDisasterInstance inst,
+            @NotNull GCModDifficulty difficulty,
+            boolean hasPlayers
+    ) {
+        DisasterIntensityCategory beforeCat = DisasterIntensityCategory.fromScale(inst.intensityScale);
+
+        // Final-quarter natural gravitational settling: commit smoothly to MIN_SCALE and skip Markov rolls
+        // so CAT III/IV superstorms always taper organically through CAT III -> II -> I instead of truncating!
+        int decayWindow = Math.min(640, Math.max(180, inst.activeTotalTicks / 4));
+        boolean inDecayWindow = inst.activeTicksRemaining <= decayWindow;
+        boolean shortened = false;
+        if (inDecayWindow) {
+            inst.subsiding = true;
+            inst.targetIntensityScale = DisasterIntensityCategory.MIN_SCALE;
+        } else if (inst.effectTickCounter >= inst.nextEvolutionTick) {
+            // Periodic Markov evolution roll (every 240..420 ticks = 12..21s) using ACTUAL live intensityScale
+            RandomSource evoRng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 0x9E3779B97F4A7C15L));
+            inst.nextEvolutionTick = inst.effectTickCounter + 240 + evoRng.nextInt(180);
+            DisasterWaveMath.StormEvolutionStep step = DisasterWaveMath.rollNextStormEvolution(
+                    evoRng,
+                    inst.intensityScale,
+                    inst.subsiding,
+                    difficulty.disasterSeverityScale()
+            );
+            inst.targetIntensityScale = DisasterIntensityCategory.clampScale(step.nextTargetScale());
+            inst.subsiding = step.subsiding();
+            if (step.dissipateSoon() && beforeCat == DisasterIntensityCategory.CAT_I) {
+                // Weak CAT I squall fizzles out organically over ~10-15s instead of dragging on
+                int newRem = Math.min(inst.activeTicksRemaining, 220 + evoRng.nextInt(80));
+                if (newRem < inst.activeTicksRemaining) {
+                    inst.activeTicksRemaining = newRem;
+                    shortened = true;
+                }
+            }
+        }
+
+        // Smooth continuous ramp (~6.8s per full category step) so fog, wind, sky, and audio morph organically
+        float diff = inst.targetIntensityScale - inst.intensityScale;
+        float maxStep = inst.subsiding ? 0.0019F : 0.0022F;
+        if (Math.abs(diff) <= maxStep) {
+            inst.intensityScale = inst.targetIntensityScale;
+        } else {
+            inst.intensityScale = DisasterIntensityCategory.clampScale(inst.intensityScale + Math.signum(diff) * maxStep);
+        }
+
+        DisasterIntensityCategory afterCat = DisasterIntensityCategory.fromScale(inst.intensityScale);
+        if (beforeCat != afterCat) {
+            if (hasPlayers) {
+                broadcastIntensityShift(level, inst.disasterId, afterCat, afterCat.tier() > beforeCat.tier());
+            }
+            return true;
+        }
+        return shortened;
+    }
+
+    private static void broadcastIntensityShift(
+            @NotNull ServerLevel level,
+            @NotNull ResourceLocation disasterId,
+            @NotNull DisasterIntensityCategory newCat,
+            boolean escalated
+    ) {
+        String key = escalated
+                ? "message.galacticraft.disaster.escalated"
+                : "message.galacticraft.disaster.subsiding";
+        Component catBadge = Component.literal("[" + newCat.badgeLabel() + "]").withStyle(newCat.chatColor());
+        Component msg = Component.translatable(key, disasterDisplayName(disasterId), catBadge).withStyle(newCat.chatColor());
+        for (ServerPlayer player : level.players()) {
+            player.displayClientMessage(msg, false);
         }
     }
 
@@ -711,18 +801,19 @@ public final class PlanetaryDisasterManager {
             int maxSizeHint,
             @NotNull RandomSource rng
     ) {
-        // Dynamic render-scaled annulus (14 blocks up to 1.08x view distance, e.g. 276 blocks at 16 chunks)
-        // with anti-clustering against previous impact so meteors span near, mid, and far horizon naturally.
+        // Blend near-mid bombardment (16..96m) with wide render-scaled horizon (up to 1.08x view distance)
+        // so CAT III-IV meteor showers feel intense even on 16ch+ while still illuminating the distant horizon.
         int maxRange = getViewScaledRadiusBlocks(level, 1.08F, 64, 288);
+        boolean nearBand = rng.nextFloat() < (0.35F + 0.22F * Mth.clamp((inst.intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F));
+        int bandMax = nearBand ? Math.min(maxRange, 96) : maxRange;
         int landX = target.getBlockX();
         int landZ = target.getBlockZ();
         boolean foundSpot = false;
         for (int attempt = 0; attempt < 8; attempt++) {
             double theta = rng.nextDouble() * Math.PI * 2.0D;
-            // Blend sqrt(u) & u so both near-mid action and dramatic distant horizon impacts happen naturally
             double u = rng.nextDouble();
             double radialFrac = 0.55D * Math.sqrt(u) + 0.45D * u;
-            double radius = 14.0D + radialFrac * Math.max(32.0D, maxRange - 14.0D);
+            double radius = 16.0D + radialFrac * Math.max(28.0D, bandMax - 16.0D);
             int candX = target.getBlockX() + Mth.floor(Math.cos(theta) * radius);
             int candZ = target.getBlockZ() + Mth.floor(Math.sin(theta) * radius);
             if (!level.hasChunk(candX >> 4, candZ >> 4)) {
@@ -795,9 +886,11 @@ public final class PlanetaryDisasterManager {
         if (anchor.isSpectator()) {
             return;
         }
-        int maxBoltRange = getViewScaledRadiusBlocks(level, 0.90F, 36, 224);
+        // Scale lightning radius inversely with storm opacity so CAT III-IV bolts slice visibly through thick storm fog
+        float norm = Mth.clamp((inst.intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        int maxBoltRange = Mth.clamp(Math.round(Mth.lerp(norm, getViewScaledRadiusBlocks(level, 0.72F, 40, 148), 52.0F)), 30, 148);
         double boltAng = rng.nextDouble() * Math.PI * 2.0D;
-        double boltDist = 10.0D + Math.sqrt(rng.nextDouble()) * Math.max(20.0D, maxBoltRange - 10.0D);
+        double boltDist = 12.0D + Math.sqrt(rng.nextDouble()) * Math.max(16.0D, maxBoltRange - 12.0D);
         int bx = anchor.getBlockX() + Mth.floor(Math.cos(boltAng) * boltDist);
         int bz = anchor.getBlockZ() + Mth.floor(Math.sin(boltAng) * boltDist);
         if (!level.hasChunk(bx >> 4, bz >> 4)) {
@@ -847,13 +940,15 @@ public final class PlanetaryDisasterManager {
         if (anchor.isSpectator()) {
             return;
         }
-        int maxBoltRange = getViewScaledRadiusBlocks(level, 0.90F, 44, 224);
+        // Keep sulfuric cloud lightning within visible/audible range as fog thickens in CAT III-IV
+        float norm = Mth.clamp((inst.intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        int maxBoltRange = Mth.clamp(Math.round(Mth.lerp(norm, getViewScaledRadiusBlocks(level, 0.75F, 44, 152), 56.0F)), 32, 152);
         double angle = rng.nextDouble() * Math.PI * 2.0D;
-        double dist = 18.0D + Math.sqrt(rng.nextDouble()) * Math.max(24.0D, maxBoltRange - 18.0D);
+        double dist = 14.0D + Math.sqrt(rng.nextDouble()) * Math.max(16.0D, maxBoltRange - 14.0D);
         double x = anchor.getX() + Math.cos(angle) * dist;
         double z = anchor.getZ() + Math.sin(angle) * dist;
-        double y1 = anchor.getY() + 38.0D + rng.nextDouble() * 16.0D;
-        double y2 = anchor.getY() + 14.0D + rng.nextDouble() * 12.0D;
+        double y1 = anchor.getY() + 30.0D + rng.nextDouble() * 14.0D;
+        double y2 = anchor.getY() + 6.0D + rng.nextDouble() * 10.0D;
         DisasterEventVfxPayload vfx = new DisasterEventVfxPayload(
                 DisasterEventVfxPayload.KIND_ACID_LIGHTNING,
                 x, y1, z,
@@ -872,21 +967,16 @@ public final class PlanetaryDisasterManager {
             @NotNull CoreDisasterEffects.GroundShake shake,
             @NotNull DisasterIntensityCategory cat
     ) {
-        if (cat == DisasterIntensityCategory.CAT_I) {
-            return;
-        }
-        int elapsedActive = Math.max(0, inst.activeTotalTicks - inst.activeTicksRemaining);
+        // Strictly monotonic elapsedActive (never jumps when organic early dissipation trims activeTicksRemaining)
+        int elapsedActive = Math.max(0, inst.effectTickCounter);
         float envelope = DisasterWaveMath.computeSeismicWaveEnvelope(elapsedActive, shake.intensity() * inst.intensityScale);
-        if (envelope < 0.44F) {
+        if (envelope < 0.36F) {
             return;
         }
 
         RandomSource rng = RandomSource.create(inst.instanceSeed ^ (inst.effectTickCounter * 97L));
-        double lateralMag = switch (cat) {
-            case CAT_IV -> 0.13D;
-            case CAT_III -> 0.085D;
-            default -> 0.042D;
-        };
+        float norm = Mth.clamp((inst.intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        double lateralMag = 0.018D + 0.132D * Math.pow(norm, 1.35D);
         IntOpenHashSet pushedIds = new IntOpenHashSet();
 
         for (ServerPlayer player : level.players()) {
@@ -957,7 +1047,7 @@ public final class PlanetaryDisasterManager {
         if (mode == DisasterBlockDamageMode.OFF || cat == DisasterIntensityCategory.CAT_I) {
             return;
         }
-        int elapsedActive = Math.max(0, inst.activeTotalTicks - inst.activeTicksRemaining);
+        int elapsedActive = Math.max(0, inst.effectTickCounter);
         float envelope = DisasterWaveMath.computeSeismicWaveEnvelope(elapsedActive, shake.intensity() * inst.intensityScale);
         if (envelope < 0.42F) {
             return;
@@ -1051,8 +1141,16 @@ public final class PlanetaryDisasterManager {
                     sx + 0.5D, baseY + 0.5D, sz + 0.5D,
                     SoundEvents.DEEPSLATE_BREAK,
                     SoundSource.WEATHER,
-                    1.6F,
-                    0.55F
+                    1.8F,
+                    0.52F
+            );
+            // Emit rising dust/rock fracture plume along the newly opened tectonic fissure
+            level.sendParticles(
+                    ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                    sx + 0.5D, baseY + 1.1D, sz + 0.5D,
+                    10 + cracked * 2,
+                    1.4D, 0.35D, 1.4D,
+                    0.045D
             );
         }
     }
@@ -1155,20 +1253,20 @@ public final class PlanetaryDisasterManager {
         if (baseMag <= 1.0E-5D) {
             return;
         }
-        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(inst.intensityScale);
         float gust = DisasterWaveMath.computeGustFactor(level.getGameTime());
         double dirX = Math.cos(inst.windAngleRad);
         double dirZ = Math.sin(inst.windAngleRad);
+        double forceFactor = Mth.clamp(baseMag / 0.024D, 0.65D, 1.45D);
         double maxSpeed = DisasterWaveMath.computeWindMaxSpeed(inst.intensityScale);
         // Players apply smooth 20 Hz aerodynamic carry locally in ClientDisasterAtmosphere (zero rubberbanding!);
-        // server applies authoritative wind forces to all exposed mobs & dropped items at 10 Hz (2x per-tick accel).
-        double entityAccel = DisasterWaveMath.computeWindCarryAccel(inst.intensityScale, gust, false, false, true) * 1.85D;
+        // server applies continuous authoritative wind forces to exposed mobs & dropped items at 10 Hz.
+        double entityAccel = DisasterWaveMath.computeWindCarryAccel(inst.intensityScale, gust, false, false, true) * 1.85D * forceFactor;
+        if (entityAccel <= 0.008D) {
+            return;
+        }
         IntOpenHashSet pushedEntities = new IntOpenHashSet();
 
         for (ServerPlayer player : level.players()) {
-            if (cat.tier() < 2) {
-                continue;
-            }
             AABB area = player.getBoundingBox().inflate(20.0D, 6.0D, 20.0D);
             for (Entity entity : level.getEntities((Entity) null, area, e -> e instanceof ItemEntity || (e instanceof LivingEntity && !(e instanceof ServerPlayer)))) {
                 if (!pushedEntities.add(entity.getId()) || entity.isPassenger() || !isExposedToOpenSky(level, entity.blockPosition())) {
@@ -1943,12 +2041,11 @@ public final class PlanetaryDisasterManager {
             }
         }
         boolean orbital = hasOrbitalForecastSupport(level);
-        int rem = primary.phase == DisasterPhase.WARNING ? primary.warningTicksRemaining : primary.activeTicksRemaining;
-        int total = primary.phase == DisasterPhase.WARNING ? Math.max(1, primary.warningTotalTicks) : Math.max(1, primary.activeTotalTicks);
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
+        int rem = hardcore ? 0 : (primary.phase == DisasterPhase.WARNING ? primary.warningTicksRemaining : primary.activeTicksRemaining);
+        int total = hardcore ? 0 : (primary.phase == DisasterPhase.WARNING ? Math.max(1, primary.warningTotalTicks) : Math.max(1, primary.activeTotalTicks));
         float intensity = primary.computeIntensity();
-        int elapsedActive = primary.phase == DisasterPhase.ACTIVE
-                ? Math.max(0, primary.activeTotalTicks - primary.activeTicksRemaining)
-                : 0;
+        int elapsedActive = primary.phase == DisasterPhase.ACTIVE ? Math.max(0, primary.effectTickCounter) : 0;
         return new DisasterSyncPayload(
                 true,
                 primary.disasterId,
@@ -1975,14 +2072,23 @@ public final class PlanetaryDisasterManager {
             @NotNull DisasterPhase phase,
             int ticks
     ) {
-        int seconds = Math.max(1, ticks / 20);
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
         DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
-        String key = phase == DisasterPhase.WARNING
-                ? "message.galacticraft.disaster.warning"
-                : "message.galacticraft.disaster.started";
         Component titleWithCat = disasterDisplayName(disasterId).copy()
                 .append(Component.literal(" [" + cat.badgeLabel() + "]").withStyle(cat.chatColor()));
-        Component msg = Component.translatable(key, titleWithCat, seconds).withStyle(cat.chatColor());
+        Component msg;
+        if (hardcore) {
+            String key = phase == DisasterPhase.WARNING
+                    ? "message.galacticraft.disaster.warning.notimer"
+                    : "message.galacticraft.disaster.started.notimer";
+            msg = Component.translatable(key, titleWithCat).withStyle(cat.chatColor());
+        } else {
+            int seconds = Math.max(1, ticks / 20);
+            String key = phase == DisasterPhase.WARNING
+                    ? "message.galacticraft.disaster.warning"
+                    : "message.galacticraft.disaster.started";
+            msg = Component.translatable(key, titleWithCat, seconds).withStyle(cat.chatColor());
+        }
         for (ServerPlayer player : level.players()) {
             player.displayClientMessage(msg, false);
         }

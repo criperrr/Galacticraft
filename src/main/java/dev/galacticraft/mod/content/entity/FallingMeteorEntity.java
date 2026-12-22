@@ -168,14 +168,18 @@ public class FallingMeteorEntity extends Entity {
                 return;
             }
             if (this.tickCount % 12 == 1) {
-                this.level().playSound(
-                        null,
-                        this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.FIREWORK_ROCKET_LAUNCH,
-                        SoundSource.WEATHER,
-                        2.5F,
-                        0.45F + this.random.nextFloat() * 0.15F
-                );
+                var body = this.level().galacticraft$getCelestialBody();
+                boolean hasAtmosphere = body == null || body.value().atmosphere().pressure() >= 0.005F;
+                if (hasAtmosphere) {
+                    this.level().playSound(
+                            null,
+                            this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.FIREWORK_ROCKET_LAUNCH,
+                            SoundSource.WEATHER,
+                            2.5F,
+                            0.45F + this.random.nextFloat() * 0.15F
+                    );
+                }
             }
             HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, Entity::canBeHitByProjectile);
             if (hitResult.getType() != HitResult.Type.MISS) {

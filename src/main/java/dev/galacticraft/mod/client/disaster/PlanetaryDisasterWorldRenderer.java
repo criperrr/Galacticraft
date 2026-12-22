@@ -27,7 +27,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.galacticraft.api.disaster.DisasterPhase;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.client.model.GCRenderTypes;
-import dev.galacticraft.mod.disaster.DisasterIntensityCategory;
 import dev.galacticraft.mod.events.GCGasGiantAtmosphereHandler;
 import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.network.s2c.DisasterSyncPayload;
@@ -59,11 +58,11 @@ import java.util.Random;
 @Environment(EnvType.CLIENT)
 public final class PlanetaryDisasterWorldRenderer {
     private static final int MAX_VFX_EVENTS = 28;
-    private static final int BOLIDE_POOL_SIZE = 44;
-    private static final int WIND_RIBBON_POOL_SIZE = 56;
+    private static final int BOLIDE_POOL_SIZE = 56;
+    private static final int WIND_RIBBON_POOL_SIZE = 72;
 
-    // Precomputed smooth overcast sky dome lookup tables (zero blocky grid tiles, zero staircase cutoff!)
-    private static final int OVERCAST_RINGS = 7;
+    // Precomputed smooth overcast sky dome lookup tables (12 rings for silky horizon-to-zenith gradient!)
+    private static final int OVERCAST_RINGS = 12;
     private static final int OVERCAST_SEGS = 32;
     private static final float[] OVERCAST_RING_Y = new float[OVERCAST_RINGS + 1];
     private static final float[] OVERCAST_RING_R = new float[OVERCAST_RINGS + 1];
@@ -138,6 +137,7 @@ public final class PlanetaryDisasterWorldRenderer {
         int age;
         int maxAge;
         float brightness;
+        byte spectralType;
     }
 
     private static final class WindRibbon {
@@ -215,53 +215,56 @@ public final class PlanetaryDisasterWorldRenderer {
             }
         }
 
+        float norm = Mth.clamp((intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        float activeOnset = (data != null && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE)
+                ? Mth.clamp(ClientDisasterAtmosphere.getLocalElapsedActiveTicks() / 60.0F, 0.0F, 1.0F)
+                : 0.0F;
         boolean spawnBolides = profile.hasSkyBolides()
                 && intensity > 0.05F
                 && data != null
                 && DisasterPhase.byId(data.phaseOrdinal()) != DisasterPhase.NONE;
-        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
-        int activeCap = switch (cat) {
-            case CAT_IV -> 42;
-            case CAT_III -> 32;
-            case CAT_II -> 22;
-            case CAT_I -> 12;
-        };
+        int activeCap = Mth.clamp(Math.round(Mth.lerp(norm, 10.0F, (float) BOLIDE_POOL_SIZE)), 8, BOLIDE_POOL_SIZE);
+        // Coherent celestial radiant direction locked to the storm's orbital entry azimuth
+        float radiantAz = ClientDisasterAtmosphere.getWindAngleRad();
         for (int i = 0; i < BOLIDES.length; i++) {
             SkyBolide b = BOLIDES[i];
             if (b.active) {
                 b.azimuth += b.speedAz;
                 b.startElev -= b.speedEl;
-                if (++b.age >= b.maxAge || b.startElev < 0.06F) {
+                if (++b.age >= b.maxAge || b.startElev < 0.05F) {
                     b.active = false;
                 }
-            } else if (i < activeCap && spawnBolides && level.random.nextFloat() < 0.095F * intensity * intensityScale) {
+            } else if (i < activeCap && spawnBolides && level.random.nextFloat() < (0.045F + 0.085F * norm) * intensity) {
                 b.active = true;
-                b.azimuth = level.random.nextFloat() * Mth.TWO_PI;
-                b.startElev = 0.32F + level.random.nextFloat() * 0.98F;
-                b.speedAz = (level.random.nextFloat() - 0.5F) * 0.048F;
-                b.speedEl = 0.018F + level.random.nextFloat() * 0.030F;
+                // Stream out from a coherent sky radiant sector with natural angular spread
+                float spread = (level.random.nextFloat() - 0.5F) * 2.6F;
+                b.azimuth = radiantAz + spread;
+                b.startElev = 0.36F + level.random.nextFloat() * 0.96F;
+                b.speedAz = Mth.clamp(spread * 0.016F + (level.random.nextFloat() - 0.5F) * 0.014F, -0.048F, 0.048F);
+                b.speedEl = 0.020F + level.random.nextFloat() * 0.030F;
                 b.age = 0;
                 b.maxAge = 14 + level.random.nextInt(18);
                 b.brightness = 0.65F + level.random.nextFloat() * 0.35F;
+                // Spectral composition: 0=Mg emerald-white, 1=Na golden-amber, 2=Fe incandescent white-orange
+                float specRoll = level.random.nextFloat();
+                b.spectralType = specRoll < 0.20F ? (byte) 0 : (specRoll < 0.60F ? (byte) 1 : (byte) 2);
             }
         }
 
-        // Update 3D atmospheric wind-shear streak ribbons during strong Dust & Cryo windstorms
-        boolean spawnRibbons = intensity > 0.12F
+        // Update 3D atmospheric wind-shear / sulfuric-mist ribbons (smooth continuous ramp, zero category jumps!)
+        boolean isAcid = profile.audioKind() == DisasterVisualProfile.AudioLoopKind.ACID_SIZZLE;
+        boolean spawnRibbons = intensity > 0.08F
+                && activeOnset > 0.02F
                 && data != null
                 && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE
                 && (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
-                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND)
+                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND
+                || isAcid)
                 && ClientDisasterAtmosphere.getShelterFactor() < 0.72F;
-        int ribbonCap = switch (cat) {
-            case CAT_IV -> WIND_RIBBON_POOL_SIZE;
-            case CAT_III -> 38;
-            case CAT_II -> 22;
-            case CAT_I -> 10;
-        };
+        int ribbonCap = Mth.clamp(Math.round(Mth.lerp(norm, 8.0F, (float) WIND_RIBBON_POOL_SIZE) * (isAcid ? 0.55F : 1.0F)), 6, WIND_RIBBON_POOL_SIZE);
         double dirX = Math.cos(ClientDisasterAtmosphere.getWindAngleRad());
         double dirZ = Math.sin(ClientDisasterAtmosphere.getWindAngleRad());
-        double speed = (0.68D + 0.48D * intensityScale) * ClientDisasterAtmosphere.getGustFactor();
+        double speed = (isAcid ? (0.18D + 0.14D * norm) : (0.58D + 0.78D * norm)) * ClientDisasterAtmosphere.getGustFactor();
         for (int i = 0; i < WIND_RIBBONS.length; i++) {
             WindRibbon w = WIND_RIBBONS[i];
             if (w.active) {
@@ -270,17 +273,16 @@ public final class PlanetaryDisasterWorldRenderer {
                 if (++w.age >= w.maxAge) {
                     w.active = false;
                 }
-            } else if (i < ribbonCap && spawnRibbons && level.random.nextFloat() < 0.42F * intensity * Math.max(0.8F, intensityScale)) {
-                // Spawn both close-mid fast wind gusts and wider volumetric valley drift curtains
+            } else if (i < ribbonCap && spawnRibbons && level.random.nextFloat() < (0.20F + 0.42F * norm) * intensity * activeOnset) {
                 boolean farCurtain = (i % 3 == 0);
-                double spreadSide = farCurtain ? 56.0D : 28.0D;
+                double spreadSide = farCurtain ? 50.0D : 24.0D;
                 double side = (level.random.nextDouble() - 0.5D) * spreadSide;
-                if (Math.abs(side) < 3.6D) {
-                    side = side < 0.0D ? -4.0D : 4.0D;
+                if (Math.abs(side) < 3.0D) {
+                    side = side < 0.0D ? -3.4D : 3.4D;
                 }
                 double upwind = farCurtain
-                        ? (20.0D + level.random.nextDouble() * 26.0D)
-                        : (10.0D + level.random.nextDouble() * 16.0D);
+                        ? (18.0D + level.random.nextDouble() * 22.0D)
+                        : (8.0D + level.random.nextDouble() * 14.0D);
                 double sx = player.getX() - dirX * upwind - dirZ * side;
                 double sz = player.getZ() - dirZ * upwind + dirX * side;
                 int bx = Mth.floor(sx);
@@ -289,20 +291,22 @@ public final class PlanetaryDisasterWorldRenderer {
                     continue;
                 }
                 int surfY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                double sy = farCurtain
-                        ? (surfY + 0.8D + level.random.nextDouble() * 7.0D)
-                        : Math.max(surfY + 0.45D, player.getY() + 0.2D + level.random.nextDouble() * 5.5D);
+                double sy = isAcid
+                        ? (surfY + 0.45D + level.random.nextDouble() * 2.4D)
+                        : (farCurtain
+                        ? (surfY + 0.7D + level.random.nextDouble() * 7.5D)
+                        : Math.max(surfY + 0.35D, player.getY() + 0.1D + level.random.nextDouble() * 5.2D));
                 w.active = true;
                 w.x = sx;
                 w.y = sy;
                 w.z = sz;
                 w.vx = dirX * speed * (farCurtain ? 1.15D : 1.0D);
                 w.vz = dirZ * speed * (farCurtain ? 1.15D : 1.0D);
-                w.length = (farCurtain ? 9.0F : 5.5F) + level.random.nextFloat() * 6.5F;
-                w.halfH = (farCurtain ? 0.34F : 0.14F) + level.random.nextFloat() * (0.16F * intensityScale);
+                w.length = (farCurtain ? 10.0F : 6.0F) + level.random.nextFloat() * 7.0F;
+                w.halfH = (farCurtain ? 0.42F : 0.18F) + level.random.nextFloat() * (0.14F + 0.24F * norm);
                 w.age = 0;
-                w.maxAge = 22 + level.random.nextInt(18);
-                w.alpha = Mth.clamp((0.20F + level.random.nextFloat() * 0.20F) * (0.72F + 0.32F * intensityScale), 0.16F, 0.52F);
+                w.maxAge = (isAcid ? 34 : 20) + level.random.nextInt(18);
+                w.alpha = Mth.clamp((0.20F + level.random.nextFloat() * 0.22F) * (0.72F + 0.48F * norm), 0.16F, 0.58F);
             }
         }
     }
@@ -359,12 +363,13 @@ public final class PlanetaryDisasterWorldRenderer {
         float timeSec = ((Math.floorMod(level.getGameTime(), 72_000L)) + partialTick) * 0.05F;
         Matrix4f matrix = poseStack.last().pose();
 
-        // 1. 3D wind-shear streak ribbons (rendered after translucent terrain/particles)
+        // 1. 3D wind-shear & sulfuric mist ribbons (rendered after translucent terrain/particles)
         if (intensity > 0.01F
                 && camY < Constant.ATMOSPHERE_EXIT_END
                 && !GCGasGiantAtmosphereHandler.isGasGiant(level.dimension())
                 && (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
-                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND)) {
+                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND
+                || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.ACID_SIZZLE)) {
             renderWindShearRibbons(consumers, matrix, camX, camY, camZ, partialTick, profile, intensity);
         }
 
@@ -425,17 +430,20 @@ public final class PlanetaryDisasterWorldRenderer {
         float fogG = Mth.clamp(ClientDisasterAtmosphere.getLastFogG() + flash, 0.0F, 1.0F);
         float fogB = Mth.clamp(ClientDisasterAtmosphere.getLastFogB() + flash * 1.1F, 0.0F, 1.0F);
 
-        // Smooth ramp-in up to 100% opaque overcast storm sky so stars never bleed through active storms
-        float catOpacity = Mth.clamp(0.94F + 0.06F * (intensityScale - 0.55F), 0.94F, 1.0F);
-        float alpha = Mth.clamp(intensity * catOpacity * spaceFade, 0.0F, 1.0F);
-        if (alpha <= 0.008F) {
+        // Horizon-to-zenith overcast envelope scaling smoothly with CAT I..IV:
+        // CAT I keeps a brooding hazy horizon (0.74) with partially veiled zenith (0.34),
+        // while CAT III-IV seals 100% opaque horizon-to-zenith so no sun/stars bleed through!
+        float norm = Mth.clamp((intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        float horizonOpacity = Mth.clamp(Mth.lerp((float) Math.pow(norm, 0.70D), 0.74F, 1.00F) * intensity * spaceFade, 0.0F, 1.0F);
+        float zenithOpacity = Mth.clamp(Mth.lerp((float) Math.pow(norm, 0.85D), 0.34F, 1.00F) * intensity * spaceFade, 0.0F, 1.0F);
+        if (horizonOpacity <= 0.008F) {
             return;
         }
 
-        // Place overcast dome strictly BEHIND every loaded terrain chunk (and safely inside getDepthFar() = renderChunks*64)
-        // so 100% of loaded terrain stays crisp in front while open sky & stars behind the horizon are seamlessly veiled!
+        // Place overcast dome strictly BEHIND every loaded chunk corner (including 32ch diagonal 724m)
+        // and safely inside getDepthFar() = renderChunks * 64.
         int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
-        float domeRadius = Mth.clamp(renderChunks * 16.5F + 24.0F, 96.0F, 560.0F);
+        float domeRadius = Mth.clamp(renderChunks * 24.0F, 96.0F, renderChunks * 48.0F);
         float windPhase = timeSec * (0.65F + 0.45F * intensityScale);
         float windAng = ClientDisasterAtmosphere.getWindAngleRad();
         VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
@@ -447,6 +455,8 @@ public final class PlanetaryDisasterWorldRenderer {
             float y1 = OVERCAST_RING_Y[ring + 1] * domeRadius;
             float rad0 = OVERCAST_RING_R[ring] * domeRadius;
             float rad1 = OVERCAST_RING_R[ring + 1] * domeRadius;
+            float alpha0 = Mth.lerp(frac0 * frac0, horizonOpacity, zenithOpacity);
+            float alpha1 = Mth.lerp(frac1 * frac1, horizonOpacity, zenithOpacity);
             // Exact fog color at horizon (frac=0..0.2) churning into moody storm clouds overhead (up to 24% deeper)
             float shade0 = 1.0F - (0.18F + 0.06F * intensityScale) * frac0 * frac0;
             float shade1 = 1.0F - (0.18F + 0.06F * intensityScale) * frac1 * frac1;
@@ -486,10 +496,10 @@ public final class PlanetaryDisasterWorldRenderer {
                 float g11 = Mth.clamp(fogG * shade1 * ripple1Hi, 0.0F, 1.0F);
                 float b11 = Mth.clamp(fogB * shade1 * ripple1Hi, 0.0F, 1.0F);
 
-                buf.addVertex(matrix, c0 * rad0, y0, s0 * rad0).setColor(r00, g00, b00, alpha);
-                buf.addVertex(matrix, c1 * rad0, y0, s1 * rad0).setColor(r10, g10, b10, alpha);
-                buf.addVertex(matrix, c1 * rad1, y1, s1 * rad1).setColor(r11, g11, b11, alpha);
-                buf.addVertex(matrix, c0 * rad1, y1, s0 * rad1).setColor(r01, g01, b01, alpha);
+                buf.addVertex(matrix, c0 * rad0, y0, s0 * rad0).setColor(r00, g00, b00, alpha0);
+                buf.addVertex(matrix, c1 * rad0, y0, s1 * rad0).setColor(r10, g10, b10, alpha0);
+                buf.addVertex(matrix, c1 * rad1, y1, s1 * rad1).setColor(r11, g11, b11, alpha1);
+                buf.addVertex(matrix, c0 * rad1, y1, s0 * rad1).setColor(r01, g01, b01, alpha1);
             }
         }
         if (consumers instanceof MultiBufferSource.BufferSource bs) {
@@ -519,10 +529,13 @@ public final class PlanetaryDisasterWorldRenderer {
         if (!any) {
             return;
         }
+        // Modulate wind/mist ribbons by live planetary daylight (never glow neon at midnight!)
+        float light = Mth.clamp(ClientDisasterAtmosphere.getLastDayLight() + ClientDisasterAtmosphere.getFlashBrightness() * 0.35F, 0.24F, 1.0F);
         boolean cryo = profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND;
-        float r = cryo ? 0.86F : 0.88F;
-        float g = cryo ? 0.94F : 0.56F;
-        float b = cryo ? 1.00F : 0.32F;
+        boolean acid = profile.audioKind() == DisasterVisualProfile.AudioLoopKind.ACID_SIZZLE;
+        float r = (acid ? 0.56F : (cryo ? 0.86F : 0.88F)) * light;
+        float g = (acid ? 0.72F : (cryo ? 0.94F : 0.56F)) * light;
+        float b = (acid ? 0.22F : (cryo ? 1.00F : 0.32F)) * light;
 
         VertexConsumer buf = consumers.getBuffer(GCRenderTypes.disasterTranslucent());
         for (WindRibbon w : WIND_RIBBONS) {
@@ -570,8 +583,8 @@ public final class PlanetaryDisasterWorldRenderer {
     }
 
     /**
-     * Multi-spectral CME Aurora curtains (3..6 ribbons across CAT I..IV) constrained inside
-     * radius 72..142 blocks so they never get clipped by low render distances.
+     * Multi-spectral CME Aurora curtains (continuous 2.5..7.0 curtain fade across CAT I..IV with
+     * zero popping!) positioned high above terrain so curtains never clip mountains or towers.
      */
     private static void renderCmeAuroraCurtains(
             @NotNull VertexConsumer buf,
@@ -580,29 +593,23 @@ public final class PlanetaryDisasterWorldRenderer {
             float intensity,
             float intensityScale
     ) {
-        DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
-        int ribbons = switch (cat) {
-            case CAT_IV -> 6;
-            case CAT_III -> 5;
-            case CAT_II -> 4;
-            case CAT_I -> 3;
-        };
-        float peakAlpha = switch (cat) {
-            case CAT_IV -> 0.58F;
-            case CAT_III -> 0.48F;
-            case CAT_II -> 0.38F;
-            case CAT_I -> 0.25F;
-        };
+        float norm = Mth.clamp((intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+        float activeCurtains = Mth.lerp(norm, 2.5F, 7.0F);
+        float peakAlpha = Mth.lerp(norm, 0.24F, 0.70F);
         int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
-        float baseRadius = Mth.clamp(renderChunks * 8.5F, 64.0F, 180.0F);
-        float radiusStep = Mth.clamp(renderChunks * 0.9F, 9.0F, 18.0F);
+        float baseRadius = Mth.clamp(renderChunks * 14.5F + 24.0F, 92.0F, renderChunks * 28.0F);
+        float radiusStep = Mth.clamp(renderChunks * 1.1F, 10.0F, 22.0F);
         int segs = 32;
-        for (int r = 0; r < ribbons; r++) {
+        for (int r = 0; r < 7; r++) {
+            float curtainWeight = Mth.clamp(activeCurtains - r, 0.0F, 1.0F);
+            if (curtainWeight <= 0.01F) {
+                continue;
+            }
             float radius = baseRadius + r * radiusStep;
-            float baseY = 38.0F + r * 7.5F;
-            float height = 34.0F + (r % 2) * 14.0F + (cat.tier() * 3.0F);
+            float baseY = 58.0F + r * 9.0F;
+            float height = 42.0F + (r % 2) * 18.0F + norm * 16.0F;
             float arcStart = -2.35F + r * 0.48F;
-            float arcSpan = 2.9F + cat.tier() * 0.22F;
+            float arcSpan = 2.9F + norm * 0.90F;
             float phase = r * 1.35F;
 
             // Authentic 557.7nm oxygen green, 630nm crimson, and ionized violet-cyan bands
@@ -620,16 +627,16 @@ public final class PlanetaryDisasterWorldRenderer {
                 float a0 = arcStart + u0 * arcSpan;
                 float a1 = arcStart + u1 * arcSpan;
 
-                float und0 = Mth.sin(u0 * 9.5F + timeSec * 0.90F + phase) * 7.5F;
-                float und1 = Mth.sin(u1 * 9.5F + timeSec * 0.90F + phase) * 7.5F;
+                float und0 = Mth.sin(u0 * 9.5F + timeSec * 0.90F + phase) * 8.5F;
+                float und1 = Mth.sin(u1 * 9.5F + timeSec * 0.90F + phase) * 8.5F;
 
                 float fade0 = Mth.sin(u0 * Mth.PI);
                 float fade1 = Mth.sin(u1 * Mth.PI);
                 float ray0 = 0.58F + 0.42F * Mth.sin(u0 * 26.0F - timeSec * 1.9F + phase);
                 float ray1 = 0.58F + 0.42F * Mth.sin(u1 * 26.0F - timeSec * 1.9F + phase);
 
-                float alpha0 = intensity * peakAlpha * fade0 * fade0 * ray0;
-                float alpha1 = intensity * peakAlpha * fade1 * fade1 * ray1;
+                float alpha0 = intensity * peakAlpha * curtainWeight * fade0 * fade0 * ray0;
+                float alpha1 = intensity * peakAlpha * curtainWeight * fade1 * fade1 * ray1;
                 if (alpha0 < 0.005F && alpha1 < 0.005F) {
                     continue;
                 }
@@ -658,21 +665,23 @@ public final class PlanetaryDisasterWorldRenderer {
             float intensity
     ) {
         int renderChunks = Math.max(4, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
-        float skyRadius = Mth.clamp(renderChunks * 13.5F, 80.0F, 320.0F);
+        float skyRadius = Mth.clamp(renderChunks * 14.5F, 88.0F, renderChunks * 26.0F);
+        // Angular-constant streak width so bolides never shrink into sub-pixel threads on 16-32ch!
+        float halfWidth = skyRadius * 0.0068F;
         for (SkyBolide b : BOLIDES) {
             if (!b.active) {
                 continue;
             }
             float lifeFrac = (b.age + partialTick) / Math.max(1.0F, b.maxAge);
             float fade = Mth.sin(Mth.clamp(lifeFrac, 0.0F, 1.0F) * Mth.PI);
-            float alpha = fade * b.brightness * intensity * 0.92F;
+            float alpha = fade * b.brightness * intensity * 0.94F;
             if (alpha <= 0.01F) {
                 continue;
             }
             float az = b.azimuth + b.speedAz * partialTick;
             float el = b.startElev - b.speedEl * partialTick;
-            float tailAz = az - b.speedAz * 6.0F;
-            float tailEl = el + b.speedEl * 6.0F;
+            float tailAz = az - b.speedAz * 6.5F;
+            float tailEl = el + b.speedEl * 6.5F;
 
             float hx = Mth.cos(el) * Mth.cos(az) * skyRadius;
             float hy = Mth.sin(el) * skyRadius;
@@ -682,13 +691,33 @@ public final class PlanetaryDisasterWorldRenderer {
             float ty = Mth.sin(tailEl) * skyRadius;
             float tz = Mth.cos(tailEl) * Mth.sin(tailAz) * skyRadius;
 
-            float px = -Mth.sin(az) * 0.80F;
-            float pz = Mth.cos(az) * 0.80F;
+            // Camera-perpendicular ribbon side vector: cross(dirFromCam, streakDir) -> always faces viewer even near zenith!
+            float dx = tx - hx;
+            float dy = ty - hy;
+            float dz = tz - hz;
+            float sx = hy * dz - hz * dy;
+            float sy = hz * dx - hx * dz;
+            float sz = hx * dy - hy * dx;
+            float sLen = Mth.sqrt(sx * sx + sy * sy + sz * sz);
+            if (sLen < 1.0E-4F) {
+                continue;
+            }
+            float px = (sx / sLen) * halfWidth;
+            float py = (sy / sLen) * halfWidth;
+            float pz = (sz / sLen) * halfWidth;
 
-            buf.addVertex(matrix, hx - px, hy, hz - pz).setColor(1.0F, 0.94F, 0.78F, alpha);
-            buf.addVertex(matrix, hx + px, hy, hz + pz).setColor(1.0F, 0.94F, 0.78F, alpha);
-            buf.addVertex(matrix, tx + px * 0.15F, ty, tz + pz * 0.15F).setColor(1.0F, 0.45F, 0.12F, 0.0F);
-            buf.addVertex(matrix, tx - px * 0.15F, ty, tz - pz * 0.15F).setColor(1.0F, 0.45F, 0.12F, 0.0F);
+            // Spectral meteor colors (Mg green-white, Na golden-amber, Fe orange-white)
+            float hr = b.spectralType == 0 ? 0.82F : 1.00F;
+            float hg = b.spectralType == 0 ? 1.00F : (b.spectralType == 1 ? 0.90F : 0.95F);
+            float hb = b.spectralType == 0 ? 0.86F : (b.spectralType == 1 ? 0.54F : 0.78F);
+            float tr = b.spectralType == 0 ? 0.28F : 1.00F;
+            float tg = b.spectralType == 0 ? 0.88F : (b.spectralType == 1 ? 0.42F : 0.48F);
+            float tb = b.spectralType == 0 ? 0.56F : 0.12F;
+
+            buf.addVertex(matrix, hx - px, hy - py, hz - pz).setColor(hr, hg, hb, alpha);
+            buf.addVertex(matrix, hx + px, hy + py, hz + pz).setColor(hr, hg, hb, alpha);
+            buf.addVertex(matrix, tx + px * 0.14F, ty + py * 0.14F, tz + pz * 0.14F).setColor(tr, tg, tb, 0.0F);
+            buf.addVertex(matrix, tx - px * 0.14F, ty - py * 0.14F, tz - pz * 0.14F).setColor(tr, tg, tb, 0.0F);
         }
     }
 

@@ -47,6 +47,7 @@ public final class DisasterCameraShake {
     private static float impulseTrauma = 0.0F;
     private static float sustainedTrauma = 0.0F;
     private static float tickTime = 0.0F;
+    private static float shakeFreqScale = 1.0F;
 
     private DisasterCameraShake() {
     }
@@ -86,21 +87,37 @@ public final class DisasterCameraShake {
             float gustFactor
     ) {
         float targetSustained = 0.0F;
+        float targetFreq = 1.0F;
         if (data != null && data.hasDisaster() && DisasterPhase.byId(data.phaseOrdinal()) == DisasterPhase.ACTIVE) {
+            float onset = Mth.clamp(ClientDisasterAtmosphere.getLocalElapsedActiveTicks() / 60.0F, 0.0F, 1.0F);
+            float norm = Mth.clamp((intensityScale - 0.55F) / 1.10F, 0.0F, 1.0F);
             if (data.shakeIntensity() > 0.01F) {
                 float env = DisasterWaveMath.computeSeismicWaveEnvelope(
                         ClientDisasterAtmosphere.getLocalElapsedActiveTicks(),
                         data.shakeIntensity()
                 );
                 targetSustained = env * smoothedIntensity;
-            } else if (shelterFactor < 0.70F && gustFactor > 1.10F
+                // Crisp high-frequency tectonic tremor (even sharper during P-wave onset)
+                targetFreq = ClientDisasterAtmosphere.getLocalElapsedActiveTicks() < 60 ? 1.55F : 1.25F;
+            } else if (shelterFactor < 0.72F
                     && (profile.audioKind() == DisasterVisualProfile.AudioLoopKind.DUST_WIND
                     || profile.audioKind() == DisasterVisualProfile.AudioLoopKind.CRYO_WIND)) {
-                // Tactile gust buffeting outdoors during CAT II..IV dust/cryo storms
-                targetSustained = (gustFactor - 1.10F) * 0.55F * smoothedIntensity * intensityScale * (1.0F - shelterFactor);
+                // Smooth continuous aerodynamic gust buffeting (zero cliff at 1.38F!)
+                float gustThreshold = Mth.lerp(norm, 1.16F, 0.78F);
+                if (gustFactor > gustThreshold) {
+                    float catPower = Mth.lerp((float) Math.pow(norm, 1.30D), 0.16F, 1.08F);
+                    targetSustained = (gustFactor - gustThreshold) * catPower * smoothedIntensity * onset * (1.0F - shelterFactor);
+                }
+                // Slower aerodynamic buffeting sway
+                targetFreq = 0.68F;
+            } else if (shelterFactor < 0.72F && profile.audioKind() == DisasterVisualProfile.AudioLoopKind.ACID_SIZZLE) {
+                // Heavy Venusian acid downpour micro-tremor (thunder impacts provide sharp jolts via addImpulseAt)
+                targetSustained = Mth.lerp(norm, 0.02F, 0.14F) * smoothedIntensity * onset * (1.0F - shelterFactor);
+                targetFreq = 0.82F;
             }
         }
-        sustainedTrauma = Mth.lerp(0.20F, sustainedTrauma, Mth.clamp(targetSustained, 0.0F, 0.95F));
+        shakeFreqScale = Mth.lerp(0.15F, shakeFreqScale, targetFreq);
+        sustainedTrauma = Mth.lerp(0.20F, sustainedTrauma, Mth.clamp(targetSustained, 0.0F, 0.98F));
     }
 
     public static void clientTick() {
@@ -130,7 +147,7 @@ public final class DisasterCameraShake {
         if (s <= 0.0001F) {
             return 0.0F;
         }
-        float t = (tickTime + partialTicks) * 0.90F;
+        float t = (tickTime + partialTicks) * 0.90F * shakeFreqScale;
         float wave = 0.62F * Mth.sin(t * 2.17F) + 0.38F * Mth.cos(t * 3.73F + 1.1F);
         return wave * MAX_YAW_DEG * s;
     }
@@ -140,7 +157,7 @@ public final class DisasterCameraShake {
         if (s <= 0.0001F) {
             return 0.0F;
         }
-        float t = (tickTime + partialTicks) * 0.90F;
+        float t = (tickTime + partialTicks) * 0.90F * shakeFreqScale;
         float wave = 0.58F * Mth.cos(t * 2.63F + 0.4F) + 0.42F * Mth.sin(t * 4.19F + 2.3F);
         return wave * MAX_PITCH_DEG * s;
     }
