@@ -97,6 +97,7 @@ public final class EnvironmentHudOverlay {
     private static dev.galacticraft.mod.network.s2c.DisasterSyncPayload cachedDisasterPayload = null;
     private static GCModDifficulty cachedDisasterDifficulty = null;
     private static GCModDifficulty.HudMode cachedDisasterMode = null;
+    private static boolean cachedDisasterCreative = false;
     private static Component cachedDisasterLabel = Component.empty();
 
     private EnvironmentHudOverlay() {
@@ -107,6 +108,7 @@ public final class EnvironmentHudOverlay {
         cachedDisasterPayload = null;
         cachedDisasterDifficulty = null;
         cachedDisasterMode = null;
+        cachedDisasterCreative = false;
         cachedDisasterLabel = Component.empty();
     }
 
@@ -151,13 +153,14 @@ public final class EnvironmentHudOverlay {
             mode = GCModDifficulty.HudMode.ESSENTIAL;
         }
 
-        // Planetary disaster warning / active alert banner: completely hidden in HARDCORE
-        // (no disaster name, no category, no timer, regardless of Sensor Goggles or Creative!)
-        if (difficulty != GCModDifficulty.HARDCORE) {
+        // Planetary disaster warning / active alert banner: hidden in HARDCORE Survival/Adventure
+        // (no disaster name, no category, no timer, regardless of Sensor Goggles), visible in Creative!
+        boolean hideDisasterHud = difficulty == GCModDifficulty.HARDCORE && !mc.player.isCreative();
+        if (!hideDisasterHud) {
             dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
                     dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLatest();
             if (disaster != null && disaster.hasDisaster()) {
-                renderDisasterBanner(graphics, mc.font, disaster, difficulty, mode, screenW, animSeconds);
+                renderDisasterBanner(graphics, mc.font, disaster, difficulty, mode, mc.player.isCreative(), screenW, animSeconds);
             }
         }
 
@@ -195,6 +198,7 @@ public final class EnvironmentHudOverlay {
             @NotNull dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster,
             @NotNull GCModDifficulty difficulty,
             @NotNull GCModDifficulty.HudMode mode,
+            boolean isCreative,
             int screenW,
             float animSeconds
     ) {
@@ -209,12 +213,16 @@ public final class EnvironmentHudOverlay {
         boolean pulse = phase == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE
                 && (cat.tier() >= 3 || severity == dev.galacticraft.api.disaster.DisasterSeverity.EXTREME)
                 && GCGuiAnimator.pulse(animSeconds, 4.0F) > 0.5F;
-        // Hardcore rule: NEVER reveal storm timer or countdown progress, regardless of Sensor Goggles!
-        boolean hideTimer = difficulty == GCModDifficulty.HARDCORE;
-        if (cachedDisasterPayload != disaster || cachedDisasterDifficulty != difficulty || cachedDisasterMode != mode) {
+        // Hardcore rule: hide timer in Survival/Adventure (even with Sensor Goggles), show full telemetry in Creative
+        boolean hideTimer = difficulty == GCModDifficulty.HARDCORE && !isCreative;
+        if (cachedDisasterPayload != disaster
+                || cachedDisasterDifficulty != difficulty
+                || cachedDisasterMode != mode
+                || cachedDisasterCreative != isCreative) {
             cachedDisasterPayload = disaster;
             cachedDisasterDifficulty = difficulty;
             cachedDisasterMode = mode;
+            cachedDisasterCreative = isCreative;
             Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
             if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
                 cachedDisasterLabel = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ")

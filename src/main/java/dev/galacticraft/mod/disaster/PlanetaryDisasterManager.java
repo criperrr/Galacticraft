@@ -304,8 +304,12 @@ public final class PlanetaryDisasterManager {
                     changed = true;
                     DisasterSnapshot ended = new DisasterSnapshot(inst.disasterId, inst.severity, DisasterPhase.NONE, 0, inst.activeTotalTicks, orbital);
                     DisasterEvents.DISASTER_END.invoker().onDisasterEvent(level, ended);
-                    if (hasPlayers && difficulty != GCModDifficulty.HARDCORE) {
+                    if (hasPlayers) {
+                        boolean hardcore = difficulty == GCModDifficulty.HARDCORE;
                         for (ServerPlayer player : level.players()) {
+                            if (hardcore && !player.isCreative() && !player.isSpectator()) {
+                                continue;
+                            }
                             player.displayClientMessage(
                                     Component.translatable("message.galacticraft.disaster.ended", disasterDisplayName(inst.disasterId))
                                             .withStyle(ChatFormatting.GREEN),
@@ -600,16 +604,17 @@ public final class PlanetaryDisasterManager {
             @NotNull DisasterIntensityCategory newCat,
             boolean escalated
     ) {
-        // Hardcore rule: pure diegetic survival — never announce disaster name or category in chat!
-        if (DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE) {
-            return;
-        }
+        // Hardcore rule: pure diegetic survival in Survival/Adventure; Creative/Spectator still see telemetry
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
         String key = escalated
                 ? "message.galacticraft.disaster.escalated"
                 : "message.galacticraft.disaster.subsiding";
         Component catBadge = Component.literal("[" + newCat.badgeLabel() + "]").withStyle(newCat.chatColor());
         Component msg = Component.translatable(key, disasterDisplayName(disasterId), catBadge).withStyle(newCat.chatColor());
         for (ServerPlayer player : level.players()) {
+            if (hardcore && !player.isCreative() && !player.isSpectator()) {
+                continue;
+            }
             player.displayClientMessage(msg, false);
         }
     }
@@ -2016,17 +2021,43 @@ public final class PlanetaryDisasterManager {
         if (level.players().isEmpty()) {
             return;
         }
-        DisasterSyncPayload payload = buildSyncPayload(level);
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
+        if (!hardcore) {
+            DisasterSyncPayload payload = buildSyncPayload(level, true);
+            for (ServerPlayer player : level.players()) {
+                ServerPlayNetworking.send(player, payload);
+            }
+            return;
+        }
+        DisasterSyncPayload survivalPayload = null;
+        DisasterSyncPayload creativePayload = null;
         for (ServerPlayer player : level.players()) {
-            ServerPlayNetworking.send(player, payload);
+            if (player.isCreative() || player.isSpectator()) {
+                if (creativePayload == null) {
+                    creativePayload = buildSyncPayload(level, true);
+                }
+                ServerPlayNetworking.send(player, creativePayload);
+            } else {
+                if (survivalPayload == null) {
+                    survivalPayload = buildSyncPayload(level, false);
+                }
+                ServerPlayNetworking.send(player, survivalPayload);
+            }
         }
     }
 
     public static void syncToPlayer(@NotNull ServerPlayer player, @NotNull ServerLevel level) {
-        ServerPlayNetworking.send(player, buildSyncPayload(level));
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
+        boolean includeTimer = !hardcore || player.isCreative() || player.isSpectator();
+        ServerPlayNetworking.send(player, buildSyncPayload(level, includeTimer));
     }
 
     public static @NotNull DisasterSyncPayload buildSyncPayload(@NotNull ServerLevel level) {
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
+        return buildSyncPayload(level, !hardcore);
+    }
+
+    public static @NotNull DisasterSyncPayload buildSyncPayload(@NotNull ServerLevel level, boolean includeTimer) {
         PlanetaryDisasterSavedData data = PlanetaryDisasterSavedData.get(level);
         if (data.getInstances().isEmpty()) {
             return DisasterSyncPayload.clear();
@@ -2062,9 +2093,8 @@ public final class PlanetaryDisasterManager {
             }
         }
         boolean orbital = hasOrbitalForecastSupport(level);
-        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
-        int rem = hardcore ? 0 : (primary.phase == DisasterPhase.WARNING ? primary.warningTicksRemaining : primary.activeTicksRemaining);
-        int total = hardcore ? 0 : (primary.phase == DisasterPhase.WARNING ? Math.max(1, primary.warningTotalTicks) : Math.max(1, primary.activeTotalTicks));
+        int rem = !includeTimer ? 0 : (primary.phase == DisasterPhase.WARNING ? primary.warningTicksRemaining : primary.activeTicksRemaining);
+        int total = !includeTimer ? 0 : (primary.phase == DisasterPhase.WARNING ? Math.max(1, primary.warningTotalTicks) : Math.max(1, primary.activeTotalTicks));
         float intensity = primary.computeIntensity();
         int elapsedActive = primary.phase == DisasterPhase.ACTIVE ? Math.max(0, primary.effectTickCounter) : 0;
         return new DisasterSyncPayload(
@@ -2093,10 +2123,8 @@ public final class PlanetaryDisasterManager {
             @NotNull DisasterPhase phase,
             int ticks
     ) {
-        // Hardcore rule: pure diegetic survival — never announce disaster, category, or timer in chat!
-        if (DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE) {
-            return;
-        }
+        // Hardcore rule: pure diegetic survival in Survival/Adventure; Creative/Spectator still see alerts
+        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
         DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
         Component titleWithCat = disasterDisplayName(disasterId).copy()
                 .append(Component.literal(" [" + cat.badgeLabel() + "]").withStyle(cat.chatColor()));
@@ -2106,6 +2134,9 @@ public final class PlanetaryDisasterManager {
                 : "message.galacticraft.disaster.started";
         Component msg = Component.translatable(key, titleWithCat, seconds).withStyle(cat.chatColor());
         for (ServerPlayer player : level.players()) {
+            if (hardcore && !player.isCreative() && !player.isSpectator()) {
+                continue;
+            }
             player.displayClientMessage(msg, false);
         }
     }

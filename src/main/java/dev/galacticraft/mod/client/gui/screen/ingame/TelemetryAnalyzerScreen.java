@@ -137,8 +137,9 @@ public class TelemetryAnalyzerScreen extends GCMachineScreen<TelemetryAnalyzerBl
             String detail = !telemetry.gasCompositionSummary().isEmpty() ? telemetry.gasCompositionSummary() : telemetry.eventType().displayName();
             readout = telemetry.planetName() + " " + telemetry.qualityPct() + "% • " + detail;
         } else if (this.menu.getForecastPhaseOrdinal() > 0
-                && dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
-                != dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE) {
+                && (dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
+                != dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE
+                || (this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isCreative()))) {
             boolean activeEvt = this.menu.getForecastPhaseOrdinal() == 2;
             col = activeEvt ? GCGuiTheme.CORAL : GCGuiTheme.AMBER;
             String satTag = this.menu.getForecastOrbitalFlag() > 0 ? "SAT" : "LOCAL";

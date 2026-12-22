@@ -143,7 +143,10 @@ public final class GCDisasterCommand {
     private static int forecast(@NotNull CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         boolean hardcorePlayer = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(level).getDifficulty()
-                == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE && source.isPlayer();
+                == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE
+                && source.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp
+                && !sp.isCreative()
+                && !sp.isSpectator();
         if (hardcorePlayer) {
             source.sendSuccess(
                     () -> Component.literal("Planetary meteorological forecast telemetry is disabled in HARDCORE mode.")

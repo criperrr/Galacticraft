@@ -92,9 +92,11 @@ public final class ClientDisasterAtmosphere {
                 ? DisasterPhase.byId(payload.phaseOrdinal())
                 : DisasterPhase.NONE;
 
-        if (incomingPhase == DisasterPhase.WARNING && lastPhase != DisasterPhase.WARNING
-                && dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
-                != dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean suppressHardcoreSiren = dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
+                == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE
+                && (mc.player == null || !mc.player.isCreative());
+        if (incomingPhase == DisasterPhase.WARNING && lastPhase != DisasterPhase.WARNING && !suppressHardcoreSiren) {
             ClientDisasterAudioController.playWarningSiren();
         }
         boolean phaseChanged = incomingPhase != lastPhase;

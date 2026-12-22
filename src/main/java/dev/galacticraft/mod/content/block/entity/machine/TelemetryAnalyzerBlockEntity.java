@@ -136,7 +136,16 @@ public class TelemetryAnalyzerBlockEntity extends MachineBlockEntity {
             var snapOpt = activeOpt.isPresent() ? activeOpt : dev.galacticraft.api.disaster.DisasterQuery.forecast(level);
             boolean hardcore = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(level).getDifficulty()
                     == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE;
-            if (snapOpt.isPresent() && !hardcore) {
+            boolean allowForecast = !hardcore;
+            if (!allowForecast) {
+                for (var p : level.players()) {
+                    if (p.isCreative() || p.isSpectator()) {
+                        allowForecast = true;
+                        break;
+                    }
+                }
+            }
+            if (snapOpt.isPresent() && allowForecast) {
                 var snap = snapOpt.get();
                 this.forecastPhaseOrdinal = snap.phase().id();
                 this.forecastEtaSeconds = Math.max(0, snap.ticksRemaining() / 20);
