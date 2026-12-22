@@ -72,8 +72,9 @@ public final class DisasterWaveMath {
 
     /**
      * Smooth continuous per-tick (20 Hz) horizontal aerodynamic wind acceleration shared by client
-     * prediction and server entity drag. Uses a smooth power curve across {@code intensityScale}
-     * ({@code 0.55..1.65}) so organic storm escalation has zero abrupt category-threshold cliffs.
+     * prediction and server entity drag. Uses a steep continuous power curve across
+     * {@code intensityScale} ({@code 0.55..1.65}) so CAT I is a breeze, CAT III strongly carries
+     * unbraced players downwind, and CAT IV sweeps them violently through the air.
      */
     public static double computeWindCarryAccel(
             float intensityScale,
@@ -83,21 +84,23 @@ public final class DisasterWaveMath {
             boolean onGround
     ) {
         float norm = Mth.clamp((intensityScale - DisasterIntensityCategory.MIN_SCALE) / 1.10F, 0.0F, 1.0F);
-        // Continuous aerodynamic drag ~ v^2: CAT I ~0.010, CAT II ~0.032, CAT III ~0.062, CAT IV ~0.112
-        double base = 0.008D + 0.104D * Math.pow(norm, 1.65D);
+        // Continuous aerodynamic drag: CAT I ~0.012, CAT II ~0.044, CAT III ~0.105, CAT IV ~0.215
+        double base = 0.010D + 0.205D * Math.pow(norm, 1.85D);
         // Non-linear gust surge: lull is calmer, peak gust sweeps hard
-        double gustBoost = Math.pow(Mth.clamp(gustFactor, 0.55F, 1.45F), 1.40D);
+        double gustBoost = Math.pow(Mth.clamp(gustFactor, 0.55F, 1.45F), 1.35D);
         double accel = base * gustBoost;
         if (crouched) {
-            accel *= 0.34D;
+            accel *= 0.28D;
         }
         if (windbreak) {
-            accel *= 0.20D;
+            accel *= 0.16D;
         }
         if (!onGround) {
-            accel *= 0.46D;
+            // Keep strong horizontal wind carry while airborne in CAT III-IV so players truly fly downwind!
+            double airRetention = Mth.lerp(norm, 0.45F, 0.84F);
+            accel *= airRetention;
         }
-        return Mth.clamp(accel, 0.0D, 0.175D);
+        return Mth.clamp(accel, 0.0D, 0.30D);
     }
 
     /**
@@ -105,7 +108,54 @@ public final class DisasterWaveMath {
      */
     public static double computeWindMaxSpeed(float intensityScale) {
         float norm = Mth.clamp((intensityScale - DisasterIntensityCategory.MIN_SCALE) / 1.10F, 0.0F, 1.0F);
-        return Mth.lerp(norm, 0.20F, 0.70F);
+        return Mth.lerp((float) Math.pow(norm, 1.15D), 0.24F, 1.15F);
+    }
+
+    /**
+     * Computes vertical aerodynamic lift impulse/acceleration in severe {@code CAT IV} superstorms
+     * ({@code intensityScale >= 1.32}) so unbraced outdoor players and entities are physically lifted
+     * and carried airborne across the landscape while staying safely below an altitude ceiling above
+     * local terrain (never launching players to space).
+     *
+     * @param heightAboveSurface player height in blocks above local ground surface
+     * @param effectiveGravity   local planetary gravity multiplier ({@code 1.0} Earth, {@code 0.38} Mars)
+     * @return vertical velocity boost ({@code 0.0} when braced, sheltered, below CAT IV, or above ceiling)
+     */
+    public static double computeWindLift(
+            float intensityScale,
+            float gustFactor,
+            boolean crouched,
+            boolean windbreak,
+            boolean onGround,
+            double heightAboveSurface,
+            float effectiveGravity
+    ) {
+        if (crouched || windbreak || intensityScale < 1.32F) {
+            return 0.0D;
+        }
+        // Smooth ramp from 1.32 (upper CAT III threshold) -> 1.65 (peak CAT IV)
+        float cat4Factor = Mth.clamp((intensityScale - 1.32F) / 0.33F, 0.0F, 1.0F);
+        // Keep flight dramatic (4..14 blocks above terrain) without launching players to Y=400!
+        double ceilingFactor = Mth.clamp((14.0D - heightAboveSurface) / 9.0D, 0.0D, 1.0D);
+        if (ceilingFactor <= 0.01D) {
+            return 0.0D;
+        }
+        // Gravity compensation: on Mars (0.38g) less raw Y impulse is needed than on Earth (1.0g)
+        double gravScale = Mth.clamp(0.62D + 0.45D * Math.min(1.2F, effectiveGravity), 0.55D, 1.15D);
+        if (onGround) {
+            if (gustFactor < 0.92F) {
+                return 0.0D;
+            }
+            float gustStrength = Mth.clamp((gustFactor - 0.88F) / 0.55F, 0.15F, 1.0F);
+            // Decisive updraft launch off the ground into turbulent flight!
+            return Mth.clamp((0.20D + 0.24D * cat4Factor) * gustStrength * gravScale, 0.0D, 0.46D);
+        }
+        // Sustained turbulent updraft while airborne during gusts so the player glides/flies downwind
+        if (gustFactor < 0.96F) {
+            return 0.0D;
+        }
+        float gustStrength = Mth.clamp((gustFactor - 0.92F) / 0.52F, 0.10F, 1.0F);
+        return Mth.clamp((0.032D + 0.044D * cat4Factor) * gustStrength * ceilingFactor * gravScale, 0.0D, 0.085D);
     }
 
     /**

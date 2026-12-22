@@ -92,7 +92,9 @@ public final class ClientDisasterAtmosphere {
                 ? DisasterPhase.byId(payload.phaseOrdinal())
                 : DisasterPhase.NONE;
 
-        if (incomingPhase == DisasterPhase.WARNING && lastPhase != DisasterPhase.WARNING) {
+        if (incomingPhase == DisasterPhase.WARNING && lastPhase != DisasterPhase.WARNING
+                && dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
+                != dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE) {
             ClientDisasterAudioController.playWarningSiren();
         }
         boolean phaseChanged = incomingPhase != lastPhase;
@@ -418,16 +420,25 @@ public final class ClientDisasterAtmosphere {
         double nz = Mth.clamp(vel.z + dirZ * accel, -maxSpeed, maxSpeed);
         double ny = vel.y;
 
-        // Subtle aerodynamic gust lift during unbraced CAT IV peak surges (gravity-scaled, never launches on low-G moons)
-        if (DisasterIntensityCategory.fromScale(smoothedIntensityScale) == DisasterIntensityCategory.CAT_IV
-                && gustFactor > 1.22F
-                && player.onGround()
-                && !player.isShiftKeyDown()
-                && !windbreak
-                && exposure > 0.65D) {
+        // CAT IV aerodynamic flight & updraft turbulence: physically lifts & sweeps unbraced outdoor players!
+        if (exposure > 0.45D && smoothedIntensityScale >= 1.32F) {
             float grav = GravityFieldLookup.getEffectiveGravity(level, player.getX(), player.getY(), player.getZ());
-            if (grav >= 0.25F) {
-                ny = Math.max(ny, Mth.clamp(0.045D + 0.030D * Math.min(1.0F, grav), 0.04D, 0.08D));
+            double heightAboveGround = Math.max(0.0D, player.getY() - surfaceAnchorY);
+            double lift = DisasterWaveMath.computeWindLift(
+                    smoothedIntensityScale,
+                    gustFactor,
+                    player.isShiftKeyDown(),
+                    windbreak,
+                    player.onGround(),
+                    heightAboveGround,
+                    grav
+            ) * exposure;
+            if (lift > 1.0E-4D) {
+                if (player.onGround()) {
+                    ny = Math.max(ny, lift);
+                } else {
+                    ny = Mth.clamp(ny + lift, -0.45D, 0.48D);
+                }
             }
         }
         player.setDeltaMovement(nx, ny, nz);

@@ -304,7 +304,7 @@ public final class PlanetaryDisasterManager {
                     changed = true;
                     DisasterSnapshot ended = new DisasterSnapshot(inst.disasterId, inst.severity, DisasterPhase.NONE, 0, inst.activeTotalTicks, orbital);
                     DisasterEvents.DISASTER_END.invoker().onDisasterEvent(level, ended);
-                    if (hasPlayers) {
+                    if (hasPlayers && difficulty != GCModDifficulty.HARDCORE) {
                         for (ServerPlayer player : level.players()) {
                             player.displayClientMessage(
                                     Component.translatable("message.galacticraft.disaster.ended", disasterDisplayName(inst.disasterId))
@@ -600,6 +600,10 @@ public final class PlanetaryDisasterManager {
             @NotNull DisasterIntensityCategory newCat,
             boolean escalated
     ) {
+        // Hardcore rule: pure diegetic survival — never announce disaster name or category in chat!
+        if (DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE) {
+            return;
+        }
         String key = escalated
                 ? "message.galacticraft.disaster.escalated"
                 : "message.galacticraft.disaster.subsiding";
@@ -1275,11 +1279,28 @@ public final class PlanetaryDisasterManager {
                 if (hasUpwindWindbreak(level, entity.blockPosition(), dirX, dirZ)) {
                     continue;
                 }
-                double entScale = entity instanceof ItemEntity ? 1.15D : 0.78D;
+                double entScale = entity instanceof ItemEntity ? 1.25D : 0.92D;
                 Vec3 ev = entity.getDeltaMovement();
+                double ny = ev.y;
+                if (inst.intensityScale >= 1.32F) {
+                    int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, entity.getBlockX(), entity.getBlockZ());
+                    float grav = GravityFieldLookup.getEffectiveGravity(level, entity.getX(), entity.getY(), entity.getZ());
+                    double lift = DisasterWaveMath.computeWindLift(
+                            inst.intensityScale,
+                            gust,
+                            false,
+                            false,
+                            entity.onGround(),
+                            Math.max(0.0D, entity.getY() - surfY),
+                            grav
+                    );
+                    if (lift > 1.0E-4D) {
+                        ny = entity.onGround() ? Math.max(ny, lift) : Mth.clamp(ny + lift * 1.6D, -0.45D, 0.48D);
+                    }
+                }
                 entity.setDeltaMovement(
                         Mth.clamp(ev.x + dirX * entityAccel * entScale, -maxSpeed, maxSpeed),
-                        ev.y,
+                        ny,
                         Mth.clamp(ev.z + dirZ * entityAccel * entScale, -maxSpeed, maxSpeed)
                 );
                 entity.hurtMarked = true;
@@ -2072,23 +2093,18 @@ public final class PlanetaryDisasterManager {
             @NotNull DisasterPhase phase,
             int ticks
     ) {
-        boolean hardcore = DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE;
+        // Hardcore rule: pure diegetic survival — never announce disaster, category, or timer in chat!
+        if (DifficultyProfileSavedData.get(level).getDifficulty() == GCModDifficulty.HARDCORE) {
+            return;
+        }
         DisasterIntensityCategory cat = DisasterIntensityCategory.fromScale(intensityScale);
         Component titleWithCat = disasterDisplayName(disasterId).copy()
                 .append(Component.literal(" [" + cat.badgeLabel() + "]").withStyle(cat.chatColor()));
-        Component msg;
-        if (hardcore) {
-            String key = phase == DisasterPhase.WARNING
-                    ? "message.galacticraft.disaster.warning.notimer"
-                    : "message.galacticraft.disaster.started.notimer";
-            msg = Component.translatable(key, titleWithCat).withStyle(cat.chatColor());
-        } else {
-            int seconds = Math.max(1, ticks / 20);
-            String key = phase == DisasterPhase.WARNING
-                    ? "message.galacticraft.disaster.warning"
-                    : "message.galacticraft.disaster.started";
-            msg = Component.translatable(key, titleWithCat, seconds).withStyle(cat.chatColor());
-        }
+        int seconds = Math.max(1, ticks / 20);
+        String key = phase == DisasterPhase.WARNING
+                ? "message.galacticraft.disaster.warning"
+                : "message.galacticraft.disaster.started";
+        Component msg = Component.translatable(key, titleWithCat, seconds).withStyle(cat.chatColor());
         for (ServerPlayer player : level.players()) {
             player.displayClientMessage(msg, false);
         }

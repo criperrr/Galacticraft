@@ -151,11 +151,14 @@ public final class EnvironmentHudOverlay {
             mode = GCModDifficulty.HudMode.ESSENTIAL;
         }
 
-        // Planetary disaster warning / active alert banner (rendered regardless of Overworld env HUD visibility)
-        dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
-                dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLatest();
-        if (disaster != null && disaster.hasDisaster()) {
-            renderDisasterBanner(graphics, mc.font, disaster, difficulty, mode, screenW, animSeconds);
+        // Planetary disaster warning / active alert banner: completely hidden in HARDCORE
+        // (no disaster name, no category, no timer, regardless of Sensor Goggles or Creative!)
+        if (difficulty != GCModDifficulty.HARDCORE) {
+            dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
+                    dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLatest();
+            if (disaster != null && disaster.hasDisaster()) {
+                renderDisasterBanner(graphics, mc.font, disaster, difficulty, mode, screenW, animSeconds);
+            }
         }
 
         if (!ClientEnvironmentState.shouldShowHud()) {
