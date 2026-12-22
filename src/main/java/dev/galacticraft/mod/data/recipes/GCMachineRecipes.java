@@ -65,6 +65,19 @@ public class GCMachineRecipes extends FabricRecipeProvider {
 
     @Override
     public void buildRecipes(RecipeOutput output) {
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.METEOR_DEFLECTOR)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('M', GCItems.COMPRESSED_METEORIC_IRON)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('C', GCItems.SUPERCONDUCTING_COIL)
+                .define('E', GCBlocks.HEAVY_SEALABLE_ALUMINUM_WIRE)
+                .pattern("TMT")
+                .pattern("CWC")
+                .pattern("TET")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_METEORIC_IRON), has(GCItems.COMPRESSED_METEORIC_IRON))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.GRAVITY_NORMALIZER)
                 .define('T', GCItems.COMPRESSED_TITANIUM)
                 .define('S', GCItems.COMPRESSED_STEEL)

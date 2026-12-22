@@ -518,6 +518,18 @@ public class GCMiscRecipeProvider extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.EM_SHIELDING_UPGRADE)
+                .define('L', GCItems.LEAD_INGOT)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('C', Items.COPPER_INGOT)
+                .pattern("LCL")
+                .pattern("TWT")
+                .pattern("LCL")
+                .unlockedBy(getHasName(GCItems.ADVANCED_WAFER), has(GCItems.ADVANCED_WAFER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.BUILDING_BLOCKS, GCBlocks.BULKHEAD_DOOR)
                 .define('S', GCItems.COMPRESSED_STEEL)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)

@@ -84,8 +84,70 @@ public final class VisorVignetteOverlay {
     public static void onHudRender(@NotNull GuiGraphics graphics, @NotNull DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (mc.options.hideGui || mc.level == null || player == null
-                || player.isSpectator() || player.isCreative()) {
+        if (mc.options.hideGui || mc.level == null || player == null || player.isSpectator()) {
+            return;
+        }
+
+        int guiW = mc.getWindow().getGuiScaledWidth();
+        int guiH = mc.getWindow().getGuiScaledHeight();
+        float screenEffectScale = mc.options.screenEffectScale().get().floatValue();
+
+        // Brief incandescent flash when a meteor impacts nearby (softer cap 0.42 so it never blanks the screen)
+        float impactFlash = Math.min(0.42F, dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getImpactFlashAlpha()) * screenEffectScale;
+        if (impactFlash > 0.01F) {
+            int alphaByte = Mth.clamp(Math.round(impactFlash * 255.0F), 0, 108);
+            int argb = (alphaByte << 24) | 0xFFF2CC;
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            graphics.fill(0, 0, guiW, guiH, argb);
+        }
+
+        // Atmospheric disaster visor rim tint & smooth CME EM scanline interference (recedes indoors)
+        float disasterIntensity = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getSmoothedIntensity();
+        if (disasterIntensity > 0.01F) {
+            var dProfile = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getProfile();
+            float catScale = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getSmoothedIntensityScale();
+            float norm = Mth.clamp((catScale - 0.55F) / 1.10F, 0.0F, 1.0F);
+            float outdoor = 1.0F - dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getShelterFactor();
+            float dAlpha = dProfile.visorAlphaMax() * disasterIntensity * Mth.lerp(norm, 0.48F, 1.65F) * outdoor;
+            if (dAlpha > 0.008F) {
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.depthMask(false);
+                boolean isAcid = dProfile == dev.galacticraft.mod.client.disaster.DisasterVisualProfile.ACID_STORM;
+                float tr = isAcid ? 0.52F : dProfile.visorTintR();
+                float tg = isAcid ? 0.92F : dProfile.visorTintG();
+                float tb = isAcid ? 0.18F : dProfile.visorTintB();
+                RenderSystem.setShaderColor(tr, tg, tb, Mth.clamp(dAlpha, 0.0F, 0.34F));
+                // Use neutral bright VIGNETTE_FROST for Cryo AND Acid (so chartreuse tint stays vibrant green, not muddy brown!)
+                ResourceLocation tex = dProfile.hasCmeAurora()
+                        ? VIGNETTE_RADIATION
+                        : ((dProfile == dev.galacticraft.mod.client.disaster.DisasterVisualProfile.CRYO_WAVE || isAcid)
+                        ? VIGNETTE_FROST
+                        : VIGNETTE_HEAT);
+                graphics.blit(tex, 0, 0, guiW, guiH, 0.0F, 0.0F, 256, 256, 256, 256);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                RenderSystem.depthMask(true);
+                RenderSystem.disableBlend();
+            }
+
+            // Diegetic CME visor static scanlines (smooth continuous ramp from CAT I..IV, zero 0.78 cliff!)
+            if (dProfile.hasCmeAurora() && outdoor > 0.05F && catScale > 0.62F && screenEffectScale > 0.05F) {
+                float scanAlpha = Mth.clamp((catScale - 0.62F) * 0.16F * disasterIntensity * outdoor * screenEffectScale, 0.0F, 0.18F);
+                int aByte = Math.round(scanAlpha * 255.0F);
+                if (aByte >= 3) {
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    int scanColor = (aByte << 24) | 0xD874FF;
+                    int scroll = (int) ((mc.level.getGameTime() * 3L) % 16L);
+                    int edgeBand = Math.max(24, guiH / 5);
+                    for (int y = scroll % 4; y < edgeBand; y += 4) {
+                        graphics.fill(0, y, guiW, y + 1, scanColor);
+                        graphics.fill(0, guiH - 1 - y, guiW, guiH - y, scanColor);
+                    }
+                }
+            }
+        }
+
+        if (player.isCreative()) {
             return;
         }
 

@@ -161,7 +161,8 @@ public class OxygenCollectorBlockEntity extends MachineBlockEntity {
         try {
             if (this.energyStorage().canExtract(Galacticraft.CONFIG.oxygenCollectorEnergyConsumptionRate())) {
                 profiler.push("collect");
-                this.collectionAmount = this.collectOxygen(level, pos);
+                double clogMult = dev.galacticraft.mod.disaster.PlanetaryDisasterManager.getCollectorEfficiencyMultiplier(level);
+                this.collectionAmount = (int) Math.floor(this.collectOxygen(level, pos) * clogMult);
                 profiler.pop();
                 if (this.collectionAmount > 0) {
                     this.energyStorage().extract(Galacticraft.CONFIG.oxygenCollectorEnergyConsumptionRate());

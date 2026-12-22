@@ -1,0 +1,26 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 4800,
+    "min_inclusive": 2400
+  },
+  "effects": [
+    {
+      "type": "galacticraft:block_impact",
+      "interval_ticks": 64,
+      "max_size": 7,
+      "projectile_kind": "meteor"
+    }
+  ],
+  "fallback_dimension_types": "galacticraft:disaster_targets/orbital_station",
+  "min_interval_days": 2.5,
+  "severity": "extreme",
+  "sky_effect": "galacticraft:meteor_shower",
+  "targets": "#galacticraft:environment/airless",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 2000,
+    "min_inclusive": 1200
+  },
+  "weight": 1.2
+}

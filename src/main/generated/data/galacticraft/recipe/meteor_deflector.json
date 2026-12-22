@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "galacticraft:superconducting_coil"
+    },
+    "E": {
+      "item": "galacticraft:heavy_sealable_aluminum_wire"
+    },
+    "M": {
+      "item": "galacticraft:compressed_meteoric_iron"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TMT",
+    "CWC",
+    "TET"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:meteor_deflector"
+  }
+}

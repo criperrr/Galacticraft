@@ -647,8 +647,13 @@ public final class RoomRegistry {
     }
 
     private void processPendingRebuilds(@NotNull RoomRegistrySavedData store) {
-        int remainingBudget = REBUILD_NODE_BUDGET_PER_TICK;
         int[] rebuildIds = this.pendingRebuilds.keySet().toIntArray();
+        if (rebuildIds.length == 0) {
+            return;
+        }
+        // Fair per-room slice prevents one leaking/unsealed flood-fill from starving other sealed rooms
+        int remainingBudget = REBUILD_NODE_BUDGET_PER_TICK;
+        int perRoomCap = Math.max(32, REBUILD_NODE_BUDGET_PER_TICK / rebuildIds.length);
 
         for (int roomId : rebuildIds) {
             if (remainingBudget <= 0) {
@@ -661,7 +666,9 @@ public final class RoomRegistry {
                 continue;
             }
 
-            while (!task.queue.isEmpty() && remainingBudget > 0) {
+            int roomBudget = Math.min(remainingBudget, perRoomCap);
+            while (!task.queue.isEmpty() && roomBudget > 0) {
+                roomBudget--;
                 remainingBudget--;
                 long packed = task.queue.dequeueLong();
                 if (task.visitedInterior.contains(packed)) {

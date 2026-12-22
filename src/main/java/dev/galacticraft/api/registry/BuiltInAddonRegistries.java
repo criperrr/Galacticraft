@@ -24,6 +24,7 @@ package dev.galacticraft.api.registry;
 
 import com.mojang.serialization.Lifecycle;
 import dev.galacticraft.api.APIConstants;
+import dev.galacticraft.api.disaster.DisasterEffectType;
 import dev.galacticraft.api.universe.celestialbody.CelestialBodyType;
 import dev.galacticraft.api.universe.celestialbody.CelestialHandler;
 import dev.galacticraft.api.universe.celestialbody.landable.teleporter.type.CelestialTeleporterType;
@@ -58,5 +59,8 @@ public final class BuiltInAddonRegistries {
             AddonRegistries.CELESTIAL_TELEPORTER_TYPE, APIConstants.id("direct")).buildAndRegister();
 
     public static final WritableRegistry<CelestialHandler> CELESTIAL_HANDLER = FabricRegistryBuilder.createSimple(AddonRegistries.CELESTIAL_HANDLER)
+            .buildAndRegister();
+
+    public static final WritableRegistry<DisasterEffectType<?>> DISASTER_EFFECT_TYPE = FabricRegistryBuilder.createSimple(AddonRegistries.DISASTER_EFFECT_TYPE)
             .buildAndRegister();
 }

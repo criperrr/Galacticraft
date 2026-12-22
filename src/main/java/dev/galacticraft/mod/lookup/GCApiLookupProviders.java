@@ -85,6 +85,7 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.GAS_COMPRESSOR,
             GCBlockEntityTypes.OXYGEN_DECOMPRESSOR,
             GCBlockEntityTypes.OXYGEN_SEALER,
+            GCBlockEntityTypes.METEOR_DEFLECTOR,
             GCBlockEntityTypes.GRAVITY_NORMALIZER,
             GCBlockEntityTypes.STATION_CONTROLLER,
             GCBlockEntityTypes.ENERGY_STORAGE_MODULE,

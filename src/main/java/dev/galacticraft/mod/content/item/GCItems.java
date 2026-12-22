@@ -185,6 +185,10 @@ public class GCItems {
             Constant.Item.EMERGENCY_SEALANT,
             new EmergencySealantItem(new Item.Properties().stacksTo(16))
     );
+    public static final Item EM_SHIELDING_UPGRADE = ITEMS.register(
+            Constant.Item.EM_SHIELDING_UPGRADE,
+            new Item(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON))
+    );
 
     // BENCH-SPECIFIC LABORATORY UPGRADES (UNIQUE PER BENCH)
     public static final Item OPTICAL_ACHROMAT_LENS = registerLabUpgrade(Constant.Item.OPTICAL_ACHROMAT_LENS, Rarity.COMMON, "Observatory Telescope", "Primary Optics", "+25% sharpness & wider focus window");

@@ -1,0 +1,31 @@
+{
+  "era": 2,
+  "icon_item": "galacticraft:meteor_deflector",
+  "id": "galacticraft:machines/meteor_deflector",
+  "order": 85,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.meteor_deflector.body1",
+      "callout": "manual.galacticraft.entry.meteor_deflector.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.meteor_deflector.h1",
+      "link_entries": [
+        "galacticraft:mission/planetary_disasters",
+        "galacticraft:machines/airlock_3d"
+      ],
+      "showcase_items": [
+        "galacticraft:meteor_deflector",
+        "galacticraft:em_shielding_upgrade",
+        "galacticraft:vacuum_glass_strong"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:meteor_deflector",
+    "galacticraft:em_shielding_upgrade",
+    "galacticraft:vacuum_glass_strong"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.meteor_deflector.title"
+}

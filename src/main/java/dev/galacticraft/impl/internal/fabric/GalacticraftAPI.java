@@ -23,6 +23,8 @@
 package dev.galacticraft.impl.internal.fabric;
 
 import dev.galacticraft.api.accessor.SatelliteAccessor;
+import dev.galacticraft.api.disaster.CoreDisasterEffects;
+import dev.galacticraft.api.disaster.DisasterDefinition;
 import dev.galacticraft.api.entity.attribute.GcApiEntityAttributes;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.registry.AddonRegistries;
@@ -75,6 +77,13 @@ public class GalacticraftAPI implements ModInitializer {
         DynamicRegistries.registerSynced(RocketRegistries.ROCKET_UPGRADE, RocketUpgrade.DIRECT_CODEC);
 
         DynamicRegistries.registerSynced(AddonRegistries.CELESTIAL_TELEPORTER, CelestialTeleporter.DIRECT_CODEC);
+        CoreDisasterEffects.init();
+        DynamicRegistries.registerSynced(
+                AddonRegistries.DISASTER,
+                DisasterDefinition.DIRECT_CODEC,
+                DisasterDefinition.NETWORK_CODEC,
+                DynamicRegistries.SyncOption.SKIP_WHEN_EMPTY
+        );
 
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, Constant.id("satellite"), SatelliteChunkGenerator.CODEC);
         BuiltinObjects.register();

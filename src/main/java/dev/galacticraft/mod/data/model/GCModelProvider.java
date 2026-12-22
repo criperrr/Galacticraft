@@ -521,6 +521,7 @@ public class GCModelProvider extends FabricModelProvider {
         createPressureGaugeModel(generator);
         createKlaxonAlarmModel(generator);
         createBulkheadDoorModel(generator);
+        createMeteorDeflectorModel(generator);
 
         createV4ActiveMachine(generator, GCBlocks.RESEARCH_WORKBENCH);
         createV4ActiveMachine(generator, GCBlocks.OBSERVATORY_TELESCOPE);
@@ -1043,6 +1044,7 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.AEROSPACE_REPAIR_KIT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LEAK_DETECTOR, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.EMERGENCY_SEALANT, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.EM_SHIELDING_UPGRADE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCBlocks.BULKHEAD_DOOR.asItem(), ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.RADIOISOTOPE_CORE, ModelTemplates.FLAT_ITEM);
 
@@ -1810,6 +1812,27 @@ public class GCModelProvider extends FabricModelProvider {
                         .with(BlockModelGenerators.createHorizontalFacingDispatch())
         );
         generator.skipAutoItemBlock(GCBlocks.BULKHEAD_DOOR);
+    }
+
+    private void createMeteorDeflectorModel(BlockModelGenerators generator) {
+        TextureMapping idleMap = new TextureMapping()
+                .put(TextureSlot.SIDE, Constant.id("block/meteor_deflector_side"))
+                .put(TextureSlot.TOP, Constant.id("block/meteor_deflector_top"))
+                .put(TextureSlot.BOTTOM, Constant.id("block/meteor_deflector_bottom"));
+        TextureMapping activeMap = new TextureMapping()
+                .put(TextureSlot.SIDE, Constant.id("block/meteor_deflector_side"))
+                .put(TextureSlot.TOP, Constant.id("block/meteor_deflector_top_active"))
+                .put(TextureSlot.BOTTOM, Constant.id("block/meteor_deflector_bottom"));
+        ResourceLocation idleModel = ModelTemplates.CUBE_BOTTOM_TOP.create(GCBlocks.METEOR_DEFLECTOR, idleMap, generator.modelOutput);
+        ResourceLocation activeModel = ModelTemplates.CUBE_BOTTOM_TOP.createWithSuffix(GCBlocks.METEOR_DEFLECTOR, "_active", activeMap, generator.modelOutput);
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(GCBlocks.METEOR_DEFLECTOR)
+                        .with(PropertyDispatch.property(dev.galacticraft.machinelib.api.block.MachineBlock.ACTIVE)
+                                .select(false, Variant.variant().with(VariantProperties.MODEL, idleModel))
+                                .select(true, Variant.variant().with(VariantProperties.MODEL, activeModel)))
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
+        generator.delegateItemModel(GCBlocks.METEOR_DEFLECTOR, idleModel);
     }
 
     private void generateAliasedFlatItem(ItemModelGenerators generator, Item item, ResourceLocation texture) {

@@ -23,6 +23,8 @@
 package dev.galacticraft.api.registry;
 
 import dev.galacticraft.api.APIConstants;
+import dev.galacticraft.api.disaster.DisasterDefinition;
+import dev.galacticraft.api.disaster.DisasterEffectType;
 import dev.galacticraft.api.universe.celestialbody.CelestialBody;
 import dev.galacticraft.api.universe.celestialbody.CelestialBodyType;
 import dev.galacticraft.api.universe.celestialbody.CelestialHandler;
@@ -49,4 +51,6 @@ public final class AddonRegistries {
     public static final ResourceKey<Registry<CelestialBody<?, ?>>> CELESTIAL_BODY = ResourceKey.createRegistryKey(APIConstants.id("celestial_body"));
     public static final ResourceKey<Registry<CelestialTeleporter<?, ?>>> CELESTIAL_TELEPORTER = ResourceKey.createRegistryKey(APIConstants.id("celestial_teleporter"));
     public static final ResourceKey<Registry<CelestialHandler>> CELESTIAL_HANDLER = ResourceKey.createRegistryKey(APIConstants.id("celestial_handler"));
+    public static final ResourceKey<Registry<DisasterEffectType<?>>> DISASTER_EFFECT_TYPE = ResourceKey.createRegistryKey(APIConstants.id("disaster_effect_type"));
+    public static final ResourceKey<Registry<DisasterDefinition>> DISASTER = ResourceKey.createRegistryKey(APIConstants.id("disaster"));
 }

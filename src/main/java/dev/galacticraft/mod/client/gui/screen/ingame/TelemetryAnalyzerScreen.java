@@ -136,6 +136,14 @@ public class TelemetryAnalyzerScreen extends GCMachineScreen<TelemetryAnalyzerBl
             col = telemetry.isThermalFailureBlackBox() ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CYAN;
             String detail = !telemetry.gasCompositionSummary().isEmpty() ? telemetry.gasCompositionSummary() : telemetry.eventType().displayName();
             readout = telemetry.planetName() + " " + telemetry.qualityPct() + "% • " + detail;
+        } else if (this.menu.getForecastPhaseOrdinal() > 0
+                && (dev.galacticraft.mod.client.difficulty.ClientDifficultyState.getCurrentDifficulty()
+                != dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE
+                || (this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isCreative()))) {
+            boolean activeEvt = this.menu.getForecastPhaseOrdinal() == 2;
+            col = activeEvt ? GCGuiTheme.CORAL : GCGuiTheme.AMBER;
+            String satTag = this.menu.getForecastOrbitalFlag() > 0 ? "SAT" : "LOCAL";
+            readout = (activeEvt ? "ALERT ACTIVE " : "FORECAST ") + this.menu.getForecastEtaSeconds() + "s [" + satTag + "]";
         } else if (this.menu.getLastSpAwarded() > 0) {
             ResearchDomain[] doms = ResearchDomain.values();
             ResearchDomain dom = doms[Math.floorMod(this.menu.getLastDomainOrdinal(), doms.length)];
@@ -143,7 +151,9 @@ public class TelemetryAnalyzerScreen extends GCMachineScreen<TelemetryAnalyzerBl
             readout = "+" + this.menu.getLastSpAwarded() + "SP  +" + this.menu.getLastDomainAwarded() + " " + dom.shortCode();
         } else {
             col = GCGuiTheme.TEXT_MUTED;
-            readout = "INSERT RECORDED DATA DRIVE";
+            readout = this.menu.getForecastOrbitalFlag() > 0
+                    ? "ORBITAL SAT LINK • NOMINAL"
+                    : "INSERT RECORDED DATA DRIVE";
         }
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(readout), bx + OLED_W / 2, by + 83, col, 0.65F, 1, OLED_W - 10);
 

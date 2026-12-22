@@ -501,6 +501,7 @@ public class GCCreativeModeTabs {
                 output.accept(AIR_LOCK_FRAME);
                 output.accept(AIR_LOCK_CONTROLLER);
                 output.accept(BULKHEAD_DOOR);
+                output.accept(METEOR_DEFLECTOR);
                 output.accept(ROCKET_WORKBENCH);
                 output.accept(HANGAR_TERMINAL);
                 output.accept(CHASSIS_BENCH);
@@ -768,6 +769,7 @@ public class GCCreativeModeTabs {
                 output.accept(AEROSPACE_REPAIR_KIT);
                 output.accept(LEAK_DETECTOR);
                 output.accept(EMERGENCY_SEALANT);
+                output.accept(EM_SHIELDING_UPGRADE);
                 output.accept(GRAPPLE_HOOK);
                 output.accept(AEROSPACE_MANUAL);
 

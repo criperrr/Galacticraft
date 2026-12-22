@@ -1,0 +1,36 @@
+{
+  "duration_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 7200,
+    "min_inclusive": 3600
+  },
+  "effects": [
+    {
+      "type": "galacticraft:solar_output",
+      "multiplier": 0.2
+    },
+    {
+      "type": "galacticraft:part_wear_rate",
+      "multiplier": 2.2
+    },
+    {
+      "type": "galacticraft:collector_clog",
+      "efficiency_multiplier": 0.35
+    },
+    {
+      "type": "galacticraft:entity_force",
+      "force_x": -0.022,
+      "force_z": 0.012,
+      "max_speed": 0.34
+    }
+  ],
+  "severity": "high",
+  "sky_effect": "galacticraft:dust_storm",
+  "targets": "#galacticraft:environment/dusty_atmosphere",
+  "warning_lead_ticks": {
+    "type": "minecraft:uniform",
+    "max_inclusive": 2400,
+    "min_inclusive": 1200
+  },
+  "weight": 1.4
+}

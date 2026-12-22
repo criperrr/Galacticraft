@@ -97,4 +97,15 @@ public interface MachineMaintenanceHost {
      * Records an active work tick and flushes wear every 20 active ticks (1 second).
      */
     void gc$recordActiveWorkTick(@NotNull GCModDifficulty difficulty);
+
+    /**
+     * Returns whether an EM Shielding Upgrade has been installed on this machine,
+     * immunizing it against electromagnetic grid surges during CME storms and blackouts.
+     */
+    boolean gc$isEmShielded();
+
+    /**
+     * Marks this machine as electromagnetically shielded against disaster grid surges.
+     */
+    void gc$setEmShielded(boolean shielded);
 }

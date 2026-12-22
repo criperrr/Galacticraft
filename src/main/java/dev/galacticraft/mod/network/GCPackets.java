@@ -45,6 +45,8 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(SensorMachineTelemetrySyncPayload.TYPE, SensorMachineTelemetrySyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(RoomStateSyncPayload.TYPE, RoomStateSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(RoomBreachHighlightPayload.TYPE, RoomBreachHighlightPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(DisasterSyncPayload.TYPE, DisasterSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(DisasterEventVfxPayload.TYPE, DisasterEventVfxPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(ControlEntityPayload.TYPE, ControlEntityPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(EjectCanPayload.TYPE, EjectCanPayload.STREAM_CODEC);

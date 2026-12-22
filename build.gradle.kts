@@ -238,6 +238,12 @@ repositories {
             includeGroup("maven.modrinth")
         }
     }
+    maven("https://maven.nucleoid.xyz/") {
+        name = "Nucleoid"
+        content {
+            includeGroup("eu.pb4")
+        }
+    }
 }
 
 configurations {
@@ -271,6 +277,7 @@ dependencies {
     "core"("dev.galacticraft:dynamicdimensions-fabric:$dynamicdimensionsVersion")
     "core"("dev.galacticraft:MachineLib:$machineLibVersion")
     "core"("lol.bai:badpackets:fabric-$badpacketsVersion")
+    "core"("eu.pb4:common-protection-api:1.0.0")
 
     // Optional Dependencies
     "compat"("com.terraformersmc:modmenu:$modMenuVersion")

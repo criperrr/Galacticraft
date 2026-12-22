@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "L": {
+      "item": "galacticraft:lead_ingot"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "LCL",
+    "TWT",
+    "LCL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:em_shielding_upgrade"
+  }
+}

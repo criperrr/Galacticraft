@@ -127,7 +127,7 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
                     "Opening shared wall between two rooms must be classified as ROOM_ADJACENT");
         });
 
-        helper.runAfterDelay(45, () -> {
+        helper.runAfterDelay(55, () -> {
             try {
                 RoomRegistry registry = level.galacticraft$getSealerManager().getRoomRegistry();
                 RoomRecord roomA = registry.getRoomAt(originA.offset(2, 2, 2));
@@ -303,7 +303,7 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
         }
     }
 
-    @GameTest(batch = "nonBreathable", template = EMPTY_STRUCTURE, timeoutTicks = 140)
+    @GameTest(batch = "nonBreathable", template = EMPTY_STRUCTURE, timeoutTicks = 180)
     public void testRemodelingRoomWithVacuumGlassAndPolishedTuffReseals(GameTestHelper helper) {
         BlockPos origin = helper.absolutePos(new BlockPos(1, ELEVATED_Y + 55, 1));
         ServerLevel level = helper.getLevel();
@@ -343,7 +343,7 @@ public final class RoomAtmosphereTestSuite implements GalacticraftGameTest {
             }
         });
 
-        helper.runAfterDelay(105, () -> {
+        helper.runAfterDelay(140, () -> {
             try {
                 RoomRegistry registry = level.galacticraft$getSealerManager().getRoomRegistry();
                 RoomRecord room = registry.getRoomAt(interiorPos);

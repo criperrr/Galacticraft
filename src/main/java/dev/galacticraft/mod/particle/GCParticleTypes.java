@@ -43,6 +43,11 @@ public class GCParticleTypes {
     public static final SimpleParticleType LANDER_FLAME_PARTICLE = PARTICLES.register(Particle.LANDER_FLAME, FabricParticleTypes.simple());
     public static final SimpleParticleType SPARK_PARTICLE = PARTICLES.register(Particle.SPARK, FabricParticleTypes.simple());
     public static final SimpleParticleType SPLASH_VENUS = PARTICLES.register(Particle.SPLASH_VENUS, FabricParticleTypes.simple());
+    public static final SimpleParticleType DUST_STORM_MOTE = PARTICLES.register(Particle.DUST_STORM_MOTE, FabricParticleTypes.simple());
+    public static final SimpleParticleType CRYO_SQUALL_CRYSTAL = PARTICLES.register(Particle.CRYO_SQUALL_CRYSTAL, FabricParticleTypes.simple());
+    public static final SimpleParticleType ACID_RAIN_STREAK = PARTICLES.register(Particle.ACID_RAIN_STREAK, FabricParticleTypes.simple());
+    public static final SimpleParticleType PLASMA_SPARK = PARTICLES.register(Particle.PLASMA_SPARK, FabricParticleTypes.simple());
+    public static final SimpleParticleType CEILING_DUST = PARTICLES.register(Particle.CEILING_DUST, FabricParticleTypes.simple());
     public static final ParticleType<LaunchSmokeParticleOption> LAUNCH_SMOKE_PARTICLE = PARTICLES.register(Particle.LAUNCH_SMOKE, FabricParticleTypes.complex(false, LaunchSmokeParticleOption.CODEC, LaunchSmokeParticleOption.STREAM_CODEC));
     public static final ParticleType<EntityParticleOption> LAUNCH_FLAME = PARTICLES.register(Particle.LAUNCH_FLAME, FabricParticleTypes.complex(false, EntityParticleOption::codec, EntityParticleOption::streamCodec));
     public static final ParticleType<EntityParticleOption> LAUNCH_FLAME_LAUNCHED = PARTICLES.register(Particle.LAUNCH_FLAME_LAUNCHED, FabricParticleTypes.complex(false, EntityParticleOption::codec, EntityParticleOption::streamCodec));

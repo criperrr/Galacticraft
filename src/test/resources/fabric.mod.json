@@ -80,7 +80,8 @@
       "dev.galacticraft.mod.gametest.Wave2ServerPerfRegressionTestSuite",
       "dev.galacticraft.mod.gametest.Wave5ProgressionAndCommandsTestSuite",
       "dev.galacticraft.mod.gametest.atmosphere.RoomAtmosphereTestSuite",
-      "dev.galacticraft.mod.gametest.atmosphere.BulkheadAndApiContractsTestSuite"
+      "dev.galacticraft.mod.gametest.atmosphere.BulkheadAndApiContractsTestSuite",
+      "dev.galacticraft.mod.gametest.disaster.PlanetaryDisastersTestSuite"
     ]
   },
   "custom": {

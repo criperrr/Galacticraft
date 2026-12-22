@@ -119,6 +119,9 @@ public class TelemetryAnalyzerBlockEntity extends MachineBlockEntity {
     private int lastDomainAwarded = 0;
     private int lastDomainOrdinal = 0;
     private int lastMatchedRecipeFlag = 0;
+    private int forecastPhaseOrdinal = 0;
+    private int forecastEtaSeconds = 0;
+    private int forecastOrbitalFlag = 0;
 
     public TelemetryAnalyzerBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.TELEMETRY_ANALYZER, pos, state, SPEC);
@@ -128,6 +131,31 @@ public class TelemetryAnalyzerBlockEntity extends MachineBlockEntity {
     protected void tickConstant(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
         super.tickConstant(level, pos, state, profiler);
         this.chargeFromSlot(CHARGE_SLOT);
+        if ((level.getGameTime() + pos.asLong()) % 20L == 0L) {
+            var activeOpt = dev.galacticraft.api.disaster.DisasterQuery.active(level);
+            var snapOpt = activeOpt.isPresent() ? activeOpt : dev.galacticraft.api.disaster.DisasterQuery.forecast(level);
+            boolean hardcore = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(level).getDifficulty()
+                    == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE;
+            boolean allowForecast = !hardcore;
+            if (!allowForecast) {
+                for (var p : level.players()) {
+                    if (p.isCreative() || p.isSpectator()) {
+                        allowForecast = true;
+                        break;
+                    }
+                }
+            }
+            if (snapOpt.isPresent() && allowForecast) {
+                var snap = snapOpt.get();
+                this.forecastPhaseOrdinal = snap.phase().id();
+                this.forecastEtaSeconds = Math.max(0, snap.ticksRemaining() / 20);
+                this.forecastOrbitalFlag = snap.orbitalEnhancedForecast() ? 1 : 0;
+            } else {
+                this.forecastPhaseOrdinal = 0;
+                this.forecastEtaSeconds = 0;
+                this.forecastOrbitalFlag = dev.galacticraft.mod.disaster.PlanetaryDisasterManager.hasOrbitalForecastSupport(level) ? 1 : 0;
+            }
+        }
     }
 
     @Override
@@ -236,6 +264,10 @@ public class TelemetryAnalyzerBlockEntity extends MachineBlockEntity {
         if (reagentStack.is(GCItems.LUNAR_SAPPHIRE)) {
             quality += 0.10F;
         }
+        float cmeScienceMult = dev.galacticraft.mod.disaster.PlanetaryDisasterManager.getTelemetryScienceBonusMultiplier(level);
+        if (cmeScienceMult > 1.0F) {
+            quality *= cmeScienceMult;
+        }
 
         String milestone = resolveTelemetryMilestone(telemetry);
         String expId = "telemetry_" + telemetry.scienceModuleId() + "_" + telemetry.eventType().id();
@@ -332,6 +364,18 @@ public class TelemetryAnalyzerBlockEntity extends MachineBlockEntity {
 
     public int getLastMatchedRecipeFlag() {
         return this.lastMatchedRecipeFlag;
+    }
+
+    public int getForecastPhaseOrdinal() {
+        return this.forecastPhaseOrdinal;
+    }
+
+    public int getForecastEtaSeconds() {
+        return this.forecastEtaSeconds;
+    }
+
+    public int getForecastOrbitalFlag() {
+        return this.forecastOrbitalFlag;
     }
 
     @Override

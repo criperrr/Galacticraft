@@ -93,11 +93,23 @@ public final class EnvironmentHudOverlay {
     private static Component cachedRadComp = Component.empty();
     private static Component cachedDoseComp = Component.empty();
 
+    // Zero-alloc cached disaster banner text rebuilt only when payload, difficulty, or HUD mode changes
+    private static dev.galacticraft.mod.network.s2c.DisasterSyncPayload cachedDisasterPayload = null;
+    private static GCModDifficulty cachedDisasterDifficulty = null;
+    private static GCModDifficulty.HudMode cachedDisasterMode = null;
+    private static boolean cachedDisasterCreative = false;
+    private static Component cachedDisasterLabel = Component.empty();
+
     private EnvironmentHudOverlay() {
     }
 
     public static void reset() {
         cachedPayload = null;
+        cachedDisasterPayload = null;
+        cachedDisasterDifficulty = null;
+        cachedDisasterMode = null;
+        cachedDisasterCreative = false;
+        cachedDisasterLabel = Component.empty();
     }
 
     private static void ensureCachedText(@NotNull PlayerEnvironmentSyncPayload data) {
@@ -127,6 +139,31 @@ public final class EnvironmentHudOverlay {
                 || mc.player.getVehicle() instanceof dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity) {
             return;
         }
+
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        float partialTick = delta.getGameTimeDeltaPartialTick(false);
+        float animSeconds = ((mc.level.getGameTime() % 24000L) + partialTick) * 0.05F * 0.45F;
+        GCModDifficulty difficulty = ClientDifficultyState.getCurrentDifficulty();
+        GCModDifficulty.HudMode mode = mc.player.isCreative()
+                ? GCModDifficulty.HudMode.ESSENTIAL
+                : difficulty.hudMode();
+        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS
+                && dev.galacticraft.mod.content.item.SensorGlassesItem.isWearing(mc.player)) {
+            mode = GCModDifficulty.HudMode.ESSENTIAL;
+        }
+
+        // Planetary disaster warning / active alert banner: hidden in HARDCORE Survival/Adventure
+        // (no disaster name, no category, no timer, regardless of Sensor Goggles), visible in Creative!
+        boolean hideDisasterHud = difficulty == GCModDifficulty.HARDCORE && !mc.player.isCreative();
+        if (!hideDisasterHud) {
+            dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster =
+                    dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.getLatest();
+            if (disaster != null && disaster.hasDisaster()) {
+                renderDisasterBanner(graphics, mc.font, disaster, difficulty, mode, mc.player.isCreative(), screenW, animSeconds);
+            }
+        }
+
         if (!ClientEnvironmentState.shouldShowHud()) {
             return;
         }
@@ -137,24 +174,9 @@ public final class EnvironmentHudOverlay {
         }
         ensureCachedText(data);
 
-        GCModDifficulty difficulty = ClientDifficultyState.getCurrentDifficulty();
-        int screenW = mc.getWindow().getGuiScaledWidth();
-        int screenH = mc.getWindow().getGuiScaledHeight();
-        float partialTick = delta.getGameTimeDeltaPartialTick(false);
-        float animSeconds = ((mc.level.getGameTime() % 24000L) + partialTick) * 0.05F * 0.45F;
-
         ModularVehicleEntity vehicle = mc.player.getVehicle() instanceof ModularVehicleEntity v ? v : null;
         int vehicleRightReserveH = computeVehicleRightHudHeight(vehicle);
         boolean hasOffhand = !mc.player.getOffhandItem().isEmpty();
-
-        // Creative mode shows clean Essential planetary readouts (no panic alerts); Sensor Glasses unlocks Essential in Hardcore
-        GCModDifficulty.HudMode mode = mc.player.isCreative()
-                ? GCModDifficulty.HudMode.ESSENTIAL
-                : difficulty.hudMode();
-        if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS
-                && dev.galacticraft.mod.content.item.SensorGlassesItem.isWearing(mc.player)) {
-            mode = GCModDifficulty.HudMode.ESSENTIAL;
-        }
 
         switch (mode) {
             case FULL -> renderFullWings(graphics, mc.font, data, screenW, screenH, vehicleRightReserveH, hasOffhand, animSeconds);
@@ -167,6 +189,90 @@ public final class EnvironmentHudOverlay {
                 dev.galacticraft.mod.client.environment.ClientRoomAtmosphereState.getActiveRoom(mc.level.getGameTime());
         if (room != null) {
             renderRoomAtmosphereBadge(graphics, mc.font, mc.player, room, mode, screenW, screenH, animSeconds);
+        }
+    }
+
+    private static void renderDisasterBanner(
+            @NotNull GuiGraphics graphics,
+            @NotNull Font font,
+            @NotNull dev.galacticraft.mod.network.s2c.DisasterSyncPayload disaster,
+            @NotNull GCModDifficulty difficulty,
+            @NotNull GCModDifficulty.HudMode mode,
+            boolean isCreative,
+            int screenW,
+            float animSeconds
+    ) {
+        dev.galacticraft.api.disaster.DisasterPhase phase = dev.galacticraft.api.disaster.DisasterPhase.byId(disaster.phaseOrdinal());
+        if (phase == dev.galacticraft.api.disaster.DisasterPhase.NONE) {
+            return;
+        }
+        dev.galacticraft.api.disaster.DisasterSeverity severity = dev.galacticraft.api.disaster.DisasterSeverity.byId(disaster.severityOrdinal());
+        dev.galacticraft.mod.disaster.DisasterIntensityCategory cat =
+                dev.galacticraft.mod.disaster.DisasterIntensityCategory.fromScale(disaster.intensityScale());
+        int accent = cat.argbColor();
+        boolean pulse = phase == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE
+                && (cat.tier() >= 3 || severity == dev.galacticraft.api.disaster.DisasterSeverity.EXTREME)
+                && GCGuiAnimator.pulse(animSeconds, 4.0F) > 0.5F;
+        // Hardcore rule: hide timer in Survival/Adventure (even with Sensor Goggles), show full telemetry in Creative
+        boolean hideTimer = difficulty == GCModDifficulty.HARDCORE && !isCreative;
+        if (cachedDisasterPayload != disaster
+                || cachedDisasterDifficulty != difficulty
+                || cachedDisasterMode != mode
+                || cachedDisasterCreative != isCreative) {
+            cachedDisasterPayload = disaster;
+            cachedDisasterDifficulty = difficulty;
+            cachedDisasterMode = mode;
+            cachedDisasterCreative = isCreative;
+            Component name = Component.translatable("disaster." + disaster.disasterId().getNamespace() + "." + disaster.disasterId().getPath());
+            if (mode == GCModDifficulty.HudMode.MINIMAL_ICONS) {
+                cachedDisasterLabel = Component.literal((phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING ? "! " : "!! ")
+                        + cat.badgeLabel() + " " + name.getString());
+            } else if (hideTimer) {
+                String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
+                        ? "hud.galacticraft.disaster.warning.notimer"
+                        : "hud.galacticraft.disaster.active.notimer";
+                Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
+                        ? "hud.galacticraft.disaster.sat"
+                        : "hud.galacticraft.disaster.local");
+                cachedDisasterLabel = Component.translatable(key, name)
+                        .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
+            } else {
+                int secs = Math.max(1, disaster.ticksRemaining() / 20);
+                String key = phase == dev.galacticraft.api.disaster.DisasterPhase.WARNING
+                        ? "hud.galacticraft.disaster.warning"
+                        : "hud.galacticraft.disaster.active";
+                Component badge = Component.translatable(disaster.orbitalEnhancedForecast()
+                        ? "hud.galacticraft.disaster.sat"
+                        : "hud.galacticraft.disaster.local");
+                cachedDisasterLabel = Component.translatable(key, name, secs)
+                        .append(Component.literal(" [" + cat.badgeLabel() + " | " + badge.getString() + "]"));
+            }
+        }
+        Component label = cachedDisasterLabel;
+        int pillW = Math.max(146, Math.min(294, font.width(label) + 24));
+        int x = (screenW - pillW) / 2;
+        int y = 6;
+        drawPill(graphics, x, y, pillW, 19, accent, true, pulse);
+        GCGuiTheme.drawScaledText(graphics, font, label, x + pillW / 2, y + 4, accent, 0.72F, 1, pillW - 12);
+
+        int barX = x + 5;
+        int barY = y + 15;
+        int barW = pillW - 10;
+        graphics.fill(barX, barY, barX + barW, barY + 2, 0x70101824);
+        if (hideTimer) {
+            // Live activity sweep indicator (conveys storm intensity without leaking remaining duration)
+            int segW = Math.max(18, Math.round(barW * (0.18F + 0.10F * cat.tier())));
+            float sweep = 0.5F + 0.5F * Mth.sin(animSeconds * (2.6F + 0.65F * cat.tier()));
+            int segX = barX + Math.round((barW - segW) * sweep);
+            graphics.fill(segX, barY, segX + segW, barY + 2, accent);
+        } else {
+            float frac = disaster.totalTicks() > 0
+                    ? Mth.clamp((float) disaster.ticksRemaining() / (float) disaster.totalTicks(), 0.0F, 1.0F)
+                    : 0.0F;
+            int fillW = Math.round(barW * frac);
+            if (fillW > 0) {
+                graphics.fill(barX, barY, barX + fillW, barY + 2, accent);
+            }
         }
     }
 

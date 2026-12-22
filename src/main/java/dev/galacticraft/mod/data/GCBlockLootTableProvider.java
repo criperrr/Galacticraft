@@ -533,6 +533,7 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.PRESSURE_GAUGE);
         this.dropSelf(GCBlocks.KLAXON_ALARM);
         this.add(GCBlocks.BULKHEAD_DOOR, this::createDoorTable);
+        this.dropSelf(GCBlocks.METEOR_DEFLECTOR);
         this.add(GCBlocks.TEMPORARY_SEALANT, noDrop());
         this.dropSelf(GCBlocks.OXYGEN_SEALER);
         this.dropSelf(GCBlocks.GRAVITY_NORMALIZER);

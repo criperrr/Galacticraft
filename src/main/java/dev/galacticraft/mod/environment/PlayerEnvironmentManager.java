@@ -252,9 +252,19 @@ public final class PlayerEnvironmentManager {
         float pressureAtm = raw.pressureAtm();
         float radMSvH = raw.radiationMSvPerHour();
 
-        // Local block heat sources (lava / magma / volcanic rock) on planetary/space dimensions outside sealed habitats
+        // Local block heat sources (lava / magma / volcanic rock) and active planetary disasters outside sealed habitats
         if (!sheltered && !naturalSafeDim) {
             ambientTempC += computeLocalBlockHeatBonus(level, eyeX, Mth.floor(entity.getY()), eyeZ, cursor);
+            ambientTempC += dev.galacticraft.mod.disaster.PlanetaryDisasterManager.getTemperatureOffsetC(level);
+            float thermalLoad = dev.galacticraft.mod.disaster.PlanetaryDisasterManager.getThermalLoadMultiplier(level);
+            if (thermalLoad > 1.01F) {
+                ambientTempC = EnvironmentSnapshot.SHELTERED_TEMP_C
+                        + (ambientTempC - EnvironmentSnapshot.SHELTERED_TEMP_C) * thermalLoad;
+            }
+            float addedRad = dev.galacticraft.mod.disaster.PlanetaryDisasterManager.getAddedRadiationMSvPerHour(level);
+            if (addedRad > 0.0F) {
+                radMSvH += addedRad * skyCoverFactor;
+            }
         }
 
         // Shelter neutralization — incorporate live room pressure & external contamination (e.g. Venus influx)

@@ -171,6 +171,13 @@ public abstract class AbstractSolarPanelBlockEntity extends MachineBlockEntity i
                 multiplier *= 1.5;
             }
         }
+        double disasterSolarMult = dev.galacticraft.mod.disaster.PlanetaryDisasterManager.getSolarOutputMultiplier(level);
+        if (disasterSolarMult < 0.999D) {
+            if (status == null) status = GCMachineStatuses.PARTIALLY_GENERATING;
+            multiplier *= disasterSolarMult;
+        } else if (disasterSolarMult > 1.001D) {
+            multiplier *= disasterSolarMult;
+        }
         long time = this.dayLength > 0 ? Math.floorMod(level.getDayTime(), this.dayLength) : 0L;
         // Align day/night status directly with sun elevation cos(sunAngle) so HUD, sky, and gJ/t always match 1:1
         double sunCos = Math.cos(level.getSunAngle(1.0F));

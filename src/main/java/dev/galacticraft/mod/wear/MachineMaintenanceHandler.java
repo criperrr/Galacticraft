@@ -24,12 +24,18 @@ package dev.galacticraft.mod.wear;
 
 import dev.galacticraft.api.wear.MachineMaintenanceSpec;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.block.entity.MachinePartBlockEntity;
 import dev.galacticraft.mod.content.block.entity.SolarPanelPartBlockEntity;
 import dev.galacticraft.mod.content.item.AerospaceRepairKitItem;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -61,6 +67,42 @@ public final class MachineMaintenanceHandler {
         ItemStack held = player.getItemInHand(hand);
         if (held.isEmpty()) {
             return InteractionResult.PASS;
+        }
+
+        if (held.is(GCItems.EM_SHIELDING_UPGRADE)) {
+            MachineBlockEntity machine = resolveMachine(level, hitResult.getBlockPos());
+            if (machine == null || !(machine instanceof MachineMaintenanceHost host)) {
+                return InteractionResult.PASS;
+            }
+            if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+                if (!machine.getSecurity().hasAccess(player)) {
+                    return InteractionResult.PASS;
+                }
+                if (host.gc$isEmShielded()) {
+                    player.displayClientMessage(
+                            Component.translatable("message.galacticraft.em_shielding.already_installed").withStyle(ChatFormatting.YELLOW),
+                            true
+                    );
+                    return InteractionResult.CONSUME;
+                }
+                host.gc$setEmShielded(true);
+                if (!player.getAbilities().instabuild) {
+                    held.shrink(1);
+                }
+                BlockPos targetPos = machine.getBlockPos();
+                serverLevel.playSound(null, targetPos, GCSounds.SUIT_REPAIR_TOOL, SoundSource.BLOCKS, 0.7F, 1.35F);
+                serverLevel.sendParticles(
+                        ParticleTypes.ELECTRIC_SPARK,
+                        targetPos.getX() + 0.5D, targetPos.getY() + 0.9D, targetPos.getZ() + 0.5D,
+                        10, 0.3D, 0.25D, 0.3D, 0.05D
+                );
+                player.displayClientMessage(
+                        Component.translatable("message.galacticraft.em_shielding.installed").withStyle(ChatFormatting.AQUA),
+                        true
+                );
+                return InteractionResult.CONSUME;
+            }
+            return InteractionResult.SUCCESS;
         }
 
         boolean isRepairKit = held.getItem() instanceof AerospaceRepairKitItem;

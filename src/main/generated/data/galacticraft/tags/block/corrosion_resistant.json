@@ -1,0 +1,23 @@
+{
+  "values": [
+    "minecraft:obsidian",
+    "minecraft:crying_obsidian",
+    "minecraft:netherite_block",
+    "galacticraft:vacuum_glass",
+    "galacticraft:vacuum_glass_clear",
+    "galacticraft:vacuum_glass_strong",
+    "galacticraft:bulkhead_door",
+    "galacticraft:air_lock_frame",
+    "galacticraft:air_lock_controller",
+    "galacticraft:air_lock_seal",
+    "galacticraft:meteor_deflector",
+    "galacticraft:titanium_block",
+    "galacticraft:lead_block",
+    "galacticraft:niobium_block",
+    "galacticraft:scorched_venus_rock",
+    "galacticraft:soft_venus_rock",
+    "galacticraft:hard_venus_rock",
+    "galacticraft:volcanic_rock",
+    "galacticraft:pumice"
+  ]
+}

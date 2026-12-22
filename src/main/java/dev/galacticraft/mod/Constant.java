@@ -482,6 +482,7 @@ public interface Constant {
         String KLAXON_ALARM = "klaxon_alarm";
         String TEMPORARY_SEALANT = "temporary_sealant";
         String BULKHEAD_DOOR = "bulkhead_door";
+        String METEOR_DEFLECTOR = "meteor_deflector";
         String GRAVITY_NORMALIZER = "gravity_normalizer";
         String STATION_CONTROLLER = "station_controller";
         String DOCKING_PORT = "docking_port";
@@ -746,6 +747,7 @@ public interface Constant {
         String AEROSPACE_REPAIR_KIT = "aerospace_repair_kit";
         String LEAK_DETECTOR = "leak_detector";
         String EMERGENCY_SEALANT = "emergency_sealant";
+        String EM_SHIELDING_UPGRADE = "em_shielding_upgrade";
         String LIQUID_CANISTER = "liquid_canister";
         //FOOD
         String MOON_CHEESE_WHEEL = "moon_cheese_wheel";
@@ -958,6 +960,11 @@ public interface Constant {
         String LAUNCH_FLAME_LAUNCHED = "launch_flame_launched";
         String ACID_VAPOR_PARTICLE = "acid_vapor";
         String SPLASH_VENUS = "splash_venus";
+        String DUST_STORM_MOTE = "dust_storm_mote";
+        String CRYO_SQUALL_CRYSTAL = "cryo_squall_crystal";
+        String ACID_RAIN_STREAK = "acid_rain_streak";
+        String PLASMA_SPARK = "plasma_spark";
+        String CEILING_DUST = "ceiling_dust";
     }
 
     interface ScreenTexture {

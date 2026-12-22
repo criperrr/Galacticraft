@@ -1,0 +1,20 @@
+{
+  "values": [
+    "minecraft:obsidian",
+    "minecraft:crying_obsidian",
+    "minecraft:reinforced_deepslate",
+    "minecraft:netherite_block",
+    "galacticraft:vacuum_glass_strong",
+    "galacticraft:bulkhead_door",
+    "galacticraft:air_lock_frame",
+    "galacticraft:air_lock_controller",
+    "galacticraft:air_lock_seal",
+    "galacticraft:meteor_deflector",
+    "galacticraft:fallen_meteor",
+    "galacticraft:titanium_block",
+    "galacticraft:meteoric_iron_block",
+    "galacticraft:desh_block",
+    "galacticraft:lead_block",
+    "galacticraft:niobium_block"
+  ]
+}

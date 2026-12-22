@@ -90,6 +90,11 @@ public class GCEventHandlers {
         });
         ServerTickEvents.END_WORLD_TICK.register(GCEventHandlers::onWorldTick);
         ServerTickEvents.END_SERVER_TICK.register(GCEventHandlers::onServerTick);
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer deadPlayer) {
+                dev.galacticraft.api.disaster.DisasterQuery.recordCasualty(deadPlayer.serverLevel());
+            }
+        });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             recoverPlayerFromUnavailableDimension(server, handler.player);
@@ -98,6 +103,7 @@ public class GCEventHandlers {
             dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(handler.player);
             DifficultyProfileSavedData.syncToPlayer(handler.player);
             PlayerEnvironmentManager.onPlayerJoin(handler.player);
+            dev.galacticraft.mod.disaster.PlanetaryDisasterManager.onPlayerEnterDimension(handler.player);
             ServerLevel joinLevel = handler.player.serverLevel();
             Holder<CelestialBody<?, ?>> joinBody = joinLevel.galacticraft$getCelestialBody();
             if (joinBody != null && joinBody.value().isSatellite()) {
@@ -125,6 +131,8 @@ public class GCEventHandlers {
             GCConfigUtil.clearServer(server);
             PlayerEnvironmentManager.clearServerCaches();
             GCVenusAtmosphereHandler.clearServerCaches();
+            dev.galacticraft.mod.disaster.PlanetaryDisasterManager.clearServerCaches();
+            dev.galacticraft.mod.disaster.MeteorDeflectorRegistry.clearAll();
             dev.galacticraft.mod.world.gen.feature.PlanetaryVolcanoFeature.clearServerCaches();
             dev.galacticraft.mod.network.c2s.RcsThrustPayload.clearAll();
             dev.galacticraft.mod.network.c2s.SensorMachineTelemetryProbePayload.clearAll();
@@ -205,6 +213,7 @@ public class GCEventHandlers {
         ServerPlayNetworking.send(player, packet);
         dev.galacticraft.mod.gravity.GravityFieldManager.syncToPlayer(player);
         PlayerEnvironmentManager.onPlayerChangeWorld(player);
+        dev.galacticraft.mod.disaster.PlanetaryDisasterManager.onPlayerEnterDimension(player);
         Holder<CelestialBody<?, ?>> destBody = destination.galacticraft$getCelestialBody();
         if (destBody != null && destBody.value().isSatellite()) {
             destination.getChunk(0, 0);
@@ -237,6 +246,7 @@ public class GCEventHandlers {
         GCVenusAtmosphereHandler.onWorldTick(level);
         GCGasGiantAtmosphereHandler.onWorldTick(level);
         PlayerEnvironmentManager.onWorldTick(level);
+        dev.galacticraft.mod.disaster.PlanetaryDisasterManager.onWorldTick(level);
         ReactiveSampleContainmentHandler.tickWorld(level);
     }
 
@@ -252,18 +262,22 @@ public class GCEventHandlers {
             Holder<CelestialBody<?, ?>> celestialBody = level.galacticraft$getCelestialBody();
             if (celestialBody == null) return;
 
+            if (dev.galacticraft.mod.disaster.PlanetaryDisasterManager.hasActiveMeteorShower(level)) return;
+
             float frequency = computePlanetaryMeteorFrequency(level, celestialBody);
             if (frequency <= 0.0f) return;
 
             frequency /= (float) configMultiplier;
 
-            int chance = Math.max(1, (int) (frequency * 750.0f));
-            if (level.random.nextInt(chance) == 0) {
+            // Ambient non-disaster meteors are genuinely rare background events and diminish sharply with atmosphere thickness
+            int chance = Math.max(1, (int) (frequency * 6400.0f));
+            float pressure = Math.max(0.0f, celestialBody.value().atmosphere().pressure());
+            if (pressure < 25.0f && level.random.nextInt(chance) == 0) {
                 int smallSize = computeSmallMeteorSize(level, celestialBody);
                 throwMeteor(server, level, player, smallSize);
             }
 
-            if (level.random.nextInt(chance * 3) == 0) {
+            if (level.random.nextInt(chance * 4) == 0) {
                 int largeSize = computeLargeMeteorSize(level, celestialBody);
                 throwMeteor(server, level, player, largeSize);
             }
@@ -322,26 +336,15 @@ public class GCEventHandlers {
         float beltFlux = 1.0f + 3.2f * (float) Math.exp(-(beltDelta * beltDelta));
         float orbitalFlux = Math.max(innerFlux, beltFlux);
 
-        // 4. Atmospheric survival / penetration factor
-        float atmosphericFactor;
-        if (pressure < 0.05f) {
-            // Vacuum or near-vacuum (Moon, Mars, Asteroids): minimal ablation
-            atmosphericFactor = 1.35f / (1.0f + 12.0f * pressure);
-        } else if (temperature >= 250.0) {
-            // Superheated volcanic/hyperbaric atmosphere (Venus): dense iron-nickel & chondrite bolides
-            // fragment and rain incandescent meteorites onto the surface, intensified during storms
-            float stormBoost = level.isThundering() ? 1.45f : (level.isRaining() ? 1.25f : 1.0f);
-            atmosphericFactor = 0.58f * stormBoost;
-        } else {
-            // Temperate protective atmosphere (Earth Overworld): burns up >90% of small stony meteoroids
-            atmosphericFactor = 0.105f / (float) Math.sqrt(Math.max(0.5f, pressure));
-        }
+        // 4. Monotonic atmospheric ablation: thicker atmosphere strictly vaporizes more incoming meteoroids
+        // P=0 (Moon/Mercury): ~1.00 | P=0.006 (Mars): ~0.92 | P=1.0 (Earth): ~0.059 | P=1.45 (Titan): ~0.039 | P=92 (Venus): ~0.0003
+        float atmosphericFactor = 1.0f / (1.0f + 16.0f * (float) Math.pow(pressure, 1.15));
 
         // Effective impact rate index R (higher R = more frequent impacts)
         float impactRateIndex = gravFocusing * orbitalFlux * atmosphericFactor;
 
-        // Convert to GC4 frequency f = 6.0 / R (clamped to [1.2, 28.0])
-        return Mth.clamp(6.0f / Math.max(0.15f, impactRateIndex), 1.2f, 28.0f);
+        // Convert to frequency f = 6.0 / R (lower = more frequent, clamped to [1.8, 120.0])
+        return Mth.clamp(6.0f / Math.max(0.01f, impactRateIndex), 1.8f, 120.0f);
     }
 
     private static int computeSmallMeteorSize(ServerLevel level, Holder<CelestialBody<?, ?>> bodyHolder) {
