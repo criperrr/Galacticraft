@@ -88,6 +88,19 @@ sourceSets {
             exclude(".cache/")
         }
     }
+    create("studio") {
+        java.srcDir("src/studio/java")
+        resources.srcDir("src/studio/resources")
+        compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
+        runtimeClasspath += output + compileClasspath + configurations.runtimeClasspath.get()
+    }
+    create("studioTest") {
+        java.srcDir("src/studioTest/java")
+        resources.srcDir("src/studioTest/resources")
+        val studio = named("studio").get()
+        compileClasspath += studio.output + studio.compileClasspath
+        runtimeClasspath += output + compileClasspath + studio.runtimeClasspath
+    }
 }
 
 group = modGroup
@@ -312,6 +325,11 @@ dependencies {
     }
 
     testImplementation("net.fabricmc:fabric-loader-junit:$loaderVersion")
+
+    // Pure JUnit 5 for headless studioTest (no fabric-loader-junit, zero MC client/gametest bootstrap)
+    "studioTestImplementation"("org.junit.jupiter:junit-jupiter-api:5.10.0")
+    "studioTestRuntimeOnly"("org.junit.jupiter:junit-jupiter-engine:5.10.0")
+    "studioTestRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.10.0")
 }
 
 tasks.processResources {
@@ -453,14 +471,33 @@ val apiSourcesJar by tasks.registering(Jar::class) {
     }
 }
 
+val studioTest by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Runs pure headless unit tests for GC5 Worldgen Studio AI raycaster, FFT, PNG encoder, and POI scanner."
+    testClassesDirs = sourceSets.named("studioTest").get().output.classesDirs
+    classpath = sourceSets.named("studioTest").get().runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs("-Djava.awt.headless=true", "-Xmx1024m")
+}
+
 tasks.check {
     dependsOn(checkApiBoundaries)
+    dependsOn(studioTest)
 }
 
 tasks.test {
     useJUnitPlatform()
     workingDir = project.file("run")
     dependsOn(tasks.getByName("runGametest"))
+}
+
+val runWorldgenStudio by tasks.registering(JavaExec::class) {
+    group = "galacticraft"
+    description = "Runs the headless GC5 Worldgen Studio backend (server or CLI audit/baseline/qa-render mode)."
+    classpath = sourceSets.named("studio").get().runtimeClasspath
+    mainClass.set("dev.galacticraft.studio.StudioMain")
+    workingDir = rootProject.projectDir.parentFile
+    jvmArgs("-Djava.awt.headless=true", "-Xmx1536m", "-Xms512m")
 }
 
 spotless {

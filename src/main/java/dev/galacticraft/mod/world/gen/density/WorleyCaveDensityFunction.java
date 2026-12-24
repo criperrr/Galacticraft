@@ -50,6 +50,9 @@ public record WorleyCaveDensityFunction(
 
     public static final KeyDispatchDataCodec<WorleyCaveDensityFunction> CODEC = KeyDispatchDataCodec.of(CODEC_MAP);
 
+    private static final double SCALE_JITTER = 0.70 / 65536.0;
+    private static final int[] CELL_ORDER = {0, -1, 1};
+
     @Override
     public double compute(FunctionContext ctx) {
         double bx = ctx.blockX();
@@ -68,19 +71,84 @@ public record WorleyCaveDensityFunction(
         int iy = fastFloor(sy);
         int iz = fastFloor(sz);
 
+        // Exact lower-bound squared distance to each axis slab (since ix <= sx < ix+1 and jitter is in [0.15, 0.85))
+        double dxNeg = sx - (ix - 0.15);
+        double dxPos = (ix + 1.15) - sx;
+        double dyNeg = sy - (iy - 0.15);
+        double dyPos = (iy + 1.15) - sy;
+        double dzNeg = sz - (iz - 0.15);
+        double dzPos = (iz + 1.15) - sz;
+        double dxNegSq = dxNeg * dxNeg;
+        double dxPosSq = dxPos * dxPos;
+        double dyNegSq = dyNeg * dyNeg;
+        double dyPosSq = dyPos * dyPos;
+        double dzNegSq = dzNeg * dzNeg;
+        double dzPosSq = dzPos * dzPos;
+
+        // Visit home cell (0,0,0) FIRST so f1Sq drops immediately and prunes ~15-20 of the 26 neighbor cells before hash3!
         double f1Sq = Double.MAX_VALUE;
-        double f2Sq = Double.MAX_VALUE;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    int cx = ix + dx;
+        if (!this.cellularNetwork) {
+            for (int oi = 0; oi < 3; oi++) {
+                int dx = CELL_ORDER[oi];
+                double minDxSq = dx == 0 ? 0.0 : (dx < 0 ? dxNegSq : dxPosSq);
+                if (minDxSq >= f1Sq) {
+                    continue;
+                }
+                int cx = ix + dx;
+                for (int oj = 0; oj < 3; oj++) {
+                    int dy = CELL_ORDER[oj];
+                    double dxySq = minDxSq + (dy == 0 ? 0.0 : (dy < 0 ? dyNegSq : dyPosSq));
+                    if (dxySq >= f1Sq) {
+                        continue;
+                    }
                     int cy = iy + dy;
+                    for (int ok = 0; ok < 3; ok++) {
+                        int dz = CELL_ORDER[ok];
+                        if (dxySq + (dz == 0 ? 0.0 : (dz < 0 ? dzNegSq : dzPosSq)) >= f1Sq) {
+                            continue;
+                        }
+                        int cz = iz + dz;
+                        long h = hash3(cx, cy, cz);
+                        double rx = cx + 0.15 + (h & 0xFFFFL) * SCALE_JITTER - sx;
+                        double ry = cy + 0.15 + ((h >>> 16) & 0xFFFFL) * SCALE_JITTER - sy;
+                        double rz = cz + 0.15 + ((h >>> 32) & 0xFFFFL) * SCALE_JITTER - sz;
+                        double dSq = rx * rx + ry * ry + rz * rz;
+                        if (dSq < f1Sq) {
+                            f1Sq = dSq;
+                        }
+                    }
+                }
+            }
+            double metric = Math.sqrt(f1Sq);
+            return Math.max(-4.0, Math.min(0.0, (metric - this.threshold) * 4.0));
+        }
+
+        double f2Sq = Double.MAX_VALUE;
+        for (int oi = 0; oi < 3; oi++) {
+            int dx = CELL_ORDER[oi];
+            double minDxSq = dx == 0 ? 0.0 : (dx < 0 ? dxNegSq : dxPosSq);
+            if (minDxSq >= f2Sq) {
+                continue;
+            }
+            int cx = ix + dx;
+            for (int oj = 0; oj < 3; oj++) {
+                int dy = CELL_ORDER[oj];
+                double dxySq = minDxSq + (dy == 0 ? 0.0 : (dy < 0 ? dyNegSq : dyPosSq));
+                if (dxySq >= f2Sq) {
+                    continue;
+                }
+                int cy = iy + dy;
+                for (int ok = 0; ok < 3; ok++) {
+                    int dz = CELL_ORDER[ok];
+                    if (dxySq + (dz == 0 ? 0.0 : (dz < 0 ? dzNegSq : dzPosSq)) >= f2Sq) {
+                        continue;
+                    }
                     int cz = iz + dz;
                     long h = hash3(cx, cy, cz);
-                    double px = cx + 0.15 + ((h & 0xFFFFL) / 65536.0) * 0.70;
-                    double py = cy + 0.15 + (((h >>> 16) & 0xFFFFL) / 65536.0) * 0.70;
-                    double pz = cz + 0.15 + (((h >>> 32) & 0xFFFFL) / 65536.0) * 0.70;
-                    double dSq = (px - sx) * (px - sx) + (py - sy) * (py - sy) + (pz - sz) * (pz - sz);
+                    double rx = cx + 0.15 + (h & 0xFFFFL) * SCALE_JITTER - sx;
+                    double ry = cy + 0.15 + ((h >>> 16) & 0xFFFFL) * SCALE_JITTER - sy;
+                    double rz = cz + 0.15 + ((h >>> 32) & 0xFFFFL) * SCALE_JITTER - sz;
+                    double dSq = rx * rx + ry * ry + rz * rz;
                     if (dSq < f1Sq) {
                         f2Sq = f1Sq;
                         f1Sq = dSq;
@@ -91,7 +159,7 @@ public record WorleyCaveDensityFunction(
             }
         }
 
-        double metric = this.cellularNetwork ? (Math.sqrt(f2Sq) - Math.sqrt(f1Sq)) : Math.sqrt(f1Sq);
+        double metric = Math.sqrt(f2Sq) - Math.sqrt(f1Sq);
         return Math.max(-4.0, Math.min(0.0, (metric - this.threshold) * 4.0));
     }
 

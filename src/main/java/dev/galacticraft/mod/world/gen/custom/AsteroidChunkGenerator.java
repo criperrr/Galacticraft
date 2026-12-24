@@ -131,6 +131,10 @@ public class AsteroidChunkGenerator extends ChunkGenerator {
         return this.seededState.effectiveSeed();
     }
 
+    public @NotNull Climate.Sampler getClimateSampler() {
+        return this.seededState.climateSampler();
+    }
+
     public enum SpectralType {
         CARBONACEOUS,
         SILICATE,
