@@ -1,21 +1,239 @@
 {
-  "credit": "Made with Blockbench",
-  "parent": "block/thin_block",
+  "credit": "Galacticraft 5 \u2014 T0 Emergency Launch Pad Part V4",
+  "parent": "minecraft:block/thin_block",
   "textures": {
     "particle": "#top"
   },
   "elements": [
     {
-      "from": [0, 0, 0],
-      "to": [16, 2, 16],
+      "name": "t0_slab",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        2.0,
+        16
+      ],
       "faces": {
-        "north": {"uv": [0, 0, 16, 2], "texture": "#side", "cullface": "north"},
-        "east": {"uv": [0, 0, 16, 2], "texture": "#side", "cullface": "east"},
-        "south": {"uv": [0, 0, 16, 2], "texture": "#side", "cullface": "south"},
-        "west": {"uv": [0, 0, 16, 2], "texture": "#side", "cullface": "west"},
-        "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
-        "down": {"uv": [0, 0, 16, 16], "texture": "#bottom", "cullface": "down"}
+        "north": {
+          "uv": [
+            0,
+            14.0,
+            16,
+            16
+          ],
+          "texture": "#side",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            0,
+            14.0,
+            16,
+            16
+          ],
+          "texture": "#side",
+          "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            0,
+            14.0,
+            16,
+            16
+          ],
+          "texture": "#side",
+          "cullface": "east"
+        },
+        "west": {
+          "uv": [
+            0,
+            14.0,
+            16,
+            16
+          ],
+          "texture": "#side",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bottom",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "t0_lip_inner",
+      "from": [
+        1,
+        2.0,
+        1
+      ],
+      "to": [
+        15,
+        2.4,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            13.6,
+            15,
+            14.0
+          ],
+          "texture": "#top"
+        },
+        "south": {
+          "uv": [
+            1,
+            13.6,
+            15,
+            14.0
+          ],
+          "texture": "#top"
+        },
+        "east": {
+          "uv": [
+            1,
+            13.6,
+            15,
+            14.0
+          ],
+          "texture": "#top"
+        },
+        "west": {
+          "uv": [
+            1,
+            13.6,
+            15,
+            14.0
+          ],
+          "texture": "#top"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#top"
+        }
       }
     }
-  ]
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  }
 }

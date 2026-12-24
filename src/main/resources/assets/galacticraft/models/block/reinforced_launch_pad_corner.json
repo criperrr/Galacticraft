@@ -1,12 +1,13 @@
 {
-  "credit": "Made with Blockbench for Galacticraft 5",
+  "credit": "Galacticraft 5 \u2014 Reinforced Launch Pad Corner V4",
   "parent": "minecraft:block/block",
   "textures": {
     "particle": "galacticraft:block/reinforced_pad_corner",
     "top": "galacticraft:block/reinforced_pad_corner",
     "side": "galacticraft:block/reinforced_pad_side",
     "curb": "galacticraft:block/reinforced_pad_corner",
-    "bottom": "galacticraft:block/reinforced_pad_side"
+    "bottom": "galacticraft:block/reinforced_pad_side",
+    "led_amber": "galacticraft:block/machine_v4/m_emissive_f5a623_emissive"
   },
   "elements": [
     {
@@ -32,16 +33,6 @@
           "texture": "#side",
           "cullface": "north"
         },
-        "east": {
-          "uv": [
-            0,
-            12,
-            16,
-            16
-          ],
-          "texture": "#side",
-          "cullface": "east"
-        },
         "south": {
           "uv": [
             0,
@@ -51,6 +42,16 @@
           ],
           "texture": "#side",
           "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": "#side",
+          "cullface": "east"
         },
         "west": {
           "uv": [
@@ -142,8 +143,87 @@
             4
           ],
           "texture": "#curb"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#curb"
         }
       }
+    },
+    {
+      "name": "corner_beacon_cap",
+      "from": [
+        1,
+        6,
+        1
+      ],
+      "to": [
+        3,
+        6.6,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            9.4,
+            3,
+            10
+          ],
+          "texture": "#led_amber"
+        },
+        "south": {
+          "uv": [
+            1,
+            9.4,
+            3,
+            10
+          ],
+          "texture": "#led_amber"
+        },
+        "east": {
+          "uv": [
+            1,
+            9.4,
+            3,
+            10
+          ],
+          "texture": "#led_amber"
+        },
+        "west": {
+          "uv": [
+            1,
+            9.4,
+            3,
+            10
+          ],
+          "texture": "#led_amber"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ],
+          "texture": "#led_amber"
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ],
+          "texture": "#led_amber"
+        }
+      },
+      "light_emission": 15
     },
     {
       "name": "raised_blast_curb_n",
@@ -189,14 +269,23 @@
         },
         "west": {
           "uv": [
-            14,
+            0,
             10,
-            16,
+            2,
             12
           ],
           "texture": "#curb"
         },
         "up": {
+          "uv": [
+            4,
+            0,
+            16,
+            2
+          ],
+          "texture": "#curb"
+        },
+        "down": {
           "uv": [
             4,
             0,
@@ -259,6 +348,15 @@
           "cullface": "west"
         },
         "up": {
+          "uv": [
+            0,
+            4,
+            2,
+            16
+          ],
+          "texture": "#curb"
+        },
+        "down": {
           "uv": [
             0,
             4,
