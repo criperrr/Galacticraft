@@ -358,6 +358,36 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("tooltip.galacticraft.drone_remote.unlinked", "Nenhum Drone Pareado");
         builder.add("tooltip.galacticraft.drone_remote.pair_hint", "Clique direito em um Micro-Drone para parear");
         builder.add("tooltip.galacticraft.drone_remote.fly_hint", "Clique direito no ar para pilotar (V: FPV/3ª Pessoa, X: Sair)");
+
+        // UPGRADES ADAPTATIVOS DE PLATAFORMA (6 FAMILIAS x MK I-III)
+        builder.add("item.galacticraft.platform_upgrade_assembly_mk1", "Módulo de Montagem e Solda de Plataforma (Mk I)");
+        builder.add("item.galacticraft.platform_upgrade_assembly_mk2", "Módulo de Montagem e Solda de Plataforma (Mk II)");
+        builder.add("item.galacticraft.platform_upgrade_assembly_mk3", "Módulo de Montagem e Solda de Plataforma (Mk III)");
+        builder.add("item.galacticraft.platform_upgrade_propellant_mk1", "Módulo de Propelente e Criogenia de Plataforma (Mk I)");
+        builder.add("item.galacticraft.platform_upgrade_propellant_mk2", "Módulo de Propelente e Criogenia de Plataforma (Mk II)");
+        builder.add("item.galacticraft.platform_upgrade_propellant_mk3", "Módulo de Propelente e Criogenia de Plataforma (Mk III)");
+        builder.add("item.galacticraft.platform_upgrade_safety_mk1", "Módulo de Segurança e Defesa de Plataforma (Mk I)");
+        builder.add("item.galacticraft.platform_upgrade_safety_mk2", "Módulo de Segurança e Defesa de Plataforma (Mk II)");
+        builder.add("item.galacticraft.platform_upgrade_safety_mk3", "Módulo de Segurança e Defesa de Plataforma (Mk III)");
+        builder.add("item.galacticraft.platform_upgrade_maintenance_mk1", "Módulo de Manutenção e NDT de Plataforma (Mk I)");
+        builder.add("item.galacticraft.platform_upgrade_maintenance_mk2", "Módulo de Manutenção e NDT de Plataforma (Mk II)");
+        builder.add("item.galacticraft.platform_upgrade_maintenance_mk3", "Módulo de Manutenção e NDT de Plataforma (Mk III)");
+        builder.add("item.galacticraft.platform_upgrade_telemetry_mk1", "Módulo de Telemetria e Comando de Plataforma (Mk I)");
+        builder.add("item.galacticraft.platform_upgrade_telemetry_mk2", "Módulo de Telemetria e Comando de Plataforma (Mk II)");
+        builder.add("item.galacticraft.platform_upgrade_telemetry_mk3", "Módulo de Telemetria e Comando de Plataforma (Mk III)");
+        builder.add("item.galacticraft.platform_upgrade_power_mk1", "Módulo de Energia TRE e Logística de Plataforma (Mk I)");
+        builder.add("item.galacticraft.platform_upgrade_power_mk2", "Módulo de Energia TRE e Logística de Plataforma (Mk II)");
+        builder.add("item.galacticraft.platform_upgrade_power_mk3", "Módulo de Energia TRE e Logística de Plataforma (Mk III)");
+        builder.add("tooltip.galacticraft.platform_upgrade.family.assembly", "Família: Montagem e Solda");
+        builder.add("tooltip.galacticraft.platform_upgrade.family.propellant", "Família: Propelente e Criogenia");
+        builder.add("tooltip.galacticraft.platform_upgrade.family.safety", "Família: Segurança e Defesa");
+        builder.add("tooltip.galacticraft.platform_upgrade.family.maintenance", "Família: Manutenção, NDT e GSE");
+        builder.add("tooltip.galacticraft.platform_upgrade.family.telemetry", "Família: Telemetria e Comando");
+        builder.add("tooltip.galacticraft.platform_upgrade.family.power_logistics", "Família: Energia TRE e Logística");
+        builder.add("tooltip.galacticraft.platform_upgrade.min_size", "Porte Mínimo da Plataforma: %s");
+        builder.add("tooltip.galacticraft.platform_upgrade.build_time", "Tempo Base de Obra: %ss");
+        builder.add("tooltip.galacticraft.platform_upgrade.interlock.blocks", "Interlock de Obra: Bloqueia Lançamento T-0");
+        builder.add("tooltip.galacticraft.platform_upgrade.interlock.allows", "Interlock de Obra: Permite Lançamento T-0");
         builder.add("message.galacticraft.drone_remote.linked", "Controle Remoto pareado ao Micro-Drone!");
         builder.add("message.galacticraft.drone_remote.not_linked", "Clique direito em um Micro-Drone primeiro para parear o controle");
         builder.add("message.galacticraft.drone_remote.out_of_range", "Micro-Drone pareado fora de alcance (máx. 128m) ou descarregado");

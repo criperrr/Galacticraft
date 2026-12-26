@@ -88,7 +88,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Horizontal 1x1 Integration Hangar:
      * 3x9 pad deck, 6 truss columns supporting twin crane rails + 2 overhead bridge beams at Y=3,
-     * and 4 upgrade sockets on the West wing.
+     * and 2 upgrade sockets on the West wing.
      */
     private static PlatformBlueprint buildHorizontal1x1() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.HORIZONTAL, PlatformSize.SIZE_1X1);
@@ -115,7 +115,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Horizontal 3x3 Integration Hangar:
      * 5x13 pad deck, 8 truss columns supporting twin crane rails + 3 overhead bridge beams at Y=5,
-     * and 4 upgrade sockets on the West wing.
+     * and 3 upgrade sockets on the West wing.
      */
     private static PlatformBlueprint buildHorizontal3x3() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.HORIZONTAL, PlatformSize.SIZE_3X3);
@@ -133,8 +133,8 @@ public final class PlatformBlueprintRegistry {
         for (int z : new int[]{-4, 0, 4}) {
             b.fill(-2, 2, 5, 5, z, z, PlatformBlockRole.CRANE_RAIL);
         }
-        // 4 upgrade sockets on West wing (X = -4, Z in {-3, -1, 1, 3}, Y = 0)
-        for (int z : new int[]{-3, -1, 1, 3}) {
+        // 3 upgrade sockets on West wing (X = -4, Z in {-2, 0, 2}, Y = 0)
+        for (int z : new int[]{-2, 0, 2}) {
             b.add(-4, 0, z, PlatformBlockRole.UPGRADE_SOCKET);
         }
         b.clearance(-2, 1, -6, 2, 4, 6);
@@ -144,7 +144,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Vertical 1x1 Launch Platform:
      * 3x3 pad deck, twin rear truss towers at (+-2, 0..5, -2) with base and mid-level tie-beams,
-     * overhead crane rail across X in [-2..2] at Y=6, Z=-2, and 3 upgrade sockets on the West wing.
+     * overhead crane rail across X in [-2..2] at Y=6, Z=-2, and 2 upgrade sockets on the West wing.
      */
     private static PlatformBlueprint buildVertical1x1() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.VERTICAL, PlatformSize.SIZE_1X1);
@@ -154,7 +154,8 @@ public final class PlatformBlueprintRegistry {
         b.fill(-1, 1, 0, 0, -2, -2, PlatformBlockRole.TRUSS);
         b.fill(-1, 1, 3, 3, -2, -2, PlatformBlockRole.TRUSS);
         b.fill(-2, 2, 6, 6, -2, -2, PlatformBlockRole.CRANE_RAIL);
-        b.fill(-3, -3, 0, 0, -1, 1, PlatformBlockRole.UPGRADE_SOCKET);
+        b.add(-3, 0, -1, PlatformBlockRole.UPGRADE_SOCKET);
+        b.add(-3, 0, 1, PlatformBlockRole.UPGRADE_SOCKET);
         b.clearance(-1, 1, -1, 1, 5, 1);
         return b.build();
     }
@@ -162,7 +163,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Vertical 3x3 Launch Platform:
      * 5x5 pad deck, twin rear truss towers at (+-3, 0..7, -3) with base/mid cross-braces + side
-     * stabilizers, overhead crane rail + forward arms at Y=8, and 4 upgrade sockets on the West wing.
+     * stabilizers, overhead crane rail + forward arms at Y=8, and 3 upgrade sockets on the West wing.
      */
     private static PlatformBlueprint buildVertical3x3() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.VERTICAL, PlatformSize.SIZE_3X3);
@@ -176,7 +177,7 @@ public final class PlatformBlueprintRegistry {
         b.fill(-3, 3, 8, 8, -3, -3, PlatformBlockRole.CRANE_RAIL);
         b.fill(-3, -3, 8, 8, -2, 0, PlatformBlockRole.CRANE_RAIL);
         b.fill(3, 3, 8, 8, -2, 0, PlatformBlockRole.CRANE_RAIL);
-        for (int z : new int[]{-2, -1, 1, 2}) {
+        for (int z : new int[]{-2, 0, 2}) {
             b.add(-4, 0, z, PlatformBlockRole.UPGRADE_SOCKET);
         }
         b.clearance(-2, 1, -2, 2, 7, 2);
@@ -186,7 +187,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Vertical 5x5 Launch Platform:
      * 7x7 pad deck, West-NW 2x2 gantry tower + East-NE auxiliary mast + mid-height service bridge,
-     * crane rail cantilever + twin forward arms at Y=12, and 6 upgrade sockets on the East wing.
+     * crane rail cantilever + twin forward arms at Y=12, and 4 upgrade sockets on the East wing.
      */
     private static PlatformBlueprint buildVertical5x5() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.VERTICAL, PlatformSize.SIZE_5X5);
@@ -197,7 +198,7 @@ public final class PlatformBlueprintRegistry {
         b.fill(-3, 4, 12, 12, -4, -4, PlatformBlockRole.CRANE_RAIL);
         b.fill(-4, -4, 12, 12, -3, 1, PlatformBlockRole.CRANE_RAIL);
         b.fill(4, 4, 12, 12, -3, 1, PlatformBlockRole.CRANE_RAIL);
-        for (int z : new int[]{-3, -2, -1, 1, 2, 3}) {
+        for (int z : new int[]{-3, -1, 1, 3}) {
             b.add(5, 0, z, PlatformBlockRole.UPGRADE_SOCKET);
         }
         b.clearance(-3, 1, -3, 3, 11, 3);
@@ -207,7 +208,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Vertical 7x7 Red LUT Launch Platform:
      * 9x9 pad deck, Red LUT 2x2 gantry tower + East service mast + mid-height bridge at Y=9,
-     * top crane rail crossbeam + forward arms at Y=18, and 8 upgrade sockets on the East wing.
+     * top crane rail crossbeam + forward arms at Y=18, and 5 upgrade sockets on the East wing.
      */
     private static PlatformBlueprint buildVertical7x7() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.VERTICAL, PlatformSize.SIZE_7X7);
@@ -218,7 +219,7 @@ public final class PlatformBlueprintRegistry {
         b.fill(-4, 5, 18, 18, -5, -5, PlatformBlockRole.CRANE_RAIL);
         b.fill(-5, -5, 18, 18, -4, 1, PlatformBlockRole.CRANE_RAIL);
         b.fill(5, 5, 18, 18, -4, 1, PlatformBlockRole.CRANE_RAIL);
-        for (int z : new int[]{-4, -3, -2, -1, 1, 2, 3, 4}) {
+        for (int z : new int[]{-4, -2, 0, 2, 4}) {
             b.add(6, 0, z, PlatformBlockRole.UPGRADE_SOCKET);
         }
         b.clearance(-4, 1, -4, 4, 17, 4);
@@ -228,7 +229,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Vertical 9x9 Starbase Mechazilla Platform:
      * 11x11 pad deck, Mechazilla 2x2 tower (X in [-7,-6], Z in [-1..0], Y=0..30) with reinforced
-     * base buttresses + chopstick crane rails at Y=28, and 10 upgrade sockets on the East wing.
+     * base buttresses + chopstick crane rails at Y=28, and 6 upgrade sockets on the East wing.
      */
     private static PlatformBlueprint buildVertical9x9() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.VERTICAL, PlatformSize.SIZE_9X9);
@@ -240,7 +241,7 @@ public final class PlatformBlueprintRegistry {
         b.fill(-5, 2, 28, 28, 3, 3, PlatformBlockRole.CRANE_RAIL);
         b.fill(-6, -6, 20, 20, -4, -2, PlatformBlockRole.CRANE_RAIL);
         b.fill(-6, -6, 20, 20, 1, 3, PlatformBlockRole.CRANE_RAIL);
-        for (int z : new int[]{-5, -4, -3, -2, -1, 1, 2, 3, 4, 5}) {
+        for (int z : new int[]{-5, -3, -1, 1, 3, 5}) {
             b.add(7, 0, z, PlatformBlockRole.UPGRADE_SOCKET);
         }
         b.clearance(-5, 1, -5, 5, 27, 5);
@@ -250,7 +251,7 @@ public final class PlatformBlueprintRegistry {
     /**
      * Vertical 11x11 Twin Colossal Tower Platform:
      * 13x13 pad deck, Twin Colossal Towers at X=+-8 with mid-height rail wings at Y=20
-     * and overhead sky-crane bridge at Y=38, plus 14 upgrade sockets on the East wing.
+     * and overhead sky-crane bridge at Y=38, plus 6 upgrade sockets on the East wing.
      */
     private static PlatformBlueprint buildVertical11x11() {
         PlatformBlueprint.Builder b = PlatformBlueprint.builder(PlatformType.VERTICAL, PlatformSize.SIZE_11X11);
@@ -262,7 +263,9 @@ public final class PlatformBlueprintRegistry {
         b.fill(-7, 7, 38, 38, -1, 0, PlatformBlockRole.CRANE_RAIL);
         b.fill(-7, -7, 20, 20, -4, 4, PlatformBlockRole.CRANE_RAIL);
         b.fill(7, 7, 20, 20, -4, 4, PlatformBlockRole.CRANE_RAIL);
-        b.fill(9, 9, 0, 0, -6, 7, PlatformBlockRole.UPGRADE_SOCKET);
+        for (int z : new int[]{-5, -3, -1, 1, 3, 5}) {
+            b.add(9, 0, z, PlatformBlockRole.UPGRADE_SOCKET);
+        }
         b.clearance(-6, 1, -6, 6, 37, 6);
         return b.build();
     }

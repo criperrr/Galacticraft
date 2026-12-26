@@ -905,6 +905,11 @@ public class GCCreativeModeTabs {
                 output.accept(LIQUID_METHANE_BUCKET);
                 output.accept(MONOPROPELLANT_BUCKET);
                 output.accept(LIQUID_XENON_BUCKET);
+
+                // ADAPTIVE PLATFORM UPGRADES (MK I - MK III)
+                for (PlatformUpgradeItem upgrade : GCItems.allPlatformUpgradeItems()) {
+                    output.accept(upgrade);
+                }
             })
             .build();
 

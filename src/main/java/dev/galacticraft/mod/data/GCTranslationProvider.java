@@ -563,6 +563,36 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("tooltip.galacticraft.drone_remote.linked", "Radio Link Paired: [%s]");
         this.add("tooltip.galacticraft.drone_remote.unlinked", "Not Paired to Any Drone");
         this.add("tooltip.galacticraft.drone_remote.pair_hint", "Right-click a Small Micro-Drone to pair");
+
+        // ADAPTIVE PLATFORM UPGRADES (6 FAMILIES x MK I-III)
+        this.item(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK1, "Platform Assembly & Welding Module (Mk I)");
+        this.item(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK2, "Platform Assembly & Welding Module (Mk II)");
+        this.item(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK3, "Platform Assembly & Welding Module (Mk III)");
+        this.item(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK1, "Platform Propellant & Cryogenics Module (Mk I)");
+        this.item(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK2, "Platform Propellant & Cryogenics Module (Mk II)");
+        this.item(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK3, "Platform Propellant & Cryogenics Module (Mk III)");
+        this.item(GCItems.PLATFORM_UPGRADE_SAFETY_MK1, "Platform Safety & Defense Module (Mk I)");
+        this.item(GCItems.PLATFORM_UPGRADE_SAFETY_MK2, "Platform Safety & Defense Module (Mk II)");
+        this.item(GCItems.PLATFORM_UPGRADE_SAFETY_MK3, "Platform Safety & Defense Module (Mk III)");
+        this.item(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK1, "Platform Maintenance & NDT Module (Mk I)");
+        this.item(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK2, "Platform Maintenance & NDT Module (Mk II)");
+        this.item(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK3, "Platform Maintenance & NDT Module (Mk III)");
+        this.item(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK1, "Platform Telemetry & Command Module (Mk I)");
+        this.item(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK2, "Platform Telemetry & Command Module (Mk II)");
+        this.item(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK3, "Platform Telemetry & Command Module (Mk III)");
+        this.item(GCItems.PLATFORM_UPGRADE_POWER_MK1, "Platform Power & Logistics Module (Mk I)");
+        this.item(GCItems.PLATFORM_UPGRADE_POWER_MK2, "Platform Power & Logistics Module (Mk II)");
+        this.item(GCItems.PLATFORM_UPGRADE_POWER_MK3, "Platform Power & Logistics Module (Mk III)");
+        this.add("tooltip.galacticraft.platform_upgrade.family.assembly", "Family: Assembly & Welding");
+        this.add("tooltip.galacticraft.platform_upgrade.family.propellant", "Family: Propellant & Cryogenics");
+        this.add("tooltip.galacticraft.platform_upgrade.family.safety", "Family: Safety & Defense");
+        this.add("tooltip.galacticraft.platform_upgrade.family.maintenance", "Family: Maintenance, NDT & GSE");
+        this.add("tooltip.galacticraft.platform_upgrade.family.telemetry", "Family: Telemetry & Command");
+        this.add("tooltip.galacticraft.platform_upgrade.family.power_logistics", "Family: TRE Power & Logistics");
+        this.add("tooltip.galacticraft.platform_upgrade.min_size", "Minimum Platform Size: %s");
+        this.add("tooltip.galacticraft.platform_upgrade.build_time", "Base Construction Time: %ss");
+        this.add("tooltip.galacticraft.platform_upgrade.interlock.blocks", "Work Interlock: Blocks T-0 Launch");
+        this.add("tooltip.galacticraft.platform_upgrade.interlock.allows", "Work Interlock: Allows T-0 Launch");
         this.add("tooltip.galacticraft.drone_remote.fly_hint", "Right-click air to fly (V: FPV/3rd Person, X: Exit)");
         this.add("message.galacticraft.drone_remote.linked", "Drone Remote Controller paired to Micro-Drone!");
         this.add("message.galacticraft.drone_remote.not_linked", "Right-click a Micro-Drone first to pair this controller");

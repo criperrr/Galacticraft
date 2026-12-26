@@ -919,6 +919,15 @@ public class GCModelProvider extends FabricModelProvider {
 
         // MODULAR VEHICLES (PHASE 2 ROTORCRAFT) — bespoke 16x16 Jappa-style textures
         generator.generateFlatItem(GCItems.DRONE_REMOTE_CONTROLLER, ModelTemplates.FLAT_ITEM);
+
+        // ADAPTIVE PLATFORM UPGRADES (18 ITEMS) — inherit 3D industrial socket pedestal model until dedicated icon polish pass
+        ResourceLocation socketModelId = ModelLocationUtils.getModelLocation(GCBlocks.PLATFORM_UPGRADE_SOCKET);
+        for (var upgradeItem : GCItems.allPlatformUpgradeItems()) {
+            generator.output.accept(
+                    ModelLocationUtils.getModelLocation(upgradeItem),
+                    new DelegatedModel(socketModelId)
+            );
+        }
         generator.generateFlatItem(GCItems.MICRO_DRONE_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LIGHT_HELICOPTER_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.HEAVY_VTOL_CHASSIS, ModelTemplates.FLAT_ITEM);

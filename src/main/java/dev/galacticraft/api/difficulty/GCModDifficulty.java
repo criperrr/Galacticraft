@@ -39,9 +39,9 @@ import java.util.function.IntFunction;
  * (temperature, atmospheric pressure, radiation) and unified part wear across all dimensions.
  */
 public enum GCModDifficulty implements StringRepresentable {
-    EASY(0, "easy", 0.25F, 200, 0.35F, 0.35F, 15.0F, 0.0F, HudMode.FULL, false, 0.65F, 0.5F, 0.6F, 6),
-    NORMAL(1, "normal", 1.0F, 160, 1.0F, 1.0F, 2.5F, 1.0F, HudMode.ESSENTIAL, false, 1.0F, 1.0F, 1.0F, 3),
-    HARDCORE(2, "hardcore", 2.0F, 40, 2.0F, 1.6F, 0.0F, 1.75F, HudMode.MINIMAL_ICONS, true, 1.5F, 1.6F, 1.5F, 1);
+    EASY(0, "easy", 0.25F, 200, 0.35F, 0.35F, 15.0F, 0.0F, HudMode.FULL, false, 0.65F, 0.5F, 0.6F, 6, 0.5F),
+    NORMAL(1, "normal", 1.0F, 160, 1.0F, 1.0F, 2.5F, 1.0F, HudMode.ESSENTIAL, false, 1.0F, 1.0F, 1.0F, 3, 1.0F),
+    HARDCORE(2, "hardcore", 2.0F, 40, 2.0F, 1.6F, 0.0F, 1.75F, HudMode.MINIMAL_ICONS, true, 1.5F, 1.6F, 1.5F, 1, 3.0F);
 
     /**
      * Inverted HUD telemetry detail level: higher difficulty provides less on-screen assistance.
@@ -75,6 +75,7 @@ public enum GCModDifficulty implements StringRepresentable {
     private final float disasterFrequencyScale;
     private final float disasterSeverityScale;
     private final int disasterGraceDays;
+    private final float platformConstructionScale;
 
     GCModDifficulty(
             int id,
@@ -90,7 +91,8 @@ public enum GCModDifficulty implements StringRepresentable {
             float leakRateScale,
             float disasterFrequencyScale,
             float disasterSeverityScale,
-            int disasterGraceDays
+            int disasterGraceDays,
+            float platformConstructionScale
     ) {
         this.id = id;
         this.serializedName = serializedName;
@@ -106,10 +108,18 @@ public enum GCModDifficulty implements StringRepresentable {
         this.disasterFrequencyScale = disasterFrequencyScale;
         this.disasterSeverityScale = disasterSeverityScale;
         this.disasterGraceDays = disasterGraceDays;
+        this.platformConstructionScale = platformConstructionScale;
     }
 
     public int id() {
         return this.id;
+    }
+
+    /**
+     * Multiplier applied to timed platform upgrade construction and removal durations.
+     */
+    public float platformConstructionScale() {
+        return this.platformConstructionScale;
     }
 
     @Override

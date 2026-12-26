@@ -25,14 +25,20 @@ package dev.galacticraft.mod.client.render.block.entity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
+import dev.galacticraft.api.platform.PlatformUpgradeFamily;
+import dev.galacticraft.api.platform.PlatformUpgradeTier;
 import dev.galacticraft.mod.client.render.platform.PlatformModelLoader;
 import dev.galacticraft.mod.client.render.platform.PlatformRuntimeModel;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -40,12 +46,18 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.List;
+
 /**
- * Renders the full animated 3D platform structure when a {@link HangarTerminalBlockEntity} is formed.
+ * Renders the full animated 3D platform structure, fullbright emissive layer, color-coded lateral
+ * perimeter I/O port indicators, and dynamic adaptive wing upgrades when a
+ * {@link HangarTerminalBlockEntity} is formed.
  *
  * <p>Uses standard Minecraft {@link RenderType} buffers with primitive-only {@link VertexConsumer}
  * calls and pre-allocated scratch vectors for zero per-frame allocations and full Sodium / Iris /
@@ -54,6 +66,10 @@ import org.joml.Vector3f;
 @Environment(EnvType.CLIENT)
 public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<HangarTerminalBlockEntity> {
     private static final int VIEW_DISTANCE = 256;
+    private static final int PASS_OPAQUE = 0;
+    private static final int PASS_TRANSLUCENT = 1;
+    private static final int PASS_EMISSIVE = 2;
+    private static final ResourceLocation PORT_INDICATOR_TEXTURE = ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png");
 
     // Pre-allocated render-thread scratch buffers for zero-allocation vertex submission and FK sampling.
     private final float[] animPosScratch = new float[3];
@@ -112,15 +128,9 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                 ? LevelRenderer.getLightColor(level, padCenter.above())
                 : packedLight;
 
-        float duration = model.duration();
-        float animTime = 0.0F;
-        if (level != null && duration > 0.0F) {
-            double seconds = ((double) level.getGameTime() + (double) partialTick) / 20.0;
-            animTime = (float) (seconds % (double) duration);
-            if (animTime < 0.0F) {
-                animTime += duration;
-            }
-        }
+        double seconds = level != null
+                ? ((double) level.getGameTime() + (double) partialTick) / 20.0
+                : 0.0;
 
         int offsetX = padCenter.getX() - terminalPos.getX();
         int offsetY = padCenter.getY() - terminalPos.getY();
@@ -134,23 +144,225 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             poseStack.mulPose(Axis.YP.rotationDegrees(yRotDeg));
         }
 
+        this.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, 255, 255, 255, 255, false);
+
+        PlatformBlueprint blueprint = blockEntity.getActiveBlueprint();
+        this.renderPerimeterIoPorts(blueprint.ioPorts(), poseStack, bufferSource);
+        this.renderWingUpgrades(blockEntity, blueprint, size, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
+
+        poseStack.popPose();
+    }
+
+    private void renderRuntimeModel(
+            PlatformRuntimeModel model,
+            double seconds,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int light,
+            int r,
+            int g,
+            int b,
+            int a,
+            boolean forceTranslucent
+    ) {
+        float duration = model.duration();
+        float animTime = 0.0F;
+        if (duration > 0.0F) {
+            animTime = (float) (seconds % (double) duration);
+            if (animTime < 0.0F) {
+                animTime += duration;
+            }
+        }
+
         int[] roots = model.rootBoneIndices();
 
-        // Pass 1: Opaque geometry submitted consecutively on a single RenderType buffer.
-        VertexConsumer opaqueConsumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(model.texture()));
+        // Pass 1: Opaque geometry (or translucent hologram tint while under construction).
+        RenderType baseType = forceTranslucent
+                ? RenderType.entityTranslucent(model.texture())
+                : RenderType.entityCutoutNoCull(model.texture());
+        VertexConsumer opaqueConsumer = bufferSource.getBuffer(baseType);
         for (int i = 0; i < roots.length; i++) {
-            this.renderBoneTree(model, roots[i], animTime, duration, poseStack, opaqueConsumer, light, OverlayTexture.NO_OVERLAY, false);
+            this.renderBoneTree(model, roots[i], animTime, duration, poseStack, opaqueConsumer, light, OverlayTexture.NO_OVERLAY, PASS_OPAQUE, r, g, b, a);
         }
 
         // Pass 2: Translucent geometry submitted consecutively after opaque pass completes.
         if (model.hasTranslucentQuads()) {
             VertexConsumer translucentConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(model.texture()));
             for (int i = 0; i < roots.length; i++) {
-                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, translucentConsumer, light, OverlayTexture.NO_OVERLAY, true);
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, translucentConsumer, light, OverlayTexture.NO_OVERLAY, PASS_TRANSLUCENT, r, g, b, a);
             }
         }
 
-        poseStack.popPose();
+        // Pass 3: Fullbright emissive layer (Sodium 0.6 / Iris safe via LightTexture.FULL_BRIGHT).
+        if (model.hasEmissiveQuads()) {
+            VertexConsumer emissiveConsumer = bufferSource.getBuffer(
+                    forceTranslucent ? RenderType.entityTranslucent(model.texture()) : RenderType.entityCutoutNoCull(model.texture())
+            );
+            for (int i = 0; i < roots.length; i++) {
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, emissiveConsumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, PASS_EMISSIVE, r, g, b, a);
+            }
+        }
+    }
+
+    private void renderPerimeterIoPorts(
+            List<PlatformBlueprint.IoPort> ioPorts,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource
+    ) {
+        if (ioPorts.isEmpty()) {
+            return;
+        }
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORT_INDICATOR_TEXTURE));
+        PoseStack.Pose pose = poseStack.last();
+
+        for (int i = 0; i < ioPorts.size(); i++) {
+            PlatformBlueprint.IoPort port = ioPorts.get(i);
+            PlatformIoPortType portType = port.portType();
+            BlockPos local = port.localPos();
+            float cx = local.getX();
+            float cy = local.getY();
+            float cz = local.getZ();
+
+            // Subtle dark bezel + bright color-coded lateral I/O port indicator on the outward deck face
+            if (port.localOutwardFacing() == Direction.SOUTH) {
+                float faceZ = cz + 0.504F;
+                this.emitColoredQuad(pose, consumer,
+                        cx - 0.34F, cy + 0.08F, faceZ,
+                        cx + 0.34F, cy + 0.08F, faceZ,
+                        cx + 0.34F, cy + 0.42F, faceZ,
+                        cx - 0.34F, cy + 0.42F, faceZ,
+                        0.0F, 0.0F, 1.0F, 36, 40, 48, 255, LightTexture.FULL_BRIGHT);
+                float ledZ = cz + 0.508F;
+                this.emitColoredQuad(pose, consumer,
+                        cx - 0.26F, cy + 0.14F, ledZ,
+                        cx + 0.26F, cy + 0.14F, ledZ,
+                        cx + 0.26F, cy + 0.36F, ledZ,
+                        cx - 0.26F, cy + 0.36F, ledZ,
+                        0.0F, 0.0F, 1.0F, portType.red(), portType.green(), portType.blue(), 255, LightTexture.FULL_BRIGHT);
+            } else if (port.localOutwardFacing() == Direction.EAST) {
+                float faceX = cx + 0.504F;
+                this.emitColoredQuad(pose, consumer,
+                        faceX, cy + 0.08F, cz + 0.34F,
+                        faceX, cy + 0.08F, cz - 0.34F,
+                        faceX, cy + 0.42F, cz - 0.34F,
+                        faceX, cy + 0.42F, cz + 0.34F,
+                        1.0F, 0.0F, 0.0F, 36, 40, 48, 255, LightTexture.FULL_BRIGHT);
+                float ledX = cx + 0.508F;
+                this.emitColoredQuad(pose, consumer,
+                        ledX, cy + 0.14F, cz + 0.26F,
+                        ledX, cy + 0.14F, cz - 0.26F,
+                        ledX, cy + 0.36F, cz - 0.26F,
+                        ledX, cy + 0.36F, cz + 0.26F,
+                        1.0F, 0.0F, 0.0F, portType.red(), portType.green(), portType.blue(), 255, LightTexture.FULL_BRIGHT);
+            }
+        }
+    }
+
+    private void renderWingUpgrades(
+            HangarTerminalBlockEntity blockEntity,
+            PlatformBlueprint blueprint,
+            PlatformSize size,
+            Level level,
+            BlockPos padCenter,
+            double seconds,
+            float partialTick,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int fallbackLight
+    ) {
+        List<BlockPos> localSockets = blueprint.socketLocalPositions();
+        int count = Math.min(localSockets.size(), blockEntity.getUpgradeSlotCount());
+        if (count <= 0) {
+            return;
+        }
+
+        float sizeScale = adaptiveScaleForSize(size);
+        Direction facing = blockEntity.getFacing();
+
+        for (int i = 0; i < count; i++) {
+            PlatformUpgradeSlotState slot = blockEntity.getUpgradeSlot(i);
+            if (slot == null || slot.isEmpty()) {
+                continue;
+            }
+            PlatformUpgradeFamily family = slot.family();
+            PlatformUpgradeTier tier = slot.tier();
+            if (family == null || tier == null) {
+                continue;
+            }
+
+            PlatformRuntimeModel upgradeModel = PlatformModelLoader.INSTANCE.getModel(family.modelKey(tier));
+            if (upgradeModel == null) {
+                continue;
+            }
+
+            BlockPos localSocket = localSockets.get(i);
+            int socketLight = fallbackLight;
+            if (level != null) {
+                BlockPos worldSocket = PlatformBlueprint.toWorldPos(padCenter, facing, localSocket);
+                socketLight = LevelRenderer.getLightColor(level, worldSocket.above());
+            }
+
+            poseStack.pushPose();
+            // Mount flush atop the 14px (0.875b) PlatformUpgradeSocketBlock pedestal
+            poseStack.translate(localSocket.getX(), localSocket.getY() + 0.875F, localSocket.getZ());
+
+            // Orient the open upgrade boom/arm toward pad center (0,0,0)
+            float socketYaw = localSocket.getX() < 0 ? -90.0F : 90.0F;
+            poseStack.mulPose(Axis.YP.rotationDegrees(socketYaw));
+
+            if (slot.isOperational()) {
+                poseStack.scale(sizeScale, sizeScale, sizeScale);
+                this.renderRuntimeModel(upgradeModel, seconds, poseStack, bufferSource, socketLight, 255, 255, 255, 255, false);
+            } else {
+                float total = Math.max(1.0F, (float) slot.workTotalTicks());
+                float rawFraction = Mth.clamp(((float) slot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
+                boolean removing = slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING;
+                float buildHeight = removing ? Math.max(0.08F, 1.0F - rawFraction) : Math.max(0.08F, rawFraction);
+
+                poseStack.pushPose();
+                poseStack.scale(sizeScale, sizeScale * buildHeight, sizeScale);
+                int tintR = removing ? 255 : 120;
+                int tintG = removing ? 185 : 230;
+                int tintB = removing ? 75 : 255;
+                this.renderRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, socketLight, tintR, tintG, tintB, 195, true);
+                poseStack.popPose();
+
+                this.renderWorkProgressBar(poseStack, bufferSource, rawFraction, removing);
+            }
+
+            poseStack.popPose();
+        }
+    }
+
+    private void renderWorkProgressBar(
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            float progress,
+            boolean removing
+    ) {
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORT_INDICATOR_TEXTURE));
+        PoseStack.Pose pose = poseStack.last();
+        float halfW = 0.42F;
+        float fillRight = -halfW + (halfW * 2.0F * Mth.clamp(progress, 0.02F, 1.0F));
+        float barBottom = 0.06F;
+        float barTop = 0.16F;
+        int r = removing ? 255 : 56;
+        int g = removing ? 165 : 217;
+        int b = removing ? 48 : 245;
+
+        // Render on both Z sides of the socket collar so it is readable from any angle
+        this.emitColoredQuad(pose, consumer,
+                -halfW, barBottom, 0.51F,
+                fillRight, barBottom, 0.51F,
+                fillRight, barTop, 0.51F,
+                -halfW, barTop, 0.51F,
+                0.0F, 0.0F, 1.0F, r, g, b, 255, LightTexture.FULL_BRIGHT);
+        this.emitColoredQuad(pose, consumer,
+                fillRight, barBottom, -0.51F,
+                -halfW, barBottom, -0.51F,
+                -halfW, barTop, -0.51F,
+                fillRight, barTop, -0.51F,
+                0.0F, 0.0F, -1.0F, r, g, b, 255, LightTexture.FULL_BRIGHT);
     }
 
     private void renderBoneTree(
@@ -162,7 +374,11 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             VertexConsumer consumer,
             int light,
             int overlay,
-            boolean translucentPass
+            int pass,
+            int r,
+            int g,
+            int b,
+            int a
     ) {
         PlatformRuntimeModel.Bone bone = model.bones()[boneIndex];
         int[] children = model.childIndices(boneIndex);
@@ -205,13 +421,17 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             }
         }
 
-        float[] quads = translucentPass ? bone.translucentQuads : bone.opaqueQuads;
+        float[] quads = switch (pass) {
+            case PASS_TRANSLUCENT -> bone.translucentQuads;
+            case PASS_EMISSIVE -> bone.emissiveQuads;
+            default -> bone.opaqueQuads;
+        };
         if (quads.length > 0) {
-            this.emitQuads(quads, poseStack.last(), consumer, light, overlay);
+            this.emitQuads(quads, poseStack.last(), consumer, light, overlay, r, g, b, a);
         }
 
         for (int i = 0; i < children.length; i++) {
-            this.renderBoneTree(model, children[i], animTime, duration, poseStack, consumer, light, overlay, translucentPass);
+            this.renderBoneTree(model, children[i], animTime, duration, poseStack, consumer, light, overlay, pass, r, g, b, a);
         }
 
         if (needsTransform) {
@@ -219,7 +439,17 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         }
     }
 
-    private void emitQuads(float[] quads, PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay) {
+    private void emitQuads(
+            float[] quads,
+            PoseStack.Pose pose,
+            VertexConsumer consumer,
+            int light,
+            int overlay,
+            int r,
+            int g,
+            int b,
+            int a
+    ) {
         int len = quads.length;
         Matrix4f mat = pose.pose();
         Vector3f pos = this.posScratch;
@@ -233,7 +463,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
 
             mat.transformPosition(quads[i], quads[i + 1], quads[i + 2], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 3], quads[i + 4])
                     .setOverlay(overlay)
                     .setLight(light)
@@ -241,7 +471,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
 
             mat.transformPosition(quads[i + 5], quads[i + 6], quads[i + 7], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 8], quads[i + 9])
                     .setOverlay(overlay)
                     .setLight(light)
@@ -249,7 +479,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
 
             mat.transformPosition(quads[i + 10], quads[i + 11], quads[i + 12], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 13], quads[i + 14])
                     .setOverlay(overlay)
                     .setLight(light)
@@ -257,12 +487,52 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
 
             mat.transformPosition(quads[i + 15], quads[i + 16], quads[i + 17], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 18], quads[i + 19])
                     .setOverlay(overlay)
                     .setLight(light)
                     .setNormal(nx, ny, nz);
         }
+    }
+
+    private void emitColoredQuad(
+            PoseStack.Pose pose,
+            VertexConsumer consumer,
+            float x0, float y0, float z0,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            float x3, float y3, float z3,
+            float nx, float ny, float nz,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        Matrix4f mat = pose.pose();
+        Vector3f pos = this.posScratch;
+        Vector3f norm = this.normalScratch;
+        pose.transformNormal(nx, ny, nz, norm);
+
+        mat.transformPosition(x0, y0, z0, pos);
+        consumer.addVertex(pos.x, pos.y, pos.z).setColor(r, g, b, a).setUv(0.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(norm.x, norm.y, norm.z);
+
+        mat.transformPosition(x1, y1, z1, pos);
+        consumer.addVertex(pos.x, pos.y, pos.z).setColor(r, g, b, a).setUv(1.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(norm.x, norm.y, norm.z);
+
+        mat.transformPosition(x2, y2, z2, pos);
+        consumer.addVertex(pos.x, pos.y, pos.z).setColor(r, g, b, a).setUv(1.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(norm.x, norm.y, norm.z);
+
+        mat.transformPosition(x3, y3, z3, pos);
+        consumer.addVertex(pos.x, pos.y, pos.z).setColor(r, g, b, a).setUv(0.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(norm.x, norm.y, norm.z);
+    }
+
+    private static float adaptiveScaleForSize(PlatformSize size) {
+        return switch (size) {
+            case SIZE_1X1 -> 0.92F;
+            case SIZE_3X3 -> 1.00F;
+            case SIZE_5X5 -> 1.08F;
+            case SIZE_7X7 -> 1.15F;
+            case SIZE_9X9 -> 1.22F;
+            case SIZE_11X11 -> 1.28F;
+        };
     }
 
     /**
