@@ -1772,6 +1772,13 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
      * Server-side ticker that synchronizes walkable {@link dev.galacticraft.api.multiblock.BoundsShape#ELEVATOR_FLOOR}
      * collision proxies with the animated tower elevator cabin and smoothly carries standing entities.
      */
+    public static void clientTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
+        if (!level.isClientSide || !terminal.formed || terminal.tearingDown) {
+            return;
+        }
+        terminal.tickElevatorRiders(level, true);
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
         if (level.isClientSide || !terminal.formed || terminal.tearingDown) {
             return;
@@ -1795,16 +1802,17 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
         BlockPos padCenter = terminal.getPadCenterPos();
         Direction facing = terminal.getFacing();
-        double localY = track.sampleY(level.getGameTime());
-        double worldY = padCenter.getY() + localY;
-        int blockY = net.minecraft.util.Mth.floor(localY);
+        double floorTopLocalY = track.sampleFloorTopY(level.getGameTime());
+        int floorBlockY = net.minecraft.util.Mth.floor(floorTopLocalY - 1.0E-4);
+        boolean includeLowerSafetyLayer = (floorTopLocalY - floorBlockY) < 0.35 && floorBlockY >= 1;
+        int proxyLayerKey = (floorBlockY << 1) | (includeLowerSafetyLayer ? 1 : 0);
 
         int minLx = net.minecraft.util.Mth.floor(track.originX() + track.minFootprintX() + 0.55);
         int maxLx = net.minecraft.util.Mth.floor(track.originX() + track.maxFootprintX() + 0.45);
         int minLz = net.minecraft.util.Mth.floor(track.originZ() + track.minFootprintZ() + 0.55);
         int maxLz = net.minecraft.util.Mth.floor(track.originZ() + track.maxFootprintZ() + 0.45);
 
-        if (blockY != terminal.lastElevatorBlockY) {
+        if (proxyLayerKey != terminal.lastElevatorBlockY) {
             // Clear previous elevator floor proxies
             if (!terminal.activeElevatorProxies.isEmpty()) {
                 MultiblockLinkManager.unlinkAll(level, terminal.activeElevatorProxies);
@@ -1818,63 +1826,129 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 terminal.activeElevatorProxies.clear();
             }
 
-            // Place exact footprint walkable elevator floor proxies at the cabin's current block layer
+            // Place solid walkable elevator floor proxies across the cabin footprint (plus a lower
+            // safety layer during integer Y crossings so clients never see a 1-tick air gap).
             BlockState floorState = GCBlocks.PLATFORM_PROXY.defaultBlockState()
                     .setValue(AbstractBoundsProxyBlock.SHAPE, dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR);
-            for (int lx = minLx; lx <= maxLx; lx++) {
-                for (int lz = minLz; lz <= maxLz; lz++) {
-                    BlockPos floorPos = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(lx, blockY, lz)).immutable();
-                    if (floorPos.equals(terminal.worldPosition) || !level.isInWorldBounds(floorPos)) {
-                        continue;
-                    }
-                    BlockState existing = level.getBlockState(floorPos);
-                    if (existing.isAir() || existing.canBeReplaced()) {
-                        level.setBlock(floorPos, floorState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                        terminal.activeElevatorProxies.add(floorPos);
+            int minLayer = includeLowerSafetyLayer ? floorBlockY - 1 : floorBlockY;
+            for (int by = minLayer; by <= floorBlockY; by++) {
+                if (by < 1) {
+                    continue;
+                }
+                for (int lx = minLx; lx <= maxLx; lx++) {
+                    for (int lz = minLz; lz <= maxLz; lz++) {
+                        BlockPos floorPos = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(lx, by, lz)).immutable();
+                        if (floorPos.equals(terminal.worldPosition) || !level.isInWorldBounds(floorPos)) {
+                            continue;
+                        }
+                        BlockState existing = level.getBlockState(floorPos);
+                        if (existing.isAir() || existing.canBeReplaced()) {
+                            level.setBlock(floorPos, floorState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                            terminal.activeElevatorProxies.add(floorPos);
+                        }
                     }
                 }
             }
             if (!terminal.activeElevatorProxies.isEmpty()) {
                 MultiblockLinkManager.linkAll(level, terminal.activeElevatorProxies, terminal.worldPosition);
             }
-            terminal.lastElevatorBlockY = blockY;
+            terminal.lastElevatorBlockY = proxyLayerKey;
         }
 
-        // Smoothly carry players/entities riding inside the elevator cabin (upward & downward)
-        if (!Double.isNaN(terminal.lastElevatorWorldY)) {
-            double deltaY = worldY - terminal.lastElevatorWorldY;
-            if (Math.abs(deltaY) > 1.0E-4 && Math.abs(deltaY) < 1.5) {
-                BlockPos cornerMin = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(minLx, blockY, minLz));
-                BlockPos cornerMax = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(maxLx, blockY, maxLz));
-                net.minecraft.world.phys.AABB cabBox = new net.minecraft.world.phys.AABB(
-                        Math.min(cornerMin.getX(), cornerMax.getX()) - 0.1,
-                        Math.min(terminal.lastElevatorWorldY, worldY) - 0.5,
-                        Math.min(cornerMin.getZ(), cornerMax.getZ()) - 0.1,
-                        Math.max(cornerMin.getX(), cornerMax.getX()) + 1.1,
-                        Math.max(terminal.lastElevatorWorldY, worldY) + 2.2,
-                        Math.max(cornerMin.getZ(), cornerMax.getZ()) + 1.1
-                );
-                for (net.minecraft.world.entity.Entity entity : level.getEntities(null, cabBox)) {
-                    if (entity.isSpectator() || entity.isNoGravity()) {
-                        continue;
-                    }
-                    double targetFeetY = worldY + 0.125;
-                    if (deltaY > 0.0 && entity.getY() < targetFeetY + 0.35) {
-                        entity.setPos(entity.getX(), Math.max(entity.getY() + deltaY, targetFeetY), entity.getZ());
-                        entity.fallDistance = 0.0F;
-                        entity.setOnGround(true);
-                        if (entity instanceof ServerPlayer sp) {
-                            sp.connection.resetPosition();
-                        }
-                    } else if (deltaY < 0.0 && entity.getY() <= terminal.lastElevatorWorldY + 0.55) {
-                        entity.setPos(entity.getX(), Math.max(targetFeetY, entity.getY() + deltaY), entity.getZ());
-                        entity.fallDistance = 0.0F;
-                        entity.setOnGround(true);
-                    }
+        terminal.tickElevatorRiders(level, false);
+    }
+
+    /**
+     * Synchronizes entity positions with the moving {@code elevator_cab} deck on both client
+     * ({@code LocalPlayer} movement physics) and server (non-player entities + anti-cheat reset for
+     * {@link ServerPlayer}) using the exact same Catmull-Rom track and clock as the BER.
+     */
+    private void tickElevatorRiders(Level level, boolean clientSide) {
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
+                this.platformType,
+                this.platformSize
+        );
+        if (track == null) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return;
+        }
+        long gameTime = level.getGameTime();
+        double prevFloorTop = padCenter.getY() + track.sampleFloorTopY(Math.max(0L, gameTime - 1L));
+        double currFloorTop = padCenter.getY() + track.sampleFloorTopY(gameTime);
+        double deltaY = currFloorTop - prevFloorTop;
+        if (Math.abs(deltaY) > 1.5) {
+            this.lastElevatorWorldY = currFloorTop;
+            return;
+        }
+
+        double minY = Math.min(prevFloorTop, currFloorTop) - 0.65;
+        double maxY = Math.max(prevFloorTop, currFloorTop) + 2.2;
+        net.minecraft.world.phys.AABB cabBox = track.worldFootprintAabb(padCenter, this.getFacing(), minY, maxY);
+
+        if (clientSide) {
+            // Check level.players() directly so LocalPlayer is never missed across 16-block section Y boundaries.
+            for (Player player : level.players()) {
+                if (!player.isControlledByLocalInstance() || !player.getBoundingBox().intersects(cabBox)) {
+                    continue;
                 }
+                applyElevatorCarry(player, prevFloorTop, currFloorTop, deltaY, true);
+            }
+            return;
+        }
+
+        for (net.minecraft.world.entity.Entity entity : level.getEntities(null, cabBox)) {
+            applyElevatorCarry(entity, prevFloorTop, currFloorTop, deltaY, false);
+        }
+        for (Player player : level.players()) {
+            if (player instanceof ServerPlayer sp && sp.getBoundingBox().intersects(cabBox)) {
+                applyElevatorCarry(sp, prevFloorTop, currFloorTop, deltaY, false);
             }
         }
-        terminal.lastElevatorWorldY = worldY;
+        this.lastElevatorWorldY = currFloorTop;
+    }
+
+    private static void applyElevatorCarry(
+            net.minecraft.world.entity.Entity entity,
+            double prevFloorTop,
+            double currFloorTop,
+            double deltaY,
+            boolean clientSide
+    ) {
+        if (entity.isSpectator() || entity.isNoGravity()) {
+            return;
+        }
+        if (entity instanceof Player player && player.getAbilities().flying) {
+            return;
+        }
+        double y = entity.getY();
+        net.minecraft.world.phys.Vec3 vel = entity.getDeltaMovement();
+        boolean jumping = vel.y > 0.18;
+        boolean onDeck = !jumping
+                && y >= Math.min(prevFloorTop, currFloorTop) - 0.65
+                && y <= Math.max(prevFloorTop, currFloorTop) + 0.35;
+
+        if (!onDeck) {
+            return;
+        }
+
+        if (clientSide) {
+            entity.setPos(entity.getX(), currFloorTop, entity.getZ());
+            entity.setDeltaMovement(vel.x, 0.0, vel.z);
+            entity.setOnGround(true);
+            entity.fallDistance = 0.0F;
+        } else if (entity instanceof ServerPlayer sp) {
+            sp.fallDistance = 0.0F;
+            sp.setOnGround(true);
+            sp.connection.resetPosition();
+        } else {
+            entity.setPos(entity.getX(), currFloorTop, entity.getZ());
+            entity.setDeltaMovement(vel.x, 0.0, vel.z);
+            entity.setOnGround(true);
+            entity.fallDistance = 0.0F;
+        }
     }
 
     /**

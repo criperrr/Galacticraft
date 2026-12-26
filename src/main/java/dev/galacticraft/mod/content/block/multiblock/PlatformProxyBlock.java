@@ -81,8 +81,8 @@ public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
                 );
                 BlockPos padCenter = terminal.getPadCenterPos();
                 if (track != null && padCenter != null) {
-                    double localY = track.sampleY(actualLevel.getGameTime());
-                    return PlatformCollisionRegistry.buildElevatorFloorShape(localY, pos.getY() - padCenter.getY());
+                    double floorTopLocalY = track.sampleFloorTopY(actualLevel.getGameTime());
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(floorTopLocalY, pos.getY() - padCenter.getY());
                 }
             }
             return null;

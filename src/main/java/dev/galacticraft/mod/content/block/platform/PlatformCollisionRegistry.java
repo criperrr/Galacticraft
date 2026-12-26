@@ -95,24 +95,39 @@ public final class PlatformCollisionRegistry {
         }
     }
 
+    /**
+     * Thickness of the animated {@code elevator_cab} floor slab in blocks (2 px = 0.125 b).
+     */
+    public static final double ELEVATOR_DECK_TOP_OFFSET = 0.125D;
+
     private static final VoxelShape[] ELEVATOR_SLICE_SHAPES = buildElevatorSliceShapes();
 
     private static VoxelShape[] buildElevatorSliceShapes() {
         VoxelShape[] slices = new VoxelShape[17];
-        for (int topPx = 0; topPx <= 16; topPx++) {
-            int clampedTop = Math.max(2, topPx);
-            int botPx = Math.max(0, clampedTop - 2);
-            slices[topPx] = Block.box(0.0, botPx, 0.0, 16.0, clampedTop, 16.0);
+        slices[0] = Shapes.empty();
+        for (int topPx = 1; topPx <= 16; topPx++) {
+            slices[topPx] = Block.box(0.0, 0.0, 0.0, 16.0, topPx, 16.0);
         }
         return slices;
     }
 
     /**
-     * Returns a pre-cached, zero-allocation 2px-thick sub-block {@link VoxelShape} positioned flush
-     * with the animated elevator cabin deck height {@code localY} inside block layer {@code blockY}.
+     * Returns a pre-cached, zero-allocation solid bottom-filled {@link VoxelShape} for an
+     * {@link BoundsShape#ELEVATOR_FLOOR} proxy at local block layer {@code blockY} given the
+     * cabin deck top surface {@code floorTopLocalY}.
+     *
+     * <p>Always floors the pixel height so {@code blockY + shape.maxY <= floorTopLocalY}, preventing
+     * Minecraft's {@code VoxelShape#collide} from ignoring the collider and causing player noclip.
      */
-    public static VoxelShape buildElevatorFloorShape(double localY, int blockY) {
-        int topPx = Math.clamp((int) Math.round((localY - blockY) * 16.0) + 2, 2, 16);
+    public static VoxelShape buildElevatorFloorShape(double floorTopLocalY, int blockY) {
+        double rel = floorTopLocalY - blockY;
+        if (rel < (1.0 / 16.0)) {
+            return Shapes.empty();
+        }
+        if (rel >= 1.0) {
+            return Shapes.block();
+        }
+        int topPx = Math.clamp((int) Math.floor(rel * 16.0), 1, 16);
         return ELEVATOR_SLICE_SHAPES[topPx];
     }
 
@@ -149,6 +164,70 @@ public final class PlatformCollisionRegistry {
 
         public double sampleY(long gameTime, float partialTick) {
             return this.sampleY(((double) gameTime + (double) partialTick) / 20.0);
+        }
+
+        /**
+         * Returns the walkable top surface Y of the elevator cabin deck in local platform blocks.
+         */
+        public double sampleFloorTopY(long gameTime) {
+            return this.sampleY(gameTime) + ELEVATOR_DECK_TOP_OFFSET;
+        }
+
+        /**
+         * Computes the exact world-space horizontal AABB of the elevator cabin floor across all four
+         * horizontal platform facings, matching {@code HangarTerminalBlockEntityRenderer}.
+         */
+        public net.minecraft.world.phys.AABB worldFootprintAabb(
+                BlockPos padCenter,
+                @Nullable Direction facing,
+                double minWorldY,
+                double maxWorldY
+        ) {
+            double lx0 = this.originX + this.minFootprintX;
+            double lx1 = this.originX + this.maxFootprintX;
+            double lz0 = this.originZ + this.minFootprintZ;
+            double lz1 = this.originZ + this.maxFootprintZ;
+            double cx = padCenter.getX() + 0.5;
+            double cz = padCenter.getZ() + 0.5;
+            Direction dir = facing != null ? facing : Direction.NORTH;
+            double wx0;
+            double wx1;
+            double wz0;
+            double wz1;
+            switch (dir) {
+                case EAST -> {
+                    wx0 = cx - lz1;
+                    wx1 = cx - lz0;
+                    wz0 = cz + lx0;
+                    wz1 = cz + lx1;
+                }
+                case SOUTH -> {
+                    wx0 = cx - lx1;
+                    wx1 = cx - lx0;
+                    wz0 = cz - lz1;
+                    wz1 = cz - lz0;
+                }
+                case WEST -> {
+                    wx0 = cx + lz0;
+                    wx1 = cx + lz1;
+                    wz0 = cz - lx1;
+                    wz1 = cz - lx0;
+                }
+                default -> {
+                    wx0 = cx + lx0;
+                    wx1 = cx + lx1;
+                    wz0 = cz + lz0;
+                    wz1 = cz + lz1;
+                }
+            }
+            return new net.minecraft.world.phys.AABB(
+                    Math.min(wx0, wx1),
+                    minWorldY,
+                    Math.min(wz0, wz1),
+                    Math.max(wx0, wx1),
+                    maxWorldY,
+                    Math.max(wz0, wz1)
+            );
         }
 
         /**

@@ -133,10 +133,11 @@ public class HangarTerminalBlock extends BaseEntityBlock implements MultiBlockBa
 
     @Override
     public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) {
-            return null;
-        }
-        return createTickerHelper(type, GCBlockEntityTypes.HANGAR_TERMINAL, HangarTerminalBlockEntity::serverTick);
+        return createTickerHelper(
+                type,
+                GCBlockEntityTypes.HANGAR_TERMINAL,
+                level.isClientSide ? HangarTerminalBlockEntity::clientTick : HangarTerminalBlockEntity::serverTick
+        );
     }
 
     @Override
