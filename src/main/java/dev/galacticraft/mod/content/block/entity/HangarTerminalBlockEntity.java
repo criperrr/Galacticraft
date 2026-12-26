@@ -169,7 +169,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final String TAG_WATER_DELUGE = "WaterDelugeDroplets";
     private static final String TAG_PLATFORM_ENERGY = "PlatformEnergy";
     private static final String TAG_SAVE_SCHEMA_VERSION = "SaveSchemaVersion";
-    private static final int CURRENT_SAVE_SCHEMA_VERSION = 2;
+    private static final int CURRENT_SAVE_SCHEMA_VERSION = 3;
     private static final String TAG_ROCKET_SLOTS = "RocketSlots";
     private static final String TAG_ROCKET_ASSEMBLED = "RocketAssembled";
     private static final String TAG_ASSEMBLED_ROCKET_PARTS = "AssembledRocketParts";
@@ -1568,6 +1568,36 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return null;
     }
 
+    public boolean tryInstallUpgradeFromInventory(ServerPlayer player, int invSlot, int preferredSlot) {
+        if (player == null || this.level == null || this.level.isClientSide) {
+            return false;
+        }
+        if (invSlot < 0 || invSlot >= player.getInventory().getContainerSize()) {
+            return false;
+        }
+        ItemStack stack = player.getInventory().getItem(invSlot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof PlatformUpgradeItem)) {
+            return false;
+        }
+        this.ensureUpgradeSlotListSize();
+        int targetSlot = -1;
+        if (preferredSlot >= 0 && preferredSlot < this.upgradeSlots.size() && this.upgradeSlots.get(preferredSlot).isEmpty()) {
+            targetSlot = preferredSlot;
+        } else {
+            for (int i = 0; i < this.upgradeSlots.size(); i++) {
+                if (this.upgradeSlots.get(i).isEmpty()) {
+                    targetSlot = i;
+                    break;
+                }
+            }
+        }
+        if (targetSlot < 0) {
+            this.notifyUpgradeOperator(player, "Todos os slots internos de upgrade estão ocupados.", true);
+            return false;
+        }
+        return this.tryInstallUpgrade(targetSlot, stack, player);
+    }
+
     public boolean tryInstallUpgrade(int socketIndex, ItemStack stack, @Nullable ServerPlayer player) {
         if (this.level == null || this.level.isClientSide || stack.isEmpty() || !(stack.getItem() instanceof PlatformUpgradeItem upgradeItem)) {
             return false;
@@ -1766,7 +1796,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     }
 
     private void ensureUpgradeSlotListSize() {
-        int expected = this.getActiveBlueprint().socketLocalPositions().size();
+        int expected = this.platformSize.wingSocketCount(this.platformType);
         while (this.upgradeSlots.size() < expected) {
             this.upgradeSlots.add(new PlatformUpgradeSlotState());
         }
@@ -1832,27 +1862,16 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     }
 
     /**
-     * Migrates pre-Phase-3 formed platforms (which replaced 3..14 sockets with proxies) safely to
-     * live 2..6 {@link PlatformUpgradeSocketBlock} pedestals while refunding excess socket blocks
-     * and preserving any assembled rocket 100% untouched.
+     * Migrates pre-HUD-slot formed platforms (which stored or placed {@code PlatformUpgradeSocketBlock}
+     * pedestals on a side wing) cleanly to the internal HUD upgrade slot system, refunding all legacy
+     * socket blocks while preserving installed upgrades and any assembled rocket 100% untouched.
      */
     public int migrateLegacyPlatformIfNeeded(ServerLevel serverLevel) {
         if (!this.formed || this.tearingDown || this.saveSchemaVersion >= CURRENT_SAVE_SCHEMA_VERSION) {
             return 0;
         }
 
-        PlatformBlueprint blueprint = this.getActiveBlueprint();
-        BlockPos padCenter = this.getPadCenterPos();
-        Direction facing = this.getFacing();
-
-        List<BlockPos> canonicalSockets = new ArrayList<>(blueprint.socketLocalPositions().size());
-        Set<BlockPos> canonicalSocketSet = new HashSet<>(blueprint.socketLocalPositions().size() * 2);
-        for (BlockPos localSocket : blueprint.socketLocalPositions()) {
-            BlockPos worldSocket = PlatformBlueprint.toWorldPos(padCenter, facing, localSocket).immutable();
-            canonicalSockets.add(worldSocket);
-            canonicalSocketSet.add(worldSocket);
-        }
-
+        int refundedSockets = 0;
         List<Long> legacySocketKeys = new ArrayList<>();
         for (Map.Entry<Long, BlockState> entry : this.savedBlocks.entrySet()) {
             if (entry.getValue().is(GCBlocks.PLATFORM_UPGRADE_SOCKET)) {
@@ -1861,17 +1880,29 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         for (Long packedPos : legacySocketKeys) {
             this.savedBlocks.remove(packedPos);
+            refundedSockets++;
             BlockPos legacyPos = BlockPos.of(packedPos);
-            if (!canonicalSocketSet.contains(legacyPos)) {
-                if (serverLevel.isLoaded(legacyPos) && serverLevel.getBlockState(legacyPos).getBlock() instanceof PlatformProxyBlock) {
-                    MultiblockLinkManager.unlink(serverLevel, legacyPos);
-                    serverLevel.setBlock(legacyPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                }
-                this.activeProxies.remove(legacyPos);
+            if (serverLevel.isLoaded(legacyPos) && serverLevel.getBlockState(legacyPos).getBlock() instanceof PlatformProxyBlock) {
+                MultiblockLinkManager.unlink(serverLevel, legacyPos);
+                serverLevel.setBlock(legacyPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
+            this.activeProxies.remove(legacyPos);
         }
 
-        int refundedSockets = Math.max(0, legacySocketKeys.size() - canonicalSockets.size());
+        if (!this.activeSockets.isEmpty()) {
+            MultiblockLinkManager.unlinkAll(serverLevel, this.activeSockets);
+            for (BlockPos socketPos : this.activeSockets) {
+                if (serverLevel.isLoaded(socketPos) && serverLevel.getBlockState(socketPos).is(GCBlocks.PLATFORM_UPGRADE_SOCKET)) {
+                    if (serverLevel.getBlockEntity(socketPos) instanceof PlatformUpgradeSocketBlockEntity socketBe) {
+                        socketBe.unbindMaster();
+                    }
+                    serverLevel.setBlock(socketPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    refundedSockets++;
+                }
+            }
+            this.activeSockets.clear();
+        }
+
         if (refundedSockets > 0) {
             Containers.dropItemStack(
                     serverLevel,
@@ -1880,27 +1911,6 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                     this.worldPosition.getZ() + 0.5,
                     new ItemStack(GCBlocks.PLATFORM_UPGRADE_SOCKET, refundedSockets)
             );
-        }
-
-        this.activeSockets.clear();
-        BlockState socketState = GCBlocks.PLATFORM_UPGRADE_SOCKET.defaultBlockState()
-                .setValue(PlatformUpgradeSocketBlock.FACING, facing);
-        for (int i = 0; i < canonicalSockets.size(); i++) {
-            BlockPos socketPos = canonicalSockets.get(i);
-            this.savedBlocks.remove(socketPos.asLong());
-            this.activeProxies.remove(socketPos);
-            if (serverLevel.isLoaded(socketPos)) {
-                if (!serverLevel.getBlockState(socketPos).is(GCBlocks.PLATFORM_UPGRADE_SOCKET)) {
-                    serverLevel.setBlock(socketPos, socketState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                }
-                if (serverLevel.getBlockEntity(socketPos) instanceof PlatformUpgradeSocketBlockEntity socketBe) {
-                    socketBe.bindToMaster(this.worldPosition, i);
-                }
-            }
-            this.activeSockets.add(socketPos);
-        }
-        if (!this.activeSockets.isEmpty()) {
-            MultiblockLinkManager.linkAll(serverLevel, this.activeSockets, this.worldPosition);
         }
 
         this.ensureUpgradeSlotListSize();
@@ -4781,7 +4791,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
 
             this.upgradeSlots.clear();
-            for (int i = 0; i < this.activeSockets.size(); i++) {
+            int slotCapacity = this.platformSize.wingSocketCount(this.platformType);
+            for (int i = 0; i < slotCapacity; i++) {
                 this.upgradeSlots.add(new PlatformUpgradeSlotState());
             }
             this.installedUpgradeMask = 0;

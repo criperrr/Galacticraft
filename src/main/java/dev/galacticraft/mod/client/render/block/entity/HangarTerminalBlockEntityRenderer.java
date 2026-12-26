@@ -148,7 +148,9 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
 
         PlatformBlueprint blueprint = blockEntity.getActiveBlueprint();
         this.renderPerimeterIoPorts(blueprint.ioPorts(), poseStack, bufferSource);
-        this.renderWingUpgrades(blockEntity, blueprint, size, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
+        // Legacy side-wing 3D upgrade placeholders disabled per user direction:
+        // upgrades are installed via internal Terminal HUD slots and will receive bespoke
+        // distributed platform-integrated 3D models during the dedicated visual/3D reform pass.
 
         poseStack.popPose();
     }
