@@ -70,14 +70,16 @@ public final class PlatformCollisionRegistry {
             Long2ObjectOpenHashMap<VoxelShape> northShapes,
             Long2ObjectOpenHashMap<VoxelShape> eastShapes,
             Long2ObjectOpenHashMap<VoxelShape> southShapes,
-            Long2ObjectOpenHashMap<VoxelShape> westShapes
+            Long2ObjectOpenHashMap<VoxelShape> westShapes,
+            @Nullable ElevatorTrack elevatorTrack
     ) {
         static final CollisionMap EMPTY = new CollisionMap(
                 List.of(),
                 new Long2ObjectOpenHashMap<>(0),
                 new Long2ObjectOpenHashMap<>(0),
                 new Long2ObjectOpenHashMap<>(0),
-                new Long2ObjectOpenHashMap<>(0)
+                new Long2ObjectOpenHashMap<>(0),
+                null
         );
 
         Long2ObjectOpenHashMap<VoxelShape> shapesFor(Direction facing) {
@@ -93,57 +95,138 @@ public final class PlatformCollisionRegistry {
         }
     }
 
+    private static final VoxelShape[] ELEVATOR_SLICE_SHAPES = buildElevatorSliceShapes();
+
+    private static VoxelShape[] buildElevatorSliceShapes() {
+        VoxelShape[] slices = new VoxelShape[17];
+        for (int topPx = 0; topPx <= 16; topPx++) {
+            int clampedTop = Math.max(2, topPx);
+            int botPx = Math.max(0, clampedTop - 2);
+            slices[topPx] = Block.box(0.0, botPx, 0.0, 16.0, clampedTop, 16.0);
+        }
+        return slices;
+    }
+
+    /**
+     * Returns a pre-cached, zero-allocation 2px-thick sub-block {@link VoxelShape} positioned flush
+     * with the animated elevator cabin deck height {@code localY} inside block layer {@code blockY}.
+     */
+    public static VoxelShape buildElevatorFloorShape(double localY, int blockY) {
+        int topPx = Math.clamp((int) Math.round((localY - blockY) * 16.0) + 2, 2, 16);
+        return ELEVATOR_SLICE_SHAPES[topPx];
+    }
+
     /**
      * Exact vertical elevator cabin track matching the animated {@code elevator_cab} bone
-     * in {@code platform_runtime/*.json} so the server can synchronize walkable
-     * {@link BoundsShape#ELEVATOR_FLOOR} proxies and lift riders smoothly.
+     * in {@code platform_runtime/*.json} (including cyclic Catmull-Rom interpolation) so the
+     * server and client synchronize walkable {@link BoundsShape#ELEVATOR_FLOOR} proxies with
+     * sub-pixel precision.
      */
     public record ElevatorTrack(
             double originX,
             double originY,
             double originZ,
+            double minFootprintX,
+            double maxFootprintX,
+            double minFootprintZ,
+            double maxFootprintZ,
             double duration,
             double[][] timeAndDeltaY
     ) {
+        public ElevatorTrack(
+                double originX,
+                double originY,
+                double originZ,
+                double duration,
+                double[][] timeAndDeltaY
+        ) {
+            this(originX, originY, originZ, -1.1, 1.1, -1.1, 1.1, duration, timeAndDeltaY);
+        }
+
         public double sampleY(long gameTime) {
-            if (this.duration <= 0.0 || this.timeAndDeltaY.length == 0) {
+            return this.sampleY((double) gameTime / 20.0);
+        }
+
+        public double sampleY(long gameTime, float partialTick) {
+            return this.sampleY(((double) gameTime + (double) partialTick) / 20.0);
+        }
+
+        /**
+         * Evaluates the elevator Y coordinate in local platform blocks at {@code timeSeconds}
+         * using the exact same cyclic Catmull-Rom spline as {@code PlatformRuntimeModel.Bone#sampleTrack}.
+         */
+        public double sampleY(double timeSeconds) {
+            double[][] kfs = this.timeAndDeltaY;
+            int n = kfs.length;
+            if (this.duration <= 0.0 || n == 0) {
                 return this.originY;
             }
-            double t = ((double) gameTime / 20.0) % this.duration;
+            if (n == 1) {
+                return this.originY + kfs[0][1];
+            }
+            double t = timeSeconds % this.duration;
             if (t < 0.0) {
                 t += this.duration;
             }
-            double[][] kfs = this.timeAndDeltaY;
             if (t <= kfs[0][0]) {
                 return this.originY + kfs[0][1];
             }
-            for (int i = 0; i < kfs.length - 1; i++) {
-                double t0 = kfs[i][0];
-                double t1 = kfs[i + 1][0];
-                if (t <= t1) {
-                    double span = t1 - t0;
-                    double alpha = span > 1.0E-6 ? (t - t0) / span : 0.0;
-                    return this.originY + kfs[i][1] + (kfs[i + 1][1] - kfs[i][1]) * alpha;
-                }
+            int last = n - 1;
+            if (t >= kfs[last][0]) {
+                return this.originY + kfs[last][1];
             }
-            return this.originY + kfs[kfs.length - 1][1];
+
+            int i = 0;
+            while (i < last - 1 && kfs[i + 1][0] <= t) {
+                i++;
+            }
+            double span = kfs[i + 1][0] - kfs[i][0];
+            double u = span > 1.0E-6 ? (t - kfs[i][0]) / span : 0.0;
+
+            if (n == 2) {
+                return this.originY + kfs[i][1] + (kfs[i + 1][1] - kfs[i][1]) * u;
+            }
+
+            boolean closingSeam = Math.abs(kfs[0][0]) < 1.0E-4
+                    && Math.abs(kfs[0][1] - kfs[last][1]) < 0.05;
+            int idxPrev = closingSeam ? (i == 0 ? n - 2 : i - 1) : Math.max(0, i - 1);
+            int idxNext = closingSeam ? (i + 1 == last ? 1 : i + 2) : Math.min(last, i + 2);
+
+            double p0 = kfs[idxPrev][1];
+            double p1 = kfs[i][1];
+            double p2 = kfs[i + 1][1];
+            double p3 = kfs[idxNext][1];
+            double u2 = u * u;
+            double u3 = u2 * u;
+
+            double deltaY = 0.5 * (
+                    2.0 * p1
+                            + (-p0 + p2) * u
+                            + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u2
+                            + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * u3
+            );
+            return this.originY + deltaY;
         }
     }
 
     private static final Map<String, ElevatorTrack> ELEVATOR_TRACKS = Map.of(
-            "vertical_5x5", new ElevatorTrack(-8.5, 0.875, -6.375, 30.0,
+            "vertical_5x5", new ElevatorTrack(-8.5, 0.875, -6.375, -1.1, 1.1, -1.09375, 1.09375, 30.0,
                     new double[][]{{0.0, 0.0}, {8.0, 10.5}, {18.0, 17.0625}, {26.0, 5.25}, {30.0, 0.0}}),
-            "vertical_7x7", new ElevatorTrack(0.0, 0.875, -9.625, 30.0,
+            "vertical_7x7", new ElevatorTrack(0.0, 0.875, -9.625, -1.09375, 1.09375, -1.1, 1.1, 30.0,
                     new double[][]{{0.0, 0.0}, {10.0, 23.5625}, {20.0, 26.28125}, {30.0, 0.0}}),
-            "vertical_9x9", new ElevatorTrack(-10.375, 0.875, 0.0, 30.0,
+            "vertical_9x9", new ElevatorTrack(-10.375, 0.875, 0.0, -1.1, 1.1, -1.09375, 1.09375, 30.0,
                     new double[][]{{0.0, 0.0}, {10.0, 30.875}, {20.0, 36.4}, {30.0, 0.0}}),
-            "vertical_11x11", new ElevatorTrack(-10.0, 0.875, -2.875, 30.0,
+            "vertical_11x11", new ElevatorTrack(-10.0, 0.875, -2.875, -1.09375, 1.09375, -1.1, 1.1, 30.0,
                     new double[][]{{0.0, 0.0}, {12.0, 43.75}, {24.0, 31.25}, {30.0, 0.0}})
     );
 
     public static @org.jetbrains.annotations.Nullable ElevatorTrack getElevatorTrack(PlatformType type, PlatformSize size) {
         if (type != PlatformType.VERTICAL || size == null) {
             return null;
+        }
+        CollisionMap map = getCollisionMap(type, size);
+        if (map.elevatorTrack() != null) {
+            return map.elevatorTrack();
         }
         return ELEVATOR_TRACKS.get(size.modelKey(type));
     }
@@ -288,12 +371,46 @@ public final class PlatformCollisionRegistry {
                         westMap.put(localKey, base);
                     }
                 }
-                return new CollisionMap(List.copyOf(result), northMap, eastMap, southMap, westMap);
+                ElevatorTrack elevatorTrack = parseElevatorTrack(root.getAsJsonObject("elevator"));
+                return new CollisionMap(List.copyOf(result), northMap, eastMap, southMap, westMap, elevatorTrack);
             }
         } catch (Exception e) {
             Constant.LOGGER.error("Failed to load platform collision voxel map '{}'", resourcePath, e);
             return CollisionMap.EMPTY;
         }
+    }
+
+    private static @Nullable ElevatorTrack parseElevatorTrack(@Nullable JsonObject elevObj) {
+        if (elevObj == null) {
+            return null;
+        }
+        JsonArray orig = elevObj.getAsJsonArray("origin");
+        JsonArray kfsArr = elevObj.getAsJsonArray("keyframes");
+        if (orig == null || orig.size() < 3 || kfsArr == null || kfsArr.isEmpty()) {
+            return null;
+        }
+        double ox = orig.get(0).getAsDouble();
+        double oy = orig.get(1).getAsDouble();
+        double oz = orig.get(2).getAsDouble();
+        double minFx = -1.1;
+        double maxFx = 1.1;
+        double minFz = -1.1;
+        double maxFz = 1.1;
+        JsonArray fp = elevObj.getAsJsonArray("footprint");
+        if (fp != null && fp.size() >= 4) {
+            minFx = fp.get(0).getAsDouble();
+            maxFx = fp.get(1).getAsDouble();
+            minFz = fp.get(2).getAsDouble();
+            maxFz = fp.get(3).getAsDouble();
+        }
+        double dur = elevObj.has("duration") ? elevObj.get("duration").getAsDouble() : 30.0;
+        double[][] kfs = new double[kfsArr.size()][2];
+        for (int i = 0; i < kfsArr.size(); i++) {
+            JsonArray pair = kfsArr.get(i).getAsJsonArray();
+            kfs[i][0] = pair.get(0).getAsDouble();
+            kfs[i][1] = pair.get(1).getAsDouble();
+        }
+        return new ElevatorTrack(ox, oy, oz, minFx, maxFx, minFz, maxFz, dur, kfs);
     }
 
     private static VoxelShape[] buildRotatedShapes(

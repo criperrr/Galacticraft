@@ -63,7 +63,7 @@ public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
 
     private static @Nullable VoxelShape resolveExactShape(BlockState state, BlockGetter level, BlockPos pos) {
         BoundsShape fallback = state.getValue(SHAPE);
-        if (fallback == BoundsShape.ELEVATOR_FLOOR || fallback == BoundsShape.OPEN_HATCH) {
+        if (fallback == BoundsShape.OPEN_HATCH) {
             return null;
         }
         if (!(level instanceof LevelReader reader)) {
@@ -71,6 +71,20 @@ public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
         }
         MultiVoxelMaster master = MultiblockLinkManager.getMaster(reader, pos);
         if (!(master instanceof HangarTerminalBlockEntity terminal) || !terminal.isFormed()) {
+            return null;
+        }
+        if (fallback == BoundsShape.ELEVATOR_FLOOR) {
+            if (level instanceof net.minecraft.world.level.Level actualLevel) {
+                PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
+                        terminal.getPlatformType(),
+                        terminal.getPlatformSize()
+                );
+                BlockPos padCenter = terminal.getPadCenterPos();
+                if (track != null && padCenter != null) {
+                    double localY = track.sampleY(actualLevel.getGameTime());
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(localY, pos.getY() - padCenter.getY());
+                }
+            }
             return null;
         }
         return PlatformCollisionRegistry.getExactVoxelShape(
