@@ -636,14 +636,18 @@ class MultiblockLinksAttachmentTest {
                 int sum = 0;
                 for (PlatformBlockRole role : PlatformBlockRole.values()) {
                     int required = bp.requiredCounts().get(role);
-                    assertTrue(required > 0, name + " must require at least one " + role);
+                    if (role == PlatformBlockRole.UPGRADE_SOCKET) {
+                        assertEquals(0, required, name + " uses internal HUD upgrade slots (no physical wing sockets)");
+                    } else {
+                        assertTrue(required > 0, name + " must require at least one " + role);
+                    }
                     assertEquals(counted.getOrDefault(role, 0), required, name + " required count for " + role + " must match its entries");
                     sum += required;
                 }
                 assertEquals(bp.entries().size(), sum, name + " requiredCounts must sum to entries.size()");
                 assertEquals(expectedMaxY.get(name), bp.maxY(), name + " tower height");
-                assertEquals(bp.size().wingSocketCount(bp.type()), bp.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET),
-                        name + " socket count must match the size's wing socket count");
+                assertTrue(bp.size().wingSocketCount(bp.type()) >= 2 && bp.size().wingSocketCount(bp.type()) <= 6,
+                        name + " internal HUD upgrade slot capacity must be in 2..6");
 
                 int maxY = Integer.MIN_VALUE;
                 for (PlatformBlueprint.Entry entry : bp.entries()) {
@@ -668,16 +672,16 @@ class MultiblockLinksAttachmentTest {
             assertEquals(9, v1.requiredCounts().get(PlatformBlockRole.PAD));
             assertEquals(18, v1.requiredCounts().get(PlatformBlockRole.TRUSS));
             assertEquals(5, v1.requiredCounts().get(PlatformBlockRole.CRANE_RAIL));
-            assertEquals(2, v1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
-            assertEquals(34, v1.entries().size());
+            assertEquals(0, v1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
+            assertEquals(32, v1.entries().size());
             assertEquals(4, v1.ioPorts().size());
 
             PlatformBlueprint h1 = PlatformBlueprintRegistry.HORIZONTAL_1X1;
             assertEquals(27, h1.requiredCounts().get(PlatformBlockRole.PAD), "3x9 hangar deck");
             assertEquals(18, h1.requiredCounts().get(PlatformBlockRole.TRUSS), "6 columns of height 3");
             assertEquals(24, h1.requiredCounts().get(PlatformBlockRole.CRANE_RAIL), "two 9-long rails and two 3-wide bridges");
-            assertEquals(2, h1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
-            assertEquals(71, h1.entries().size());
+            assertEquals(0, h1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
+            assertEquals(69, h1.entries().size());
             assertEquals(4, h1.ioPorts().size());
         }
 
@@ -795,7 +799,7 @@ class MultiblockLinksAttachmentTest {
         void actionPayloadRoundtrip() {
             BlockPos[] positions = {new BlockPos(5, 64, -9), new BlockPos(-30_000_000, -64, 30_000_000), BlockPos.ZERO};
             int[] values = {0, 1, 5, 300, -1, Integer.MAX_VALUE, Integer.MIN_VALUE};
-            assertEquals(18, HangarTerminalActionPayload.Action.values().length);
+            assertEquals(20, HangarTerminalActionPayload.Action.values().length);
 
             for (HangarTerminalActionPayload.Action action : HangarTerminalActionPayload.Action.values()) {
                 for (BlockPos pos : positions) {

@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.gametest;
 
+import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
 import dev.galacticraft.api.platform.PlatformUpgradeFamily;
@@ -203,22 +204,14 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
     }
 
     @GameTest(template = PLATFORM_ARENA, batch = "platformUpgradeCore", timeoutTicks = 80)
-    public void testSocketExclusiveIoTierCapAndUniquenessLocks(GameTestHelper helper) {
+    public void testInternalHudUpgradeSlotsTierCapUniquenessAndPerimeterBuffers(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos termRel = new BlockPos(8, 1, 13);
         HangarTerminalBlockEntity terminal = createFormedTerminal(helper, termRel, PlatformType.VERTICAL, PlatformSize.SIZE_1X1);
-        helper.assertTrue(terminal.getActiveSockets().size() == 2,
-                "Rebalanced 1x1 platform must have exactly 2 live sockets");
-
-        BlockPos socket0 = terminal.getActiveSockets().get(0);
-        BlockPos socket1 = terminal.getActiveSockets().get(1);
-        helper.assertTrue(level.getBlockEntity(socket0) instanceof PlatformUpgradeSocketBlockEntity,
-                "Socket #0 must stay a live PlatformUpgradeSocketBlockEntity when formed");
-
-        // Empty socket exposes ZERO I/O
-        helper.assertTrue(FluidStorage.SIDED.find(level, socket0, Direction.NORTH) == null, "Empty socket must expose no fluid I/O");
-        helper.assertTrue(EnergyStorage.SIDED.find(level, socket0, Direction.NORTH) == null, "Empty socket must expose no energy I/O");
-        helper.assertTrue(ItemStorage.SIDED.find(level, socket0, Direction.NORTH) == null, "Empty socket must expose no item I/O");
+        helper.assertTrue(terminal.getActiveSockets().isEmpty(),
+                "Formed platform must NOT place physical side-wing socket blocks on the deck");
+        helper.assertTrue(terminal.getUpgradeSlotCount() == 2,
+                "Rebalanced 1x1 platform must expose exactly 2 internal HUD upgrade slots");
 
         // Strict tier lock: 1x1 rejects Mk II
         ItemStack mk2Stack = new ItemStack(GCItems.PLATFORM_UPGRADE_SAFETY_MK2);
@@ -226,55 +219,39 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
                 "1x1 platform must reject Mk II upgrade");
         helper.assertTrue(mk2Stack.getCount() == 1, "Rejected upgrade item must not be consumed");
 
-        // Install SAFETY Mk I (takes 200 ticks on Normal; verify I/O stays off during construction)
+        // Install SAFETY Mk I into internal slot #0 (timed work)
         ItemStack safetyMk1 = new ItemStack(GCItems.PLATFORM_UPGRADE_SAFETY_MK1);
         helper.assertTrue(terminal.tryInstallUpgrade(0, safetyMk1, null),
-                "1x1 platform must accept Safety Mk I");
+                "1x1 platform must accept Safety Mk I into internal slot #0");
         helper.assertTrue(safetyMk1.isEmpty(), "Accepted survival upgrade item must be consumed");
-        helper.assertTrue(FluidStorage.SIDED.find(level, socket0, Direction.NORTH) == null,
-                "Socket I/O must stay disabled while upgrade is INSTALLING");
 
-        // Uniqueness lock: second SAFETY upgrade rejected on socket #1
+        // Uniqueness lock: second SAFETY upgrade rejected on slot #1
         ItemStack dupSafety = new ItemStack(GCItems.PLATFORM_UPGRADE_SAFETY_MK1);
         helper.assertTrue(!terminal.tryInstallUpgrade(1, dupSafety, null),
                 "Duplicate upgrade family must be rejected (max 1 per family)");
 
-        // Finish construction directly on slot state via operational set and verify exclusive I/O
-        PlatformUpgradeSlotState slot0 = terminal.getUpgradeSlot(0);
-        helper.assertTrue(slot0 != null, "Expected slot0");
-        slot0.setInstalled(PlatformUpgradeFamily.SAFETY, PlatformUpgradeTier.MK1);
-
-        Storage<FluidVariant> socket0Fluid = FluidStorage.SIDED.find(level, socket0, Direction.EAST);
-        helper.assertTrue(socket0Fluid != null, "Operational SAFETY socket must expose Water FluidStorage");
-        helper.assertTrue(EnergyStorage.SIDED.find(level, socket0, Direction.EAST) == null,
-                "SAFETY socket must NOT expose EnergyStorage");
-        helper.assertTrue(ItemStorage.SIDED.find(level, socket0, Direction.EAST) == null,
-                "SAFETY socket must NOT expose ItemStorage");
-
-        try (Transaction tx = Transaction.openOuter()) {
-            long fuel = socket0Fluid.insert(FluidVariant.of(GCFluids.FUEL), FluidConstants.BUCKET, tx);
-            long water = socket0Fluid.insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET * 3L, tx);
-            helper.assertTrue(fuel == 0L && water == FluidConstants.BUCKET * 3L,
-                    "SAFETY socket must accept only Water into deluge tank");
-            tx.commit();
-        }
-        helper.assertTrue(terminal.getWaterDelugeDroplets() == FluidConstants.BUCKET * 3L,
-                "Water inserted via SAFETY socket must reach terminal deluge buffer");
-
-        // Install POWER_LOGISTICS Mk I on socket #1 -> exposes Energy (100k GJ buffer) + Cargo Items, NO Fluid
+        // Activate POWER_LOGISTICS Mk I in internal slot #1 -> enables 100k GJ buffer on Yellow Perimeter Energy Port!
         PlatformUpgradeSlotState slot1 = terminal.getUpgradeSlot(1);
-        helper.assertTrue(slot1 != null, "Expected slot1");
+        helper.assertTrue(slot1 != null, "Expected internal slot1");
         slot1.setInstalled(PlatformUpgradeFamily.POWER_LOGISTICS, PlatformUpgradeTier.MK1);
+        helper.assertTrue(terminal.getPlatformEnergyCapacity() == 100_000L,
+                "POWER_LOGISTICS Mk I must unlock 100,000 GJ platform buffer");
 
-        EnergyStorage socket1Energy = EnergyStorage.SIDED.find(level, socket1, Direction.EAST);
-        Storage<ItemVariant> socket1Items = ItemStorage.SIDED.find(level, socket1, Direction.EAST);
-        helper.assertTrue(socket1Energy != null && socket1Items != null,
-                "POWER_LOGISTICS socket must expose EnergyStorage and ItemStorage");
-        helper.assertTrue(FluidStorage.SIDED.find(level, socket1, Direction.EAST) == null,
-                "POWER_LOGISTICS socket must NOT expose FluidStorage");
+        PlatformBlueprint bp = terminal.getActiveBlueprint();
+        BlockPos energyPortPos = null;
+        Direction energyOutward = Direction.SOUTH;
+        for (PlatformBlueprint.IoPort port : bp.ioPorts()) {
+            if (port.portType() == PlatformIoPortType.ENERGY) {
+                energyPortPos = PlatformBlueprint.toWorldPos(terminal.getPadCenterPos(), terminal.getFacing(), port.localPos());
+                energyOutward = PlatformBlueprint.toWorldDirection(terminal.getFacing(), port.localOutwardFacing());
+            }
+        }
+        helper.assertTrue(energyPortPos != null, "Expected ENERGY perimeter port on 1x1 platform");
+        EnergyStorage portEnergy = EnergyStorage.SIDED.find(level, energyPortPos, energyOutward);
+        helper.assertTrue(portEnergy != null, "Yellow ENERGY perimeter port must expose EnergyStorage");
         try (Transaction tx = Transaction.openOuter()) {
-            long inserted = socket1Energy.insert(25_000L, tx);
-            helper.assertTrue(inserted == 25_000L, "POWER_LOGISTICS Mk I buffer must accept 25,000 GJ");
+            long inserted = portEnergy.insert(25_000L, tx);
+            helper.assertTrue(inserted == 25_000L, "Yellow ENERGY port must accept 25,000 GJ into POWER_LOGISTICS buffer");
             tx.commit();
         }
         helper.assertTrue(terminal.getPlatformEnergy() == 25_000L,
@@ -382,17 +359,13 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
         terminal.loadWithComponents(legacyTag, level.registryAccess());
         int refunded = terminal.migrateLegacyPlatformIfNeeded(level);
 
-        // Old 3x3 had 4 sockets ({-2,-1,1,2}); new 3x3 has 3 live sockets ({-2,0,2}).
-        // Conservation of blocks: 4 - 3 = 1 excess socket refunded; 3 canonical sockets restored live!
-        helper.assertTrue(refunded == 1, "Expected 1 excess legacy socket refunded (4 -> 3), got " + refunded);
-        helper.assertTrue(terminal.getActiveSockets().size() == 3,
-                "Expected 3 live sockets after migration, got " + terminal.getActiveSockets().size());
-        for (BlockPos sPos : terminal.getActiveSockets()) {
-            helper.assertTrue(level.getBlockState(sPos).is(GCBlocks.PLATFORM_UPGRADE_SOCKET),
-                    "Expected live PlatformUpgradeSocketBlock at " + sPos);
-            helper.assertTrue(terminal.getBlockPos().equals(MultiblockLinkManager.getMasterPos(level, sPos)),
-                    "Migrated socket must be linked to terminal master");
-        }
+        // Old 3x3 had 4 wing sockets ({-2,-1,1,2}); new internal HUD system refunds all 4 legacy socket blocks
+        // and exposes 3 internal HUD upgrade slots while keeping the deck clean!
+        helper.assertTrue(refunded == 4, "Expected all 4 legacy wing sockets refunded, got " + refunded);
+        helper.assertTrue(terminal.getActiveSockets().isEmpty(),
+                "Expected 0 physical sockets after migration to internal HUD slots");
+        helper.assertTrue(terminal.getUpgradeSlotCount() == 3,
+                "Expected 3 internal HUD upgrade slots on 3x3 platform after migration");
 
         // Verify refunded socket ItemEntity spawned near terminal
         List<ItemEntity> drops = level.getEntitiesOfClass(
@@ -401,7 +374,7 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
                 e -> e.getItem().is(GCBlocks.PLATFORM_UPGRADE_SOCKET.asItem())
         );
         int droppedCount = drops.stream().mapToInt(e -> e.getItem().getCount()).sum();
-        helper.assertTrue(droppedCount >= 1, "Expected at least 1 refunded socket item dropped, got " + droppedCount);
+        helper.assertTrue(droppedCount >= 4, "Expected at least 4 refunded socket items dropped, got " + droppedCount);
 
         // CRITICAL: Assembled rocket, fuel and cargo must be 100% preserved!
         helper.assertTrue(terminal.isRocketAssembled(), "Migration must NOT delete assembled rocket");

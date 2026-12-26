@@ -58,11 +58,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PlatformUpgradeCoreUnitTest {
     @Test
-    @DisplayName("All 8 blueprints expose 2..6 rebalanced sockets and 4 unobstructed perimeter I/O ports")
+    @DisplayName("All 8 blueprints use internal HUD upgrade slots (0 wing sockets) and expose 4 unobstructed perimeter I/O ports")
     void allBlueprintsHaveRebalancedSocketsAndFourIoPorts() {
         for (PlatformBlueprint bp : PlatformBlueprintRegistry.all()) {
             String key = bp.size().modelKey(bp.type());
-            assertEquals(bp.size().wingSocketCount(bp.type()), bp.socketLocalPositions().size(), key + " socket list size");
+            assertTrue(bp.socketLocalPositions().isEmpty(), key + " must not require physical side-wing sockets");
+            int cap = bp.size().wingSocketCount(bp.type());
+            assertTrue(cap >= 2 && cap <= 6, key + " internal HUD upgrade slot capacity must be in 2..6");
             assertEquals(4, bp.ioPorts().size(), key + " must define exactly 4 lateral perimeter I/O ports");
 
             Set<PlatformIoPortType> seenTypes = EnumSet.noneOf(PlatformIoPortType.class);
