@@ -189,22 +189,56 @@ class PlatformWalkabilityCollisionTest {
                         "Server ElevatorTrack diverged from visual Catmull-Rom bone at t=" + tSec + "s on " + size.modelKey(PlatformType.VERTICAL)
                 );
 
-                // Verify sub-block dynamic ELEVATOR_FLOOR shape stays within 1px of visual cabin floor top (localY + 0.125)
-                int blockY = Mth.floor(serverY);
-                VoxelShape floorShape = PlatformCollisionRegistry.buildElevatorFloorShape(serverY, blockY);
-                double shapeTopY = blockY + floorShape.max(Direction.Axis.Y);
-                double visualFloorTopY = serverY + 0.125;
+                // Verify sub-block dynamic ELEVATOR_FLOOR shape (across blockY and lower safety layer)
+                // is bottom-filled and NEVER rises even 0.001b above player feet (preventing noclip)
+                double visualFloorTopY = serverY + PlatformCollisionRegistry.ELEVATOR_DECK_TOP_OFFSET;
+                int blockY = Mth.floor(visualFloorTopY - 1.0E-4);
+                VoxelShape upperShape = PlatformCollisionRegistry.buildElevatorFloorShape(visualFloorTopY, blockY);
+                VoxelShape lowerShape = PlatformCollisionRegistry.buildElevatorFloorShape(visualFloorTopY, blockY - 1);
+                double shapeTopY;
+                if (!upperShape.isEmpty()) {
+                    assertEquals(0.0D, upperShape.min(Direction.Axis.Y), 1.0E-6D,
+                            "Elevator floor shape must be bottom-filled (no thin wafer noclip)");
+                    shapeTopY = blockY + upperShape.max(Direction.Axis.Y);
+                } else {
+                    assertFalse(lowerShape.isEmpty(), "Lower safety elevator floor shape must be solid at integer crossing");
+                    shapeTopY = (blockY - 1) + lowerShape.max(Direction.Axis.Y);
+                }
                 assertTrue(
-                        Math.abs(shapeTopY - visualFloorTopY) <= 0.13D,
-                        "Dynamic elevator floor shape top " + shapeTopY + " drifted from visual cabin top " + visualFloorTopY
-                                + " on " + size.modelKey(PlatformType.VERTICAL) + " at t=" + tSec
+                        shapeTopY <= visualFloorTopY + 1.0E-6D && shapeTopY >= visualFloorTopY - (1.0 / 16.0) - 1.0E-6D,
+                        "Dynamic elevator floor shape top " + shapeTopY + " must sit flush at or <= 1px below visual cabin top "
+                                + visualFloorTopY + " on " + size.modelKey(PlatformType.VERTICAL) + " at t=" + tSec
                 );
             }
 
             // Cyclic loop closure check
             assertEquals(track.sampleY(0.0), track.sampleY(track.duration()), 1.0E-5D, "Elevator track must close smoothly at duration");
 
-            // 2. Verify a standing player riding inside the elevator cabin NEVER hits static tower collars/walls
+            // 2. Verify worldFootprintAabb rotates accurately across all 4 facings
+            for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+                AABB cabNorth = track.worldFootprintAabb(PAD_CENTER, facing, PAD_CENTER.getY(), PAD_CENTER.getY() + 2.0);
+                double widthX = cabNorth.maxX - cabNorth.minX;
+                double widthZ = cabNorth.maxZ - cabNorth.minZ;
+                assertTrue(widthX >= 2.0 && widthX <= 2.3, "Cabin X span must match ~2.2b on " + size + " facing " + facing);
+                assertTrue(widthZ >= 2.0 && widthZ <= 2.3, "Cabin Z span must match ~2.2b on " + size + " facing " + facing);
+            }
+
+            // 3. Simulate a full 600-tick (30s) client rider with gravity riding the entire elevator loop
+            double riderY = PAD_CENTER.getY() + track.sampleFloorTopY(0L);
+            for (long tick = 1L; tick <= 600L; tick++) {
+                double prevTop = PAD_CENTER.getY() + track.sampleFloorTopY(tick - 1L);
+                double currTop = PAD_CENTER.getY() + track.sampleFloorTopY(tick);
+                // Gravity dips feet by 0.08b if a proxy lagged across an integer boundary; carry window must still catch
+                double afterGravityY = riderY - 0.08D;
+                assertTrue(
+                        afterGravityY >= Math.min(prevTop, currTop) - 0.65D
+                                && afterGravityY <= Math.max(prevTop, currTop) + 0.35D,
+                        "Rider fell outside elevator carry window (noclip!) at tick=" + tick + " on " + size.modelKey(PlatformType.VERTICAL)
+                );
+                riderY = currTop;
+            }
+
+            // 4. Verify a standing player riding inside the elevator cabin NEVER hits static tower collars/walls
             double riderX = PAD_CENTER.getX() + 0.5 + track.originX();
             double riderZ = PAD_CENTER.getZ() + 0.5 + track.originZ();
             for (double ly = Math.max(1.0, track.originY()); ly <= track.originY() + maxDeltaY; ly += 0.5) {
