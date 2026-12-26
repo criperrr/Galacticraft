@@ -508,17 +508,23 @@ class MultiblockLinksAttachmentTest {
         }
 
         @Test
-        @DisplayName("Tier and wing socket progression is strictly increasing; horizontal 1x1 has two sockets")
+        @DisplayName("Tier and wing socket progression follows rebalanced 2..6 cap and strict Mk I-III locks")
         void progression() {
             PlatformSize[] sizes = PlatformSize.values();
-            for (int i = 1; i < sizes.length; i++) {
-                assertTrue(sizes[i].maxTier() > sizes[i - 1].maxTier(), "maxTier must grow with bay size at " + sizes[i]);
-                assertTrue(sizes[i].diameter() > sizes[i - 1].diameter());
-                assertTrue(sizes[i].wingSocketCount() > sizes[i - 1].wingSocketCount());
+            int[] expectedSockets = {2, 3, 4, 5, 6, 6};
+            int[] expectedUpgradeTier = {1, 1, 2, 2, 3, 3};
+            for (int i = 0; i < sizes.length; i++) {
+                assertEquals(expectedSockets[i], sizes[i].wingSocketCount(), "rebalanced socket count at " + sizes[i]);
+                assertEquals(expectedSockets[i], sizes[i].wingSocketCount(PlatformType.VERTICAL));
+                assertEquals(expectedUpgradeTier[i], sizes[i].maxUpgradeTier(), "strict upgrade tier lock at " + sizes[i]);
+                if (i > 0) {
+                    assertTrue(sizes[i].maxTier() > sizes[i - 1].maxTier(), "maxTier must grow with bay size at " + sizes[i]);
+                    assertTrue(sizes[i].diameter() > sizes[i - 1].diameter());
+                    assertTrue(sizes[i].wingSocketCount() >= sizes[i - 1].wingSocketCount());
+                }
             }
-            assertEquals(3, PlatformSize.SIZE_1X1.wingSocketCount(PlatformType.VERTICAL));
             assertEquals(2, PlatformSize.SIZE_1X1.wingSocketCount(PlatformType.HORIZONTAL));
-            assertEquals(4, PlatformSize.SIZE_3X3.wingSocketCount(PlatformType.HORIZONTAL));
+            assertEquals(3, PlatformSize.SIZE_3X3.wingSocketCount(PlatformType.HORIZONTAL));
         }
 
         @Test
@@ -662,8 +668,9 @@ class MultiblockLinksAttachmentTest {
             assertEquals(9, v1.requiredCounts().get(PlatformBlockRole.PAD));
             assertEquals(18, v1.requiredCounts().get(PlatformBlockRole.TRUSS));
             assertEquals(5, v1.requiredCounts().get(PlatformBlockRole.CRANE_RAIL));
-            assertEquals(3, v1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
-            assertEquals(35, v1.entries().size());
+            assertEquals(2, v1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
+            assertEquals(34, v1.entries().size());
+            assertEquals(4, v1.ioPorts().size());
 
             PlatformBlueprint h1 = PlatformBlueprintRegistry.HORIZONTAL_1X1;
             assertEquals(27, h1.requiredCounts().get(PlatformBlockRole.PAD), "3x9 hangar deck");
@@ -671,6 +678,7 @@ class MultiblockLinksAttachmentTest {
             assertEquals(24, h1.requiredCounts().get(PlatformBlockRole.CRANE_RAIL), "two 9-long rails and two 3-wide bridges");
             assertEquals(2, h1.requiredCounts().get(PlatformBlockRole.UPGRADE_SOCKET));
             assertEquals(71, h1.entries().size());
+            assertEquals(4, h1.ioPorts().size());
         }
 
         @Test
