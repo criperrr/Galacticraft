@@ -149,26 +149,36 @@ public class CargoUnloaderBlockEntity extends MachineBlockEntity {
             return GCMachineStatuses.UNLOADING_CARGO;
         }
 
+        int cargoMult = target.padHost() != null ? Math.max(1, target.padHost().getCargoTransferMultiplier()) : 1;
+        long remainingBudget = MAX_ITEMS_PER_TRANSFER * (long) cargoMult;
         boolean transferredAny = false;
         for (StorageView<ItemVariant> view : rocketStorage) {
+            if (remainingBudget <= 0L) {
+                break;
+            }
             if (view.isResourceBlank() || view.getAmount() <= 0) {
                 continue;
             }
             ItemVariant variant = view.getResource();
-            long toMove = Math.min(view.getAmount(), MAX_ITEMS_PER_TRANSFER);
+            long toMove = Math.min(view.getAmount(), remainingBudget);
             try (Transaction tx = Transaction.openOuter()) {
                 long inserted = this.insertIntoBuffer(variant, toMove, tx);
                 if (inserted > 0) {
                     long extracted = view.extract(variant, inserted, tx);
                     if (extracted == inserted) {
                         tx.commit();
-                        this.energyStorage().extract(ENERGY_PER_TRANSFER);
-                        this.transferCooldown = TRANSFER_INTERVAL_TICKS - 1;
+                        remainingBudget -= inserted;
                         transferredAny = true;
-                        break;
+                        if (cargoMult <= 1) {
+                            break;
+                        }
                     }
                 }
             }
+        }
+        if (transferredAny) {
+            this.energyStorage().extract(ENERGY_PER_TRANSFER);
+            this.transferCooldown = TRANSFER_INTERVAL_TICKS - 1;
         }
 
         this.rocketOccupiedSlots = target.getOccupiedSlotCount();

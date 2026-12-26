@@ -156,6 +156,20 @@ public interface ModularPadHost {
     }
 
     /**
+     * @return Propellant loader transfer rate multiplier granted by operational platform upgrades ({@code 1x/2x/4x/8x}).
+     */
+    default int getFuelTransferMultiplier() {
+        return 1;
+    }
+
+    /**
+     * @return Cargo loader/unloader throughput multiplier granted by operational platform upgrades ({@code 1x/2x/4x/8x}).
+     */
+    default int getCargoTransferMultiplier() {
+        return 1;
+    }
+
+    /**
      * Atomically snapshots and detaches the docked/assembled rocket for transport by a
      * {@code rocket_transporter_chassis} crawler, or {@code null} if unavailable.
      */

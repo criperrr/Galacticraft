@@ -133,6 +133,7 @@ public class GCEventHandlers {
             GCVenusAtmosphereHandler.clearServerCaches();
             dev.galacticraft.mod.disaster.PlanetaryDisasterManager.clearServerCaches();
             dev.galacticraft.mod.disaster.MeteorDeflectorRegistry.clearAll();
+            dev.galacticraft.mod.disaster.PlatformDefenseRegistry.clearAll();
             dev.galacticraft.mod.world.gen.feature.PlanetaryVolcanoFeature.clearServerCaches();
             dev.galacticraft.mod.network.c2s.RcsThrustPayload.clearAll();
             dev.galacticraft.mod.network.c2s.SensorMachineTelemetryProbePayload.clearAll();

@@ -369,7 +369,7 @@ public final class PlatformCollisionRegistry {
         PlatformType resolvedType = type != null ? type : PlatformType.VERTICAL;
         PlatformSize resolvedSize = PlatformSize.clampForType(resolvedType, size != null ? size : PlatformSize.SIZE_1X1);
         String modelKey = resolvedSize.modelKey(resolvedType);
-        return CACHE.computeIfAbsent(modelKey, PlatformCollisionRegistry::loadFromClasspath);
+        return CACHE.computeIfAbsent(modelKey, k -> loadFromClasspath(k, resolvedType, resolvedSize));
     }
 
     /**
@@ -402,12 +402,20 @@ public final class PlatformCollisionRegistry {
         });
     }
 
-    private static CollisionMap loadFromClasspath(String modelKey) {
+    private static CollisionMap loadFromClasspath(String modelKey, PlatformType type, PlatformSize size) {
         String resourcePath = "data/galacticraft/platform_collision/" + modelKey + ".json";
         try (InputStream stream = PlatformCollisionRegistry.class.getClassLoader().getResourceAsStream(resourcePath)) {
             if (stream == null) {
                 Constant.LOGGER.warn("Missing platform collision voxel map '{}'; falling back to blueprint entries.", resourcePath);
                 return CollisionMap.EMPTY;
+            }
+            // Keep the 4 outward connection cells of the lateral perimeter I/O ports clear of collision proxies
+            // so players can always place pipes, wires, FuelLoaders, and CargoLoaders directly on every port.
+            it.unimi.dsi.fastutil.longs.LongOpenHashSet reservedOutwardIoCells = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(4);
+            PlatformBlueprint bp = PlatformBlueprintRegistry.get(type, size);
+            for (PlatformBlueprint.IoPort port : bp.ioPorts()) {
+                BlockPos outward = port.localPos().relative(port.localOutwardFacing());
+                reservedOutwardIoCells.add(outward.asLong());
             }
             try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
@@ -431,10 +439,12 @@ public final class PlatformCollisionRegistry {
                     int x = row.get(0).getAsInt();
                     int y = row.get(1).getAsInt();
                     int z = row.get(2).getAsInt();
+                    long localKey = BlockPos.asLong(x, y, z);
+                    if (reservedOutwardIoCells.contains(localKey)) {
+                        continue;
+                    }
                     BoundsShape fallback = parseShape(row.get(3).getAsString());
                     result.add(new CollisionVoxel(new BlockPos(x, y, z), fallback));
-
-                    long localKey = BlockPos.asLong(x, y, z);
                     if (row.size() >= 5 && row.get(4).isJsonArray()) {
                         JsonArray boxesArr = row.get(4).getAsJsonArray();
                         VoxelShape[] rotated = buildRotatedShapes(boxesArr, fallback, shapeIntern);

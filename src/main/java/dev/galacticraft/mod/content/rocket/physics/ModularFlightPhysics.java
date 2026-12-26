@@ -328,7 +328,27 @@ public final class ModularFlightPhysics {
             double throttle,
             boolean hotStageUpperSupport
     ) {
+        return stepStagePropulsion(stage, ambientPressureAtm, throttle, hotStageUpperSupport, 1.0);
+    }
+
+    /**
+     * Executes one atomic flight-tick propellant drain and thrust evaluation on {@code stage} with an
+     * optional launch-telemetry propellant consumption multiplier (e.g. {@code 0.97 / 0.93 / 0.88} from
+     * platform {@code TELEMETRY Mk I-III} ascent guidance optimization).
+     */
+    public static @NotNull PropulsionTickResult stepStagePropulsion(
+            @NotNull RocketStageNode stage,
+            double ambientPressureAtm,
+            double throttle,
+            boolean hotStageUpperSupport,
+            double fuelConsumptionMultiplier
+    ) {
         Objects.requireNonNull(stage, "stage");
+        double clampedFuelMult = Math.clamp(
+                Double.isFinite(fuelConsumptionMultiplier) ? fuelConsumptionMultiplier : 1.0,
+                0.50,
+                2.00
+        );
         if (stage.decoupled()) {
             return new PropulsionTickResult(stage, 0.0, 0.0, 0.0, 0.0, false, List.of(), true);
         }
@@ -376,7 +396,7 @@ public final class ModularFlightPhysics {
                     if (tKn > 0.0 && isp > 0.0) {
                         coreThrustKn += tKn;
                         coreFlowWeight += tKn / isp;
-                        coreDemandDroplets += computeConsumptionDropletsPerTick(tKn, isp, engProp);
+                        coreDemandDroplets += computeConsumptionDropletsPerTick(tKn, isp, engProp) * clampedFuelMult;
                     }
                     if (RocketFlightValidator.isVacuumOptimizedEngine(part.config())
                             && ambientPressureAtm > VACUUM_NOZZLE_DANGER_PA_ATM
@@ -421,7 +441,7 @@ public final class ModularFlightPhysics {
                     if (tKn > 0.0 && isp > 0.0) {
                         gThrust += tKn;
                         boosterFlowWeight += tKn / isp;
-                        gDemand += computeConsumptionDropletsPerTick(tKn, isp, engProp);
+                        gDemand += computeConsumptionDropletsPerTick(tKn, isp, engProp) * clampedFuelMult;
                     }
                     if (RocketFlightValidator.isVacuumOptimizedEngine(part.config())
                             && ambientPressureAtm > VACUUM_NOZZLE_DANGER_PA_ATM

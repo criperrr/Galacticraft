@@ -917,6 +917,9 @@ public final class PlanetaryDisasterManager {
                 inst.intensityScale
         );
         BlockPos strikePos = new BlockPos(bx, groundY, bz);
+        if (PlatformDefenseRegistry.tryGroundLightning(level, strikePos)) {
+            return;
+        }
         double broadcastRange = Math.max(180.0D, maxBoltRange * 1.25D);
         for (ServerPlayer near : PlayerLookup.around(level, strikePos, broadcastRange)) {
             ServerPlayNetworking.send(near, boltVfx);
@@ -1976,7 +1979,7 @@ public final class PlanetaryDisasterManager {
                 }
             }
         }
-        return false;
+        return PlatformDefenseRegistry.hasLoadedTelemetryForecast(level);
     }
 
     private static boolean hasActivePlayers(@NotNull ServerLevel level) {

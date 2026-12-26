@@ -148,27 +148,34 @@ public class CargoLoaderBlockEntity extends MachineBlockEntity {
             return GCMachineStatuses.LOADING_CARGO;
         }
 
+        int cargoMult = target.padHost() != null ? Math.max(1, target.padHost().getCargoTransferMultiplier()) : 1;
+        long remainingBudget = MAX_ITEMS_PER_TRANSFER * (long) cargoMult;
         boolean transferredAny = false;
-        for (int i = BUFFER_START; i < BUFFER_START + BUFFER_COUNT; i++) {
+        for (int i = BUFFER_START; i < BUFFER_START + BUFFER_COUNT && remainingBudget > 0L; i++) {
             ItemResourceSlot slot = this.itemStorage().slot(i);
             if (slot.isEmpty()) {
                 continue;
             }
             ItemVariant variant = ItemVariant.of(slot.getResource(), slot.getComponents());
-            long toMove = Math.min(slot.getAmount(), MAX_ITEMS_PER_TRANSFER);
+            long toMove = Math.min(slot.getAmount(), remainingBudget);
             try (Transaction tx = Transaction.openOuter()) {
                 long inserted = rocketStorage.insert(variant, toMove, tx);
                 if (inserted > 0) {
                     long extracted = slot.extract(variant.getItem(), variant.getComponents(), inserted, tx);
                     if (extracted == inserted) {
                         tx.commit();
-                        this.energyStorage().extract(ENERGY_PER_TRANSFER);
-                        this.transferCooldown = TRANSFER_INTERVAL_TICKS - 1;
+                        remainingBudget -= inserted;
                         transferredAny = true;
-                        break;
+                        if (cargoMult <= 1) {
+                            break;
+                        }
                     }
                 }
             }
+        }
+        if (transferredAny) {
+            this.energyStorage().extract(ENERGY_PER_TRANSFER);
+            this.transferCooldown = TRANSFER_INTERVAL_TICKS - 1;
         }
 
         this.rocketOccupiedSlots = target.getOccupiedSlotCount();

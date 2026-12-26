@@ -107,6 +107,7 @@ public class Galacticraft implements ModInitializer {
         GCApiLookupProviders.register();
         dev.galacticraft.mod.disaster.DisasterGameRules.init();
         dev.galacticraft.mod.disaster.MeteorDeflectorRegistry.init();
+        dev.galacticraft.mod.disaster.PlatformDefenseRegistry.init();
         GCRecipes.register();
         GCEntityDataSerializers.register();
         GCEntityTypes.register();

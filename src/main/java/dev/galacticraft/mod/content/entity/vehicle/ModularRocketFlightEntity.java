@@ -234,6 +234,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
     private double maxReachedAgl = 0.0;
     private long storedEnergyGj = 0L;
     private long storedOxygenDroplets = 0L;
+    private float ascentFuelMultiplier = 1.0F;
+    private float weibullStressMultiplier = 1.0F;
     private Direction padFacing = Direction.NORTH;
     private @Nullable BlockPos originTerminalPos = null;
     private final List<UUID> crewUuids = new ArrayList<>();
@@ -545,6 +547,28 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.entityData.set(AUTOPILOT_ENABLED, true);
         }
         this.refreshDimensions();
+    }
+
+    /**
+     * Configures platform upgrade flight telemetry bonuses transferred at T-0 liftoff:
+     * ascent propellant economy ({@code TELEMETRY Mk I-III}) and pre-flight NDT Weibull stress
+     * reduction ({@code MAINTENANCE Mk III}).
+     */
+    public void configureLaunchPadBonuses(float ascentFuelMultiplier, float weibullStressMultiplier) {
+        this.ascentFuelMultiplier = Float.isFinite(ascentFuelMultiplier)
+                ? Mth.clamp(ascentFuelMultiplier, 0.50F, 2.00F)
+                : 1.0F;
+        this.weibullStressMultiplier = Float.isFinite(weibullStressMultiplier)
+                ? Mth.clamp(weibullStressMultiplier, 0.25F, 2.00F)
+                : 1.0F;
+    }
+
+    public float getAscentFuelMultiplier() {
+        return this.ascentFuelMultiplier;
+    }
+
+    public float getWeibullStressMultiplier() {
+        return this.weibullStressMultiplier;
     }
 
     private @Nullable RocketAssemblyGraph serverAssemblyGraph = null;
@@ -1776,7 +1800,8 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                 activeStage,
                 ambientPa,
                 requestedThrottle,
-                isHotStaging
+                isHotStaging,
+                this.ascentFuelMultiplier
         );
         graph = graph.withUpdatedStage(propRes.updatedStage());
         this.setAssemblyGraphFuelOnly(graph);
@@ -2214,7 +2239,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
                     Math.max(1.0, graph.maxRadiusBlocks() * 2.0),
                     this.getPitchDeg(),
                     graph.hasFairing()
-            );
+            ) * this.weibullStressMultiplier;
             for (MountedPartNode part : graph.allActiveParts()) {
                 if (part.config().category() == RocketPartCategory.TANK
                         && LaunchFailureEngine.rollFailure(part.integrity(), stress, serverLevel.random)) {
@@ -2240,7 +2265,7 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
             this.vacuumFailureChecked = true;
             for (MountedPartNode part : graph.allActiveParts()) {
                 if (part.config().category() == RocketPartCategory.COMMAND
-                        && LaunchFailureEngine.rollFailure(part.integrity(), LaunchFailureEngine.STRESS_VACUUM_TRANSITION, serverLevel.random)) {
+                        && LaunchFailureEngine.rollFailure(part.integrity(), LaunchFailureEngine.STRESS_VACUUM_TRANSITION * this.weibullStressMultiplier, serverLevel.random)) {
                     this.addFailureFlag(LaunchFailureEngine.FAILURE_CABIN_BREACH);
                     this.broadcastCrewMessage(
                             Component.literal("[ALERTA CRÍTICO] Despressurização da cabine! Verifique traje espacial!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -3457,6 +3482,12 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.maxReachedAgl = Math.max(0.0, tag.getDouble("MaxReachedAgl"));
         this.storedEnergyGj = Math.max(0L, tag.getLong("StoredEnergyGj"));
         this.storedOxygenDroplets = Math.max(0L, tag.getLong("StoredOxygen"));
+        this.ascentFuelMultiplier = tag.contains("AscentFuelMult")
+                ? Mth.clamp(tag.getFloat("AscentFuelMult"), 0.50F, 2.00F)
+                : 1.0F;
+        this.weibullStressMultiplier = tag.contains("WeibullStressMult")
+                ? Mth.clamp(tag.getFloat("WeibullStressMult"), 0.25F, 2.00F)
+                : 1.0F;
         Direction loadedFacing = Direction.byName(tag.getString("PadFacing"));
         this.padFacing = (loadedFacing != null && loadedFacing.getAxis().isHorizontal()) ? loadedFacing : Direction.NORTH;
         this.originTerminalPos = tag.contains("OriginTerminalPos", Tag.TAG_LONG)
@@ -3536,6 +3567,12 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         tag.putDouble("MaxReachedAgl", this.maxReachedAgl);
         tag.putLong("StoredEnergyGj", this.storedEnergyGj);
         tag.putLong("StoredOxygen", this.storedOxygenDroplets);
+        if (Math.abs(this.ascentFuelMultiplier - 1.0F) > 1.0E-4F) {
+            tag.putFloat("AscentFuelMult", this.ascentFuelMultiplier);
+        }
+        if (Math.abs(this.weibullStressMultiplier - 1.0F) > 1.0E-4F) {
+            tag.putFloat("WeibullStressMult", this.weibullStressMultiplier);
+        }
         tag.putString("PadFacing", this.padFacing.getSerializedName());
         if (this.originTerminalPos != null) {
             tag.putLong("OriginTerminalPos", this.originTerminalPos.asLong());

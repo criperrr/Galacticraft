@@ -249,7 +249,8 @@ public final class DisasterDamagePipeline {
         int craterRadius = DisasterWaveMath.computeMeteorCraterRadius(clampedSize);
 
         // 1. Single-shot point-defense interception covering the entire crater footprint
-        if (MeteorDeflectorRegistry.tryInterceptWithin(level, impactCenter, "meteor", craterRadius)) {
+        if (MeteorDeflectorRegistry.tryInterceptWithin(level, impactCenter, "meteor", craterRadius)
+                || PlatformDefenseRegistry.tryInterceptWithin(level, impactCenter, "meteor", craterRadius)) {
             meteor.discard();
             return;
         }

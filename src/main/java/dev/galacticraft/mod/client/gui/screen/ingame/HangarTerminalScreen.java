@@ -1054,15 +1054,22 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             boolean showLaunch = rocketTab && hasMounted && be.isRocketAssembled();
             this.launchRocketButton.visible = showLaunch;
             boolean launching = be.isLaunchSequenceActive();
-            this.launchRocketButton.active = showLaunch && !assembling;
+            boolean horizontalLocked = be.isHorizontalAssemblyPad() && !this.isCreativePlayer();
+            this.launchRocketButton.active = showLaunch && !assembling && (launching || !horizontalLocked);
             if (launching) {
                 this.launchRocketButton.setStyle(ButtonStyle.DANGER_DISASSEMBLE);
                 this.launchRocketButton.setMessage(Component.literal(
                         String.format(java.util.Locale.ROOT, "ABORTAR (T-%.1fs)", be.getLaunchCountdownSeconds())
                 ));
+            } else if (horizontalLocked) {
+                this.launchRocketButton.setStyle(ButtonStyle.STANDARD);
+                this.launchRocketButton.setMessage(Component.literal("Hangar (TEL)"));
+            } else if (!be.isHorizontalAssemblyPad() && !be.hasSufficientDelugeWater()) {
+                this.launchRocketButton.setStyle(ButtonStyle.PRIMARY_ASSEMBLE);
+                this.launchRocketButton.setMessage(Component.literal("Lançar (Seco!)"));
             } else {
                 this.launchRocketButton.setStyle(ButtonStyle.PRIMARY_ASSEMBLE);
-                this.launchRocketButton.setMessage(Component.literal("Lançar (T-10s)"));
+                this.launchRocketButton.setMessage(Component.literal(be.isHorizontalAssemblyPad() ? "Lançar (Cr.)" : "Lançar (T-10s)"));
             }
         }
         if (this.triggerAnimButton != null) {
@@ -1786,6 +1793,33 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                         mouseX,
                         mouseY
                 );
+            } else if (this.launchRocketButton != null && this.launchRocketButton.visible && this.launchRocketButton.isHovered()) {
+                HangarTerminalBlockEntity be = this.menu.blockEntity;
+                if (!be.isLaunchSequenceActive()) {
+                    if (be.isHorizontalAssemblyPad() && !this.isCreativePlayer()) {
+                        graphics.renderComponentTooltip(
+                                this.font,
+                                List.of(
+                                        Component.literal("Hangar Horizontal bloqueia lançamento em Survival").withStyle(net.minecraft.ChatFormatting.RED),
+                                        Component.literal("Use um TEL Crawler para levar o foguete a um Pad Vertical ou LandingPad.").withStyle(net.minecraft.ChatFormatting.GRAY)
+                                ),
+                                mouseX,
+                                mouseY
+                        );
+                    } else if (!be.isHorizontalAssemblyPad() && !be.hasSufficientDelugeWater()) {
+                        long haveB = be.getWaterDelugeDroplets() / 81_000L;
+                        long needB = be.getWaterDelugeCostDroplets() / 81_000L;
+                        graphics.renderComponentTooltip(
+                                this.font,
+                                List.of(
+                                        Component.literal("AVISO: Dilúvio insuficiente (" + haveB + "/" + needB + "B)").withStyle(net.minecraft.ChatFormatting.YELLOW),
+                                        Component.literal("Lançamento seco permitido, mas motores sofrerão desgaste T-0 sem mitigação.").withStyle(net.minecraft.ChatFormatting.GRAY)
+                                ),
+                                mouseX,
+                                mouseY
+                        );
+                    }
+                }
             }
         }
     }
@@ -2038,7 +2072,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         dy += 10;
         long waterB = be.getWaterDelugeDroplets() / 81_000L;
         long waterCapB = be.getWaterDelugeCapacityDroplets() / 81_000L;
-        graphics.drawString(this.font, Component.literal("Água: " + waterB + "/" + waterCapB + "B"), rx + 5, dy, 0xFF60A5FA, false);
+        int waterColor = (!be.isHorizontalAssemblyPad() && !be.hasSufficientDelugeWater()) ? COLOR_TEXT_AMBER : 0xFF60A5FA;
+        graphics.drawString(this.font, Component.literal("Água: " + waterB + "/" + waterCapB + "B"), rx + 5, dy, waterColor, false);
         dy += 10;
         long treCap = be.getPlatformEnergyCapacity();
         String treText = treCap > 0L ? (be.getPlatformEnergy() / 1000L) + "/" + (treCap / 1000L) + "k" : "Sem Mod.";
@@ -2054,6 +2089,25 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         this.drawIoPortLegendRow(graphics, rx + 5, dy, PlatformIoPortType.ENERGY, "Amar.: TRE");
         dy += 11;
         this.drawIoPortLegendRow(graphics, rx + 5, dy, PlatformIoPortType.CARGO, "Verde: Carga");
+        dy += 12;
+
+        if (be.isHorizontalAssemblyPad()) {
+            graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth("Hangar 1.5x · Sem T-0", UPG_DIAG_W - 10)), rx + 5, dy, COLOR_TEXT_AMBER, false);
+            dy += 10;
+        } else {
+            var ndt = be.computeNdtWeibullReport();
+            if (ndt.available()) {
+                String ndtLine = String.format(java.util.Locale.ROOT, "NDT T-0: %.1f%% (%.0f%%)", ndt.t0FailureRiskPercent(), ndt.lowestIntegrityPercent());
+                int ndtColor = ndt.t0FailureRiskPercent() < 1.0 ? COLOR_TEXT_OK : COLOR_TEXT_AMBER;
+                graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(ndtLine, UPG_DIAG_W - 10)), rx + 5, dy, ndtColor, false);
+                dy += 10;
+            }
+        }
+        String forecast = be.getTelemetryForecastSummary();
+        if (!forecast.isEmpty() && dy + 10 <= ry + UPG_DIAG_H - 13) {
+            int fColor = be.getTelemetryForecastCategory() > 0 ? COLOR_TEXT_WARN : COLOR_TEXT_BADGE;
+            graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(forecast, UPG_DIAG_W - 10)), rx + 5, dy, fColor, false);
+        }
 
         graphics.drawString(this.font, Component.literal("0 inputs Terminal"), rx + 5, ry + UPG_DIAG_H - 13, COLOR_TEXT_MUTED, false);
     }
