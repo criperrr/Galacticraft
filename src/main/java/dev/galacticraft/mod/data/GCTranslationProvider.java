@@ -3117,6 +3117,11 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("campus_lab.galacticraft.workbench.sw_cnc", "5-Axis CNC & Overhaul Center");
         this.add("campus_lab.galacticraft.workbench.sw_hydraulic_pit", "Hydraulic Fatigue Press & Pit");
         this.add("ui.galacticraft.campus_lab.workbench_preview", "[%s] %s — Station online");
+        this.add("commands.galacticraft.admin.platform.no_v11", "No formed Vertical 11x11 launch platform found within 96 blocks");
+        this.add("commands.galacticraft.admin.platform.unknown_lab", "Unknown campus lab '%s' (expected ne, nw, se, sw, or all)");
+        this.add("commands.galacticraft.admin.platform.lab_installed", "Installed Campus Lab upgrade: %s");
+        this.add("commands.galacticraft.admin.platform.lab_removed", "Removed Campus Lab upgrade: %s");
+        this.add("commands.galacticraft.admin.platform.lab_status", "Installed Campus Labs: %s (%s/%s)");
         this.add("ui.galacticraft.elevator.floor.top_deck", "Top Deck");
     }
 

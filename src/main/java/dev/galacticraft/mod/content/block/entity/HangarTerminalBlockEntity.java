@@ -251,7 +251,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private BlockPos padCenterOffset;
     private int detectedPadSpan = 0;
     private int installedUpgradeMask = 0;
-    private int installedCampusLabMask = dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK;
+    private int installedCampusLabMask = 0;
     private boolean tearingDown = false;
     private boolean rocketAssembled = false;
     private boolean tearingDownRocket = false;
@@ -5924,6 +5924,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 this.upgradeSlots.add(new PlatformUpgradeSlotState());
             }
             this.installedUpgradeMask = 0;
+            this.installedCampusLabMask = 0;
             this.saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
             this.formed = true;
             if (this.level instanceof ServerLevel serverLevel) {
@@ -6125,6 +6126,121 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 && this.platformSize == PlatformSize.SIZE_11X11
                 && lab != null
                 && lab.isActiveIn(this.installedCampusLabMask);
+    }
+
+    /**
+     * Installs or removes one or more endgame Campus Labs on a formed {@code vertical_11x11}
+     * platform, updating collision/workbench proxies and syncing the bitmask to clients.
+     */
+    public boolean setInstalledCampusLabMask(int targetMask) {
+        if (!this.formed
+                || this.tearingDown
+                || this.platformType != PlatformType.VERTICAL
+                || this.platformSize != PlatformSize.SIZE_11X11
+                || this.level == null
+                || this.level.isClientSide) {
+            return false;
+        }
+        int nextMask = targetMask & dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK;
+        if (nextMask == this.installedCampusLabMask) {
+            return true;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return false;
+        }
+        Direction facing = this.getFacing();
+        int removedMask = this.installedCampusLabMask & ~nextMask;
+        int addedMask = nextMask & ~this.installedCampusLabMask;
+
+        if (removedMask != 0) {
+            Set<BlockPos> keepPositions = new HashSet<>(this.activeSockets);
+            keepPositions.add(this.worldPosition);
+            for (PlatformCollisionRegistry.CollisionVoxel baseVoxel : PlatformCollisionRegistry.get(PlatformType.VERTICAL, PlatformSize.SIZE_11X11)) {
+                keepPositions.add(PlatformBlueprint.toWorldPos(padCenter, facing, baseVoxel.localPos()).immutable());
+            }
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (!lab.isActiveIn(nextMask)) {
+                    continue;
+                }
+                for (PlatformCollisionRegistry.CollisionVoxel voxel : PlatformCollisionRegistry.getCampusLab(lab).voxels()) {
+                    keepPositions.add(PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable());
+                }
+            }
+            Set<BlockPos> activeProxySet = new HashSet<>(this.activeProxies);
+            List<BlockPos> toRemove = new ArrayList<>();
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (!lab.isActiveIn(removedMask)) {
+                    continue;
+                }
+                for (PlatformCollisionRegistry.CollisionVoxel voxel : PlatformCollisionRegistry.getCampusLab(lab).voxels()) {
+                    BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                    if (activeProxySet.contains(worldPos) && !keepPositions.contains(worldPos)) {
+                        toRemove.add(worldPos);
+                        activeProxySet.remove(worldPos);
+                    }
+                }
+            }
+            if (!toRemove.isEmpty()) {
+                MultiblockLinkManager.unlinkAll(this.level, toRemove);
+                Set<BlockPos> removeSet = new HashSet<>(toRemove);
+                this.activeProxies.removeIf(removeSet::contains);
+                for (BlockPos pos : toRemove) {
+                    if (this.level.isInWorldBounds(pos) && this.level.getBlockState(pos).getBlock() instanceof PlatformProxyBlock) {
+                        this.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    }
+                }
+            }
+        }
+
+        if (addedMask != 0) {
+            Set<BlockPos> placedProxySet = new HashSet<>(this.activeProxies);
+            Set<BlockPos> socketWorldSet = new HashSet<>(this.activeSockets);
+            Set<BlockPos> outwardIoCells = new HashSet<>();
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (!lab.isActiveIn(nextMask)) {
+                    continue;
+                }
+                for (PlatformCollisionRegistry.CampusLabIoPortSpec port : PlatformCollisionRegistry.getCampusLab(lab).ioPorts()) {
+                    BlockPos outwardLocal = port.localPos().relative(port.localOutwardFacing());
+                    outwardIoCells.add(PlatformBlueprint.toWorldPos(padCenter, facing, outwardLocal).immutable());
+                }
+            }
+            BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            List<BlockPos> newlyAdded = new ArrayList<>();
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (!lab.isActiveIn(addedMask)) {
+                    continue;
+                }
+                for (PlatformCollisionRegistry.CollisionVoxel voxel : PlatformCollisionRegistry.getCampusLab(lab).voxels()) {
+                    BlockPos proxyPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                    if (placedProxySet.contains(proxyPos)
+                            || proxyPos.equals(this.worldPosition)
+                            || socketWorldSet.contains(proxyPos)
+                            || outwardIoCells.contains(proxyPos)
+                            || !this.level.isInWorldBounds(proxyPos)) {
+                        continue;
+                    }
+                    BlockState existingState = this.level.getBlockState(proxyPos);
+                    if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
+                        continue;
+                    }
+                    BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape());
+                    this.level.setBlock(proxyPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    this.activeProxies.add(proxyPos);
+                    placedProxySet.add(proxyPos);
+                    newlyAdded.add(proxyPos);
+                }
+            }
+            if (!newlyAdded.isEmpty()) {
+                MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
+
+        this.installedCampusLabMask = nextMask;
+        this.setChanged();
+        this.sync();
+        return true;
     }
 
     @Override
@@ -6571,8 +6687,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         this.detectedPadSpan = tag.getInt(TAG_DETECTED_PAD_SPAN);
         this.installedUpgradeMask = tag.getInt(TAG_INSTALLED_UPGRADE_MASK);
         this.installedCampusLabMask = tag.contains(TAG_INSTALLED_CAMPUS_LAB_MASK, Tag.TAG_INT)
-                ? tag.getInt(TAG_INSTALLED_CAMPUS_LAB_MASK)
-                : dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK;
+                ? (tag.getInt(TAG_INSTALLED_CAMPUS_LAB_MASK) & dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK)
+                : 0;
 
         this.savedBlocks.clear();
         if (tag.contains(TAG_SAVED_BLOCKS, Tag.TAG_LIST)) {
