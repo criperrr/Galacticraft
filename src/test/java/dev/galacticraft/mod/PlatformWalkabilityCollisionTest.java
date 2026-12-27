@@ -535,16 +535,16 @@ class PlatformWalkabilityCollisionTest {
     }
 
     @Test
-    void vertical11x11HidesEmptyCampusLabSlabsUntilSpec2() {
+    void vertical11x11ExposesFourCampusLabBaysInSpec2() {
         PlatformCollisionRegistry.Bounds bounds = PlatformCollisionRegistry.getOccupiedBounds(
                 PlatformType.VERTICAL,
                 PlatformSize.SIZE_11X11
         );
-        assertTrue(bounds.minX() >= -15 && bounds.maxX() <= 15,
-                "V11x11 X bounds must stay within clean 27x27 main deck until Spec 2 Campus Labs, got ["
+        assertTrue(bounds.minX() <= -23 && bounds.maxX() >= 25,
+                "V11x11 X bounds must include the 4 cardinal Campus Lab foundation bays, got ["
                         + bounds.minX() + ".." + bounds.maxX() + "]");
-        assertTrue(bounds.minZ() >= -15 && bounds.maxZ() <= 15,
-                "V11x11 Z bounds must stay within clean 27x27 main deck until Spec 2 Campus Labs, got ["
+        assertTrue(bounds.minZ() <= -13 && bounds.maxZ() >= 13,
+                "V11x11 Z bounds must cover the 4 cardinal Campus Lab bays, got ["
                         + bounds.minZ() + ".." + bounds.maxZ() + "]");
     }
 
