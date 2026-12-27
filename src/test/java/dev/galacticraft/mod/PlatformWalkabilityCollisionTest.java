@@ -251,6 +251,110 @@ class PlatformWalkabilityCollisionTest {
         }
     }
 
+    @Test
+    void towerElevatorStopsHaveWalkableExitDoorwaysAndInteractiveTravel() {
+        PlatformSize[] elevatorSizes = new PlatformSize[]{
+                PlatformSize.SIZE_5X5,
+                PlatformSize.SIZE_7X7,
+                PlatformSize.SIZE_9X9,
+                PlatformSize.SIZE_11X11
+        };
+
+        for (PlatformSize size : elevatorSizes) {
+            String key = size.modelKey(PlatformType.VERTICAL);
+            PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(PlatformType.VERTICAL, size);
+            assertNotNull(track, "Expected elevator track for " + key);
+            assertTrue(track.stopCount() >= 4, "Expected >= 4 named floor stops for " + key + ", got " + track.stopCount());
+            assertEquals("ground", track.getStop(0).id(), "Stop 0 must be ground on " + key);
+
+            double cabX = PAD_CENTER.getX() + 0.5 + track.originX();
+            double cabZ = PAD_CENTER.getZ() + 0.5 + track.originZ();
+            boolean northShaft = "north".equals(track.shaftDir());
+
+            // Verify every upper floor doorway is unobstructed from cab exit straight into tower interior
+            for (int i = 1; i < track.stopCount(); i++) {
+                PlatformCollisionRegistry.ElevatorStop stop = track.getStop(i);
+                double worldFloorY = PAD_CENTER.getY() + stop.floorTopLocalY();
+                for (double stepDist = 0.0; stepDist <= 2.2; stepDist += 0.25) {
+                    double wx = northShaft ? cabX : cabX + stepDist;
+                    double wz = northShaft ? cabZ + stepDist : cabZ;
+                    AABB playerAtDoor = playerBox(wx, worldFloorY + 0.12D, wz);
+                    assertFalse(
+                            collidesWithPlatform(PlatformType.VERTICAL, size, Direction.NORTH, playerAtDoor),
+                            "Blocked tower doorway on " + key + " stop '" + stop.id() + "' at dist=" + stepDist + "m, floorY=" + stop.floorTopLocalY()
+                    );
+                }
+                // Verify solid tower deck support inside the tower after stepping through the doorway
+                double towerX = northShaft ? cabX : cabX + 2.0;
+                double towerZ = northShaft ? cabZ + 2.0 : cabZ;
+                double supportY = sampleSupportY(PlatformType.VERTICAL, size, Direction.NORTH, towerX, towerZ, worldFloorY + 0.5D);
+                assertTrue(
+                        Math.abs(supportY - worldFloorY) <= 0.45D,
+                        "Expected solid tower floor support near " + worldFloorY + " on " + key + " stop '" + stop.id() + "', found " + supportY
+                );
+            }
+
+            // Simulate interactive travel from ground to top stop at ELEVATOR_SPEED_BLOCKS_PER_TICK
+            double curY = track.getStop(0).floorTopLocalY();
+            double topY = track.getStop(track.stopCount() - 1).floorTopLocalY();
+            int ticks = 0;
+            while (Math.abs(topY - curY) > 1.0E-4D && ticks < 400) {
+                double diff = topY - curY;
+                curY += Math.signum(diff) * Math.min(Math.abs(diff), PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK);
+                ticks++;
+            }
+            assertEquals(topY, curY, 1.0E-4D, "Interactive elevator failed to reach top floor on " + key);
+            assertEquals(track.stopCount() - 1, track.nearestStopIndex(curY), "Nearest stop index mismatch at top floor on " + key);
+        }
+    }
+
+    @Test
+    void allIntegratedUpgradeAnchorsResolveToValidRuntimeJsonResources() {
+        var anchorsByPlatform = dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry.all();
+        assertEquals(13, anchorsByPlatform.size(), "Expected all 13 platform/pad keys in PlatformUpgradeAnchorRegistry");
+
+        ClassLoader cl = PlatformWalkabilityCollisionTest.class.getClassLoader();
+        for (var entry : anchorsByPlatform.entrySet()) {
+            String platformKey = entry.getKey();
+            assertFalse(entry.getValue().isEmpty(), "Empty anchor map for " + platformKey);
+            for (var famEntry : entry.getValue().entrySet()) {
+                var family = famEntry.getKey();
+                var anchor = famEntry.getValue();
+                for (var tier : dev.galacticraft.api.platform.PlatformUpgradeTier.values()) {
+                    String modelKey = anchor.resolveModelKey(family, tier);
+                    String resPath = "assets/galacticraft/models/platform_runtime/upgrades/" + modelKey + ".json";
+                    assertNotNull(
+                            cl.getResource(resPath),
+                            "Missing exported runtime upgrade model '" + resPath + "' for " + platformKey + " / " + family + " / " + tier
+                    );
+                }
+            }
+        }
+    }
+
+    @Test
+    void secondaryPadsCollisionMapsHaveZeroLegacyExternalSocketOverhang() {
+        Object[][] specs = new Object[][]{
+                {"vehicle_pad_3x3", 1},
+                {"vehicle_pad_5x5", 2},
+                {"landing_pad_3x3", 2},
+                {"landing_pad_5x5", 3},
+                {"landing_pad_7x7", 4},
+        };
+        for (Object[] spec : specs) {
+            String key = (String) spec[0];
+            int maxHalf = (Integer) spec[1];
+            var voxels = PlatformCollisionRegistry.getByModelKey(key, java.util.List.of());
+            assertFalse(voxels.isEmpty(), "Expected non-empty collision map for " + key);
+            for (var v : voxels) {
+                assertTrue(
+                        Math.abs(v.localPos().getX()) <= maxHalf && Math.abs(v.localPos().getZ()) <= maxHalf,
+                        "BUG-003 regression: collision voxel " + v.localPos() + " exceeds +/-" + maxHalf + " deck footprint on " + key
+                );
+            }
+        }
+    }
+
     private static AABB playerBox(double cx, double feetY, double cz) {
         return new AABB(
                 cx - PLAYER_HALF_WIDTH,

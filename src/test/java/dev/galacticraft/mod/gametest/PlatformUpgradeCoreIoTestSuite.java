@@ -422,4 +422,67 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
 
         helper.succeed();
     }
+
+    @GameTest(template = PLATFORM_ARENA, timeoutTicks = 220)
+    public void interactiveTowerElevatorTravelsToSelectedFloorsAndRelocatesProxies(GameTestHelper helper) {
+        HangarTerminalBlockEntity terminal = createFormedTerminal(
+                helper,
+                new BlockPos(24, 2, 24),
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_5X5
+        );
+        ServerLevel level = helper.getLevel();
+        var track = dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.getElevatorTrack(
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_5X5
+        );
+        helper.assertTrue(track != null && track.stopCount() >= 4, "Expected V5x5 elevator track with >= 4 stops");
+
+        // Starts docked at ground (stop 0)
+        HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        helper.assertTrue(terminal.getElevatorCurrentStopIndex() == 0, "Elevator must start docked at ground stop 0");
+        helper.assertTrue(!terminal.isElevatorMoving(), "Interactive elevator must stay parked until a floor is selected");
+
+        // Command elevator to Mid Catwalk (stop 2) and tick server until arrival
+        helper.assertTrue(terminal.commandElevatorFloor(2), "Expected commandElevatorFloor(2) to succeed");
+        helper.assertTrue(terminal.isElevatorMoving(), "Elevator must enter moving state toward stop 2");
+        double expectedStop2Y = track.getStop(2).floorTopLocalY();
+        for (int t = 0; t < 80; t++) {
+            HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        }
+        helper.assertTrue(!terminal.isElevatorMoving(), "Elevator should arrive at stop 2 within 80 ticks");
+        helper.assertTrue(terminal.getElevatorCurrentStopIndex() == 2,
+                "Expected elevatorCurrentStopIndex == 2, got " + terminal.getElevatorCurrentStopIndex());
+        helper.assertTrue(Math.abs(terminal.getElevatorCurrentLocalY() - expectedStop2Y) < 1.0E-3D,
+                "Expected elevatorCurrentLocalY=" + expectedStop2Y + ", got " + terminal.getElevatorCurrentLocalY());
+
+        // Verify ELEVATOR_FLOOR proxy relocated to stop 2 block elevation
+        BlockPos padCenter = terminal.getPadCenterPos();
+        int expectedWorldFloorY = padCenter.getY() + net.minecraft.util.Mth.floor(expectedStop2Y - 1.0E-4D);
+        BlockPos cabLocal = new BlockPos(
+                net.minecraft.util.Mth.floor(track.originX() + 0.5D),
+                net.minecraft.util.Mth.floor(expectedStop2Y - 1.0E-4D),
+                net.minecraft.util.Mth.floor(track.originZ() + 0.5D)
+        );
+        BlockPos cabWorld = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toWorldPos(
+                padCenter, terminal.getFacing(), cabLocal
+        );
+        helper.assertTrue(cabWorld.getY() == expectedWorldFloorY, "Sanity check cabWorld Y");
+        var floorState = level.getBlockState(cabWorld);
+        helper.assertTrue(
+                floorState.getBlock() instanceof dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock
+                        && floorState.getValue(AbstractBoundsProxyBlock.SHAPE) == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR,
+                "Expected relocated ELEVATOR_FLOOR proxy at " + cabWorld + ", found " + floorState
+        );
+
+        // Command return to Ground (stop 0)
+        helper.assertTrue(terminal.commandElevatorFloor(0), "Expected return command to stop 0");
+        for (int t = 0; t < 80; t++) {
+            HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        }
+        helper.assertTrue(terminal.getElevatorCurrentStopIndex() == 0 && !terminal.isElevatorMoving(),
+                "Elevator must return cleanly to ground stop 0");
+
+        helper.succeed();
+    }
 }
