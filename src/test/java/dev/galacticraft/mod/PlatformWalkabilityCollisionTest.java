@@ -421,6 +421,133 @@ class PlatformWalkabilityCollisionTest {
         }
     }
 
+    @Test
+    void adaptiveCrewBridgeSpecsGuaranteeHeadroomReachAndWalkablePathAcrossAllTowers() throws Exception {
+        PlatformSize[] towerSizes = new PlatformSize[]{
+                PlatformSize.SIZE_5X5,
+                PlatformSize.SIZE_7X7,
+                PlatformSize.SIZE_9X9,
+                PlatformSize.SIZE_11X11
+        };
+
+        // 1. Verify crew_access_bridge.json runtime kit loads with all 4 modular bones and valid quads
+        try (var stream = PlatformWalkabilityCollisionTest.class.getResourceAsStream(
+                "/assets/galacticraft/models/platform_runtime/crew_access_bridge.json"
+        )) {
+            assertNotNull(stream, "Expected exported crew_access_bridge.json runtime model");
+            var root = com.google.gson.JsonParser.parseReader(
+                    new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8)
+            ).getAsJsonObject();
+            var bones = root.getAsJsonArray("bones");
+            assertNotNull(bones);
+            java.util.Set<String> boneNames = new java.util.HashSet<>();
+            for (var el : bones) {
+                var obj = el.getAsJsonObject();
+                boneNames.add(obj.get("name").getAsString());
+            }
+            assertTrue(boneNames.contains("carriage_mount"), "Missing carriage_mount bone");
+            assertTrue(boneNames.contains("transit_deck_1x1"), "Missing transit_deck_1x1 bone");
+            assertTrue(boneNames.contains("corridor_segment_1b"), "Missing corridor_segment_1b bone");
+            assertTrue(boneNames.contains("white_room_tip"), "Missing white_room_tip bone");
+        }
+
+        // 2. Verify CrewBridgeSpec invariants across V5x5, V7x7, V9x9, V11x11
+        for (PlatformSize size : towerSizes) {
+            String key = size.modelKey(PlatformType.VERTICAL);
+            PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(PlatformType.VERTICAL, size);
+            PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(PlatformType.VERTICAL, size);
+            assertNotNull(track, "Expected elevator track for " + key);
+            assertNotNull(spec, "Expected crew_bridge spec for " + key);
+
+            // Headroom safety invariant: resolveFloorLocalY must NEVER land in (stopY - 2.35, stopY - 0.15)
+            for (double rawY = spec.minLocalY(); rawY <= spec.maxLocalY(); rawY += 0.5D) {
+                double resolvedY = spec.resolveFloorLocalY(rawY, track);
+                assertTrue(resolvedY >= spec.minLocalY() - 1.0E-6D && resolvedY <= spec.maxLocalY() + 1.0E-6D,
+                        "Resolved bridge Y out of bounds on " + key + ": " + resolvedY);
+                for (PlatformCollisionRegistry.ElevatorStop stop : track.stops()) {
+                    double sy = stop.floorTopLocalY();
+                    if (sy < spec.minLocalY() - 0.5D) {
+                        continue;
+                    }
+                    boolean inPinchBand = resolvedY > sy - 2.349D && resolvedY < sy - 0.151D;
+                    assertFalse(
+                            inPinchBand,
+                            "Resolved bridge Y=" + resolvedY + " sits inside headroom pinch band below stop '" + stop.id()
+                                    + "' (Y=" + sy + ") on " + key
+                    );
+                }
+            }
+
+            // Extension monotonically decreases as capsule diameter increases from 1x1 up to pad max diameter
+            double prevExt = Double.POSITIVE_INFINITY;
+            for (double radius : new double[]{0.5D, 1.5D, 2.5D}) {
+                double ext = spec.resolveExtensionForCapsuleRadius(radius);
+                assertTrue(ext >= spec.minReachBlocks() && ext <= spec.maxReachBlocks(),
+                        "Extension " + ext + " out of range on " + key);
+                assertTrue(ext < prevExt, "Larger capsule radius must require shorter bridge extension on " + key);
+                prevExt = ext;
+            }
+
+            // Pick a guaranteed non-static intermediate capsule height (between stops 0 and 1, or 1 and 2)
+            double midY = spec.resolveFloorLocalY(
+                    0.5D * (track.getStop(0).floorTopLocalY() + track.getStop(1).floorTopLocalY()),
+                    track
+            );
+            double testExt = spec.resolveExtensionForCapsuleRadius(1.5D);
+            List<BlockPos> floorCells = spec.collectLocalFloorCells(testExt, true, Mth.floor(midY), Mth.floor(midY));
+            assertFalse(floorCells.isEmpty(), "Expected non-empty dynamic floor proxy cells on " + key);
+
+            // Verify walking straight out of the elevator cab at dynamic height midY into the tower has ZERO static collisions
+            double cabX = PAD_CENTER.getX() + 0.5D + track.originX();
+            double cabZ = PAD_CENTER.getZ() + 0.5D + track.originZ();
+            boolean northShaft = "north".equals(track.shaftDir());
+            double worldMidY = PAD_CENTER.getY() + midY;
+            for (double step = 0.0D; step <= 2.0D; step += 0.25D) {
+                double wx = northShaft ? cabX : cabX + step;
+                double wz = northShaft ? cabZ + step : cabZ;
+                AABB rider = playerBox(wx, worldMidY + 0.12D, wz);
+                assertFalse(
+                        collidesWithPlatform(PlatformType.VERTICAL, size, Direction.NORTH, rider),
+                        "Static tower obstacle blocked dynamic capsule exit on " + key + " at midY=" + midY + " step=" + step
+                );
+            }
+
+            // Verify extended Crew Access Bridge corridor out toward rocket is 100% clear of static collisions
+            for (double d = 0.25D; d <= testExt; d += 0.35D) {
+                double lx = spec.isSouthExtending() ? spec.anchorX() : (spec.anchorX() + d);
+                double lz = spec.isSouthExtending() ? (spec.anchorZ() + d) : spec.anchorZ();
+                AABB rider = playerBox(PAD_CENTER.getX() + 0.5D + lx, worldMidY + 0.12D, PAD_CENTER.getZ() + 0.5D + lz);
+                assertFalse(
+                        collidesWithPlatform(PlatformType.VERTICAL, size, Direction.NORTH, rider),
+                        "Static structure blocked extended Crew Access Bridge on " + key + " at dist=" + d + " midY=" + midY
+                );
+            }
+
+            // Verify worldWalkableAabbs rotate cleanly across all 4 horizontal facings
+            for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+                var aabbs = spec.worldWalkableAabbs(PAD_CENTER, facing, testExt, true, worldMidY - 0.2D, worldMidY + 2.0D);
+                assertTrue(aabbs.size() >= 2, "Expected transit + bridge world AABBs on " + key + " facing " + facing);
+                for (AABB box : aabbs) {
+                    assertTrue(box.getXsize() > 0.5D && box.getZsize() > 0.5D, "Degenerate bridge AABB on " + key);
+                }
+            }
+        }
+    }
+
+    @Test
+    void vertical11x11HidesEmptyCampusLabSlabsUntilSpec2() {
+        PlatformCollisionRegistry.Bounds bounds = PlatformCollisionRegistry.getOccupiedBounds(
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_11X11
+        );
+        assertTrue(bounds.minX() >= -15 && bounds.maxX() <= 15,
+                "V11x11 X bounds must stay within clean 27x27 main deck until Spec 2 Campus Labs, got ["
+                        + bounds.minX() + ".." + bounds.maxX() + "]");
+        assertTrue(bounds.minZ() >= -15 && bounds.maxZ() <= 15,
+                "V11x11 Z bounds must stay within clean 27x27 main deck until Spec 2 Campus Labs, got ["
+                        + bounds.minZ() + ".." + bounds.maxZ() + "]");
+    }
+
     private static AABB playerBox(double cx, double feetY, double cz) {
         return new AABB(
                 cx - PLAYER_HALF_WIDTH,

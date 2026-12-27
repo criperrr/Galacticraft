@@ -485,4 +485,103 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
 
         helper.succeed();
     }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "adaptiveCrewBridge", timeoutTicks = 300)
+    public void adaptiveCrewAccessBridgeAdaptsToCapsuleHeightDocksElevatorAndRetractsOnLaunch(GameTestHelper helper) {
+        HangarTerminalBlockEntity terminal = createFormedTerminal(
+                helper,
+                new BlockPos(8, 1, 13),
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_9X9
+        );
+        ServerLevel level = helper.getLevel();
+        var track = dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.getElevatorTrack(
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_9X9
+        );
+        var spec = dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.getCrewBridgeSpec(
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_9X9
+        );
+        helper.assertTrue(track != null && spec != null, "Expected V9x9 elevator track and CrewBridgeSpec");
+
+        // Before mounting a rocket: bridge has no active capsule target and stays retracted at 0.0
+        HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        helper.assertTrue(!terminal.hasActiveCrewBridgeTarget(), "Bridge must have no capsule target on empty pad");
+        helper.assertTrue(terminal.getCrewBridgeCurrentExtension() <= 1.0E-4D, "Bridge must stay retracted on empty pad");
+
+        // Mount a real 3-part 3x3 rocket so the Gemini crew capsule rests at local Y = 5
+        // (strictly between V9x9 ground=1.0 and olm_deck=8.15, forcing a dynamic non-static Capsule Access stop)
+        terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
+        terminal.getRocketSlots().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
+        terminal.getRocketSlots().setItem(2, partStack("capsule_gemini_3x3_2b", RocketPartCategory.COMMAND));
+        helper.assertTrue(terminal.buildRocketFromSlots(), "Expected 3-part 3x3 rocket to assemble on V9x9");
+        helper.assertTrue(terminal.getAssembledRocketPartPositions().size() == 3,
+                "Expected all 3 rocket parts assembled, got " + terminal.getAssembledRocketPartPositions().size());
+        helper.assertTrue(terminal.creativeToggleFillRocket(), "Expected 3x3 rocket to fill to 100%");
+
+        BlockPos padCenter = terminal.getPadCenterPos();
+        double capsuleBaseY = 5.0D;
+        for (var part : terminal.getAssemblyGraph().allActiveParts()) {
+            if (part.config().category() == RocketPartCategory.COMMAND) {
+                capsuleBaseY = part.relativePos().getY();
+            }
+        }
+
+        // Tick until Crew Access Bridge glides from parked Y=23.75 down to local Y=5.0 and extends to 3x3 capsule skin
+        double expectedY = spec.resolveFloorLocalY(capsuleBaseY, track);
+        double expectedExt = spec.resolveExtensionForCapsuleRadius(1.5D);
+        helper.assertTrue(spec.matchingStaticStopIndex(expectedY, track) < 0,
+                "Expected non-static dynamic capsule stop on V9x9 for Y=" + expectedY);
+        for (int t = 0; t < 160; t++) {
+            HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        }
+        helper.assertTrue(terminal.hasActiveCrewBridgeTarget(), "Expected active crew bridge target with mounted capsule");
+        helper.assertTrue(terminal.isCrewBridgeDocked(), "Expected crew bridge docked within 160 ticks");
+        helper.assertTrue(Math.abs(terminal.getCrewBridgeCurrentLocalY() - expectedY) < 1.0E-3D,
+                "Expected bridge Y=" + expectedY + ", got " + terminal.getCrewBridgeCurrentLocalY());
+        helper.assertTrue(Math.abs(terminal.getCrewBridgeCurrentExtension() - expectedExt) < 1.0E-3D,
+                "Expected bridge ext=" + expectedExt + ", got " + terminal.getCrewBridgeCurrentExtension());
+
+        // Verify solid walkable ELEVATOR_FLOOR proxy exists along the extended Crew Access Bridge span (+X from anchorX=-6.0)
+        BlockPos bridgeLocal = new BlockPos(-4, net.minecraft.util.Mth.floor(expectedY - 1.0E-4D), 0);
+        BlockPos bridgeWorld = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toWorldPos(
+                padCenter, terminal.getFacing(), bridgeLocal
+        );
+        var bridgeState = level.getBlockState(bridgeWorld);
+        helper.assertTrue(
+                bridgeState.getBlock() instanceof dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock
+                        && bridgeState.getValue(AbstractBoundsProxyBlock.SHAPE) == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR,
+                "Expected walkable Crew Bridge proxy at " + bridgeWorld + ", found " + bridgeState
+        );
+        var bridgeShape = terminal.resolveProxyVoxelShape(bridgeState, level, bridgeWorld);
+        helper.assertTrue(bridgeShape != null && !bridgeShape.isEmpty(), "Expected solid resolved VoxelShape on Crew Bridge proxy");
+
+        // Command elevator to dynamic CAPSULE_ACCESS_STOP_INDEX and verify flush arrival at bridge Y
+        helper.assertTrue(
+                terminal.commandElevatorFloor(dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX),
+                "Expected elevator to accept CAPSULE_ACCESS_STOP_INDEX"
+        );
+        for (int t = 0; t < 80; t++) {
+            HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        }
+        helper.assertTrue(!terminal.isElevatorMoving(), "Elevator must arrive at dynamic capsule floor");
+        helper.assertTrue(Math.abs(terminal.getElevatorCurrentLocalY() - expectedY) < 1.0E-3D,
+                "Elevator must dock flush with bridge Y=" + expectedY + ", got " + terminal.getElevatorCurrentLocalY());
+
+        // Trigger launch countdown (T-10s) -> bridge must retract cleanly to 0.0 and clear its extended proxies
+        helper.assertTrue(
+                terminal.startAutonomousLaunchSequence(1, 2, terminal.getBlockPos()),
+                "Expected launch sequence to start for retraction test"
+        );
+        for (int t = 0; t < 40; t++) {
+            HangarTerminalBlockEntity.serverTick(level, terminal.getBlockPos(), terminal.getBlockState(), terminal);
+        }
+        helper.assertTrue(terminal.getCrewBridgeCurrentExtension() <= 1.0E-4D,
+                "Crew bridge must retract completely during T-10s countdown, got " + terminal.getCrewBridgeCurrentExtension());
+        helper.assertTrue(level.getBlockState(bridgeWorld).isAir(),
+                "Extended Crew Bridge proxy must be cleared back to AIR upon retraction");
+
+        helper.succeed();
+    }
 }
