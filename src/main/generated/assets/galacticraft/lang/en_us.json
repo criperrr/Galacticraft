@@ -896,6 +896,8 @@
   "block.galacticraft.vacuum_metallurgic_infuser": "Vacuum Metallurgic Infuser",
   "block.galacticraft.vapor_spout": "Vapor Spout",
   "block.galacticraft.vehicle_accessories_bench": "Avionics & Accessories Bench",
+  "block.galacticraft.vehicle_pad_terminal": "Vehicle Service Pad Terminal",
+  "block.galacticraft.vehicle_pad_terminal.description": "Forms an automated 3x3 or 5x5 Vehicle Service & Charging Pad that recharges TRE batteries, unloads cargo, and repairs parked vehicles and Astro Miners to 100% integrity.",
   "block.galacticraft.vehicle_part_fabricator": "Universal Vehicle Fabricator",
   "block.galacticraft.venus_aluminum_ore": "Venus Aluminum Ore",
   "block.galacticraft.venus_copper_ore": "Venus Copper Ore",

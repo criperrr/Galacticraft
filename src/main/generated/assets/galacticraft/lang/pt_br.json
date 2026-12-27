@@ -896,6 +896,8 @@
   "block.galacticraft.vacuum_metallurgic_infuser": "Infusor Metalúrgico a Vácuo",
   "block.galacticraft.vapor_spout": "Gêiser de Vapor",
   "block.galacticraft.vehicle_accessories_bench": "Bancada de Aviônicos e Acessórios",
+  "block.galacticraft.vehicle_pad_terminal": "Terminal de Plataforma de Veículos",
+  "block.galacticraft.vehicle_pad_terminal.description": "Forma uma plataforma automatizada 3x3 ou 5x5 de serviço e recarga de veículos que carrega TRE, descarrega carga e repara veículos e Astro Miners até 100%.",
   "block.galacticraft.vehicle_part_fabricator": "Fabricador Universal de Veículos",
   "block.galacticraft.venus_aluminum_ore": "Minério de Alumínio de Vênus",
   "block.galacticraft.venus_copper_ore": "Minério de Cobre de Vênus",
