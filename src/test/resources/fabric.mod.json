@@ -56,6 +56,7 @@
       "dev.galacticraft.mod.gametest.PlatformUpgradeMechanicsTestSuite",
       "dev.galacticraft.mod.gametest.LandingAndVehiclePadsTestSuite",
       "dev.galacticraft.mod.gametest.FlightOpsDataPadTestSuite",
+      "dev.galacticraft.mod.gametest.PlatformProgressionE2ETestSuite",
       "dev.galacticraft.mod.gametest.ModularRocketPartTestSuite",
       "dev.galacticraft.mod.gametest.CoreOrphanRecipesTestSuite",
       "dev.galacticraft.mod.gametest.NiobiumMetallurgyTestSuite",

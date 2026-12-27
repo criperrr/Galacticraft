@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.gametest;
 
+import com.mojang.authlib.GameProfile;
 import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
@@ -43,6 +44,7 @@ import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
@@ -57,16 +59,23 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Headless GameTest regression suite for Phase 3 platform upgrade core:
@@ -315,6 +324,33 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
             helper.assertTrue(terminal.startLaunchSequence(null),
                     "Telemetry construction (Families 5-6) must ALLOW T-0 launch");
             terminal.abortLaunchSequence("test cleanup");
+
+            // Complete Telemetry Mk I instantly in Creative, then verify propellant > 0 also blocks REMOVING an INSTALLED upgrade
+            terminal.setRocketFuel(FluidVariant.of(GCFluids.FUEL), 0L);
+            helper.assertTrue(terminal.tryRemoveOrCancelUpgrade(1, null), "Expected cancel of Telemetry install to succeed");
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(
+                    new GameProfile(UUID.randomUUID(), "CreativeUpgradeTest"), false);
+            ServerPlayer creativePlayer = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+            Connection conn = new Connection(PacketFlow.SERVERBOUND);
+            new EmbeddedChannel(conn);
+            new ServerGamePacketListenerImpl(level.getServer(), conn, creativePlayer, cookie);
+            creativePlayer.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            helper.assertTrue(terminal.tryInstallUpgrade(1, new ItemStack(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK1), creativePlayer),
+                    "Creative install must complete Telemetry Mk I immediately");
+            helper.assertTrue(terminal.getUpgradeSlot(1).workState() == PlatformUpgradeSlotState.WorkState.INSTALLED,
+                    "Expected Telemetry Mk I to be INSTALLED before fueled-removal test");
+
+            terminal.setRocketFuel(FluidVariant.of(GCFluids.FUEL), FluidConstants.BUCKET * 2L);
+            helper.assertTrue(!terminal.tryRemoveOrCancelUpgrade(1, null),
+                    "Propellant > 0 must block REMOVING an INSTALLED upgrade");
+            helper.assertTrue(terminal.getUpgradeSlot(1).workState() == PlatformUpgradeSlotState.WorkState.INSTALLED,
+                    "Blocked removal must leave installed upgrade intact");
+
+            terminal.setRocketFuel(FluidVariant.of(GCFluids.FUEL), 0L);
+            helper.assertTrue(terminal.tryRemoveOrCancelUpgrade(1, null),
+                    "Draining propellant must allow starting timed removal of INSTALLED upgrade");
+            helper.assertTrue(terminal.getUpgradeSlot(1).workState() == PlatformUpgradeSlotState.WorkState.REMOVING,
+                    "Expected slot 1 to enter REMOVING once propellant is drained");
             helper.succeed();
         });
     }
