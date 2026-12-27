@@ -175,6 +175,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private static final String TAG_ELEVATOR_CURRENT_STOP = "ElevatorCurrentStop";
     private static final String TAG_ELEVATOR_TARGET_STOP = "ElevatorTargetStop";
     private static final String TAG_ELEVATOR_LOCAL_Y = "ElevatorLocalY";
+    private static final String TAG_BRIDGE_LOCAL_Y = "CrewBridgeLocalY";
+    private static final String TAG_BRIDGE_TARGET_Y = "CrewBridgeTargetY";
+    private static final String TAG_BRIDGE_EXTENSION = "CrewBridgeExtension";
+    private static final String TAG_BRIDGE_TARGET_EXT = "CrewBridgeTargetExt";
+    private static final String TAG_BRIDGE_ACTIVE = "CrewBridgeActive";
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
     private static final String TAG_DETECTED_PAD_SPAN = "DetectedPadSpan";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
@@ -308,6 +313,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private final List<BlockPos> activeSockets = new ArrayList<>();
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>();
     private final List<BlockPos> activeElevatorProxies = new ArrayList<>();
+    private final List<BlockPos> activeCrewBridgeProxies = new ArrayList<>();
     private int lastElevatorBlockY = Integer.MIN_VALUE;
     private double lastElevatorWorldY = Double.NaN;
     private int elevatorCurrentStopIndex = 0;
@@ -315,6 +321,15 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private double elevatorCurrentLocalY = 1.0D;
     private double elevatorPrevLocalY = 1.0D;
     private boolean elevatorInitialized = false;
+    private double crewBridgeCurrentLocalY = 1.0D;
+    private double crewBridgePrevLocalY = 1.0D;
+    private double crewBridgeTargetLocalY = 1.0D;
+    private double crewBridgeCurrentExtension = 0.0D;
+    private double crewBridgePrevExtension = 0.0D;
+    private double crewBridgeTargetExtension = 0.0D;
+    private boolean crewBridgeActive = false;
+    private boolean crewBridgeInitialized = false;
+    private long lastCrewBridgeProxyKey = Long.MIN_VALUE;
     private final SimpleContainer rocketSlots = new SimpleContainer(ROCKET_SLOT_COUNT) {
         @Override
         public int getMaxStackSize() {
@@ -2760,7 +2775,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (track == null || !this.elevatorInitialized) {
             return false;
         }
-        double targetY = track.getStop(this.elevatorTargetStopIndex).floorTopLocalY();
+        double targetY = this.resolveElevatorStopLocalY(track, this.elevatorTargetStopIndex);
         return Math.abs(targetY - this.elevatorCurrentLocalY) > 1.0E-4D;
     }
 
@@ -2773,15 +2788,84 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         return net.minecraft.util.Mth.lerp(partialTick, this.elevatorPrevLocalY, this.elevatorCurrentLocalY);
     }
 
+    public boolean hasActiveCrewBridgeTarget() {
+        return this.crewBridgeActive
+                && PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize) != null;
+    }
+
+    public double getCrewBridgeCurrentLocalY() {
+        return this.crewBridgeCurrentLocalY;
+    }
+
+    public double getCrewBridgeTargetLocalY() {
+        return this.crewBridgeTargetLocalY;
+    }
+
+    public double getCrewBridgeCurrentExtension() {
+        return this.crewBridgeCurrentExtension;
+    }
+
+    public double getCrewBridgeTargetExtension() {
+        return this.crewBridgeTargetExtension;
+    }
+
+    public double getInterpolatedCrewBridgeLocalY(float partialTick) {
+        PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+        if (spec == null) {
+            return 1.0D;
+        }
+        this.ensureCrewBridgeInitialized(spec);
+        return net.minecraft.util.Mth.lerp(partialTick, this.crewBridgePrevLocalY, this.crewBridgeCurrentLocalY);
+    }
+
+    public double getInterpolatedCrewBridgeExtension(float partialTick) {
+        PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+        if (spec == null) {
+            return 0.0D;
+        }
+        this.ensureCrewBridgeInitialized(spec);
+        return net.minecraft.util.Mth.lerp(partialTick, this.crewBridgePrevExtension, this.crewBridgeCurrentExtension);
+    }
+
+    public boolean isCrewBridgeDocked() {
+        return this.crewBridgeActive
+                && this.launchPhase == LaunchSequencePhase.IDLE
+                && this.crewBridgeTargetExtension > 0.15D
+                && Math.abs(this.crewBridgeCurrentLocalY - this.crewBridgeTargetLocalY) <= 0.05D
+                && Math.abs(this.crewBridgeCurrentExtension - this.crewBridgeTargetExtension) <= 0.05D;
+    }
+
+    public boolean isCrewBridgeMoving() {
+        return Math.abs(this.crewBridgeCurrentLocalY - this.crewBridgeTargetLocalY) > 1.0E-4D
+                || Math.abs(this.crewBridgeCurrentExtension - this.crewBridgeTargetExtension) > 1.0E-4D;
+    }
+
     /**
-     * Commands this tower's interactive elevator to travel smoothly to {@code targetStopIndex}.
+     * Commands this tower's interactive elevator to travel smoothly to {@code targetStopIndex}
+     * (or {@link PlatformCollisionRegistry#CAPSULE_ACCESS_STOP_INDEX} to dock flush with the
+     * adaptive Crew Access Bridge).
      */
     public boolean commandElevatorFloor(int targetStopIndex) {
         if (!this.formed || this.tearingDown) {
             return false;
         }
         PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
-        if (track == null || targetStopIndex < 0 || targetStopIndex >= track.stopCount()) {
+        if (track == null) {
+            return false;
+        }
+        if (targetStopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            if (!this.hasActiveCrewBridgeTarget()) {
+                return false;
+            }
+            this.ensureElevatorInitialized(track);
+            PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+            int flushIdx = spec != null ? spec.matchingStaticStopIndex(this.crewBridgeTargetLocalY, track) : -1;
+            this.elevatorTargetStopIndex = flushIdx >= 0 ? flushIdx : PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX;
+            this.setChanged();
+            this.sync();
+            return true;
+        }
+        if (targetStopIndex < 0 || targetStopIndex >= track.stopCount()) {
             return false;
         }
         this.ensureElevatorInitialized(track);
@@ -2791,22 +2875,178 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         return true;
     }
 
+    private double resolveElevatorStopLocalY(PlatformCollisionRegistry.ElevatorTrack track, int stopIndex) {
+        if (stopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            if (this.crewBridgeActive) {
+                return this.crewBridgeTargetLocalY;
+            }
+            return track.getStop(0).floorTopLocalY();
+        }
+        return track.getStop(stopIndex).floorTopLocalY();
+    }
+
+    private int resolveNearestEffectiveStopIndex(PlatformCollisionRegistry.ElevatorTrack track, double localY) {
+        int staticIdx = track.nearestStopIndex(localY);
+        if (this.crewBridgeActive) {
+            PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+            int flushIdx = spec != null ? spec.matchingStaticStopIndex(this.crewBridgeTargetLocalY, track) : -1;
+            if (flushIdx < 0) {
+                double staticDist = Math.abs(track.getStop(staticIdx).floorTopLocalY() - localY);
+                double bridgeDist = Math.abs(this.crewBridgeTargetLocalY - localY);
+                if (bridgeDist < staticDist) {
+                    return PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX;
+                }
+            }
+        }
+        return staticIdx;
+    }
+
     private void ensureElevatorInitialized(PlatformCollisionRegistry.ElevatorTrack track) {
         int maxIdx = Math.max(0, track.stopCount() - 1);
-        this.elevatorCurrentStopIndex = net.minecraft.util.Mth.clamp(this.elevatorCurrentStopIndex, 0, maxIdx);
-        this.elevatorTargetStopIndex = net.minecraft.util.Mth.clamp(this.elevatorTargetStopIndex, 0, maxIdx);
+        if (this.elevatorCurrentStopIndex != PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            this.elevatorCurrentStopIndex = net.minecraft.util.Mth.clamp(this.elevatorCurrentStopIndex, 0, maxIdx);
+        }
+        if (this.elevatorTargetStopIndex != PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            this.elevatorTargetStopIndex = net.minecraft.util.Mth.clamp(this.elevatorTargetStopIndex, 0, maxIdx);
+        } else if (!this.crewBridgeActive) {
+            this.elevatorTargetStopIndex = track.nearestStopIndex(this.elevatorCurrentLocalY);
+        }
         if (!this.elevatorInitialized) {
-            double startY = track.getStop(this.elevatorCurrentStopIndex).floorTopLocalY();
+            double startY = this.resolveElevatorStopLocalY(track, this.elevatorCurrentStopIndex);
             this.elevatorCurrentLocalY = startY;
             this.elevatorPrevLocalY = startY;
             this.elevatorInitialized = true;
         }
     }
 
+    private void ensureCrewBridgeInitialized(PlatformCollisionRegistry.CrewBridgeSpec spec) {
+        if (!this.crewBridgeInitialized) {
+            this.crewBridgeCurrentLocalY = spec.parkedLocalY();
+            this.crewBridgePrevLocalY = spec.parkedLocalY();
+            this.crewBridgeTargetLocalY = spec.parkedLocalY();
+            this.crewBridgeCurrentExtension = 0.0D;
+            this.crewBridgePrevExtension = 0.0D;
+            this.crewBridgeTargetExtension = 0.0D;
+            this.crewBridgeInitialized = true;
+        }
+    }
+
+    /**
+     * Computes target Crew Access Bridge height and telescopic extension from the mounted rocket's
+     * command capsule (falling back to standby parked height and retracted extension when empty
+     * or during launch countdown {@code T-10s..T-0}).
+     */
+    private void refreshCrewBridgeTarget(PlatformCollisionRegistry.CrewBridgeSpec spec, PlatformCollisionRegistry.ElevatorTrack track) {
+        this.ensureCrewBridgeInitialized(spec);
+        double desiredY = spec.parkedLocalY();
+        double desiredExt = 0.0D;
+        boolean hasCapsule = false;
+
+        if (this.rocketAssembled && !this.assemblyGraph.isEmpty()) {
+            MountedPartNode capsulePart = null;
+            for (MountedPartNode part : this.assemblyGraph.allActiveParts()) {
+                RocketPartCategory cat = part.config().category();
+                if (cat == RocketPartCategory.COMMAND) {
+                    if (capsulePart == null || part.relativePos().getY() >= capsulePart.relativePos().getY()) {
+                        capsulePart = part;
+                    }
+                }
+            }
+            if (capsulePart == null && !this.assemblyGraph.crewSeats().isEmpty()) {
+                RocketAssemblyGraph.LocalSeatOffset seat = this.assemblyGraph.crewSeats().get(0);
+                desiredY = spec.resolveFloorLocalY(Math.max(1.0D, seat.y() - 0.8D), track);
+                desiredExt = this.launchPhase == LaunchSequencePhase.IDLE
+                        ? spec.resolveExtensionForCapsuleRadius(this.assemblyGraph.maxRadiusBlocks())
+                        : 0.0D;
+                hasCapsule = true;
+            } else if (capsulePart != null) {
+                double capsuleBaseY = capsulePart.relativePos().getY();
+                double capsuleRadius = Math.max(0.5D, capsulePart.config().diameter() * 0.5D);
+                desiredY = spec.resolveFloorLocalY(capsuleBaseY, track);
+                desiredExt = this.launchPhase == LaunchSequencePhase.IDLE
+                        ? spec.resolveExtensionForCapsuleRadius(capsuleRadius)
+                        : 0.0D;
+                hasCapsule = true;
+            }
+        }
+
+        boolean changed = hasCapsule != this.crewBridgeActive
+                || Math.abs(desiredY - this.crewBridgeTargetLocalY) > 1.0E-4D
+                || Math.abs(desiredExt - this.crewBridgeTargetExtension) > 1.0E-4D;
+        this.crewBridgeActive = hasCapsule;
+        this.crewBridgeTargetLocalY = desiredY;
+        this.crewBridgeTargetExtension = desiredExt;
+        if (!hasCapsule && this.elevatorTargetStopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            this.elevatorTargetStopIndex = track.nearestStopIndex(this.elevatorCurrentLocalY);
+        }
+        if (changed) {
+            this.setChanged();
+            this.sync();
+        }
+    }
+
+    private void advanceCrewBridgeStep(
+            Level level,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            PlatformCollisionRegistry.ElevatorTrack track,
+            boolean serverSide
+    ) {
+        this.ensureCrewBridgeInitialized(spec);
+        this.crewBridgePrevLocalY = this.crewBridgeCurrentLocalY;
+        this.crewBridgePrevExtension = this.crewBridgeCurrentExtension;
+
+        boolean yMoving = Math.abs(this.crewBridgeTargetLocalY - this.crewBridgeCurrentLocalY) > 1.0E-4D;
+        // Retract horizontally first before gliding vertically so the bridge never sweeps through the rocket hull!
+        double effectiveTargetExt = yMoving ? 0.0D : this.crewBridgeTargetExtension;
+
+        double extDiff = effectiveTargetExt - this.crewBridgeCurrentExtension;
+        boolean extChanged = false;
+        if (Math.abs(extDiff) <= PlatformCollisionRegistry.CREW_BRIDGE_EXT_SPEED_BLOCKS_PER_TICK) {
+            if (Math.abs(extDiff) > 1.0E-4D) {
+                extChanged = true;
+            }
+            this.crewBridgeCurrentExtension = effectiveTargetExt;
+        } else {
+            this.crewBridgeCurrentExtension += Math.signum(extDiff) * PlatformCollisionRegistry.CREW_BRIDGE_EXT_SPEED_BLOCKS_PER_TICK;
+            extChanged = true;
+        }
+
+        // Only glide vertically once horizontally retracted clear of the rocket bay
+        boolean yChanged = false;
+        if (yMoving && this.crewBridgeCurrentExtension <= 0.15D) {
+            double yDiff = this.crewBridgeTargetLocalY - this.crewBridgeCurrentLocalY;
+            if (Math.abs(yDiff) <= PlatformCollisionRegistry.CREW_BRIDGE_Y_SPEED_BLOCKS_PER_TICK) {
+                this.crewBridgeCurrentLocalY = this.crewBridgeTargetLocalY;
+                yChanged = true;
+            } else {
+                this.crewBridgeCurrentLocalY += Math.signum(yDiff) * PlatformCollisionRegistry.CREW_BRIDGE_Y_SPEED_BLOCKS_PER_TICK;
+                yChanged = true;
+            }
+        }
+
+        if (serverSide && (extChanged || yChanged)) {
+            boolean justFinished = Math.abs(this.crewBridgeTargetLocalY - this.crewBridgeCurrentLocalY) <= 1.0E-4D
+                    && Math.abs(this.crewBridgeTargetExtension - this.crewBridgeCurrentExtension) <= 1.0E-4D;
+            if (justFinished) {
+                BlockPos padCenter = this.getPadCenterPos();
+                if (padCenter != null && this.crewBridgeCurrentExtension > 0.15D) {
+                    BlockPos tipPos = BlockPos.containing(
+                            padCenter.getX() + 0.5D + spec.anchorX(),
+                            padCenter.getY() + this.crewBridgeCurrentLocalY + 1.0D,
+                            padCenter.getZ() + 0.5D + spec.anchorZ()
+                    );
+                    level.playSound(null, tipPos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, 1.25F);
+                }
+                this.setChanged();
+                this.sync();
+            }
+        }
+    }
+
     private void advanceElevatorStep(Level level, PlatformCollisionRegistry.ElevatorTrack track, boolean serverSide) {
         this.ensureElevatorInitialized(track);
         this.elevatorPrevLocalY = this.elevatorCurrentLocalY;
-        double targetY = track.getStop(this.elevatorTargetStopIndex).floorTopLocalY();
+        double targetY = this.resolveElevatorStopLocalY(track, this.elevatorTargetStopIndex);
         double diff = targetY - this.elevatorCurrentLocalY;
         if (Math.abs(diff) <= PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK) {
             boolean justArrived = Math.abs(diff) > 1.0E-4D || this.elevatorCurrentStopIndex != this.elevatorTargetStopIndex;
@@ -2827,13 +3067,13 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
         } else {
             this.elevatorCurrentLocalY += Math.signum(diff) * PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK;
-            this.elevatorCurrentStopIndex = track.nearestStopIndex(this.elevatorCurrentLocalY);
+            this.elevatorCurrentStopIndex = this.resolveNearestEffectiveStopIndex(track, this.elevatorCurrentLocalY);
         }
     }
 
     /**
-     * Client-side ticker that advances the interactive tower elevator deterministically in lockstep
-     * with the server and smoothly carries the standing local player.
+     * Client-side ticker that advances the interactive tower elevator and adaptive Crew Access
+     * Bridge deterministically in lockstep with the server and smoothly carries standing riders.
      */
     public static void clientTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
         if (!level.isClientSide || !terminal.formed || terminal.tearingDown) {
@@ -2848,6 +3088,15 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
         terminal.advanceElevatorStep(level, track, false);
         terminal.tickElevatorRiders(level, track, true);
+
+        PlatformCollisionRegistry.CrewBridgeSpec bridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(
+                terminal.platformType,
+                terminal.platformSize
+        );
+        if (bridgeSpec != null) {
+            terminal.advanceCrewBridgeStep(level, bridgeSpec, track, false);
+            terminal.tickCrewBridgeRiders(level, bridgeSpec, track, true);
+        }
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
@@ -2937,6 +3186,139 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
 
         terminal.tickElevatorRiders(level, track, false);
+
+        PlatformCollisionRegistry.CrewBridgeSpec bridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(
+                terminal.platformType,
+                terminal.platformSize
+        );
+        if (bridgeSpec != null) {
+            terminal.refreshCrewBridgeTarget(bridgeSpec, track);
+            terminal.advanceCrewBridgeStep(level, bridgeSpec, track, true);
+            terminal.syncCrewBridgeFloorProxies(level, bridgeSpec, track, padCenter, facing);
+            terminal.tickCrewBridgeRiders(level, bridgeSpec, track, false);
+        }
+    }
+
+    private void syncCrewBridgeFloorProxies(
+            Level level,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            PlatformCollisionRegistry.ElevatorTrack track,
+            @Nullable BlockPos padCenter,
+            Direction facing
+    ) {
+        if (padCenter == null) {
+            return;
+        }
+        double bridgeFloorY = this.crewBridgeCurrentLocalY;
+        boolean flushWithStatic = spec.matchingStaticStopIndex(bridgeFloorY, track) >= 0;
+        boolean includeTransit = this.crewBridgeActive && !flushWithStatic;
+        boolean deployed = this.crewBridgeCurrentExtension > 0.15D || includeTransit;
+
+        int floorBlockY = net.minecraft.util.Mth.floor(bridgeFloorY - 1.0E-4D);
+        boolean includeLowerSafetyLayer = (bridgeFloorY - floorBlockY) < 0.35D && floorBlockY >= 1;
+        int extQuarter = deployed ? (int) Math.round(this.crewBridgeCurrentExtension * 4.0D) : -1;
+        long proxyKey = deployed
+                ? (((long) floorBlockY << 16)
+                        | ((long) (extQuarter & 0xFF) << 4)
+                        | (includeTransit ? 2L : 0L)
+                        | (includeLowerSafetyLayer ? 1L : 0L))
+                : -1L;
+
+        if (proxyKey == this.lastCrewBridgeProxyKey) {
+            return;
+        }
+
+        // Clear previous crew bridge proxies (never touching active elevator shaft proxies)
+        if (!this.activeCrewBridgeProxies.isEmpty()) {
+            List<BlockPos> removable = new ArrayList<>(this.activeCrewBridgeProxies.size());
+            for (BlockPos oldPos : this.activeCrewBridgeProxies) {
+                if (!this.activeElevatorProxies.contains(oldPos)) {
+                    removable.add(oldPos);
+                }
+            }
+            if (!removable.isEmpty()) {
+                MultiblockLinkManager.unlinkAll(level, removable);
+                for (BlockPos oldPos : removable) {
+                    BlockState oldState = level.getBlockState(oldPos);
+                    if (oldState.getBlock() instanceof PlatformProxyBlock
+                            && oldState.getValue(AbstractBoundsProxyBlock.SHAPE) == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR) {
+                        level.setBlock(oldPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    }
+                }
+            }
+            this.activeCrewBridgeProxies.clear();
+        }
+
+        if (deployed) {
+            int minLayer = includeLowerSafetyLayer ? floorBlockY - 1 : floorBlockY;
+            List<BlockPos> localCells = spec.collectLocalFloorCells(
+                    this.crewBridgeCurrentExtension,
+                    includeTransit,
+                    minLayer,
+                    floorBlockY
+            );
+            BlockState floorState = GCBlocks.PLATFORM_PROXY.defaultBlockState()
+                    .setValue(AbstractBoundsProxyBlock.SHAPE, dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR);
+            for (BlockPos localCell : localCells) {
+                BlockPos worldCell = PlatformBlueprint.toWorldPos(padCenter, facing, localCell).immutable();
+                if (worldCell.equals(this.worldPosition)
+                        || !level.isInWorldBounds(worldCell)
+                        || this.activeElevatorProxies.contains(worldCell)) {
+                    continue;
+                }
+                BlockState existing = level.getBlockState(worldCell);
+                if (existing.isAir() || existing.canBeReplaced()) {
+                    level.setBlock(worldCell, floorState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    this.activeCrewBridgeProxies.add(worldCell);
+                }
+            }
+            if (!this.activeCrewBridgeProxies.isEmpty()) {
+                MultiblockLinkManager.linkAll(level, this.activeCrewBridgeProxies, this.worldPosition);
+            }
+        }
+        this.lastCrewBridgeProxyKey = proxyKey;
+    }
+
+    private void tickCrewBridgeRiders(
+            Level level,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            PlatformCollisionRegistry.ElevatorTrack track,
+            boolean clientSide
+    ) {
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return;
+        }
+        double prevFloorTop = padCenter.getY() + this.crewBridgePrevLocalY;
+        double currFloorTop = padCenter.getY() + this.crewBridgeCurrentLocalY;
+        double deltaY = currFloorTop - prevFloorTop;
+        if (Math.abs(deltaY) < 1.0E-5D || Math.abs(deltaY) > 1.5D) {
+            return;
+        }
+        boolean includeTransit = this.crewBridgeActive && spec.matchingStaticStopIndex(this.crewBridgeCurrentLocalY, track) < 0;
+        double minY = Math.min(prevFloorTop, currFloorTop) - 0.65D;
+        double maxY = Math.max(prevFloorTop, currFloorTop) + 2.2D;
+        List<net.minecraft.world.phys.AABB> boxes = spec.worldWalkableAabbs(
+                padCenter, this.getFacing(), this.crewBridgeCurrentExtension, includeTransit, minY, maxY
+        );
+        for (net.minecraft.world.phys.AABB box : boxes) {
+            if (clientSide) {
+                for (Player player : level.players()) {
+                    if (player.isControlledByLocalInstance() && player.getBoundingBox().intersects(box)) {
+                        applyElevatorCarry(player, prevFloorTop, currFloorTop, deltaY, true);
+                    }
+                }
+            } else {
+                for (net.minecraft.world.entity.Entity entity : level.getEntities(null, box)) {
+                    applyElevatorCarry(entity, prevFloorTop, currFloorTop, deltaY, false);
+                }
+                for (Player player : level.players()) {
+                    if (player instanceof ServerPlayer sp && sp.getBoundingBox().intersects(box)) {
+                        applyElevatorCarry(sp, prevFloorTop, currFloorTop, deltaY, false);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -5596,6 +5978,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             if (!this.activeElevatorProxies.isEmpty()) {
                 toClear.addAll(this.activeElevatorProxies);
             }
+            if (!this.activeCrewBridgeProxies.isEmpty()) {
+                toClear.addAll(this.activeCrewBridgeProxies);
+            }
             MultiblockLinkManager.unlinkAll(this.level, toClear);
 
             if (!this.activeSockets.isEmpty()) {
@@ -5633,6 +6018,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.activeSockets.clear();
             this.upgradeSlots.clear();
             this.activeElevatorProxies.clear();
+            this.activeCrewBridgeProxies.clear();
             this.lastElevatorBlockY = Integer.MIN_VALUE;
             this.lastElevatorWorldY = Double.NaN;
             this.elevatorCurrentStopIndex = 0;
@@ -5640,6 +6026,15 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.elevatorCurrentLocalY = 1.0D;
             this.elevatorPrevLocalY = 1.0D;
             this.elevatorInitialized = false;
+            this.crewBridgeCurrentLocalY = 1.0D;
+            this.crewBridgePrevLocalY = 1.0D;
+            this.crewBridgeTargetLocalY = 1.0D;
+            this.crewBridgeCurrentExtension = 0.0D;
+            this.crewBridgePrevExtension = 0.0D;
+            this.crewBridgeTargetExtension = 0.0D;
+            this.crewBridgeActive = false;
+            this.crewBridgeInitialized = false;
+            this.lastCrewBridgeProxyKey = Long.MIN_VALUE;
             this.savedBlocks.clear();
             this.formed = false;
             if (this.level instanceof ServerLevel serverLevel) {
@@ -5718,17 +6113,16 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
         if (player instanceof ServerPlayer serverPlayer) {
             this.ensureElevatorInitialized(track);
-            int playerStop = track.nearestStopIndex(player.getY() - padCenter.getY());
+            int playerStop = this.resolveNearestEffectiveStopIndex(track, player.getY() - padCenter.getY());
             // Hybrid UX: Shift+Right-Click when elevator is away immediately calls it to player's current floor
             if (player.isShiftKeyDown() && playerStop != this.elevatorTargetStopIndex) {
                 this.commandElevatorFloor(playerStop);
                 level.playSound(null, proxyPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7F, 1.15F);
-                PlatformCollisionRegistry.ElevatorStop stop = track.getStop(playerStop);
+                Component floorName = playerStop == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX
+                        ? Component.translatable("ui.galacticraft.elevator.floor.capsule_access")
+                        : Component.translatable("ui.galacticraft.elevator.floor." + track.getStop(playerStop).id());
                 player.displayClientMessage(
-                        Component.translatable(
-                                "ui.galacticraft.elevator.calling",
-                                Component.translatable("ui.galacticraft.elevator.floor." + stop.id())
-                        ),
+                        Component.translatable("ui.galacticraft.elevator.calling", floorName),
                         true
                 );
                 return InteractionResult.CONSUME;
@@ -5740,7 +6134,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                             this.platformSize.modelKey(this.platformType),
                             this.elevatorCurrentStopIndex,
                             this.elevatorTargetStopIndex,
-                            playerStop
+                            playerStop,
+                            this.hasActiveCrewBridgeTarget(),
+                            this.crewBridgeTargetLocalY
                     )
             );
             return InteractionResult.CONSUME;
@@ -5804,7 +6200,27 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             BlockPos padCenter = this.getPadCenterPos();
             if (track != null && padCenter != null) {
                 this.ensureElevatorInitialized(track);
-                return PlatformCollisionRegistry.buildElevatorFloorShape(this.elevatorCurrentLocalY, proxyPos.getY() - padCenter.getY());
+                BlockPos local = PlatformBlueprint.toLocalPos(padCenter, this.getFacing(), proxyPos);
+                int minLx = net.minecraft.util.Mth.floor(track.originX() + track.minFootprintX() + 0.55);
+                int maxLx = net.minecraft.util.Mth.floor(track.originX() + track.maxFootprintX() + 0.45);
+                int minLz = net.minecraft.util.Mth.floor(track.originZ() + track.minFootprintZ() + 0.55);
+                int maxLz = net.minecraft.util.Mth.floor(track.originZ() + track.maxFootprintZ() + 0.45);
+                int elevBlockY = net.minecraft.util.Mth.floor(this.elevatorCurrentLocalY - 1.0E-4D);
+                boolean inElevatorShaft = local.getX() >= minLx && local.getX() <= maxLx
+                        && local.getZ() >= minLz && local.getZ() <= maxLz
+                        && Math.abs(local.getY() - elevBlockY) <= 1;
+                if (inElevatorShaft) {
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(this.elevatorCurrentLocalY, local.getY());
+                }
+                PlatformCollisionRegistry.CrewBridgeSpec bridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(
+                        this.platformType,
+                        this.platformSize
+                );
+                if (bridgeSpec != null) {
+                    this.ensureCrewBridgeInitialized(bridgeSpec);
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(this.crewBridgeCurrentLocalY, local.getY());
+                }
+                return PlatformCollisionRegistry.buildElevatorFloorShape(this.elevatorCurrentLocalY, local.getY());
             }
             return null;
         }
@@ -5856,6 +6272,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         tag.putInt(TAG_ELEVATOR_CURRENT_STOP, this.elevatorCurrentStopIndex);
         tag.putInt(TAG_ELEVATOR_TARGET_STOP, this.elevatorTargetStopIndex);
         tag.putDouble(TAG_ELEVATOR_LOCAL_Y, this.elevatorCurrentLocalY);
+        tag.putDouble(TAG_BRIDGE_LOCAL_Y, this.crewBridgeCurrentLocalY);
+        tag.putDouble(TAG_BRIDGE_TARGET_Y, this.crewBridgeTargetLocalY);
+        tag.putDouble(TAG_BRIDGE_EXTENSION, this.crewBridgeCurrentExtension);
+        tag.putDouble(TAG_BRIDGE_TARGET_EXT, this.crewBridgeTargetExtension);
+        tag.putBoolean(TAG_BRIDGE_ACTIVE, this.crewBridgeActive);
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
         tag.putInt(TAG_DETECTED_PAD_SPAN, this.detectedPadSpan);
         tag.putInt(TAG_INSTALLED_UPGRADE_MASK, this.installedUpgradeMask);
@@ -6046,6 +6467,26 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 }
                 this.elevatorCurrentLocalY = syncedY;
                 this.elevatorInitialized = true;
+            }
+        }
+        if (tag.contains(TAG_BRIDGE_LOCAL_Y, Tag.TAG_DOUBLE)) {
+            double syncedBridgeY = tag.getDouble(TAG_BRIDGE_LOCAL_Y);
+            double syncedTargetY = tag.getDouble(TAG_BRIDGE_TARGET_Y);
+            double syncedExt = tag.getDouble(TAG_BRIDGE_EXTENSION);
+            double syncedTargetExt = tag.getDouble(TAG_BRIDGE_TARGET_EXT);
+            this.crewBridgeActive = tag.getBoolean(TAG_BRIDGE_ACTIVE);
+            if (Double.isFinite(syncedBridgeY) && syncedBridgeY >= 0.5D) {
+                if (!this.crewBridgeInitialized || Math.abs(this.crewBridgeCurrentLocalY - syncedBridgeY) > 0.65D) {
+                    this.crewBridgePrevLocalY = syncedBridgeY;
+                }
+                this.crewBridgeCurrentLocalY = syncedBridgeY;
+                this.crewBridgeTargetLocalY = Double.isFinite(syncedTargetY) && syncedTargetY >= 0.5D ? syncedTargetY : syncedBridgeY;
+                if (!this.crewBridgeInitialized || Math.abs(this.crewBridgeCurrentExtension - syncedExt) > 0.65D) {
+                    this.crewBridgePrevExtension = Math.max(0.0D, syncedExt);
+                }
+                this.crewBridgeCurrentExtension = Double.isFinite(syncedExt) ? Math.max(0.0D, syncedExt) : 0.0D;
+                this.crewBridgeTargetExtension = Double.isFinite(syncedTargetExt) ? Math.max(0.0D, syncedTargetExt) : 0.0D;
+                this.crewBridgeInitialized = true;
             }
         }
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {

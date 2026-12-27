@@ -3079,7 +3079,9 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.elevator.heading_to", "Heading to: %s");
         this.add("ui.galacticraft.elevator.calling", "Calling elevator to %s...");
         this.add("ui.galacticraft.elevator.here", "[YOU]");
-        this.add("ui.galacticraft.elevator.hint", "1-6 Hotkey | Shift+Click Quick Call");
+        this.add("ui.galacticraft.elevator.capsule_tag", "[CAPSULE]");
+        this.add("ui.galacticraft.elevator.hint", "1-9 Hotkey | Shift+Click Quick Call");
+        this.add("ui.galacticraft.elevator.floor.capsule_access", "Capsule Access");
         this.add("ui.galacticraft.elevator.floor.ground", "Ground Deck");
         this.add("ui.galacticraft.elevator.floor.lower_tower", "Lower Tower");
         this.add("ui.galacticraft.elevator.floor.mid_catwalk", "Mid Catwalk");

@@ -44,7 +44,9 @@ public record OpenElevatorSelectorPayload(
         @NotNull String platformModelKey,
         int currentStopIndex,
         int targetStopIndex,
-        int playerStopIndex
+        int playerStopIndex,
+        boolean hasCapsuleStop,
+        double capsuleFloorLocalY
 ) implements S2CPayload {
     public static final ResourceLocation ID = Constant.id("open_elevator_selector");
     public static final Type<OpenElevatorSelectorPayload> TYPE = new Type<>(ID);
@@ -52,14 +54,30 @@ public record OpenElevatorSelectorPayload(
     public static volatile Consumer<OpenElevatorSelectorPayload> CLIENT_HANDLER = payload -> {
     };
 
-    public static final StreamCodec<ByteBuf, OpenElevatorSelectorPayload> STREAM_CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, OpenElevatorSelectorPayload::terminalPos,
-            ByteBufCodecs.STRING_UTF8, OpenElevatorSelectorPayload::platformModelKey,
-            ByteBufCodecs.VAR_INT, OpenElevatorSelectorPayload::currentStopIndex,
-            ByteBufCodecs.VAR_INT, OpenElevatorSelectorPayload::targetStopIndex,
-            ByteBufCodecs.VAR_INT, OpenElevatorSelectorPayload::playerStopIndex,
-            OpenElevatorSelectorPayload::new
-    );
+    public static final StreamCodec<ByteBuf, OpenElevatorSelectorPayload> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public @NotNull OpenElevatorSelectorPayload decode(@NotNull ByteBuf buf) {
+            BlockPos terminalPos = BlockPos.STREAM_CODEC.decode(buf);
+            String modelKey = ByteBufCodecs.STRING_UTF8.decode(buf);
+            int cur = ByteBufCodecs.VAR_INT.decode(buf);
+            int tgt = ByteBufCodecs.VAR_INT.decode(buf);
+            int pl = ByteBufCodecs.VAR_INT.decode(buf);
+            boolean hasCap = ByteBufCodecs.BOOL.decode(buf);
+            double capY = ByteBufCodecs.DOUBLE.decode(buf);
+            return new OpenElevatorSelectorPayload(terminalPos, modelKey, cur, tgt, pl, hasCap, capY);
+        }
+
+        @Override
+        public void encode(@NotNull ByteBuf buf, @NotNull OpenElevatorSelectorPayload value) {
+            BlockPos.STREAM_CODEC.encode(buf, value.terminalPos());
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.platformModelKey());
+            ByteBufCodecs.VAR_INT.encode(buf, value.currentStopIndex());
+            ByteBufCodecs.VAR_INT.encode(buf, value.targetStopIndex());
+            ByteBufCodecs.VAR_INT.encode(buf, value.playerStopIndex());
+            ByteBufCodecs.BOOL.encode(buf, value.hasCapsuleStop());
+            ByteBufCodecs.DOUBLE.encode(buf, value.capsuleFloorLocalY());
+        }
+    };
 
     @Override
     public @NotNull Type<? extends CustomPacketPayload> type() {

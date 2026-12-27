@@ -79,6 +79,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
     private float elevatorCabDeltaYOverride = Float.NaN;
+    private boolean suppressLegacyCrewArm = false;
 
     public HangarTerminalBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -147,6 +148,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         } else {
             this.elevatorCabDeltaYOverride = Float.NaN;
         }
+        PlatformCollisionRegistry.CrewBridgeSpec crewBridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(type, size);
+        this.suppressLegacyCrewArm = crewBridgeSpec != null;
 
         poseStack.pushPose();
         poseStack.translate(offsetX + 0.5F, offsetY, offsetZ + 0.5F);
@@ -158,12 +161,218 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
 
         this.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, 255, 255, 255, 255, false);
         this.elevatorCabDeltaYOverride = Float.NaN;
+        this.suppressLegacyCrewArm = false;
+
+        if (crewBridgeSpec != null) {
+            this.renderAdaptiveCrewBridge(blockEntity, crewBridgeSpec, elevatorTrack, level, padCenter, partialTick, poseStack, bufferSource, light);
+        }
 
         PlatformBlueprint blueprint = blockEntity.getActiveBlueprint();
         this.renderPerimeterIoPorts(blueprint.ioPorts(), poseStack, bufferSource);
         this.renderIntegratedUpgrades(blockEntity, modelKey, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
 
         poseStack.popPose();
+    }
+
+    private void renderAdaptiveCrewBridge(
+            HangarTerminalBlockEntity blockEntity,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            @org.jetbrains.annotations.Nullable PlatformCollisionRegistry.ElevatorTrack track,
+            @org.jetbrains.annotations.Nullable Level level,
+            BlockPos padCenter,
+            float partialTick,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int fallbackLight
+    ) {
+        PlatformRuntimeModel kit = PlatformModelLoader.INSTANCE.getModel("crew_access_bridge");
+        if (kit == null) {
+            return;
+        }
+        float bridgeY = (float) blockEntity.getInterpolatedCrewBridgeLocalY(partialTick);
+        float ext = (float) Math.max(0.0D, blockEntity.getInterpolatedCrewBridgeExtension(partialTick));
+        boolean active = blockEntity.hasActiveCrewBridgeTarget();
+        boolean flushWithStatic = spec.matchingStaticStopIndex(bridgeY, track) >= 0;
+        boolean showTransit = active && !flushWithStatic;
+        boolean showSideWalk = spec.hasSideWalk() && (showTransit || ext > 0.15F);
+
+        int bridgeLight = level != null
+                ? LevelRenderer.getLightColor(level, padCenter.above(Math.max(1, Mth.floor(bridgeY + 1.0F))))
+                : fallbackLight;
+
+        int carriageIdx = findBoneIndex(kit, "carriage_mount");
+        int transitIdx = findBoneIndex(kit, "transit_deck_1x1");
+        int segmentIdx = findBoneIndex(kit, "corridor_segment_1b");
+        int tipIdx = findBoneIndex(kit, "white_room_tip");
+
+        // Status LED tint: green when docked to capsule, amber while moving/retracting, cyan standby
+        int ledR = 70;
+        int ledG = 220;
+        int ledB = 255;
+        if (blockEntity.isCrewBridgeDocked()) {
+            ledR = 80;
+            ledG = 255;
+            ledB = 140;
+        } else if (blockEntity.isCrewBridgeMoving()) {
+            ledR = 255;
+            ledG = 185;
+            ledB = 60;
+        }
+
+        float extendRotDeg = spec.isSouthExtending() ? -90.0F : 0.0F;
+
+        for (int pass = PASS_OPAQUE; pass <= PASS_EMISSIVE; pass++) {
+            if (pass == PASS_TRANSLUCENT && !kit.hasTranslucentQuads()) {
+                continue;
+            }
+            if (pass == PASS_EMISSIVE && !kit.hasEmissiveQuads()) {
+                continue;
+            }
+            RenderType rt = pass == PASS_TRANSLUCENT
+                    ? RenderType.entityTranslucent(kit.texture())
+                    : RenderType.entityCutoutNoCull(kit.texture());
+            VertexConsumer consumer = bufferSource.getBuffer(rt);
+            int passLight = pass == PASS_EMISSIVE ? LightTexture.FULL_BRIGHT : bridgeLight;
+            int cr = pass == PASS_EMISSIVE ? ledR : 255;
+            int cg = pass == PASS_EMISSIVE ? ledG : 255;
+            int cb = pass == PASS_EMISSIVE ? ledB : 255;
+
+            // 1. Dynamic inner-tower transit deck when docking at a non-static capsule height
+            if (showTransit && transitIdx >= 0) {
+                this.renderTiledDeckRect(
+                        kit, transitIdx,
+                        (float) spec.transitMinX(), (float) spec.transitMaxX(),
+                        (float) spec.transitMinZ(), (float) spec.transitMaxZ(),
+                        bridgeY, poseStack, consumer, passLight, pass, cr, cg, cb
+                );
+            }
+
+            // 2. Side access walkway (V5x5 NW tower -> West bridge rail anchor)
+            if (showSideWalk && transitIdx >= 0) {
+                this.renderTiledDeckRect(
+                        kit, transitIdx,
+                        (float) spec.sideWalkMinX(), (float) spec.sideWalkMaxX(),
+                        (float) spec.sideWalkMinZ(), (float) spec.sideWalkMaxZ(),
+                        bridgeY, poseStack, consumer, passLight, pass, cr, cg, cb
+                );
+            }
+
+            // 3. Tower carriage mount + telescopic Crew Access Arm corridor + White Room docking tip
+            poseStack.pushPose();
+            poseStack.translate((float) spec.anchorX(), bridgeY, (float) spec.anchorZ());
+            if (extendRotDeg != 0.0F) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(extendRotDeg));
+            }
+
+            if (carriageIdx >= 0) {
+                this.emitSingleBonePass(kit, carriageIdx, poseStack, consumer, passLight, pass, cr, cg, cb);
+            }
+
+            if (ext > 0.15F) {
+                float corridorLen = Math.max(0.0F, ext - 0.55F);
+                if (segmentIdx >= 0 && corridorLen > 0.02F) {
+                    int fullSegs = Mth.floor(corridorLen);
+                    for (int s = 0; s < fullSegs; s++) {
+                        poseStack.pushPose();
+                        poseStack.translate(s, 0.0F, 0.0F);
+                        this.emitSingleBonePass(kit, segmentIdx, poseStack, consumer, passLight, pass, cr, cg, cb);
+                        poseStack.popPose();
+                    }
+                    float rem = corridorLen - fullSegs;
+                    if (rem > 0.02F) {
+                        poseStack.pushPose();
+                        poseStack.translate(fullSegs, 0.0F, 0.0F);
+                        poseStack.scale(rem, 1.0F, 1.0F);
+                        this.emitSingleBonePass(kit, segmentIdx, poseStack, consumer, passLight, pass, cr, cg, cb);
+                        poseStack.popPose();
+                    }
+                }
+                if (tipIdx >= 0) {
+                    poseStack.pushPose();
+                    poseStack.translate(Math.max(0.0F, ext - 0.58F), 0.0F, 0.0F);
+                    this.emitSingleBonePass(kit, tipIdx, poseStack, consumer, passLight, pass, cr, cg, cb);
+                    poseStack.popPose();
+                }
+            } else if (tipIdx >= 0) {
+                // Stowed flush against the tower carriage mount when retracted
+                poseStack.pushPose();
+                poseStack.translate(0.02F, 0.0F, 0.0F);
+                this.emitSingleBonePass(kit, tipIdx, poseStack, consumer, passLight, pass, cr, cg, cb);
+                poseStack.popPose();
+            }
+
+            poseStack.popPose();
+        }
+    }
+
+    private void renderTiledDeckRect(
+            PlatformRuntimeModel kit,
+            int tileBoneIdx,
+            float minX,
+            float maxX,
+            float minZ,
+            float maxZ,
+            float floorY,
+            PoseStack poseStack,
+            VertexConsumer consumer,
+            int light,
+            int pass,
+            int r,
+            int g,
+            int b
+    ) {
+        float spanX = maxX - minX;
+        float spanZ = maxZ - minZ;
+        if (spanX <= 0.05F || spanZ <= 0.05F) {
+            return;
+        }
+        int nx = Math.max(1, Mth.ceil(spanX));
+        int nz = Math.max(1, Mth.ceil(spanZ));
+        float stepX = spanX / nx;
+        float stepZ = spanZ / nz;
+        for (int ix = 0; ix < nx; ix++) {
+            float tx = minX + ix * stepX;
+            for (int iz = 0; iz < nz; iz++) {
+                float tz = minZ + (iz + 0.5F) * stepZ;
+                poseStack.pushPose();
+                poseStack.translate(tx, floorY, tz);
+                poseStack.scale(stepX, 1.0F, stepZ);
+                this.emitSingleBonePass(kit, tileBoneIdx, poseStack, consumer, light, pass, r, g, b);
+                poseStack.popPose();
+            }
+        }
+    }
+
+    private void emitSingleBonePass(
+            PlatformRuntimeModel model,
+            int boneIndex,
+            PoseStack poseStack,
+            VertexConsumer consumer,
+            int light,
+            int pass,
+            int r,
+            int g,
+            int b
+    ) {
+        PlatformRuntimeModel.Bone bone = model.bones()[boneIndex];
+        float[] quads = switch (pass) {
+            case PASS_TRANSLUCENT -> bone.translucentQuads;
+            case PASS_EMISSIVE -> bone.emissiveQuads;
+            default -> bone.opaqueQuads;
+        };
+        if (quads.length > 0) {
+            this.emitQuads(quads, poseStack.last(), consumer, light, OverlayTexture.NO_OVERLAY, r, g, b, 255);
+        }
+    }
+
+    private static int findBoneIndex(PlatformRuntimeModel model, String boneName) {
+        PlatformRuntimeModel.Bone[] bones = model.bones();
+        for (int i = 0; i < bones.length; i++) {
+            if (boneName.equals(bones[i].name)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void renderRuntimeModel(
@@ -403,6 +612,10 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             int a
     ) {
         PlatformRuntimeModel.Bone bone = model.bones()[boneIndex];
+        if (this.suppressLegacyCrewArm
+                && ("crew_access_arm".equals(bone.name) || "colossal_caa".equals(bone.name))) {
+            return;
+        }
         int[] children = model.childIndices(boneIndex);
 
         boolean isInteractiveElevator = "elevator_cab".equals(bone.name) && !Float.isNaN(this.elevatorCabDeltaYOverride);

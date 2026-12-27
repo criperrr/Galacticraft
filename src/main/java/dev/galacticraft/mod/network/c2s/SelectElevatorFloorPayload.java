@@ -79,20 +79,24 @@ public record SelectElevatorFloorPayload(
                 terminal.getPlatformType(),
                 terminal.getPlatformSize()
         );
-        if (track == null || this.targetStopIndex < 0 || this.targetStopIndex >= track.stopCount()) {
+        boolean isCapsuleStop = this.targetStopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX;
+        if (track == null || (!isCapsuleStop && (this.targetStopIndex < 0 || this.targetStopIndex >= track.stopCount()))) {
+            return;
+        }
+        if (isCapsuleStop && !terminal.hasActiveCrewBridgeTarget()) {
             return;
         }
         BlockPos padCenter = terminal.getPadCenterPos();
         if (padCenter == null) {
             return;
         }
-        // Validate player is actually near the tower elevator shaft/cab/call panels (tall towers exceed 8b from ground terminal)
+        // Validate player is actually near the tower elevator shaft/cab/call panels or Crew Access Bridge
         AABB interactZone = track.worldFootprintAabb(
                 padCenter,
                 terminal.getFacing(),
                 padCenter.getY() - 2.0D,
                 padCenter.getY() + track.maxFloorTopY() + 6.0D
-        ).inflate(6.0D, 2.0D, 6.0D);
+        ).inflate(8.0D, 2.0D, 8.0D);
         if (!interactZone.contains(player.position())) {
             return;
         }

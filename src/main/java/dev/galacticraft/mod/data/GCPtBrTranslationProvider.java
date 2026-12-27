@@ -1063,7 +1063,9 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.elevator.heading_to", "Indo para: %s");
         builder.add("ui.galacticraft.elevator.calling", "Chamando elevador para %s...");
         builder.add("ui.galacticraft.elevator.here", "[VOCÊ]");
-        builder.add("ui.galacticraft.elevator.hint", "Teclas 1-6 | Shift+Clique Chamar");
+        builder.add("ui.galacticraft.elevator.capsule_tag", "[CÁPSULA]");
+        builder.add("ui.galacticraft.elevator.hint", "Teclas 1-9 | Shift+Clique Chamar");
+        builder.add("ui.galacticraft.elevator.floor.capsule_access", "Acesso à Cápsula");
         builder.add("ui.galacticraft.elevator.floor.ground", "Térreo");
         builder.add("ui.galacticraft.elevator.floor.lower_tower", "Torre Inferior");
         builder.add("ui.galacticraft.elevator.floor.mid_catwalk", "Passarela Média");

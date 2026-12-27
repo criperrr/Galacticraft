@@ -71,7 +71,8 @@ public final class PlatformCollisionRegistry {
             Long2ObjectOpenHashMap<VoxelShape> eastShapes,
             Long2ObjectOpenHashMap<VoxelShape> southShapes,
             Long2ObjectOpenHashMap<VoxelShape> westShapes,
-            @Nullable ElevatorTrack elevatorTrack
+            @Nullable ElevatorTrack elevatorTrack,
+            @Nullable CrewBridgeSpec crewBridgeSpec
     ) {
         static final CollisionMap EMPTY = new CollisionMap(
                 List.of(),
@@ -79,6 +80,7 @@ public final class PlatformCollisionRegistry {
                 new Long2ObjectOpenHashMap<>(0),
                 new Long2ObjectOpenHashMap<>(0),
                 new Long2ObjectOpenHashMap<>(0),
+                null,
                 null
         );
 
@@ -141,6 +143,270 @@ public final class PlatformCollisionRegistry {
      * Smooth deterministic travel speed for interactive tower elevators (blocks per tick = 4.4 blocks/sec).
      */
     public static final double ELEVATOR_SPEED_BLOCKS_PER_TICK = 0.22D;
+
+    /**
+     * Sentinel elevator stop index targeting the dynamic capsule Crew Access Bridge height.
+     */
+    public static final int CAPSULE_ACCESS_STOP_INDEX = -1;
+
+    /**
+     * Vertical glide speed for the adaptive Crew Access Bridge carriage (blocks per tick = 4.4 blocks/sec).
+     */
+    public static final double CREW_BRIDGE_Y_SPEED_BLOCKS_PER_TICK = 0.22D;
+
+    /**
+     * Horizontal telescopic extend/retract speed for the Crew Access Bridge (blocks per tick = 4.0 blocks/sec).
+     */
+    public static final double CREW_BRIDGE_EXT_SPEED_BLOCKS_PER_TICK = 0.20D;
+
+    /**
+     * Data-driven geometry specification for an adaptive vertical launch tower Crew Access Bridge,
+     * parsed from {@code data/galacticraft/platform_collision/vertical_*.json}.
+     */
+    public record CrewBridgeSpec(
+            String extendDir,
+            double anchorX,
+            double anchorZ,
+            double minLocalY,
+            double maxLocalY,
+            double parkedLocalY,
+            double minReachBlocks,
+            double maxReachBlocks,
+            double bridgeHalfWidth,
+            double transitMinX,
+            double transitMaxX,
+            double transitMinZ,
+            double transitMaxZ,
+            double sideWalkMinX,
+            double sideWalkMaxX,
+            double sideWalkMinZ,
+            double sideWalkMaxZ
+    ) {
+        public boolean hasSideWalk() {
+            return Double.isFinite(this.sideWalkMinX)
+                    && Double.isFinite(this.sideWalkMaxX)
+                    && Double.isFinite(this.sideWalkMinZ)
+                    && Double.isFinite(this.sideWalkMaxZ);
+        }
+
+        public boolean isSouthExtending() {
+            return "south".equals(this.extendDir);
+        }
+
+        /**
+         * Resolves a safe walkable bridge floor Y from a rocket capsule's base local Y, snapping
+         * flush to any static tower floor within the headroom exclusion band {@code [stopY - 2.35, stopY + 0.65]}
+         * so a standing 1.8-block player never collides with an overhead static tower deck.
+         */
+        public double resolveFloorLocalY(double desiredCapsuleBaseY, @Nullable ElevatorTrack track) {
+            double clamped = Math.clamp(desiredCapsuleBaseY, this.minLocalY, this.maxLocalY);
+            if (track != null) {
+                for (ElevatorStop stop : track.stops()) {
+                    double sy = stop.floorTopLocalY();
+                    if (sy < this.minLocalY - 0.5D) {
+                        continue;
+                    }
+                    if (clamped >= sy - 2.35D && clamped <= sy + 0.65D) {
+                        return Math.clamp(sy, this.minLocalY, this.maxLocalY);
+                    }
+                }
+            }
+            return clamped;
+        }
+
+        /**
+         * Returns the static stop index that is flush with {@code floorLocalY}, or {@code -1} if
+         * {@code floorLocalY} lies cleanly between static tower decks.
+         */
+        public int matchingStaticStopIndex(double floorLocalY, @Nullable ElevatorTrack track) {
+            if (track == null) {
+                return -1;
+            }
+            List<ElevatorStop> stops = track.stops();
+            for (int i = 0; i < stops.size(); i++) {
+                if (Math.abs(stops.get(i).floorTopLocalY() - floorLocalY) <= 0.15D) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /**
+         * Computes the telescopic horizontal bridge extension (blocks) from the tower anchor up to
+         * the outer skin of a rocket capsule of radius {@code capsuleRadiusBlocks}.
+         */
+        public double resolveExtensionForCapsuleRadius(double capsuleRadiusBlocks) {
+            double anchorDist = this.isSouthExtending() ? Math.abs(this.anchorZ) : Math.abs(this.anchorX);
+            double desired = anchorDist - Math.max(0.5D, capsuleRadiusBlocks) - 0.12D;
+            return Math.clamp(desired, this.minReachBlocks, this.maxReachBlocks);
+        }
+
+        /**
+         * Converts a local XZ rectangle {@code [lx0..lx1] x [lz0..lz1]} into world-space AABB
+         * matching {@code HangarTerminalBlockEntityRenderer}'s facing rotation.
+         */
+        public static net.minecraft.world.phys.AABB localRectToWorldAabb(
+                BlockPos padCenter,
+                @Nullable Direction facing,
+                double lx0,
+                double lx1,
+                double lz0,
+                double lz1,
+                double minWorldY,
+                double maxWorldY
+        ) {
+            double cx = padCenter.getX() + 0.5D;
+            double cz = padCenter.getZ() + 0.5D;
+            Direction dir = facing != null ? facing : Direction.NORTH;
+            double wx0;
+            double wx1;
+            double wz0;
+            double wz1;
+            switch (dir) {
+                case EAST -> {
+                    wx0 = cx - lz1;
+                    wx1 = cx - lz0;
+                    wz0 = cz + lx0;
+                    wz1 = cz + lx1;
+                }
+                case SOUTH -> {
+                    wx0 = cx - lx1;
+                    wx1 = cx - lx0;
+                    wz0 = cz - lz1;
+                    wz1 = cz - lz0;
+                }
+                case WEST -> {
+                    wx0 = cx + lz0;
+                    wx1 = cx + lz1;
+                    wz0 = cz - lx1;
+                    wz1 = cz - lx0;
+                }
+                default -> {
+                    wx0 = cx + lx0;
+                    wx1 = cx + lx1;
+                    wz0 = cz + lz0;
+                    wz1 = cz + lz1;
+                }
+            }
+            return new net.minecraft.world.phys.AABB(
+                    Math.min(wx0, wx1),
+                    minWorldY,
+                    Math.min(wz0, wz1),
+                    Math.max(wx0, wx1),
+                    maxWorldY,
+                    Math.max(wz0, wz1)
+            );
+        }
+
+        public double bridgeMinX(double extensionBlocks) {
+            return this.isSouthExtending()
+                    ? (this.anchorX - this.bridgeHalfWidth)
+                    : this.anchorX;
+        }
+
+        public double bridgeMaxX(double extensionBlocks) {
+            return this.isSouthExtending()
+                    ? (this.anchorX + this.bridgeHalfWidth)
+                    : (this.anchorX + extensionBlocks);
+        }
+
+        public double bridgeMinZ(double extensionBlocks) {
+            return this.isSouthExtending()
+                    ? this.anchorZ
+                    : (this.anchorZ - this.bridgeHalfWidth);
+        }
+
+        public double bridgeMaxZ(double extensionBlocks) {
+            return this.isSouthExtending()
+                    ? (this.anchorZ + extensionBlocks)
+                    : (this.anchorZ + this.bridgeHalfWidth);
+        }
+
+        public List<net.minecraft.world.phys.AABB> worldWalkableAabbs(
+                BlockPos padCenter,
+                @Nullable Direction facing,
+                double extensionBlocks,
+                boolean includeTransit,
+                double minWorldY,
+                double maxWorldY
+        ) {
+            List<net.minecraft.world.phys.AABB> boxes = new ArrayList<>(3);
+            if (includeTransit) {
+                boxes.add(localRectToWorldAabb(
+                        padCenter, facing,
+                        this.transitMinX, this.transitMaxX,
+                        this.transitMinZ, this.transitMaxZ,
+                        minWorldY, maxWorldY
+                ));
+            }
+            if (this.hasSideWalk() && (includeTransit || extensionBlocks > 0.15D)) {
+                boxes.add(localRectToWorldAabb(
+                        padCenter, facing,
+                        this.sideWalkMinX, this.sideWalkMaxX,
+                        this.sideWalkMinZ, this.sideWalkMaxZ,
+                        minWorldY, maxWorldY
+                ));
+            }
+            if (extensionBlocks > 0.15D) {
+                boxes.add(localRectToWorldAabb(
+                        padCenter, facing,
+                        this.bridgeMinX(extensionBlocks), this.bridgeMaxX(extensionBlocks),
+                        this.bridgeMinZ(extensionBlocks), this.bridgeMaxZ(extensionBlocks),
+                        minWorldY, maxWorldY
+                ));
+            }
+            return boxes;
+        }
+
+        /**
+         * Collects distinct local block coordinates covered by the active Crew Access Bridge floor
+         * across layers {@code [minLayerY..maxLayerY]} for dynamic {@code ELEVATOR_FLOOR} proxies.
+         */
+        public List<BlockPos> collectLocalFloorCells(
+                double extensionBlocks,
+                boolean includeTransit,
+                int minLayerY,
+                int maxLayerY
+        ) {
+            List<double[]> rects = new ArrayList<>(3);
+            if (includeTransit) {
+                rects.add(new double[]{this.transitMinX, this.transitMaxX, this.transitMinZ, this.transitMaxZ});
+            }
+            if (this.hasSideWalk() && (includeTransit || extensionBlocks > 0.15D)) {
+                rects.add(new double[]{this.sideWalkMinX, this.sideWalkMaxX, this.sideWalkMinZ, this.sideWalkMaxZ});
+            }
+            if (extensionBlocks > 0.15D) {
+                rects.add(new double[]{
+                        this.bridgeMinX(extensionBlocks),
+                        this.bridgeMaxX(extensionBlocks),
+                        this.bridgeMinZ(extensionBlocks),
+                        this.bridgeMaxZ(extensionBlocks)
+                });
+            }
+            if (rects.isEmpty()) {
+                return List.of();
+            }
+            java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<>();
+            List<BlockPos> cells = new ArrayList<>();
+            for (int by = Math.max(1, minLayerY); by <= maxLayerY; by++) {
+                for (double[] r : rects) {
+                    int minLx = (int) Math.floor(r[0] + 0.5001D);
+                    int maxLx = (int) Math.floor(r[1] + 0.4999D);
+                    int minLz = (int) Math.floor(r[2] + 0.5001D);
+                    int maxLz = (int) Math.floor(r[3] + 0.4999D);
+                    for (int lx = minLx; lx <= maxLx; lx++) {
+                        for (int lz = minLz; lz <= maxLz; lz++) {
+                            BlockPos p = new BlockPos(lx, by, lz);
+                            if (seen.add(p.asLong())) {
+                                cells.add(p);
+                            }
+                        }
+                    }
+                }
+            }
+            return cells;
+        }
+    }
 
     /**
      * Exact vertical elevator cabin track matching the animated {@code elevator_cab} bone
@@ -399,6 +665,13 @@ public final class PlatformCollisionRegistry {
         return ELEVATOR_TRACKS.get(size.modelKey(type));
     }
 
+    public static @org.jetbrains.annotations.Nullable CrewBridgeSpec getCrewBridgeSpec(PlatformType type, PlatformSize size) {
+        if (type != PlatformType.VERTICAL || size == null) {
+            return null;
+        }
+        return getCollisionMap(type, size).crewBridgeSpec();
+    }
+
     public static List<CollisionVoxel> get(PlatformType type, PlatformSize size) {
         return getCollisionMap(type, size).voxels();
     }
@@ -595,12 +868,57 @@ public final class PlatformCollisionRegistry {
                     }
                 }
                 ElevatorTrack elevatorTrack = parseElevatorTrack(root.getAsJsonObject("elevator"));
-                return new CollisionMap(List.copyOf(result), northMap, eastMap, southMap, westMap, elevatorTrack);
+                CrewBridgeSpec crewBridgeSpec = parseCrewBridgeSpec(root.getAsJsonObject("crew_bridge"));
+                return new CollisionMap(List.copyOf(result), northMap, eastMap, southMap, westMap, elevatorTrack, crewBridgeSpec);
             }
         } catch (Exception e) {
             Constant.LOGGER.error("Failed to load platform collision voxel map '{}'", resourcePath, e);
             return CollisionMap.EMPTY;
         }
+    }
+
+    private static @Nullable CrewBridgeSpec parseCrewBridgeSpec(@Nullable JsonObject obj) {
+        if (obj == null) {
+            return null;
+        }
+        JsonArray anchor = obj.getAsJsonArray("anchor");
+        JsonArray transit = obj.getAsJsonArray("transit");
+        if (anchor == null || anchor.size() < 2 || transit == null || transit.size() < 4) {
+            return null;
+        }
+        String extendDir = obj.has("extend_dir") ? obj.get("extend_dir").getAsString() : "east";
+        double swMinX = Double.NaN;
+        double swMaxX = Double.NaN;
+        double swMinZ = Double.NaN;
+        double swMaxZ = Double.NaN;
+        if (obj.has("side_walk") && obj.get("side_walk").isJsonArray()) {
+            JsonArray sw = obj.getAsJsonArray("side_walk");
+            if (sw.size() >= 4) {
+                swMinX = sw.get(0).getAsDouble();
+                swMaxX = sw.get(1).getAsDouble();
+                swMinZ = sw.get(2).getAsDouble();
+                swMaxZ = sw.get(3).getAsDouble();
+            }
+        }
+        return new CrewBridgeSpec(
+                extendDir,
+                anchor.get(0).getAsDouble(),
+                anchor.get(1).getAsDouble(),
+                obj.get("min_y").getAsDouble(),
+                obj.get("max_y").getAsDouble(),
+                obj.get("parked_y").getAsDouble(),
+                obj.has("min_reach") ? obj.get("min_reach").getAsDouble() : 0.0D,
+                obj.get("max_reach").getAsDouble(),
+                obj.has("half_width") ? obj.get("half_width").getAsDouble() : 0.875D,
+                transit.get(0).getAsDouble(),
+                transit.get(1).getAsDouble(),
+                transit.get(2).getAsDouble(),
+                transit.get(3).getAsDouble(),
+                swMinX,
+                swMaxX,
+                swMinZ,
+                swMaxZ
+        );
     }
 
     private static @Nullable ElevatorTrack parseElevatorTrack(@Nullable JsonObject elevObj) {
