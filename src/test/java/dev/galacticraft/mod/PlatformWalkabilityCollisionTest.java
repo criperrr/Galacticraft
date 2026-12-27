@@ -309,6 +309,66 @@ class PlatformWalkabilityCollisionTest {
     }
 
     @Test
+    void vertical5x5And3x3PerimeterCatwalkRingsAreContinuousFlushAndWalkable() {
+        // V5x5: both mid_catwalk (Y=116 -> 11.9375b) and upper_catwalk (Y=170 -> 17.84375b) must form
+        // a 360-degree continuous flush perimeter ring across all 4 corner towers (x,z = +/-6.375b)
+        PlatformCollisionRegistry.ElevatorTrack v5Track = PlatformCollisionRegistry.getElevatorTrack(PlatformType.VERTICAL, PlatformSize.SIZE_5X5);
+        assertNotNull(v5Track);
+        assertEquals(4, v5Track.stopCount());
+        double[] v5CatwalkFloors = new double[]{
+                v5Track.getStop(2).floorTopLocalY(),
+                v5Track.getStop(3).floorTopLocalY()
+        };
+        double v5Ring = 6.375D; // 102px / 16px = exact centerline of corner towers & catwalks
+        for (double localFloorY : v5CatwalkFloors) {
+            double worldFloorY = PAD_CENTER.getY() + localFloorY;
+            for (double along = -v5Ring; along <= v5Ring + 1.0E-4D; along += 0.5D) {
+                double[][] ringPoints = new double[][]{
+                        {along, -v5Ring}, // North catwalk + NW/NE towers
+                        {along, v5Ring},  // South catwalk + SW/SE towers
+                        {-v5Ring, along}, // West catwalk + NW/SW towers
+                        {v5Ring, along},  // East catwalk + NE/SE towers
+                };
+                for (double[] pt : ringPoints) {
+                    double wx = PAD_CENTER.getX() + 0.5 + pt[0];
+                    double wz = PAD_CENTER.getZ() + 0.5 + pt[1];
+                    AABB rider = playerBox(wx, worldFloorY + 0.12D, wz);
+                    assertFalse(
+                            collidesWithPlatform(PlatformType.VERTICAL, PlatformSize.SIZE_5X5, Direction.NORTH, rider),
+                            "V5x5 catwalk/corner-tower obstruction at local=(" + pt[0] + "," + localFloorY + "," + pt[1] + ")"
+                    );
+                    double supportY = sampleSupportY(PlatformType.VERTICAL, PlatformSize.SIZE_5X5, Direction.NORTH, wx, wz, worldFloorY + 0.5D);
+                    assertTrue(
+                            Math.abs(supportY - worldFloorY) <= 0.35D,
+                            "V5x5 catwalk floor gap or step at local=(" + pt[0] + "," + localFloorY + "," + pt[1] + "): expected ~" + worldFloorY + ", got " + supportY
+                    );
+                }
+            }
+        }
+
+        // V3x3: mid catwalk ring at Y=92px (stretched by 1.85 above 1b -> 1 + (92-16)*1.85/16 = 9.7875b)
+        double v3WorldFloorY = PAD_CENTER.getY() + 1.0D + ((92.0D - 16.0D) * 1.85D) / 16.0D;
+        double v3Ring = 2.875D; // 46px / 16px = exact centerline of V3x3 corner towers & catwalks
+        for (double along = -v3Ring; along <= v3Ring + 1.0E-4D; along += 0.5D) {
+            double[][] ringPoints = new double[][]{
+                    {along, -v3Ring},
+                    {along, v3Ring},
+                    {-v3Ring, along},
+                    {v3Ring, along},
+            };
+            for (double[] pt : ringPoints) {
+                double wx = PAD_CENTER.getX() + 0.5 + pt[0];
+                double wz = PAD_CENTER.getZ() + 0.5 + pt[1];
+                double supportY = sampleSupportY(PlatformType.VERTICAL, PlatformSize.SIZE_3X3, Direction.NORTH, wx, wz, v3WorldFloorY + 0.5D);
+                assertTrue(
+                        Math.abs(supportY - v3WorldFloorY) <= 0.35D,
+                        "V3x3 catwalk floor gap or step at local=(" + pt[0] + "," + pt[1] + "): expected ~" + v3WorldFloorY + ", got " + supportY
+                );
+            }
+        }
+    }
+
+    @Test
     void allIntegratedUpgradeAnchorsResolveToValidRuntimeJsonResources() {
         var anchorsByPlatform = dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry.all();
         assertEquals(13, anchorsByPlatform.size(), "Expected all 13 platform/pad keys in PlatformUpgradeAnchorRegistry");
