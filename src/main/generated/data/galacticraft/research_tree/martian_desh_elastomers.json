@@ -21,7 +21,8 @@
   "summary": "Elastic iron-titanium Desh mineralogy unlocks high-shock armor, tools and precision valves.",
   "title": "Martian Desh Alloys & Valves",
   "unlocked_recipes": [
-    "galacticraft:titanium_upgrade_smithing_template_synthesis"
+    "galacticraft:titanium_upgrade_smithing_template_synthesis",
+    "galacticraft:platform_upgrade_maintenance_mk2"
   ],
   "unlocks": [
     "Cryo-Thermal EVA Suit",

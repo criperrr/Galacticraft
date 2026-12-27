@@ -20,6 +20,9 @@
   "sp_cost": 420,
   "summary": "Closed-cycle methane-LOX turbopumps enable reusable multi-planet boosters fueled by Martian ISRU.",
   "title": "Full-Flow Methalox Engines",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_assembly_mk2"
+  ],
   "unlocks": [
     "Methalox Engine Bell",
     "5x5 Medium-Lift Core",

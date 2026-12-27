@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_aerospace_repair_kit": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:aerospace_repair_kit"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:platform_upgrade_maintenance_mk1"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_aerospace_repair_kit"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:platform_upgrade_maintenance_mk1"
+    ]
+  }
+}

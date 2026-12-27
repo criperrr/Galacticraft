@@ -23,7 +23,8 @@
   "title": "Martian Sabatier ISRU Cycle",
   "unlocked_recipes": [
     "galacticraft:atmospheric_fractionator",
-    "galacticraft:sabatier_chemical_reactor"
+    "galacticraft:sabatier_chemical_reactor",
+    "galacticraft:platform_upgrade_propellant_mk2"
   ],
   "unlocks": [
     "Atmospheric Fractionator",

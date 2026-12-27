@@ -21,6 +21,9 @@
   "sp_cost": 390,
   "summary": "Multi-layer radiant foil and active coolant regulators keep body heat nominal from -220C to +520C.",
   "title": "Active Thermal Control Modules",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_safety_mk2"
+  ],
   "unlocks": [
     "Thermal Regulator Mk.I/II",
     "Cryo Heater Module",

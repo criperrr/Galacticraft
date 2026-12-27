@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "H": {
+      "item": "galacticraft:heavy_aluminum_wire"
+    },
+    "S": {
+      "item": "galacticraft:superconducting_coil"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_power_mk1"
+    },
+    "W": {
+      "item": "galacticraft:solar_array_wafer"
+    }
+  },
+  "pattern": [
+    "HSH",
+    "DUD",
+    "DWD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_power_mk2"
+  }
+}

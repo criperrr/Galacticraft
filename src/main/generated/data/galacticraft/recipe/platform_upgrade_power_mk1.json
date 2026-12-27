@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "c:chests/wooden"
+    },
+    "E": {
+      "item": "galacticraft:energy_storage_module"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "V": {
+      "item": "galacticraft:aluminum_wire"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "VEV",
+    "CWC",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_power_mk1"
+  }
+}

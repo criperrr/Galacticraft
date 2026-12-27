@@ -19,6 +19,9 @@
   "sp_cost": 1020,
   "summary": "Superfluid Helium-3 dilution refrigerators eliminate propellant boil-off in deep space.",
   "title": "Sub-2K 3He Dilution Cryogenics",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_propellant_mk3"
+  ],
   "unlocks": [
     "Helium-3 Superfluid Cell (<2K)",
     "Zero Boil-Off Cryo Tanks",

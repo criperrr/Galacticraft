@@ -19,6 +19,10 @@
   "sp_cost": 850,
   "summary": "Cryogenic superconducting qubits boost R&D diminishing-return recovery and autonomous tracking.",
   "title": "Quantum Telemetry & Archive Cores",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_telemetry_mk3",
+    "galacticraft:datapad_antenna_mk3"
+  ],
   "unlocks": [
     "Archival Coprocessor Blade",
     "Quantum Archive Core",

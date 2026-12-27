@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:actuator_module"
+    },
+    "B": {
+      "item": "galacticraft:beam_core"
+    },
+    "N": {
+      "item": "galacticraft:compressed_niobium"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_maintenance_mk2"
+    }
+  },
+  "pattern": [
+    "TBT",
+    "NUN",
+    "TAT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_maintenance_mk3"
+  }
+}

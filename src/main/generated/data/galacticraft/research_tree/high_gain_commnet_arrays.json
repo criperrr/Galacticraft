@@ -19,6 +19,10 @@
   "sp_cost": 295,
   "summary": "Phase-locked Ka-band uplinks eliminate interplanetary signal drift and boost science telemetry.",
   "title": "Ka-Band Phased CommNet Arrays",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_telemetry_mk2",
+    "galacticraft:datapad_antenna_mk2"
+  ],
   "unlocks": [
     "Phase-Locked Loop Module",
     "Deep-Space Ka-Band Feed",

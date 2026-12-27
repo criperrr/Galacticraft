@@ -21,7 +21,8 @@
   "title": "Zero-G Nb3Sn Superconductors",
   "unlocked_recipes": [
     "galacticraft:superconducting_coil",
-    "galacticraft:short_range_telepad"
+    "galacticraft:short_range_telepad",
+    "galacticraft:platform_upgrade_power_mk2"
   ],
   "unlocks": [
     "Superconducting Coil (Nb3Sn)",

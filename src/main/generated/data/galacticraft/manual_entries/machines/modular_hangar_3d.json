@@ -25,6 +25,25 @@
       "caption": "manual.galacticraft.entry.modular_hangar_3d.recipe_cap",
       "recipe_id": "galacticraft:hangar_terminal",
       "title": "manual.galacticraft.entry.modular_hangar_3d.recipe"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.modular_hangar_3d.body1",
+      "callout": "manual.galacticraft.entry.modular_hangar_3d.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.modular_hangar_3d.h1",
+      "link_entries": [
+        "galacticraft:machines/platform_adaptive_upgrades",
+        "galacticraft:machines/landing_pad_3d",
+        "galacticraft:machines/vehicle_pad_3d",
+        "galacticraft:lab_log/flight_ops_datapad"
+      ],
+      "showcase_items": [
+        "galacticraft:hangar_terminal",
+        "galacticraft:reinforced_launch_pad",
+        "galacticraft:platform_upgrade_assembly_mk1",
+        "galacticraft:platform_upgrade_safety_mk1"
+      ]
     }
   ],
   "related_items": [

@@ -1,0 +1,56 @@
+{
+  "era": 5,
+  "icon_item": "galacticraft:datapad_antenna_mk3",
+  "id": "galacticraft:lab_log/flight_ops_datapad",
+  "lock_hint_key": "manual.galacticraft.hint.quantum_flight_ops",
+  "order": 30,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.flight_ops_datapad.body1",
+      "callout": "manual.galacticraft.entry.flight_ops_datapad.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.flight_ops_datapad.h1",
+      "link_entries": [
+        "galacticraft:machines/platform_adaptive_upgrades",
+        "galacticraft:machines/modular_hangar_3d",
+        "galacticraft:machines/landing_pad_3d",
+        "galacticraft:machines/vehicle_pad_3d"
+      ],
+      "showcase_items": [
+        "galacticraft:aerospace_manual",
+        "galacticraft:datapad_antenna_mk1",
+        "galacticraft:datapad_antenna_mk2",
+        "galacticraft:datapad_antenna_mk3"
+      ]
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.flight_ops_datapad.recipe1_cap",
+      "recipe_id": "galacticraft:datapad_antenna_mk1",
+      "title": "manual.galacticraft.entry.flight_ops_datapad.recipe1"
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.flight_ops_datapad.recipe2_cap",
+      "recipe_id": "galacticraft:datapad_antenna_mk2",
+      "title": "manual.galacticraft.entry.flight_ops_datapad.recipe2"
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.flight_ops_datapad.recipe3_cap",
+      "recipe_id": "galacticraft:datapad_antenna_mk3",
+      "title": "manual.galacticraft.entry.flight_ops_datapad.recipe3"
+    }
+  ],
+  "related_items": [
+    "galacticraft:datapad_antenna_mk1",
+    "galacticraft:datapad_antenna_mk2",
+    "galacticraft:datapad_antenna_mk3",
+    "galacticraft:aerospace_manual",
+    "galacticraft:platform_upgrade_telemetry_mk3"
+  ],
+  "required_research": "galacticraft:research/quantum_supercomputing_cores",
+  "tab": "lab_log",
+  "title_key": "manual.galacticraft.entry.flight_ops_datapad.title"
+}

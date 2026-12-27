@@ -12,6 +12,9 @@
   "sp_cost": 80,
   "summary": "Insulated heavy-gauge aluminum power buses and precision voltage switches for laboratory arrays.",
   "title": "Aluminum High-Voltage Grids",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_power_mk1"
+  ],
   "unlocks": [
     "Heavy Aluminum Wire",
     "Energy Storage Cluster",
