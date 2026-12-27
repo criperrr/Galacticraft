@@ -26,6 +26,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.platform.CampusLabType;
 import dev.galacticraft.mod.content.block.platform.CampusLabWorkbenchType;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
@@ -165,67 +167,107 @@ class CampusLabWalkabilityAndProxyTest {
                     assertTrue(resolvedCount > 0, "Workbench " + wb.type() + " has no clickable solid proxies facing " + facing);
                 }
             }
+
+            // Guarantee pairwise separation (>= 2 blocks Chebyshev distance) so adjacent workbenches never conflict
+            List<PlatformCollisionRegistry.CampusLabWorkbenchZone> zones = map.workbenches();
+            for (int i = 0; i < zones.size(); i++) {
+                for (int j = i + 1; j < zones.size(); j++) {
+                    PlatformCollisionRegistry.CampusLabWorkbenchZone a = zones.get(i);
+                    PlatformCollisionRegistry.CampusLabWorkbenchZone b = zones.get(j);
+                    int minChebyshev = Integer.MAX_VALUE;
+                    for (BlockPos pa : a.localVoxels()) {
+                        for (BlockPos pb : b.localVoxels()) {
+                            int dist = Math.max(Math.abs(pa.getX() - pb.getX()), Math.abs(pa.getZ() - pb.getZ()));
+                            if (dist < minChebyshev) {
+                                minChebyshev = dist;
+                            }
+                        }
+                    }
+                    assertTrue(
+                            minChebyshev >= 2,
+                            "Workbenches " + a.type() + " and " + b.type() + " in " + lab.modelKey()
+                                    + " are too close (min XZ Chebyshev distance = " + minChebyshev + " blocks)"
+                    );
+                }
+            }
         }
         assertEquals(12, seenWorkbenches.size(), "All 12 Campus Lab workbenches must be registered and clickable");
+    }
+
+    @Test
+    void newlyCreatedTerminalHasZeroPreInstalledCampusLabs() {
+        HangarTerminalBlockEntity terminal = new HangarTerminalBlockEntity(
+                PAD_CENTER,
+                GCBlocks.HANGAR_TERMINAL.defaultBlockState()
+        );
+        assertEquals(0, terminal.getInstalledCampusLabMask(), "Campus Labs must be constructible upgrades, not pre-installed");
+        for (CampusLabType lab : CampusLabType.values()) {
+            assertFalse(terminal.isCampusLabInstalled(lab), "Lab " + lab.modelKey() + " must start uninstalled");
+        }
     }
 
     @Test
     void playerCanWalkFromCentralPadAcrossBridgesThroughOpenAirlocksToAllTwelveWorkbenches() {
         // Waypoint routes in vertical_11x11 pad-local coordinates (blocks relative to PAD_CENTER + (0.5, 0, 0.5))
         // Each route starts on the 27x27 main deck, crosses the cardinal bridge, steps up the entry stairs,
-        // passes cleanly through the open 32x32 airlock portal, and reaches standing space at all 3 workbenches.
+        // passes cleanly through the open 36x36 airlock portal, and reaches standing space at all 3 workbenches.
 
-        // 1. NE Engineering Annex (origin=(18.5, 0.5, -9.0), rot_y=-90 -> local (x,z) maps to (18.5 - z, -9.0 + x))
-        assertWalkableRoute("NE Engineering -> Tuning & Weibull", List.of(
-                new double[]{12.5, -9.0},   // Main deck East edge
-                new double[]{14.0, -9.0},   // NE Bridge
-                new double[]{15.0, -9.0},   // Front entry steps & open 32x32 airlock
-                new double[]{16.8, -9.0},   // Inside front lobby (local x=0, z=+27)
-                new double[]{17.5, -9.0},   // Standing in front of Tuning Podium (local x=0, z=+16)
-                new double[]{17.5, -10.2},  // West aisle clear of Flight Director chair
-                new double[]{19.1, -10.2}   // Standing in front of Weibull console (local x=-19, z=-10)
+        // 1. NE Engineering Annex (origin=(20.25, 0.5, -9.0), rot_y=-90 -> local (x,z) maps to (20.25 - z, -9.0 + x))
+        assertWalkableRoute("NE Engineering -> Hologram Rotunda, Tuning & Weibull", List.of(
+                new double[]{12.5, -9.0},    // Main deck East edge
+                new double[]{14.0, -9.0},    // NE Bridge
+                new double[]{15.25, -9.0},   // Front entry steps & open 36x36 airlock
+                new double[]{16.75, -9.0},   // Grand front lobby with open sightline to central hologram
+                new double[]{18.75, -10.5},  // Walk past North-West quadrant of central Holographic Orrery
+                new double[]{21.75, -10.5},  // North firing room aisle behind hologram
+                new double[]{21.875, -9.0},  // Standing in front of Tuning Podium (clear of chair)
+                new double[]{21.5, -13.0}    // Standing in front of Weibull console (local x=-64, z=-20)
         ));
         assertWalkableRoute("NE Engineering -> Characterization Bench", List.of(
-                new double[]{16.8, -9.0},   // Front lobby
-                new double[]{16.8, -7.2},   // East-South open aisle (local x=+29, z=+27)
-                new double[]{18.8, -7.0}    // Standing in front of Characterization Bench (clear of desk chair)
+                new double[]{16.75, -9.0},   // Grand front lobby
+                new double[]{17.5, -5.75},   // Wide South-East boulevard
+                new double[]{19.25, -5.0}    // Standing in front of Characterization Bench (clear of desk chair)
         ));
 
-        // 2. NW Cleanroom Payload Lab (origin=(-18.5, 0.5, -9.0), rot_y=+90 -> local (x,z) maps to (-18.5 + z, -9.0 - x))
-        assertWalkableRoute("NW Cleanroom -> Optical Plinth & Astrobiology & TVAC", List.of(
-                new double[]{-12.5, -9.0},  // Main deck West edge
-                new double[]{-14.0, -9.0},  // NW Bridge
-                new double[]{-15.0, -9.0},  // Open 32x32 air-shower entry
-                new double[]{-16.5, -9.0},  // Inside lobby facing Optical Calibration Plinth
-                new double[]{-16.5, -10.3}, // Step East toward wide corridor beside Optical Plinth
-                new double[]{-17.4, -10.3}, // Pass cleanly between air-shower vestibule and interferometer
-                new double[]{-17.4, -11.5}, // Enter wide East hall (local x=+40, z=+18)
-                new double[]{-19.6, -11.5}, // Standing in front of Astrobiology Bio-Rack (local x=+40, z=-18)
-                new double[]{-19.6, -9.5},  // Cross-aisle heading West toward TVAC (local x=+8, z=-18)
-                new double[]{-19.6, -7.2}   // Standing in front of TVAC Chamber (local x=-29, z=-18)
+        // 2. NW Cleanroom Payload Lab (origin=(-20.25, 0.5, -9.0), rot_y=+90 -> local (x,z) maps to (-20.25 + z, -9.0 - x))
+        assertWalkableRoute("NW Cleanroom -> Optical Plinth, Astrobiology & TVAC", List.of(
+                new double[]{-12.5, -9.0},   // Main deck West edge
+                new double[]{-14.0, -9.0},   // NW Bridge
+                new double[]{-15.25, -9.0},  // Open 36x36 air-shower entry
+                new double[]{-16.75, -9.0},  // Inside lobby facing Optical Calibration Plinth
+                new double[]{-17.75, -11.5}, // Wide 42px+ East hall beside Optical Plinth
+                new double[]{-21.5, -12.0},  // Walk North along East cleanroom hall
+                new double[]{-22.375, -13.75}, // Standing in front of Astrobiology Bio-Rack
+                new double[]{-21.75, -12.0}, // Return to North cross-aisle
+                new double[]{-21.75, -7.75}, // Wide cross-aisle heading West
+                new double[]{-21.75, -5.625} // Standing in front of TVAC Chamber
         ));
 
-        // 3. SE Propellant Control Bunker (origin=(22.25, 0.5, 9.125), rot_y=-90 -> local (x,z) maps to (22.25 - z, 9.125 + x))
+        // 3. SE Propellant Control Bunker (origin=(23.5, 0.5, 9.8125), rot_y=-90 -> local (x,z) maps to (23.5 - z, 9.8125 + x))
         assertWalkableRoute("SE Propellant -> Mixer, GC/MS & Subcooling 2K", List.of(
-                new double[]{12.5, 7.4375}, // Main deck SE bridge entry
-                new double[]{16.0, 7.4375}, // SE Bridge midpoint
-                new double[]{18.75, 7.4375},// Entry steps & open 32x32 blast airlock (local x=-27, z=+56)
-                new double[]{20.5, 7.4375}, // Wide central bunker floor (local x=-27, z=+28)
-                new double[]{22.5, 7.4375}, // Standing in front of Propellant Mixing Console (local x=-27, z=-4)
-                new double[]{22.5, 6.2},    // Stepping West toward GC/MS Bench (local x=-47, z=-4)
-                new double[]{22.5, 8.6}     // Stepping East toward Subcooling 2K Valve Rack (local x=-8, z=-4)
+                new double[]{12.5, 7.4375},  // Main deck SE bridge entry
+                new double[]{16.0, 7.4375},  // SE Bridge midpoint
+                new double[]{18.5, 7.4375},  // Entry steps & open 36x36 blast airlock (local x=-38, z=+80)
+                new double[]{21.5, 7.4375},  // Wide central bunker floor
+                new double[]{24.375, 7.4375},// Standing in front of Propellant Mixing Console (clear of chairs)
+                new double[]{24.375, 5.4375},// Step West along wide front aisle
+                new double[]{25.0, 5.4375},  // Standing in front of GC/MS Bench
+                new double[]{24.375, 5.4375},// Step back to wide cross-aisle
+                new double[]{24.375, 10.0625},// Cross East in front of chairs to East aisle
+                new double[]{25.625, 10.0625}// Standing in front of Subcooling 2K Valve Rack
         ));
 
-        // 4. SW Crawler & GSE Bay (origin=(-19.0, 0.5, 8.5), rot_y=+90 -> local (x,z) maps to (-19.0 + z, 8.5 - x))
-        assertWalkableRoute("SW Crawler -> CNC, Hydraulic Press & Office Hovercraft R&D", List.of(
-                new double[]{-12.5, 9.5},   // Main deck SW crawlerway entry
-                new double[]{-14.0, 9.5},   // SW Crawlerway
-                new double[]{-16.0, 9.5},   // Through wide open High-Bay Hangar Portal (local x=-16, z=+48)
-                new double[]{-18.0, 11.2},  // Standing in front of Hydraulic Fatigue Press (local x=-43, z=+16)
-                new double[]{-20.2, 11.2},  // Standing in front of 5-Axis CNC Machining Center (local x=-43, z=-19)
-                new double[]{-17.6, 9.5},   // Return to Hangar floor aligned with 1.5b pass doorway (local x=-16, z=+22)
-                new double[]{-17.6, 6.0},   // Walk through 24px (1.5b) pass doorway into Glazed Office (local x=+40, z=+22)
-                new double[]{-17.5, 5.5}    // Standing in front of CAD / Hovercraft R&D Bench inside office
+        // 4. SW Crawler & GSE Bay (origin=(-20.75, 0.5, 9.25), rot_y=+90 -> local (x,z) maps to (-20.75 + z, 9.25 - x))
+        assertWalkableRoute("SW Crawler -> Hydraulic Press, CNC & Wide Office Hovercraft R&D", List.of(
+                new double[]{-12.5, 9.5},    // Main deck SW crawlerway entry
+                new double[]{-14.0, 9.5},    // SW Crawlerway
+                new double[]{-15.25, 10.5},  // Through wide open 108px High-Bay Hangar Portal
+                new double[]{-18.625, 11.5}, // Wide open central hangar floor (clear of parked crawler)
+                new double[]{-18.625, 14.0}, // Standing in front of Hydraulic Fatigue Press
+                new double[]{-23.0, 13.875}, // Standing in front of 5-Axis CNC Machining Center
+                new double[]{-18.25, 9.875}, // Return to Hangar floor aligned with wide 32px (2.0b) pass-doorway
+                new double[]{-18.25, 6.4375},// Walk through 2.0b pass doorway into wide Glazed Office corridor
+                new double[]{-20.75, 6.4375} // Standing beside angled CAD / Hovercraft R&D Bench inside office
         ));
     }
 
