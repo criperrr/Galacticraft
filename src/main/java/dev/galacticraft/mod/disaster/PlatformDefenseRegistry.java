@@ -24,7 +24,6 @@ package dev.galacticraft.mod.disaster;
 
 import dev.galacticraft.api.disaster.DisasterEvents;
 import dev.galacticraft.api.platform.PlatformUpgradeFamily;
-import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -39,7 +38,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Lightweight per-dimension spatial index of loaded formed {@link HangarTerminalBlockEntity} platforms.
+ * Lightweight per-dimension spatial index of loaded formed {@link PlatformDefenseHost} platforms.
  * Hooks {@link DisasterEvents#BLOCK_IMPACT} at {@link DisasterEvents#PHASE_DEFENSE} so operational
  * {@code SAFETY Mk II} (Cat III lightning rod) and {@code SAFETY Mk III} (Cat IV meteor/debris deflector)
  * upgrades protect launch platforms and docked rockets, and {@code TELEMETRY Mk II-III} contributes
@@ -124,13 +123,13 @@ public final class PlatformDefenseRegistry {
             if (!level.isLoaded(cursor)) {
                 continue;
             }
-            if (level.getBlockEntity(cursor) instanceof HangarTerminalBlockEntity terminal && terminal.isFormed() && !terminal.isRemoved()) {
-                BlockPos center = terminal.getPadCenterPos();
-                double effectiveRadius = terminal.getPlatformDefenseRadius() + Math.max(0, extraRadius);
+            if (level.getBlockEntity(cursor) instanceof PlatformDefenseHost host && host.isDefenseActive()) {
+                BlockPos center = host.getPadCenterPos();
+                double effectiveRadius = host.getPlatformDefenseRadius() + Math.max(0, extraRadius);
                 if (center.distSqr(impactPos) > effectiveRadius * effectiveRadius) {
                     continue;
                 }
-                if (terminal.tryInterceptDisasterImpact(level, impactPos, impactKind)) {
+                if (host.tryInterceptDisasterImpact(level, impactPos, impactKind)) {
                     return true;
                 }
             } else {
@@ -162,8 +161,8 @@ public final class PlatformDefenseRegistry {
             if (!level.isLoaded(cursor)) {
                 continue;
             }
-            if (level.getBlockEntity(cursor) instanceof HangarTerminalBlockEntity terminal && terminal.isFormed() && !terminal.isRemoved()) {
-                var telemetryTier = terminal.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY);
+            if (level.getBlockEntity(cursor) instanceof PlatformDefenseHost host && host.isDefenseActive()) {
+                var telemetryTier = host.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY);
                 if (PlatformUpgradeBonuses.maxForecastDisasterCategory(telemetryTier) > 0) {
                     return true;
                 }
@@ -183,7 +182,7 @@ public final class PlatformDefenseRegistry {
             BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
             while (it.hasNext()) {
                 cursor.set(it.nextLong());
-                if (level.isLoaded(cursor) && level.getBlockEntity(cursor) instanceof HangarTerminalBlockEntity) {
+                if (level.isLoaded(cursor) && level.getBlockEntity(cursor) instanceof PlatformDefenseHost) {
                     count++;
                 }
             }

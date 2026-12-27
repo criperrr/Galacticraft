@@ -854,6 +854,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.CARGO_UNLOADER, "Cargo Unloader");
         this.block(GCBlocks.LAUNCH_CONTROLLER, "Launch Controller");
         this.block(GCBlocks.LANDING_PAD_TERMINAL, "Landing Pad Terminal");
+        this.block(GCBlocks.VEHICLE_PAD_TERMINAL, "Vehicle Service Pad Terminal");
 
         this.block(GCBlocks.AIR_LOCK_CONTROLLER, "Airlock Controller");
         this.block(GCBlocks.AIR_LOCK_FRAME, "Airlock Frame");
@@ -1713,6 +1714,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.CARGO_UNLOADER, "Unloads items from a rocket docked on an adjacent launch pad.");
         this.blockDesc(GCBlocks.LAUNCH_CONTROLLER, "Automates unmanned interplanetary rocket launches between linked launch pad frequencies with optional chunkloading.");
         this.blockDesc(GCBlocks.LANDING_PAD_TERMINAL, "Forms a standalone flat reinforced landing pad separate from the rocket assembly hangar, supporting named routing, refueling, cargo transfer, and re-launches.");
+        this.blockDesc(GCBlocks.VEHICLE_PAD_TERMINAL, "Forms an automated 3x3 or 5x5 Vehicle Service & Charging Pad that recharges TRE batteries, unloads cargo, and repairs parked vehicles and Astro Miners to 100% integrity.");
         this.blockDesc(GCBlocks.GLOWSTONE_LANTERN, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.GLOWSTONE_TORCH, "Provides light, even in areas without oxygen.");
         this.blockDesc(GCBlocks.MOON_CHEESE_WHEEL, "Can be placed and eaten like a cake. Made with all-natural Moon cheese.");

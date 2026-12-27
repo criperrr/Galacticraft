@@ -315,6 +315,33 @@ public final class PlatformCollisionRegistry {
     }
 
     /**
+     * Loads and caches a pre-voxelized collision map by explicit {@code modelKey} (e.g.
+     * {@code "landing_pad_3x3"}, {@code "vehicle_pad_5x5"}), filtering out any outward I/O port
+     * connection cells so pipes, wires, and loaders can always connect cleanly.
+     */
+    public static List<CollisionVoxel> getByModelKey(String modelKey, List<PlatformBlueprint.IoPort> ioPorts) {
+        return getCollisionMapByKey(modelKey, ioPorts).voxels();
+    }
+
+    /**
+     * Resolves the pixel-accurate {@link VoxelShape} for a secondary platform proxy keyed by
+     * {@code modelKey} (such as {@code LandingPadTerminal} or {@code VehiclePadTerminal}).
+     */
+    public static @Nullable VoxelShape getExactVoxelShapeByKey(
+            String modelKey,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos,
+            List<PlatformBlueprint.IoPort> ioPorts
+    ) {
+        if (modelKey == null || padCenter == null || worldPos == null) {
+            return null;
+        }
+        CollisionMap map = getCollisionMapByKey(modelKey, ioPorts);
+        return lookupExactShape(map, facing, padCenter, worldPos);
+    }
+
+    /**
      * Resolves the pre-baked pixel-accurate {@link VoxelShape} for a formed platform proxy at
      * {@code worldPos} in O(1) time with zero allocations.
      *
@@ -333,6 +360,15 @@ public final class PlatformCollisionRegistry {
             return null;
         }
         CollisionMap map = getCollisionMap(type, size);
+        return lookupExactShape(map, facing, padCenter, worldPos);
+    }
+
+    private static @Nullable VoxelShape lookupExactShape(
+            CollisionMap map,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos
+    ) {
         if (map.voxels().isEmpty()) {
             return null;
         }
@@ -369,7 +405,17 @@ public final class PlatformCollisionRegistry {
         PlatformType resolvedType = type != null ? type : PlatformType.VERTICAL;
         PlatformSize resolvedSize = PlatformSize.clampForType(resolvedType, size != null ? size : PlatformSize.SIZE_1X1);
         String modelKey = resolvedSize.modelKey(resolvedType);
-        return CACHE.computeIfAbsent(modelKey, k -> loadFromClasspath(k, resolvedType, resolvedSize));
+        return CACHE.computeIfAbsent(modelKey, k -> {
+            PlatformBlueprint bp = PlatformBlueprintRegistry.get(resolvedType, resolvedSize);
+            return loadFromClasspath(k, bp.ioPorts());
+        });
+    }
+
+    private static CollisionMap getCollisionMapByKey(String modelKey, List<PlatformBlueprint.IoPort> ioPorts) {
+        if (modelKey == null || modelKey.isEmpty()) {
+            return CollisionMap.EMPTY;
+        }
+        return CACHE.computeIfAbsent(modelKey, k -> loadFromClasspath(k, ioPorts != null ? ioPorts : List.of()));
     }
 
     /**
@@ -402,18 +448,17 @@ public final class PlatformCollisionRegistry {
         });
     }
 
-    private static CollisionMap loadFromClasspath(String modelKey, PlatformType type, PlatformSize size) {
+    private static CollisionMap loadFromClasspath(String modelKey, List<PlatformBlueprint.IoPort> ioPorts) {
         String resourcePath = "data/galacticraft/platform_collision/" + modelKey + ".json";
         try (InputStream stream = PlatformCollisionRegistry.class.getClassLoader().getResourceAsStream(resourcePath)) {
             if (stream == null) {
                 Constant.LOGGER.warn("Missing platform collision voxel map '{}'; falling back to blueprint entries.", resourcePath);
                 return CollisionMap.EMPTY;
             }
-            // Keep the 4 outward connection cells of the lateral perimeter I/O ports clear of collision proxies
+            // Keep the outward connection cells of the lateral perimeter I/O ports clear of collision proxies
             // so players can always place pipes, wires, FuelLoaders, and CargoLoaders directly on every port.
-            it.unimi.dsi.fastutil.longs.LongOpenHashSet reservedOutwardIoCells = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(4);
-            PlatformBlueprint bp = PlatformBlueprintRegistry.get(type, size);
-            for (PlatformBlueprint.IoPort port : bp.ioPorts()) {
+            it.unimi.dsi.fastutil.longs.LongOpenHashSet reservedOutwardIoCells = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(Math.max(4, ioPorts.size()));
+            for (PlatformBlueprint.IoPort port : ioPorts) {
                 BlockPos outward = port.localPos().relative(port.localOutwardFacing());
                 reservedOutwardIoCells.add(outward.asLong());
             }

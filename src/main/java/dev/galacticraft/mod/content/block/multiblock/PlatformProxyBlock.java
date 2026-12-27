@@ -26,8 +26,7 @@ import com.mojang.serialization.MapCodec;
 import dev.galacticraft.api.multiblock.BoundsShape;
 import dev.galacticraft.api.multiblock.MultiVoxelMaster;
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
-import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
-import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
@@ -70,29 +69,9 @@ public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
             return null;
         }
         MultiVoxelMaster master = MultiblockLinkManager.getMaster(reader, pos);
-        if (!(master instanceof HangarTerminalBlockEntity terminal) || !terminal.isFormed()) {
-            return null;
+        if (master instanceof PlatformCollisionHost host) {
+            return host.resolveProxyVoxelShape(state, level, pos);
         }
-        if (fallback == BoundsShape.ELEVATOR_FLOOR) {
-            if (level instanceof net.minecraft.world.level.Level actualLevel) {
-                PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
-                        terminal.getPlatformType(),
-                        terminal.getPlatformSize()
-                );
-                BlockPos padCenter = terminal.getPadCenterPos();
-                if (track != null && padCenter != null) {
-                    double floorTopLocalY = track.sampleFloorTopY(actualLevel.getGameTime());
-                    return PlatformCollisionRegistry.buildElevatorFloorShape(floorTopLocalY, pos.getY() - padCenter.getY());
-                }
-            }
-            return null;
-        }
-        return PlatformCollisionRegistry.getExactVoxelShape(
-                terminal.getPlatformType(),
-                terminal.getPlatformSize(),
-                terminal.getFacing(),
-                terminal.getPadCenterPos(),
-                pos
-        );
+        return null;
     }
 }

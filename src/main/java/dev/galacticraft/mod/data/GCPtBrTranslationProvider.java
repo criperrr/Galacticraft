@@ -203,8 +203,10 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("block.galacticraft.cargo_unloader", "Descarregador de Carga");
         builder.add("block.galacticraft.launch_controller", "Controlador de Lançamento");
         builder.add("block.galacticraft.landing_pad_terminal", "Terminal de Plataforma de Pouso");
+        builder.add("block.galacticraft.vehicle_pad_terminal", "Terminal de Plataforma de Veículos");
         builder.add("block.galacticraft.launch_controller.description", "Automatiza lançamentos não-tripulados entre plataformas vinculadas por frequência com carregamento seguro de chunks.");
         builder.add("block.galacticraft.landing_pad_terminal.description", "Forma uma plataforma de pouso plana independente do hangar de montagem, com nome personalizado, carga, combustível e relançamento.");
+        builder.add("block.galacticraft.vehicle_pad_terminal.description", "Forma uma plataforma automatizada 3x3 ou 5x5 de serviço e recarga de veículos que carrega TRE, descarrega carga e repara veículos e Astro Miners até 100%.");
         builder.add("ui.galacticraft.status.loading_cargo", "Carregando Carga");
         builder.add("ui.galacticraft.status.unloading_cargo", "Descarregando Carga");
         builder.add("ui.galacticraft.status.no_items", "Sem Itens");

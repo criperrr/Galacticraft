@@ -548,6 +548,7 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.CARGO_UNLOADER);
         this.dropSelf(GCBlocks.LAUNCH_CONTROLLER);
         this.dropSelf(GCBlocks.LANDING_PAD_TERMINAL);
+        this.dropSelf(GCBlocks.VEHICLE_PAD_TERMINAL);
         this.dropSelf(GCBlocks.FOOD_CANNER);
 
         this.dropSelf(GCBlocks.PLAYER_TRANSPORT_TUBE);

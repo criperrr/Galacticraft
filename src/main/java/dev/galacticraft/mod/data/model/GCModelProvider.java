@@ -312,6 +312,7 @@ public class GCModelProvider extends FabricModelProvider {
         this.createHorizontalHandcraftedModelBlock(generator, GCBlocks.PLATFORM_UPGRADE_SOCKET);
         this.createHangarTerminal(generator);
         this.createLandingPadTerminal(generator);
+        this.createVehiclePadTerminal(generator);
         generator.createAirLikeBlock(GCBlocks.PLATFORM_PROXY, GCItems.COMPRESSED_STEEL);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_COMMAND);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_ENGINE);
@@ -1450,6 +1451,23 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, Constant.id("block/machine_v4/landing_pad_terminal_item"));
+    }
+
+    private void createVehiclePadTerminal(BlockModelGenerators generator) {
+        Block block = GCBlocks.VEHICLE_PAD_TERMINAL;
+        ResourceLocation idleModel = Constant.id("block/machine_v4/vehicle_pad_terminal");
+        ResourceLocation activeModel = Constant.id("block/machine_v4/vehicle_pad_terminal_active");
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.platform.VehiclePadTerminalBlock.FACING,
+                dev.galacticraft.mod.content.block.platform.VehiclePadTerminalBlock.ACTIVE
+        );
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(direction);
+            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, idleModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, Constant.id("block/machine_v4/vehicle_pad_terminal_item"));
     }
 
     private void createHangarTerminal(BlockModelGenerators generator) {

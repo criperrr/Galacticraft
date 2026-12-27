@@ -198,6 +198,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.CARGO_UNLOADER, CargoUnloaderScreen::new);
         MenuScreens.register(GCMenuTypes.LAUNCH_CONTROLLER, LaunchControllerScreen::new);
         MenuScreens.register(GCMenuTypes.LANDING_PAD_TERMINAL, LandingPadTerminalScreen::new);
+        MenuScreens.register(GCMenuTypes.VEHICLE_PAD_TERMINAL, VehiclePadTerminalScreen::new);
         dev.galacticraft.mod.network.s2c.SyncLaunchDestinationsPayload.CLIENT_HANDLER = LaunchControllerScreen::onDestinationsSynced;
         dev.galacticraft.mod.network.s2c.GravityFieldsSyncPayload.CLIENT_HANDLER = payload -> dev.galacticraft.mod.gravity.GravityFieldManager.applyClientSync(
                 net.minecraft.client.Minecraft.getInstance().level,
@@ -324,7 +325,7 @@ public class GalacticraftClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), GCBlocks.CRYOGENIC_CHAMBER, GCBlocks.CRYOGENIC_CHAMBER_PART, GCBlocks.PLAYER_TRANSPORT_TUBE);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), GCBlocks.OLIVINE_GLASS, GCBlocks.OLIVINE_GLASS_PANE, GCBlocks.MOON_GLASS, GCBlocks.MOON_GLASS_PANE);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), GCBlocks.MOON_WEED, GCBlocks.MOON_SHRUBS, GCBlocks.MOON_TANGLE);
-        BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), GCBlocks.GANTRY_TRUSS, GCBlocks.GANTRY_CRANE_RAIL, GCBlocks.PLATFORM_UPGRADE_SOCKET, GCBlocks.HANGAR_TERMINAL);
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), GCBlocks.GANTRY_TRUSS, GCBlocks.GANTRY_CRANE_RAIL, GCBlocks.PLATFORM_UPGRADE_SOCKET, GCBlocks.HANGAR_TERMINAL, GCBlocks.LANDING_PAD_TERMINAL, GCBlocks.VEHICLE_PAD_TERMINAL);
 
         for (Block pipe : GCBlocks.GLASS_FLUID_PIPES.values()) {
             BlockRenderLayerMap.INSTANCE.putBlock(pipe, RenderType.translucent());

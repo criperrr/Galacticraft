@@ -50,6 +50,8 @@ public record LandingPadTerminalActionPayload(
     public static final int ACTION_INSPECT_CARGO = 5;
     public static final int ACTION_MANUAL_LAUNCH = 6;
     public static final int ACTION_ABORT_LAUNCH = 7;
+    public static final int ACTION_INSTALL_UPGRADE = 8;
+    public static final int ACTION_REMOVE_UPGRADE = 9;
 
     public static final ResourceLocation ID = Constant.id("landing_pad_terminal_action");
     public static final Type<LandingPadTerminalActionPayload> TYPE = new Type<>(ID);
@@ -86,6 +88,12 @@ public record LandingPadTerminalActionPayload(
             case ACTION_INSPECT_CARGO -> terminal.openReadOnlyRocketCargo(player);
             case ACTION_MANUAL_LAUNCH -> terminal.startManualLaunchSequence(player);
             case ACTION_ABORT_LAUNCH -> terminal.abortLaunchSequence("Abortado pelo operador");
+            case ACTION_INSTALL_UPGRADE -> {
+                int invSlot = this.value & 0xFFFF;
+                int preferredSlot = (this.value >>> 16) - 1;
+                terminal.tryInstallUpgradeFromInventory(player, invSlot, preferredSlot);
+            }
+            case ACTION_REMOVE_UPGRADE -> terminal.tryRemoveOrCancelUpgrade(this.value, player);
             default -> {
             }
         }

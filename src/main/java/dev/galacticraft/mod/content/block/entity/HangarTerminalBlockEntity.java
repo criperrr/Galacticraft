@@ -28,7 +28,6 @@ import dev.galacticraft.api.disaster.DisasterPhase;
 import dev.galacticraft.api.disaster.DisasterQuery;
 import dev.galacticraft.api.disaster.DisasterSnapshot;
 import dev.galacticraft.api.gas.Gases;
-import dev.galacticraft.api.multiblock.MultiVoxelMaster;
 import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
@@ -58,6 +57,7 @@ import dev.galacticraft.mod.content.block.platform.HangarTerminalBlock;
 import dev.galacticraft.mod.content.block.platform.PlatformBlockRole;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprintRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformPadDetector;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
@@ -83,6 +83,7 @@ import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.disaster.DisasterIntensityCategory;
 import dev.galacticraft.mod.disaster.PlanetaryDisasterManager;
 import dev.galacticraft.mod.disaster.PlanetaryDisasterSavedData;
+import dev.galacticraft.mod.disaster.PlatformDefenseHost;
 import dev.galacticraft.mod.disaster.PlatformDefenseRegistry;
 import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.particle.EntityParticleOption;
@@ -160,7 +161,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * auto-detected pad alignment, hologram preview state, and multiblock assembly/disassembly with
  * lossless original-block restoration.
  */
-public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxelMaster, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
+public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCollisionHost, PlatformDefenseHost, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
     public static final int ROCKET_SLOT_COUNT = 8;
 
     private static final String TAG_PAD_NAME = "PadName";
@@ -5627,6 +5628,37 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             return new ItemStack(saved.getBlock());
         }
         return new ItemStack(GCBlocks.HANGAR_TERMINAL);
+    }
+
+    @Override
+    public boolean isDefenseActive() {
+        return this.formed && !this.isRemoved();
+    }
+
+    @Override
+    public @Nullable net.minecraft.world.phys.shapes.VoxelShape resolveProxyVoxelShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos proxyPos) {
+        if (!this.formed) {
+            return null;
+        }
+        dev.galacticraft.api.multiblock.BoundsShape fallback = state.getValue(dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock.SHAPE);
+        if (fallback == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR) {
+            if (level instanceof Level actualLevel) {
+                PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+                BlockPos padCenter = this.getPadCenterPos();
+                if (track != null && padCenter != null) {
+                    double floorTopLocalY = track.sampleFloorTopY(actualLevel.getGameTime());
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(floorTopLocalY, proxyPos.getY() - padCenter.getY());
+                }
+            }
+            return null;
+        }
+        return PlatformCollisionRegistry.getExactVoxelShape(
+                this.platformType,
+                this.platformSize,
+                this.getFacing(),
+                this.getPadCenterPos(),
+                proxyPos
+        );
     }
 
     @Override

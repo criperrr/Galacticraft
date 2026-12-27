@@ -54,6 +54,7 @@ public class GCServerPacketReceivers {
         registerPacket(DispatchUnmannedRocketPayload.TYPE);
         registerPacket(UpdateLaunchControllerPayload.TYPE);
         registerPacket(LandingPadTerminalActionPayload.TYPE);
+        registerPacket(VehiclePadTerminalActionPayload.TYPE);
         registerPacket(SelectPartBuilderConfigPayload.TYPE);
         registerPacket(ResearchTerminalActionPayload.TYPE);
         registerPacket(ResearchMachineActionPayload.TYPE);

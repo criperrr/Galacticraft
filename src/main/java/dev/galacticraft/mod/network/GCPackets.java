@@ -70,6 +70,7 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(DispatchUnmannedRocketPayload.TYPE, DispatchUnmannedRocketPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(UpdateLaunchControllerPayload.TYPE, UpdateLaunchControllerPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(LandingPadTerminalActionPayload.TYPE, LandingPadTerminalActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(VehiclePadTerminalActionPayload.TYPE, VehiclePadTerminalActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SelectPartBuilderConfigPayload.TYPE, SelectPartBuilderConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ResearchTerminalActionPayload.TYPE, ResearchTerminalActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ResearchMachineActionPayload.TYPE, ResearchMachineActionPayload.STREAM_CODEC);
