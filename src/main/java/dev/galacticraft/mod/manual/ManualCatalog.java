@@ -58,6 +58,9 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MULTIBLOCK_LAUNCH_PAD = Constant.id("machines/launch_pad_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_MODULAR_HANGAR = Constant.id("machines/modular_hangar_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_LANDING_PAD = Constant.id("machines/landing_pad_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_VEHICLE_PAD = Constant.id("machines/vehicle_pad_3d");
+    public static final ResourceLocation ENTRY_PLATFORM_ADAPTIVE_UPGRADES = Constant.id("machines/platform_adaptive_upgrades");
+    public static final ResourceLocation ENTRY_FLIGHT_OPS_DATAPAD = Constant.id("lab_log/flight_ops_datapad");
     public static final ResourceLocation ENTRY_PART_WEAR_MAINTENANCE = Constant.id("machines/part_wear_maintenance");
     public static final ResourceLocation ENTRY_MULTIBLOCK_AIRLOCK = Constant.id("machines/airlock_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_SOLAR = Constant.id("machines/solar_panel_3d");
@@ -629,6 +632,24 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.modular_hangar_3d.recipe",
                                 Constant.id("hangar_terminal"),
                                 "manual.galacticraft.entry.modular_hangar_3d.recipe_cap"
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.modular_hangar_3d.h1",
+                                "manual.galacticraft.entry.modular_hangar_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.modular_hangar_3d.tip1",
+                                List.of(
+                                        Constant.id("hangar_terminal"),
+                                        Constant.id("reinforced_launch_pad"),
+                                        Constant.id("platform_upgrade_assembly_mk1"),
+                                        Constant.id("platform_upgrade_safety_mk1")
+                                ),
+                                List.of(
+                                        ENTRY_PLATFORM_ADAPTIVE_UPGRADES,
+                                        ENTRY_MULTIBLOCK_LANDING_PAD,
+                                        ENTRY_MULTIBLOCK_VEHICLE_PAD,
+                                        ENTRY_FLIGHT_OPS_DATAPAD
+                                )
                         )
                 )
         ));
@@ -657,6 +678,198 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.landing_pad_3d.recipe",
                                 Constant.id("landing_pad_terminal"),
                                 "manual.galacticraft.entry.landing_pad_3d.recipe_cap"
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.landing_pad_3d.h1",
+                                "manual.galacticraft.entry.landing_pad_3d.body1",
+                                "info",
+                                "manual.galacticraft.entry.landing_pad_3d.tip1",
+                                List.of(
+                                        Constant.id("landing_pad_terminal"),
+                                        Constant.id("reinforced_launch_pad"),
+                                        Constant.id("platform_upgrade_propellant_mk1"),
+                                        Constant.id("platform_upgrade_telemetry_mk1")
+                                ),
+                                List.of(
+                                        ENTRY_PLATFORM_ADAPTIVE_UPGRADES,
+                                        ENTRY_MULTIBLOCK_MODULAR_HANGAR,
+                                        ENTRY_FLIGHT_OPS_DATAPAD
+                                )
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_VEHICLE_PAD,
+                ManualTab.MACHINES, 2, 15,
+                "manual.galacticraft.entry.vehicle_pad_3d.title",
+                Constant.id("vehicle_pad_terminal"),
+                Optional.empty(),
+                "manual.galacticraft.hint.era1_rocketry",
+                List.of(
+                        Constant.id("vehicle_pad_terminal"),
+                        Constant.id("reinforced_launch_pad")
+                ),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.vehicle_pad_3d.mb_title",
+                                "manual.galacticraft.entry.vehicle_pad_3d.caption",
+                                List.of(
+                                        List.of("PPP ", "PPPV", "PPP ")
+                                ),
+                                orderedPalette(
+                                        "P", Constant.id("reinforced_launch_pad"),
+                                        "V", Constant.id("vehicle_pad_terminal")
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.vehicle_pad_3d.recipe",
+                                Constant.id("vehicle_pad_terminal"),
+                                "manual.galacticraft.entry.vehicle_pad_3d.recipe_cap"
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.vehicle_pad_3d.h1",
+                                "manual.galacticraft.entry.vehicle_pad_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.vehicle_pad_3d.tip1",
+                                List.of(
+                                        Constant.id("vehicle_pad_terminal"),
+                                        Constant.id("platform_upgrade_power_mk2"),
+                                        Constant.id("platform_upgrade_maintenance_mk2"),
+                                        Constant.id("aerospace_repair_kit")
+                                ),
+                                List.of(
+                                        ENTRY_VEHICLES_ASSEMBLY,
+                                        ENTRY_PLATFORM_ADAPTIVE_UPGRADES,
+                                        ENTRY_FLIGHT_OPS_DATAPAD
+                                )
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_PLATFORM_ADAPTIVE_UPGRADES,
+                ManualTab.MACHINES, 1, 16,
+                "manual.galacticraft.entry.platform_adaptive_upgrades.title",
+                Constant.id("platform_upgrade_assembly_mk1"),
+                Optional.empty(),
+                "manual.galacticraft.hint.era1_rocketry",
+                List.of(
+                        Constant.id("platform_upgrade_assembly_mk1"),
+                        Constant.id("platform_upgrade_assembly_mk2"),
+                        Constant.id("platform_upgrade_assembly_mk3"),
+                        Constant.id("platform_upgrade_propellant_mk1"),
+                        Constant.id("platform_upgrade_propellant_mk2"),
+                        Constant.id("platform_upgrade_propellant_mk3"),
+                        Constant.id("platform_upgrade_safety_mk1"),
+                        Constant.id("platform_upgrade_safety_mk2"),
+                        Constant.id("platform_upgrade_safety_mk3"),
+                        Constant.id("platform_upgrade_maintenance_mk1"),
+                        Constant.id("platform_upgrade_maintenance_mk2"),
+                        Constant.id("platform_upgrade_maintenance_mk3"),
+                        Constant.id("platform_upgrade_telemetry_mk1"),
+                        Constant.id("platform_upgrade_telemetry_mk2"),
+                        Constant.id("platform_upgrade_telemetry_mk3"),
+                        Constant.id("platform_upgrade_power_mk1"),
+                        Constant.id("platform_upgrade_power_mk2"),
+                        Constant.id("platform_upgrade_power_mk3")
+                ),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.h1",
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.body1",
+                                "info",
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.tip1",
+                                List.of(
+                                        Constant.id("platform_upgrade_assembly_mk1"),
+                                        Constant.id("platform_upgrade_propellant_mk1"),
+                                        Constant.id("platform_upgrade_safety_mk1"),
+                                        Constant.id("platform_upgrade_maintenance_mk1"),
+                                        Constant.id("platform_upgrade_telemetry_mk1"),
+                                        Constant.id("platform_upgrade_power_mk1")
+                                ),
+                                List.of(
+                                        ENTRY_MULTIBLOCK_MODULAR_HANGAR,
+                                        ENTRY_MULTIBLOCK_LANDING_PAD,
+                                        ENTRY_MULTIBLOCK_VEHICLE_PAD
+                                )
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.h2",
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.body2",
+                                "warn",
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.tip2",
+                                List.of(
+                                        Constant.id("platform_upgrade_assembly_mk3"),
+                                        Constant.id("platform_upgrade_propellant_mk3"),
+                                        Constant.id("platform_upgrade_safety_mk3"),
+                                        Constant.id("platform_upgrade_telemetry_mk3")
+                                ),
+                                List.of(
+                                        ENTRY_PLANETARY_DISASTERS,
+                                        ENTRY_FLIGHT_OPS_DATAPAD
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.recipe1",
+                                Constant.id("platform_upgrade_assembly_mk1"),
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.recipe1_cap"
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.recipe2",
+                                Constant.id("platform_upgrade_safety_mk1"),
+                                "manual.galacticraft.entry.platform_adaptive_upgrades.recipe2_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_FLIGHT_OPS_DATAPAD,
+                ManualTab.LAB_LOG, 5, 30,
+                "manual.galacticraft.entry.flight_ops_datapad.title",
+                Constant.id("datapad_antenna_mk3"),
+                Optional.of(ResearchCatalog.QUANTUM_SUPERCOMPUTING_CORES),
+                "manual.galacticraft.hint.quantum_flight_ops",
+                List.of(
+                        Constant.id("datapad_antenna_mk1"),
+                        Constant.id("datapad_antenna_mk2"),
+                        Constant.id("datapad_antenna_mk3"),
+                        Constant.id("aerospace_manual"),
+                        Constant.id("platform_upgrade_telemetry_mk3")
+                ),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.flight_ops_datapad.h1",
+                                "manual.galacticraft.entry.flight_ops_datapad.body1",
+                                "tip",
+                                "manual.galacticraft.entry.flight_ops_datapad.tip1",
+                                List.of(
+                                        Constant.id("aerospace_manual"),
+                                        Constant.id("datapad_antenna_mk1"),
+                                        Constant.id("datapad_antenna_mk2"),
+                                        Constant.id("datapad_antenna_mk3")
+                                ),
+                                List.of(
+                                        ENTRY_PLATFORM_ADAPTIVE_UPGRADES,
+                                        ENTRY_MULTIBLOCK_MODULAR_HANGAR,
+                                        ENTRY_MULTIBLOCK_LANDING_PAD,
+                                        ENTRY_MULTIBLOCK_VEHICLE_PAD
+                                )
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.flight_ops_datapad.recipe1",
+                                Constant.id("datapad_antenna_mk1"),
+                                "manual.galacticraft.entry.flight_ops_datapad.recipe1_cap"
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.flight_ops_datapad.recipe2",
+                                Constant.id("datapad_antenna_mk2"),
+                                "manual.galacticraft.entry.flight_ops_datapad.recipe2_cap"
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.flight_ops_datapad.recipe3",
+                                Constant.id("datapad_antenna_mk3"),
+                                "manual.galacticraft.entry.flight_ops_datapad.recipe3_cap"
                         )
                 )
         ));
