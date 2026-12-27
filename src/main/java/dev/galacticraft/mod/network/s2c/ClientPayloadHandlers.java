@@ -147,6 +147,8 @@ public final class ClientPayloadHandlers {
         DisasterSyncPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere::onSync;
         DisasterEventVfxPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere::onEventVfx;
         FlightOpsSnapshotPayload.CLIENT_HANDLER = dev.galacticraft.mod.client.gui.screen.manual.ClientFlightOpsState::applySnapshot;
+        OpenElevatorSelectorPayload.CLIENT_HANDLER = payload ->
+                Minecraft.getInstance().setScreen(new dev.galacticraft.mod.client.gui.screen.ElevatorSelectorScreen(payload));
     }
 
     public static void openCelestialScreen(OpenCelestialScreenPayload payload) {

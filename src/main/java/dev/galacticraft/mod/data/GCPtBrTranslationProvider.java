@@ -1055,6 +1055,33 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.recipe.coating.lonsdaleite", "Casco Hiperbárico Lonsdaleíta");
         builder.add("ui.galacticraft.recipe.coating.niobium", "Revestimento C-103 Alta Temp.");
 
+        // Seletor Interativo de Andares do Elevador das Torres (V5x5..V11x11)
+        builder.add("ui.galacticraft.elevator.title", "Controle do Elevador");
+        builder.add("ui.galacticraft.elevator.status.ready", "PRONTO");
+        builder.add("ui.galacticraft.elevator.status.moving", "EM TRÂNSITO");
+        builder.add("ui.galacticraft.elevator.at_floor", "Parado: %s");
+        builder.add("ui.galacticraft.elevator.heading_to", "Indo para: %s");
+        builder.add("ui.galacticraft.elevator.calling", "Chamando elevador para %s...");
+        builder.add("ui.galacticraft.elevator.here", "[VOCÊ]");
+        builder.add("ui.galacticraft.elevator.hint", "Teclas 1-6 | Shift+Clique Chamar");
+        builder.add("ui.galacticraft.elevator.floor.ground", "Térreo");
+        builder.add("ui.galacticraft.elevator.floor.lower_tower", "Torre Inferior");
+        builder.add("ui.galacticraft.elevator.floor.mid_catwalk", "Passarela Média");
+        builder.add("ui.galacticraft.elevator.floor.upper_catwalk", "Passarela Superior");
+        builder.add("ui.galacticraft.elevator.floor.lower_service", "Deck de Serviço Inf.");
+        builder.add("ui.galacticraft.elevator.floor.mid_umbilical", "Deck Umbilical Médio");
+        builder.add("ui.galacticraft.elevator.floor.upper_umbilical", "Deck Umbilical Sup.");
+        builder.add("ui.galacticraft.elevator.floor.crew_access", "Acesso da Tripulação");
+        builder.add("ui.galacticraft.elevator.floor.olm_deck", "Mesa OLM");
+        builder.add("ui.galacticraft.elevator.floor.booster_stage", "Deck do Propulsor");
+        builder.add("ui.galacticraft.elevator.floor.qd_umbilical", "Deck Umbilical QD");
+        builder.add("ui.galacticraft.elevator.floor.upper_stage", "Deck Estágio Superior");
+        builder.add("ui.galacticraft.elevator.floor.chopsticks_deck", "Deck dos Chopsticks");
+        builder.add("ui.galacticraft.elevator.floor.booster_deck", "Integração Propulsor");
+        builder.add("ui.galacticraft.elevator.floor.core_stage", "Deck Estágio Central");
+        builder.add("ui.galacticraft.elevator.floor.sky_crane_deck", "Deck da Ponte Aérea");
+        builder.add("ui.galacticraft.elevator.floor.top_deck", "Deck Superior");
+
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);
     }

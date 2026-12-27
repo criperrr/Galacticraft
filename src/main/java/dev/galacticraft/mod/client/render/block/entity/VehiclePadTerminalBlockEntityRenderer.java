@@ -119,6 +119,20 @@ public class VehiclePadTerminalBlockEntityRenderer implements BlockEntityRendere
             return true;
         });
 
+        this.modelRenderer.renderIntegratedUpgrades(
+                blockEntity.getRuntimeModelKey(),
+                blockEntity.getUpgradeSlotCount(),
+                blockEntity::getUpgradeSlot,
+                level,
+                padCenter,
+                blockEntity.getPadFacing(),
+                seconds,
+                partialTick,
+                poseStack,
+                bufferSource,
+                light
+        );
+
         this.modelRenderer.renderPerimeterIoPorts(blockEntity.getIoPorts(), poseStack, bufferSource);
         poseStack.popPose();
     }

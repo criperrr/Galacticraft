@@ -113,6 +113,19 @@ public class LandingPadTerminalBlockEntityRenderer implements BlockEntityRendere
             poseStack.scale(xzScale, 1.0F, xzScale);
         }
         this.modelRenderer.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, null);
+        this.modelRenderer.renderIntegratedUpgrades(
+                blockEntity.getRuntimeModelKey(),
+                blockEntity.getUpgradeSlotCount(),
+                blockEntity::getUpgradeSlot,
+                level,
+                padCenter,
+                blockEntity.getPadFacing(),
+                seconds,
+                partialTick,
+                poseStack,
+                bufferSource,
+                light
+        );
         poseStack.popPose();
 
         this.modelRenderer.renderPerimeterIoPorts(blockEntity.getIoPorts(), poseStack, bufferSource);

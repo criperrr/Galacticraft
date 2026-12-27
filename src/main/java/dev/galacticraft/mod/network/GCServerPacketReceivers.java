@@ -76,6 +76,7 @@ public class GCServerPacketReceivers {
         registerPacket(RcsThrustPayload.TYPE);
         registerPacket(SensorMachineTelemetryProbePayload.TYPE);
         registerPacket(FlightOpsActionPayload.TYPE);
+        registerPacket(SelectElevatorFloorPayload.TYPE);
     }
 
     public static <P extends C2SPayload> void registerPacket(CustomPacketPayload.Type<P> type) {

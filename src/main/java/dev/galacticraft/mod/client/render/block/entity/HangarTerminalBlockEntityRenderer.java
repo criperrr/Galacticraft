@@ -34,6 +34,8 @@ import dev.galacticraft.mod.client.render.platform.PlatformModelLoader;
 import dev.galacticraft.mod.client.render.platform.PlatformRuntimeModel;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
+import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -76,6 +78,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     private final float[] animRotScratch = new float[3];
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
+    private float elevatorCabDeltaYOverride = Float.NaN;
 
     public HangarTerminalBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -112,7 +115,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             return;
         }
 
-        PlatformRuntimeModel model = PlatformModelLoader.INSTANCE.getModel(size.modelKey(type));
+        String modelKey = size.modelKey(type);
+        PlatformRuntimeModel model = PlatformModelLoader.INSTANCE.getModel(modelKey);
         if (model == null) {
             return;
         }
@@ -136,6 +140,14 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         int offsetY = padCenter.getY() - terminalPos.getY();
         int offsetZ = padCenter.getZ() - terminalPos.getZ();
 
+        PlatformCollisionRegistry.ElevatorTrack elevatorTrack = PlatformCollisionRegistry.getElevatorTrack(type, size);
+        if (elevatorTrack != null) {
+            double floorTopY = blockEntity.getInterpolatedElevatorFloorTopY(partialTick);
+            this.elevatorCabDeltaYOverride = (float) (floorTopY - elevatorTrack.originY() - PlatformCollisionRegistry.ELEVATOR_DECK_TOP_OFFSET);
+        } else {
+            this.elevatorCabDeltaYOverride = Float.NaN;
+        }
+
         poseStack.pushPose();
         poseStack.translate(offsetX + 0.5F, offsetY, offsetZ + 0.5F);
 
@@ -145,12 +157,11 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         }
 
         this.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, 255, 255, 255, 255, false);
+        this.elevatorCabDeltaYOverride = Float.NaN;
 
         PlatformBlueprint blueprint = blockEntity.getActiveBlueprint();
         this.renderPerimeterIoPorts(blueprint.ioPorts(), poseStack, bufferSource);
-        // Legacy side-wing 3D upgrade placeholders disabled per user direction:
-        // upgrades are installed via internal Terminal HUD slots and will receive bespoke
-        // distributed platform-integrated 3D models during the dedicated visual/3D reform pass.
+        this.renderIntegratedUpgrades(blockEntity, modelKey, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
 
         poseStack.popPose();
     }
@@ -260,10 +271,9 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         }
     }
 
-    private void renderWingUpgrades(
+    private void renderIntegratedUpgrades(
             HangarTerminalBlockEntity blockEntity,
-            PlatformBlueprint blueprint,
-            PlatformSize size,
+            String platformModelKey,
             Level level,
             BlockPos padCenter,
             double seconds,
@@ -272,13 +282,11 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             MultiBufferSource bufferSource,
             int fallbackLight
     ) {
-        List<BlockPos> localSockets = blueprint.socketLocalPositions();
-        int count = Math.min(localSockets.size(), blockEntity.getUpgradeSlotCount());
+        int count = blockEntity.getUpgradeSlotCount();
         if (count <= 0) {
             return;
         }
 
-        float sizeScale = adaptiveScaleForSize(size);
         Direction facing = blockEntity.getFacing();
 
         for (int i = 0; i < count; i++) {
@@ -292,29 +300,39 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                 continue;
             }
 
-            PlatformRuntimeModel upgradeModel = PlatformModelLoader.INSTANCE.getModel(family.modelKey(tier));
+            PlatformUpgradeAnchorRegistry.UpgradeAnchor anchor = PlatformUpgradeAnchorRegistry.get(platformModelKey, family);
+            if (anchor == null) {
+                continue;
+            }
+
+            PlatformRuntimeModel upgradeModel = PlatformModelLoader.INSTANCE.getModel(anchor.resolveModelKey(family, tier));
             if (upgradeModel == null) {
                 continue;
             }
 
-            BlockPos localSocket = localSockets.get(i);
-            int socketLight = fallbackLight;
+            int anchorLight = fallbackLight;
             if (level != null) {
-                BlockPos worldSocket = PlatformBlueprint.toWorldPos(padCenter, facing, localSocket);
-                socketLight = LevelRenderer.getLightColor(level, worldSocket.above());
+                BlockPos localBlock = new BlockPos(
+                        Mth.floor(anchor.xBlocks()),
+                        Math.max(1, Mth.ceil(anchor.yBlocks() + 0.5F)),
+                        Mth.floor(anchor.zBlocks())
+                );
+                BlockPos worldAnchor = PlatformBlueprint.toWorldPos(padCenter, facing, localBlock);
+                anchorLight = LevelRenderer.getLightColor(level, worldAnchor);
             }
 
             poseStack.pushPose();
-            // Mount flush atop the 14px (0.875b) PlatformUpgradeSocketBlock pedestal
-            poseStack.translate(localSocket.getX(), localSocket.getY() + 0.875F, localSocket.getZ());
-
-            // Orient the open upgrade boom/arm toward pad center (0,0,0)
-            float socketYaw = localSocket.getX() < 0 ? -90.0F : 90.0F;
-            poseStack.mulPose(Axis.YP.rotationDegrees(socketYaw));
+            poseStack.translate(anchor.xBlocks(), anchor.yBlocks(), anchor.zBlocks());
+            if (anchor.yawDeg() != 0.0F) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(anchor.yawDeg()));
+            }
+            float s = anchor.scale();
 
             if (slot.isOperational()) {
-                poseStack.scale(sizeScale, sizeScale, sizeScale);
-                this.renderRuntimeModel(upgradeModel, seconds, poseStack, bufferSource, socketLight, 255, 255, 255, 255, false);
+                if (s != 1.0F) {
+                    poseStack.scale(s, s, s);
+                }
+                this.renderRuntimeModel(upgradeModel, seconds, poseStack, bufferSource, anchorLight, 255, 255, 255, 255, false);
             } else {
                 float total = Math.max(1.0F, (float) slot.workTotalTicks());
                 float rawFraction = Mth.clamp(((float) slot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
@@ -322,11 +340,11 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                 float buildHeight = removing ? Math.max(0.08F, 1.0F - rawFraction) : Math.max(0.08F, rawFraction);
 
                 poseStack.pushPose();
-                poseStack.scale(sizeScale, sizeScale * buildHeight, sizeScale);
+                poseStack.scale(s, s * buildHeight, s);
                 int tintR = removing ? 255 : 120;
                 int tintG = removing ? 185 : 230;
                 int tintB = removing ? 75 : 255;
-                this.renderRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, socketLight, tintR, tintG, tintB, 195, true);
+                this.renderRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, anchorLight, tintR, tintG, tintB, 195, true);
                 poseStack.popPose();
 
                 this.renderWorkProgressBar(poseStack, bufferSource, rawFraction, removing);
@@ -385,14 +403,17 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         PlatformRuntimeModel.Bone bone = model.bones()[boneIndex];
         int[] children = model.childIndices(boneIndex);
 
-        boolean needsTransform = bone.hasOriginOffset || bone.hasRestRotation || bone.hasAnimPos || bone.hasAnimRot;
+        boolean isInteractiveElevator = "elevator_cab".equals(bone.name) && !Float.isNaN(this.elevatorCabDeltaYOverride);
+        boolean needsTransform = bone.hasOriginOffset || bone.hasRestRotation || bone.hasAnimPos || bone.hasAnimRot || isInteractiveElevator;
         if (needsTransform) {
             poseStack.pushPose();
 
             float tx = bone.originX;
             float ty = bone.originY;
             float tz = bone.originZ;
-            if (bone.hasAnimPos) {
+            if (isInteractiveElevator) {
+                ty += this.elevatorCabDeltaYOverride;
+            } else if (bone.hasAnimPos) {
                 bone.samplePosition(animTime, duration, this.animPosScratch);
                 tx += this.animPosScratch[0];
                 ty += this.animPosScratch[1];

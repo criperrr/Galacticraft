@@ -3070,6 +3070,33 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.part_wear.tip1", "Use the Aerospace Repair Kit in the field (+40% up to 85% cap) and restore any worn part from all 4 domains back to 100% NOMINAL on the Aerospace Refurbishment Bench.");
         this.add("manual.galacticraft.entry.part_wear.craft_kit", "Aerospace Repair Kit");
         this.add("manual.galacticraft.entry.part_wear.craft_kit_cap", "8 field charges, rechargeable on an anvil with Compressed Aluminum, Steel, or Tin.");
+
+        // Interactive Tower Elevator Floor Selector (V5x5..V11x11)
+        this.add("ui.galacticraft.elevator.title", "Elevator Control");
+        this.add("ui.galacticraft.elevator.status.ready", "READY");
+        this.add("ui.galacticraft.elevator.status.moving", "IN TRANSIT");
+        this.add("ui.galacticraft.elevator.at_floor", "Docked: %s");
+        this.add("ui.galacticraft.elevator.heading_to", "Heading to: %s");
+        this.add("ui.galacticraft.elevator.calling", "Calling elevator to %s...");
+        this.add("ui.galacticraft.elevator.here", "[YOU]");
+        this.add("ui.galacticraft.elevator.hint", "1-6 Hotkey | Shift+Click Quick Call");
+        this.add("ui.galacticraft.elevator.floor.ground", "Ground Deck");
+        this.add("ui.galacticraft.elevator.floor.lower_tower", "Lower Tower");
+        this.add("ui.galacticraft.elevator.floor.mid_catwalk", "Mid Catwalk");
+        this.add("ui.galacticraft.elevator.floor.upper_catwalk", "Upper Catwalk");
+        this.add("ui.galacticraft.elevator.floor.lower_service", "Lower Service Deck");
+        this.add("ui.galacticraft.elevator.floor.mid_umbilical", "Mid Umbilical Deck");
+        this.add("ui.galacticraft.elevator.floor.upper_umbilical", "Upper Umbilical Deck");
+        this.add("ui.galacticraft.elevator.floor.crew_access", "Crew Access Arm");
+        this.add("ui.galacticraft.elevator.floor.olm_deck", "OLM Launch Table");
+        this.add("ui.galacticraft.elevator.floor.booster_stage", "Booster Stage Deck");
+        this.add("ui.galacticraft.elevator.floor.qd_umbilical", "QD Umbilical Deck");
+        this.add("ui.galacticraft.elevator.floor.upper_stage", "Upper Stage Deck");
+        this.add("ui.galacticraft.elevator.floor.chopsticks_deck", "Chopsticks Catch Deck");
+        this.add("ui.galacticraft.elevator.floor.booster_deck", "Booster Integration");
+        this.add("ui.galacticraft.elevator.floor.core_stage", "Core Stage Deck");
+        this.add("ui.galacticraft.elevator.floor.sky_crane_deck", "Sky-Crane Crown Deck");
+        this.add("ui.galacticraft.elevator.floor.top_deck", "Top Deck");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

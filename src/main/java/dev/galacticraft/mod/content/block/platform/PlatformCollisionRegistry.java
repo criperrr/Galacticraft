@@ -132,10 +132,20 @@ public final class PlatformCollisionRegistry {
     }
 
     /**
+     * Named walkable floor stop served by a tower elevator (floor top surface Y in local platform blocks).
+     */
+    public record ElevatorStop(String id, double floorTopLocalY) {
+    }
+
+    /**
+     * Smooth deterministic travel speed for interactive tower elevators (blocks per tick = 4.4 blocks/sec).
+     */
+    public static final double ELEVATOR_SPEED_BLOCKS_PER_TICK = 0.22D;
+
+    /**
      * Exact vertical elevator cabin track matching the animated {@code elevator_cab} bone
-     * in {@code platform_runtime/*.json} (including cyclic Catmull-Rom interpolation) so the
-     * server and client synchronize walkable {@link BoundsShape#ELEVATOR_FLOOR} proxies with
-     * sub-pixel precision.
+     * in {@code platform_runtime/*.json} (including cyclic Catmull-Rom interpolation) plus
+     * named walkable tower floor {@link ElevatorStop}s for interactive floor selection.
      */
     public record ElevatorTrack(
             double originX,
@@ -146,8 +156,26 @@ public final class PlatformCollisionRegistry {
             double minFootprintZ,
             double maxFootprintZ,
             double duration,
-            double[][] timeAndDeltaY
+            double[][] timeAndDeltaY,
+            List<ElevatorStop> stops,
+            String shaftDir,
+            double doorWidth
     ) {
+        public ElevatorTrack(
+                double originX,
+                double originY,
+                double originZ,
+                double minFootprintX,
+                double maxFootprintX,
+                double minFootprintZ,
+                double maxFootprintZ,
+                double duration,
+                double[][] timeAndDeltaY
+        ) {
+            this(originX, originY, originZ, minFootprintX, maxFootprintX, minFootprintZ, maxFootprintZ,
+                    duration, timeAndDeltaY, defaultStopsForTrack(originY, timeAndDeltaY), "north", 1.4375D);
+        }
+
         public ElevatorTrack(
                 double originX,
                 double originY,
@@ -156,6 +184,67 @@ public final class PlatformCollisionRegistry {
                 double[][] timeAndDeltaY
         ) {
             this(originX, originY, originZ, -1.1, 1.1, -1.1, 1.1, duration, timeAndDeltaY);
+        }
+
+        private static List<ElevatorStop> defaultStopsForTrack(double originY, double[][] timeAndDeltaY) {
+            double groundY = originY + ELEVATOR_DECK_TOP_OFFSET;
+            double maxDelta = 0.0D;
+            for (double[] kf : timeAndDeltaY) {
+                if (kf[1] > maxDelta) {
+                    maxDelta = kf[1];
+                }
+            }
+            if (maxDelta <= 0.5D) {
+                return List.of(new ElevatorStop("ground", groundY));
+            }
+            return List.of(
+                    new ElevatorStop("ground", groundY),
+                    new ElevatorStop("top_deck", groundY + maxDelta)
+            );
+        }
+
+        public int stopCount() {
+            return this.stops.size();
+        }
+
+        public ElevatorStop getStop(int index) {
+            if (this.stops.isEmpty()) {
+                return new ElevatorStop("ground", this.originY + ELEVATOR_DECK_TOP_OFFSET);
+            }
+            int clamped = Math.max(0, Math.min(index, this.stops.size() - 1));
+            return this.stops.get(clamped);
+        }
+
+        public int nearestStopIndex(double localY) {
+            if (this.stops.isEmpty()) {
+                return 0;
+            }
+            int best = 0;
+            double bestDist = Double.MAX_VALUE;
+            for (int i = 0; i < this.stops.size(); i++) {
+                double dist = Math.abs(this.stops.get(i).floorTopLocalY() - localY);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        public double maxFloorTopY() {
+            double maxY = this.originY + ELEVATOR_DECK_TOP_OFFSET;
+            for (ElevatorStop stop : this.stops) {
+                if (stop.floorTopLocalY() > maxY) {
+                    maxY = stop.floorTopLocalY();
+                }
+            }
+            for (double[] kf : this.timeAndDeltaY) {
+                double y = this.originY + kf[1] + ELEVATOR_DECK_TOP_OFFSET;
+                if (y > maxY) {
+                    maxY = y;
+                }
+            }
+            return maxY;
         }
 
         public double sampleY(long gameTime) {
@@ -544,7 +633,22 @@ public final class PlatformCollisionRegistry {
             kfs[i][0] = pair.get(0).getAsDouble();
             kfs[i][1] = pair.get(1).getAsDouble();
         }
-        return new ElevatorTrack(ox, oy, oz, minFx, maxFx, minFz, maxFz, dur, kfs);
+        String shaftDir = elevObj.has("shaft_dir") ? elevObj.get("shaft_dir").getAsString() : "north";
+        double doorWidth = elevObj.has("door_width") ? elevObj.get("door_width").getAsDouble() : 1.4375D;
+        List<ElevatorStop> stops = new ArrayList<>();
+        if (elevObj.has("stops") && elevObj.get("stops").isJsonArray()) {
+            JsonArray stopsArr = elevObj.getAsJsonArray("stops");
+            for (int i = 0; i < stopsArr.size(); i++) {
+                JsonObject sObj = stopsArr.get(i).getAsJsonObject();
+                String sid = sObj.has("id") ? sObj.get("id").getAsString() : ("floor_" + i);
+                double sy = sObj.get("y").getAsDouble();
+                stops.add(new ElevatorStop(sid, sy));
+            }
+        }
+        if (stops.isEmpty()) {
+            return new ElevatorTrack(ox, oy, oz, minFx, maxFx, minFz, maxFz, dur, kfs);
+        }
+        return new ElevatorTrack(ox, oy, oz, minFx, maxFx, minFz, maxFz, dur, kfs, List.copyOf(stops), shaftDir, doorWidth);
     }
 
     private static VoxelShape[] buildRotatedShapes(

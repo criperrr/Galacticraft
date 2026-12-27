@@ -172,6 +172,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private static final String TAG_AXIS_GUIDE_ENABLED = "AxisGuideEnabled";
     private static final String TAG_PREVIEW_LAYER_Y = "PreviewLayerY";
     private static final String TAG_FORMED = "Formed";
+    private static final String TAG_ELEVATOR_CURRENT_STOP = "ElevatorCurrentStop";
+    private static final String TAG_ELEVATOR_TARGET_STOP = "ElevatorTargetStop";
+    private static final String TAG_ELEVATOR_LOCAL_Y = "ElevatorLocalY";
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
     private static final String TAG_DETECTED_PAD_SPAN = "DetectedPadSpan";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
@@ -307,6 +310,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private final List<BlockPos> activeElevatorProxies = new ArrayList<>();
     private int lastElevatorBlockY = Integer.MIN_VALUE;
     private double lastElevatorWorldY = Double.NaN;
+    private int elevatorCurrentStopIndex = 0;
+    private int elevatorTargetStopIndex = 0;
+    private double elevatorCurrentLocalY = 1.0D;
+    private double elevatorPrevLocalY = 1.0D;
+    private boolean elevatorInitialized = false;
     private final SimpleContainer rocketSlots = new SimpleContainer(ROCKET_SLOT_COUNT) {
         @Override
         public int getMaxStackSize() {
@@ -2731,15 +2739,115 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         );
     }
 
+    public int getElevatorCurrentStopIndex() {
+        return this.elevatorCurrentStopIndex;
+    }
+
+    public int getElevatorTargetStopIndex() {
+        return this.elevatorTargetStopIndex;
+    }
+
+    public double getElevatorCurrentLocalY() {
+        return this.elevatorCurrentLocalY;
+    }
+
+    public double getElevatorPrevLocalY() {
+        return this.elevatorPrevLocalY;
+    }
+
+    public boolean isElevatorMoving() {
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null || !this.elevatorInitialized) {
+            return false;
+        }
+        double targetY = track.getStop(this.elevatorTargetStopIndex).floorTopLocalY();
+        return Math.abs(targetY - this.elevatorCurrentLocalY) > 1.0E-4D;
+    }
+
+    public double getInterpolatedElevatorFloorTopY(float partialTick) {
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null) {
+            return 1.0D;
+        }
+        this.ensureElevatorInitialized(track);
+        return net.minecraft.util.Mth.lerp(partialTick, this.elevatorPrevLocalY, this.elevatorCurrentLocalY);
+    }
+
     /**
-     * Server-side ticker that synchronizes walkable {@link dev.galacticraft.api.multiblock.BoundsShape#ELEVATOR_FLOOR}
-     * collision proxies with the animated tower elevator cabin and smoothly carries standing entities.
+     * Commands this tower's interactive elevator to travel smoothly to {@code targetStopIndex}.
+     */
+    public boolean commandElevatorFloor(int targetStopIndex) {
+        if (!this.formed || this.tearingDown) {
+            return false;
+        }
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null || targetStopIndex < 0 || targetStopIndex >= track.stopCount()) {
+            return false;
+        }
+        this.ensureElevatorInitialized(track);
+        this.elevatorTargetStopIndex = targetStopIndex;
+        this.setChanged();
+        this.sync();
+        return true;
+    }
+
+    private void ensureElevatorInitialized(PlatformCollisionRegistry.ElevatorTrack track) {
+        int maxIdx = Math.max(0, track.stopCount() - 1);
+        this.elevatorCurrentStopIndex = net.minecraft.util.Mth.clamp(this.elevatorCurrentStopIndex, 0, maxIdx);
+        this.elevatorTargetStopIndex = net.minecraft.util.Mth.clamp(this.elevatorTargetStopIndex, 0, maxIdx);
+        if (!this.elevatorInitialized) {
+            double startY = track.getStop(this.elevatorCurrentStopIndex).floorTopLocalY();
+            this.elevatorCurrentLocalY = startY;
+            this.elevatorPrevLocalY = startY;
+            this.elevatorInitialized = true;
+        }
+    }
+
+    private void advanceElevatorStep(Level level, PlatformCollisionRegistry.ElevatorTrack track, boolean serverSide) {
+        this.ensureElevatorInitialized(track);
+        this.elevatorPrevLocalY = this.elevatorCurrentLocalY;
+        double targetY = track.getStop(this.elevatorTargetStopIndex).floorTopLocalY();
+        double diff = targetY - this.elevatorCurrentLocalY;
+        if (Math.abs(diff) <= PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK) {
+            boolean justArrived = Math.abs(diff) > 1.0E-4D || this.elevatorCurrentStopIndex != this.elevatorTargetStopIndex;
+            this.elevatorCurrentLocalY = targetY;
+            this.elevatorCurrentStopIndex = this.elevatorTargetStopIndex;
+            if (serverSide && justArrived) {
+                BlockPos padCenter = this.getPadCenterPos();
+                if (padCenter != null) {
+                    BlockPos cabPos = BlockPos.containing(
+                            padCenter.getX() + 0.5D + track.originX(),
+                            padCenter.getY() + targetY + 1.0D,
+                            padCenter.getZ() + 0.5D + track.originZ()
+                    );
+                    level.playSound(null, cabPos, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 0.55F, 1.35F);
+                }
+                this.setChanged();
+                this.sync();
+            }
+        } else {
+            this.elevatorCurrentLocalY += Math.signum(diff) * PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK;
+            this.elevatorCurrentStopIndex = track.nearestStopIndex(this.elevatorCurrentLocalY);
+        }
+    }
+
+    /**
+     * Client-side ticker that advances the interactive tower elevator deterministically in lockstep
+     * with the server and smoothly carries the standing local player.
      */
     public static void clientTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
         if (!level.isClientSide || !terminal.formed || terminal.tearingDown) {
             return;
         }
-        terminal.tickElevatorRiders(level, true);
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
+                terminal.platformType,
+                terminal.platformSize
+        );
+        if (track == null) {
+            return;
+        }
+        terminal.advanceElevatorStep(level, track, false);
+        terminal.tickElevatorRiders(level, track, true);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
@@ -2771,9 +2879,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             return;
         }
 
+        terminal.advanceElevatorStep(level, track, true);
+
         BlockPos padCenter = terminal.getPadCenterPos();
         Direction facing = terminal.getFacing();
-        double floorTopLocalY = track.sampleFloorTopY(level.getGameTime());
+        double floorTopLocalY = terminal.elevatorCurrentLocalY;
         int floorBlockY = net.minecraft.util.Mth.floor(floorTopLocalY - 1.0E-4);
         boolean includeLowerSafetyLayer = (floorTopLocalY - floorBlockY) < 0.35 && floorBlockY >= 1;
         int proxyLayerKey = (floorBlockY << 1) | (includeLowerSafetyLayer ? 1 : 0);
@@ -2826,29 +2936,21 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             terminal.lastElevatorBlockY = proxyLayerKey;
         }
 
-        terminal.tickElevatorRiders(level, false);
+        terminal.tickElevatorRiders(level, track, false);
     }
 
     /**
-     * Synchronizes entity positions with the moving {@code elevator_cab} deck on both client
-     * ({@code LocalPlayer} movement physics) and server (non-player entities + anti-cheat reset for
-     * {@link ServerPlayer}) using the exact same Catmull-Rom track and clock as the BER.
+     * Synchronizes entity positions with the moving interactive {@code elevator_cab} deck on both
+     * client ({@code LocalPlayer} movement physics) and server (non-player entities + anti-cheat
+     * reset for {@link ServerPlayer}) in lockstep with the BER.
      */
-    private void tickElevatorRiders(Level level, boolean clientSide) {
-        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
-                this.platformType,
-                this.platformSize
-        );
-        if (track == null) {
-            return;
-        }
+    private void tickElevatorRiders(Level level, PlatformCollisionRegistry.ElevatorTrack track, boolean clientSide) {
         BlockPos padCenter = this.getPadCenterPos();
         if (padCenter == null) {
             return;
         }
-        long gameTime = level.getGameTime();
-        double prevFloorTop = padCenter.getY() + track.sampleFloorTopY(Math.max(0L, gameTime - 1L));
-        double currFloorTop = padCenter.getY() + track.sampleFloorTopY(gameTime);
+        double prevFloorTop = padCenter.getY() + this.elevatorPrevLocalY;
+        double currFloorTop = padCenter.getY() + this.elevatorCurrentLocalY;
         double deltaY = currFloorTop - prevFloorTop;
         if (Math.abs(deltaY) > 1.5) {
             this.lastElevatorWorldY = currFloorTop;
@@ -5533,6 +5635,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.activeElevatorProxies.clear();
             this.lastElevatorBlockY = Integer.MIN_VALUE;
             this.lastElevatorWorldY = Double.NaN;
+            this.elevatorCurrentStopIndex = 0;
+            this.elevatorTargetStopIndex = 0;
+            this.elevatorCurrentLocalY = 1.0D;
+            this.elevatorPrevLocalY = 1.0D;
+            this.elevatorInitialized = false;
             this.savedBlocks.clear();
             this.formed = false;
             if (this.level instanceof ServerLevel serverLevel) {
@@ -5585,8 +5692,59 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
 
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
-        // Only the HangarTerminalBlock console opens the platform menu; structural proxy blocks
-        // pass interaction through so future platform machines and normal interactions work unimpeded.
+        if (!this.formed || this.tearingDown) {
+            return InteractionResult.PASS;
+        }
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null || track.stopCount() <= 1) {
+            return InteractionResult.PASS;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return InteractionResult.PASS;
+        }
+        net.minecraft.world.phys.AABB elevatorInteractZone = track.worldFootprintAabb(
+                padCenter,
+                this.getFacing(),
+                padCenter.getY() - 1.0D,
+                padCenter.getY() + track.maxFloorTopY() + 5.0D
+        ).inflate(2.5D, 0.5D, 2.5D);
+        net.minecraft.world.phys.Vec3 proxyCenter = net.minecraft.world.phys.Vec3.atCenterOf(proxyPos);
+        if (!elevatorInteractZone.contains(proxyCenter) && !player.getBoundingBox().intersects(elevatorInteractZone)) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            this.ensureElevatorInitialized(track);
+            int playerStop = track.nearestStopIndex(player.getY() - padCenter.getY());
+            // Hybrid UX: Shift+Right-Click when elevator is away immediately calls it to player's current floor
+            if (player.isShiftKeyDown() && playerStop != this.elevatorTargetStopIndex) {
+                this.commandElevatorFloor(playerStop);
+                level.playSound(null, proxyPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7F, 1.15F);
+                PlatformCollisionRegistry.ElevatorStop stop = track.getStop(playerStop);
+                player.displayClientMessage(
+                        Component.translatable(
+                                "ui.galacticraft.elevator.calling",
+                                Component.translatable("ui.galacticraft.elevator.floor." + stop.id())
+                        ),
+                        true
+                );
+                return InteractionResult.CONSUME;
+            }
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(
+                    serverPlayer,
+                    new dev.galacticraft.mod.network.s2c.OpenElevatorSelectorPayload(
+                            this.worldPosition,
+                            this.platformSize.modelKey(this.platformType),
+                            this.elevatorCurrentStopIndex,
+                            this.elevatorTargetStopIndex,
+                            playerStop
+                    )
+            );
+            return InteractionResult.CONSUME;
+        }
         return InteractionResult.PASS;
     }
 
@@ -5642,13 +5800,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
         dev.galacticraft.api.multiblock.BoundsShape fallback = state.getValue(dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock.SHAPE);
         if (fallback == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR) {
-            if (level instanceof Level actualLevel) {
-                PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
-                BlockPos padCenter = this.getPadCenterPos();
-                if (track != null && padCenter != null) {
-                    double floorTopLocalY = track.sampleFloorTopY(actualLevel.getGameTime());
-                    return PlatformCollisionRegistry.buildElevatorFloorShape(floorTopLocalY, proxyPos.getY() - padCenter.getY());
-                }
+            PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+            BlockPos padCenter = this.getPadCenterPos();
+            if (track != null && padCenter != null) {
+                this.ensureElevatorInitialized(track);
+                return PlatformCollisionRegistry.buildElevatorFloorShape(this.elevatorCurrentLocalY, proxyPos.getY() - padCenter.getY());
             }
             return null;
         }
@@ -5697,6 +5853,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         tag.putBoolean(TAG_AXIS_GUIDE_ENABLED, this.axisGuideEnabled);
         tag.putInt(TAG_PREVIEW_LAYER_Y, this.previewLayerY);
         tag.putBoolean(TAG_FORMED, this.formed);
+        tag.putInt(TAG_ELEVATOR_CURRENT_STOP, this.elevatorCurrentStopIndex);
+        tag.putInt(TAG_ELEVATOR_TARGET_STOP, this.elevatorTargetStopIndex);
+        tag.putDouble(TAG_ELEVATOR_LOCAL_Y, this.elevatorCurrentLocalY);
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
         tag.putInt(TAG_DETECTED_PAD_SPAN, this.detectedPadSpan);
         tag.putInt(TAG_INSTALLED_UPGRADE_MASK, this.installedUpgradeMask);
@@ -5877,6 +6036,18 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         this.previewLayerY = tag.contains(TAG_PREVIEW_LAYER_Y) ? tag.getInt(TAG_PREVIEW_LAYER_Y) : -1;
         this.clampPreviewLayerY();
         this.formed = tag.getBoolean(TAG_FORMED);
+        if (tag.contains(TAG_ELEVATOR_CURRENT_STOP, Tag.TAG_INT)) {
+            this.elevatorCurrentStopIndex = tag.getInt(TAG_ELEVATOR_CURRENT_STOP);
+            this.elevatorTargetStopIndex = tag.getInt(TAG_ELEVATOR_TARGET_STOP);
+            double syncedY = tag.getDouble(TAG_ELEVATOR_LOCAL_Y);
+            if (Double.isFinite(syncedY) && syncedY >= 0.5D) {
+                if (!this.elevatorInitialized || Math.abs(this.elevatorCurrentLocalY - syncedY) > 0.65D) {
+                    this.elevatorPrevLocalY = syncedY;
+                }
+                this.elevatorCurrentLocalY = syncedY;
+                this.elevatorInitialized = true;
+            }
+        }
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {
             this.padCenterOffset = BlockPos.of(tag.getLong(TAG_PAD_CENTER_OFFSET));
         } else {

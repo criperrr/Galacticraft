@@ -26,9 +26,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.galacticraft.api.platform.PlatformIoPortType;
+import dev.galacticraft.api.platform.PlatformUpgradeFamily;
+import dev.galacticraft.api.platform.PlatformUpgradeTier;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -36,11 +41,14 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 
 /**
@@ -71,6 +79,22 @@ public final class PlatformRuntimeModelRenderer {
             int light,
             @Nullable Predicate<String> animateBonePredicate
     ) {
+        this.renderTintedRuntimeModel(model, seconds, poseStack, bufferSource, light, 255, 255, 255, 255, false, animateBonePredicate);
+    }
+
+    public void renderTintedRuntimeModel(
+            PlatformRuntimeModel model,
+            double seconds,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int light,
+            int r,
+            int g,
+            int b,
+            int a,
+            boolean forceTranslucent,
+            @Nullable Predicate<String> animateBonePredicate
+    ) {
         float duration = model.duration();
         float animTime = 0.0F;
         if (duration > 0.0F) {
@@ -82,23 +106,105 @@ public final class PlatformRuntimeModelRenderer {
 
         int[] roots = model.rootBoneIndices();
 
-        VertexConsumer opaqueConsumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(model.texture()));
+        RenderType baseType = forceTranslucent
+                ? RenderType.entityTranslucent(model.texture())
+                : RenderType.entityCutoutNoCull(model.texture());
+        VertexConsumer opaqueConsumer = bufferSource.getBuffer(baseType);
         for (int i = 0; i < roots.length; i++) {
-            this.renderBoneTree(model, roots[i], animTime, duration, poseStack, opaqueConsumer, light, OverlayTexture.NO_OVERLAY, PASS_OPAQUE, animateBonePredicate);
+            this.renderBoneTree(model, roots[i], animTime, duration, poseStack, opaqueConsumer, light, OverlayTexture.NO_OVERLAY, PASS_OPAQUE, r, g, b, a, animateBonePredicate);
         }
 
         if (model.hasTranslucentQuads()) {
             VertexConsumer translucentConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(model.texture()));
             for (int i = 0; i < roots.length; i++) {
-                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, translucentConsumer, light, OverlayTexture.NO_OVERLAY, PASS_TRANSLUCENT, animateBonePredicate);
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, translucentConsumer, light, OverlayTexture.NO_OVERLAY, PASS_TRANSLUCENT, r, g, b, a, animateBonePredicate);
             }
         }
 
         if (model.hasEmissiveQuads()) {
-            VertexConsumer emissiveConsumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(model.texture()));
+            VertexConsumer emissiveConsumer = bufferSource.getBuffer(
+                    forceTranslucent ? RenderType.entityTranslucent(model.texture()) : RenderType.entityCutoutNoCull(model.texture())
+            );
             for (int i = 0; i < roots.length; i++) {
-                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, emissiveConsumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, PASS_EMISSIVE, animateBonePredicate);
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, emissiveConsumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, PASS_EMISSIVE, r, g, b, a, animateBonePredicate);
             }
+        }
+    }
+
+    /**
+     * Renders installed adaptive upgrades directly on the platform's built-in architectural hardpoints
+     * (using class-tailored models from {@link PlatformUpgradeAnchorRegistry}) with multi-point
+     * world lightmap sampling and translucent holographic build/remove animation.
+     */
+    public void renderIntegratedUpgrades(
+            String platformModelKey,
+            int slotCount,
+            IntFunction<@Nullable PlatformUpgradeSlotState> slotGetter,
+            @Nullable Level level,
+            BlockPos padCenter,
+            @Nullable Direction facing,
+            double seconds,
+            float partialTick,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int fallbackLight
+    ) {
+        if (slotCount <= 0) {
+            return;
+        }
+        for (int i = 0; i < slotCount; i++) {
+            PlatformUpgradeSlotState slot = slotGetter.apply(i);
+            if (slot == null || slot.isEmpty()) {
+                continue;
+            }
+            PlatformUpgradeFamily family = slot.family();
+            PlatformUpgradeTier tier = slot.tier();
+            if (family == null || tier == null) {
+                continue;
+            }
+            PlatformUpgradeAnchorRegistry.UpgradeAnchor anchor = PlatformUpgradeAnchorRegistry.get(platformModelKey, family);
+            if (anchor == null) {
+                continue;
+            }
+            PlatformRuntimeModel upgradeModel = PlatformModelLoader.INSTANCE.getModel(anchor.resolveModelKey(family, tier));
+            if (upgradeModel == null) {
+                continue;
+            }
+
+            int anchorLight = fallbackLight;
+            if (level != null) {
+                BlockPos localBlock = new BlockPos(
+                        Mth.floor(anchor.xBlocks()),
+                        Math.max(1, Mth.ceil(anchor.yBlocks() + 0.5F)),
+                        Mth.floor(anchor.zBlocks())
+                );
+                BlockPos worldAnchor = PlatformBlueprint.toWorldPos(padCenter, facing != null ? facing : Direction.NORTH, localBlock);
+                anchorLight = LevelRenderer.getLightColor(level, worldAnchor);
+            }
+
+            poseStack.pushPose();
+            poseStack.translate(anchor.xBlocks(), anchor.yBlocks(), anchor.zBlocks());
+            if (anchor.yawDeg() != 0.0F) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(anchor.yawDeg()));
+            }
+            float s = anchor.scale();
+            if (slot.isOperational()) {
+                if (s != 1.0F) {
+                    poseStack.scale(s, s, s);
+                }
+                this.renderTintedRuntimeModel(upgradeModel, seconds, poseStack, bufferSource, anchorLight, 255, 255, 255, 255, false, null);
+            } else {
+                float total = Math.max(1.0F, (float) slot.workTotalTicks());
+                float rawFraction = Mth.clamp(((float) slot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
+                boolean removing = slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING;
+                float buildHeight = removing ? Math.max(0.08F, 1.0F - rawFraction) : Math.max(0.08F, rawFraction);
+                poseStack.scale(s, s * buildHeight, s);
+                int tintR = removing ? 255 : 120;
+                int tintG = removing ? 185 : 230;
+                int tintB = removing ? 75 : 255;
+                this.renderTintedRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, anchorLight, tintR, tintG, tintB, 195, true, null);
+            }
+            poseStack.popPose();
         }
     }
 
@@ -177,6 +283,10 @@ public final class PlatformRuntimeModelRenderer {
             int light,
             int overlay,
             int pass,
+            int r,
+            int g,
+            int b,
+            int a,
             @Nullable Predicate<String> animateBonePredicate
     ) {
         PlatformRuntimeModel.Bone bone = model.bones()[boneIndex];
@@ -226,11 +336,11 @@ public final class PlatformRuntimeModelRenderer {
             default -> bone.opaqueQuads;
         };
         if (quads.length > 0) {
-            this.emitQuads(quads, poseStack.last(), consumer, light, overlay);
+            this.emitQuads(quads, poseStack.last(), consumer, light, overlay, r, g, b, a);
         }
 
         for (int i = 0; i < children.length; i++) {
-            this.renderBoneTree(model, children[i], animTime, duration, poseStack, consumer, light, overlay, pass, animateBonePredicate);
+            this.renderBoneTree(model, children[i], animTime, duration, poseStack, consumer, light, overlay, pass, r, g, b, a, animateBonePredicate);
         }
 
         if (needsTransform) {
@@ -243,7 +353,11 @@ public final class PlatformRuntimeModelRenderer {
             PoseStack.Pose pose,
             VertexConsumer consumer,
             int light,
-            int overlay
+            int overlay,
+            int r,
+            int g,
+            int b,
+            int a
     ) {
         int len = quads.length;
         Matrix4f mat = pose.pose();
@@ -258,7 +372,7 @@ public final class PlatformRuntimeModelRenderer {
 
             mat.transformPosition(quads[i], quads[i + 1], quads[i + 2], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 3], quads[i + 4])
                     .setOverlay(overlay)
                     .setLight(light)
@@ -266,7 +380,7 @@ public final class PlatformRuntimeModelRenderer {
 
             mat.transformPosition(quads[i + 5], quads[i + 6], quads[i + 7], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 8], quads[i + 9])
                     .setOverlay(overlay)
                     .setLight(light)
@@ -274,7 +388,7 @@ public final class PlatformRuntimeModelRenderer {
 
             mat.transformPosition(quads[i + 10], quads[i + 11], quads[i + 12], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 13], quads[i + 14])
                     .setOverlay(overlay)
                     .setLight(light)
@@ -282,7 +396,7 @@ public final class PlatformRuntimeModelRenderer {
 
             mat.transformPosition(quads[i + 15], quads[i + 16], quads[i + 17], pos);
             consumer.addVertex(pos.x, pos.y, pos.z)
-                    .setColor(255, 255, 255, 255)
+                    .setColor(r, g, b, a)
                     .setUv(quads[i + 18], quads[i + 19])
                     .setOverlay(overlay)
                     .setLight(light)
