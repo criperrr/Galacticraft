@@ -1084,6 +1084,25 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.elevator.floor.sky_crane_deck", "Deck da Ponte Aérea");
         builder.add("ui.galacticraft.elevator.floor.top_deck", "Deck Superior");
 
+        // Laboratórios de Campus (vertical_11x11 Endgame)
+        builder.add("campus_lab.galacticraft.ne_engineering", "Anexo de Engenharia (NE)");
+        builder.add("campus_lab.galacticraft.nw_cleanroom", "Sala Limpa de Carga Útil (NW)");
+        builder.add("campus_lab.galacticraft.se_propellant", "Bunker de Propelentes (SE)");
+        builder.add("campus_lab.galacticraft.sw_crawler", "Baía de Crawler & GSE (SW)");
+        builder.add("campus_lab.galacticraft.workbench.ne_characterization", "Bancada de Caracterização & Ensaio");
+        builder.add("campus_lab.galacticraft.workbench.ne_tuning", "Console de Tuning & Overclock");
+        builder.add("campus_lab.galacticraft.workbench.ne_weibull", "Estação de Simulação Weibull & FEA");
+        builder.add("campus_lab.galacticraft.workbench.nw_optical", "Mesa Óptica & Metrologia de Satélites");
+        builder.add("campus_lab.galacticraft.workbench.nw_tvac", "Câmara Térmica a Vácuo (TVAC)");
+        builder.add("campus_lab.galacticraft.workbench.nw_astrobiology", "Rack de Astrobiologia & Hidroponia");
+        builder.add("campus_lab.galacticraft.workbench.se_propellant_mixer", "Console de Mistura Livre de Propelentes");
+        builder.add("campus_lab.galacticraft.workbench.se_gcms_static_fire", "Bancada de Queima Estática & GC/MS");
+        builder.add("campus_lab.galacticraft.workbench.se_subcooling", "Manifold Criogênico Subcooling 2K");
+        builder.add("campus_lab.galacticraft.workbench.sw_hover_rd", "Bancada P&D Hovercraft & Veículos");
+        builder.add("campus_lab.galacticraft.workbench.sw_cnc", "Centro CNC 5-Eixos & Reforma");
+        builder.add("campus_lab.galacticraft.workbench.sw_hydraulic_pit", "Prensa Hidráulica de Fadiga & Fosso");
+        builder.add("ui.galacticraft.campus_lab.workbench_preview", "[%s] %s — Bancada pronta");
+
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);
     }

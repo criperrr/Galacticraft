@@ -3098,6 +3098,25 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.elevator.floor.booster_deck", "Booster Integration");
         this.add("ui.galacticraft.elevator.floor.core_stage", "Core Stage Deck");
         this.add("ui.galacticraft.elevator.floor.sky_crane_deck", "Sky-Crane Crown Deck");
+
+        // Campus Laboratories (vertical_11x11 Endgame)
+        this.add("campus_lab.galacticraft.ne_engineering", "Engineering Annex (NE)");
+        this.add("campus_lab.galacticraft.nw_cleanroom", "Cleanroom Payload Lab (NW)");
+        this.add("campus_lab.galacticraft.se_propellant", "Propellant Control Bunker (SE)");
+        this.add("campus_lab.galacticraft.sw_crawler", "Crawler & GSE Bay (SW)");
+        this.add("campus_lab.galacticraft.workbench.ne_characterization", "Characterization & Testing Bench");
+        this.add("campus_lab.galacticraft.workbench.ne_tuning", "Tuning & Overclock Console");
+        this.add("campus_lab.galacticraft.workbench.ne_weibull", "Weibull & FEA Simulation Station");
+        this.add("campus_lab.galacticraft.workbench.nw_optical", "Optical & Satellite Metrology Bench");
+        this.add("campus_lab.galacticraft.workbench.nw_tvac", "Thermal Vacuum (TVAC) Chamber");
+        this.add("campus_lab.galacticraft.workbench.nw_astrobiology", "Astrobiology & Hydroponics Rack");
+        this.add("campus_lab.galacticraft.workbench.se_propellant_mixer", "Free Propellant Mixing Console");
+        this.add("campus_lab.galacticraft.workbench.se_gcms_static_fire", "Static Fire & GC/MS Bench");
+        this.add("campus_lab.galacticraft.workbench.se_subcooling", "2K Cryogenic Subcooling Manifold");
+        this.add("campus_lab.galacticraft.workbench.sw_hover_rd", "Hovercraft & Vehicle R&D Bench");
+        this.add("campus_lab.galacticraft.workbench.sw_cnc", "5-Axis CNC & Overhaul Center");
+        this.add("campus_lab.galacticraft.workbench.sw_hydraulic_pit", "Hydraulic Fatigue Press & Pit");
+        this.add("ui.galacticraft.campus_lab.workbench_preview", "[%s] %s — Station online");
         this.add("ui.galacticraft.elevator.floor.top_deck", "Top Deck");
     }
 

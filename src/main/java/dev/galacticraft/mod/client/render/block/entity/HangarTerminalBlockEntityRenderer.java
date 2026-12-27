@@ -170,8 +170,45 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         PlatformBlueprint blueprint = blockEntity.getActiveBlueprint();
         this.renderPerimeterIoPorts(blueprint.ioPorts(), poseStack, bufferSource);
         this.renderIntegratedUpgrades(blockEntity, modelKey, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
+        if (type == PlatformType.VERTICAL && size == PlatformSize.SIZE_11X11) {
+            this.renderCampusLabs(blockEntity, level, padCenter, seconds, poseStack, bufferSource, light);
+        }
 
         poseStack.popPose();
+    }
+
+    private void renderCampusLabs(
+            HangarTerminalBlockEntity blockEntity,
+            @org.jetbrains.annotations.Nullable Level level,
+            BlockPos padCenter,
+            double seconds,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int fallbackLight
+    ) {
+        for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+            if (!blockEntity.isCampusLabInstalled(lab)) {
+                continue;
+            }
+            PlatformRuntimeModel labModel = PlatformModelLoader.INSTANCE.getModel(lab.modelKey());
+            if (labModel == null) {
+                continue;
+            }
+            PlatformCollisionRegistry.CampusLabPlacement placement = PlatformCollisionRegistry.getCampusLab(lab).placement();
+            int labLight = fallbackLight;
+            if (level != null) {
+                BlockPos localSample = BlockPos.containing(placement.originX(), placement.originY() + 2.0D, placement.originZ());
+                BlockPos worldSample = PlatformBlueprint.toWorldPos(padCenter, blockEntity.getFacing(), localSample);
+                labLight = LevelRenderer.getLightColor(level, worldSample);
+            }
+            poseStack.pushPose();
+            poseStack.translate(placement.originX(), placement.originY(), placement.originZ());
+            if (placement.rotYDeg() != 0) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(placement.rotYDeg()));
+            }
+            this.renderRuntimeModel(labModel, seconds, poseStack, bufferSource, labLight, 255, 255, 255, 255, false);
+            poseStack.popPose();
+        }
     }
 
     private void renderAdaptiveCrewBridge(

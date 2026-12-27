@@ -34,6 +34,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -55,6 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PlatformCollisionRegistry {
     private static final Map<String, CollisionMap> CACHE = new ConcurrentHashMap<>();
     private static final Map<String, Bounds> BOUNDS_CACHE = new ConcurrentHashMap<>();
+    private static final Map<CampusLabType, CampusLabCollisionMap> CAMPUS_LAB_CACHE = new ConcurrentHashMap<>();
 
     private PlatformCollisionRegistry() {
     }
@@ -63,6 +65,89 @@ public final class PlatformCollisionRegistry {
     }
 
     public record Bounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+    }
+
+    public record CampusLabPlacement(double originX, double originY, double originZ, int rotYDeg) {
+    }
+
+    public record CampusLabWorkbenchZone(
+            CampusLabWorkbenchType type,
+            double minX,
+            double minY,
+            double minZ,
+            double maxX,
+            double maxY,
+            double maxZ,
+            List<BlockPos> localVoxels
+    ) {
+        public AABB worldBounds(BlockPos padCenter, Direction facing) {
+            double[] c0 = rotateLocalPoint(this.minX, this.minZ, facing);
+            double[] c1 = rotateLocalPoint(this.maxX, this.maxZ, facing);
+            double cx = padCenter.getX() + 0.5D;
+            double cy = padCenter.getY();
+            double cz = padCenter.getZ() + 0.5D;
+            return new AABB(
+                    cx + Math.min(c0[0], c1[0]),
+                    cy + this.minY,
+                    cz + Math.min(c0[1], c1[1]),
+                    cx + Math.max(c0[0], c1[0]),
+                    cy + this.maxY,
+                    cz + Math.max(c0[1], c1[1])
+            );
+        }
+
+        private static double[] rotateLocalPoint(double x, double z, @Nullable Direction facing) {
+            Direction dir = facing != null ? facing : Direction.NORTH;
+            return switch (dir) {
+                case EAST -> new double[]{-z, x};
+                case SOUTH -> new double[]{-x, -z};
+                case WEST -> new double[]{z, -x};
+                default -> new double[]{x, z};
+            };
+        }
+    }
+
+    public record CampusLabIoPortSpec(String portType, BlockPos localPos, Direction localOutwardFacing) {
+    }
+
+    public record CampusLabCollisionMap(
+            CampusLabType lab,
+            CampusLabPlacement placement,
+            List<CollisionVoxel> voxels,
+            Long2ObjectOpenHashMap<VoxelShape> northShapes,
+            Long2ObjectOpenHashMap<VoxelShape> eastShapes,
+            Long2ObjectOpenHashMap<VoxelShape> southShapes,
+            Long2ObjectOpenHashMap<VoxelShape> westShapes,
+            List<CampusLabWorkbenchZone> workbenches,
+            Long2ObjectOpenHashMap<CampusLabWorkbenchType> workbenchByVoxel,
+            List<CampusLabIoPortSpec> ioPorts
+    ) {
+        static CampusLabCollisionMap empty(CampusLabType lab) {
+            return new CampusLabCollisionMap(
+                    lab,
+                    new CampusLabPlacement(0.0D, 0.5D, 0.0D, 0),
+                    List.of(),
+                    new Long2ObjectOpenHashMap<>(0),
+                    new Long2ObjectOpenHashMap<>(0),
+                    new Long2ObjectOpenHashMap<>(0),
+                    new Long2ObjectOpenHashMap<>(0),
+                    List.of(),
+                    new Long2ObjectOpenHashMap<>(0),
+                    List.of()
+            );
+        }
+
+        Long2ObjectOpenHashMap<VoxelShape> shapesFor(@Nullable Direction facing) {
+            if (facing == null) {
+                return this.northShapes;
+            }
+            return switch (facing) {
+                case EAST -> this.eastShapes;
+                case SOUTH -> this.southShapes;
+                case WEST -> this.westShapes;
+                default -> this.northShapes;
+            };
+        }
     }
 
     private record CollisionMap(
@@ -725,15 +810,99 @@ public final class PlatformCollisionRegistry {
         return lookupExactShape(map, facing, padCenter, worldPos);
     }
 
-    private static @Nullable VoxelShape lookupExactShape(
-            CollisionMap map,
+    /**
+     * Loads and caches the pre-transformed collision map, workbench zones, and external wall I/O specs
+     * for one of the four {@code vertical_11x11} Campus Laboratories.
+     */
+    public static CampusLabCollisionMap getCampusLab(CampusLabType lab) {
+        if (lab == null) {
+            return CampusLabCollisionMap.empty(CampusLabType.ENGINEERING_ANNEX);
+        }
+        return CAMPUS_LAB_CACHE.computeIfAbsent(lab, PlatformCollisionRegistry::loadCampusLabFromClasspath);
+    }
+
+    /**
+     * Resolves the pre-baked pixel-accurate {@link VoxelShape} for a single Campus Lab at {@code worldPos},
+     * or {@code null} when that coordinate is not occupied by this lab.
+     */
+    public static @Nullable VoxelShape getCampusLabExactVoxelShape(
+            CampusLabType lab,
             Direction facing,
             BlockPos padCenter,
             BlockPos worldPos
     ) {
+        if (lab == null || padCenter == null || worldPos == null) {
+            return null;
+        }
+        CampusLabCollisionMap map = getCampusLab(lab);
         if (map.voxels().isEmpty()) {
             return null;
         }
+        long localKey = toLocalKey(facing, padCenter, worldPos);
+        return map.shapesFor(facing).get(localKey);
+    }
+
+    /**
+     * Combines the base {@code vertical_11x11} platform collision shape with any active Campus Lab
+     * shapes occupying the same voxel (e.g. {@code y=0} bay foundation slab + lab subfloor).
+     */
+    public static @Nullable VoxelShape getCombinedVertical11x11Shape(
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos,
+            int activeLabMask
+    ) {
+        if (padCenter == null || worldPos == null) {
+            return null;
+        }
+        VoxelShape baseShape = getExactVoxelShape(PlatformType.VERTICAL, PlatformSize.SIZE_11X11, facing, padCenter, worldPos);
+        if (activeLabMask == 0) {
+            return baseShape;
+        }
+        long localKey = toLocalKey(facing, padCenter, worldPos);
+        VoxelShape combined = baseShape != null ? baseShape : Shapes.empty();
+        boolean anyLabHit = false;
+        for (CampusLabType lab : CampusLabType.values()) {
+            if (!lab.isActiveIn(activeLabMask)) {
+                continue;
+            }
+            VoxelShape labShape = getCampusLab(lab).shapesFor(facing).get(localKey);
+            if (labShape != null && !labShape.isEmpty()) {
+                combined = combined.isEmpty() ? labShape : Shapes.or(combined, labShape);
+                anyLabHit = true;
+            }
+        }
+        return anyLabHit ? combined : baseShape;
+    }
+
+    /**
+     * Resolves which interactive Campus Lab workbench (if any) owns {@code proxyPos} on an assembled
+     * {@code vertical_11x11} platform.
+     */
+    public static @Nullable CampusLabWorkbenchType resolveCampusLabWorkbench(
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos proxyPos,
+            int activeLabMask
+    ) {
+        if (padCenter == null || proxyPos == null || activeLabMask == 0) {
+            return null;
+        }
+        long localKey = toLocalKey(facing, padCenter, proxyPos);
+        for (CampusLabType lab : CampusLabType.values()) {
+            if (!lab.isActiveIn(activeLabMask)) {
+                continue;
+            }
+            CampusLabCollisionMap map = getCampusLab(lab);
+            CampusLabWorkbenchType direct = map.workbenchByVoxel().get(localKey);
+            if (direct != null) {
+                return direct;
+            }
+        }
+        return null;
+    }
+
+    private static long toLocalKey(@Nullable Direction facing, BlockPos padCenter, BlockPos worldPos) {
         int dx = worldPos.getX() - padCenter.getX();
         int dy = worldPos.getY() - padCenter.getY();
         int dz = worldPos.getZ() - padCenter.getZ();
@@ -758,7 +927,20 @@ public final class PlatformCollisionRegistry {
                 lz = dz;
             }
         }
-        long localKey = BlockPos.asLong(lx, dy, lz);
+        return BlockPos.asLong(lx, dy, lz);
+    }
+
+    private static @Nullable VoxelShape lookupExactShape(
+            CollisionMap map,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos
+    ) {
+        if (map.voxels().isEmpty()) {
+            return null;
+        }
+        Direction dir = facing != null ? facing : Direction.NORTH;
+        long localKey = toLocalKey(dir, padCenter, worldPos);
         VoxelShape shape = map.shapesFor(dir).get(localKey);
         return shape != null ? shape : Shapes.empty();
     }
@@ -1056,5 +1238,152 @@ public final class PlatformCollisionRegistry {
             return BoundsShape.FLOOR_4PX;
         }
         return BoundsShape.FULL;
+    }
+
+    private static Direction parseHorizontalDirection(@Nullable String name) {
+        if (name == null) {
+            return Direction.NORTH;
+        }
+        return switch (name.toLowerCase(java.util.Locale.ROOT)) {
+            case "east" -> Direction.EAST;
+            case "south" -> Direction.SOUTH;
+            case "west" -> Direction.WEST;
+            default -> Direction.NORTH;
+        };
+    }
+
+    private static CampusLabCollisionMap loadCampusLabFromClasspath(CampusLabType lab) {
+        String resourcePath = "data/galacticraft/platform_collision/" + lab.modelKey() + ".json";
+        try (InputStream stream = PlatformCollisionRegistry.class.getClassLoader().getResourceAsStream(resourcePath)) {
+            if (stream == null) {
+                Constant.LOGGER.warn("Missing campus lab collision map '{}'", resourcePath);
+                return CampusLabCollisionMap.empty(lab);
+            }
+            try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                CampusLabPlacement placement = new CampusLabPlacement(0.0D, 0.5D, 0.0D, 0);
+                if (root.has("bay_placement") && root.get("bay_placement").isJsonObject()) {
+                    JsonObject bp = root.getAsJsonObject("bay_placement");
+                    JsonArray orig = bp.getAsJsonArray("origin");
+                    int rotY = bp.has("rot_y") ? bp.get("rot_y").getAsInt() : 0;
+                    if (orig != null && orig.size() >= 3) {
+                        placement = new CampusLabPlacement(
+                                orig.get(0).getAsDouble(),
+                                orig.get(1).getAsDouble(),
+                                orig.get(2).getAsDouble(),
+                                rotY
+                        );
+                    }
+                }
+
+                JsonArray voxelsArr = root.getAsJsonArray("voxels");
+                int count = voxelsArr != null ? voxelsArr.size() : 0;
+                List<CollisionVoxel> voxels = new ArrayList<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> northMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> eastMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> southMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> westMap = new Long2ObjectOpenHashMap<>(count);
+                Map<String, VoxelShape[]> shapeIntern = new HashMap<>();
+
+                if (voxelsArr != null) {
+                    for (JsonElement elem : voxelsArr) {
+                        JsonArray row = elem.getAsJsonArray();
+                        if (row.size() < 4) {
+                            continue;
+                        }
+                        int x = row.get(0).getAsInt();
+                        int y = row.get(1).getAsInt();
+                        int z = row.get(2).getAsInt();
+                        long localKey = BlockPos.asLong(x, y, z);
+                        BoundsShape fallback = parseShape(row.get(3).getAsString());
+                        voxels.add(new CollisionVoxel(new BlockPos(x, y, z), fallback));
+                        if (row.size() >= 5 && row.get(4).isJsonArray()) {
+                            VoxelShape[] rotated = buildRotatedShapes(row.get(4).getAsJsonArray(), fallback, shapeIntern);
+                            northMap.put(localKey, rotated[0]);
+                            eastMap.put(localKey, rotated[1]);
+                            southMap.put(localKey, rotated[2]);
+                            westMap.put(localKey, rotated[3]);
+                        } else {
+                            VoxelShape base = fallback.getCollisionShape();
+                            northMap.put(localKey, base);
+                            eastMap.put(localKey, base);
+                            southMap.put(localKey, base);
+                            westMap.put(localKey, base);
+                        }
+                    }
+                }
+
+                List<CampusLabWorkbenchZone> workbenches = new ArrayList<>();
+                Long2ObjectOpenHashMap<CampusLabWorkbenchType> wbByVoxel = new Long2ObjectOpenHashMap<>();
+                if (root.has("workbenches") && root.get("workbenches").isJsonArray()) {
+                    for (JsonElement elem : root.getAsJsonArray("workbenches")) {
+                        JsonObject wbObj = elem.getAsJsonObject();
+                        CampusLabWorkbenchType wbType = CampusLabWorkbenchType.byId(wbObj.get("id").getAsString());
+                        if (wbType == null) {
+                            continue;
+                        }
+                        JsonArray bounds = wbObj.getAsJsonArray("bounds");
+                        if (bounds == null || bounds.size() < 6) {
+                            continue;
+                        }
+                        List<BlockPos> wbVoxels = new ArrayList<>();
+                        if (wbObj.has("voxels") && wbObj.get("voxels").isJsonArray()) {
+                            for (JsonElement vElem : wbObj.getAsJsonArray("voxels")) {
+                                JsonArray vRow = vElem.getAsJsonArray();
+                                if (vRow.size() >= 3) {
+                                    BlockPos pos = new BlockPos(vRow.get(0).getAsInt(), vRow.get(1).getAsInt(), vRow.get(2).getAsInt());
+                                    wbVoxels.add(pos);
+                                    wbByVoxel.putIfAbsent(pos.asLong(), wbType);
+                                }
+                            }
+                        }
+                        workbenches.add(new CampusLabWorkbenchZone(
+                                wbType,
+                                bounds.get(0).getAsDouble(),
+                                bounds.get(1).getAsDouble(),
+                                bounds.get(2).getAsDouble(),
+                                bounds.get(3).getAsDouble(),
+                                bounds.get(4).getAsDouble(),
+                                bounds.get(5).getAsDouble(),
+                                List.copyOf(wbVoxels)
+                        ));
+                    }
+                }
+
+                List<CampusLabIoPortSpec> ioPorts = new ArrayList<>();
+                if (root.has("io_ports") && root.get("io_ports").isJsonArray()) {
+                    for (JsonElement elem : root.getAsJsonArray("io_ports")) {
+                        JsonObject pObj = elem.getAsJsonObject();
+                        JsonArray posArr = pObj.getAsJsonArray("pos");
+                        if (posArr == null || posArr.size() < 3) {
+                            continue;
+                        }
+                        String pType = pObj.has("type") ? pObj.get("type").getAsString() : "energy";
+                        Direction facing = parseHorizontalDirection(pObj.has("facing") ? pObj.get("facing").getAsString() : "north");
+                        ioPorts.add(new CampusLabIoPortSpec(
+                                pType,
+                                new BlockPos(posArr.get(0).getAsInt(), posArr.get(1).getAsInt(), posArr.get(2).getAsInt()),
+                                facing
+                        ));
+                    }
+                }
+
+                return new CampusLabCollisionMap(
+                        lab,
+                        placement,
+                        List.copyOf(voxels),
+                        northMap,
+                        eastMap,
+                        southMap,
+                        westMap,
+                        List.copyOf(workbenches),
+                        wbByVoxel,
+                        List.copyOf(ioPorts)
+                );
+            }
+        } catch (Exception e) {
+            Constant.LOGGER.error("Failed to load campus lab collision map '{}'", resourcePath, e);
+            return CampusLabCollisionMap.empty(lab);
+        }
     }
 }

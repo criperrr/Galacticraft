@@ -183,6 +183,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
     private static final String TAG_DETECTED_PAD_SPAN = "DetectedPadSpan";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
+    private static final String TAG_INSTALLED_CAMPUS_LAB_MASK = "InstalledCampusLabMask";
     private static final String TAG_SAVED_BLOCKS = "SavedBlocks";
     private static final String TAG_ACTIVE_PROXIES = "ActiveProxies";
     private static final String TAG_ACTIVE_SOCKETS = "ActiveSockets";
@@ -250,6 +251,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private BlockPos padCenterOffset;
     private int detectedPadSpan = 0;
     private int installedUpgradeMask = 0;
+    private int installedCampusLabMask = dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK;
     private boolean tearingDown = false;
     private boolean rocketAssembled = false;
     private boolean tearingDownRocket = false;
@@ -5879,6 +5881,35 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 }
             }
 
+            // Place shape-matched collision & workbench interaction proxies for installed vertical_11x11 Campus Labs
+            if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
+                Set<BlockPos> placedProxySet = new HashSet<>(this.activeProxies);
+                for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                    if (!lab.isActiveIn(this.installedCampusLabMask)) {
+                        continue;
+                    }
+                    PlatformCollisionRegistry.CampusLabCollisionMap labMap = PlatformCollisionRegistry.getCampusLab(lab);
+                    for (PlatformCollisionRegistry.CollisionVoxel voxel : labMap.voxels()) {
+                        BlockPos proxyPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                        if (placedProxySet.contains(proxyPos)
+                                || proxyPos.equals(this.worldPosition)
+                                || socketWorldSet.contains(proxyPos)
+                                || ioPortOutwardCells.contains(proxyPos)
+                                || !this.level.isInWorldBounds(proxyPos)) {
+                            continue;
+                        }
+                        BlockState existingState = this.level.getBlockState(proxyPos);
+                        if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
+                            continue;
+                        }
+                        BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape());
+                        this.level.setBlock(proxyPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                        this.activeProxies.add(proxyPos);
+                        placedProxySet.add(proxyPos);
+                    }
+                }
+            }
+
             // Batch-link all proxy & live socket coordinates to this master in chunk-grouped updates
             if (!this.activeProxies.isEmpty()) {
                 MultiblockLinkManager.linkAll(this.level, this.activeProxies, this.worldPosition);
@@ -6085,17 +6116,51 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
     }
 
+    public int getInstalledCampusLabMask() {
+        return this.installedCampusLabMask;
+    }
+
+    public boolean isCampusLabInstalled(dev.galacticraft.mod.content.block.platform.CampusLabType lab) {
+        return this.platformType == PlatformType.VERTICAL
+                && this.platformSize == PlatformSize.SIZE_11X11
+                && lab != null
+                && lab.isActiveIn(this.installedCampusLabMask);
+    }
+
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
         if (!this.formed || this.tearingDown) {
             return InteractionResult.PASS;
         }
-        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
-        if (track == null || track.stopCount() <= 1) {
-            return InteractionResult.PASS;
-        }
         BlockPos padCenter = this.getPadCenterPos();
         if (padCenter == null) {
+            return InteractionResult.PASS;
+        }
+        if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
+            dev.galacticraft.mod.content.block.platform.CampusLabWorkbenchType workbench = PlatformCollisionRegistry.resolveCampusLabWorkbench(
+                    this.getFacing(),
+                    padCenter,
+                    proxyPos,
+                    this.installedCampusLabMask
+            );
+            if (workbench != null) {
+                if (level.isClientSide) {
+                    return InteractionResult.SUCCESS;
+                }
+                level.playSound(null, proxyPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7F, 1.1F);
+                player.displayClientMessage(
+                        Component.translatable(
+                                "ui.galacticraft.campus_lab.workbench_preview",
+                                Component.translatable(workbench.lab().translationKey()),
+                                Component.translatable(workbench.translationKey())
+                        ),
+                        true
+                );
+                return InteractionResult.CONSUME;
+            }
+        }
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null || track.stopCount() <= 1) {
             return InteractionResult.PASS;
         }
         net.minecraft.world.phys.AABB elevatorInteractZone = track.worldFootprintAabb(
@@ -6224,6 +6289,14 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
             return null;
         }
+        if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
+            return PlatformCollisionRegistry.getCombinedVertical11x11Shape(
+                    this.getFacing(),
+                    this.getPadCenterPos(),
+                    proxyPos,
+                    this.installedCampusLabMask
+            );
+        }
         return PlatformCollisionRegistry.getExactVoxelShape(
                 this.platformType,
                 this.platformSize,
@@ -6280,6 +6353,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
         tag.putInt(TAG_DETECTED_PAD_SPAN, this.detectedPadSpan);
         tag.putInt(TAG_INSTALLED_UPGRADE_MASK, this.installedUpgradeMask);
+        tag.putInt(TAG_INSTALLED_CAMPUS_LAB_MASK, this.installedCampusLabMask);
 
         if (!this.savedBlocks.isEmpty()) {
             ListTag savedList = new ListTag();
@@ -6496,6 +6570,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
         this.detectedPadSpan = tag.getInt(TAG_DETECTED_PAD_SPAN);
         this.installedUpgradeMask = tag.getInt(TAG_INSTALLED_UPGRADE_MASK);
+        this.installedCampusLabMask = tag.contains(TAG_INSTALLED_CAMPUS_LAB_MASK, Tag.TAG_INT)
+                ? tag.getInt(TAG_INSTALLED_CAMPUS_LAB_MASK)
+                : dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK;
 
         this.savedBlocks.clear();
         if (tag.contains(TAG_SAVED_BLOCKS, Tag.TAG_LIST)) {
