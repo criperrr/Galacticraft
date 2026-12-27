@@ -347,7 +347,9 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                 this.renderRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, anchorLight, tintR, tintG, tintB, 195, true);
                 poseStack.popPose();
 
-                this.renderWorkProgressBar(poseStack, bufferSource, rawFraction, removing);
+                if (!anchor.structuralOverlay()) {
+                    this.renderWorkProgressBar(poseStack, bufferSource, rawFraction, removing);
+                }
             }
 
             poseStack.popPose();
