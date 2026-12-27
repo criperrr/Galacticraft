@@ -593,6 +593,26 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("tooltip.galacticraft.platform_upgrade.build_time", "Base Construction Time: %ss");
         this.add("tooltip.galacticraft.platform_upgrade.interlock.blocks", "Work Interlock: Blocks T-0 Launch");
         this.add("tooltip.galacticraft.platform_upgrade.interlock.allows", "Work Interlock: Allows T-0 Launch");
+
+        // AEROSPACE DATAPAD OS ANTENNA MODULES & FLIGHT OPS
+        this.item(GCItems.DATAPAD_ANTENNA_MK1, "DataPad Telemetry Antenna (Mk I)");
+        this.item(GCItems.DATAPAD_ANTENNA_MK2, "DataPad Planetary CommNet Antenna (Mk II)");
+        this.item(GCItems.DATAPAD_ANTENNA_MK3, "DataPad Deep-Space Antenna (Mk III)");
+        this.add("tooltip.galacticraft.datapad_antenna.range.mk1", "Range: 512 blocks (same dimension)");
+        this.add("tooltip.galacticraft.datapad_antenna.range.mk2", "Range: Entire current dimension");
+        this.add("tooltip.galacticraft.datapad_antenna.range.mk3", "Range: Interplanetary (cross-dimension)");
+        this.add("tooltip.galacticraft.datapad_antenna.effective_rule", "Effective Link = min(DataPad Antenna, Platform Telemetry)");
+        this.add("tooltip.galacticraft.datapad_antenna.install_hint", "Install inside Aerospace DataPad OS (Flight Ops / Settings)");
+        this.add("tooltip.galacticraft.aerospace_manual.flight_ops_summary", "Flight Ops: Antenna %s • %s Paired Terminal(s)");
+        this.add("gui.galacticraft.terminal.tab.operations", "OPERATIONS");
+        this.add("gui.galacticraft.terminal.tab.service", "SERVICE");
+        this.add("gui.galacticraft.terminal.tab.upgrades", "UPGRADES & DIAG");
+        this.add("message.galacticraft.flight_ops.paired", "[Flight Ops] Paired: %s (Freq #%s)");
+        this.add("message.galacticraft.flight_ops.unpaired", "[Flight Ops] Unpaired: %s");
+        this.add("message.galacticraft.flight_ops.locked", "[Flight Ops] Endgame research required (Quantum Telemetry & Archive Cores)");
+        this.add("message.galacticraft.flight_ops.chunk_unloaded", "[Flight Ops] Remote platform chunk is currently unloaded");
+        this.add("message.galacticraft.flight_ops.out_of_range", "[Flight Ops] Platform out of effective antenna/telemetry range");
+        this.add("message.galacticraft.flight_ops.horizontal_blocked", "[Flight Ops] Horizontal hangar blocks launch in Survival (transport via TEL)");
         this.add("tooltip.galacticraft.drone_remote.fly_hint", "Right-click air to fly (V: FPV/3rd Person, X: Exit)");
         this.add("message.galacticraft.drone_remote.linked", "Drone Remote Controller paired to Micro-Drone!");
         this.add("message.galacticraft.drone_remote.not_linked", "Right-click a Micro-Drone first to pair this controller");
@@ -2323,6 +2343,19 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.app.progression", "Progression");
         this.add("manual.galacticraft.app.atlas", "Atlas");
         this.add("manual.galacticraft.app.workshop", "Workshop 3D");
+        this.add("manual.galacticraft.app.flight_ops", "Flight Ops");
+        this.add("manual.galacticraft.flight_ops.sync", "SYNC");
+        this.add("manual.galacticraft.flight_ops.locked_title", "FLIGHT OPS LOCKED — ENDGAME RESEARCH REQUIRED");
+        this.add("manual.galacticraft.flight_ops.locked_desc", "Unlock Era 5 Quantum Telemetry to enable live pad telemetry & remote launches.");
+        this.add("manual.galacticraft.flight_ops.open_research", "Open Research Tree");
+        this.add("manual.galacticraft.flight_ops.no_paired", "No paired terminals");
+        this.add("manual.galacticraft.flight_ops.pair_hint", "Click any Terminal with the DataPad to pair");
+        this.add("manual.galacticraft.flight_ops.pair_hint_sub", "Supports unlimited Hangars, Landing Pads & Vehicle Pads (Shift+Click unpairs)");
+        this.add("manual.galacticraft.flight_ops.remote_launch", "REMOTE LAUNCH");
+        this.add("manual.galacticraft.flight_ops.abort_launch", "ABORT LAUNCH");
+        this.add("manual.galacticraft.flight_ops.unpair", "UNPAIR");
+        this.add("manual.galacticraft.settings.antenna", "Antenna");
+        this.add("manual.galacticraft.settings.antenna_header", "DEDICATED DATAPAD ANTENNA SLOT (FLIGHT OPS)");
         this.add("manual.galacticraft.app.camera", "Photos");
         this.add("manual.galacticraft.app.research", "Research");
         this.add("manual.galacticraft.app.settings", "Settings");

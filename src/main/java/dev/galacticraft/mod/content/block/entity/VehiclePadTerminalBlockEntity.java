@@ -141,8 +141,10 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private static final String TAG_CHARGING_ACTIVE = "ChargingActive";
     private static final String TAG_REPAIRING_ACTIVE = "RepairingActive";
     private static final String TAG_UNLOADING_ACTIVE = "UnloadingActive";
+    private static final String TAG_PAD_FREQUENCY = "PadFrequency";
 
     private String padName = "";
+    private int padFrequency = 0;
     private VehiclePadSize padSize = VehiclePadSize.SIZE_3X3;
     private boolean formed = false;
     private boolean tearingDown = false;
@@ -229,6 +231,34 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
     public boolean isPadFormed() {
         return this.formed;
+    }
+
+    public int getPadFrequency() {
+        return this.padFrequency > 0 ? this.padFrequency : computeDefaultFrequency(this.worldPosition);
+    }
+
+    public int ensurePadFrequency() {
+        if (this.padFrequency <= 0) {
+            this.padFrequency = computeDefaultFrequency(this.worldPosition);
+            this.setChanged();
+            this.sync();
+        }
+        return this.padFrequency;
+    }
+
+    private static int computeDefaultFrequency(BlockPos pos) {
+        return 1000 + Math.floorMod(pos.hashCode() * 31 + pos.getX() * 17 + pos.getZ() * 13, 9000);
+    }
+
+    /**
+     * Built-in telemetry transponder tier for Aerospace DataPad OS Flight Ops.
+     * Matches the pad's {@code Mk I} ({@code 3x3}) / {@code Mk II} ({@code 5x5}) ceiling.
+     */
+    public int getTelemetryTierForFlightOps() {
+        if (!this.formed) {
+            return 0;
+        }
+        return this.padSize == VehiclePadSize.SIZE_5X5 ? 2 : 1;
     }
 
     public @NotNull String getRuntimeModelKey() {
@@ -1316,12 +1346,14 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         tag.putBoolean(TAG_CHARGING_ACTIVE, this.chargingActive);
         tag.putBoolean(TAG_REPAIRING_ACTIVE, this.repairingActive);
         tag.putBoolean(TAG_UNLOADING_ACTIVE, this.unloadingActive);
+        tag.putInt(TAG_PAD_FREQUENCY, this.getPadFrequency());
     }
 
     @Override
     protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         this.padName = tag.contains(TAG_PAD_NAME, Tag.TAG_STRING) ? ModularPadHost.sanitizePadName(tag.getString(TAG_PAD_NAME)) : "";
+        this.padFrequency = tag.contains(TAG_PAD_FREQUENCY, Tag.TAG_INT) ? Math.max(0, tag.getInt(TAG_PAD_FREQUENCY)) : 0;
         this.padSize = VehiclePadSize.byName(tag.getString(TAG_PAD_SIZE), VehiclePadSize.SIZE_3X3);
         this.formed = tag.getBoolean(TAG_FORMED);
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {

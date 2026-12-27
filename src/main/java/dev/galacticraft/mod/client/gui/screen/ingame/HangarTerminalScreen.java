@@ -2054,7 +2054,9 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         graphics.fill(rx + 4, ry + 17, rx + UPG_DIAG_W - 4, ry + 18, COLOR_BORDER_SECTION);
 
         int dy = ry + 22;
-        graphics.drawString(this.font, Component.literal("Porte: " + size.getSerializedName()), rx + 5, dy, COLOR_TEXT_PRIMARY, false);
+        int freq = be.getPadFrequency();
+        String porteLine = freq > 0 ? ("Porte: " + size.getSerializedName() + " #" + freq) : ("Porte: " + size.getSerializedName());
+        graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(porteLine, UPG_DIAG_W - 10)), rx + 5, dy, COLOR_TEXT_PRIMARY, false);
         dy += 10;
         graphics.drawString(this.font, Component.literal("Teto: " + PlatformUpgradeTier.byLevel(maxTierLevel).displayLabel()), rx + 5, dy, COLOR_TEXT_AMBER, false);
         dy += 14;

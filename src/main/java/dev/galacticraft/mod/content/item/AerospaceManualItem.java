@@ -22,16 +22,22 @@
 
 package dev.galacticraft.mod.content.item;
 
+import dev.galacticraft.api.component.DataPadFlightOpsData;
+import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.mod.content.block.platform.FlightOpsPairingHelper;
 import dev.galacticraft.mod.manual.ManualClientBridge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
@@ -39,11 +45,28 @@ import java.util.List;
 
 /**
  * Physical item for the interactive, progressive Galacticraft 5 Aerospace Manual ({@code AEROSPACE_MANUAL}).
- * Opens the client-side {@code AerospaceManualScreen} with zero menu/packet overhead.
+ * Opens the client-side {@code AerospaceManualScreen} with zero menu/packet overhead and supports
+ * frequency pairing when clicked on any platform terminal ({@code Hangar}, {@code LandingPad},
+ * or {@code VehiclePad}).
  */
 public class AerospaceManualItem extends Item {
     public AerospaceManualItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public @NotNull InteractionResult useOn(@NotNull UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null) {
+            return InteractionResult.PASS;
+        }
+        ItemInteractionResult res = FlightOpsPairingHelper.tryInteractWithTerminal(
+                context.getLevel(),
+                context.getClickedPos(),
+                player,
+                context.getItemInHand()
+        );
+        return res.consumesAction() ? InteractionResult.sidedSuccess(context.getLevel().isClientSide) : InteractionResult.PASS;
     }
 
     @Override
@@ -60,5 +83,11 @@ public class AerospaceManualItem extends Item {
     public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
         tooltip.add(Component.translatable("item.galacticraft.aerospace_manual.desc1").withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("item.galacticraft.aerospace_manual.desc2").withStyle(ChatFormatting.GRAY));
+        DataPadFlightOpsData ops = stack.getOrDefault(GCDataComponents.DATAPAD_FLIGHT_OPS, DataPadFlightOpsData.EMPTY);
+        if (ops.antennaTier() > 0 || !ops.pairedTerminals().isEmpty()) {
+            String antLabel = ops.antennaTier() > 0 ? ("Mk " + "I".repeat(ops.antennaTier())) : "Nenhuma";
+            tooltip.add(Component.translatable("tooltip.galacticraft.aerospace_manual.flight_ops_summary", antLabel, ops.pairedTerminals().size())
+                    .withStyle(ChatFormatting.GREEN));
+        }
     }
 }

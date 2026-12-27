@@ -156,6 +156,19 @@ public class HangarTerminalBlock extends BaseEntityBlock implements MultiBlockBa
     }
 
     @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(
+            ItemStack stack,
+            BlockState state,
+            Level level,
+            BlockPos pos,
+            Player player,
+            net.minecraft.world.InteractionHand hand,
+            BlockHitResult hit
+    ) {
+        return FlightOpsPairingHelper.tryInteractWithTerminal(level, pos, player, stack);
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;

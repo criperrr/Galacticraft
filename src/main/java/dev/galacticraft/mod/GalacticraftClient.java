@@ -246,6 +246,7 @@ public class GalacticraftClient implements ClientModInitializer {
             dev.galacticraft.mod.compat.recipe.AerospaceRecipeCard.clearSession();
             dev.galacticraft.mod.client.command.GCBenchCommand.resetSession();
             dev.galacticraft.mod.research.ClientResearchCache.reset();
+            dev.galacticraft.mod.client.gui.screen.manual.ClientFlightOpsState.reset();
         });
         MenuScreens.register(GCMenuTypes.AIRLOCK_CONTROLLER_MENU, AirlockControllerScreen::new);
         MenuScreens.register(GCMenuTypes.HANGAR_TERMINAL, HangarTerminalScreen::new);

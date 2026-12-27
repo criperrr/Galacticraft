@@ -524,6 +524,23 @@ public class GCItems {
     public static final PlatformUpgradeItem PLATFORM_UPGRADE_POWER_MK2 = registerPlatformUpgrade("platform_upgrade_power_mk2", PlatformUpgradeFamily.POWER_LOGISTICS, PlatformUpgradeTier.MK2);
     public static final PlatformUpgradeItem PLATFORM_UPGRADE_POWER_MK3 = registerPlatformUpgrade("platform_upgrade_power_mk3", PlatformUpgradeFamily.POWER_LOGISTICS, PlatformUpgradeTier.MK3);
 
+    // AEROSPACE DATAPAD OS ANTENNA MODULES (MK I - MK III)
+    public static final DataPadAntennaItem DATAPAD_ANTENNA_MK1 = ITEMS.register("datapad_antenna_mk1", new DataPadAntennaItem(PlatformUpgradeTier.MK1, new Item.Properties()));
+    public static final DataPadAntennaItem DATAPAD_ANTENNA_MK2 = ITEMS.register("datapad_antenna_mk2", new DataPadAntennaItem(PlatformUpgradeTier.MK2, new Item.Properties()));
+    public static final DataPadAntennaItem DATAPAD_ANTENNA_MK3 = ITEMS.register("datapad_antenna_mk3", new DataPadAntennaItem(PlatformUpgradeTier.MK3, new Item.Properties()));
+
+    public static DataPadAntennaItem getDataPadAntennaItem(int tierLevel) {
+        return switch (tierLevel) {
+            case 2 -> DATAPAD_ANTENNA_MK2;
+            case 3 -> DATAPAD_ANTENNA_MK3;
+            default -> DATAPAD_ANTENNA_MK1;
+        };
+    }
+
+    public static DataPadAntennaItem[] allDataPadAntennaItems() {
+        return new DataPadAntennaItem[]{DATAPAD_ANTENNA_MK1, DATAPAD_ANTENNA_MK2, DATAPAD_ANTENNA_MK3};
+    }
+
     public static PlatformUpgradeItem getPlatformUpgradeItem(PlatformUpgradeFamily family, PlatformUpgradeTier tier) {
         return switch (family) {
             case ASSEMBLY -> switch (tier) {

@@ -123,6 +123,9 @@ public class GCDataComponents {
     public static final DataComponentType<Integer> RADIO_CHANNEL = register("radio_channel", b -> b
             .persistent(ExtraCodecs.POSITIVE_INT)
             .networkSynchronized(ByteBufCodecs.VAR_INT));
+    public static final DataComponentType<DataPadFlightOpsData> DATAPAD_FLIGHT_OPS = register("datapad_flight_ops", b -> b
+            .persistent(DataPadFlightOpsData.CODEC)
+            .networkSynchronized(DataPadFlightOpsData.STREAM_CODEC));
 
     private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> op) {
         return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, APIConstants.id(id), op.apply(DataComponentType.builder()).build());

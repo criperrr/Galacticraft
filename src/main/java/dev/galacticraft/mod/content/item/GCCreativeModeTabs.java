@@ -911,6 +911,11 @@ public class GCCreativeModeTabs {
                 for (PlatformUpgradeItem upgrade : GCItems.allPlatformUpgradeItems()) {
                     output.accept(upgrade);
                 }
+
+                // AEROSPACE DATAPAD ANTENNA MODULES (MK I - MK III)
+                for (DataPadAntennaItem antenna : GCItems.allDataPadAntennaItems()) {
+                    output.accept(antenna);
+                }
             })
             .build();
 

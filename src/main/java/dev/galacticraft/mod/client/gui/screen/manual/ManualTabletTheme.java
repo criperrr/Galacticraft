@@ -48,6 +48,7 @@ public final class ManualTabletTheme {
     public static final ResourceLocation ICON_LAB = Constant.id("textures/gui/tablet/app_lab.png");
     public static final ResourceLocation ICON_SEARCH = Constant.id("textures/gui/tablet/app_search.png");
     public static final ResourceLocation ICON_SETTINGS = Constant.id("textures/gui/tablet/app_settings.png");
+    public static final ResourceLocation ICON_FLIGHT_OPS = Constant.id("textures/gui/tablet/app_flight_ops.png");
     public static final ResourceLocation MINI_SHIP = Constant.id("textures/gui/tablet/mini_ship.png");
 
     private ManualTabletTheme() {

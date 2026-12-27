@@ -47,6 +47,7 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(RoomBreachHighlightPayload.TYPE, RoomBreachHighlightPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(DisasterSyncPayload.TYPE, DisasterSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(DisasterEventVfxPayload.TYPE, DisasterEventVfxPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(FlightOpsSnapshotPayload.TYPE, FlightOpsSnapshotPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(ControlEntityPayload.TYPE, ControlEntityPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(EjectCanPayload.TYPE, EjectCanPayload.STREAM_CODEC);
@@ -91,5 +92,6 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(DumpMachineTankPayload.TYPE, DumpMachineTankPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(RcsThrustPayload.TYPE, RcsThrustPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SensorMachineTelemetryProbePayload.TYPE, SensorMachineTelemetryProbePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(FlightOpsActionPayload.TYPE, FlightOpsActionPayload.STREAM_CODEC);
     }
 }

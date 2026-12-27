@@ -169,6 +169,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     private static final String TAG_AUTONOMOUS_ORIGIN_FREQ = "AutonomousOriginFreq";
     private static final String TAG_AUTONOMOUS_DEST_FREQ = "AutonomousDestFreq";
     private static final String TAG_AUTONOMOUS_CTRL_POS = "AutonomousCtrlPos";
+    private static final String TAG_TELEMETRY_FORECAST = "TelemetryForecast";
+    private static final String TAG_TELEMETRY_FORECAST_CAT = "TelemetryForecastCat";
 
     private String padName = "";
     private int padFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
@@ -184,6 +186,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>(MAX_UPGRADE_SLOTS);
     private int installedUpgradeMask = 0;
     private int meteorDeflectorCooldownTicks = 0;
+    private String telemetryForecastSummary = "";
+    private int telemetryForecastCategory = 0;
 
     private boolean rocketDocked = false;
     private boolean tearingDownRocket = false;
@@ -276,6 +280,24 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
 
     public float getAscentFuelMultiplier() {
         return PlatformUpgradeBonuses.ascentFuelMultiplier(this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY));
+    }
+
+    public @NotNull String getTelemetryForecastSummary() {
+        return this.telemetryForecastSummary;
+    }
+
+    public int getTelemetryForecastCategory() {
+        return this.telemetryForecastCategory;
+    }
+
+    public boolean hasBlockingUpgradeConstruction() {
+        this.ensureUpgradeSlotListSize();
+        for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+            if (slot.isWorkInProgress() && slot.family() != null && slot.family().blocksLaunchDuringWork()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public @NotNull String getRuntimeModelKey() {
@@ -1896,6 +1918,19 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (!(this.level instanceof ServerLevel serverLevel) || !this.formed || !this.isRocketDocked() || this.launchCountdownTicks > 0) {
             return false;
         }
+        if (this.hasBlockingUpgradeConstruction()) {
+            if (initiator != null) {
+                initiator.displayClientMessage(Component.literal("[POUSO] Lançamento bloqueado: obra de upgrade em andamento!").withStyle(ChatFormatting.YELLOW), true);
+            }
+            return false;
+        }
+        if (dev.galacticraft.mod.disaster.PlanetaryDisasterManager.isLaunchBlockedByDisaster(serverLevel)
+                && this.getOperationalUpgradeTier(PlatformUpgradeFamily.SAFETY) != PlatformUpgradeTier.MK3) {
+            if (initiator != null) {
+                initiator.displayClientMessage(Component.literal("[POUSO] Lançamento bloqueado por Desastre Planetário! (Requer Segurança Mk III)").withStyle(ChatFormatting.RED), true);
+            }
+            return false;
+        }
         // Verify at least one physical master part still exists on the pad (guards against external /setblock)
         boolean anyPhysicalPart = false;
         for (BlockPos partPos : this.dockedRocketParts) {
@@ -1962,6 +1997,9 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (be.formed && (be.padFrequency <= LaunchFrequencySavedData.UNSET_FREQUENCY || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L)) {
             be.ensurePadRegistered(serverLevel);
             PlatformDefenseRegistry.register(serverLevel, pos);
+        }
+        if (be.formed && ((serverLevel.getGameTime() + pos.asLong()) % 20L) == 0L) {
+            be.refreshTelemetryForecast(serverLevel);
         }
         if (be.launchCountdownTicks <= 0) {
             return;
@@ -2148,6 +2186,55 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                 tag.putLong(TAG_AUTONOMOUS_CTRL_POS, this.autonomousOriginControllerPos.asLong());
             }
         }
+        if (!this.telemetryForecastSummary.isEmpty()) {
+            tag.putString(TAG_TELEMETRY_FORECAST, this.telemetryForecastSummary);
+        }
+        if (this.telemetryForecastCategory > 0) {
+            tag.putInt(TAG_TELEMETRY_FORECAST_CAT, this.telemetryForecastCategory);
+        }
+    }
+
+    private void refreshTelemetryForecast(@NotNull ServerLevel serverLevel) {
+        PlatformUpgradeTier telemetryTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY);
+        int maxCat = PlatformUpgradeBonuses.maxForecastDisasterCategory(telemetryTier);
+        String nextSummary = "";
+        int nextCat = 0;
+        if (maxCat > 0) {
+            var diff = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+            boolean hideRawCountdown = diff == dev.galacticraft.api.difficulty.GCModDifficulty.HARDCORE;
+            var snapOpt = dev.galacticraft.api.disaster.DisasterQuery.active(serverLevel)
+                    .or(() -> dev.galacticraft.api.disaster.DisasterQuery.forecast(serverLevel));
+            if (snapOpt.isPresent()) {
+                var snap = snapOpt.get();
+                int resolvedCat = 1;
+                for (var inst : dev.galacticraft.mod.disaster.PlanetaryDisasterSavedData.get(serverLevel).getInstances()) {
+                    if (inst.disasterId.equals(snap.disasterId())) {
+                        resolvedCat = dev.galacticraft.mod.disaster.DisasterIntensityCategory.fromScale(inst.intensityScale).tier();
+                        break;
+                    }
+                }
+                if (resolvedCat <= maxCat) {
+                    nextCat = resolvedCat;
+                    String phaseTag = snap.phase() == dev.galacticraft.api.disaster.DisasterPhase.ACTIVE ? "ATIVO" : "PREV";
+                    String name = snap.disasterId().getPath().replace('_', ' ');
+                    if (hideRawCountdown) {
+                        nextSummary = String.format(java.util.Locale.ROOT, "CAT %d · %s (%s)", resolvedCat, name, phaseTag);
+                    } else {
+                        int remSec = Math.max(0, snap.ticksRemaining() / 20);
+                        nextSummary = String.format(java.util.Locale.ROOT, "CAT %d · %s (%s %ds)", resolvedCat, name, phaseTag, remSec);
+                    }
+                } else {
+                    nextSummary = "Sinal > Cat " + maxCat;
+                }
+            } else {
+                nextSummary = "Clima Limpo (Cat I-" + maxCat + ")";
+            }
+        }
+        if (nextCat != this.telemetryForecastCategory || !nextSummary.equals(this.telemetryForecastSummary)) {
+            this.telemetryForecastCategory = nextCat;
+            this.telemetryForecastSummary = nextSummary;
+            this.sync();
+        }
     }
 
     @Override
@@ -2227,6 +2314,10 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         this.autonomousOriginControllerPos = tag.contains(TAG_AUTONOMOUS_CTRL_POS, Tag.TAG_LONG)
                 ? BlockPos.of(tag.getLong(TAG_AUTONOMOUS_CTRL_POS))
                 : null;
+        this.telemetryForecastSummary = tag.contains(TAG_TELEMETRY_FORECAST, Tag.TAG_STRING)
+                ? tag.getString(TAG_TELEMETRY_FORECAST)
+                : "";
+        this.telemetryForecastCategory = Math.max(0, tag.getInt(TAG_TELEMETRY_FORECAST_CAT));
     }
 
     @Override

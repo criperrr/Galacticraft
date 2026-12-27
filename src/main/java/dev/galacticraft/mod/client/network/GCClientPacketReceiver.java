@@ -48,6 +48,7 @@ public class GCClientPacketReceiver {
         register(RoomBreachHighlightPayload.TYPE);
         register(DisasterSyncPayload.TYPE);
         register(DisasterEventVfxPayload.TYPE);
+        register(FlightOpsSnapshotPayload.TYPE);
     }
 
     public static <P extends S2CPayload> void register(CustomPacketPayload.Type<P> type) {

@@ -929,6 +929,11 @@ public class GCModelProvider extends FabricModelProvider {
                     new DelegatedModel(socketModelId)
             );
         }
+
+        // AEROSPACE DATAPAD OS ANTENNA MODULES (MK I - MK III)
+        generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK2, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK3, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.MICRO_DRONE_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LIGHT_HELICOPTER_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.HEAVY_VTOL_CHASSIS, ModelTemplates.FLAT_ITEM);
