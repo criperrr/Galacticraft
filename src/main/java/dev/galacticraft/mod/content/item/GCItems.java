@@ -22,6 +22,8 @@
 
 package dev.galacticraft.mod.content.item;
 
+import dev.galacticraft.api.platform.PlatformUpgradeFamily;
+import dev.galacticraft.api.platform.PlatformUpgradeTier;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.vehicle.VehicleRegistry;
 import dev.galacticraft.mod.Constant;
@@ -502,6 +504,89 @@ public class GCItems {
     public static final Item GAUGE_COMPASS_NAV = ITEMS.register("gauge_compass_nav", new VehiclePartItem(VehicleRegistry.PART_GAUGE_COMPASS, new Item.Properties()));
     public static final Item GAUGE_HORIZON_RADAR = ITEMS.register("gauge_horizon_radar", new VehiclePartItem(VehicleRegistry.PART_GAUGE_HORIZON, new Item.Properties()));
 
+    // ADAPTIVE PLATFORM UPGRADES (6 FAMILIES x MK I-III = 18 ITEMS)
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_ASSEMBLY_MK1 = registerPlatformUpgrade("platform_upgrade_assembly_mk1", PlatformUpgradeFamily.ASSEMBLY, PlatformUpgradeTier.MK1);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_ASSEMBLY_MK2 = registerPlatformUpgrade("platform_upgrade_assembly_mk2", PlatformUpgradeFamily.ASSEMBLY, PlatformUpgradeTier.MK2);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_ASSEMBLY_MK3 = registerPlatformUpgrade("platform_upgrade_assembly_mk3", PlatformUpgradeFamily.ASSEMBLY, PlatformUpgradeTier.MK3);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_PROPELLANT_MK1 = registerPlatformUpgrade("platform_upgrade_propellant_mk1", PlatformUpgradeFamily.PROPELLANT, PlatformUpgradeTier.MK1);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_PROPELLANT_MK2 = registerPlatformUpgrade("platform_upgrade_propellant_mk2", PlatformUpgradeFamily.PROPELLANT, PlatformUpgradeTier.MK2);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_PROPELLANT_MK3 = registerPlatformUpgrade("platform_upgrade_propellant_mk3", PlatformUpgradeFamily.PROPELLANT, PlatformUpgradeTier.MK3);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_SAFETY_MK1 = registerPlatformUpgrade("platform_upgrade_safety_mk1", PlatformUpgradeFamily.SAFETY, PlatformUpgradeTier.MK1);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_SAFETY_MK2 = registerPlatformUpgrade("platform_upgrade_safety_mk2", PlatformUpgradeFamily.SAFETY, PlatformUpgradeTier.MK2);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_SAFETY_MK3 = registerPlatformUpgrade("platform_upgrade_safety_mk3", PlatformUpgradeFamily.SAFETY, PlatformUpgradeTier.MK3);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_MAINTENANCE_MK1 = registerPlatformUpgrade("platform_upgrade_maintenance_mk1", PlatformUpgradeFamily.MAINTENANCE, PlatformUpgradeTier.MK1);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_MAINTENANCE_MK2 = registerPlatformUpgrade("platform_upgrade_maintenance_mk2", PlatformUpgradeFamily.MAINTENANCE, PlatformUpgradeTier.MK2);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_MAINTENANCE_MK3 = registerPlatformUpgrade("platform_upgrade_maintenance_mk3", PlatformUpgradeFamily.MAINTENANCE, PlatformUpgradeTier.MK3);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_TELEMETRY_MK1 = registerPlatformUpgrade("platform_upgrade_telemetry_mk1", PlatformUpgradeFamily.TELEMETRY, PlatformUpgradeTier.MK1);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_TELEMETRY_MK2 = registerPlatformUpgrade("platform_upgrade_telemetry_mk2", PlatformUpgradeFamily.TELEMETRY, PlatformUpgradeTier.MK2);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_TELEMETRY_MK3 = registerPlatformUpgrade("platform_upgrade_telemetry_mk3", PlatformUpgradeFamily.TELEMETRY, PlatformUpgradeTier.MK3);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_POWER_MK1 = registerPlatformUpgrade("platform_upgrade_power_mk1", PlatformUpgradeFamily.POWER_LOGISTICS, PlatformUpgradeTier.MK1);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_POWER_MK2 = registerPlatformUpgrade("platform_upgrade_power_mk2", PlatformUpgradeFamily.POWER_LOGISTICS, PlatformUpgradeTier.MK2);
+    public static final PlatformUpgradeItem PLATFORM_UPGRADE_POWER_MK3 = registerPlatformUpgrade("platform_upgrade_power_mk3", PlatformUpgradeFamily.POWER_LOGISTICS, PlatformUpgradeTier.MK3);
+
+    // AEROSPACE DATAPAD OS ANTENNA MODULES (MK I - MK III)
+    public static final DataPadAntennaItem DATAPAD_ANTENNA_MK1 = ITEMS.register("datapad_antenna_mk1", new DataPadAntennaItem(PlatformUpgradeTier.MK1, new Item.Properties()));
+    public static final DataPadAntennaItem DATAPAD_ANTENNA_MK2 = ITEMS.register("datapad_antenna_mk2", new DataPadAntennaItem(PlatformUpgradeTier.MK2, new Item.Properties()));
+    public static final DataPadAntennaItem DATAPAD_ANTENNA_MK3 = ITEMS.register("datapad_antenna_mk3", new DataPadAntennaItem(PlatformUpgradeTier.MK3, new Item.Properties()));
+
+    public static DataPadAntennaItem getDataPadAntennaItem(int tierLevel) {
+        return switch (tierLevel) {
+            case 2 -> DATAPAD_ANTENNA_MK2;
+            case 3 -> DATAPAD_ANTENNA_MK3;
+            default -> DATAPAD_ANTENNA_MK1;
+        };
+    }
+
+    public static DataPadAntennaItem[] allDataPadAntennaItems() {
+        return new DataPadAntennaItem[]{DATAPAD_ANTENNA_MK1, DATAPAD_ANTENNA_MK2, DATAPAD_ANTENNA_MK3};
+    }
+
+    public static PlatformUpgradeItem getPlatformUpgradeItem(PlatformUpgradeFamily family, PlatformUpgradeTier tier) {
+        return switch (family) {
+            case ASSEMBLY -> switch (tier) {
+                case MK1 -> PLATFORM_UPGRADE_ASSEMBLY_MK1;
+                case MK2 -> PLATFORM_UPGRADE_ASSEMBLY_MK2;
+                case MK3 -> PLATFORM_UPGRADE_ASSEMBLY_MK3;
+            };
+            case PROPELLANT -> switch (tier) {
+                case MK1 -> PLATFORM_UPGRADE_PROPELLANT_MK1;
+                case MK2 -> PLATFORM_UPGRADE_PROPELLANT_MK2;
+                case MK3 -> PLATFORM_UPGRADE_PROPELLANT_MK3;
+            };
+            case SAFETY -> switch (tier) {
+                case MK1 -> PLATFORM_UPGRADE_SAFETY_MK1;
+                case MK2 -> PLATFORM_UPGRADE_SAFETY_MK2;
+                case MK3 -> PLATFORM_UPGRADE_SAFETY_MK3;
+            };
+            case MAINTENANCE -> switch (tier) {
+                case MK1 -> PLATFORM_UPGRADE_MAINTENANCE_MK1;
+                case MK2 -> PLATFORM_UPGRADE_MAINTENANCE_MK2;
+                case MK3 -> PLATFORM_UPGRADE_MAINTENANCE_MK3;
+            };
+            case TELEMETRY -> switch (tier) {
+                case MK1 -> PLATFORM_UPGRADE_TELEMETRY_MK1;
+                case MK2 -> PLATFORM_UPGRADE_TELEMETRY_MK2;
+                case MK3 -> PLATFORM_UPGRADE_TELEMETRY_MK3;
+            };
+            case POWER_LOGISTICS -> switch (tier) {
+                case MK1 -> PLATFORM_UPGRADE_POWER_MK1;
+                case MK2 -> PLATFORM_UPGRADE_POWER_MK2;
+                case MK3 -> PLATFORM_UPGRADE_POWER_MK3;
+            };
+        };
+    }
+
+    public static PlatformUpgradeItem[] allPlatformUpgradeItems() {
+        return new PlatformUpgradeItem[]{
+                PLATFORM_UPGRADE_ASSEMBLY_MK1, PLATFORM_UPGRADE_ASSEMBLY_MK2, PLATFORM_UPGRADE_ASSEMBLY_MK3,
+                PLATFORM_UPGRADE_PROPELLANT_MK1, PLATFORM_UPGRADE_PROPELLANT_MK2, PLATFORM_UPGRADE_PROPELLANT_MK3,
+                PLATFORM_UPGRADE_SAFETY_MK1, PLATFORM_UPGRADE_SAFETY_MK2, PLATFORM_UPGRADE_SAFETY_MK3,
+                PLATFORM_UPGRADE_MAINTENANCE_MK1, PLATFORM_UPGRADE_MAINTENANCE_MK2, PLATFORM_UPGRADE_MAINTENANCE_MK3,
+                PLATFORM_UPGRADE_TELEMETRY_MK1, PLATFORM_UPGRADE_TELEMETRY_MK2, PLATFORM_UPGRADE_TELEMETRY_MK3,
+                PLATFORM_UPGRADE_POWER_MK1, PLATFORM_UPGRADE_POWER_MK2, PLATFORM_UPGRADE_POWER_MK3
+        };
+    }
+
     public static ItemStack createVehiclePartStack(ResourceLocation partId) {
         if (VehicleRegistry.PART_STANDARD_WHEELS.equals(partId)) return new ItemStack(STANDARD_WHEEL_SET);
         if (VehicleRegistry.PART_HEAVY_TRACKS.equals(partId)) return new ItemStack(HEAVY_TRACKS);
@@ -545,6 +630,10 @@ public class GCItems {
 
     private static Item registerLabUpgrade(String id, Rarity rarity, String targetLab, String slotRole, String effectSummary) {
         return ITEMS.register(id, new LabUpgradeItem(new Item.Properties().rarity(rarity), targetLab, slotRole, effectSummary));
+    }
+
+    private static PlatformUpgradeItem registerPlatformUpgrade(String id, PlatformUpgradeFamily family, PlatformUpgradeTier tier) {
+        return ITEMS.register(id, new PlatformUpgradeItem(family, tier));
     }
 
     private static <T extends BlockItem> T registerBlockItem(String id, T item) {

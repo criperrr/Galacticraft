@@ -194,6 +194,295 @@ public class GCRocketRecipes extends FabricRecipeProvider {
                 .unlockedBy(getHasName(GCItems.BEAM_CORE), has(GCItems.BEAM_CORE))
                 .emiDefaultRecipe(true)
                 .save(output);
+
+        // Adaptive Platform Upgrades — 6 Families x 3 Tiers (Mk I -> Mk II -> Mk III workbench substitution)
+        buildPlatformUpgradeRecipes(output);
+
+        // Aerospace DataPad OS Flight Ops Antenna Modules (Mk I -> Mk II -> Mk III)
+        buildDataPadAntennaRecipes(output);
+    }
+
+    private static void buildPlatformUpgradeRecipes(RecipeOutput output) {
+        // Family 1: Assembly & Welding
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK1)
+                .define('G', GCBlocks.GANTRY_CRANE_RAIL)
+                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('F', GCItems.COMPRESSED_FERRONIOBIUM)
+                .pattern("GPG")
+                .pattern("SWS")
+                .pattern("FGF")
+                .unlockedBy(getHasName(GCBlocks.GANTRY_CRANE_RAIL), has(GCBlocks.GANTRY_CRANE_RAIL))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK2)
+                .define('P', GCItems.TIER_2_HEAVY_DUTY_PLATE)
+                .define('A', GCItems.ACTUATOR_MODULE)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('U', GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK1)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern("PAP")
+                .pattern("DUD")
+                .pattern("PWP")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK1), has(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK3)
+                .define('P', GCItems.TIER_3_HEAVY_DUTY_PLATE)
+                .define('B', GCItems.BEAM_CORE)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('U', GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK2)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .pattern("PBP")
+                .pattern("NUN")
+                .pattern("PTP")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK2), has(GCItems.PLATFORM_UPGRADE_ASSEMBLY_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        // Family 2: Propellant & Cryogenics
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_PROPELLANT_MK1)
+                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
+                .define('V', GCItems.OXYGEN_VENT)
+                .define('C', GCItems.COPPER_CANISTER)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('T', GCItems.TIN_CANISTER)
+                .pattern("PVP")
+                .pattern("CWC")
+                .pattern("TTT")
+                .unlockedBy(getHasName(GCItems.COPPER_CANISTER), has(GCItems.COPPER_CANISTER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_PROPELLANT_MK2)
+                .define('I', GCItems.SOFI_INSULATION)
+                .define('V', GCItems.ATMOSPHERIC_VALVE)
+                .define('M', GCItems.FLUID_MANIPULATOR)
+                .define('U', GCItems.PLATFORM_UPGRADE_PROPELLANT_MK1)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .pattern("IVI")
+                .pattern("MUM")
+                .pattern("DDD")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK1), has(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_PROPELLANT_MK3)
+                .define('P', GCItems.TIER_3_HEAVY_DUTY_PLATE)
+                .define('C', GCItems.HELIUM_DILUTION_CRYOSTAT)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('U', GCItems.PLATFORM_UPGRADE_PROPELLANT_MK2)
+                .define('T', GCItems.AMBIENT_THERMAL_CONTROLLER)
+                .pattern("PCP")
+                .pattern("NUN")
+                .pattern("PTP")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK2), has(GCItems.PLATFORM_UPGRADE_PROPELLANT_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        // Family 3: Safety & Defense
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_SAFETY_MK1)
+                .define('L', Items.LIGHTNING_ROD)
+                .define('P', GCItems.TIER_1_HEAVY_DUTY_PLATE)
+                .define('B', Items.BUCKET)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .pattern("LPL")
+                .pattern("BWB")
+                .pattern("SPS")
+                .unlockedBy(getHasName(GCItems.TIER_1_HEAVY_DUTY_PLATE), has(GCItems.TIER_1_HEAVY_DUTY_PLATE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_SAFETY_MK2)
+                .define('L', Items.LIGHTNING_ROD)
+                .define('E', GCItems.EM_SHIELDING_UPGRADE)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('U', GCItems.PLATFORM_UPGRADE_SAFETY_MK1)
+                .define('H', GCItems.ABLATIVE_HEAT_TILE)
+                .pattern("LEL")
+                .pattern("DUD")
+                .pattern("HHH")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_SAFETY_MK1), has(GCItems.PLATFORM_UPGRADE_SAFETY_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_SAFETY_MK3)
+                .define('A', GCItems.ABLATIVE_ACID_LINER)
+                .define('M', GCBlocks.METEOR_DEFLECTOR)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('U', GCItems.PLATFORM_UPGRADE_SAFETY_MK2)
+                .define('P', GCItems.TIER_3_HEAVY_DUTY_PLATE)
+                .pattern("AMA")
+                .pattern("NUN")
+                .pattern("PPP")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_SAFETY_MK2), has(GCItems.PLATFORM_UPGRADE_SAFETY_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        // Family 4: Maintenance, NDT & GSE
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK1)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('C', GCItems.PRECISION_VERNIER_CALIPER)
+                .define('R', GCItems.AEROSPACE_REPAIR_KIT)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .pattern("SCS")
+                .pattern("RWR")
+                .pattern("AAA")
+                .unlockedBy(getHasName(GCItems.AEROSPACE_REPAIR_KIT), has(GCItems.AEROSPACE_REPAIR_KIT))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK2)
+                .define('R', GCItems.AEROSPACE_REPAIR_KIT)
+                .define('A', GCItems.ACTUATOR_MODULE)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('U', GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK1)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern("RAR")
+                .pattern("DUD")
+                .pattern("DWD")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK1), has(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK3)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('B', GCItems.BEAM_CORE)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('U', GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK2)
+                .define('A', GCItems.ACTUATOR_MODULE)
+                .pattern("TBT")
+                .pattern("NUN")
+                .pattern("TAT")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK2), has(GCItems.PLATFORM_UPGRADE_MAINTENANCE_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        // Family 5: Telemetry & Command
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_TELEMETRY_MK1)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('S', GCItems.SENSOR_LENS)
+                .define('L', GCItems.LOW_NOISE_RF_AMPLIFIER)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('F', GCItems.FREQUENCY_MODULE)
+                .pattern("ASA")
+                .pattern("LWL")
+                .pattern("AFA")
+                .unlockedBy(getHasName(GCItems.FREQUENCY_MODULE), has(GCItems.FREQUENCY_MODULE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_TELEMETRY_MK2)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('P', GCItems.PHASE_LOCKED_LOOP_MODULE)
+                .define('T', GCItems.TELEMETRY_COPROCESSOR_CARD)
+                .define('U', GCItems.PLATFORM_UPGRADE_TELEMETRY_MK1)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern("DPD")
+                .pattern("TUT")
+                .pattern("DWD")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK1), has(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_TELEMETRY_MK3)
+                .define('K', GCItems.DEEP_SPACE_KA_BAND_FEED)
+                .define('Q', GCItems.QUANTUM_ARCHIVE_CORE)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('U', GCItems.PLATFORM_UPGRADE_TELEMETRY_MK2)
+                .define('C', GCItems.LASER_COMM_TRANSPONDER)
+                .pattern("KQK")
+                .pattern("NUN")
+                .pattern("CNC")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK2), has(GCItems.PLATFORM_UPGRADE_TELEMETRY_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        // Family 6: TRE Power & Logistics
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_POWER_MK1)
+                .define('V', GCBlocks.ALUMINUM_WIRE)
+                .define('E', GCBlocks.ENERGY_STORAGE_MODULE)
+                .define('C', ConventionalItemTags.WOODEN_CHESTS)
+                .define('W', GCItems.BASIC_WAFER)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .pattern("VEV")
+                .pattern("CWC")
+                .pattern("SSS")
+                .unlockedBy(getHasName(GCBlocks.ENERGY_STORAGE_MODULE), has(GCBlocks.ENERGY_STORAGE_MODULE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_POWER_MK2)
+                .define('H', GCBlocks.HEAVY_ALUMINUM_WIRE)
+                .define('S', GCItems.SUPERCONDUCTING_COIL)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('U', GCItems.PLATFORM_UPGRADE_POWER_MK1)
+                .define('W', GCItems.SOLAR_ARRAY_WAFER)
+                .pattern("HSH")
+                .pattern("DUD")
+                .pattern("DWD")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_POWER_MK1), has(GCItems.PLATFORM_UPGRADE_POWER_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.PLATFORM_UPGRADE_POWER_MK3)
+                .define('C', GCItems.SUPERCONDUCTING_CONFINEMENT_COIL)
+                .define('B', GCItems.ATOMIC_BATTERY)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('U', GCItems.PLATFORM_UPGRADE_POWER_MK2)
+                .define('R', GCItems.RADIOISOTOPE_CORE)
+                .pattern("CBC")
+                .pattern("NUN")
+                .pattern("NRN")
+                .unlockedBy(getHasName(GCItems.PLATFORM_UPGRADE_POWER_MK2), has(GCItems.PLATFORM_UPGRADE_POWER_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+    }
+
+    private static void buildDataPadAntennaRecipes(RecipeOutput output) {
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.DATAPAD_ANTENNA_MK1)
+                .define('P', GCItems.STEEL_POLE)
+                .define('L', GCItems.LOW_NOISE_RF_AMPLIFIER)
+                .define('F', GCItems.FREQUENCY_MODULE)
+                .define('A', GCItems.COMPRESSED_ALUMINUM)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern(" P ")
+                .pattern("LFL")
+                .pattern("AWA")
+                .unlockedBy(getHasName(GCItems.FREQUENCY_MODULE), has(GCItems.FREQUENCY_MODULE))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.DATAPAD_ANTENNA_MK2)
+                .define('P', GCItems.PHASE_LOCKED_LOOP_MODULE)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('U', GCItems.DATAPAD_ANTENNA_MK1)
+                .define('T', GCItems.TELEMETRY_COPROCESSOR_CARD)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .pattern(" P ")
+                .pattern("DUD")
+                .pattern("TWT")
+                .unlockedBy(getHasName(GCItems.DATAPAD_ANTENNA_MK1), has(GCItems.DATAPAD_ANTENNA_MK1))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.DATAPAD_ANTENNA_MK3)
+                .define('K', GCItems.DEEP_SPACE_KA_BAND_FEED)
+                .define('L', GCItems.LASER_COMM_TRANSPONDER)
+                .define('U', GCItems.DATAPAD_ANTENNA_MK2)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('Q', GCItems.QUANTUM_ARCHIVE_CORE)
+                .pattern(" K ")
+                .pattern("LUL")
+                .pattern("NQN")
+                .unlockedBy(getHasName(GCItems.DATAPAD_ANTENNA_MK2), has(GCItems.DATAPAD_ANTENNA_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
     }
 
     @Override

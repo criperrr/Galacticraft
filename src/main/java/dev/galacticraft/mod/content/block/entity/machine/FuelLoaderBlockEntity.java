@@ -165,12 +165,14 @@ public class FuelLoaderBlockEntity extends MachineBlockEntity {
         }
 
         Storage<FluidVariant> targetFuelTank = null;
+        int transferMult = 1;
         if (this.linkedRocket != null) {
             targetFuelTank = this.linkedRocket.getFuelTank();
         } else {
             ModularPadHost padHost = PadLinkHelper.findAdjacentPadHost(level, pos);
             if (padHost != null && padHost.isPadFormed() && padHost.isRocketDocked() && !padHost.isLaunchSequenceActive()) {
                 targetFuelTank = padHost.getRocketFluidStorage();
+                transferMult = Math.max(1, padHost.getFuelTransferMultiplier());
             }
         }
 
@@ -180,11 +182,14 @@ public class FuelLoaderBlockEntity extends MachineBlockEntity {
         }
 
         FluidResourceSlot slot = this.fluidStorage().slot(FUEL_TANK);
+        long effectiveRate = TRANSFER_RATE * (long) transferMult;
 
         try (Transaction transaction = Transaction.openOuter()) {
-            long insert = targetFuelTank.insert(FluidVariant.of(slot.getResource(), slot.getComponents()), Math.min(TRANSFER_RATE, slot.getAmount()), transaction);
+            long insert = targetFuelTank.insert(FluidVariant.of(slot.getResource(), slot.getComponents()), Math.min(effectiveRate, slot.getAmount()), transaction);
             if (insert > 0) {
-                this.incrementProgress(true);
+                for (int step = 0; step < transferMult; step++) {
+                    this.incrementProgress(true);
+                }
                 this.energyStorage().extract(Galacticraft.CONFIG.fuelLoaderEnergyConsumptionRate());
                 if (this.progress < MAX_PROGRESS) {
                     return GCMachineStatuses.PREPARING;

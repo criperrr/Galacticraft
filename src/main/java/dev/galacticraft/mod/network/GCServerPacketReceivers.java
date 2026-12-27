@@ -54,6 +54,7 @@ public class GCServerPacketReceivers {
         registerPacket(DispatchUnmannedRocketPayload.TYPE);
         registerPacket(UpdateLaunchControllerPayload.TYPE);
         registerPacket(LandingPadTerminalActionPayload.TYPE);
+        registerPacket(VehiclePadTerminalActionPayload.TYPE);
         registerPacket(SelectPartBuilderConfigPayload.TYPE);
         registerPacket(ResearchTerminalActionPayload.TYPE);
         registerPacket(ResearchMachineActionPayload.TYPE);
@@ -74,6 +75,8 @@ public class GCServerPacketReceivers {
         registerPacket(DumpMachineTankPayload.TYPE);
         registerPacket(RcsThrustPayload.TYPE);
         registerPacket(SensorMachineTelemetryProbePayload.TYPE);
+        registerPacket(FlightOpsActionPayload.TYPE);
+        registerPacket(SelectElevatorFloorPayload.TYPE);
     }
 
     public static <P extends C2SPayload> void registerPacket(CustomPacketPayload.Type<P> type) {

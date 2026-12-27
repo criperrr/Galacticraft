@@ -57,6 +57,7 @@ public final class PlatformRuntimeModel {
     private final int[] rootBoneIndices;
     private final int[][] childBoneIndices;
     private final boolean hasTranslucentQuads;
+    private final boolean hasEmissiveQuads;
     private final int totalQuadCount;
 
     public PlatformRuntimeModel(
@@ -112,6 +113,7 @@ public final class PlatformRuntimeModel {
         }
 
         boolean translucent = false;
+        boolean emissive = false;
         int quads = 0;
         for (int i = 0; i < count; i++) {
             int parentIdx = parentIndices[i];
@@ -121,9 +123,12 @@ public final class PlatformRuntimeModel {
                 childrenLists.get(parentIdx).add(i);
             }
             Bone bone = this.bones[i];
-            quads += bone.opaqueQuadCount() + bone.translucentQuadCount();
+            quads += bone.opaqueQuadCount() + bone.translucentQuadCount() + bone.emissiveQuadCount();
             if (bone.translucentQuads.length > 0) {
                 translucent = true;
+            }
+            if (bone.emissiveQuads.length > 0) {
+                emissive = true;
             }
         }
 
@@ -133,6 +138,7 @@ public final class PlatformRuntimeModel {
             this.childBoneIndices[i] = toIntArray(childrenLists.get(i));
         }
         this.hasTranslucentQuads = translucent;
+        this.hasEmissiveQuads = emissive;
         this.totalQuadCount = quads;
     }
 
@@ -183,6 +189,10 @@ public final class PlatformRuntimeModel {
         return this.hasTranslucentQuads;
     }
 
+    public boolean hasEmissiveQuads() {
+        return this.hasEmissiveQuads;
+    }
+
     public int totalQuadCount() {
         return this.totalQuadCount;
     }
@@ -201,6 +211,7 @@ public final class PlatformRuntimeModel {
         public final float rotZ;
         public final float[] opaqueQuads;
         public final float[] translucentQuads;
+        public final float[] emissiveQuads;
         public final float[] posTimes;
         public final float[] posValues;
         public final float[] rotTimes;
@@ -226,6 +237,27 @@ public final class PlatformRuntimeModel {
                 float[] rotTimes,
                 float[] rotValues
         ) {
+            this(name, parentName, originX, originY, originZ, rotX, rotY, rotZ,
+                    opaqueQuads, translucentQuads, EMPTY_FLOATS, posTimes, posValues, rotTimes, rotValues);
+        }
+
+        public Bone(
+                String name,
+                @Nullable String parentName,
+                float originX,
+                float originY,
+                float originZ,
+                float rotX,
+                float rotY,
+                float rotZ,
+                float[] opaqueQuads,
+                float[] translucentQuads,
+                float[] emissiveQuads,
+                float[] posTimes,
+                float[] posValues,
+                float[] rotTimes,
+                float[] rotValues
+        ) {
             this.name = name;
             this.parentName = parentName;
             this.originX = originX;
@@ -236,6 +268,7 @@ public final class PlatformRuntimeModel {
             this.rotZ = rotZ;
             this.opaqueQuads = opaqueQuads != null ? opaqueQuads : EMPTY_FLOATS;
             this.translucentQuads = translucentQuads != null ? translucentQuads : EMPTY_FLOATS;
+            this.emissiveQuads = emissiveQuads != null ? emissiveQuads : EMPTY_FLOATS;
             this.posTimes = posTimes != null ? posTimes : EMPTY_FLOATS;
             this.posValues = posValues != null ? posValues : EMPTY_FLOATS;
             this.rotTimes = rotTimes != null ? rotTimes : EMPTY_FLOATS;
@@ -252,6 +285,10 @@ public final class PlatformRuntimeModel {
 
         public int translucentQuadCount() {
             return this.translucentQuads.length / FLOATS_PER_QUAD;
+        }
+
+        public int emissiveQuadCount() {
+            return this.emissiveQuads.length / FLOATS_PER_QUAD;
         }
 
         /**

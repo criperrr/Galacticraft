@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_gantry_crane_rail": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:gantry_crane_rail"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:platform_upgrade_assembly_mk1"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gantry_crane_rail"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:platform_upgrade_assembly_mk1"
+    ]
+  }
+}

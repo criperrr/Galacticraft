@@ -15,6 +15,10 @@
   "sp_cost": 200,
   "summary": "Frequency-locked deep-space relays synchronize multi-planet laboratory discoveries in real time.",
   "title": "Interplanetary Science Data Link",
+  "unlocked_recipes": [
+    "galacticraft:platform_upgrade_telemetry_mk1",
+    "galacticraft:datapad_antenna_mk1"
+  ],
   "unlocks": [
     "Research Data Link",
     "Parabolic Dish Extender",

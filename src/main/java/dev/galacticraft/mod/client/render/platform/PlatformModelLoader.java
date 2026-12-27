@@ -161,8 +161,10 @@ public final class PlatformModelLoader implements SimpleSynchronousResourceReloa
 
         float[] origin = parseVec3(obj, "origin");
         float[] rotation = parseVec3(obj, "rotation");
-        float[] opaqueQuads = parseQuads(obj, "opaque_quads");
+        float[] rawOpaqueQuads = parseQuads(obj, "opaque_quads");
         float[] translucentQuads = parseQuads(obj, "translucent_quads");
+        float[] emissiveQuads = parseQuads(obj, "emissive_quads");
+        float[] opaqueQuads = stripDuplicateEmissiveQuads(rawOpaqueQuads, emissiveQuads);
 
         KeyframeTrack posTrack = parseKeyframes(obj, "anim_pos");
         KeyframeTrack rotTrack = parseKeyframes(obj, "anim_rot");
@@ -174,11 +176,59 @@ public final class PlatformModelLoader implements SimpleSynchronousResourceReloa
                 rotation[0], rotation[1], rotation[2],
                 opaqueQuads,
                 translucentQuads,
+                emissiveQuads,
                 posTrack.times,
                 posTrack.values,
                 rotTrack.times,
                 rotTrack.values
         );
+    }
+
+    /**
+     * Strips exact-duplicate quads that appear in both {@code opaque_quads} and {@code emissive_quads}
+     * so fullbright emissive quads render cleanly in Pass 3 with zero Z-fighting.
+     */
+    private static float[] stripDuplicateEmissiveQuads(float[] opaqueQuads, float[] emissiveQuads) {
+        if (opaqueQuads.length == 0 || emissiveQuads.length == 0) {
+            return opaqueQuads;
+        }
+        int stride = PlatformRuntimeModel.FLOATS_PER_QUAD;
+        int opCount = opaqueQuads.length / stride;
+        int emCount = emissiveQuads.length / stride;
+        float[] filtered = new float[opaqueQuads.length];
+        int kept = 0;
+
+        for (int o = 0; o < opCount; o++) {
+            int oBase = o * stride;
+            boolean duplicate = false;
+            for (int e = 0; e < emCount; e++) {
+                int eBase = e * stride;
+                boolean match = true;
+                for (int f = 0; f < stride; f++) {
+                    if (Float.floatToIntBits(opaqueQuads[oBase + f]) != Float.floatToIntBits(emissiveQuads[eBase + f])) {
+                        match = false;
+                        break;
+                    }
+                }
+                if (match) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                System.arraycopy(opaqueQuads, oBase, filtered, kept * stride, stride);
+                kept++;
+            }
+        }
+        if (kept == opCount) {
+            return opaqueQuads;
+        }
+        if (kept == 0) {
+            return PlatformRuntimeModel.EMPTY_FLOATS;
+        }
+        float[] trimmed = new float[kept * stride];
+        System.arraycopy(filtered, 0, trimmed, 0, trimmed.length);
+        return trimmed;
     }
 
     private static float[] parseVec3(JsonObject obj, String key) {

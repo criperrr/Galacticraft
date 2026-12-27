@@ -26,6 +26,23 @@
       "caption": "manual.galacticraft.entry.landing_pad_3d.recipe_cap",
       "recipe_id": "galacticraft:landing_pad_terminal",
       "title": "manual.galacticraft.entry.landing_pad_3d.recipe"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.landing_pad_3d.body1",
+      "callout": "manual.galacticraft.entry.landing_pad_3d.tip1",
+      "heading": "manual.galacticraft.entry.landing_pad_3d.h1",
+      "link_entries": [
+        "galacticraft:machines/platform_adaptive_upgrades",
+        "galacticraft:machines/modular_hangar_3d",
+        "galacticraft:lab_log/flight_ops_datapad"
+      ],
+      "showcase_items": [
+        "galacticraft:landing_pad_terminal",
+        "galacticraft:reinforced_launch_pad",
+        "galacticraft:platform_upgrade_propellant_mk1",
+        "galacticraft:platform_upgrade_telemetry_mk1"
+      ]
     }
   ],
   "related_items": [

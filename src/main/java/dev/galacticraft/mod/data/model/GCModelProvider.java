@@ -312,6 +312,7 @@ public class GCModelProvider extends FabricModelProvider {
         this.createHorizontalHandcraftedModelBlock(generator, GCBlocks.PLATFORM_UPGRADE_SOCKET);
         this.createHangarTerminal(generator);
         this.createLandingPadTerminal(generator);
+        this.createVehiclePadTerminal(generator);
         generator.createAirLikeBlock(GCBlocks.PLATFORM_PROXY, GCItems.COMPRESSED_STEEL);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_COMMAND);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_ENGINE);
@@ -919,6 +920,20 @@ public class GCModelProvider extends FabricModelProvider {
 
         // MODULAR VEHICLES (PHASE 2 ROTORCRAFT) — bespoke 16x16 Jappa-style textures
         generator.generateFlatItem(GCItems.DRONE_REMOTE_CONTROLLER, ModelTemplates.FLAT_ITEM);
+
+        // ADAPTIVE PLATFORM UPGRADES (18 ITEMS) — inherit 3D industrial socket pedestal model until dedicated icon polish pass
+        ResourceLocation socketModelId = ModelLocationUtils.getModelLocation(GCBlocks.PLATFORM_UPGRADE_SOCKET);
+        for (var upgradeItem : GCItems.allPlatformUpgradeItems()) {
+            generator.output.accept(
+                    ModelLocationUtils.getModelLocation(upgradeItem),
+                    new DelegatedModel(socketModelId)
+            );
+        }
+
+        // AEROSPACE DATAPAD OS ANTENNA MODULES (MK I - MK III)
+        generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK1, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK2, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK3, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.MICRO_DRONE_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LIGHT_HELICOPTER_CHASSIS, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.HEAVY_VTOL_CHASSIS, ModelTemplates.FLAT_ITEM);
@@ -1441,6 +1456,23 @@ public class GCModelProvider extends FabricModelProvider {
         }
         generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
         generator.delegateItemModel(block, Constant.id("block/machine_v4/landing_pad_terminal_item"));
+    }
+
+    private void createVehiclePadTerminal(BlockModelGenerators generator) {
+        Block block = GCBlocks.VEHICLE_PAD_TERMINAL;
+        ResourceLocation idleModel = Constant.id("block/machine_v4/vehicle_pad_terminal");
+        ResourceLocation activeModel = Constant.id("block/machine_v4/vehicle_pad_terminal_active");
+        PropertyDispatch.C2<Direction, Boolean> dispatch = PropertyDispatch.properties(
+                dev.galacticraft.mod.content.block.platform.VehiclePadTerminalBlock.FACING,
+                dev.galacticraft.mod.content.block.platform.VehiclePadTerminalBlock.ACTIVE
+        );
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(direction);
+            dispatch.select(direction, false, Variant.variant().with(VariantProperties.MODEL, idleModel).with(VariantProperties.Y_ROT, rot));
+            dispatch.select(direction, true, Variant.variant().with(VariantProperties.MODEL, activeModel).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(block).with(dispatch));
+        generator.delegateItemModel(block, Constant.id("block/machine_v4/vehicle_pad_terminal_item"));
     }
 
     private void createHangarTerminal(BlockModelGenerators generator) {

@@ -23,12 +23,19 @@
 package dev.galacticraft.mod.content.block.entity;
 
 import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
+import dev.galacticraft.api.disaster.DisasterPhase;
+import dev.galacticraft.api.disaster.DisasterQuery;
+import dev.galacticraft.api.disaster.DisasterSnapshot;
 import dev.galacticraft.api.gas.Gases;
-import dev.galacticraft.api.multiblock.MultiVoxelMaster;
+import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
+import dev.galacticraft.api.platform.PlatformUpgradeFamily;
+import dev.galacticraft.api.platform.PlatformUpgradeTier;
 import dev.galacticraft.api.rocket.assembly.AttachmentNode.CrossfeedMode;
 import dev.galacticraft.api.rocket.assembly.AttachmentNode.RadialSymmetry;
+import dev.galacticraft.api.rocket.assembly.MountedPartNode;
 import dev.galacticraft.api.rocket.assembly.RadialBoosterGroup;
 import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
 import dev.galacticraft.api.rocket.assembly.RocketStageNode;
@@ -47,13 +54,20 @@ import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
 import dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock;
 import dev.galacticraft.mod.content.block.platform.HangarTerminalBlock;
+import dev.galacticraft.mod.content.block.platform.PlatformBlockRole;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprintRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformPadDetector;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSocketBlock;
 import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.entity.vehicle.ModularRocketFlightEntity;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
+import dev.galacticraft.mod.content.item.PlatformUpgradeItem;
 import dev.galacticraft.mod.content.rocket.assembly.RocketAssemblyGraphBuilder;
 import dev.galacticraft.mod.content.rocket.cargo.SpatialRocketCargoHelper;
 import dev.galacticraft.mod.content.rocket.failure.LaunchFailureEngine;
@@ -65,12 +79,22 @@ import dev.galacticraft.mod.content.rocket.physics.ModularFlightPhysics;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.content.rocket.physics.PropellantType;
 import dev.galacticraft.mod.content.rocket.physics.RocketFlightValidator;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
+import dev.galacticraft.mod.disaster.DisasterIntensityCategory;
+import dev.galacticraft.mod.disaster.PlanetaryDisasterManager;
+import dev.galacticraft.mod.disaster.PlanetaryDisasterSavedData;
+import dev.galacticraft.mod.disaster.PlatformDefenseHost;
+import dev.galacticraft.mod.disaster.PlatformDefenseRegistry;
+import dev.galacticraft.mod.network.s2c.DisasterEventVfxPayload;
 import dev.galacticraft.mod.particle.EntityParticleOption;
 import dev.galacticraft.mod.particle.GCParticleTypes;
 import dev.galacticraft.mod.screen.HangarTerminalMenu;
 import dev.galacticraft.mod.screen.HangarTerminalOpeningData;
 import dev.galacticraft.mod.screen.RocketCargoMenu;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -114,6 +138,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
@@ -136,7 +161,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * auto-detected pad alignment, hologram preview state, and multiblock assembly/disassembly with
  * lossless original-block restoration.
  */
-public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxelMaster, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
+public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCollisionHost, PlatformDefenseHost, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
     public static final int ROCKET_SLOT_COUNT = 8;
 
     private static final String TAG_PAD_NAME = "PadName";
@@ -147,11 +172,25 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final String TAG_AXIS_GUIDE_ENABLED = "AxisGuideEnabled";
     private static final String TAG_PREVIEW_LAYER_Y = "PreviewLayerY";
     private static final String TAG_FORMED = "Formed";
+    private static final String TAG_ELEVATOR_CURRENT_STOP = "ElevatorCurrentStop";
+    private static final String TAG_ELEVATOR_TARGET_STOP = "ElevatorTargetStop";
+    private static final String TAG_ELEVATOR_LOCAL_Y = "ElevatorLocalY";
+    private static final String TAG_BRIDGE_LOCAL_Y = "CrewBridgeLocalY";
+    private static final String TAG_BRIDGE_TARGET_Y = "CrewBridgeTargetY";
+    private static final String TAG_BRIDGE_EXTENSION = "CrewBridgeExtension";
+    private static final String TAG_BRIDGE_TARGET_EXT = "CrewBridgeTargetExt";
+    private static final String TAG_BRIDGE_ACTIVE = "CrewBridgeActive";
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
     private static final String TAG_DETECTED_PAD_SPAN = "DetectedPadSpan";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
     private static final String TAG_SAVED_BLOCKS = "SavedBlocks";
     private static final String TAG_ACTIVE_PROXIES = "ActiveProxies";
+    private static final String TAG_ACTIVE_SOCKETS = "ActiveSockets";
+    private static final String TAG_UPGRADE_SLOTS = "UpgradeSlots";
+    private static final String TAG_WATER_DELUGE = "WaterDelugeDroplets";
+    private static final String TAG_PLATFORM_ENERGY = "PlatformEnergy";
+    private static final String TAG_SAVE_SCHEMA_VERSION = "SaveSchemaVersion";
+    private static final int CURRENT_SAVE_SCHEMA_VERSION = 3;
     private static final String TAG_ROCKET_SLOTS = "RocketSlots";
     private static final String TAG_ROCKET_ASSEMBLED = "RocketAssembled";
     private static final String TAG_ASSEMBLED_ROCKET_PARTS = "AssembledRocketParts";
@@ -180,6 +219,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private static final String TAG_AUTONOMOUS_ORIGIN_FREQ = "AutonomousOriginFreq";
     private static final String TAG_AUTONOMOUS_DEST_FREQ = "AutonomousDestFreq";
     private static final String TAG_AUTONOMOUS_CONTROLLER_POS = "AutonomousControllerPos";
+    private static final String TAG_DELUGE_ACTIVE = "DelugeActive";
+    private static final String TAG_TELEMETRY_FORECAST = "TelemetryForecast";
+    private static final String TAG_TELEMETRY_FORECAST_CAT = "TelemetryForecastCat";
+    private static final String TAG_DEFENSE_INTERCEPT_COUNT = "DefenseInterceptCount";
 
     public static final int ROCKET_CARGO_SLOTS = SpatialRocketCargoHelper.MAX_SLOTS;
 
@@ -237,6 +280,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     };
     private final Storage<ItemVariant> rocketCargoStorage = SpatialRocketCargoHelper.createStorage(this.rocketCargo, this::getRocketCargoSlotCapacity);
     private boolean launchClampCheckPassed = false;
+    private boolean delugeActiveForCurrentLaunch = false;
+    private String telemetryForecastSummary = "";
+    private int telemetryForecastCategory = 0;
+    private int defenseInterceptCount = 0;
+    private long lastUnpoweredDeflectorTick = Long.MIN_VALUE;
+    private int treTransferSyncTick = 0;
     private boolean autonomousLaunchPending = false;
     private int autonomousOriginFrequency = 0;
     private int autonomousDestinationFrequency = 0;
@@ -247,7 +296,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     private double pendingBoilOffFraction = 0.0;
     private long rocketEnergy = 0L;
     private long rocketOxygenDroplets = 0L;
+    private long waterDelugeDroplets = 0L;
+    private long platformEnergy = 0L;
+    private int saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
     private final RocketEnergyStorage rocketEnergyStorage = new RocketEnergyStorage();
+    private final PlatformEnergyStorage platformEnergyStorage = new PlatformEnergyStorage();
+    private final WaterDelugeStorage waterDelugeStorage = new WaterDelugeStorage();
     private final RocketFluidTankStorage rocketFuelStorage = new RocketFluidTankStorage(true);
     private final RocketFluidTankStorage rocketOxygenStorage = new RocketFluidTankStorage(false);
     private Storage<FluidVariant> rocketCombinedFluidStorage = new CombinedStorage<>(List.of(
@@ -256,9 +310,26 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     ));
     private final Map<Long, BlockState> savedBlocks = new LinkedHashMap<>();
     private final List<BlockPos> activeProxies = new ArrayList<>();
+    private final List<BlockPos> activeSockets = new ArrayList<>();
+    private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>();
     private final List<BlockPos> activeElevatorProxies = new ArrayList<>();
+    private final List<BlockPos> activeCrewBridgeProxies = new ArrayList<>();
     private int lastElevatorBlockY = Integer.MIN_VALUE;
     private double lastElevatorWorldY = Double.NaN;
+    private int elevatorCurrentStopIndex = 0;
+    private int elevatorTargetStopIndex = 0;
+    private double elevatorCurrentLocalY = 1.0D;
+    private double elevatorPrevLocalY = 1.0D;
+    private boolean elevatorInitialized = false;
+    private double crewBridgeCurrentLocalY = 1.0D;
+    private double crewBridgePrevLocalY = 1.0D;
+    private double crewBridgeTargetLocalY = 1.0D;
+    private double crewBridgeCurrentExtension = 0.0D;
+    private double crewBridgePrevExtension = 0.0D;
+    private double crewBridgeTargetExtension = 0.0D;
+    private boolean crewBridgeActive = false;
+    private boolean crewBridgeInitialized = false;
+    private long lastCrewBridgeProxyKey = Long.MIN_VALUE;
     private final SimpleContainer rocketSlots = new SimpleContainer(ROCKET_SLOT_COUNT) {
         @Override
         public int getMaxStackSize() {
@@ -318,6 +389,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     @Override
     public void setRemoved() {
         CLIENT_TERMINALS.remove(this);
+        if (this.level instanceof ServerLevel serverLevel) {
+            PlatformDefenseRegistry.unregister(serverLevel, this.worldPosition);
+        }
         super.setRemoved();
     }
 
@@ -658,6 +732,37 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             return false;
         }
 
+        // Enforce Horizontal integration hangar launch lockout in Survival (Creative bypass allowed)
+        if (this.platformType == PlatformType.HORIZONTAL) {
+            boolean creativeBypass = !autonomous && initiator != null && initiator.isCreative();
+            if (!creativeBypass) {
+                String msg = "Hangar Horizontal bloqueia lançamento em Survival! Transporte o foguete com TEL Crawler até um Pad Vertical ou LandingPad.";
+                this.lastLaunchAbortReason = msg;
+                this.notifyOperator(initiator, msg, true);
+                this.sync();
+                return false;
+            }
+        }
+
+        // Block launch during severe blackout/Cat IV disasters unless shielded by Safety Mk III
+        if (PlanetaryDisasterManager.isLaunchBlockedByDisaster(serverLevel)
+                && this.getOperationalUpgradeTier(PlatformUpgradeFamily.SAFETY) != PlatformUpgradeTier.MK3) {
+            String msg = "Lançamento bloqueado por desastre planetário ativo (requer Segurança Mk III ou aguardar janela limpa)!";
+            this.lastLaunchAbortReason = msg;
+            this.notifyOperator(initiator, msg, true);
+            this.sync();
+            return false;
+        }
+
+        // Validate upgrade construction proximity interlock (Families 1-4 block T-0 while work is in progress)
+        if (this.hasBlockingUpgradeConstruction()) {
+            String msg = "Obra de upgrade em andamento na zona de proximidade bloqueia lançamento (T-0)!";
+            this.lastLaunchAbortReason = msg;
+            this.notifyOperator(initiator, msg, true);
+            this.sync();
+            return false;
+        }
+
         // Validate pad mass limit M_max
         double wetMassKg = ModularFlightPhysics.computeTotalWetMassKg(this.assemblyGraph);
         double maxPadMassKg = RocketAssemblyGraphBuilder.maxMassKgForPad(this.platformSize);
@@ -731,11 +836,38 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.launchClampCheckPassed = false;
         this.lastLaunchedEntity = null;
 
+        // Vertical T-0 Water Deluge consumption (4-24 buckets by pad size); empty/low tank warns yellow but allows dry launch
+        boolean wetDeluge = false;
+        long delugeCost = this.getWaterDelugeCostDroplets();
+        if (this.platformType == PlatformType.VERTICAL && delugeCost > 0L) {
+            if (this.waterDelugeDroplets >= delugeCost) {
+                this.waterDelugeDroplets -= delugeCost;
+                wetDeluge = true;
+            }
+        }
+        this.delugeActiveForCurrentLaunch = wetDeluge;
+
         BlockPos padCenter = this.getPadCenterPos();
         serverLevel.playSound(null, padCenter.above(), SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 1.2F, 0.85F);
-        serverLevel.playSound(null, padCenter.above(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.1F, 0.7F);
-        this.broadcastLaunchCrew(serverLevel,
-                Component.literal("[T-10.0s] Sequência iniciada! Ponte de acesso recolhida — Water Deluge ativo!").withStyle(net.minecraft.ChatFormatting.AQUA));
+        if (wetDeluge) {
+            serverLevel.playSound(null, padCenter.above(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.25F, 0.68F);
+            serverLevel.playSound(null, padCenter.above(), SoundEvents.WEATHER_RAIN_ABOVE, SoundSource.BLOCKS, 1.1F, 0.9F);
+            this.broadcastLaunchCrew(serverLevel,
+                    Component.literal("[T-10.0s] Sequência iniciada! Ponte recolhida — Dilúvio de Água ativo ("
+                            + PlatformUpgradeBonuses.delugeWaterCostBuckets(this.platformSize) + "B consumidos)!").withStyle(net.minecraft.ChatFormatting.AQUA));
+        } else if (this.platformType == PlatformType.VERTICAL) {
+            serverLevel.playSound(null, padCenter.above(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 1.1F, 0.75F);
+            long availB = this.waterDelugeDroplets / FluidConstants.BUCKET;
+            long reqB = PlatformUpgradeBonuses.delugeWaterCostBuckets(this.platformSize);
+            String dryWarn = String.format(Locale.ROOT,
+                    "[AVISO] Tanque de Dilúvio insuficiente (%d/%dB)! Lançamento SECO autorizado — motores sofrerão desgaste T-0 sem mitigação!",
+                    availB, reqB);
+            this.notifyOperator(initiator, dryWarn, false);
+            this.broadcastLaunchCrew(serverLevel, Component.literal(dryWarn).withStyle(net.minecraft.ChatFormatting.YELLOW, net.minecraft.ChatFormatting.BOLD));
+        } else {
+            this.broadcastLaunchCrew(serverLevel,
+                    Component.literal("[T-10.0s] Sequência iniciada em modo Criativo (Hangar Horizontal)!").withStyle(net.minecraft.ChatFormatting.AQUA));
+        }
         this.sync();
         return true;
     }
@@ -751,6 +883,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.launchPhase = LaunchSequencePhase.IDLE;
         this.launchCountdownTicks = 0;
         this.launchClampCheckPassed = false;
+        this.delugeActiveForCurrentLaunch = false;
         this.autonomousLaunchPending = false;
         this.autonomousOriginFrequency = 0;
         this.autonomousDestinationFrequency = 0;
@@ -946,18 +1079,29 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
         this.launchCountdownTicks = Math.max(0, this.launchCountdownTicks - 1);
 
-        // Phase 1: T-10.00s .. T-3.01s -> Water Deluge steam plumes + acoustic suppression
+        // Phase 1: T-10.00s .. T-3.01s -> Water Deluge steam plumes + acoustic suppression (or dry launch warning)
         if (this.launchPhase == LaunchSequencePhase.PRE_FLIGHT_DELUGE) {
             if ((this.launchCountdownTicks % 2) == 0) {
                 double spread = Math.max(1.5, this.platformSize.padDeckWidth() * 0.35);
-                serverLevel.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 8, spread, 0.35, spread, 0.08);
-                serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy + 0.2, cz, 4, spread, 0.25, spread, 0.04);
+                if (this.delugeActiveForCurrentLaunch) {
+                    serverLevel.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 12, spread, 0.45, spread, 0.10);
+                    serverLevel.sendParticles(ParticleTypes.SPLASH, cx, cy + 0.3, cz, 8, spread * 0.85, 0.35, spread * 0.85, 0.12);
+                    serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy + 0.25, cz, 5, spread, 0.30, spread, 0.05);
+                } else {
+                    serverLevel.sendParticles(ParticleTypes.SMOKE, cx, cy + 0.1, cz, 4, spread * 0.75, 0.20, spread * 0.75, 0.03);
+                }
             }
             if ((this.launchCountdownTicks % 20) == 0 && this.launchCountdownTicks > THRUST_BUILDUP_START_TICKS) {
                 int sec = this.launchCountdownTicks / 20;
-                serverLevel.playSound(null, padCenter.above(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.9F, 0.75F);
-                this.broadcastLaunchCrew(serverLevel,
-                        Component.literal("[T-" + sec + "s] Water Deluge ativo...").withStyle(net.minecraft.ChatFormatting.AQUA));
+                if (this.delugeActiveForCurrentLaunch) {
+                    serverLevel.playSound(null, padCenter.above(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.95F, 0.72F);
+                    this.broadcastLaunchCrew(serverLevel,
+                            Component.literal("[T-" + sec + "s] Dilúvio de Água ativo (supressão acústica)...").withStyle(net.minecraft.ChatFormatting.AQUA));
+                } else {
+                    serverLevel.playSound(null, padCenter.above(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 0.7F, 0.85F);
+                    this.broadcastLaunchCrew(serverLevel,
+                            Component.literal("[T-" + sec + "s] ALERTA: Lançamento SECO (sem Dilúvio de Água)!").withStyle(net.minecraft.ChatFormatting.YELLOW));
+                }
             }
             if (this.launchCountdownTicks <= THRUST_BUILDUP_START_TICKS) {
                 this.launchPhase = LaunchSequencePhase.THRUST_BUILDUP;
@@ -1014,6 +1158,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
      * rocket 100% undamaged).
      */
     private boolean runHoldDownClampInterlock(ServerLevel serverLevel) {
+        if (this.hasBlockingUpgradeConstruction()) {
+            this.abortLaunchSequence("Obra de upgrade na zona de proximidade ativa durante T-0");
+            return false;
+        }
         PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(serverLevel);
         double atmTwr = ModularFlightPhysics.computeLiftoffTwr(this.assemblyGraph, env);
         RocketStageNode stage0 = this.assemblyGraph.activeStage();
@@ -1039,10 +1187,14 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
 
         if (stage0 != null) {
+            float weibullStressMult = PlatformUpgradeBonuses.weibullStressMultiplier(
+                    this.getOperationalUpgradeTier(PlatformUpgradeFamily.MAINTENANCE)
+            );
+            float effectiveT0Stress = LaunchFailureEngine.STRESS_T0_IGNITION * weibullStressMult;
             for (var part : stage0.allActiveParts()) {
                 RocketPartCategory cat = part.config().category();
                 if (cat == RocketPartCategory.ENGINE || cat == RocketPartCategory.TANK) {
-                    if (LaunchFailureEngine.rollFailure(part.integrity(), LaunchFailureEngine.STRESS_T0_IGNITION, serverLevel.random)) {
+                    if (LaunchFailureEngine.rollFailure(part.integrity(), effectiveT0Stress, serverLevel.random)) {
                         this.abortLaunchSequence(String.format(Locale.ROOT,
                                 "Falha Weibull T-0 em %s (Integridade %.0f%%)", part.config().modelId(), part.integrity().fraction() * 100.0));
                         return false;
@@ -1063,6 +1215,27 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         long oxygenSnapshot = this.rocketOxygenDroplets;
         NonNullList<ItemStack> cargoSnapshot = this.copyRocketCargoStacks();
 
+        // Apply Vertical T-0 acoustic/thermal engine wear (mitigated by wet Water Deluge + Safety Mk I-III; 0% in Easy)
+        GCModDifficulty difficulty = DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+        PlatformUpgradeTier safetyTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.SAFETY);
+        double t0EngineWear = PlatformUpgradeBonuses.computeEffectiveT0EngineWear(
+                this.platformType,
+                this.platformSize,
+                difficulty,
+                this.delugeActiveForCurrentLaunch,
+                safetyTier
+        );
+        if (t0EngineWear > 0.0) {
+            graphSnapshot = applyT0EngineWear(graphSnapshot, t0EngineWear);
+        }
+
+        float ascentFuelMult = PlatformUpgradeBonuses.ascentFuelMultiplier(
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY)
+        );
+        float weibullStressMult = PlatformUpgradeBonuses.weibullStressMultiplier(
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.MAINTENANCE)
+        );
+
         ModularRocketFlightEntity launched = RocketStateConverter.convertToFlightEntity(
                 serverLevel,
                 padCenter,
@@ -1079,6 +1252,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.abortLaunchSequence("Falha de spawn atômico (rollback intacto)");
             return;
         }
+        launched.configureLaunchPadBonuses(ascentFuelMult, weibullStressMult);
 
         if (this.autonomousLaunchPending) {
             launched.configureAutonomousRoute(
@@ -1107,6 +1281,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.launchPhase = LaunchSequencePhase.IDLE;
         this.launchCountdownTicks = 0;
         this.launchClampCheckPassed = false;
+        this.delugeActiveForCurrentLaunch = false;
         this.autonomousLaunchPending = false;
         this.autonomousOriginFrequency = 0;
         this.autonomousDestinationFrequency = 0;
@@ -1234,8 +1409,380 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return this.isRocketAssembled() ? this.rocketEnergyStorage : null;
     }
 
+    public @Nullable EnergyStorage getPlatformOrRocketEnergyStorage() {
+        return this.formed ? this.platformEnergyStorage : null;
+    }
+
     public @Nullable Storage<FluidVariant> getRocketFluidStorage() {
         return this.isRocketAssembled() ? this.rocketCombinedFluidStorage : null;
+    }
+
+    public @Nullable Storage<FluidVariant> getPlatformPropellantFluidStorage() {
+        return this.formed ? this.rocketCombinedFluidStorage : null;
+    }
+
+    public @Nullable Storage<FluidVariant> getWaterDelugeStorage() {
+        return this.formed ? this.waterDelugeStorage : null;
+    }
+
+    public long getWaterDelugeDroplets() {
+        return this.waterDelugeDroplets;
+    }
+
+    public long getWaterDelugeCapacityDroplets() {
+        return (long) this.platformSize.waterDelugeTankBuckets() * FluidConstants.BUCKET;
+    }
+
+    public void setWaterDelugeDroplets(long droplets) {
+        this.waterDelugeDroplets = Math.clamp(droplets, 0L, this.getWaterDelugeCapacityDroplets());
+        this.sync();
+    }
+
+    public long getPlatformEnergy() {
+        return this.platformEnergy;
+    }
+
+    public long getPlatformEnergyCapacity() {
+        return PlatformUpgradeBonuses.powerBufferCapacityGj(
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.POWER_LOGISTICS)
+        );
+    }
+
+    public long getWaterDelugeCostDroplets() {
+        return PlatformUpgradeBonuses.delugeWaterCostDroplets(this.platformSize);
+    }
+
+    public boolean hasSufficientDelugeWater() {
+        return this.waterDelugeDroplets >= this.getWaterDelugeCostDroplets();
+    }
+
+    public boolean isDelugeActiveForCurrentLaunch() {
+        return this.delugeActiveForCurrentLaunch;
+    }
+
+    @Override
+    public int getFuelTransferMultiplier() {
+        return PlatformUpgradeBonuses.fuelFlowMultiplier(
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.PROPELLANT)
+        );
+    }
+
+    @Override
+    public int getCargoTransferMultiplier() {
+        return PlatformUpgradeBonuses.cargoTransferMultiplier(
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.POWER_LOGISTICS)
+        );
+    }
+
+    public double getTelemetryLinkRangeBlocks() {
+        return PlatformUpgradeBonuses.telemetryLinkRangeBlocks(
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY)
+        );
+    }
+
+    public boolean hasDimensionalTelemetryLink() {
+        PlatformUpgradeTier tier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY);
+        return tier == PlatformUpgradeTier.MK2 || tier == PlatformUpgradeTier.MK3;
+    }
+
+    public boolean hasInterplanetaryTelemetryLink() {
+        return this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY) == PlatformUpgradeTier.MK3;
+    }
+
+    public String getTelemetryForecastSummary() {
+        return this.telemetryForecastSummary;
+    }
+
+    public int getTelemetryForecastCategory() {
+        return this.telemetryForecastCategory;
+    }
+
+    public int getDefenseInterceptCount() {
+        return this.defenseInterceptCount;
+    }
+
+    public double getPlatformDefenseRadius() {
+        return Math.max(16.0, this.platformSize.padDeckWidth() + 12.0);
+    }
+
+    /**
+     * Attempts to intercept a planetary disaster impact within this platform's defense envelope using
+     * operational {@code SAFETY Mk II} (Cat III lightning rod) or {@code SAFETY Mk III} (Cat IV meteor deflector).
+     */
+    public boolean tryInterceptDisasterImpact(ServerLevel serverLevel, BlockPos impactPos, String impactKind) {
+        if (!this.formed || this.tearingDown || this.isRemoved()) {
+            return false;
+        }
+        PlatformUpgradeTier safetyTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.SAFETY);
+        if (safetyTier == null) {
+            return false;
+        }
+
+        BlockPos center = this.getPadCenterPos();
+        if ("lightning".equals(impactKind)) {
+            if (!PlatformUpgradeBonuses.hasLightningRod(safetyTier)) {
+                return false;
+            }
+            this.defenseInterceptCount++;
+            long treCap = this.getPlatformEnergyCapacity();
+            if (treCap > 0L && this.platformEnergy < treCap) {
+                this.platformEnergy = Math.min(treCap, this.platformEnergy + PlatformUpgradeBonuses.LIGHTNING_HARVEST_ENERGY);
+            }
+            double rodX = center.getX() + 0.5;
+            double rodY = center.getY() + Math.max(6.0, this.platformSize.padDeckWidth() * 1.4);
+            double rodZ = center.getZ() + 0.5;
+            serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, rodX, rodY, rodZ, 18, 0.8, 1.2, 0.8, 0.18);
+            serverLevel.playSound(null, center.above(4), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.BLOCKS, 1.1F, 1.45F);
+            this.sync();
+            return true;
+        }
+
+        if ("meteor".equals(impactKind) || "debris".equals(impactKind) || "volcanic_ejecta".equals(impactKind)) {
+            if (!PlatformUpgradeBonuses.hasMeteorDeflector(safetyTier)) {
+                return false;
+            }
+            boolean powered = false;
+            if (this.platformEnergy >= PlatformUpgradeBonuses.METEOR_INTERCEPT_ENERGY_COST) {
+                this.platformEnergy -= PlatformUpgradeBonuses.METEOR_INTERCEPT_ENERGY_COST;
+                powered = true;
+            } else if (this.rocketEnergy >= PlatformUpgradeBonuses.METEOR_INTERCEPT_ENERGY_COST) {
+                this.rocketEnergy -= PlatformUpgradeBonuses.METEOR_INTERCEPT_ENERGY_COST;
+                powered = true;
+            } else {
+                long now = serverLevel.getGameTime();
+                if (now - this.lastUnpoweredDeflectorTick < PlatformUpgradeBonuses.UNPOWERED_METEOR_DEFLECTOR_COOLDOWN_TICKS) {
+                    return false;
+                }
+                this.lastUnpoweredDeflectorTick = now;
+            }
+            this.defenseInterceptCount++;
+            double sx = center.getX() + 0.5;
+            double sy = center.getY() + Math.max(8.0, this.platformSize.padDeckWidth() * 1.6);
+            double sz = center.getZ() + 0.5;
+            DisasterEventVfxPayload vfx = new DisasterEventVfxPayload(
+                    DisasterEventVfxPayload.KIND_DEFLECTOR_BEAM,
+                    sx, sy, sz,
+                    impactPos.getX() + 0.5, impactPos.getY() + 1.5, impactPos.getZ() + 0.5,
+                    powered ? 1.0F : 0.75F
+            );
+            for (ServerPlayer player : PlayerLookup.around(serverLevel, center, 192.0D)) {
+                ServerPlayNetworking.send(player, vfx);
+            }
+            serverLevel.playSound(null, center.above(6), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.4F, 1.6F);
+            this.sync();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Computes a Non-Destructive Testing (NDT) Weibull reliability report for the assembled rocket
+     * whenever an operational {@code MAINTENANCE Mk I-III} upgrade is installed.
+     */
+    public PlatformUpgradeBonuses.NdtWeibullReport computeNdtWeibullReport() {
+        PlatformUpgradeTier maintTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.MAINTENANCE);
+        if (maintTier == null || !this.isRocketAssembled() || this.level == null) {
+            return PlatformUpgradeBonuses.NdtWeibullReport.UNAVAILABLE;
+        }
+        List<ModularRocketPartBlockEntity> parts = this.collectPadPartEntities();
+        if (parts.isEmpty()) {
+            return PlatformUpgradeBonuses.NdtWeibullReport.UNAVAILABLE;
+        }
+        float stressMult = PlatformUpgradeBonuses.weibullStressMultiplier(maintTier);
+        double minFraction = 1.0;
+        String weakestModel = "";
+        double survT0 = 1.0;
+        double survMaxQ = 1.0;
+        double survVac = 1.0;
+
+        for (ModularRocketPartBlockEntity part : parts) {
+            PartIntegrity integrity = part.getIntegrity();
+            double frac = integrity.fraction();
+            if (frac <= minFraction) {
+                minFraction = frac;
+                weakestModel = part.getConfig().modelId();
+            }
+            RocketPartCategory cat = part.getConfig().category();
+            if (cat == RocketPartCategory.ENGINE || cat == RocketPartCategory.TANK) {
+                survT0 *= (1.0 - LaunchFailureEngine.calculateFailureProbability((float) frac, LaunchFailureEngine.STRESS_T0_IGNITION * stressMult));
+                survMaxQ *= (1.0 - LaunchFailureEngine.calculateFailureProbability((float) frac, LaunchFailureEngine.STRESS_MAX_Q * stressMult));
+            }
+            if (cat == RocketPartCategory.COMMAND) {
+                survVac *= (1.0 - LaunchFailureEngine.calculateFailureProbability((float) frac, LaunchFailureEngine.STRESS_VACUUM_TRANSITION * stressMult));
+            }
+        }
+        return new PlatformUpgradeBonuses.NdtWeibullReport(
+                true,
+                parts.size(),
+                minFraction * 100.0,
+                weakestModel,
+                (1.0 - survT0) * 100.0,
+                (1.0 - survMaxQ) * 100.0,
+                (1.0 - survVac) * 100.0,
+                stressMult,
+                PlatformUpgradeBonuses.repairCeilingFraction(maintTier) * 100.0,
+                PlatformUpgradeBonuses.repairRatePerSecond(this.platformType, maintTier),
+                PlatformUpgradeBonuses.supportsInPlaceEngineSwap(maintTier)
+        );
+    }
+
+    /**
+     * Swaps a damaged engine in-place on the pad without disassembling the rocket (unlocked by
+     * operational {@code MAINTENANCE Mk II+}). If {@code targetEnginePos} is {@code null}, selects the
+     * most-worn mounted engine whose configuration matches {@code replacementStack}.
+     */
+    public boolean trySwapDamagedEngineOnPad(
+            @Nullable ServerPlayer player,
+            @Nullable BlockPos targetEnginePos,
+            ItemStack replacementStack
+    ) {
+        if (this.level == null || this.level.isClientSide || !this.formed || !this.isRocketAssembled()
+                || this.isLaunchSequenceActive() || this.isAssemblyInProgress()
+                || replacementStack == null || replacementStack.isEmpty()
+                || !(replacementStack.getItem() instanceof ModularRocketPartBlockItem partItem)) {
+            return false;
+        }
+        PlatformUpgradeTier maintTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.MAINTENANCE);
+        if (!PlatformUpgradeBonuses.supportsInPlaceEngineSwap(maintTier)) {
+            return false;
+        }
+        RocketPartConfig replacementCfg = partItem.getConfig(replacementStack);
+        if (replacementCfg.category() != RocketPartCategory.ENGINE) {
+            return false;
+        }
+
+        ModularRocketPartBlockEntity targetBe = null;
+        if (targetEnginePos != null && this.assembledRocketParts.contains(targetEnginePos)
+                && this.level.isLoaded(targetEnginePos)
+                && this.level.getBlockEntity(targetEnginePos) instanceof ModularRocketPartBlockEntity be
+                && !be.isRemoved()
+                && be.getConfig().category() == RocketPartCategory.ENGINE) {
+            targetBe = be;
+        } else {
+            double lowest = Double.POSITIVE_INFINITY;
+            for (ModularRocketPartBlockEntity candidate : this.collectPadPartEntities()) {
+                if (candidate.getConfig().category() != RocketPartCategory.ENGINE) {
+                    continue;
+                }
+                if (candidate.getConfig().diameter() != replacementCfg.diameter()
+                        || candidate.getConfig().heightBlocks() != replacementCfg.heightBlocks()) {
+                    continue;
+                }
+                double frac = candidate.getIntegrity().fraction();
+                if (frac < lowest) {
+                    lowest = frac;
+                    targetBe = candidate;
+                }
+            }
+        }
+        if (targetBe == null
+                || targetBe.getConfig().diameter() != replacementCfg.diameter()
+                || targetBe.getConfig().heightBlocks() != replacementCfg.heightBlocks()) {
+            return false;
+        }
+
+        ItemStack oldEngineRefund = targetBe.createConfiguredStack();
+        PartIntegrity nextIntegrity = PlatformUpgradeBonuses.applyBuildQualityBonus(
+                replacementStack.get(GCDataComponents.PART_INTEGRITY),
+                this.platformType,
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.ASSEMBLY)
+        );
+        RocketPartComposition nextComp = replacementStack.get(GCDataComponents.ROCKET_PART_COMPOSITION);
+        RocketPartStats nextStats = RocketPartCostCalculator.calculate(replacementCfg, nextComp).stats();
+        targetBe.initializePart(replacementCfg, nextStats, nextIntegrity, nextComp, targetBe.getFacing(), targetBe.isHorizontal());
+
+        if (player == null || !player.isCreative()) {
+            replacementStack.shrink(1);
+            if (!oldEngineRefund.isEmpty()) {
+                if (player != null) {
+                    if (!player.getInventory().add(oldEngineRefund)) {
+                        player.drop(oldEngineRefund, false);
+                    }
+                } else {
+                    Block.popResource(this.level, this.worldPosition.above(), oldEngineRefund);
+                }
+            }
+        }
+
+        this.rebuildAssemblyGraph();
+        if (this.level instanceof ServerLevel serverLevel) {
+            BlockPos ep = targetBe.getBlockPos();
+            serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, ep.getX() + 0.5, ep.getY() + 0.5, ep.getZ() + 0.5, 14, 0.45, 0.35, 0.45, 0.08);
+            serverLevel.playSound(null, ep, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8F, 1.25F);
+        }
+        this.sync();
+        return true;
+    }
+
+    private static RocketAssemblyGraph applyT0EngineWear(RocketAssemblyGraph graph, double wearPoints) {
+        if (graph.isEmpty() || wearPoints <= 0.0) {
+            return graph;
+        }
+        RocketStageNode stage0 = graph.activeStage();
+        if (stage0 == null) {
+            return graph;
+        }
+        boolean anyChanged = false;
+        List<MountedPartNode> updatedCore = new ArrayList<>(stage0.coreParts().size());
+        for (MountedPartNode part : stage0.coreParts()) {
+            if (part.config().category() == RocketPartCategory.ENGINE) {
+                PartIntegrity worn = part.integrity().damage(wearPoints);
+                updatedCore.add(new MountedPartNode(
+                        part.relativePos(), part.config(), part.stats(), worn,
+                        part.composition(), part.stageIndex(), part.radialAttachment()
+                ));
+                anyChanged = true;
+            } else {
+                updatedCore.add(part);
+            }
+        }
+        List<RadialBoosterGroup> updatedRadials = new ArrayList<>(stage0.radialGroups().size());
+        for (RadialBoosterGroup group : stage0.radialGroups()) {
+            if (group.decoupled()) {
+                updatedRadials.add(group);
+                continue;
+            }
+            List<MountedPartNode> updatedGroupParts = new ArrayList<>(group.parts().size());
+            boolean groupChanged = false;
+            for (MountedPartNode part : group.parts()) {
+                if (part.config().category() == RocketPartCategory.ENGINE) {
+                    PartIntegrity worn = part.integrity().damage(wearPoints);
+                    updatedGroupParts.add(new MountedPartNode(
+                            part.relativePos(), part.config(), part.stats(), worn,
+                            part.composition(), part.stageIndex(), part.radialAttachment()
+                    ));
+                    groupChanged = true;
+                    anyChanged = true;
+                } else {
+                    updatedGroupParts.add(part);
+                }
+            }
+            if (groupChanged) {
+                updatedRadials.add(new RadialBoosterGroup(
+                        group.groupId(), group.symmetry(), group.crossfeedMode(),
+                        group.solidBooster(), group.drainPriorityLayer(), group.radialOffsetBlocks(),
+                        group.propellantId(), group.fuelCapacityDroplets(), group.currentFuelDroplets(),
+                        updatedGroupParts, group.decoupled()
+                ));
+            } else {
+                updatedRadials.add(group);
+            }
+        }
+        if (!anyChanged) {
+            return graph;
+        }
+        RocketStageNode updatedStage = new RocketStageNode(
+                stage0.stageIndex(),
+                stage0.decouplerRelativePos(),
+                stage0.hotStaging(),
+                stage0.propellantId(),
+                stage0.fuelCapacityDroplets(),
+                stage0.currentFuelDroplets(),
+                updatedCore,
+                updatedRadials,
+                stage0.decoupled()
+        );
+        return graph.withUpdatedStage(updatedStage);
     }
 
     /**
@@ -1408,6 +1955,445 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
     public int getInstalledUpgradeMask() {
         return this.installedUpgradeMask;
+    }
+
+    public List<BlockPos> getActiveSockets() {
+        return Collections.unmodifiableList(this.activeSockets);
+    }
+
+    public int getUpgradeSlotCount() {
+        return this.upgradeSlots.size();
+    }
+
+    public @Nullable PlatformUpgradeSlotState getUpgradeSlot(int socketIndex) {
+        if (socketIndex < 0 || socketIndex >= this.upgradeSlots.size()) {
+            return null;
+        }
+        return this.upgradeSlots.get(socketIndex);
+    }
+
+    public int findSocketIndex(BlockPos socketWorldPos) {
+        for (int i = 0; i < this.activeSockets.size(); i++) {
+            if (this.activeSockets.get(i).equals(socketWorldPos)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public @Nullable PlatformUpgradeTier getOperationalUpgradeTier(PlatformUpgradeFamily family) {
+        for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+            if (slot.isOperational() && slot.family() == family) {
+                return slot.tier();
+            }
+        }
+        return null;
+    }
+
+    public boolean hasOperationalUpgrade(PlatformUpgradeFamily family) {
+        return this.getOperationalUpgradeTier(family) != null;
+    }
+
+    public boolean hasBlockingUpgradeConstruction() {
+        for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+            if (slot.isWorkInProgress() && slot.family() != null && slot.family().blocksLaunchDuringWork()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasAnyPropellantLoaded() {
+        if (this.rocketFuelDroplets > 0L || this.rocketOxygenDroplets > 0L) {
+            return true;
+        }
+        for (long amt : this.stageFuelDroplets.values()) {
+            if (amt > 0L) {
+                return true;
+            }
+        }
+        for (long amt : this.boosterFuelDroplets.values()) {
+            if (amt > 0L) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public @Nullable String getUpgradeModificationBlockReason() {
+        if (!this.formed || this.tearingDown) {
+            return "Plataforma não formada.";
+        }
+        if (this.hasAnyPropellantLoaded()) {
+            return "Desabasteça o foguete antes de modificar upgrades (propelente > 0).";
+        }
+        if (this.isLaunchSequenceActive()) {
+            return "Não é possível modificar upgrades durante a contagem T-10s.";
+        }
+        if (this.isAssemblyInProgress()) {
+            return "Não é possível modificar upgrades durante a montagem ativa do foguete.";
+        }
+        return null;
+    }
+
+    public boolean tryInstallUpgradeFromInventory(ServerPlayer player, int invSlot, int preferredSlot) {
+        if (player == null || this.level == null || this.level.isClientSide) {
+            return false;
+        }
+        if (invSlot < 0 || invSlot >= player.getInventory().getContainerSize()) {
+            return false;
+        }
+        ItemStack stack = player.getInventory().getItem(invSlot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof PlatformUpgradeItem)) {
+            return false;
+        }
+        this.ensureUpgradeSlotListSize();
+        int targetSlot = -1;
+        if (preferredSlot >= 0 && preferredSlot < this.upgradeSlots.size() && this.upgradeSlots.get(preferredSlot).isEmpty()) {
+            targetSlot = preferredSlot;
+        } else {
+            for (int i = 0; i < this.upgradeSlots.size(); i++) {
+                if (this.upgradeSlots.get(i).isEmpty()) {
+                    targetSlot = i;
+                    break;
+                }
+            }
+        }
+        if (targetSlot < 0) {
+            this.notifyUpgradeOperator(player, "Todos os slots internos de upgrade estão ocupados.", true);
+            return false;
+        }
+        return this.tryInstallUpgrade(targetSlot, stack, player);
+    }
+
+    public boolean tryInstallUpgrade(int socketIndex, ItemStack stack, @Nullable ServerPlayer player) {
+        if (this.level == null || this.level.isClientSide || stack.isEmpty() || !(stack.getItem() instanceof PlatformUpgradeItem upgradeItem)) {
+            return false;
+        }
+        this.ensureUpgradeSlotListSize();
+        if (socketIndex < 0 || socketIndex >= this.upgradeSlots.size()) {
+            return false;
+        }
+        String blockReason = this.getUpgradeModificationBlockReason();
+        if (blockReason != null) {
+            this.notifyUpgradeOperator(player, blockReason, true);
+            return false;
+        }
+        PlatformUpgradeSlotState slot = this.upgradeSlots.get(socketIndex);
+        if (!slot.isEmpty()) {
+            this.notifyUpgradeOperator(player, "Socket #" + (socketIndex + 1) + " já está ocupado.", true);
+            return false;
+        }
+        PlatformUpgradeFamily family = upgradeItem.getFamily();
+        PlatformUpgradeTier tier = upgradeItem.getTier();
+        if (!tier.isAllowedOn(this.platformSize)) {
+            PlatformUpgradeTier maxTier = PlatformUpgradeTier.byLevel(this.platformSize.maxUpgradeTier());
+            this.notifyUpgradeOperator(
+                    player,
+                    "Porte " + this.platformSize.getSerializedName() + " suporta no máximo " + maxTier.displayLabel() + ".",
+                    true
+            );
+            return false;
+        }
+        for (PlatformUpgradeSlotState existing : this.upgradeSlots) {
+            if (!existing.isEmpty() && existing.family() == family) {
+                this.notifyUpgradeOperator(player, "Esta plataforma já possui um módulo desta família (limite: 1/família).", true);
+                return false;
+            }
+        }
+
+        boolean creative = player != null && player.isCreative();
+        GCModDifficulty difficulty = this.level instanceof ServerLevel sl
+                ? DifficultyProfileSavedData.get(sl).getDifficulty()
+                : GCModDifficulty.NORMAL;
+        int buildTicks = tier.scaledConstructionTicks(difficulty, creative);
+
+        if (!creative) {
+            stack.shrink(1);
+        }
+        slot.beginInstall(family, tier, buildTicks);
+        this.recomputeInstalledUpgradeMask();
+
+        BlockPos socketPos = socketIndex < this.activeSockets.size() ? this.activeSockets.get(socketIndex) : this.worldPosition;
+        if (buildTicks <= 0) {
+            this.level.playSound(null, socketPos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.85F, 1.15F);
+            this.notifyUpgradeOperator(player, "Upgrade " + family.getSerializedName() + " " + tier.displayLabel() + " instalado instantaneamente.", false);
+            this.notifySocketNeighbors(socketIndex);
+        } else {
+            this.level.playSound(null, socketPos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.9F, 1.0F);
+            this.notifyUpgradeOperator(
+                    player,
+                    "Obra iniciada: " + family.getSerializedName() + " " + tier.displayLabel() + " (" + (buildTicks / 20) + "s).",
+                    false
+            );
+        }
+        this.sync();
+        return true;
+    }
+
+    public boolean tryRemoveOrCancelUpgrade(int socketIndex, @Nullable ServerPlayer player) {
+        if (this.level == null || this.level.isClientSide) {
+            return false;
+        }
+        this.ensureUpgradeSlotListSize();
+        if (socketIndex < 0 || socketIndex >= this.upgradeSlots.size()) {
+            return false;
+        }
+        PlatformUpgradeSlotState slot = this.upgradeSlots.get(socketIndex);
+        if (slot.isEmpty()) {
+            return false;
+        }
+        PlatformUpgradeFamily family = slot.family();
+        PlatformUpgradeTier tier = slot.tier();
+        BlockPos socketPos = socketIndex < this.activeSockets.size() ? this.activeSockets.get(socketIndex) : this.worldPosition;
+
+        if (slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING) {
+            slot.clear();
+            this.recomputeInstalledUpgradeMask();
+            this.giveOrDropUpgradeItem(family, tier, player, socketPos);
+            this.level.playSound(null, socketPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 0.9F);
+            this.notifyUpgradeOperator(player, "Instalação cancelada; módulo devolvido.", false);
+            this.sync();
+            return true;
+        }
+
+        if (slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING) {
+            slot.restoreInstalled();
+            this.recomputeInstalledUpgradeMask();
+            this.notifySocketNeighbors(socketIndex);
+            this.level.playSound(null, socketPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.8F, 1.0F);
+            this.notifyUpgradeOperator(player, "Desmontagem cancelada; módulo mantido ativo.", false);
+            this.sync();
+            return true;
+        }
+
+        String blockReason = this.getUpgradeModificationBlockReason();
+        if (blockReason != null) {
+            this.notifyUpgradeOperator(player, blockReason, true);
+            return false;
+        }
+
+        boolean creative = player != null && player.isCreative();
+        GCModDifficulty difficulty = this.level instanceof ServerLevel sl
+                ? DifficultyProfileSavedData.get(sl).getDifficulty()
+                : GCModDifficulty.NORMAL;
+        int removeTicks = tier.scaledConstructionTicks(difficulty, creative);
+        if (removeTicks <= 0) {
+            slot.clear();
+            this.recomputeInstalledUpgradeMask();
+            this.notifySocketNeighbors(socketIndex);
+            this.giveOrDropUpgradeItem(family, tier, player, socketPos);
+            this.level.playSound(null, socketPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 1.0F);
+            this.notifyUpgradeOperator(player, "Módulo removido.", false);
+            this.sync();
+            return true;
+        }
+
+        slot.beginRemove(removeTicks);
+        this.recomputeInstalledUpgradeMask();
+        this.notifySocketNeighbors(socketIndex);
+        this.level.playSound(null, socketPos, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.9F, 0.9F);
+        this.notifyUpgradeOperator(player, "Desmontagem iniciada (" + (removeTicks / 20) + "s · clique novamente para cancelar).", false);
+        this.sync();
+        return true;
+    }
+
+    private void tickUpgradeConstruction(Level level) {
+        if (this.upgradeSlots.isEmpty()) {
+            return;
+        }
+        boolean changed = false;
+        boolean periodicSync = (level.getGameTime() % 5L) == 0L;
+        boolean anyWorkActive = false;
+
+        for (int i = 0; i < this.upgradeSlots.size(); i++) {
+            PlatformUpgradeSlotState slot = this.upgradeSlots.get(i);
+            if (!slot.isWorkInProgress()) {
+                continue;
+            }
+            anyWorkActive = true;
+            BlockPos socketPos = i < this.activeSockets.size() ? this.activeSockets.get(i) : this.worldPosition;
+            if (level instanceof ServerLevel sl && (level.getGameTime() % 10L) == 0L) {
+                sl.sendParticles(
+                        ParticleTypes.ELECTRIC_SPARK,
+                        socketPos.getX() + 0.5,
+                        socketPos.getY() + 1.15,
+                        socketPos.getZ() + 0.5,
+                        4,
+                        0.28,
+                        0.22,
+                        0.28,
+                        0.03
+                );
+            }
+            if (slot.tickWork()) {
+                PlatformUpgradeFamily family = slot.family();
+                PlatformUpgradeTier tier = slot.tier();
+                if (slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING && family != null && tier != null) {
+                    slot.setInstalled(family, tier);
+                    level.playSound(null, socketPos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.9F, 1.15F);
+                } else if (slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING) {
+                    slot.clear();
+                    if (family != null && tier != null) {
+                        this.giveOrDropUpgradeItem(family, tier, null, socketPos);
+                    }
+                    level.playSound(null, socketPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 0.95F);
+                }
+                this.recomputeInstalledUpgradeMask();
+                this.notifySocketNeighbors(i);
+                changed = true;
+            }
+        }
+        if (changed || (anyWorkActive && periodicSync)) {
+            this.sync();
+        }
+    }
+
+    private void recomputeInstalledUpgradeMask() {
+        int mask = 0;
+        for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+            if (slot.isOperational() && slot.family() != null) {
+                mask |= slot.family().bitMask();
+            }
+        }
+        this.installedUpgradeMask = mask;
+        long maxPlatformEnergy = this.getPlatformEnergyCapacity();
+        if (this.platformEnergy > maxPlatformEnergy) {
+            this.platformEnergy = maxPlatformEnergy;
+        }
+    }
+
+    private void ensureUpgradeSlotListSize() {
+        int expected = this.platformSize.wingSocketCount(this.platformType);
+        while (this.upgradeSlots.size() < expected) {
+            this.upgradeSlots.add(new PlatformUpgradeSlotState());
+        }
+        while (this.upgradeSlots.size() > expected) {
+            PlatformUpgradeSlotState removed = this.upgradeSlots.remove(this.upgradeSlots.size() - 1);
+            if (!removed.isEmpty() && removed.family() != null && removed.tier() != null) {
+                this.giveOrDropUpgradeItem(removed.family(), removed.tier(), null, this.worldPosition);
+            }
+        }
+    }
+
+    private void dropAllUpgradeItems() {
+        if (this.level == null || this.level.isClientSide) {
+            return;
+        }
+        for (int i = 0; i < this.upgradeSlots.size(); i++) {
+            PlatformUpgradeSlotState slot = this.upgradeSlots.get(i);
+            if (!slot.isEmpty() && slot.family() != null && slot.tier() != null) {
+                BlockPos dropPos = i < this.activeSockets.size() ? this.activeSockets.get(i) : this.worldPosition;
+                this.giveOrDropUpgradeItem(slot.family(), slot.tier(), null, dropPos);
+            }
+            slot.clear();
+        }
+        this.installedUpgradeMask = 0;
+    }
+
+    private void giveOrDropUpgradeItem(
+            PlatformUpgradeFamily family,
+            PlatformUpgradeTier tier,
+            @Nullable ServerPlayer player,
+            BlockPos dropPos
+    ) {
+        ItemStack refund = new ItemStack(GCItems.getPlatformUpgradeItem(family, tier));
+        if (player != null) {
+            if (!player.getInventory().add(refund)) {
+                player.drop(refund, false);
+            }
+        } else if (this.level != null && !this.level.isClientSide) {
+            Containers.dropItemStack(this.level, dropPos.getX() + 0.5, dropPos.getY() + 1.1, dropPos.getZ() + 0.5, refund);
+        }
+    }
+
+    private void notifySocketNeighbors(int socketIndex) {
+        if (this.level == null || this.level.isClientSide) {
+            return;
+        }
+        if (socketIndex >= 0 && socketIndex < this.activeSockets.size()) {
+            BlockPos socketPos = this.activeSockets.get(socketIndex);
+            if (this.level.isLoaded(socketPos)) {
+                this.level.updateNeighborsAt(socketPos, GCBlocks.PLATFORM_UPGRADE_SOCKET);
+            }
+        }
+    }
+
+    private void notifyUpgradeOperator(@Nullable ServerPlayer player, String message, boolean error) {
+        if (player != null) {
+            player.displayClientMessage(
+                    Component.literal("[UPGRADE] " + message)
+                            .withStyle(error ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.AQUA),
+                    true
+            );
+        }
+    }
+
+    /**
+     * Migrates pre-HUD-slot formed platforms (which stored or placed {@code PlatformUpgradeSocketBlock}
+     * pedestals on a side wing) cleanly to the internal HUD upgrade slot system, refunding all legacy
+     * socket blocks while preserving installed upgrades and any assembled rocket 100% untouched.
+     */
+    public int migrateLegacyPlatformIfNeeded(ServerLevel serverLevel) {
+        if (!this.formed || this.tearingDown || this.saveSchemaVersion >= CURRENT_SAVE_SCHEMA_VERSION) {
+            return 0;
+        }
+
+        int refundedSockets = 0;
+        List<Long> legacySocketKeys = new ArrayList<>();
+        for (Map.Entry<Long, BlockState> entry : this.savedBlocks.entrySet()) {
+            if (entry.getValue().is(GCBlocks.PLATFORM_UPGRADE_SOCKET)) {
+                legacySocketKeys.add(entry.getKey());
+            }
+        }
+        for (Long packedPos : legacySocketKeys) {
+            this.savedBlocks.remove(packedPos);
+            refundedSockets++;
+            BlockPos legacyPos = BlockPos.of(packedPos);
+            if (serverLevel.isLoaded(legacyPos) && serverLevel.getBlockState(legacyPos).getBlock() instanceof PlatformProxyBlock) {
+                MultiblockLinkManager.unlink(serverLevel, legacyPos);
+                serverLevel.setBlock(legacyPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            this.activeProxies.remove(legacyPos);
+        }
+
+        if (!this.activeSockets.isEmpty()) {
+            MultiblockLinkManager.unlinkAll(serverLevel, this.activeSockets);
+            for (BlockPos socketPos : this.activeSockets) {
+                if (serverLevel.isLoaded(socketPos) && serverLevel.getBlockState(socketPos).is(GCBlocks.PLATFORM_UPGRADE_SOCKET)) {
+                    if (serverLevel.getBlockEntity(socketPos) instanceof PlatformUpgradeSocketBlockEntity socketBe) {
+                        socketBe.unbindMaster();
+                    }
+                    serverLevel.setBlock(socketPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    refundedSockets++;
+                }
+            }
+            this.activeSockets.clear();
+        }
+
+        if (refundedSockets > 0) {
+            Containers.dropItemStack(
+                    serverLevel,
+                    this.worldPosition.getX() + 0.5,
+                    this.worldPosition.getY() + 1.25,
+                    this.worldPosition.getZ() + 0.5,
+                    new ItemStack(GCBlocks.PLATFORM_UPGRADE_SOCKET, refundedSockets)
+            );
+        }
+
+        this.ensureUpgradeSlotListSize();
+        this.recomputeInstalledUpgradeMask();
+        this.saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
+        this.sync();
+        return refundedSockets;
+    }
+
+    public @Nullable PlatformBlueprint.IoPort getIoPortAt(BlockPos worldPos) {
+        if (!this.formed || worldPos == null) {
+            return null;
+        }
+        BlockPos localPos = PlatformBlueprint.toLocalPos(this.getPadCenterPos(), this.getFacing(), worldPos);
+        return this.getActiveBlueprint().ioPortAtLocal(localPos);
     }
 
     public long getClientConfigVersion() {
@@ -1768,19 +2754,368 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         );
     }
 
+    public int getElevatorCurrentStopIndex() {
+        return this.elevatorCurrentStopIndex;
+    }
+
+    public int getElevatorTargetStopIndex() {
+        return this.elevatorTargetStopIndex;
+    }
+
+    public double getElevatorCurrentLocalY() {
+        return this.elevatorCurrentLocalY;
+    }
+
+    public double getElevatorPrevLocalY() {
+        return this.elevatorPrevLocalY;
+    }
+
+    public boolean isElevatorMoving() {
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null || !this.elevatorInitialized) {
+            return false;
+        }
+        double targetY = this.resolveElevatorStopLocalY(track, this.elevatorTargetStopIndex);
+        return Math.abs(targetY - this.elevatorCurrentLocalY) > 1.0E-4D;
+    }
+
+    public double getInterpolatedElevatorFloorTopY(float partialTick) {
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null) {
+            return 1.0D;
+        }
+        this.ensureElevatorInitialized(track);
+        return net.minecraft.util.Mth.lerp(partialTick, this.elevatorPrevLocalY, this.elevatorCurrentLocalY);
+    }
+
+    public boolean hasActiveCrewBridgeTarget() {
+        return this.crewBridgeActive
+                && PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize) != null;
+    }
+
+    public double getCrewBridgeCurrentLocalY() {
+        return this.crewBridgeCurrentLocalY;
+    }
+
+    public double getCrewBridgeTargetLocalY() {
+        return this.crewBridgeTargetLocalY;
+    }
+
+    public double getCrewBridgeCurrentExtension() {
+        return this.crewBridgeCurrentExtension;
+    }
+
+    public double getCrewBridgeTargetExtension() {
+        return this.crewBridgeTargetExtension;
+    }
+
+    public double getInterpolatedCrewBridgeLocalY(float partialTick) {
+        PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+        if (spec == null) {
+            return 1.0D;
+        }
+        this.ensureCrewBridgeInitialized(spec);
+        return net.minecraft.util.Mth.lerp(partialTick, this.crewBridgePrevLocalY, this.crewBridgeCurrentLocalY);
+    }
+
+    public double getInterpolatedCrewBridgeExtension(float partialTick) {
+        PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+        if (spec == null) {
+            return 0.0D;
+        }
+        this.ensureCrewBridgeInitialized(spec);
+        return net.minecraft.util.Mth.lerp(partialTick, this.crewBridgePrevExtension, this.crewBridgeCurrentExtension);
+    }
+
+    public boolean isCrewBridgeDocked() {
+        return this.crewBridgeActive
+                && this.launchPhase == LaunchSequencePhase.IDLE
+                && this.crewBridgeTargetExtension > 0.15D
+                && Math.abs(this.crewBridgeCurrentLocalY - this.crewBridgeTargetLocalY) <= 0.05D
+                && Math.abs(this.crewBridgeCurrentExtension - this.crewBridgeTargetExtension) <= 0.05D;
+    }
+
+    public boolean isCrewBridgeMoving() {
+        return Math.abs(this.crewBridgeCurrentLocalY - this.crewBridgeTargetLocalY) > 1.0E-4D
+                || Math.abs(this.crewBridgeCurrentExtension - this.crewBridgeTargetExtension) > 1.0E-4D;
+    }
+
     /**
-     * Server-side ticker that synchronizes walkable {@link dev.galacticraft.api.multiblock.BoundsShape#ELEVATOR_FLOOR}
-     * collision proxies with the animated tower elevator cabin and smoothly carries standing entities.
+     * Commands this tower's interactive elevator to travel smoothly to {@code targetStopIndex}
+     * (or {@link PlatformCollisionRegistry#CAPSULE_ACCESS_STOP_INDEX} to dock flush with the
+     * adaptive Crew Access Bridge).
      */
+    public boolean commandElevatorFloor(int targetStopIndex) {
+        if (!this.formed || this.tearingDown) {
+            return false;
+        }
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null) {
+            return false;
+        }
+        if (targetStopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            if (!this.hasActiveCrewBridgeTarget()) {
+                return false;
+            }
+            this.ensureElevatorInitialized(track);
+            PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+            int flushIdx = spec != null ? spec.matchingStaticStopIndex(this.crewBridgeTargetLocalY, track) : -1;
+            this.elevatorTargetStopIndex = flushIdx >= 0 ? flushIdx : PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX;
+            this.setChanged();
+            this.sync();
+            return true;
+        }
+        if (targetStopIndex < 0 || targetStopIndex >= track.stopCount()) {
+            return false;
+        }
+        this.ensureElevatorInitialized(track);
+        this.elevatorTargetStopIndex = targetStopIndex;
+        this.setChanged();
+        this.sync();
+        return true;
+    }
+
+    private double resolveElevatorStopLocalY(PlatformCollisionRegistry.ElevatorTrack track, int stopIndex) {
+        if (stopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            if (this.crewBridgeActive) {
+                return this.crewBridgeTargetLocalY;
+            }
+            return track.getStop(0).floorTopLocalY();
+        }
+        return track.getStop(stopIndex).floorTopLocalY();
+    }
+
+    private int resolveNearestEffectiveStopIndex(PlatformCollisionRegistry.ElevatorTrack track, double localY) {
+        int staticIdx = track.nearestStopIndex(localY);
+        if (this.crewBridgeActive) {
+            PlatformCollisionRegistry.CrewBridgeSpec spec = PlatformCollisionRegistry.getCrewBridgeSpec(this.platformType, this.platformSize);
+            int flushIdx = spec != null ? spec.matchingStaticStopIndex(this.crewBridgeTargetLocalY, track) : -1;
+            if (flushIdx < 0) {
+                double staticDist = Math.abs(track.getStop(staticIdx).floorTopLocalY() - localY);
+                double bridgeDist = Math.abs(this.crewBridgeTargetLocalY - localY);
+                if (bridgeDist < staticDist) {
+                    return PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX;
+                }
+            }
+        }
+        return staticIdx;
+    }
+
+    private void ensureElevatorInitialized(PlatformCollisionRegistry.ElevatorTrack track) {
+        int maxIdx = Math.max(0, track.stopCount() - 1);
+        if (this.elevatorCurrentStopIndex != PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            this.elevatorCurrentStopIndex = net.minecraft.util.Mth.clamp(this.elevatorCurrentStopIndex, 0, maxIdx);
+        }
+        if (this.elevatorTargetStopIndex != PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            this.elevatorTargetStopIndex = net.minecraft.util.Mth.clamp(this.elevatorTargetStopIndex, 0, maxIdx);
+        } else if (!this.crewBridgeActive) {
+            this.elevatorTargetStopIndex = track.nearestStopIndex(this.elevatorCurrentLocalY);
+        }
+        if (!this.elevatorInitialized) {
+            double startY = this.resolveElevatorStopLocalY(track, this.elevatorCurrentStopIndex);
+            this.elevatorCurrentLocalY = startY;
+            this.elevatorPrevLocalY = startY;
+            this.elevatorInitialized = true;
+        }
+    }
+
+    private void ensureCrewBridgeInitialized(PlatformCollisionRegistry.CrewBridgeSpec spec) {
+        if (!this.crewBridgeInitialized) {
+            this.crewBridgeCurrentLocalY = spec.parkedLocalY();
+            this.crewBridgePrevLocalY = spec.parkedLocalY();
+            this.crewBridgeTargetLocalY = spec.parkedLocalY();
+            this.crewBridgeCurrentExtension = 0.0D;
+            this.crewBridgePrevExtension = 0.0D;
+            this.crewBridgeTargetExtension = 0.0D;
+            this.crewBridgeInitialized = true;
+        }
+    }
+
+    /**
+     * Computes target Crew Access Bridge height and telescopic extension from the mounted rocket's
+     * command capsule (falling back to standby parked height and retracted extension when empty
+     * or during launch countdown {@code T-10s..T-0}).
+     */
+    private void refreshCrewBridgeTarget(PlatformCollisionRegistry.CrewBridgeSpec spec, PlatformCollisionRegistry.ElevatorTrack track) {
+        this.ensureCrewBridgeInitialized(spec);
+        double desiredY = spec.parkedLocalY();
+        double desiredExt = 0.0D;
+        boolean hasCapsule = false;
+
+        if (this.rocketAssembled && !this.assemblyGraph.isEmpty()) {
+            MountedPartNode capsulePart = null;
+            for (MountedPartNode part : this.assemblyGraph.allActiveParts()) {
+                RocketPartCategory cat = part.config().category();
+                if (cat == RocketPartCategory.COMMAND) {
+                    if (capsulePart == null || part.relativePos().getY() >= capsulePart.relativePos().getY()) {
+                        capsulePart = part;
+                    }
+                }
+            }
+            if (capsulePart == null && !this.assemblyGraph.crewSeats().isEmpty()) {
+                RocketAssemblyGraph.LocalSeatOffset seat = this.assemblyGraph.crewSeats().get(0);
+                desiredY = spec.resolveFloorLocalY(Math.max(1.0D, seat.y() - 0.8D), track);
+                desiredExt = this.launchPhase == LaunchSequencePhase.IDLE
+                        ? spec.resolveExtensionForCapsuleRadius(this.assemblyGraph.maxRadiusBlocks())
+                        : 0.0D;
+                hasCapsule = true;
+            } else if (capsulePart != null) {
+                double capsuleBaseY = capsulePart.relativePos().getY();
+                double capsuleRadius = Math.max(0.5D, capsulePart.config().diameter() * 0.5D);
+                desiredY = spec.resolveFloorLocalY(capsuleBaseY, track);
+                desiredExt = this.launchPhase == LaunchSequencePhase.IDLE
+                        ? spec.resolveExtensionForCapsuleRadius(capsuleRadius)
+                        : 0.0D;
+                hasCapsule = true;
+            }
+        }
+
+        boolean changed = hasCapsule != this.crewBridgeActive
+                || Math.abs(desiredY - this.crewBridgeTargetLocalY) > 1.0E-4D
+                || Math.abs(desiredExt - this.crewBridgeTargetExtension) > 1.0E-4D;
+        this.crewBridgeActive = hasCapsule;
+        this.crewBridgeTargetLocalY = desiredY;
+        this.crewBridgeTargetExtension = desiredExt;
+        if (!hasCapsule && this.elevatorTargetStopIndex == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX) {
+            this.elevatorTargetStopIndex = track.nearestStopIndex(this.elevatorCurrentLocalY);
+        }
+        if (changed) {
+            this.setChanged();
+            this.sync();
+        }
+    }
+
+    private void advanceCrewBridgeStep(
+            Level level,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            PlatformCollisionRegistry.ElevatorTrack track,
+            boolean serverSide
+    ) {
+        this.ensureCrewBridgeInitialized(spec);
+        this.crewBridgePrevLocalY = this.crewBridgeCurrentLocalY;
+        this.crewBridgePrevExtension = this.crewBridgeCurrentExtension;
+
+        boolean yMoving = Math.abs(this.crewBridgeTargetLocalY - this.crewBridgeCurrentLocalY) > 1.0E-4D;
+        // Retract horizontally first before gliding vertically so the bridge never sweeps through the rocket hull!
+        double effectiveTargetExt = yMoving ? 0.0D : this.crewBridgeTargetExtension;
+
+        double extDiff = effectiveTargetExt - this.crewBridgeCurrentExtension;
+        boolean extChanged = false;
+        if (Math.abs(extDiff) <= PlatformCollisionRegistry.CREW_BRIDGE_EXT_SPEED_BLOCKS_PER_TICK) {
+            if (Math.abs(extDiff) > 1.0E-4D) {
+                extChanged = true;
+            }
+            this.crewBridgeCurrentExtension = effectiveTargetExt;
+        } else {
+            this.crewBridgeCurrentExtension += Math.signum(extDiff) * PlatformCollisionRegistry.CREW_BRIDGE_EXT_SPEED_BLOCKS_PER_TICK;
+            extChanged = true;
+        }
+
+        // Only glide vertically once horizontally retracted clear of the rocket bay
+        boolean yChanged = false;
+        if (yMoving && this.crewBridgeCurrentExtension <= 0.15D) {
+            double yDiff = this.crewBridgeTargetLocalY - this.crewBridgeCurrentLocalY;
+            if (Math.abs(yDiff) <= PlatformCollisionRegistry.CREW_BRIDGE_Y_SPEED_BLOCKS_PER_TICK) {
+                this.crewBridgeCurrentLocalY = this.crewBridgeTargetLocalY;
+                yChanged = true;
+            } else {
+                this.crewBridgeCurrentLocalY += Math.signum(yDiff) * PlatformCollisionRegistry.CREW_BRIDGE_Y_SPEED_BLOCKS_PER_TICK;
+                yChanged = true;
+            }
+        }
+
+        if (serverSide && (extChanged || yChanged)) {
+            boolean justFinished = Math.abs(this.crewBridgeTargetLocalY - this.crewBridgeCurrentLocalY) <= 1.0E-4D
+                    && Math.abs(this.crewBridgeTargetExtension - this.crewBridgeCurrentExtension) <= 1.0E-4D;
+            if (justFinished) {
+                BlockPos padCenter = this.getPadCenterPos();
+                if (padCenter != null && this.crewBridgeCurrentExtension > 0.15D) {
+                    BlockPos tipPos = BlockPos.containing(
+                            padCenter.getX() + 0.5D + spec.anchorX(),
+                            padCenter.getY() + this.crewBridgeCurrentLocalY + 1.0D,
+                            padCenter.getZ() + 0.5D + spec.anchorZ()
+                    );
+                    level.playSound(null, tipPos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, 1.25F);
+                }
+                this.setChanged();
+                this.sync();
+            }
+        }
+    }
+
+    private void advanceElevatorStep(Level level, PlatformCollisionRegistry.ElevatorTrack track, boolean serverSide) {
+        this.ensureElevatorInitialized(track);
+        this.elevatorPrevLocalY = this.elevatorCurrentLocalY;
+        double targetY = this.resolveElevatorStopLocalY(track, this.elevatorTargetStopIndex);
+        double diff = targetY - this.elevatorCurrentLocalY;
+        if (Math.abs(diff) <= PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK) {
+            boolean justArrived = Math.abs(diff) > 1.0E-4D || this.elevatorCurrentStopIndex != this.elevatorTargetStopIndex;
+            this.elevatorCurrentLocalY = targetY;
+            this.elevatorCurrentStopIndex = this.elevatorTargetStopIndex;
+            if (serverSide && justArrived) {
+                BlockPos padCenter = this.getPadCenterPos();
+                if (padCenter != null) {
+                    BlockPos cabPos = BlockPos.containing(
+                            padCenter.getX() + 0.5D + track.originX(),
+                            padCenter.getY() + targetY + 1.0D,
+                            padCenter.getZ() + 0.5D + track.originZ()
+                    );
+                    level.playSound(null, cabPos, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 0.55F, 1.35F);
+                }
+                this.setChanged();
+                this.sync();
+            }
+        } else {
+            this.elevatorCurrentLocalY += Math.signum(diff) * PlatformCollisionRegistry.ELEVATOR_SPEED_BLOCKS_PER_TICK;
+            this.elevatorCurrentStopIndex = this.resolveNearestEffectiveStopIndex(track, this.elevatorCurrentLocalY);
+        }
+    }
+
+    /**
+     * Client-side ticker that advances the interactive tower elevator and adaptive Crew Access
+     * Bridge deterministically in lockstep with the server and smoothly carries standing riders.
+     */
+    public static void clientTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
+        if (!level.isClientSide || !terminal.formed || terminal.tearingDown) {
+            return;
+        }
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
+                terminal.platformType,
+                terminal.platformSize
+        );
+        if (track == null) {
+            return;
+        }
+        terminal.advanceElevatorStep(level, track, false);
+        terminal.tickElevatorRiders(level, track, true);
+
+        PlatformCollisionRegistry.CrewBridgeSpec bridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(
+                terminal.platformType,
+                terminal.platformSize
+        );
+        if (bridgeSpec != null) {
+            terminal.advanceCrewBridgeStep(level, bridgeSpec, track, false);
+            terminal.tickCrewBridgeRiders(level, bridgeSpec, track, true);
+        }
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
         if (level.isClientSide || !terminal.formed || terminal.tearingDown) {
             return;
         }
-        if (level instanceof ServerLevel serverLevel
-                && (terminal.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
-                || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L)) {
-            terminal.ensurePadRegistered(serverLevel);
+        if (level instanceof ServerLevel serverLevel) {
+            if (terminal.saveSchemaVersion < CURRENT_SAVE_SCHEMA_VERSION) {
+                terminal.migrateLegacyPlatformIfNeeded(serverLevel);
+            }
+            if (terminal.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
+                    || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L) {
+                terminal.ensurePadRegistered(serverLevel);
+                PlatformDefenseRegistry.register(serverLevel, pos);
+            }
+            terminal.tickTelemetryForecast(serverLevel);
         }
+        terminal.tickUpgradeConstruction(level);
+        terminal.tickPlatformEnergyTransfer(level);
         terminal.tickProgressiveAssembly(level);
         terminal.tickLaunchSequence(level);
         terminal.tickAssembledRocket(level);
@@ -1793,16 +3128,21 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             return;
         }
 
+        terminal.advanceElevatorStep(level, track, true);
+
         BlockPos padCenter = terminal.getPadCenterPos();
         Direction facing = terminal.getFacing();
-        double localY = track.sampleY(level.getGameTime());
-        double worldY = padCenter.getY() + localY;
-        int blockY = net.minecraft.util.Mth.floor(localY);
+        double floorTopLocalY = terminal.elevatorCurrentLocalY;
+        int floorBlockY = net.minecraft.util.Mth.floor(floorTopLocalY - 1.0E-4);
+        boolean includeLowerSafetyLayer = (floorTopLocalY - floorBlockY) < 0.35 && floorBlockY >= 1;
+        int proxyLayerKey = (floorBlockY << 1) | (includeLowerSafetyLayer ? 1 : 0);
 
-        int centerLx = (int) Math.round(track.originX());
-        int centerLz = (int) Math.round(track.originZ());
+        int minLx = net.minecraft.util.Mth.floor(track.originX() + track.minFootprintX() + 0.55);
+        int maxLx = net.minecraft.util.Mth.floor(track.originX() + track.maxFootprintX() + 0.45);
+        int minLz = net.minecraft.util.Mth.floor(track.originZ() + track.minFootprintZ() + 0.55);
+        int maxLz = net.minecraft.util.Mth.floor(track.originZ() + track.maxFootprintZ() + 0.45);
 
-        if (blockY != terminal.lastElevatorBlockY) {
+        if (proxyLayerKey != terminal.lastElevatorBlockY) {
             // Clear previous elevator floor proxies
             if (!terminal.activeElevatorProxies.isEmpty()) {
                 MultiblockLinkManager.unlinkAll(level, terminal.activeElevatorProxies);
@@ -1816,60 +3156,254 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 terminal.activeElevatorProxies.clear();
             }
 
-            // Place 3x3 walkable elevator floor proxies at the cabin's current height
+            // Place solid walkable elevator floor proxies across the cabin footprint (plus a lower
+            // safety layer during integer Y crossings so clients never see a 1-tick air gap).
             BlockState floorState = GCBlocks.PLATFORM_PROXY.defaultBlockState()
                     .setValue(AbstractBoundsProxyBlock.SHAPE, dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR);
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    BlockPos floorPos = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(centerLx + dx, blockY, centerLz + dz)).immutable();
-                    if (floorPos.equals(terminal.worldPosition) || !level.isInWorldBounds(floorPos)) {
-                        continue;
-                    }
-                    BlockState existing = level.getBlockState(floorPos);
-                    if (existing.isAir() || existing.canBeReplaced()) {
-                        level.setBlock(floorPos, floorState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                        terminal.activeElevatorProxies.add(floorPos);
+            int minLayer = includeLowerSafetyLayer ? floorBlockY - 1 : floorBlockY;
+            for (int by = minLayer; by <= floorBlockY; by++) {
+                if (by < 1) {
+                    continue;
+                }
+                for (int lx = minLx; lx <= maxLx; lx++) {
+                    for (int lz = minLz; lz <= maxLz; lz++) {
+                        BlockPos floorPos = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(lx, by, lz)).immutable();
+                        if (floorPos.equals(terminal.worldPosition) || !level.isInWorldBounds(floorPos)) {
+                            continue;
+                        }
+                        BlockState existing = level.getBlockState(floorPos);
+                        if (existing.isAir() || existing.canBeReplaced()) {
+                            level.setBlock(floorPos, floorState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                            terminal.activeElevatorProxies.add(floorPos);
+                        }
                     }
                 }
             }
             if (!terminal.activeElevatorProxies.isEmpty()) {
                 MultiblockLinkManager.linkAll(level, terminal.activeElevatorProxies, terminal.worldPosition);
             }
-            terminal.lastElevatorBlockY = blockY;
+            terminal.lastElevatorBlockY = proxyLayerKey;
         }
 
-        // Smoothly carry players/entities riding inside the elevator cabin
-        if (!Double.isNaN(terminal.lastElevatorWorldY)) {
-            double deltaY = worldY - terminal.lastElevatorWorldY;
-            if (Math.abs(deltaY) > 1.0E-4 && Math.abs(deltaY) < 1.5) {
-                BlockPos cabCenter = PlatformBlueprint.toWorldPos(padCenter, facing, new BlockPos(centerLx, blockY, centerLz));
-                net.minecraft.world.phys.AABB cabBox = new net.minecraft.world.phys.AABB(
-                        cabCenter.getX() - 1.1,
-                        Math.min(terminal.lastElevatorWorldY, worldY) - 0.5,
-                        cabCenter.getZ() - 1.1,
-                        cabCenter.getX() + 2.1,
-                        Math.max(terminal.lastElevatorWorldY, worldY) + 2.2,
-                        cabCenter.getZ() + 2.1
-                );
-                for (net.minecraft.world.entity.Entity entity : level.getEntities(null, cabBox)) {
-                    if (entity.isSpectator() || entity.isNoGravity()) {
-                        continue;
+        terminal.tickElevatorRiders(level, track, false);
+
+        PlatformCollisionRegistry.CrewBridgeSpec bridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(
+                terminal.platformType,
+                terminal.platformSize
+        );
+        if (bridgeSpec != null) {
+            terminal.refreshCrewBridgeTarget(bridgeSpec, track);
+            terminal.advanceCrewBridgeStep(level, bridgeSpec, track, true);
+            terminal.syncCrewBridgeFloorProxies(level, bridgeSpec, track, padCenter, facing);
+            terminal.tickCrewBridgeRiders(level, bridgeSpec, track, false);
+        }
+    }
+
+    private void syncCrewBridgeFloorProxies(
+            Level level,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            PlatformCollisionRegistry.ElevatorTrack track,
+            @Nullable BlockPos padCenter,
+            Direction facing
+    ) {
+        if (padCenter == null) {
+            return;
+        }
+        double bridgeFloorY = this.crewBridgeCurrentLocalY;
+        boolean flushWithStatic = spec.matchingStaticStopIndex(bridgeFloorY, track) >= 0;
+        boolean includeTransit = this.crewBridgeActive && !flushWithStatic;
+        boolean deployed = this.crewBridgeCurrentExtension > 0.15D || includeTransit;
+
+        int floorBlockY = net.minecraft.util.Mth.floor(bridgeFloorY - 1.0E-4D);
+        boolean includeLowerSafetyLayer = (bridgeFloorY - floorBlockY) < 0.35D && floorBlockY >= 1;
+        int extQuarter = deployed ? (int) Math.round(this.crewBridgeCurrentExtension * 4.0D) : -1;
+        long proxyKey = deployed
+                ? (((long) floorBlockY << 16)
+                        | ((long) (extQuarter & 0xFF) << 4)
+                        | (includeTransit ? 2L : 0L)
+                        | (includeLowerSafetyLayer ? 1L : 0L))
+                : -1L;
+
+        if (proxyKey == this.lastCrewBridgeProxyKey) {
+            return;
+        }
+
+        // Clear previous crew bridge proxies (never touching active elevator shaft proxies)
+        if (!this.activeCrewBridgeProxies.isEmpty()) {
+            List<BlockPos> removable = new ArrayList<>(this.activeCrewBridgeProxies.size());
+            for (BlockPos oldPos : this.activeCrewBridgeProxies) {
+                if (!this.activeElevatorProxies.contains(oldPos)) {
+                    removable.add(oldPos);
+                }
+            }
+            if (!removable.isEmpty()) {
+                MultiblockLinkManager.unlinkAll(level, removable);
+                for (BlockPos oldPos : removable) {
+                    BlockState oldState = level.getBlockState(oldPos);
+                    if (oldState.getBlock() instanceof PlatformProxyBlock
+                            && oldState.getValue(AbstractBoundsProxyBlock.SHAPE) == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR) {
+                        level.setBlock(oldPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
-                    double targetFeetY = worldY + 0.125;
-                    if (deltaY > 0.0 && entity.getY() < targetFeetY + 0.35) {
-                        entity.setPos(entity.getX(), Math.max(entity.getY() + deltaY, targetFeetY), entity.getZ());
-                        entity.fallDistance = 0.0F;
-                        entity.setOnGround(true);
-                        if (entity instanceof ServerPlayer sp) {
-                            sp.connection.resetPosition();
-                        }
-                    } else if (deltaY < 0.0 && entity.getY() <= targetFeetY + 0.65) {
-                        entity.fallDistance = 0.0F;
+                }
+            }
+            this.activeCrewBridgeProxies.clear();
+        }
+
+        if (deployed) {
+            int minLayer = includeLowerSafetyLayer ? floorBlockY - 1 : floorBlockY;
+            List<BlockPos> localCells = spec.collectLocalFloorCells(
+                    this.crewBridgeCurrentExtension,
+                    includeTransit,
+                    minLayer,
+                    floorBlockY
+            );
+            BlockState floorState = GCBlocks.PLATFORM_PROXY.defaultBlockState()
+                    .setValue(AbstractBoundsProxyBlock.SHAPE, dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR);
+            for (BlockPos localCell : localCells) {
+                BlockPos worldCell = PlatformBlueprint.toWorldPos(padCenter, facing, localCell).immutable();
+                if (worldCell.equals(this.worldPosition)
+                        || !level.isInWorldBounds(worldCell)
+                        || this.activeElevatorProxies.contains(worldCell)) {
+                    continue;
+                }
+                BlockState existing = level.getBlockState(worldCell);
+                if (existing.isAir() || existing.canBeReplaced()) {
+                    level.setBlock(worldCell, floorState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    this.activeCrewBridgeProxies.add(worldCell);
+                }
+            }
+            if (!this.activeCrewBridgeProxies.isEmpty()) {
+                MultiblockLinkManager.linkAll(level, this.activeCrewBridgeProxies, this.worldPosition);
+            }
+        }
+        this.lastCrewBridgeProxyKey = proxyKey;
+    }
+
+    private void tickCrewBridgeRiders(
+            Level level,
+            PlatformCollisionRegistry.CrewBridgeSpec spec,
+            PlatformCollisionRegistry.ElevatorTrack track,
+            boolean clientSide
+    ) {
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return;
+        }
+        double prevFloorTop = padCenter.getY() + this.crewBridgePrevLocalY;
+        double currFloorTop = padCenter.getY() + this.crewBridgeCurrentLocalY;
+        double deltaY = currFloorTop - prevFloorTop;
+        if (Math.abs(deltaY) < 1.0E-5D || Math.abs(deltaY) > 1.5D) {
+            return;
+        }
+        boolean includeTransit = this.crewBridgeActive && spec.matchingStaticStopIndex(this.crewBridgeCurrentLocalY, track) < 0;
+        double minY = Math.min(prevFloorTop, currFloorTop) - 0.65D;
+        double maxY = Math.max(prevFloorTop, currFloorTop) + 2.2D;
+        List<net.minecraft.world.phys.AABB> boxes = spec.worldWalkableAabbs(
+                padCenter, this.getFacing(), this.crewBridgeCurrentExtension, includeTransit, minY, maxY
+        );
+        for (net.minecraft.world.phys.AABB box : boxes) {
+            if (clientSide) {
+                for (Player player : level.players()) {
+                    if (player.isControlledByLocalInstance() && player.getBoundingBox().intersects(box)) {
+                        applyElevatorCarry(player, prevFloorTop, currFloorTop, deltaY, true);
+                    }
+                }
+            } else {
+                for (net.minecraft.world.entity.Entity entity : level.getEntities(null, box)) {
+                    applyElevatorCarry(entity, prevFloorTop, currFloorTop, deltaY, false);
+                }
+                for (Player player : level.players()) {
+                    if (player instanceof ServerPlayer sp && sp.getBoundingBox().intersects(box)) {
+                        applyElevatorCarry(sp, prevFloorTop, currFloorTop, deltaY, false);
                     }
                 }
             }
         }
-        terminal.lastElevatorWorldY = worldY;
+    }
+
+    /**
+     * Synchronizes entity positions with the moving interactive {@code elevator_cab} deck on both
+     * client ({@code LocalPlayer} movement physics) and server (non-player entities + anti-cheat
+     * reset for {@link ServerPlayer}) in lockstep with the BER.
+     */
+    private void tickElevatorRiders(Level level, PlatformCollisionRegistry.ElevatorTrack track, boolean clientSide) {
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return;
+        }
+        double prevFloorTop = padCenter.getY() + this.elevatorPrevLocalY;
+        double currFloorTop = padCenter.getY() + this.elevatorCurrentLocalY;
+        double deltaY = currFloorTop - prevFloorTop;
+        if (Math.abs(deltaY) > 1.5) {
+            this.lastElevatorWorldY = currFloorTop;
+            return;
+        }
+
+        double minY = Math.min(prevFloorTop, currFloorTop) - 0.65;
+        double maxY = Math.max(prevFloorTop, currFloorTop) + 2.2;
+        net.minecraft.world.phys.AABB cabBox = track.worldFootprintAabb(padCenter, this.getFacing(), minY, maxY);
+
+        if (clientSide) {
+            // Check level.players() directly so LocalPlayer is never missed across 16-block section Y boundaries.
+            for (Player player : level.players()) {
+                if (!player.isControlledByLocalInstance() || !player.getBoundingBox().intersects(cabBox)) {
+                    continue;
+                }
+                applyElevatorCarry(player, prevFloorTop, currFloorTop, deltaY, true);
+            }
+            return;
+        }
+
+        for (net.minecraft.world.entity.Entity entity : level.getEntities(null, cabBox)) {
+            applyElevatorCarry(entity, prevFloorTop, currFloorTop, deltaY, false);
+        }
+        for (Player player : level.players()) {
+            if (player instanceof ServerPlayer sp && sp.getBoundingBox().intersects(cabBox)) {
+                applyElevatorCarry(sp, prevFloorTop, currFloorTop, deltaY, false);
+            }
+        }
+        this.lastElevatorWorldY = currFloorTop;
+    }
+
+    private static void applyElevatorCarry(
+            net.minecraft.world.entity.Entity entity,
+            double prevFloorTop,
+            double currFloorTop,
+            double deltaY,
+            boolean clientSide
+    ) {
+        if (entity.isSpectator() || entity.isNoGravity()) {
+            return;
+        }
+        if (entity instanceof Player player && player.getAbilities().flying) {
+            return;
+        }
+        double y = entity.getY();
+        net.minecraft.world.phys.Vec3 vel = entity.getDeltaMovement();
+        boolean jumping = vel.y > 0.18;
+        boolean onDeck = !jumping
+                && y >= Math.min(prevFloorTop, currFloorTop) - 0.65
+                && y <= Math.max(prevFloorTop, currFloorTop) + 0.35;
+
+        if (!onDeck) {
+            return;
+        }
+
+        if (clientSide) {
+            entity.setPos(entity.getX(), currFloorTop, entity.getZ());
+            entity.setDeltaMovement(vel.x, 0.0, vel.z);
+            entity.setOnGround(true);
+            entity.fallDistance = 0.0F;
+        } else if (entity instanceof ServerPlayer sp) {
+            sp.fallDistance = 0.0F;
+            sp.setOnGround(true);
+            sp.connection.resetPosition();
+        } else {
+            entity.setPos(entity.getX(), currFloorTop, entity.getZ());
+            entity.setDeltaMovement(vel.x, 0.0, vel.z);
+            entity.setOnGround(true);
+            entity.fallDistance = 0.0F;
+        }
     }
 
     /**
@@ -2126,6 +3660,86 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return minFrac;
     }
 
+    private void tickPlatformEnergyTransfer(Level level) {
+        if (!this.rocketAssembled || this.platformEnergy <= 0L) {
+            return;
+        }
+        PlatformUpgradeTier powerTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.POWER_LOGISTICS);
+        long transferRate = PlatformUpgradeBonuses.powerTransferRatePerTick(powerTier);
+        if (transferRate <= 0L) {
+            return;
+        }
+        long rocketCap = this.getAssembledEnergyCapacity();
+        long space = Math.max(0L, rocketCap - this.rocketEnergy);
+        if (space <= 0L) {
+            return;
+        }
+        long moved = Math.min(transferRate, Math.min(this.platformEnergy, space));
+        if (moved > 0L) {
+            this.platformEnergy -= moved;
+            this.rocketEnergy += moved;
+            this.setChanged();
+            this.treTransferSyncTick++;
+            if (this.treTransferSyncTick >= 5 || this.platformEnergy == 0L || this.rocketEnergy >= rocketCap) {
+                this.treTransferSyncTick = 0;
+                this.sync();
+            }
+        }
+    }
+
+    private void tickTelemetryForecast(ServerLevel serverLevel) {
+        if (((serverLevel.getGameTime() + this.worldPosition.asLong()) % 20L) != 0L) {
+            return;
+        }
+        PlatformUpgradeTier telemetryTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.TELEMETRY);
+        int maxCat = PlatformUpgradeBonuses.maxForecastDisasterCategory(telemetryTier);
+        String nextSummary = "";
+        int nextCat = 0;
+        if (maxCat > 0) {
+            GCModDifficulty diff = DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+            boolean hideRawCountdown = diff == GCModDifficulty.HARDCORE;
+            java.util.Optional<DisasterSnapshot> snapOpt = DisasterQuery.active(serverLevel)
+                    .or(() -> DisasterQuery.forecast(serverLevel));
+            if (snapOpt.isPresent()) {
+                DisasterSnapshot snap = snapOpt.get();
+                int resolvedCat = resolveDisasterCategory(serverLevel, snap);
+                if (resolvedCat <= maxCat) {
+                    nextCat = resolvedCat;
+                    String phaseTag = snap.phase() == DisasterPhase.ACTIVE ? "ATIVO" : "PREV";
+                    String name = snap.disasterId().getPath().replace('_', ' ');
+                    if (hideRawCountdown) {
+                        nextSummary = String.format(Locale.ROOT, "CAT %d · %s (%s)", resolvedCat, name, phaseTag);
+                    } else {
+                        int remSec = Math.max(0, snap.ticksRemaining() / 20);
+                        nextSummary = String.format(Locale.ROOT, "CAT %d · %s (%s %ds)", resolvedCat, name, phaseTag, remSec);
+                    }
+                } else {
+                    nextSummary = "Sinal > Cat " + maxCat;
+                }
+            } else {
+                nextSummary = "Clima Limpo (Cat I-" + maxCat + ")";
+            }
+        }
+        if (nextCat != this.telemetryForecastCategory || !nextSummary.equals(this.telemetryForecastSummary)) {
+            this.telemetryForecastCategory = nextCat;
+            this.telemetryForecastSummary = nextSummary;
+            this.sync();
+        }
+    }
+
+    private static int resolveDisasterCategory(ServerLevel serverLevel, DisasterSnapshot snap) {
+        for (var inst : PlanetaryDisasterSavedData.get(serverLevel).getInstances()) {
+            if (inst.disasterId.equals(snap.disasterId())) {
+                return DisasterIntensityCategory.fromScale(inst.intensityScale).tier();
+            }
+        }
+        return switch (snap.severity()) {
+            case MODERATE -> 2;
+            case HIGH -> 3;
+            case EXTREME -> 4;
+        };
+    }
+
     private void tickAssembledRocket(Level level) {
         if (!this.rocketAssembled || this.tearingDownRocket || (level.getGameTime() % 20L) != 0L) {
             return;
@@ -2206,17 +3820,46 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 }
             }
 
-            // Apply continuous environmental integrity wear on extreme planets (e.g., Venus H2SO4/92atm/735K)
+            // Apply continuous environmental integrity wear on extreme planets (mitigated by Safety Mk I-III)
             RocketFlightValidator.PartSnapshot partSnap = RocketFlightValidator.PartSnapshot.fromParts(
                     cfg, partBe.getStats(), partBe.getIntegrity(), comp
             );
             dev.galacticraft.api.difficulty.GCModDifficulty diff = level instanceof ServerLevel sl
                     ? dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(sl).getDifficulty()
                     : dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL;
-            double wearPerSec = RocketFlightValidator.computeEnvironmentalWearPerSecond(partSnap, env, diff);
+            PlatformUpgradeTier safetyTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.SAFETY);
+            double envWearMult = PlatformUpgradeBonuses.environmentalWearRemainingMultiplier(safetyTier);
+            double wearPerSec = RocketFlightValidator.computeEnvironmentalWearPerSecond(partSnap, env, diff) * envWearMult;
             if (wearPerSec > 0.0) {
                 partBe.damageIntegrity(wearPerSec);
                 modified = true;
+            }
+        }
+
+        // Automatic on-pad Maintenance repair (Mk I: 90%, Mk II: 100%, Mk III: 3x / Horizontal 6x)
+        PlatformUpgradeTier maintenanceTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.MAINTENANCE);
+        if (maintenanceTier != null && !this.isLaunchSequenceActive()) {
+            double repairRate = PlatformUpgradeBonuses.repairRatePerSecond(this.platformType, maintenanceTier);
+            double repairCeiling = PlatformUpgradeBonuses.repairCeilingFraction(maintenanceTier);
+            boolean repairedAny = false;
+            BlockPos lastRepairedPos = null;
+            for (ModularRocketPartBlockEntity partBe : liveParts) {
+                PartIntegrity before = partBe.getIntegrity();
+                PartIntegrity after = before.repair(repairRate, repairCeiling);
+                if (after.currentIntegrity() > before.currentIntegrity() + 1.0E-6) {
+                    partBe.setIntegrity(after);
+                    repairedAny = true;
+                    lastRepairedPos = partBe.getBlockPos();
+                    modified = true;
+                }
+            }
+            if (repairedAny && level instanceof ServerLevel serverLevel && lastRepairedPos != null) {
+                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        lastRepairedPos.getX() + 0.5, lastRepairedPos.getY() + 0.6, lastRepairedPos.getZ() + 0.5,
+                        6, 0.45, 0.35, 0.45, 0.06);
+                if ((level.getGameTime() % 60L) == 0L) {
+                    serverLevel.playSound(null, lastRepairedPos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.30F, 1.45F);
+                }
             }
         }
 
@@ -2244,6 +3887,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             RocketFlightValidator.VehicleSnapshot snap = this.buildSnapshotFromEntities(
                     liveParts, this.rocketFuelDroplets, this.rocketEnergy
             );
+            PlatformUpgradeTier propellantTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.PROPELLANT);
+            double boilOffMult = PlatformUpgradeBonuses.boilOffRemainingMultiplier(propellantTier);
             double boilPerMin = RocketFlightValidator.computeVehicleBoilOffDropletsPerMinute(
                     snap.parts(),
                     this.rocketFuelVariant.getFluid(),
@@ -2253,7 +3898,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                     hasCryocooler,
                     cryocoolerPowered,
                     hasSuperfluidCryo2k
-            );
+            ) * boilOffMult;
+            if (propellantTier != null && level instanceof ServerLevel serverLevel) {
+                BlockPos pc = this.getPadCenterPos();
+                double spread = Math.max(1.0, this.platformSize.padDeckWidth() * 0.25);
+                serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, pc.getX() + 0.5, pc.getY() + 1.2, pc.getZ() + 0.5, 4, spread, 0.35, spread, 0.01);
+            }
             if (boilPerMin > 0.0) {
                 this.pendingBoilOffFraction += boilPerMin / 60.0;
                 long wholeLoss = (long) Math.floor(this.pendingBoilOffFraction);
@@ -2449,6 +4099,18 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         return Math.clamp(raw, 16, 80);
     }
 
+    /**
+     * Computes progressive assembly duration for this platform, stacking Horizontal hangar natural speed
+     * ({@code 1.5x}) with operational {@code ASSEMBLY Mk I-III} ({@code +35% / +75% / +140%}).
+     */
+    public int computeEffectiveStepAssemblyTicks(RocketPartConfig config, RocketPartStats stats) {
+        return PlatformUpgradeBonuses.scaleAssemblyStepTicks(
+                computeStepAssemblyTicks(config, stats),
+                this.platformType,
+                this.getOperationalUpgradeTier(PlatformUpgradeFamily.ASSEMBLY)
+        );
+    }
+
     private void tickProgressiveAssembly(Level level) {
         if (this.pendingAssemblySteps.isEmpty()) {
             return;
@@ -2457,18 +4119,24 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.assemblyStepElapsedTicks++;
         this.assemblyTotalElapsedTicks++;
 
-        // Welding spark & smoke particles + subtle welding audio while gantry builds the current module
+        // Welding spark & smoke particles + laser ring pulses (Assembly Mk III) while gantry builds the current module
         if (level instanceof ServerLevel serverLevel) {
+            PlatformUpgradeTier assemblyTier = this.getOperationalUpgradeTier(PlatformUpgradeFamily.ASSEMBLY);
             if ((this.assemblyTotalElapsedTicks % 4) == 0) {
                 BlockPos target = current.worldPos();
                 double cx = target.getX() + 0.5;
                 double cy = target.getY() + 0.6;
                 double cz = target.getZ() + 0.5;
-                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 5, 0.45, 0.35, 0.45, 0.08);
+                int sparkCount = assemblyTier != null ? (5 + assemblyTier.level() * 3) : 5;
+                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, sparkCount, 0.45, 0.35, 0.45, 0.08);
                 serverLevel.sendParticles(ParticleTypes.SMOKE, cx, cy + 0.2, cz, 2, 0.30, 0.25, 0.30, 0.02);
+                if (assemblyTier == PlatformUpgradeTier.MK3) {
+                    serverLevel.sendParticles(ParticleTypes.END_ROD, cx, cy + 0.4, cz, 4, 0.75, 0.25, 0.75, 0.02);
+                }
             }
             if ((this.assemblyTotalElapsedTicks % 12) == 1) {
-                level.playSound(null, current.worldPos(), SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.35F, 1.35F);
+                float pitch = assemblyTier == PlatformUpgradeTier.MK3 ? 1.75F : 1.35F;
+                level.playSound(null, current.worldPos(), SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.35F, pitch);
             }
         }
 
@@ -2572,7 +4240,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.level.setBlock(origin, masterState, Block.UPDATE_ALL);
 
         if (this.level.getBlockEntity(origin) instanceof ModularRocketPartBlockEntity partBe) {
-            PartIntegrity integrity = stack.get(GCDataComponents.PART_INTEGRITY);
+            PartIntegrity integrity = PlatformUpgradeBonuses.applyBuildQualityBonus(
+                    stack.get(GCDataComponents.PART_INTEGRITY),
+                    this.platformType,
+                    this.getOperationalUpgradeTier(PlatformUpgradeFamily.ASSEMBLY)
+            );
             RocketPartComposition composition = stack.get(GCDataComponents.ROCKET_PART_COMPOSITION);
             RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, composition).stats();
             partBe.initializePart(cfg, stats, integrity, composition, facing, horizontal);
@@ -2745,7 +4417,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 reservedVoxels.add(FootprintMode.toWorldPos(origin, facing, localPos, horizontal).asLong());
             }
             RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, stack.get(GCDataComponents.ROCKET_PART_COMPOSITION)).stats();
-            int durationTicks = computeStepAssemblyTicks(cfg, stats);
+            int durationTicks = this.computeEffectiveStepAssemblyTicks(cfg, stats);
             steps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), durationTicks, 0.0F, 0.0F, horizontal));
             if (horizontal) {
                 currentLocalZ += partLen;
@@ -2972,7 +4644,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                     }
                 }
                 RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, stack.get(GCDataComponents.ROCKET_PART_COMPOSITION)).stats();
-                int stepTicks = computeStepAssemblyTicks(cfg, stats);
+                int stepTicks = this.computeEffectiveStepAssemblyTicks(cfg, stats);
                 steps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), stepTicks, visOffX, visOffZ));
                 RocketAssemblyGraphBuilder.PartInput simInput = RocketAssemblyGraphBuilder.PartInput.fromStack(origin.subtract(padCenter), stack);
                 if (simInput != null) {
@@ -3282,7 +4954,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 }
             }
             RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, stack.get(GCDataComponents.ROCKET_PART_COMPOSITION)).stats();
-            newSteps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), computeStepAssemblyTicks(cfg, stats), 0.0F, 0.0F, horizontal));
+            newSteps.add(new PendingAssemblyStep(origin, facing, stack.copyWithCount(1), this.computeEffectiveStepAssemblyTicks(cfg, stats), 0.0F, 0.0F, horizontal));
             if (horizontal) {
                 curLocalZ += partLen;
             } else {
@@ -3507,7 +5179,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             this.level.setBlock(origin, masterState, Block.UPDATE_ALL);
 
             if (this.level.getBlockEntity(origin) instanceof ModularRocketPartBlockEntity partBe) {
-                PartIntegrity integrity = stack.get(GCDataComponents.PART_INTEGRITY);
+                PartIntegrity integrity = PlatformUpgradeBonuses.applyBuildQualityBonus(
+                        stack.get(GCDataComponents.PART_INTEGRITY),
+                        this.platformType,
+                        this.getOperationalUpgradeTier(PlatformUpgradeFamily.ASSEMBLY)
+                );
                 var composition = stack.get(GCDataComponents.ROCKET_PART_COMPOSITION);
                 RocketPartStats stats = RocketPartCostCalculator.calculate(cfg, composition).stats();
                 partBe.initializePart(cfg, stats, integrity, composition, facing, horizontal);
@@ -4100,16 +5776,24 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
         }
 
-        // Pass 1: capture every original structural BlockState before modifying any block, then clear them
+        // Pass 1: capture every original structural BlockState (excluding live upgrade sockets) before clearing
         Map<Long, BlockState> captured = new LinkedHashMap<>(blueprint.entries().size());
         Map<Long, BlockState> rollbackStates = new LinkedHashMap<>(blueprint.entries().size());
+        List<BlockPos> socketWorldPositions = new ArrayList<>(blueprint.socketLocalPositions().size());
+        Set<BlockPos> socketWorldSet = new HashSet<>(blueprint.socketLocalPositions().size() * 2);
+
         for (PlatformBlueprint.Entry entry : blueprint.entries()) {
-            BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, entry.localPos());
+            BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, entry.localPos()).immutable();
             if (worldPos.equals(this.worldPosition)) {
                 continue;
             }
             BlockState existing = this.level.getBlockState(worldPos);
             rollbackStates.put(worldPos.asLong(), existing);
+            if (entry.role() == PlatformBlockRole.UPGRADE_SOCKET) {
+                socketWorldPositions.add(worldPos);
+                socketWorldSet.add(worldPos);
+                continue;
+            }
             BlockState stateToSave = (creativeBypass && !entry.role().matches(existing))
                     ? entry.role().getBlock().defaultBlockState()
                     : existing;
@@ -4119,20 +5803,47 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.savedBlocks.clear();
         this.savedBlocks.putAll(captured);
         this.activeProxies.clear();
+        this.activeSockets.clear();
 
         try {
             for (Long packedPos : captured.keySet()) {
                 this.level.setBlock(BlockPos.of(packedPos), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
 
+            // Ensure every Upgrade Wing socket stays live in-world and bound to this master
+            BlockState defaultSocketState = GCBlocks.PLATFORM_UPGRADE_SOCKET.defaultBlockState()
+                    .setValue(PlatformUpgradeSocketBlock.FACING, facing);
+            for (int i = 0; i < socketWorldPositions.size(); i++) {
+                BlockPos socketPos = socketWorldPositions.get(i);
+                BlockState existing = this.level.getBlockState(socketPos);
+                if (creativeBypass && !existing.is(GCBlocks.PLATFORM_UPGRADE_SOCKET)) {
+                    this.level.setBlock(socketPos, defaultSocketState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+                if (this.level.getBlockEntity(socketPos) instanceof PlatformUpgradeSocketBlockEntity socketBe) {
+                    socketBe.bindToMaster(this.worldPosition, i);
+                }
+                this.activeSockets.add(socketPos);
+            }
+
             // Pass 2: place shape-matched invisible collision proxies at the exact voxelized 3D model coordinates
             List<PlatformCollisionRegistry.CollisionVoxel> collisionVoxels = PlatformCollisionRegistry.get(this.platformType, this.platformSize);
             BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            Set<BlockPos> ioPortOutwardCells = new HashSet<>(blueprint.ioPorts().size() * 2);
+            List<BlockPos> ioPortWorldCells = new ArrayList<>(blueprint.ioPorts().size());
+            for (PlatformBlueprint.IoPort port : blueprint.ioPorts()) {
+                ioPortWorldCells.add(PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos()).immutable());
+                ioPortOutwardCells.add(PlatformBlueprint.toWorldPos(
+                        padCenter, facing, port.localPos().relative(port.localOutwardFacing())
+                ).immutable());
+            }
 
             if (!collisionVoxels.isEmpty()) {
                 for (PlatformCollisionRegistry.CollisionVoxel voxel : collisionVoxels) {
                     BlockPos proxyPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
-                    if (proxyPos.equals(this.worldPosition) || !this.level.isInWorldBounds(proxyPos)) {
+                    if (proxyPos.equals(this.worldPosition)
+                            || socketWorldSet.contains(proxyPos)
+                            || ioPortOutwardCells.contains(proxyPos)
+                            || !this.level.isInWorldBounds(proxyPos)) {
                         continue;
                     }
                     BlockState existingState = this.level.getBlockState(proxyPos);
@@ -4147,7 +5858,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 // Fallback to blueprint entries if collision voxel map is unavailable
                 for (PlatformBlueprint.Entry entry : blueprint.entries()) {
                     BlockPos proxyPos = PlatformBlueprint.toWorldPos(padCenter, facing, entry.localPos()).immutable();
-                    if (proxyPos.equals(this.worldPosition)) {
+                    if (proxyPos.equals(this.worldPosition) || socketWorldSet.contains(proxyPos) || ioPortOutwardCells.contains(proxyPos)) {
                         continue;
                     }
                     BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.formedShape());
@@ -4156,14 +5867,37 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 }
             }
 
-            // Batch-link all proxy coordinates to this master in a single chunk-grouped update
+            // Guarantee every lateral I/O port block has an active proxy so pipes/wires/loaders always link cleanly
+            for (BlockPos ioPos : ioPortWorldCells) {
+                if (!this.activeProxies.contains(ioPos) && !ioPos.equals(this.worldPosition) && this.level.isInWorldBounds(ioPos)) {
+                    BlockState existingState = this.level.getBlockState(ioPos);
+                    if (existingState.isAir() || existingState.canBeReplaced() || existingState.getBlock() instanceof PlatformProxyBlock) {
+                        BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, dev.galacticraft.api.multiblock.BoundsShape.FULL);
+                        this.level.setBlock(ioPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                        this.activeProxies.add(ioPos);
+                    }
+                }
+            }
+
+            // Batch-link all proxy & live socket coordinates to this master in chunk-grouped updates
             if (!this.activeProxies.isEmpty()) {
                 MultiblockLinkManager.linkAll(this.level, this.activeProxies, this.worldPosition);
             }
+            if (!this.activeSockets.isEmpty()) {
+                MultiblockLinkManager.linkAll(this.level, this.activeSockets, this.worldPosition);
+            }
 
+            this.upgradeSlots.clear();
+            int slotCapacity = this.platformSize.wingSocketCount(this.platformType);
+            for (int i = 0; i < slotCapacity; i++) {
+                this.upgradeSlots.add(new PlatformUpgradeSlotState());
+            }
+            this.installedUpgradeMask = 0;
+            this.saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
             this.formed = true;
             if (this.level instanceof ServerLevel serverLevel) {
                 this.ensurePadRegistered(serverLevel);
+                PlatformDefenseRegistry.register(serverLevel, this.worldPosition);
             }
             BlockState currentState = this.getBlockState();
             if (currentState.hasProperty(HangarTerminalBlock.ACTIVE) && !currentState.getValue(HangarTerminalBlock.ACTIVE)) {
@@ -4186,14 +5920,28 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                     }
                 }
             }
+            if (!this.activeSockets.isEmpty()) {
+                try {
+                    MultiblockLinkManager.unlinkAll(this.level, this.activeSockets);
+                } catch (RuntimeException ignored) {
+                }
+                for (BlockPos socketPos : this.activeSockets) {
+                    if (this.level.getBlockEntity(socketPos) instanceof PlatformUpgradeSocketBlockEntity socketBe) {
+                        socketBe.unbindMaster();
+                    }
+                }
+            }
             for (Map.Entry<Long, BlockState> entry : rollbackStates.entrySet()) {
                 this.level.setBlock(BlockPos.of(entry.getKey()), entry.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
             this.activeProxies.clear();
+            this.activeSockets.clear();
+            this.upgradeSlots.clear();
             this.savedBlocks.clear();
             this.formed = false;
             if (this.level instanceof ServerLevel serverLevel) {
                 this.unregisterFromGlobalIndex(serverLevel);
+                PlatformDefenseRegistry.unregister(serverLevel, this.worldPosition);
             }
             this.sync();
             return false;
@@ -4216,6 +5964,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         try {
             this.cancelProgressiveAssembly(null);
             this.unbindAssembledRocket();
+            this.dropAllUpgradeItems();
 
             List<BlockPos> toClear = !this.activeProxies.isEmpty()
                     ? new ArrayList<>(this.activeProxies)
@@ -4229,7 +5978,21 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             if (!this.activeElevatorProxies.isEmpty()) {
                 toClear.addAll(this.activeElevatorProxies);
             }
+            if (!this.activeCrewBridgeProxies.isEmpty()) {
+                toClear.addAll(this.activeCrewBridgeProxies);
+            }
             MultiblockLinkManager.unlinkAll(this.level, toClear);
+
+            if (!this.activeSockets.isEmpty()) {
+                MultiblockLinkManager.unlinkAll(this.level, this.activeSockets);
+                for (BlockPos socketPos : this.activeSockets) {
+                    if (!socketPos.equals(brokenProxyPos)
+                            && this.level.isLoaded(socketPos)
+                            && this.level.getBlockEntity(socketPos) instanceof PlatformUpgradeSocketBlockEntity socketBe) {
+                        socketBe.unbindMaster();
+                    }
+                }
+            }
 
             for (BlockPos proxyPos : toClear) {
                 BlockState current = this.level.getBlockState(proxyPos);
@@ -4252,13 +6015,31 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
 
             this.activeProxies.clear();
+            this.activeSockets.clear();
+            this.upgradeSlots.clear();
             this.activeElevatorProxies.clear();
+            this.activeCrewBridgeProxies.clear();
             this.lastElevatorBlockY = Integer.MIN_VALUE;
             this.lastElevatorWorldY = Double.NaN;
+            this.elevatorCurrentStopIndex = 0;
+            this.elevatorTargetStopIndex = 0;
+            this.elevatorCurrentLocalY = 1.0D;
+            this.elevatorPrevLocalY = 1.0D;
+            this.elevatorInitialized = false;
+            this.crewBridgeCurrentLocalY = 1.0D;
+            this.crewBridgePrevLocalY = 1.0D;
+            this.crewBridgeTargetLocalY = 1.0D;
+            this.crewBridgeCurrentExtension = 0.0D;
+            this.crewBridgePrevExtension = 0.0D;
+            this.crewBridgeTargetExtension = 0.0D;
+            this.crewBridgeActive = false;
+            this.crewBridgeInitialized = false;
+            this.lastCrewBridgeProxyKey = Long.MIN_VALUE;
             this.savedBlocks.clear();
             this.formed = false;
             if (this.level instanceof ServerLevel serverLevel) {
                 this.unregisterFromGlobalIndex(serverLevel);
+                PlatformDefenseRegistry.unregister(serverLevel, this.worldPosition);
             }
 
             BlockState currentTerminalState = this.level.getBlockState(this.worldPosition);
@@ -4306,19 +6087,92 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
 
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
-        // Only the HangarTerminalBlock console opens the platform menu; structural proxy blocks
-        // pass interaction through so future platform machines and normal interactions work unimpeded.
+        if (!this.formed || this.tearingDown) {
+            return InteractionResult.PASS;
+        }
+        PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+        if (track == null || track.stopCount() <= 1) {
+            return InteractionResult.PASS;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return InteractionResult.PASS;
+        }
+        net.minecraft.world.phys.AABB elevatorInteractZone = track.worldFootprintAabb(
+                padCenter,
+                this.getFacing(),
+                padCenter.getY() - 1.0D,
+                padCenter.getY() + track.maxFloorTopY() + 5.0D
+        ).inflate(2.5D, 0.5D, 2.5D);
+        net.minecraft.world.phys.Vec3 proxyCenter = net.minecraft.world.phys.Vec3.atCenterOf(proxyPos);
+        if (!elevatorInteractZone.contains(proxyCenter) && !player.getBoundingBox().intersects(elevatorInteractZone)) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            this.ensureElevatorInitialized(track);
+            int playerStop = this.resolveNearestEffectiveStopIndex(track, player.getY() - padCenter.getY());
+            // Hybrid UX: Shift+Right-Click when elevator is away immediately calls it to player's current floor
+            if (player.isShiftKeyDown() && playerStop != this.elevatorTargetStopIndex) {
+                this.commandElevatorFloor(playerStop);
+                level.playSound(null, proxyPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7F, 1.15F);
+                Component floorName = playerStop == PlatformCollisionRegistry.CAPSULE_ACCESS_STOP_INDEX
+                        ? Component.translatable("ui.galacticraft.elevator.floor.capsule_access")
+                        : Component.translatable("ui.galacticraft.elevator.floor." + track.getStop(playerStop).id());
+                player.displayClientMessage(
+                        Component.translatable("ui.galacticraft.elevator.calling", floorName),
+                        true
+                );
+                return InteractionResult.CONSUME;
+            }
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(
+                    serverPlayer,
+                    new dev.galacticraft.mod.network.s2c.OpenElevatorSelectorPayload(
+                            this.worldPosition,
+                            this.platformSize.modelKey(this.platformType),
+                            this.elevatorCurrentStopIndex,
+                            this.elevatorTargetStopIndex,
+                            playerStop,
+                            this.hasActiveCrewBridgeTarget(),
+                            this.crewBridgeTargetLocalY
+                    )
+            );
+            return InteractionResult.CONSUME;
+        }
         return InteractionResult.PASS;
     }
 
     @Override
+    public @Nullable Storage<ItemVariant> getProxyItemStorage(BlockPos proxyPos, @Nullable Direction side) {
+        PlatformBlueprint.IoPort port = this.getIoPortAt(proxyPos);
+        if (port != null && port.portType() == PlatformIoPortType.CARGO) {
+            return this.rocketCargoStorage;
+        }
+        return null;
+    }
+
+    @Override
     public @Nullable Storage<FluidVariant> getProxyFluidStorage(BlockPos proxyPos, @Nullable Direction side) {
-        return this.getRocketFluidStorage();
+        PlatformBlueprint.IoPort port = this.getIoPortAt(proxyPos);
+        if (port == null) {
+            return null;
+        }
+        return switch (port.portType()) {
+            case WATER -> this.getWaterDelugeStorage();
+            case PROPELLANT -> this.getPlatformPropellantFluidStorage();
+            default -> null;
+        };
     }
 
     @Override
     public @Nullable EnergyStorage getProxyEnergyStorage(BlockPos proxyPos, @Nullable Direction side) {
-        return this.getRocketEnergyStorage();
+        PlatformBlueprint.IoPort port = this.getIoPortAt(proxyPos);
+        if (port != null && port.portType() == PlatformIoPortType.ENERGY) {
+            return this.getPlatformOrRocketEnergyStorage();
+        }
+        return null;
     }
 
     @Override
@@ -4331,9 +6185,59 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
     }
 
     @Override
+    public boolean isDefenseActive() {
+        return this.formed && !this.isRemoved();
+    }
+
+    @Override
+    public @Nullable net.minecraft.world.phys.shapes.VoxelShape resolveProxyVoxelShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos proxyPos) {
+        if (!this.formed) {
+            return null;
+        }
+        dev.galacticraft.api.multiblock.BoundsShape fallback = state.getValue(dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock.SHAPE);
+        if (fallback == dev.galacticraft.api.multiblock.BoundsShape.ELEVATOR_FLOOR) {
+            PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(this.platformType, this.platformSize);
+            BlockPos padCenter = this.getPadCenterPos();
+            if (track != null && padCenter != null) {
+                this.ensureElevatorInitialized(track);
+                BlockPos local = PlatformBlueprint.toLocalPos(padCenter, this.getFacing(), proxyPos);
+                int minLx = net.minecraft.util.Mth.floor(track.originX() + track.minFootprintX() + 0.55);
+                int maxLx = net.minecraft.util.Mth.floor(track.originX() + track.maxFootprintX() + 0.45);
+                int minLz = net.minecraft.util.Mth.floor(track.originZ() + track.minFootprintZ() + 0.55);
+                int maxLz = net.minecraft.util.Mth.floor(track.originZ() + track.maxFootprintZ() + 0.45);
+                int elevBlockY = net.minecraft.util.Mth.floor(this.elevatorCurrentLocalY - 1.0E-4D);
+                boolean inElevatorShaft = local.getX() >= minLx && local.getX() <= maxLx
+                        && local.getZ() >= minLz && local.getZ() <= maxLz
+                        && Math.abs(local.getY() - elevBlockY) <= 1;
+                if (inElevatorShaft) {
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(this.elevatorCurrentLocalY, local.getY());
+                }
+                PlatformCollisionRegistry.CrewBridgeSpec bridgeSpec = PlatformCollisionRegistry.getCrewBridgeSpec(
+                        this.platformType,
+                        this.platformSize
+                );
+                if (bridgeSpec != null) {
+                    this.ensureCrewBridgeInitialized(bridgeSpec);
+                    return PlatformCollisionRegistry.buildElevatorFloorShape(this.crewBridgeCurrentLocalY, local.getY());
+                }
+                return PlatformCollisionRegistry.buildElevatorFloorShape(this.elevatorCurrentLocalY, local.getY());
+            }
+            return null;
+        }
+        return PlatformCollisionRegistry.getExactVoxelShape(
+                this.platformType,
+                this.platformSize,
+                this.getFacing(),
+                this.getPadCenterPos(),
+                proxyPos
+        );
+    }
+
+    @Override
     public boolean isPartOfStructure(BlockPos pos) {
         return this.formed && (pos.equals(this.worldPosition)
                 || this.activeProxies.contains(pos)
+                || this.activeSockets.contains(pos)
                 || this.savedBlocks.containsKey(pos.asLong()));
     }
 
@@ -4365,6 +6269,14 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         tag.putBoolean(TAG_AXIS_GUIDE_ENABLED, this.axisGuideEnabled);
         tag.putInt(TAG_PREVIEW_LAYER_Y, this.previewLayerY);
         tag.putBoolean(TAG_FORMED, this.formed);
+        tag.putInt(TAG_ELEVATOR_CURRENT_STOP, this.elevatorCurrentStopIndex);
+        tag.putInt(TAG_ELEVATOR_TARGET_STOP, this.elevatorTargetStopIndex);
+        tag.putDouble(TAG_ELEVATOR_LOCAL_Y, this.elevatorCurrentLocalY);
+        tag.putDouble(TAG_BRIDGE_LOCAL_Y, this.crewBridgeCurrentLocalY);
+        tag.putDouble(TAG_BRIDGE_TARGET_Y, this.crewBridgeTargetLocalY);
+        tag.putDouble(TAG_BRIDGE_EXTENSION, this.crewBridgeCurrentExtension);
+        tag.putDouble(TAG_BRIDGE_TARGET_EXT, this.crewBridgeTargetExtension);
+        tag.putBoolean(TAG_BRIDGE_ACTIVE, this.crewBridgeActive);
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
         tag.putInt(TAG_DETECTED_PAD_SPAN, this.detectedPadSpan);
         tag.putInt(TAG_INSTALLED_UPGRADE_MASK, this.installedUpgradeMask);
@@ -4387,6 +6299,30 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             }
             tag.putLongArray(TAG_ACTIVE_PROXIES, packed);
         }
+
+        if (!this.activeSockets.isEmpty()) {
+            long[] packedSockets = new long[this.activeSockets.size()];
+            for (int i = 0; i < this.activeSockets.size(); i++) {
+                packedSockets[i] = this.activeSockets.get(i).asLong();
+            }
+            tag.putLongArray(TAG_ACTIVE_SOCKETS, packedSockets);
+        }
+
+        if (!this.upgradeSlots.isEmpty()) {
+            ListTag slotList = new ListTag();
+            for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+                slotList.add(slot.save());
+            }
+            tag.put(TAG_UPGRADE_SLOTS, slotList);
+        }
+
+        if (this.waterDelugeDroplets > 0L) {
+            tag.putLong(TAG_WATER_DELUGE, this.waterDelugeDroplets);
+        }
+        if (this.platformEnergy > 0L) {
+            tag.putLong(TAG_PLATFORM_ENERGY, this.platformEnergy);
+        }
+        tag.putInt(TAG_SAVE_SCHEMA_VERSION, this.saveSchemaVersion);
 
         NonNullList<ItemStack> slotItems = NonNullList.withSize(ROCKET_SLOT_COUNT, ItemStack.EMPTY);
         for (int i = 0; i < ROCKET_SLOT_COUNT; i++) {
@@ -4483,6 +6419,18 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         }
         tag.putString(TAG_LAUNCH_PHASE, this.launchPhase.name());
         tag.putInt(TAG_LAUNCH_COUNTDOWN_TICKS, this.launchCountdownTicks);
+        if (this.delugeActiveForCurrentLaunch) {
+            tag.putBoolean(TAG_DELUGE_ACTIVE, true);
+        }
+        if (!this.telemetryForecastSummary.isEmpty()) {
+            tag.putString(TAG_TELEMETRY_FORECAST, this.telemetryForecastSummary);
+        }
+        if (this.telemetryForecastCategory > 0) {
+            tag.putInt(TAG_TELEMETRY_FORECAST_CAT, this.telemetryForecastCategory);
+        }
+        if (this.defenseInterceptCount > 0) {
+            tag.putInt(TAG_DEFENSE_INTERCEPT_COUNT, this.defenseInterceptCount);
+        }
         if (!this.lastLaunchAbortReason.isEmpty()) {
             tag.putString(TAG_LAST_ABORT_REASON, this.lastLaunchAbortReason);
         }
@@ -4509,6 +6457,38 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
         this.previewLayerY = tag.contains(TAG_PREVIEW_LAYER_Y) ? tag.getInt(TAG_PREVIEW_LAYER_Y) : -1;
         this.clampPreviewLayerY();
         this.formed = tag.getBoolean(TAG_FORMED);
+        if (tag.contains(TAG_ELEVATOR_CURRENT_STOP, Tag.TAG_INT)) {
+            this.elevatorCurrentStopIndex = tag.getInt(TAG_ELEVATOR_CURRENT_STOP);
+            this.elevatorTargetStopIndex = tag.getInt(TAG_ELEVATOR_TARGET_STOP);
+            double syncedY = tag.getDouble(TAG_ELEVATOR_LOCAL_Y);
+            if (Double.isFinite(syncedY) && syncedY >= 0.5D) {
+                if (!this.elevatorInitialized || Math.abs(this.elevatorCurrentLocalY - syncedY) > 0.65D) {
+                    this.elevatorPrevLocalY = syncedY;
+                }
+                this.elevatorCurrentLocalY = syncedY;
+                this.elevatorInitialized = true;
+            }
+        }
+        if (tag.contains(TAG_BRIDGE_LOCAL_Y, Tag.TAG_DOUBLE)) {
+            double syncedBridgeY = tag.getDouble(TAG_BRIDGE_LOCAL_Y);
+            double syncedTargetY = tag.getDouble(TAG_BRIDGE_TARGET_Y);
+            double syncedExt = tag.getDouble(TAG_BRIDGE_EXTENSION);
+            double syncedTargetExt = tag.getDouble(TAG_BRIDGE_TARGET_EXT);
+            this.crewBridgeActive = tag.getBoolean(TAG_BRIDGE_ACTIVE);
+            if (Double.isFinite(syncedBridgeY) && syncedBridgeY >= 0.5D) {
+                if (!this.crewBridgeInitialized || Math.abs(this.crewBridgeCurrentLocalY - syncedBridgeY) > 0.65D) {
+                    this.crewBridgePrevLocalY = syncedBridgeY;
+                }
+                this.crewBridgeCurrentLocalY = syncedBridgeY;
+                this.crewBridgeTargetLocalY = Double.isFinite(syncedTargetY) && syncedTargetY >= 0.5D ? syncedTargetY : syncedBridgeY;
+                if (!this.crewBridgeInitialized || Math.abs(this.crewBridgeCurrentExtension - syncedExt) > 0.65D) {
+                    this.crewBridgePrevExtension = Math.max(0.0D, syncedExt);
+                }
+                this.crewBridgeCurrentExtension = Double.isFinite(syncedExt) ? Math.max(0.0D, syncedExt) : 0.0D;
+                this.crewBridgeTargetExtension = Double.isFinite(syncedTargetExt) ? Math.max(0.0D, syncedTargetExt) : 0.0D;
+                this.crewBridgeInitialized = true;
+            }
+        }
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {
             this.padCenterOffset = BlockPos.of(tag.getLong(TAG_PAD_CENTER_OFFSET));
         } else {
@@ -4541,6 +6521,29 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 this.activeProxies.add(BlockPos.of(packedPos));
             }
         }
+
+        this.activeSockets.clear();
+        if (tag.contains(TAG_ACTIVE_SOCKETS, Tag.TAG_LONG_ARRAY)) {
+            for (long packedPos : tag.getLongArray(TAG_ACTIVE_SOCKETS)) {
+                this.activeSockets.add(BlockPos.of(packedPos));
+            }
+        }
+
+        this.upgradeSlots.clear();
+        if (tag.contains(TAG_UPGRADE_SLOTS, Tag.TAG_LIST)) {
+            ListTag slotList = tag.getList(TAG_UPGRADE_SLOTS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < slotList.size(); i++) {
+                PlatformUpgradeSlotState slot = new PlatformUpgradeSlotState();
+                slot.load(slotList.getCompound(i));
+                this.upgradeSlots.add(slot);
+            }
+        }
+        this.waterDelugeDroplets = Math.clamp(tag.getLong(TAG_WATER_DELUGE), 0L, this.getWaterDelugeCapacityDroplets());
+        this.platformEnergy = Math.max(0L, tag.getLong(TAG_PLATFORM_ENERGY));
+        this.saveSchemaVersion = tag.contains(TAG_SAVE_SCHEMA_VERSION, Tag.TAG_INT)
+                ? tag.getInt(TAG_SAVE_SCHEMA_VERSION)
+                : (this.formed && this.activeSockets.isEmpty() ? 1 : CURRENT_SAVE_SCHEMA_VERSION);
+        this.recomputeInstalledUpgradeMask();
 
         this.rocketSlots.clearContent();
         if (tag.contains(TAG_ROCKET_SLOTS, Tag.TAG_COMPOUND)) {
@@ -4683,6 +6686,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
                 : "";
         this.padFrequency = dev.galacticraft.mod.world.data.LaunchFrequencySavedData.clampFrequency(tag.getInt(TAG_PAD_FREQUENCY));
         this.launchCountdownTicks = Math.max(0, tag.getInt(TAG_LAUNCH_COUNTDOWN_TICKS));
+        this.delugeActiveForCurrentLaunch = tag.getBoolean(TAG_DELUGE_ACTIVE);
+        this.telemetryForecastSummary = tag.contains(TAG_TELEMETRY_FORECAST, Tag.TAG_STRING)
+                ? tag.getString(TAG_TELEMETRY_FORECAST)
+                : "";
+        this.telemetryForecastCategory = Math.max(0, tag.getInt(TAG_TELEMETRY_FORECAST_CAT));
+        this.defenseInterceptCount = Math.max(0, tag.getInt(TAG_DEFENSE_INTERCEPT_COUNT));
         this.lastLaunchAbortReason = tag.contains(TAG_LAST_ABORT_REASON, Tag.TAG_STRING)
                 ? tag.getString(TAG_LAST_ABORT_REASON)
                 : "";
@@ -5214,6 +7223,164 @@ public class HangarTerminalBlockEntity extends BlockEntity implements MultiVoxel
             HangarTerminalBlockEntity.this.boosterFuelDroplets.put(this.groupId, snapshot.amount());
             HangarTerminalBlockEntity.this.boosterFuelVariants.put(this.groupId, snapshot.variant());
             HangarTerminalBlockEntity.this.recomputeAggregateFuelAndGraph();
+        }
+
+        @Override
+        protected void onFinalCommit() {
+            HangarTerminalBlockEntity.this.sync();
+        }
+    }
+
+    private record EnergySplitSnapshot(long rocketEnergy, long platformEnergy) {
+    }
+
+    private final class PlatformEnergyStorage extends SnapshotParticipant<EnergySplitSnapshot> implements EnergyStorage {
+        @Override
+        public boolean supportsInsertion() {
+            return HangarTerminalBlockEntity.this.formed && this.getCapacity() > 0L;
+        }
+
+        @Override
+        public boolean supportsExtraction() {
+            return HangarTerminalBlockEntity.this.formed && HangarTerminalBlockEntity.this.getPlatformEnergyCapacity() > 0L;
+        }
+
+        @Override
+        public long insert(long maxAmount, TransactionContext transaction) {
+            StoragePreconditions.notNegative(maxAmount);
+            if (!HangarTerminalBlockEntity.this.formed || maxAmount <= 0L) {
+                return 0L;
+            }
+            long remaining = maxAmount;
+            long inserted = 0L;
+
+            long rocketAdd = 0L;
+            if (HangarTerminalBlockEntity.this.isRocketAssembled()) {
+                long rocketCap = HangarTerminalBlockEntity.this.getAssembledEnergyCapacity();
+                long rocketSpace = Math.max(0L, rocketCap - HangarTerminalBlockEntity.this.rocketEnergy);
+                rocketAdd = Math.min(remaining, rocketSpace);
+                remaining -= rocketAdd;
+                inserted += rocketAdd;
+            }
+
+            long bufferCap = HangarTerminalBlockEntity.this.getPlatformEnergyCapacity();
+            long bufferSpace = Math.max(0L, bufferCap - HangarTerminalBlockEntity.this.platformEnergy);
+            long bufferAdd = Math.min(remaining, bufferSpace);
+            inserted += bufferAdd;
+
+            if (inserted > 0L) {
+                this.updateSnapshots(transaction);
+                HangarTerminalBlockEntity.this.rocketEnergy += rocketAdd;
+                HangarTerminalBlockEntity.this.platformEnergy += bufferAdd;
+            }
+            return inserted;
+        }
+
+        @Override
+        public long extract(long maxAmount, TransactionContext transaction) {
+            StoragePreconditions.notNegative(maxAmount);
+            if (!HangarTerminalBlockEntity.this.formed || maxAmount <= 0L) {
+                return 0L;
+            }
+            long extracted = Math.min(HangarTerminalBlockEntity.this.platformEnergy, maxAmount);
+            if (extracted > 0L) {
+                this.updateSnapshots(transaction);
+                HangarTerminalBlockEntity.this.platformEnergy -= extracted;
+            }
+            return extracted;
+        }
+
+        @Override
+        public long getAmount() {
+            long rocket = HangarTerminalBlockEntity.this.isRocketAssembled() ? HangarTerminalBlockEntity.this.rocketEnergy : 0L;
+            return rocket + HangarTerminalBlockEntity.this.platformEnergy;
+        }
+
+        @Override
+        public long getCapacity() {
+            long rocketCap = HangarTerminalBlockEntity.this.isRocketAssembled() ? HangarTerminalBlockEntity.this.getAssembledEnergyCapacity() : 0L;
+            return rocketCap + HangarTerminalBlockEntity.this.getPlatformEnergyCapacity();
+        }
+
+        @Override
+        protected EnergySplitSnapshot createSnapshot() {
+            return new EnergySplitSnapshot(HangarTerminalBlockEntity.this.rocketEnergy, HangarTerminalBlockEntity.this.platformEnergy);
+        }
+
+        @Override
+        protected void readSnapshot(EnergySplitSnapshot snapshot) {
+            HangarTerminalBlockEntity.this.rocketEnergy = snapshot.rocketEnergy();
+            HangarTerminalBlockEntity.this.platformEnergy = snapshot.platformEnergy();
+        }
+
+        @Override
+        protected void onFinalCommit() {
+            HangarTerminalBlockEntity.this.sync();
+        }
+    }
+
+    @SuppressWarnings("UnstableApiUsage")
+    private final class WaterDelugeStorage extends SnapshotParticipant<Long> implements SingleSlotStorage<FluidVariant> {
+        private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
+
+        @Override
+        public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+            StoragePreconditions.notBlankNotNegative(resource, maxAmount);
+            if (!HangarTerminalBlockEntity.this.formed || !resource.isOf(Fluids.WATER)) {
+                return 0L;
+            }
+            long capacity = this.getCapacity();
+            long space = Math.max(0L, capacity - HangarTerminalBlockEntity.this.waterDelugeDroplets);
+            long inserted = Math.min(space, maxAmount);
+            if (inserted > 0L) {
+                this.updateSnapshots(transaction);
+                HangarTerminalBlockEntity.this.waterDelugeDroplets += inserted;
+            }
+            return inserted;
+        }
+
+        @Override
+        public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+            StoragePreconditions.notBlankNotNegative(resource, maxAmount);
+            if (!HangarTerminalBlockEntity.this.formed || !resource.isOf(Fluids.WATER)) {
+                return 0L;
+            }
+            long extracted = Math.min(HangarTerminalBlockEntity.this.waterDelugeDroplets, maxAmount);
+            if (extracted > 0L) {
+                this.updateSnapshots(transaction);
+                HangarTerminalBlockEntity.this.waterDelugeDroplets -= extracted;
+            }
+            return extracted;
+        }
+
+        @Override
+        public boolean isResourceBlank() {
+            return HangarTerminalBlockEntity.this.waterDelugeDroplets <= 0L;
+        }
+
+        @Override
+        public FluidVariant getResource() {
+            return HangarTerminalBlockEntity.this.waterDelugeDroplets > 0L ? WATER : FluidVariant.blank();
+        }
+
+        @Override
+        public long getAmount() {
+            return HangarTerminalBlockEntity.this.waterDelugeDroplets;
+        }
+
+        @Override
+        public long getCapacity() {
+            return HangarTerminalBlockEntity.this.getWaterDelugeCapacityDroplets();
+        }
+
+        @Override
+        protected Long createSnapshot() {
+            return HangarTerminalBlockEntity.this.waterDelugeDroplets;
+        }
+
+        @Override
+        protected void readSnapshot(Long snapshot) {
+            HangarTerminalBlockEntity.this.waterDelugeDroplets = snapshot;
         }
 
         @Override

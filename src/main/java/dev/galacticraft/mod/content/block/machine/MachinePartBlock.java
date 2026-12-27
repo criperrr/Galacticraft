@@ -113,6 +113,19 @@ public class MachinePartBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected @NotNull net.minecraft.world.ItemInteractionResult useItemOn(
+            @NotNull ItemStack stack,
+            @NotNull BlockState state,
+            @NotNull Level level,
+            @NotNull BlockPos pos,
+            @NotNull Player player,
+            @NotNull net.minecraft.world.InteractionHand hand,
+            @NotNull BlockHitResult hit
+    ) {
+        return dev.galacticraft.mod.content.block.platform.FlightOpsPairingHelper.tryInteractWithTerminal(level, pos, player, stack);
+    }
+
+    @Override
     protected @NotNull InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof MachinePartBlockEntity part && part.basePos != null) {
             BlockState baseState = level.getBlockState(part.basePos);

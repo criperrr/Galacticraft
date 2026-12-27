@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:ablative_acid_liner"
+    },
+    "M": {
+      "item": "galacticraft:meteor_deflector"
+    },
+    "N": {
+      "item": "galacticraft:compressed_niobium"
+    },
+    "P": {
+      "item": "galacticraft:heavy_plating_t3"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_safety_mk2"
+    }
+  },
+  "pattern": [
+    "AMA",
+    "NUN",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_safety_mk3"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "F": {
+      "item": "galacticraft:frequency_module"
+    },
+    "L": {
+      "item": "galacticraft:low_noise_rf_amplifier"
+    },
+    "S": {
+      "item": "galacticraft:sensor_lens"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "ASA",
+    "LWL",
+    "AFA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_telemetry_mk1"
+  }
+}

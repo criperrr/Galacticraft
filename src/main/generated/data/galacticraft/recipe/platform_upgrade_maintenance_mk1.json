@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:compressed_aluminum"
+    },
+    "C": {
+      "item": "galacticraft:precision_vernier_caliper"
+    },
+    "R": {
+      "item": "galacticraft:aerospace_repair_kit"
+    },
+    "S": {
+      "item": "galacticraft:compressed_steel"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "SCS",
+    "RWR",
+    "AAA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_maintenance_mk1"
+  }
+}

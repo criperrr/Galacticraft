@@ -43,6 +43,7 @@
     "galacticraft:cargo_unloader",
     "galacticraft:launch_controller",
     "galacticraft:landing_pad_terminal",
+    "galacticraft:vehicle_pad_terminal",
     "galacticraft:oxygen_collector",
     "galacticraft:oxygen_sealer",
     "galacticraft:gravity_normalizer",

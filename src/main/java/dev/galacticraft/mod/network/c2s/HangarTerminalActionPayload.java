@@ -152,6 +152,19 @@ public record HangarTerminalActionPayload(BlockPos pos, Action action, int value
                     terminal.abortLaunchSequence("Aborto manual solicitado pelo operador");
                 }
             }
+            case INSTALL_UPGRADE_FROM_INV -> {
+                if (terminal.isFormed()) {
+                    int invSlot = this.value & 0xFF;
+                    int rawPreferred = (this.value >>> 8) & 0xFF;
+                    int preferredSlot = rawPreferred == 0xFF ? -1 : rawPreferred;
+                    terminal.tryInstallUpgradeFromInventory(player, invSlot, preferredSlot);
+                }
+            }
+            case REMOVE_OR_CANCEL_UPGRADE -> {
+                if (terminal.isFormed()) {
+                    terminal.tryRemoveOrCancelUpgrade(this.value, player);
+                }
+            }
         }
     }
 
@@ -178,7 +191,9 @@ public record HangarTerminalActionPayload(BlockPos pos, Action action, int value
         TOGGLE_CROSSFEED,
         CANCEL_ASSEMBLY,
         START_LAUNCH,
-        ABORT_LAUNCH;
+        ABORT_LAUNCH,
+        INSTALL_UPGRADE_FROM_INV,
+        REMOVE_OR_CANCEL_UPGRADE;
 
         public static final StreamCodec<ByteBuf, Action> STREAM_CODEC = ByteBufCodecs.idMapper(
                 i -> values()[Math.floorMod(i, values().length)],

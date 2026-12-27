@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "galacticraft:actuator_module"
+    },
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "R": {
+      "item": "galacticraft:aerospace_repair_kit"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_maintenance_mk1"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "RAR",
+    "DUD",
+    "DWD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_maintenance_mk2"
+  }
+}

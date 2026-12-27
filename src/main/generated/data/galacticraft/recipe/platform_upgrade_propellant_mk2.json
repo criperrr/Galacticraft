@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "I": {
+      "item": "galacticraft:sofi_insulation"
+    },
+    "M": {
+      "item": "galacticraft:fluid_manipulator"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_propellant_mk1"
+    },
+    "V": {
+      "item": "galacticraft:atmospheric_valve"
+    }
+  },
+  "pattern": [
+    "IVI",
+    "MUM",
+    "DDD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_propellant_mk2"
+  }
+}

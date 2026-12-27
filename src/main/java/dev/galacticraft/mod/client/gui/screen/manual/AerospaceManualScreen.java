@@ -23,11 +23,17 @@
 package dev.galacticraft.mod.client.gui.screen.manual;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.galacticraft.api.component.DataPadFlightOpsData;
+import dev.galacticraft.api.component.GCDataComponents;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile;
 import dev.galacticraft.mod.attachments.ManualReaderAttachment;
 import dev.galacticraft.mod.client.GCKeyBinds;
 import dev.galacticraft.mod.client.gui.theme.GCGuiAnimator;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
+import dev.galacticraft.mod.content.block.platform.FlightOpsService;
+import dev.galacticraft.mod.content.item.AerospaceManualItem;
+import dev.galacticraft.mod.content.item.DataPadAntennaItem;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.rocket.part.RocketMaterialRegistry;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.manual.ManualCatalog;
@@ -37,7 +43,9 @@ import dev.galacticraft.mod.manual.ManualPage;
 import dev.galacticraft.mod.manual.ManualProgressionCatalog;
 import dev.galacticraft.mod.manual.ManualTab;
 import dev.galacticraft.mod.manual.PlanetarySurveyPrecision;
+import dev.galacticraft.mod.network.c2s.FlightOpsActionPayload;
 import dev.galacticraft.mod.network.c2s.UpdateManualStatePayload;
+import dev.galacticraft.mod.network.s2c.FlightOpsSnapshotPayload;
 import dev.galacticraft.mod.research.ClientResearchCache;
 import dev.galacticraft.mod.research.ResearchCatalog;
 import dev.galacticraft.mod.research.ResearchNode;
@@ -105,6 +113,7 @@ public class AerospaceManualScreen extends Screen {
         ATLAS,
         PLANET_INSPECTOR,
         WORKSHOP,
+        FLIGHT_OPS,
         CAMERA,
         RESEARCH,
         SETTINGS
@@ -233,7 +242,11 @@ public class AerospaceManualScreen extends Screen {
     private final ResearchTerminalViewWidget researchWidget = new ResearchTerminalViewWidget();
 
     // Settings
-    private int settingsSubTab = 0; // 0=Appearance, 1=HUD & Controls, 2=About
+    private int settingsSubTab = 0; // 0=Appearance, 1=HUD & Controls, 2=About, 3=Antenna & Flight Ops
+
+    // Flight Ops
+    private int flightOpsSelectedIdx = 0;
+    private float flightOpsListScroll = 0.0F;
 
     // Spotlight Search Overlay (Ctrl+F, accent-insensitive!)
     private boolean spotlightOpen = false;
@@ -334,6 +347,9 @@ public class AerospaceManualScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (this.activeApp == TabletApp.FLIGHT_OPS) {
+            ClientFlightOpsState.tickAutoRefresh();
+        }
         int rev = ClientResearchCache.revision();
         if (rev != this.lastResearchRevision) {
             this.lastResearchRevision = rev;
@@ -535,25 +551,31 @@ public class AerospaceManualScreen extends Screen {
         GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.home.open_atlas_3d"), tx, w2Y + 30, accent, 0.64F, 0, leftW - cubeBox - 18);
         this.contentZones.add(new ClickZone(this.bodyX, w2Y, leftW, w2H, () -> openPlanetInspectorByPath(curPath)));
 
-        // Right 3x2 App Launcher Grid (6 crisp Minecraft beveled 64x64 PNG icons)
+        // Right 4x2 App Launcher Grid (7 crisp Minecraft beveled 64x64 PNG icons)
         record AppTile(TabletApp app, ResourceLocation icon, String labelKey, @Nullable String badge) {}
         int photosCount = TabletPhotoAlbumManager.photos().size();
+        DataPadFlightOpsData localOps = this.readLocalDataPadOps();
+        String flightOpsBadge = !localOps.pairedTerminals().isEmpty()
+                ? String.valueOf(localOps.pairedTerminals().size())
+                : (this.isFlightOpsUnlockedClient() ? null : "E5");
         List<AppTile> tiles = List.of(
                 new AppTile(TabletApp.PROGRESSION, ManualTabletTheme.ICON_ROUTE, "manual.galacticraft.app.progression", String.valueOf(countStageRemaining(frontierIdx))),
                 new AppTile(TabletApp.ATLAS, ManualTabletTheme.ICON_ATLAS, "manual.galacticraft.app.atlas", null),
                 new AppTile(TabletApp.WORKSHOP, ManualTabletTheme.ICON_MACHINES, "manual.galacticraft.app.workshop", null),
+                new AppTile(TabletApp.FLIGHT_OPS, ManualTabletTheme.ICON_FLIGHT_OPS, "manual.galacticraft.app.flight_ops", flightOpsBadge),
                 new AppTile(TabletApp.CAMERA, ManualTabletTheme.ICON_CAMERA, "manual.galacticraft.app.camera", photosCount > 0 ? String.valueOf(photosCount) : null),
                 new AppTile(TabletApp.RESEARCH, ManualTabletTheme.ICON_LAB, "manual.galacticraft.app.research", ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount()),
                 new AppTile(TabletApp.SETTINGS, ManualTabletTheme.ICON_SETTINGS, "manual.galacticraft.app.settings", null)
         );
 
-        int iconSize = Mth.clamp(Math.min(rightW / 4, this.bodyH / 3 - 12), 26, 40);
-        int cellW = rightW / 3;
+        int cols = 4;
+        int iconSize = Mth.clamp(Math.min(rightW / 5, this.bodyH / 3 - 12), 24, 36);
+        int cellW = rightW / cols;
         int cellH = this.bodyH / 2;
         for (int i = 0; i < tiles.size(); i++) {
             AppTile t = tiles.get(i);
-            int col = i % 3;
-            int row = i / 3;
+            int col = i % cols;
+            int row = i / cols;
             int cx = rightX + col * cellW + cellW / 2;
             int cy = this.bodyY + row * cellH + cellH / 2 - 4;
             int ix = cx - iconSize / 2;
@@ -603,6 +625,7 @@ public class AerospaceManualScreen extends Screen {
             case ATLAS -> Component.translatable("manual.galacticraft.app.atlas");
             case PLANET_INSPECTOR -> Component.translatable("manual.galacticraft.atlas.inspector_title");
             case WORKSHOP -> Component.translatable("manual.galacticraft.app.workshop");
+            case FLIGHT_OPS -> Component.translatable("manual.galacticraft.app.flight_ops");
             case CAMERA -> Component.translatable("manual.galacticraft.app.camera");
             case RESEARCH -> Component.translatable("manual.galacticraft.app.research");
             case SETTINGS -> Component.translatable("manual.galacticraft.app.settings");
@@ -644,6 +667,7 @@ public class AerospaceManualScreen extends Screen {
             case ATLAS -> renderAtlasApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case PLANET_INSPECTOR -> renderPlanetInspectorApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case WORKSHOP -> renderWorkshopApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case FLIGHT_OPS -> renderFlightOpsApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case CAMERA -> renderCameraApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case RESEARCH -> {
                 this.researchWidget.render(g, this.font, cx, cy, cw, ch, mouseX, mouseY, this.animSeconds);
@@ -1706,6 +1730,299 @@ public class AerospaceManualScreen extends Screen {
     }
 
     // =========================================================================
+    // APP 5B: FLIGHT OPS — REMOTE TELEMETRY, ANTENNA SLOT, DISASTERS & LAUNCH
+    // =========================================================================
+    private DataPadFlightOpsData readLocalDataPadOps() {
+        Minecraft mc = this.minecraft;
+        if (mc == null || mc.player == null) {
+            return DataPadFlightOpsData.EMPTY;
+        }
+        ItemStack main = mc.player.getMainHandItem();
+        if (main.getItem() instanceof AerospaceManualItem) {
+            return main.getOrDefault(GCDataComponents.DATAPAD_FLIGHT_OPS, DataPadFlightOpsData.EMPTY);
+        }
+        ItemStack off = mc.player.getOffhandItem();
+        if (off.getItem() instanceof AerospaceManualItem) {
+            return off.getOrDefault(GCDataComponents.DATAPAD_FLIGHT_OPS, DataPadFlightOpsData.EMPTY);
+        }
+        var inv = mc.player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.getItem() instanceof AerospaceManualItem) {
+                return st.getOrDefault(GCDataComponents.DATAPAD_FLIGHT_OPS, DataPadFlightOpsData.EMPTY);
+            }
+        }
+        return DataPadFlightOpsData.EMPTY;
+    }
+
+    private boolean isFlightOpsUnlockedClient() {
+        Minecraft mc = this.minecraft;
+        if (mc != null && mc.player != null && mc.player.isCreative()) {
+            return true;
+        }
+        FlightOpsSnapshotPayload snap = ClientFlightOpsState.getLatest();
+        if (snap != null && snap.researchUnlocked()) {
+            return true;
+        }
+        return ClientResearchCache.isUnlocked(FlightOpsService.REQUIRED_RESEARCH_NODE);
+    }
+
+    private int findNextInventoryAntennaSlot(int currentTier) {
+        Minecraft mc = this.minecraft;
+        if (mc == null || mc.player == null) {
+            return -1;
+        }
+        var inv = mc.player.getInventory();
+        int bestSlot = -1;
+        int bestTier = -1;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (!st.isEmpty() && st.getItem() instanceof DataPadAntennaItem ant && ant.getTierLevel() != currentTier) {
+                if (ant.getTierLevel() > bestTier) {
+                    bestTier = ant.getTierLevel();
+                    bestSlot = i;
+                }
+            }
+        }
+        return bestSlot;
+    }
+
+    private static String antennaRangeLabel(int tier) {
+        return switch (tier) {
+            case 1 -> "Mk I (512b)";
+            case 2 -> "Mk II (Dimensão)";
+            case 3 -> "Mk III (Interpl.)";
+            default -> "Sem Antena";
+        };
+    }
+
+    private static String formatGj(long gj) {
+        if (gj >= 1_000_000L) {
+            return String.format(Locale.ROOT, "%.2fM", gj / 1_000_000.0);
+        }
+        if (gj >= 1_000L) {
+            return String.format(Locale.ROOT, "%.1fk", gj / 1_000.0);
+        }
+        return Long.toString(gj);
+    }
+
+    private void renderFlightOpsApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        FlightOpsSnapshotPayload snap = ClientFlightOpsState.getLatest();
+        DataPadFlightOpsData localOps = this.readLocalDataPadOps();
+        int antennaTier = snap != null ? snap.installedAntennaTier() : localOps.antennaTier();
+        boolean unlocked = this.isFlightOpsUnlockedClient();
+
+        // Top Bar (h=24): Dedicated Antenna Slot (left) + Local Planet Forecast & Sync (right)
+        int topH = 24;
+        int antW = Math.min(176, Math.round(w * 0.46F));
+        ManualTabletTheme.drawBevelPane(g, x, y, antW, topH, 0xDD0B1322, antennaTier > 0 ? GCGuiTheme.EMERALD : 0x667DA5D2);
+
+        int slotBtnW = antennaTier > 0 ? (antW - 34) : (antW - 6);
+        int nextInvAntSlot = this.findNextInventoryAntennaSlot(antennaTier);
+        boolean slotHov = inRect(mouseX, mouseY, x + 3, y + 3, slotBtnW, 18);
+        g.fill(x + 3, y + 3, x + 3 + slotBtnW, y + 21, slotHov ? 0xFF192B42 : 0xFF070D17);
+        GCGuiTheme.drawOutline(g, x + 3, y + 3, slotBtnW, 18, antennaTier > 0 ? GCGuiTheme.CYAN : (nextInvAntSlot >= 0 ? GCGuiTheme.AMBER_HOT : 0xFF334155));
+
+        if (antennaTier > 0) {
+            g.renderItem(new ItemStack(GCItems.getDataPadAntennaItem(antennaTier)), x + 4, y + 4);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("Antena " + antennaRangeLabel(antennaTier)), x + 22, y + 8, 0xFFFFFFFF, 0.66F, 0, slotBtnW - 24);
+        } else {
+            String emptyTxt = nextInvAntSlot >= 0 ? "+ Instalar Antena do Inv." : "Slot Antena Vazio (Mk I-III)";
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal(emptyTxt), x + 7, y + 8, nextInvAntSlot >= 0 ? GCGuiTheme.AMBER_HOT : 0xFF94A3B8, 0.66F, 0, slotBtnW - 8);
+        }
+        if (nextInvAntSlot >= 0) {
+            final int installSlot = nextInvAntSlot;
+            this.contentZones.add(new ClickZone(x + 3, y + 3, slotBtnW, 18, () -> ClientPlayNetworking.send(FlightOpsActionPayload.installAntenna(installSlot))));
+        }
+        if (antennaTier > 0) {
+            int remX = x + antW - 29;
+            boolean remHov = inRect(mouseX, mouseY, remX, y + 3, 26, 18);
+            ManualTabletTheme.drawActionButton(g, remX, y + 3, 26, 18, remHov, false, GCGuiTheme.CORAL);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("Rem"), remX + 13, y + 9, 0xFFFFFFFF, 0.64F, 1, 22);
+            this.contentZones.add(new ClickZone(remX, y + 3, 26, 18, () -> ClientPlayNetworking.send(FlightOpsActionPayload.removeAntenna())));
+        }
+
+        int fcX = x + antW + 4;
+        int fcW = w - antW - 4;
+        int localCat = snap != null ? snap.localDisasterCategory() : 0;
+        String localFc = (snap != null && !snap.localDisasterSummary().isEmpty())
+                ? snap.localDisasterSummary()
+                : (antennaTier > 0 ? "Clima Local: Aguardando Sync..." : "Instale Antena p/ Previsão Cat I-IV");
+        ManualTabletTheme.drawBevelPane(g, fcX, y, fcW, topH, 0xDD0B1322, localCat > 0 ? GCGuiTheme.AMBER_HOT : 0x667DA5D2);
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(localFc), fcX + 6, y + 8,
+                localCat >= 3 ? GCGuiTheme.CORAL : (localCat > 0 ? GCGuiTheme.AMBER_HOT : GCGuiTheme.CYAN), 0.66F, 0, fcW - 56);
+        int syncW = 44;
+        int syncX = fcX + fcW - syncW - 3;
+        boolean syncHov = inRect(mouseX, mouseY, syncX, y + 3, syncW, 18);
+        ManualTabletTheme.drawActionButton(g, syncX, y + 3, syncW, 18, syncHov, false, accent);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.sync"), syncX + syncW / 2, y + 9, 0xFFFFFFFF, 0.66F, 1, syncW - 4);
+        this.contentZones.add(new ClickZone(syncX, y + 3, syncW, 18, ClientFlightOpsState::requestRefreshNow));
+
+        int bodyTop = y + topH + 4;
+        int bodyHeight = Math.max(40, h - topH - 4);
+
+        // Endgame Research Lock Screen
+        if (!unlocked) {
+            ManualTabletTheme.drawBevelPane(g, x, bodyTop, w, bodyHeight, 0xDD0B1322, GCGuiTheme.AMBER_HOT);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.locked_title"), x + w / 2, bodyTop + 16, GCGuiTheme.AMBER_HOT, 0.86F, 1, w - 16);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.locked_desc"), x + w / 2, bodyTop + 32, 0xFFCBD5E1, 0.70F, 1, w - 20);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("Pesquisa: Quantum Telemetry & Archive Cores (Era 5)"), x + w / 2, bodyTop + 46, GCGuiTheme.CYAN, 0.72F, 1, w - 20);
+            int btnW = 132;
+            int btnX = x + (w - btnW) / 2;
+            int btnY = bodyTop + Math.min(bodyHeight - 24, 66);
+            boolean btnHov = inRect(mouseX, mouseY, btnX, btnY, btnW, 18);
+            ManualTabletTheme.drawActionButton(g, btnX, btnY, btnW, 18, btnHov, true, accent);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.open_research"), btnX + btnW / 2, btnY + 6, 0xFFFFFFFF, 0.70F, 1, btnW - 8);
+            this.contentZones.add(new ClickZone(btnX, btnY, btnW, 18, () -> navigateTo(TabletApp.RESEARCH)));
+            return;
+        }
+
+        // Main 2-column Flight Ops Layout: Left Paired Terminals List | Right Live Telemetry & Remote Command
+        int listW = Math.min(148, Math.round(w * 0.38F));
+        int detailX = x + listW + 4;
+        int detailW = w - listW - 4;
+        ManualTabletTheme.drawBevelPane(g, x, bodyTop, listW, bodyHeight, 0xDD0B1322, 0x667DA5D2);
+        ManualTabletTheme.drawBevelPane(g, detailX, bodyTop, detailW, bodyHeight, 0xDD0B1322, 0x667DA5D2);
+
+        List<FlightOpsSnapshotPayload.TerminalTelemetry> terminals = snap != null ? snap.terminals() : List.of();
+        if (terminals.isEmpty()) {
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.no_paired"), x + listW / 2, bodyTop + 26, 0xFF94A3B8, 0.68F, 1, listW - 10);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.pair_hint"), detailX + detailW / 2, bodyTop + 32, GCGuiTheme.CYAN, 0.72F, 1, detailW - 16);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.pair_hint_sub"), detailX + detailW / 2, bodyTop + 46, 0xFFCBD5E1, 0.66F, 1, detailW - 16);
+            return;
+        }
+
+        this.flightOpsSelectedIdx = Mth.clamp(this.flightOpsSelectedIdx, 0, terminals.size() - 1);
+        int rowH = 22;
+        int rowGap = 2;
+        int totalListH = terminals.size() * (rowH + rowGap) + 4;
+        int maxListScroll = Math.max(0, totalListH - (bodyHeight - 6));
+        this.flightOpsListScroll = Mth.clamp(this.flightOpsListScroll, 0.0F, maxListScroll);
+
+        g.enableScissor(x + 2, bodyTop + 2, x + listW - 2, bodyTop + bodyHeight - 2);
+        try {
+            for (int i = 0; i < terminals.size(); i++) {
+                FlightOpsSnapshotPayload.TerminalTelemetry t = terminals.get(i);
+                int ry = bodyTop + 3 + i * (rowH + rowGap) - Math.round(this.flightOpsListScroll);
+                if (ry + rowH < bodyTop || ry > bodyTop + bodyHeight) {
+                    continue;
+                }
+                boolean sel = i == this.flightOpsSelectedIdx;
+                boolean hov = inRect(mouseX, mouseY, x + 3, ry, listW - 6, rowH) && inRect(mouseX, mouseY, x + 2, bodyTop + 2, listW - 4, bodyHeight - 4);
+                int ledCol = t.launching() ? GCGuiTheme.AMBER_HOT : (t.online() && t.inRange() ? GCGuiTheme.EMERALD : (t.online() ? GCGuiTheme.AMBER : GCGuiTheme.CORAL));
+                g.fill(x + 3, ry, x + listW - 3, ry + rowH, sel ? ManualTabletTheme.withAlpha(accent, 0x42) : (hov ? 0x26FFFFFF : 0x88060B15));
+                GCGuiTheme.drawOutline(g, x + 3, ry, listW - 6, rowH, sel ? accent : 0x33FFFFFF);
+                g.fill(x + 4, ry + 1, x + 6, ry + rowH - 1, ledCol);
+
+                String tag = DataPadFlightOpsData.KIND_VEHICLE.equals(t.kind()) ? "[V]"
+                        : (DataPadFlightOpsData.KIND_LANDING.equals(t.kind()) ? "[P]" : "[H]");
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(tag + " " + t.name()), x + 9, ry + 3, 0xFFFFFFFF, 0.66F, 0, listW - 32);
+                String freqSub = "#" + t.frequency() + " · " + (t.inRange() ? ("Mk" + t.effectiveLinkTier()) : "OFF");
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal(freqSub), x + 9, ry + 13, ledCol, 0.60F, 0, listW - 16);
+
+                final int idx = i;
+                addClampedZone(this.contentZones, x + 3, ry, listW - 6, rowH, x + 2, bodyTop + 2, listW - 4, bodyHeight - 4, () -> this.flightOpsSelectedIdx = idx);
+            }
+            g.flush();
+        } finally {
+            g.disableScissor();
+        }
+
+        // Right Detail Telemetry Panel
+        FlightOpsSnapshotPayload.TerminalTelemetry sel = terminals.get(this.flightOpsSelectedIdx);
+        int dx = detailX + 6;
+        int dw = detailW - 12;
+        int dy = bodyTop + 5;
+
+        String kindTitle = DataPadFlightOpsData.KIND_VEHICLE.equals(sel.kind()) ? "VEHICLE PAD"
+                : (DataPadFlightOpsData.KIND_LANDING.equals(sel.kind()) ? "LANDING PAD" : "HANGAR");
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(sel.name() + "  #" + sel.frequency()), dx, dy, 0xFFFFFFFF, 0.78F, 0, dw - 58);
+        String linkTag = sel.inRange() ? ("LINK Mk " + "I".repeat(Math.max(1, sel.effectiveLinkTier()))) : "SEM LINK";
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(linkTag), dx + dw, dy + 1, sel.inRange() ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.66F, 2, 56);
+        dy += 11;
+
+        String distStr = sel.distanceBlocks() >= 0 ? (sel.distanceBlocks() + "b") : "Interplanetário";
+        String meta = kindTitle + " • " + sel.dimension().getPath() + " • " + distStr + " • Plat. Mk" + sel.platformTelemetryTier();
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(meta), dx, dy, 0xFF94A3B8, 0.62F, 0, dw);
+        dy += 10;
+
+        // Bar 1: 64-bit TRE Energy (no 16-bit truncation!)
+        long capGj = Math.max(sel.energyCapacityGj(), sel.energyGj());
+        float eFrac = capGj > 0L ? Mth.clamp((float) ((double) sel.energyGj() / (double) capGj), 0.0F, 1.0F) : 0.0F;
+        g.fill(dx, dy, dx + dw, dy + 11, 0xFF0A111D);
+        GCGuiTheme.drawOutline(g, dx, dy, dw, 11, 0xFF334155);
+        if (sel.inRange() && eFrac > 0.0F) {
+            g.fill(dx + 1, dy + 1, dx + 1 + Math.round((dw - 2) * eFrac), dy + 10, 0xCCFAC815);
+        }
+        String eText = sel.inRange()
+                ? (sel.energyCapacityGj() > 0L ? ("TRE: " + formatGj(sel.energyGj()) + " / " + formatGj(sel.energyCapacityGj()) + " GJ") : ("TRE Foguete: " + formatGj(sel.energyGj()) + " GJ"))
+                : "TRE: ---";
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(eText), dx + dw / 2, dy + 3, 0xFFFFFFFF, 0.64F, 1, dw - 6);
+        dy += 14;
+
+        // Bar 2: Fuel % (Rocket) or Battery % + Integrity % (Vehicle)
+        boolean isVehicle = DataPadFlightOpsData.KIND_VEHICLE.equals(sel.kind());
+        float fFrac = sel.inRange() ? Mth.clamp(sel.fuelPercent() / 100.0F, 0.0F, 1.0F) : 0.0F;
+        g.fill(dx, dy, dx + dw, dy + 11, 0xFF0A111D);
+        GCGuiTheme.drawOutline(g, dx, dy, dw, 11, 0xFF334155);
+        if (sel.inRange() && fFrac > 0.0F) {
+            g.fill(dx + 1, dy + 1, dx + 1 + Math.round((dw - 2) * fFrac), dy + 10, isVehicle ? 0xCC22D3EE : 0xCCF59E0B);
+        }
+        String fText;
+        if (!sel.inRange()) {
+            fText = isVehicle ? "Veículo: ---" : "Propelente: ---";
+        } else if (isVehicle) {
+            fText = sel.unitDocked() ? ("Bateria: " + sel.fuelPercent() + "% • Integridade: " + sel.integrityPercent() + "%") : "Nenhum veículo estacionado";
+        } else {
+            String delugeTxt = sel.delugeWaterCapacity() > 0L ? (" • Água: " + (sel.delugeWaterDroplets() / 81_000L) + "/" + (sel.delugeWaterCapacity() / 81_000L) + "B") : "";
+            fText = "Propelente: " + sel.fuelPercent() + "%" + delugeTxt;
+        }
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal(fText), dx + dw / 2, dy + 3, 0xFFFFFFFF, 0.64F, 1, dw - 6);
+        dy += 14;
+
+        // Status & Disaster Forecast lines
+        int stCol = sel.launching() ? GCGuiTheme.AMBER_HOT : (sel.canRemoteLaunch() ? GCGuiTheme.EMERALD : (sel.inRange() ? GCGuiTheme.CYAN : GCGuiTheme.CORAL));
+        GCGuiTheme.drawScaledText(g, this.font, Component.literal("Status: " + sel.statusLine()), dx, dy, stCol, 0.66F, 0, dw);
+        dy += 10;
+        if (!sel.disasterForecast().isEmpty()) {
+            int dCol = sel.disasterCategory() >= 3 ? GCGuiTheme.CORAL : (sel.disasterCategory() > 0 ? GCGuiTheme.AMBER_HOT : GCGuiTheme.EMERALD);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("Clima Pad: " + sel.disasterForecast()), dx, dy, dCol, 0.64F, 0, dw);
+        }
+
+        // Bottom Remote Command Buttons
+        int btnY = bodyTop + bodyHeight - 20;
+        int unpairW = 64;
+        int launchW = dw - unpairW - 4;
+        if (!isVehicle) {
+            boolean abortMode = sel.launching() && sel.inRange();
+            boolean launchEnabled = abortMode || (sel.inRange() && sel.canRemoteLaunch());
+            boolean lHov = launchEnabled && inRect(mouseX, mouseY, dx, btnY, launchW, 16);
+            int lAcc = abortMode ? GCGuiTheme.CORAL : (launchEnabled ? GCGuiTheme.EMERALD : 0xFF334155);
+            ManualTabletTheme.drawActionButton(g, dx, btnY, launchW, 16, lHov, launchEnabled, lAcc);
+            Component lLbl = Component.translatable(abortMode ? "manual.galacticraft.flight_ops.abort_launch" : "manual.galacticraft.flight_ops.remote_launch");
+            GCGuiTheme.drawScaledText(g, this.font, lLbl, dx + launchW / 2, btnY + 5, launchEnabled ? 0xFFFFFFFF : 0xFF64748B, 0.68F, 1, launchW - 6);
+            if (launchEnabled) {
+                final ResourceLocation tDim = sel.dimension();
+                final net.minecraft.core.BlockPos tPos = sel.pos();
+                this.contentZones.add(new ClickZone(dx, btnY, launchW, 16, () -> ClientPlayNetworking.send(
+                        abortMode ? FlightOpsActionPayload.remoteAbort(tDim, tPos) : FlightOpsActionPayload.remoteLaunch(tDim, tPos))));
+            }
+        } else {
+            g.fill(dx, btnY, dx + launchW, btnY + 16, 0x66060B15);
+            GCGuiTheme.drawOutline(g, dx, btnY, launchW, 16, 0x337DA5D2);
+            GCGuiTheme.drawScaledText(g, this.font, Component.literal("Telemetria de Serviço Ativa"), dx + launchW / 2, btnY + 5, 0xFF94A3B8, 0.64F, 1, launchW - 6);
+        }
+
+        int uX = dx + launchW + 4;
+        boolean uHov = inRect(mouseX, mouseY, uX, btnY, unpairW, 16);
+        ManualTabletTheme.drawActionButton(g, uX, btnY, unpairW, 16, uHov, false, GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.flight_ops.unpair"), uX + unpairW / 2, btnY + 5, 0xFFFFFFFF, 0.66F, 1, unpairW - 4);
+        final ResourceLocation uDim = sel.dimension();
+        final net.minecraft.core.BlockPos uPos = sel.pos();
+        this.contentZones.add(new ClickZone(uX, btnY, unpairW, 16, () -> ClientPlayNetworking.send(FlightOpsActionPayload.unpairTerminal(uDim, uPos))));
+    }
+
+    // =========================================================================
     // APP 6: SETTINGS (8 REAL IMAGE WALLPAPERS, 7 ACCENTS, HUD TOGGLES, ABOUT)
     // =========================================================================
     private void renderSettingsApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
@@ -1714,7 +2031,8 @@ public class AerospaceManualScreen extends Screen {
         String[] tabKeys = {
                 "manual.galacticraft.settings.appearance",
                 "manual.galacticraft.settings.hud",
-                "manual.galacticraft.settings.about"
+                "manual.galacticraft.settings.about",
+                "manual.galacticraft.settings.antenna"
         };
         for (int i = 0; i < tabKeys.length; i++) {
             int ty = y + 5 + i * 20;
@@ -1780,13 +2098,49 @@ public class AerospaceManualScreen extends Screen {
                 TabletPreferences.setCompactLayout(!TabletPreferences.compactLayout());
                 computeLayout();
             });
-        } else {
+        } else if (this.settingsSubTab == 2) {
             int cy = y + 10;
             cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Modelo", "Aerospace Pad Mk.V", 0xFFFFFFFF);
             cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Sistema", "GC-OS 5.0 (MC 1.21.1 Fabric)", accent);
             cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Progresso", "Era " + getCurrentEra() + " • " + countCompletedMissionsTotal() + "/" + ManualProgressionCatalog.totalMissionCount() + " Missões", GCGuiTheme.EMERALD);
             cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Pesquisa", ClientResearchCache.unlockedNodes().size() + "/" + ResearchCatalog.totalNodeCount() + " Nós • " + ClientResearchCache.sciencePoints() + " SP", 0xFFF472B6);
             drawAboutRow(g, rx + 8, cy, rw - 16, "AstroCam", TabletPhotoAlbumManager.photos().size() + " Foto(s) Salvas", 0xFF7DD3FC);
+        } else {
+            DataPadFlightOpsData ops = this.readLocalDataPadOps();
+            int antTier = ops.antennaTier();
+            int cy = y + 8;
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.settings.antenna_header"), rx + 8, cy, GCGuiTheme.CYAN, 0.74F, 0, rw - 16);
+            cy += 14;
+            g.fill(rx + 8, cy, rx + rw - 8, cy + 24, 0x99060B15);
+            GCGuiTheme.drawOutline(g, rx + 8, cy, rw - 16, 24, antTier > 0 ? GCGuiTheme.EMERALD : 0x557DA5D2);
+            if (antTier > 0) {
+                g.renderItem(new ItemStack(GCItems.getDataPadAntennaItem(antTier)), rx + 12, cy + 4);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("Instalada: Antena " + antennaRangeLabel(antTier)), rx + 32, cy + 8, 0xFFFFFFFF, 0.72F, 0, rw - 86);
+                boolean rHov = inRect(mouseX, mouseY, rx + rw - 48, cy + 4, 36, 16);
+                ManualTabletTheme.drawActionButton(g, rx + rw - 48, cy + 4, 36, 16, rHov, false, GCGuiTheme.CORAL);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("Rem"), rx + rw - 30, cy + 9, 0xFFFFFFFF, 0.66F, 1, 32);
+                this.contentZones.add(new ClickZone(rx + rw - 48, cy + 4, 36, 16, () -> ClientPlayNetworking.send(FlightOpsActionPayload.removeAntenna())));
+            } else {
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("Nenhuma Antena instalada (Slot Vazio)"), rx + 14, cy + 8, 0xFF94A3B8, 0.70F, 0, rw - 28);
+            }
+            cy += 29;
+            int invAntSlot = this.findNextInventoryAntennaSlot(antTier);
+            if (invAntSlot >= 0) {
+                boolean iHov = inRect(mouseX, mouseY, rx + 8, cy, rw - 16, 18);
+                ManualTabletTheme.drawActionButton(g, rx + 8, cy, rw - 16, 18, iHov, true, GCGuiTheme.EMERALD);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("Instalar / Trocar Antena do Inventário"), rx + rw / 2, cy + 6, 0xFFFFFFFF, 0.68F, 1, rw - 24);
+                final int slotToInstall = invAntSlot;
+                this.contentZones.add(new ClickZone(rx + 8, cy, rw - 16, 18, () -> ClientPlayNetworking.send(FlightOpsActionPayload.installAntenna(slotToInstall))));
+                cy += 22;
+            }
+            cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Terminais Pareados", ops.pairedTerminals().size() + " (ilimitado)", GCGuiTheme.CYAN);
+            cy = drawAboutRow(g, rx + 8, cy, rw - 16, "Regra de Alcance", "min(Antena, Telemetria)", GCGuiTheme.AMBER);
+            if (cy + 18 <= y + h - 4) {
+                boolean fHov = inRect(mouseX, mouseY, rx + 8, cy, rw - 16, 18);
+                ManualTabletTheme.drawActionButton(g, rx + 8, cy, rw - 16, 18, fHov, true, accent);
+                GCGuiTheme.drawScaledText(g, this.font, Component.literal("Abrir App Flight Ops ›"), rx + rw / 2, cy + 6, 0xFFFFFFFF, 0.70F, 1, rw - 24);
+                this.contentZones.add(new ClickZone(rx + 8, cy, rw - 16, 18, () -> navigateTo(TabletApp.FLIGHT_OPS)));
+            }
         }
     }
 
@@ -1824,6 +2178,7 @@ public class AerospaceManualScreen extends Screen {
                 }),
                 new DockItem(TabletApp.ATLAS, ManualTabletTheme.ICON_ATLAS, "manual.galacticraft.app.atlas", () -> navigateTo(TabletApp.ATLAS)),
                 new DockItem(TabletApp.WORKSHOP, ManualTabletTheme.ICON_MACHINES, "manual.galacticraft.app.workshop", () -> navigateTo(TabletApp.WORKSHOP)),
+                new DockItem(TabletApp.FLIGHT_OPS, ManualTabletTheme.ICON_FLIGHT_OPS, "manual.galacticraft.app.flight_ops", () -> navigateTo(TabletApp.FLIGHT_OPS)),
                 new DockItem(TabletApp.CAMERA, ManualTabletTheme.ICON_CAMERA, "manual.galacticraft.app.camera", () -> navigateTo(TabletApp.CAMERA)),
                 new DockItem(TabletApp.RESEARCH, ManualTabletTheme.ICON_LAB, "manual.galacticraft.app.research", () -> navigateTo(TabletApp.RESEARCH)),
                 new DockItem(null, ManualTabletTheme.ICON_SEARCH, "manual.galacticraft.search.btn", () -> setSpotlightOpen(!this.spotlightOpen)),
@@ -1831,7 +2186,7 @@ public class AerospaceManualScreen extends Screen {
         );
 
         int iconSz = 18;
-        int gap = 5;
+        int gap = 4;
         int dockW = items.size() * iconSz + (items.size() - 1) * gap + 12;
         int dockX = this.dispX + (this.dispW - dockW) / 2;
         ManualTabletTheme.drawBevelPane(g, dockX, this.dockY, dockW, 24, 0xD80B121F, 0x777DA5D2);
@@ -2136,6 +2491,10 @@ public class AerospaceManualScreen extends Screen {
             this.galleryScroll = Math.max(0.0F, this.galleryScroll + delta);
             return true;
         }
+        if (this.activeApp == TabletApp.FLIGHT_OPS) {
+            this.flightOpsListScroll = Math.max(0.0F, this.flightOpsListScroll + delta);
+            return true;
+        }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -2198,6 +2557,9 @@ public class AerospaceManualScreen extends Screen {
         if (this.activeApp != next) {
             this.navHistory.push(this.activeApp);
             this.activeApp = next;
+        }
+        if (next == TabletApp.FLIGHT_OPS || next == TabletApp.SETTINGS) {
+            ClientFlightOpsState.requestRefreshNow();
         }
         syncSessionFromApp();
     }

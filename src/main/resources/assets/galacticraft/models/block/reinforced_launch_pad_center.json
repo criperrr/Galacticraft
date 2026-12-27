@@ -1,11 +1,12 @@
 {
-  "credit": "Made with Blockbench for Galacticraft 5",
+  "credit": "Galacticraft 5 \u2014 Reinforced Launch Pad Center V4",
   "parent": "minecraft:block/block",
   "textures": {
     "particle": "galacticraft:block/reinforced_pad_center",
     "top": "galacticraft:block/reinforced_pad_center",
     "side": "galacticraft:block/reinforced_pad_side",
-    "bottom": "galacticraft:block/reinforced_pad_side"
+    "bottom": "galacticraft:block/reinforced_pad_side",
+    "steel": "galacticraft:block/starbase_dark_steel"
   },
   "elements": [
     {
@@ -31,16 +32,6 @@
           "texture": "#side",
           "cullface": "north"
         },
-        "east": {
-          "uv": [
-            0,
-            12,
-            16,
-            16
-          ],
-          "texture": "#side",
-          "cullface": "east"
-        },
         "south": {
           "uv": [
             0,
@@ -50,6 +41,16 @@
           ],
           "texture": "#side",
           "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": "#side",
+          "cullface": "east"
         },
         "west": {
           "uv": [
@@ -79,6 +80,282 @@
           ],
           "texture": "#bottom",
           "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "blast_bezel_n",
+      "from": [
+        2,
+        4,
+        2
+      ],
+      "to": [
+        14,
+        4.5,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            11.5,
+            3,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            11.5,
+            3,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            3
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            3
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "blast_bezel_s",
+      "from": [
+        2,
+        4,
+        13
+      ],
+      "to": [
+        14,
+        4.5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            13,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            13,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            13,
+            14,
+            14
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            13,
+            14,
+            14
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "blast_bezel_w",
+      "from": [
+        2,
+        4,
+        3
+      ],
+      "to": [
+        3,
+        4.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            11.5,
+            3,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            11.5,
+            3,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            3,
+            11.5,
+            13,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            3,
+            11.5,
+            13,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            3,
+            3,
+            13
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            3,
+            3,
+            13
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "blast_bezel_e",
+      "from": [
+        13,
+        4,
+        3
+      ],
+      "to": [
+        14,
+        4.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            13,
+            11.5,
+            14,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            3,
+            11.5,
+            13,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            3,
+            11.5,
+            13,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            13,
+            3,
+            14,
+            13
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            13,
+            3,
+            14,
+            13
+          ],
+          "texture": "#steel"
         }
       }
     }

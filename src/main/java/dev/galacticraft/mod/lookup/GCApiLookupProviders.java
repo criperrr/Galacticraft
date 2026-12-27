@@ -145,14 +145,22 @@ public class GCApiLookupProviders {
             return master != null ? master.getProxyEnergyStorage(pos, direction) : null;
         }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS);
 
-        FluidStorage.SIDED.registerForBlockEntity(
-                (terminal, direction) -> terminal.getRocketFluidStorage(),
-                GCBlockEntityTypes.HANGAR_TERMINAL
+        // Zero direct pipe/cable inputs on Hangar/Landing Terminals:
+        // Resources enter via color-coded lateral perimeter ports (PLATFORM_PROXY / REINFORCED_LAUNCH_PAD)
+        // and Upgrade Wing sockets (PLATFORM_UPGRADE_SOCKET), each exposing only its installed upgrade's I/O.
+        ItemStorage.SIDED.registerForBlockEntity(
+                (socket, direction) -> socket.getItemStorage(direction),
+                GCBlockEntityTypes.PLATFORM_UPGRADE_SOCKET
         );
         FluidStorage.SIDED.registerForBlockEntity(
-                (terminal, direction) -> terminal.getFuelStorage(),
-                GCBlockEntityTypes.LANDING_PAD_TERMINAL
+                (socket, direction) -> socket.getFluidStorage(direction),
+                GCBlockEntityTypes.PLATFORM_UPGRADE_SOCKET
         );
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (socket, direction) -> socket.getEnergyStorage(direction),
+                GCBlockEntityTypes.PLATFORM_UPGRADE_SOCKET
+        );
+
         FluidStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
             var masterPos = MultiblockLinkManager.getMasterPos(world, pos);
             if (masterPos != null && world.getBlockEntity(masterPos) instanceof dev.galacticraft.mod.content.block.entity.ModularPadHost padHost
@@ -171,10 +179,6 @@ public class GCApiLookupProviders {
             }
             return null;
         }, GCBlocks.REINFORCED_LAUNCH_PAD);
-        EnergyStorage.SIDED.registerForBlockEntity(
-                (terminal, direction) -> terminal.getRocketEnergyStorage(),
-                GCBlockEntityTypes.HANGAR_TERMINAL
-        );
 
         // Astro Miner 2x2x2 Docking Base (master + all 7 proxy blocks expose item & energy storage)
         ItemStorage.SIDED.registerForBlockEntity(

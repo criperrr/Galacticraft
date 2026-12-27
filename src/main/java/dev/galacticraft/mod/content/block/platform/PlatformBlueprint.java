@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.content.block.platform;
 
 import dev.galacticraft.api.multiblock.BoundsShape;
+import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -61,6 +62,9 @@ public final class PlatformBlueprint {
     private final int maxZ;
     private final Map<PlatformBlockRole, Integer> requiredCounts;
     private final LongSet entryLocalPosSet;
+    private final List<BlockPos> socketLocalPositions;
+    private final List<IoPort> ioPorts;
+    private final Map<BlockPos, IoPort> ioPortByLocalPos;
 
     PlatformBlueprint(
             PlatformType type,
@@ -85,7 +89,11 @@ public final class PlatformBlueprint {
         int computedMaxX = 0;
         int computedMinZ = 0;
         int computedMaxZ = 0;
+        int padMinX = Integer.MAX_VALUE;
+        int padMaxX = Integer.MIN_VALUE;
+        int padMaxZ = Integer.MIN_VALUE;
         LongSet posSet = new LongOpenHashSet(this.entries.size());
+        List<BlockPos> sockets = new ArrayList<>();
         for (Entry entry : this.entries) {
             counts.merge(entry.role(), 1, Integer::sum);
             BlockPos p = entry.localPos();
@@ -104,6 +112,19 @@ public final class PlatformBlueprint {
             if (p.getZ() > computedMaxZ) {
                 computedMaxZ = p.getZ();
             }
+            if (entry.role() == PlatformBlockRole.PAD && p.getY() == 0) {
+                if (p.getX() < padMinX) {
+                    padMinX = p.getX();
+                }
+                if (p.getX() > padMaxX) {
+                    padMaxX = p.getX();
+                }
+                if (p.getZ() > padMaxZ) {
+                    padMaxZ = p.getZ();
+                }
+            } else if (entry.role() == PlatformBlockRole.UPGRADE_SOCKET) {
+                sockets.add(p.immutable());
+            }
             posSet.add(p.asLong());
         }
 
@@ -114,6 +135,38 @@ public final class PlatformBlueprint {
         this.maxZ = computedMaxZ;
         this.requiredCounts = Collections.unmodifiableMap(counts);
         this.entryLocalPosSet = posSet;
+        this.socketLocalPositions = List.copyOf(sockets);
+
+        List<IoPort> ports = new ArrayList<>(4);
+        Map<BlockPos, IoPort> portMap = new LinkedHashMap<>(4);
+        if (padMinX <= padMaxX && padMaxZ != Integer.MIN_VALUE) {
+            int padWidth = padMaxX - padMinX + 1;
+            if (padWidth >= 5) {
+                addIoPort(ports, portMap, new BlockPos(-2, 0, padMaxZ), Direction.SOUTH, PlatformIoPortType.WATER);
+                addIoPort(ports, portMap, new BlockPos(-1, 0, padMaxZ), Direction.SOUTH, PlatformIoPortType.PROPELLANT);
+                addIoPort(ports, portMap, new BlockPos(1, 0, padMaxZ), Direction.SOUTH, PlatformIoPortType.ENERGY);
+                addIoPort(ports, portMap, new BlockPos(2, 0, padMaxZ), Direction.SOUTH, PlatformIoPortType.CARGO);
+            } else {
+                addIoPort(ports, portMap, new BlockPos(-1, 0, padMaxZ), Direction.SOUTH, PlatformIoPortType.PROPELLANT);
+                addIoPort(ports, portMap, new BlockPos(1, 0, padMaxZ), Direction.SOUTH, PlatformIoPortType.ENERGY);
+                addIoPort(ports, portMap, new BlockPos(padMaxX, 0, padMaxZ - 1), Direction.EAST, PlatformIoPortType.WATER);
+                addIoPort(ports, portMap, new BlockPos(padMaxX, 0, padMaxZ - 2), Direction.EAST, PlatformIoPortType.CARGO);
+            }
+        }
+        this.ioPorts = List.copyOf(ports);
+        this.ioPortByLocalPos = Collections.unmodifiableMap(portMap);
+    }
+
+    private static void addIoPort(
+            List<IoPort> ports,
+            Map<BlockPos, IoPort> portMap,
+            BlockPos localPos,
+            Direction outward,
+            PlatformIoPortType type
+    ) {
+        IoPort port = new IoPort(localPos.immutable(), outward, type);
+        ports.add(port);
+        portMap.put(port.localPos(), port);
     }
 
     public PlatformType type() {
@@ -158,6 +211,33 @@ public final class PlatformBlueprint {
 
     public Map<PlatformBlockRole, Integer> requiredCounts() {
         return this.requiredCounts;
+    }
+
+    public List<BlockPos> socketLocalPositions() {
+        return this.socketLocalPositions;
+    }
+
+    public List<IoPort> ioPorts() {
+        return this.ioPorts;
+    }
+
+    public @Nullable IoPort ioPortAtLocal(BlockPos localPos) {
+        return this.ioPortByLocalPos.get(localPos);
+    }
+
+    /**
+     * Rotates a horizontal blueprint-local direction into world space matching {@link #toWorldPos}.
+     */
+    public static Direction toWorldDirection(Direction platformFacing, Direction localDir) {
+        if (localDir == null || !localDir.getAxis().isHorizontal() || platformFacing == null) {
+            return localDir;
+        }
+        return switch (platformFacing) {
+            case EAST -> localDir.getClockWise();
+            case SOUTH -> localDir.getOpposite();
+            case WEST -> localDir.getCounterClockWise();
+            default -> localDir;
+        };
     }
 
     /**
@@ -289,6 +369,9 @@ public final class PlatformBlueprint {
             case WEST -> target.set(cx + lz, cy + ly, cz - lx);
             default -> target.set(cx + lx, cy + ly, cz + lz);
         }
+    }
+
+    public record IoPort(BlockPos localPos, Direction localOutwardFacing, PlatformIoPortType portType) {
     }
 
     public record Entry(BlockPos localPos, PlatformBlockRole role, BoundsShape formedShape) {

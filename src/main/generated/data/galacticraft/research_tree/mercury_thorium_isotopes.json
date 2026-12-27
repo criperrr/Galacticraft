@@ -24,7 +24,8 @@
   "unlocked_recipes": [
     "galacticraft:isotopic_centrifuge",
     "galacticraft:radioisotope_core",
-    "galacticraft:atomic_battery"
+    "galacticraft:atomic_battery",
+    "galacticraft:platform_upgrade_power_mk3"
   ],
   "unlocks": [
     "Isotopic Centrifuge",

@@ -485,6 +485,7 @@ public class GCCreativeModeTabs {
                 output.accept(CARGO_UNLOADER);
                 output.accept(LAUNCH_CONTROLLER);
                 output.accept(LANDING_PAD_TERMINAL);
+                output.accept(VEHICLE_PAD_TERMINAL);
                 output.accept(OXYGEN_COLLECTOR);
                 output.accept(OXYGEN_SEALER);
                 output.accept(GRAVITY_NORMALIZER);
@@ -905,6 +906,16 @@ public class GCCreativeModeTabs {
                 output.accept(LIQUID_METHANE_BUCKET);
                 output.accept(MONOPROPELLANT_BUCKET);
                 output.accept(LIQUID_XENON_BUCKET);
+
+                // ADAPTIVE PLATFORM UPGRADES (MK I - MK III)
+                for (PlatformUpgradeItem upgrade : GCItems.allPlatformUpgradeItems()) {
+                    output.accept(upgrade);
+                }
+
+                // AEROSPACE DATAPAD ANTENNA MODULES (MK I - MK III)
+                for (DataPadAntennaItem antenna : GCItems.allDataPadAntennaItems()) {
+                    output.accept(antenna);
+                }
             })
             .build();
 

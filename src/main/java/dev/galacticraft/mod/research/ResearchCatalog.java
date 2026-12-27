@@ -648,14 +648,29 @@ public final class ResearchCatalog {
                 List.of("VASIMR Plasma Drive", "Xenon Hall Thrusters", "Superionic Magnet Coils"),
                 Constant.id("superionic_ice_crystal")
         ));
-        // Attach canonical soft-gated Era 2-6 unlocked recipe IDs (keeping Era 1 Earth survival basics ungated)
+        // Attach canonical soft-gated Era 1-6 unlocked recipe IDs (keeping Earth survival basics ungated)
+        bindUnlockedRecipes(ERA1_ROCKETRY, List.of(
+                Constant.id("platform_upgrade_assembly_mk1"),
+                Constant.id("platform_upgrade_safety_mk1")
+        ));
+        bindUnlockedRecipes(HIGH_VOLTAGE_CONDUITS, List.of(
+                Constant.id("platform_upgrade_power_mk1")
+        ));
+        bindUnlockedRecipes(REINFORCED_EVA_TOOLS, List.of(
+                Constant.id("platform_upgrade_maintenance_mk1")
+        ));
+        bindUnlockedRecipes(INTERPLANETARY_SCIENCE_NETWORK, List.of(
+                Constant.id("platform_upgrade_telemetry_mk1"),
+                Constant.id("datapad_antenna_mk1")
+        ));
         bindUnlockedRecipes(LUNAR_VACUUM_METALLURGY, List.of(
                 Constant.id("electric_arc_furnace"),
                 Constant.id("vacuum_metallurgic_infuser")
         ));
         bindUnlockedRecipes(LUNAR_POLAR_ELECTROLYSIS, List.of(
                 Constant.id("electrolytic_separator"),
-                Constant.id("cryogenic_chamber")
+                Constant.id("cryogenic_chamber"),
+                Constant.id("platform_upgrade_propellant_mk1")
         ));
         bindUnlockedRecipes(LUNAR_OLIVINE_OPTICS, List.of(
                 Constant.id("olivine_glass"),
@@ -665,22 +680,39 @@ public final class ResearchCatalog {
         bindUnlockedRecipes(LUNAR_HE3_THERMAL_DESORPTION, List.of(
                 Constant.id("regolith_thermal_desorber")
         ));
+        bindUnlockedRecipes(METHALOX_HEAVY_ENGINES, List.of(
+                Constant.id("platform_upgrade_assembly_mk2")
+        ));
         bindUnlockedRecipes(MARTIAN_SABATIER_ISRU, List.of(
                 Constant.id("atmospheric_fractionator"),
-                Constant.id("sabatier_chemical_reactor")
+                Constant.id("sabatier_chemical_reactor"),
+                Constant.id("platform_upgrade_propellant_mk2")
+        ));
+        bindUnlockedRecipes(THERMAL_EXOSUIT_SYSTEMS, List.of(
+                Constant.id("platform_upgrade_safety_mk2")
+        ));
+        bindUnlockedRecipes(HIGH_GAIN_COMMNET_ARRAYS, List.of(
+                Constant.id("platform_upgrade_telemetry_mk2"),
+                Constant.id("datapad_antenna_mk2")
         ));
         bindUnlockedRecipes(ZERO_G_CARBON_SOFI, List.of(
                 Constant.id("composite_autoclave")
         ));
         bindUnlockedRecipes(ZERO_G_SUPERCONDUCTORS_NB3SN, List.of(
                 Constant.id("superconducting_coil"),
-                Constant.id("short_range_telepad")
+                Constant.id("short_range_telepad"),
+                Constant.id("platform_upgrade_power_mk2")
         ));
         bindUnlockedRecipes(VENUS_ACID_LEACHING, List.of(
                 Constant.id("chemical_leaching_plant")
         ));
+        bindUnlockedRecipes(VENUS_HYPERBARIC_HULLS, List.of(
+                Constant.id("platform_upgrade_safety_mk3")
+        ));
         bindUnlockedRecipes(ZERO_G_HEAVY_ORBITAL_WELDING, List.of(
-                Constant.id("aero_refurbishment_bench")
+                Constant.id("aero_refurbishment_bench"),
+                Constant.id("platform_upgrade_assembly_mk3"),
+                Constant.id("platform_upgrade_maintenance_mk3")
         ));
         bindUnlockedRecipes(MERCURY_SOLAR_VOLATILES_HE3, List.of(
                 Constant.id("advanced_solar_panel")
@@ -688,13 +720,22 @@ public final class ResearchCatalog {
         bindUnlockedRecipes(MERCURY_THORIUM_ISOTOPES, List.of(
                 Constant.id("isotopic_centrifuge"),
                 Constant.id("radioisotope_core"),
-                Constant.id("atomic_battery")
+                Constant.id("atomic_battery"),
+                Constant.id("platform_upgrade_power_mk3")
         ));
         bindUnlockedRecipes(MARTIAN_DESH_ELASTOMERS, List.of(
-                Constant.id("titanium_upgrade_smithing_template_synthesis")
+                Constant.id("titanium_upgrade_smithing_template_synthesis"),
+                Constant.id("platform_upgrade_maintenance_mk2")
         ));
         bindUnlockedRecipes(ASTEROID_TITANIUM_COMPOSITES, List.of(
                 Constant.id("astro_miner_schematic")
+        ));
+        bindUnlockedRecipes(ZERO_G_DILUTION_CRYOGENICS, List.of(
+                Constant.id("platform_upgrade_propellant_mk3")
+        ));
+        bindUnlockedRecipes(QUANTUM_SUPERCOMPUTING_CORES, List.of(
+                Constant.id("platform_upgrade_telemetry_mk3"),
+                Constant.id("datapad_antenna_mk3")
         ));
         bindUnlockedRecipes(ZERO_G_ANEUTRONIC_MHD_FUSION, List.of(
                 Constant.id("helium3_fusion_reactor"),

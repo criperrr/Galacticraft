@@ -133,10 +133,11 @@ public class HangarTerminalBlock extends BaseEntityBlock implements MultiBlockBa
 
     @Override
     public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) {
-            return null;
-        }
-        return createTickerHelper(type, GCBlockEntityTypes.HANGAR_TERMINAL, HangarTerminalBlockEntity::serverTick);
+        return createTickerHelper(
+                type,
+                GCBlockEntityTypes.HANGAR_TERMINAL,
+                level.isClientSide ? HangarTerminalBlockEntity::clientTick : HangarTerminalBlockEntity::serverTick
+        );
     }
 
     @Override
@@ -152,6 +153,19 @@ public class HangarTerminalBlock extends BaseEntityBlock implements MultiBlockBa
     public @NotNull BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         MachinePartBlock.removeAll(level, pos, PARTS);
         return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(
+            ItemStack stack,
+            BlockState state,
+            Level level,
+            BlockPos pos,
+            Player player,
+            net.minecraft.world.InteractionHand hand,
+            BlockHitResult hit
+    ) {
+        return FlightOpsPairingHelper.tryInteractWithTerminal(level, pos, player, stack);
     }
 
     @Override

@@ -20,7 +20,9 @@
   "summary": "Weightless electron-beam welding assembles massive 7x7, 9x9 and 11x11 interplanetary hulls.",
   "title": "0G Heavy 7x7-11x11 Orbital Welding",
   "unlocked_recipes": [
-    "galacticraft:aero_refurbishment_bench"
+    "galacticraft:aero_refurbishment_bench",
+    "galacticraft:platform_upgrade_assembly_mk3",
+    "galacticraft:platform_upgrade_maintenance_mk3"
   ],
   "unlocks": [
     "7x7-11x11 Heavy Frames",

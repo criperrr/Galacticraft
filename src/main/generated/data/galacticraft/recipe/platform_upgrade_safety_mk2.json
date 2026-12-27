@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "E": {
+      "item": "galacticraft:em_shielding_upgrade"
+    },
+    "H": {
+      "item": "galacticraft:ablative_heat_tile"
+    },
+    "L": {
+      "item": "minecraft:lightning_rod"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_safety_mk1"
+    }
+  },
+  "pattern": [
+    "LEL",
+    "DUD",
+    "HHH"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_safety_mk2"
+  }
+}

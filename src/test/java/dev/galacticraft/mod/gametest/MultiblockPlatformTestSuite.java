@@ -231,12 +231,17 @@ public class MultiblockPlatformTestSuite implements GalacticraftGameTest {
                 continue;
             }
             BlockState proxyState = level.getBlockState(worldPos);
-            helper.assertTrue(proxyState.is(GCBlocks.PLATFORM_PROXY),
-                    "Expected PLATFORM_PROXY at collision voxel " + worldPos + ", got " + proxyState);
+            if (terminal.getActiveSockets().contains(worldPos)) {
+                helper.assertTrue(proxyState.is(GCBlocks.PLATFORM_UPGRADE_SOCKET),
+                        "Expected live PLATFORM_UPGRADE_SOCKET at wing socket " + worldPos + ", got " + proxyState);
+            } else {
+                helper.assertTrue(proxyState.is(GCBlocks.PLATFORM_PROXY),
+                        "Expected PLATFORM_PROXY at collision voxel " + worldPos + ", got " + proxyState);
 
-            BoundsShape actualShape = proxyState.getValue(AbstractBoundsProxyBlock.SHAPE);
-            helper.assertTrue(actualShape == voxel.shape(),
-                    "Expected BoundsShape " + voxel.shape() + " at " + worldPos + ", got " + actualShape);
+                BoundsShape actualShape = proxyState.getValue(AbstractBoundsProxyBlock.SHAPE);
+                helper.assertTrue(actualShape == voxel.shape(),
+                        "Expected BoundsShape " + voxel.shape() + " at " + worldPos + ", got " + actualShape);
+            }
 
             BlockPos linkedMaster = MultiblockLinkManager.getMasterPos(level, worldPos);
             helper.assertTrue(terminalAbs.equals(linkedMaster),

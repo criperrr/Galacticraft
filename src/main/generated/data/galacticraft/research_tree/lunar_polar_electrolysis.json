@@ -22,7 +22,8 @@
   "title": "Polar Ice Electrolysis & Cryo-Life",
   "unlocked_recipes": [
     "galacticraft:electrolytic_separator",
-    "galacticraft:cryogenic_chamber"
+    "galacticraft:cryogenic_chamber",
+    "galacticraft:platform_upgrade_propellant_mk1"
   ],
   "unlocks": [
     "Electrolytic Separator",

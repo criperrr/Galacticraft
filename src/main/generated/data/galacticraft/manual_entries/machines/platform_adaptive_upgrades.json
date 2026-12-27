@@ -1,0 +1,78 @@
+{
+  "icon_item": "galacticraft:platform_upgrade_assembly_mk1",
+  "id": "galacticraft:machines/platform_adaptive_upgrades",
+  "lock_hint_key": "manual.galacticraft.hint.era1_rocketry",
+  "order": 16,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.platform_adaptive_upgrades.body1",
+      "callout": "manual.galacticraft.entry.platform_adaptive_upgrades.tip1",
+      "heading": "manual.galacticraft.entry.platform_adaptive_upgrades.h1",
+      "link_entries": [
+        "galacticraft:machines/modular_hangar_3d",
+        "galacticraft:machines/landing_pad_3d",
+        "galacticraft:machines/vehicle_pad_3d"
+      ],
+      "showcase_items": [
+        "galacticraft:platform_upgrade_assembly_mk1",
+        "galacticraft:platform_upgrade_propellant_mk1",
+        "galacticraft:platform_upgrade_safety_mk1",
+        "galacticraft:platform_upgrade_maintenance_mk1",
+        "galacticraft:platform_upgrade_telemetry_mk1",
+        "galacticraft:platform_upgrade_power_mk1"
+      ]
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.platform_adaptive_upgrades.body2",
+      "callout": "manual.galacticraft.entry.platform_adaptive_upgrades.tip2",
+      "callout_style": "warn",
+      "heading": "manual.galacticraft.entry.platform_adaptive_upgrades.h2",
+      "link_entries": [
+        "galacticraft:mission/planetary_disasters",
+        "galacticraft:lab_log/flight_ops_datapad"
+      ],
+      "showcase_items": [
+        "galacticraft:platform_upgrade_assembly_mk3",
+        "galacticraft:platform_upgrade_propellant_mk3",
+        "galacticraft:platform_upgrade_safety_mk3",
+        "galacticraft:platform_upgrade_telemetry_mk3"
+      ]
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.platform_adaptive_upgrades.recipe1_cap",
+      "recipe_id": "galacticraft:platform_upgrade_assembly_mk1",
+      "title": "manual.galacticraft.entry.platform_adaptive_upgrades.recipe1"
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.platform_adaptive_upgrades.recipe2_cap",
+      "recipe_id": "galacticraft:platform_upgrade_safety_mk1",
+      "title": "manual.galacticraft.entry.platform_adaptive_upgrades.recipe2"
+    }
+  ],
+  "related_items": [
+    "galacticraft:platform_upgrade_assembly_mk1",
+    "galacticraft:platform_upgrade_assembly_mk2",
+    "galacticraft:platform_upgrade_assembly_mk3",
+    "galacticraft:platform_upgrade_propellant_mk1",
+    "galacticraft:platform_upgrade_propellant_mk2",
+    "galacticraft:platform_upgrade_propellant_mk3",
+    "galacticraft:platform_upgrade_safety_mk1",
+    "galacticraft:platform_upgrade_safety_mk2",
+    "galacticraft:platform_upgrade_safety_mk3",
+    "galacticraft:platform_upgrade_maintenance_mk1",
+    "galacticraft:platform_upgrade_maintenance_mk2",
+    "galacticraft:platform_upgrade_maintenance_mk3",
+    "galacticraft:platform_upgrade_telemetry_mk1",
+    "galacticraft:platform_upgrade_telemetry_mk2",
+    "galacticraft:platform_upgrade_telemetry_mk3",
+    "galacticraft:platform_upgrade_power_mk1",
+    "galacticraft:platform_upgrade_power_mk2",
+    "galacticraft:platform_upgrade_power_mk3"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.platform_adaptive_upgrades.title"
+}

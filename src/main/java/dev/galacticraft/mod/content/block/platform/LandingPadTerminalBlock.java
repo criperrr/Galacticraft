@@ -130,6 +130,19 @@ public class LandingPadTerminalBlock extends BaseEntityBlock implements MultiBlo
     }
 
     @Override
+    protected @NotNull net.minecraft.world.ItemInteractionResult useItemOn(
+            @NotNull ItemStack stack,
+            @NotNull BlockState state,
+            @NotNull Level level,
+            @NotNull BlockPos pos,
+            @NotNull Player player,
+            @NotNull net.minecraft.world.InteractionHand hand,
+            @NotNull BlockHitResult hitResult
+    ) {
+        return FlightOpsPairingHelper.tryInteractWithTerminal(level, pos, player, stack);
+    }
+
+    @Override
     protected @NotNull InteractionResult useWithoutItem(
             @NotNull BlockState state,
             @NotNull Level level,

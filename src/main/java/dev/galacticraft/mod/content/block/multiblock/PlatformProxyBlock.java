@@ -26,8 +26,7 @@ import com.mojang.serialization.MapCodec;
 import dev.galacticraft.api.multiblock.BoundsShape;
 import dev.galacticraft.api.multiblock.MultiVoxelMaster;
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
-import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
-import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
@@ -63,22 +62,16 @@ public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
 
     private static @Nullable VoxelShape resolveExactShape(BlockState state, BlockGetter level, BlockPos pos) {
         BoundsShape fallback = state.getValue(SHAPE);
-        if (fallback == BoundsShape.ELEVATOR_FLOOR || fallback == BoundsShape.OPEN_HATCH) {
+        if (fallback == BoundsShape.OPEN_HATCH) {
             return null;
         }
         if (!(level instanceof LevelReader reader)) {
             return null;
         }
         MultiVoxelMaster master = MultiblockLinkManager.getMaster(reader, pos);
-        if (!(master instanceof HangarTerminalBlockEntity terminal) || !terminal.isFormed()) {
-            return null;
+        if (master instanceof PlatformCollisionHost host) {
+            return host.resolveProxyVoxelShape(state, level, pos);
         }
-        return PlatformCollisionRegistry.getExactVoxelShape(
-                terminal.getPlatformType(),
-                terminal.getPlatformSize(),
-                terminal.getFacing(),
-                terminal.getPadCenterPos(),
-                pos
-        );
+        return null;
     }
 }

@@ -108,6 +108,7 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<CargoUnloaderBlockEntity> CARGO_UNLOADER = register(Constant.Block.CARGO_UNLOADER, CargoUnloaderBlockEntity::new, GCBlocks.CARGO_UNLOADER);
     public static final BlockEntityType<LaunchControllerBlockEntity> LAUNCH_CONTROLLER = register(Constant.Block.LAUNCH_CONTROLLER, LaunchControllerBlockEntity::new, GCBlocks.LAUNCH_CONTROLLER);
     public static final BlockEntityType<LandingPadTerminalBlockEntity> LANDING_PAD_TERMINAL = register(Constant.Block.LANDING_PAD_TERMINAL, LandingPadTerminalBlockEntity::new, GCBlocks.LANDING_PAD_TERMINAL);
+    public static final BlockEntityType<VehiclePadTerminalBlockEntity> VEHICLE_PAD_TERMINAL = register(Constant.Block.VEHICLE_PAD_TERMINAL, VehiclePadTerminalBlockEntity::new, GCBlocks.VEHICLE_PAD_TERMINAL);
     public static final BlockEntityType<ParachestBlockEntity> PARACHEST = register(Constant.Block.PARACHEST, ParachestBlockEntity::new, GCBlocks.PARACHEST);
     public static final BlockEntityType<ShortRangeTelepadBlockEntity> SHORT_RANGE_TELEPAD = register(Constant.Block.SHORT_RANGE_TELEPAD, ShortRangeTelepadBlockEntity::new, GCBlocks.SHORT_RANGE_TELEPAD);
     public static final BlockEntityType<CrashedProbeBlockEntity> CRASHED_PROBE = register(Constant.Block.CRASHED_PROBE_BLOCK, CrashedProbeBlockEntity::new, GCBlocks.CRASHED_PROBE);
@@ -125,6 +126,7 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<AirlockControllerBlockEntity> AIRLOCK_CONTROLLER = register(Constant.Block.AIR_LOCK_CONTROLLER, AirlockControllerBlockEntity::new, GCBlocks.AIR_LOCK_CONTROLLER);
     public static final BlockEntityType<RocketWorkbenchBlockEntity> ROCKET_WORKBENCH = register(Constant.Block.ROCKET_WORKBENCH, RocketWorkbenchBlockEntity::new, GCBlocks.ROCKET_WORKBENCH);
     public static final BlockEntityType<HangarTerminalBlockEntity> HANGAR_TERMINAL = register(Constant.Block.HANGAR_TERMINAL, HangarTerminalBlockEntity::new, GCBlocks.HANGAR_TERMINAL);
+    public static final BlockEntityType<PlatformUpgradeSocketBlockEntity> PLATFORM_UPGRADE_SOCKET = register(Constant.Block.PLATFORM_UPGRADE_SOCKET, PlatformUpgradeSocketBlockEntity::new, GCBlocks.PLATFORM_UPGRADE_SOCKET);
     public static final BlockEntityType<VehiclePartFabricatorBlockEntity> VEHICLE_PART_FABRICATOR = register(
             "vehicle_part_fabricator",
             VehiclePartFabricatorBlockEntity::new,

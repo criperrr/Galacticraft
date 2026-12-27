@@ -23,8 +23,11 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.galacticraft.api.platform.PlatformIoPortType;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
+import dev.galacticraft.api.platform.PlatformUpgradeFamily;
+import dev.galacticraft.api.platform.PlatformUpgradeTier;
 import dev.galacticraft.api.rocket.assembly.AttachmentNode.CrossfeedMode;
 import dev.galacticraft.api.rocket.assembly.AttachmentNode.RadialSymmetry;
 import dev.galacticraft.api.rocket.assembly.RocketAssemblyGraph;
@@ -39,7 +42,10 @@ import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.entity.ModularPadHost;
 import dev.galacticraft.mod.content.block.platform.PlatformBlockRole;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
+import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
+import dev.galacticraft.mod.content.item.PlatformUpgradeItem;
 import dev.galacticraft.mod.content.rocket.assembly.RocketAssemblyGraphBuilder;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
@@ -102,14 +108,35 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     private static final int COL_TOP_Y = 25;
     private static final int COL_HEIGHT = 141;
 
-    // Formed-mode top tab bar (388x258) — 4 equal aerospace tabs
+    // Formed-mode top tab bar (388x258) — 5 equal aerospace tabs across x=8..380
     private static final int TAB_Y = 23;
     private static final int TAB_H = 16;
+    private static final int TAB_W = 72;
     private static final int TAB_ASSEMBLY_X = 8;
-    private static final int TAB_ROCKET_X = 102;
-    private static final int TAB_SIM_X = 196;
-    private static final int TAB_REMOTE_X = 290;
-    private static final int TAB_W = 90;
+    private static final int TAB_ROCKET_X = 83;
+    private static final int TAB_UPGRADES_X = 158;
+    private static final int TAB_SIM_X = 233;
+    private static final int TAB_REMOTE_X = 308;
+
+    // Upgrades-tab 3-column layout (388x258)
+    private static final int UPG_INV_X = 8;
+    private static final int UPG_INV_Y = 42;
+    private static final int UPG_INV_W = 134;
+    private static final int UPG_INV_H = 208;
+    private static final int UPG_INV_ROW_H = 27;
+    private static final int UPG_INV_VISIBLE_ROWS = 6;
+
+    private static final int UPG_SLOTS_X = 146;
+    private static final int UPG_SLOTS_Y = 42;
+    private static final int UPG_SLOTS_W = 136;
+    private static final int UPG_SLOTS_H = 208;
+    private static final int UPG_SLOT_ROW_H = 27;
+    private static final int UPG_SLOT_GAP = 2;
+
+    private static final int UPG_DIAG_X = 286;
+    private static final int UPG_DIAG_Y = 42;
+    private static final int UPG_DIAG_W = 94;
+    private static final int UPG_DIAG_H = 208;
 
     private static volatile List<SyncActiveUnmannedRocketsPayload.Entry> activeUnmannedRockets = List.of();
 
@@ -203,8 +230,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     private static final PlatformBlockRole[] ROLE_ORDER = {
             PlatformBlockRole.PAD,
             PlatformBlockRole.TRUSS,
-            PlatformBlockRole.CRANE_RAIL,
-            PlatformBlockRole.UPGRADE_SOCKET
+            PlatformBlockRole.CRANE_RAIL
     };
 
     private final Map<PlatformBlockRole, ItemStack> roleIcons = new EnumMap<>(PlatformBlockRole.class);
@@ -227,10 +253,16 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     // Formed-mode tab buttons
     private TerminalButton assemblyTabButton;
     private TerminalButton rocketTabButton;
+    private TerminalButton upgradesTabButton;
     private TerminalButton simTabButton;
     private TerminalButton remoteTabButton;
     private TerminalButton goToAssemblyButton;
     private int remoteRefreshCooldown = 0;
+
+    // Upgrades-tab interactive state
+    private final List<InventoryUpgradeEntry> inventoryUpgrades = new ArrayList<>();
+    private int upgradeInvScrollOffset = 0;
+    private int selectedUpgradeSlot = -1;
 
     // VAB-mode & Rocket-tab widgets
     private TerminalButton moveUpButton;
@@ -412,6 +444,16 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                 ButtonStyle.TAB_INACTIVE,
                 btn -> {
                     this.activeTab = FormedTab.ROCKET;
+                    this.refreshState(true);
+                }
+        ));
+        this.upgradesTabButton = this.addRenderableWidget(new TerminalButton(
+                x + TAB_UPGRADES_X, y + TAB_Y, TAB_W, TAB_H,
+                Component.literal("Upgrades"),
+                ButtonStyle.TAB_INACTIVE,
+                btn -> {
+                    this.activeTab = FormedTab.UPGRADES;
+                    this.refreshInventoryUpgrades();
                     this.refreshState(true);
                 }
         ));
@@ -825,8 +867,12 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         boolean hasMounted = !mounted.isEmpty();
         boolean rocketTab = formed && this.activeTab == FormedTab.ROCKET;
         boolean assemblyTab = formed && this.activeTab == FormedTab.ASSEMBLY;
+        boolean upgradesTab = formed && this.activeTab == FormedTab.UPGRADES;
         boolean simTab = formed && this.activeTab == FormedTab.SIMULATION;
         boolean remoteTab = formed && this.activeTab == FormedTab.REMOTE;
+        if (upgradesTab) {
+            this.refreshInventoryUpgrades();
+        }
 
         // Auto-load mounted core stack into the live VAB editor when in Core mode
         if (assemblyTab && !this.vabBoosterMode && !be.isAssemblyInProgress()) {
@@ -865,6 +911,22 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                     ? (be.isRocketAssembled() ? "Foguete [" + mounted.size() + "]" : "No Pad (" + mounted.size() + ")")
                     : "Foguete";
             this.rocketTabButton.setMessage(Component.literal(rocketTabLabel));
+        }
+        if (this.upgradesTabButton != null) {
+            this.upgradesTabButton.visible = formed;
+            this.upgradesTabButton.active = formed;
+            this.upgradesTabButton.setStyle(upgradesTab ? ButtonStyle.TAB_ACTIVE : ButtonStyle.TAB_INACTIVE);
+            int maxSlots = be.getPlatformSize().wingSocketCount(be.getPlatformType());
+            int occupied = 0;
+            for (int i = 0; i < be.getUpgradeSlotCount(); i++) {
+                PlatformUpgradeSlotState s = be.getUpgradeSlot(i);
+                if (s != null && !s.isEmpty()) {
+                    occupied++;
+                }
+            }
+            this.upgradesTabButton.setMessage(Component.literal(
+                    occupied > 0 ? "Upgrades " + occupied + "/" + maxSlots : "Upgrades"
+            ));
         }
         if (this.simTabButton != null) {
             this.simTabButton.visible = formed;
@@ -992,15 +1054,22 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             boolean showLaunch = rocketTab && hasMounted && be.isRocketAssembled();
             this.launchRocketButton.visible = showLaunch;
             boolean launching = be.isLaunchSequenceActive();
-            this.launchRocketButton.active = showLaunch && !assembling;
+            boolean horizontalLocked = be.isHorizontalAssemblyPad() && !this.isCreativePlayer();
+            this.launchRocketButton.active = showLaunch && !assembling && (launching || !horizontalLocked);
             if (launching) {
                 this.launchRocketButton.setStyle(ButtonStyle.DANGER_DISASSEMBLE);
                 this.launchRocketButton.setMessage(Component.literal(
                         String.format(java.util.Locale.ROOT, "ABORTAR (T-%.1fs)", be.getLaunchCountdownSeconds())
                 ));
+            } else if (horizontalLocked) {
+                this.launchRocketButton.setStyle(ButtonStyle.STANDARD);
+                this.launchRocketButton.setMessage(Component.literal("Hangar (TEL)"));
+            } else if (!be.isHorizontalAssemblyPad() && !be.hasSufficientDelugeWater()) {
+                this.launchRocketButton.setStyle(ButtonStyle.PRIMARY_ASSEMBLE);
+                this.launchRocketButton.setMessage(Component.literal("Lançar (Seco!)"));
             } else {
                 this.launchRocketButton.setStyle(ButtonStyle.PRIMARY_ASSEMBLE);
-                this.launchRocketButton.setMessage(Component.literal("Lançar (T-10s)"));
+                this.launchRocketButton.setMessage(Component.literal(be.isHorizontalAssemblyPad() ? "Lançar (Cr.)" : "Lançar (T-10s)"));
             }
         }
         if (this.triggerAnimButton != null) {
@@ -1282,6 +1351,50 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             int x = this.leftPos;
             int y = this.topPos;
 
+            // -0.5. Click inside Internal Upgrades HUD tab
+            if (this.activeTab == FormedTab.UPGRADES) {
+                this.refreshInventoryUpgrades();
+                // Left column: click a PlatformUpgradeItem in player inventory to install into selected/first empty slot
+                int invX = x + UPG_INV_X + 4;
+                int invY = y + UPG_INV_Y + 20;
+                int invW = UPG_INV_W - 8;
+                int invH = UPG_INV_VISIBLE_ROWS * UPG_INV_ROW_H;
+                if (mouseX >= invX && mouseX < invX + invW && mouseY >= invY && mouseY < invY + invH) {
+                    int row = (int) ((mouseY - invY) / UPG_INV_ROW_H);
+                    int idx = this.upgradeInvScrollOffset + row;
+                    if (idx >= 0 && idx < this.inventoryUpgrades.size()) {
+                        InventoryUpgradeEntry entry = this.inventoryUpgrades.get(idx);
+                        int preferred = (this.selectedUpgradeSlot >= 0 && this.selectedUpgradeSlot < be.getUpgradeSlotCount())
+                                ? this.selectedUpgradeSlot
+                                : 0xFF;
+                        int payloadValue = ((preferred & 0xFF) << 8) | (entry.invSlot & 0xFF);
+                        this.sendAction(Action.INSTALL_UPGRADE_FROM_INV, payloadValue);
+                        return true;
+                    }
+                }
+
+                // Center column: click internal slot card to select, or click its inline [Rem]/[X] button to remove/cancel
+                int slotX = x + UPG_SLOTS_X + 4;
+                int slotY = y + UPG_SLOTS_Y + 20;
+                int slotW = UPG_SLOTS_W - 8;
+                int maxSlots = be.getPlatformSize().wingSocketCount(be.getPlatformType());
+                for (int i = 0; i < maxSlots; i++) {
+                    int ry = slotY + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP);
+                    if (mouseX >= slotX && mouseX < slotX + slotW && mouseY >= ry && mouseY < ry + UPG_SLOT_ROW_H) {
+                        PlatformUpgradeSlotState slot = be.getUpgradeSlot(i);
+                        int btnX = slotX + slotW - 28;
+                        int btnY = ry + 6;
+                        if (slot != null && !slot.isEmpty()
+                                && (button == 1 || (mouseX >= btnX && mouseX < btnX + 26 && mouseY >= btnY && mouseY < btnY + 15))) {
+                            this.sendAction(Action.REMOVE_OR_CANCEL_UPGRADE, i);
+                            return true;
+                        }
+                        this.selectedUpgradeSlot = (this.selectedUpgradeSlot == i) ? -1 : i;
+                        return true;
+                    }
+                }
+            }
+
             // -1. Click inside Active Unmanned Rockets list (Remote Mission Control tab)
             if (this.activeTab == FormedTab.REMOTE) {
                 List<SyncActiveUnmannedRocketsPayload.Entry> list = activeUnmannedRockets;
@@ -1497,6 +1610,13 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                     return true;
                 }
             }
+            if (this.activeTab == FormedTab.UPGRADES) {
+                int maxScroll = Math.max(0, this.inventoryUpgrades.size() - UPG_INV_VISIBLE_ROWS);
+                if (maxScroll > 0) {
+                    this.upgradeInvScrollOffset = Mth.clamp(this.upgradeInvScrollOffset - (int) Math.signum(scrollY), 0, maxScroll);
+                    return true;
+                }
+            }
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
@@ -1673,6 +1793,33 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
                         mouseX,
                         mouseY
                 );
+            } else if (this.launchRocketButton != null && this.launchRocketButton.visible && this.launchRocketButton.isHovered()) {
+                HangarTerminalBlockEntity be = this.menu.blockEntity;
+                if (!be.isLaunchSequenceActive()) {
+                    if (be.isHorizontalAssemblyPad() && !this.isCreativePlayer()) {
+                        graphics.renderComponentTooltip(
+                                this.font,
+                                List.of(
+                                        Component.literal("Hangar Horizontal bloqueia lançamento em Survival").withStyle(net.minecraft.ChatFormatting.RED),
+                                        Component.literal("Use um TEL Crawler para levar o foguete a um Pad Vertical ou LandingPad.").withStyle(net.minecraft.ChatFormatting.GRAY)
+                                ),
+                                mouseX,
+                                mouseY
+                        );
+                    } else if (!be.isHorizontalAssemblyPad() && !be.hasSufficientDelugeWater()) {
+                        long haveB = be.getWaterDelugeDroplets() / 81_000L;
+                        long needB = be.getWaterDelugeCostDroplets() / 81_000L;
+                        graphics.renderComponentTooltip(
+                                this.font,
+                                List.of(
+                                        Component.literal("AVISO: Dilúvio insuficiente (" + haveB + "/" + needB + "B)").withStyle(net.minecraft.ChatFormatting.YELLOW),
+                                        Component.literal("Lançamento seco permitido, mas motores sofrerão desgaste T-0 sem mitigação.").withStyle(net.minecraft.ChatFormatting.GRAY)
+                                ),
+                                mouseX,
+                                mouseY
+                        );
+                    }
+                }
             }
         }
     }
@@ -1709,6 +1856,9 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             headerTitle = "Terminal do Hangar";
         } else if (this.activeTab == FormedTab.ROCKET) {
             headerTitle = "Plataforma — Status do Foguete (" + be.getPlatformSize().getSerializedName() + ")";
+        } else if (this.activeTab == FormedTab.UPGRADES) {
+            headerTitle = "Upgrades da Plataforma (" + be.getPlatformSize().getSerializedName()
+                    + " · Máx " + PlatformUpgradeTier.byLevel(be.getPlatformSize().maxUpgradeTier()).displayLabel() + ")";
         } else if (this.activeTab == FormedTab.SIMULATION) {
             headerTitle = "Simulador de Física de Voo (" + be.getPlatformSize().getSerializedName() + ")";
         } else if (this.activeTab == FormedTab.REMOTE) {
@@ -1722,6 +1872,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         if (formed) {
             if (this.activeTab == FormedTab.ROCKET) {
                 this.renderRocketTabMode(graphics, x, y, mouseX, mouseY, be);
+            } else if (this.activeTab == FormedTab.UPGRADES) {
+                this.renderUpgradesTabMode(graphics, x, y, mouseX, mouseY, be);
             } else if (this.activeTab == FormedTab.SIMULATION) {
                 this.renderSimulationTabMode(graphics, x, y, mouseX, mouseY, be);
             } else if (this.activeTab == FormedTab.REMOTE) {
@@ -1733,6 +1885,249 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
         }
 
         this.renderConfigMode(graphics, x, y, be);
+    }
+
+    private void refreshInventoryUpgrades() {
+        this.inventoryUpgrades.clear();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        Inventory inv = mc.player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && stack.getItem() instanceof PlatformUpgradeItem upgradeItem) {
+                this.inventoryUpgrades.add(new InventoryUpgradeEntry(i, stack.copy(), upgradeItem.getFamily(), upgradeItem.getTier()));
+            }
+        }
+        int maxScroll = Math.max(0, this.inventoryUpgrades.size() - UPG_INV_VISIBLE_ROWS);
+        this.upgradeInvScrollOffset = Mth.clamp(this.upgradeInvScrollOffset, 0, maxScroll);
+    }
+
+    private void renderUpgradesTabMode(GuiGraphics graphics, int x, int y, int mouseX, int mouseY, HangarTerminalBlockEntity be) {
+        this.refreshInventoryUpgrades();
+        PlatformSize size = be.getPlatformSize();
+        int maxSlots = size.wingSocketCount(be.getPlatformType());
+        int maxTierLevel = size.maxUpgradeTier();
+        String blockReason = be.getUpgradeModificationBlockReason();
+
+        // 1. Left Column — Inventory Upgrade Modules
+        int lx = x + UPG_INV_X;
+        int ly = y + UPG_INV_Y;
+        graphics.fill(lx, ly, lx + UPG_INV_W, ly + UPG_INV_H, COLOR_BG_SECTION);
+        graphics.renderOutline(lx, ly, UPG_INV_W, UPG_INV_H, COLOR_BORDER_SECTION);
+        graphics.drawString(this.font, Component.literal("MÓDULOS NO INVENTÁRIO"), lx + 5, ly + 6, COLOR_TEXT_HEADER, false);
+        graphics.fill(lx + 4, ly + 17, lx + UPG_INV_W - 4, ly + 18, COLOR_BORDER_SECTION);
+
+        if (this.inventoryUpgrades.isEmpty()) {
+            graphics.drawCenteredString(this.font, Component.literal("Nenhum módulo"), lx + UPG_INV_W / 2, ly + 86, COLOR_TEXT_MUTED);
+            graphics.drawCenteredString(this.font, Component.literal("no inventário."), lx + UPG_INV_W / 2, ly + 98, COLOR_TEXT_MUTED);
+        } else {
+            int rowX = lx + 4;
+            int rowW = UPG_INV_W - 8;
+            int end = Math.min(this.inventoryUpgrades.size(), this.upgradeInvScrollOffset + UPG_INV_VISIBLE_ROWS);
+            for (int idx = this.upgradeInvScrollOffset; idx < end; idx++) {
+                InventoryUpgradeEntry entry = this.inventoryUpgrades.get(idx);
+                int row = idx - this.upgradeInvScrollOffset;
+                int ry = ly + 20 + row * UPG_INV_ROW_H;
+                boolean hovered = mouseX >= rowX && mouseX < rowX + rowW && mouseY >= ry && mouseY < ry + UPG_INV_ROW_H - 1;
+                boolean tierOk = entry.tier.isAllowedOn(size);
+                boolean dupFamily = false;
+                for (int s = 0; s < be.getUpgradeSlotCount(); s++) {
+                    PlatformUpgradeSlotState st = be.getUpgradeSlot(s);
+                    if (st != null && !st.isEmpty() && st.family() == entry.family) {
+                        dupFamily = true;
+                        break;
+                    }
+                }
+                boolean canInstall = tierOk && !dupFamily && blockReason == null;
+                int bg = hovered ? 0xFF1E2D42 : COLOR_BG_INSET;
+                int border = canInstall ? (hovered ? COLOR_ACCENT_CYAN : 0xFF28435C) : 0xFF42282B;
+                graphics.fill(rowX, ry, rowX + rowW, ry + UPG_INV_ROW_H - 2, bg);
+                graphics.renderOutline(rowX, ry, rowW, UPG_INV_ROW_H - 2, border);
+
+                graphics.renderItem(entry.stack, rowX + 3, ry + 4);
+                String famName = shortUpgradeFamilyName(entry.family);
+                graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(famName, rowW - 44)), rowX + 22, ry + 4, COLOR_TEXT_PRIMARY, false);
+                graphics.drawString(this.font, Component.literal(entry.tier.displayLabel()), rowX + rowW - 24, ry + 4, tierOk ? COLOR_TEXT_AMBER : COLOR_TEXT_ERROR, false);
+
+                String sub;
+                int subColor;
+                if (!tierOk) {
+                    sub = "Requer " + entry.tier.minimumPlatformSize().getSerializedName() + "+";
+                    subColor = COLOR_TEXT_ERROR;
+                } else if (dupFamily) {
+                    sub = "Família já instalada";
+                    subColor = COLOR_TEXT_WARN;
+                } else if (blockReason != null) {
+                    sub = "Bloqueado (Interlock)";
+                    subColor = COLOR_TEXT_ERROR;
+                } else {
+                    sub = "Clique · " + (entry.tier.baseConstructionTicks() / 20) + "s";
+                    subColor = COLOR_TEXT_OK;
+                }
+                graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(sub, rowW - 25)), rowX + 22, ry + 14, subColor, false);
+            }
+        }
+        graphics.drawString(this.font, Component.literal("Clique p/ instalar no slot"), lx + 6, ly + UPG_INV_H - 13, COLOR_TEXT_MUTED, false);
+
+        // 2. Center Column — 2..6 Internal Upgrade Slots
+        int cx = x + UPG_SLOTS_X;
+        int cy = y + UPG_SLOTS_Y;
+        graphics.fill(cx, cy, cx + UPG_SLOTS_W, cy + UPG_SLOTS_H, COLOR_BG_SECTION);
+        graphics.renderOutline(cx, cy, UPG_SLOTS_W, UPG_SLOTS_H, COLOR_BORDER_SECTION);
+        graphics.drawString(this.font, Component.literal("SLOTS INTERNOS (" + maxSlots + " ATIVOS)"), cx + 5, cy + 6, COLOR_TEXT_HEADER, false);
+        graphics.fill(cx + 4, cy + 17, cx + UPG_SLOTS_W - 4, cy + 18, COLOR_BORDER_SECTION);
+
+        int slotX = cx + 4;
+        int slotW = UPG_SLOTS_W - 8;
+        for (int i = 0; i < 6; i++) {
+            int ry = cy + 20 + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP);
+            if (i >= maxSlots) {
+                graphics.fill(slotX, ry, slotX + slotW, ry + UPG_SLOT_ROW_H, 0xFF0B1018);
+                graphics.renderOutline(slotX, ry, slotW, UPG_SLOT_ROW_H, 0xFF1A2230);
+                String req = switch (i) {
+                    case 2 -> "Requer 3x3+";
+                    case 3 -> "Requer 5x5+";
+                    case 4 -> "Requer 7x7+";
+                    default -> "Requer 9x9+";
+                };
+                graphics.drawString(this.font, Component.literal("#" + (i + 1) + " Bloqueado · " + req), slotX + 6, ry + 9, 0xFF506075, false);
+                continue;
+            }
+
+            PlatformUpgradeSlotState slot = be.getUpgradeSlot(i);
+            boolean empty = slot == null || slot.isEmpty();
+            boolean selected = this.selectedUpgradeSlot == i;
+            boolean hovered = mouseX >= slotX && mouseX < slotX + slotW && mouseY >= ry && mouseY < ry + UPG_SLOT_ROW_H;
+            int border = selected ? COLOR_ACCENT_CYAN : (hovered ? 0xFF476485 : COLOR_BORDER_SECTION);
+            graphics.fill(slotX, ry, slotX + slotW, ry + UPG_SLOT_ROW_H, selected ? 0xFF19283D : COLOR_BG_INSET);
+            graphics.renderOutline(slotX, ry, slotW, UPG_SLOT_ROW_H, border);
+
+            // Status LED strip on left edge
+            int ledColor = empty ? 0xFF475569
+                    : (slot.isOperational() ? COLOR_TEXT_OK
+                    : (slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING ? 0xFF38D9F5 : COLOR_TEXT_WARN));
+            graphics.fill(slotX + 1, ry + 1, slotX + 4, ry + UPG_SLOT_ROW_H - 1, ledColor);
+
+            if (empty) {
+                graphics.drawString(this.font, Component.literal("#" + (i + 1) + " Slot Vazio"), slotX + 8, ry + 5, COLOR_TEXT_MUTED, false);
+                graphics.drawString(this.font, Component.literal(selected ? "Selecionado · Clique à esq." : "Máx " + PlatformUpgradeTier.byLevel(maxTierLevel).displayLabel()), slotX + 8, ry + 15, selected ? COLOR_TEXT_BADGE : 0xFF5D7288, false);
+            } else {
+                PlatformUpgradeFamily fam = slot.family();
+                PlatformUpgradeTier tier = slot.tier();
+                ItemStack icon = new ItemStack(GCItems.getPlatformUpgradeItem(fam, tier));
+                graphics.renderItem(icon, slotX + 6, ry + 5);
+                String label = shortUpgradeFamilyName(fam) + " " + tier.displayLabel();
+                graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(label, slotW - 56)), slotX + 24, ry + 4, COLOR_TEXT_PRIMARY, false);
+
+                if (slot.isWorkInProgress()) {
+                    float frac = slot.workFraction();
+                    int remSec = Math.max(0, (slot.workTotalTicks() - slot.workProgressTicks() + 19) / 20);
+                    String verb = slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING ? "Obra " : "Rem. ";
+                    graphics.drawString(this.font, Component.literal(verb + Math.round(frac * 100.0F) + "% (" + remSec + "s)"), slotX + 24, ry + 14, ledColor, false);
+                    int barX = slotX + 24;
+                    int barW = slotW - 56;
+                    graphics.fill(barX, ry + 23, barX + barW, ry + 25, 0xFF1E293B);
+                    graphics.fill(barX, ry + 23, barX + Math.max(2, Math.round(barW * frac)), ry + 25, ledColor);
+                } else {
+                    graphics.drawString(this.font, Component.literal("Operacional"), slotX + 24, ry + 14, COLOR_TEXT_OK, false);
+                }
+
+                // Inline Remove / Cancel action pill
+                int btnX = slotX + slotW - 28;
+                int btnY = ry + 6;
+                boolean btnHover = mouseX >= btnX && mouseX < btnX + 26 && mouseY >= btnY && mouseY < btnY + 15;
+                graphics.fill(btnX, btnY, btnX + 26, btnY + 15, btnHover ? 0xFF5A242B : 0xFF331B20);
+                graphics.renderOutline(btnX, btnY, 26, 15, btnHover ? COLOR_TEXT_ERROR : 0xFF6B323A);
+                graphics.drawCenteredString(this.font, Component.literal(slot.isWorkInProgress() ? "X" : "Rem"), btnX + 13, btnY + 4, COLOR_TEXT_PRIMARY);
+            }
+        }
+        graphics.drawString(this.font, Component.literal("Espalhamento 3D na Reforma"), cx + 6, cy + UPG_SLOTS_H - 13, 0xFF5D7288, false);
+
+        // 3. Right Column — Diagnostics, Interlocks & Lateral Perimeter I/O Ports
+        int rx = x + UPG_DIAG_X;
+        int ry = y + UPG_DIAG_Y;
+        graphics.fill(rx, ry, rx + UPG_DIAG_W, ry + UPG_DIAG_H, COLOR_BG_SECTION);
+        graphics.renderOutline(rx, ry, UPG_DIAG_W, UPG_DIAG_H, COLOR_BORDER_SECTION);
+        graphics.drawString(this.font, Component.literal("DIAGNÓSTICO"), rx + 5, ry + 6, COLOR_TEXT_HEADER, false);
+        graphics.fill(rx + 4, ry + 17, rx + UPG_DIAG_W - 4, ry + 18, COLOR_BORDER_SECTION);
+
+        int dy = ry + 22;
+        int freq = be.getPadFrequency();
+        String porteLine = freq > 0 ? ("Porte: " + size.getSerializedName() + " #" + freq) : ("Porte: " + size.getSerializedName());
+        graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(porteLine, UPG_DIAG_W - 10)), rx + 5, dy, COLOR_TEXT_PRIMARY, false);
+        dy += 10;
+        graphics.drawString(this.font, Component.literal("Teto: " + PlatformUpgradeTier.byLevel(maxTierLevel).displayLabel()), rx + 5, dy, COLOR_TEXT_AMBER, false);
+        dy += 14;
+
+        graphics.drawString(this.font, Component.literal("INTERLOCKS"), rx + 5, dy, COLOR_TEXT_HEADER, false);
+        dy += 10;
+        boolean fuelBlocked = be.hasAnyPropellantLoaded();
+        graphics.drawString(this.font, Component.literal(fuelBlocked ? "Fuel: TRAVA" : "Fuel: OK"), rx + 5, dy, fuelBlocked ? COLOR_TEXT_ERROR : COLOR_TEXT_OK, false);
+        dy += 10;
+        boolean workBlocksT0 = be.hasBlockingUpgradeConstruction();
+        graphics.drawString(this.font, Component.literal(workBlocksT0 ? "T-0: OBRA!" : "T-0: LIVRE"), rx + 5, dy, workBlocksT0 ? COLOR_TEXT_WARN : COLOR_TEXT_OK, false);
+        dy += 14;
+
+        graphics.drawString(this.font, Component.literal("BUFFERS"), rx + 5, dy, COLOR_TEXT_HEADER, false);
+        dy += 10;
+        long waterB = be.getWaterDelugeDroplets() / 81_000L;
+        long waterCapB = be.getWaterDelugeCapacityDroplets() / 81_000L;
+        int waterColor = (!be.isHorizontalAssemblyPad() && !be.hasSufficientDelugeWater()) ? COLOR_TEXT_AMBER : 0xFF60A5FA;
+        graphics.drawString(this.font, Component.literal("Água: " + waterB + "/" + waterCapB + "B"), rx + 5, dy, waterColor, false);
+        dy += 10;
+        long treCap = be.getPlatformEnergyCapacity();
+        String treText = treCap > 0L ? (be.getPlatformEnergy() / 1000L) + "/" + (treCap / 1000L) + "k" : "Sem Mod.";
+        graphics.drawString(this.font, Component.literal("TRE: " + treText), rx + 5, dy, COLOR_TEXT_AMBER, false);
+        dy += 14;
+
+        graphics.drawString(this.font, Component.literal("PORTAS I/O"), rx + 5, dy, COLOR_TEXT_HEADER, false);
+        dy += 11;
+        this.drawIoPortLegendRow(graphics, rx + 5, dy, PlatformIoPortType.WATER, "Azul: Água");
+        dy += 11;
+        this.drawIoPortLegendRow(graphics, rx + 5, dy, PlatformIoPortType.PROPELLANT, "Lar.: Fuel/O2");
+        dy += 11;
+        this.drawIoPortLegendRow(graphics, rx + 5, dy, PlatformIoPortType.ENERGY, "Amar.: TRE");
+        dy += 11;
+        this.drawIoPortLegendRow(graphics, rx + 5, dy, PlatformIoPortType.CARGO, "Verde: Carga");
+        dy += 12;
+
+        if (be.isHorizontalAssemblyPad()) {
+            graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth("Hangar 1.5x · Sem T-0", UPG_DIAG_W - 10)), rx + 5, dy, COLOR_TEXT_AMBER, false);
+            dy += 10;
+        } else {
+            var ndt = be.computeNdtWeibullReport();
+            if (ndt.available()) {
+                String ndtLine = String.format(java.util.Locale.ROOT, "NDT T-0: %.1f%% (%.0f%%)", ndt.t0FailureRiskPercent(), ndt.lowestIntegrityPercent());
+                int ndtColor = ndt.t0FailureRiskPercent() < 1.0 ? COLOR_TEXT_OK : COLOR_TEXT_AMBER;
+                graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(ndtLine, UPG_DIAG_W - 10)), rx + 5, dy, ndtColor, false);
+                dy += 10;
+            }
+        }
+        String forecast = be.getTelemetryForecastSummary();
+        if (!forecast.isEmpty() && dy + 10 <= ry + UPG_DIAG_H - 13) {
+            int fColor = be.getTelemetryForecastCategory() > 0 ? COLOR_TEXT_WARN : COLOR_TEXT_BADGE;
+            graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(forecast, UPG_DIAG_W - 10)), rx + 5, dy, fColor, false);
+        }
+
+        graphics.drawString(this.font, Component.literal("0 inputs Terminal"), rx + 5, ry + UPG_DIAG_H - 13, COLOR_TEXT_MUTED, false);
+    }
+
+    private void drawIoPortLegendRow(GuiGraphics graphics, int x, int y, PlatformIoPortType type, String label) {
+        graphics.fill(x, y + 1, x + 6, y + 7, type.argbColor());
+        graphics.drawString(this.font, Component.literal(label), x + 9, y, COLOR_TEXT_PRIMARY, false);
+    }
+
+    private static String shortUpgradeFamilyName(PlatformUpgradeFamily family) {
+        return switch (family) {
+            case ASSEMBLY -> "Montagem";
+            case PROPELLANT -> "Propelente";
+            case SAFETY -> "Segurança";
+            case MAINTENANCE -> "Manutenção";
+            case TELEMETRY -> "Telemetria";
+            case POWER_LOGISTICS -> "Energia/Log.";
+        };
     }
 
     private void renderRemoteTabMode(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
@@ -3731,9 +4126,18 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     ) {
     }
 
+    private record InventoryUpgradeEntry(
+            int invSlot,
+            ItemStack stack,
+            PlatformUpgradeFamily family,
+            PlatformUpgradeTier tier
+    ) {
+    }
+
     private enum FormedTab {
         ASSEMBLY,
         ROCKET,
+        UPGRADES,
         SIMULATION,
         REMOTE
     }

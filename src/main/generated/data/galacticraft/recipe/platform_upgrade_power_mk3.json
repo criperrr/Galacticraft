@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "galacticraft:atomic_battery"
+    },
+    "C": {
+      "item": "galacticraft:superconducting_confinement_coil"
+    },
+    "N": {
+      "item": "galacticraft:compressed_niobium"
+    },
+    "R": {
+      "item": "galacticraft:radioisotope_core"
+    },
+    "U": {
+      "item": "galacticraft:platform_upgrade_power_mk2"
+    }
+  },
+  "pattern": [
+    "CBC",
+    "NUN",
+    "NRN"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:platform_upgrade_power_mk3"
+  }
+}

@@ -47,6 +47,8 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(RoomBreachHighlightPayload.TYPE, RoomBreachHighlightPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(DisasterSyncPayload.TYPE, DisasterSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(DisasterEventVfxPayload.TYPE, DisasterEventVfxPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(FlightOpsSnapshotPayload.TYPE, FlightOpsSnapshotPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenElevatorSelectorPayload.TYPE, OpenElevatorSelectorPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(ControlEntityPayload.TYPE, ControlEntityPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(EjectCanPayload.TYPE, EjectCanPayload.STREAM_CODEC);
@@ -70,6 +72,7 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(DispatchUnmannedRocketPayload.TYPE, DispatchUnmannedRocketPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(UpdateLaunchControllerPayload.TYPE, UpdateLaunchControllerPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(LandingPadTerminalActionPayload.TYPE, LandingPadTerminalActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(VehiclePadTerminalActionPayload.TYPE, VehiclePadTerminalActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SelectPartBuilderConfigPayload.TYPE, SelectPartBuilderConfigPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ResearchTerminalActionPayload.TYPE, ResearchTerminalActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ResearchMachineActionPayload.TYPE, ResearchMachineActionPayload.STREAM_CODEC);
@@ -90,5 +93,7 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(DumpMachineTankPayload.TYPE, DumpMachineTankPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(RcsThrustPayload.TYPE, RcsThrustPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SensorMachineTelemetryProbePayload.TYPE, SensorMachineTelemetryProbePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(FlightOpsActionPayload.TYPE, FlightOpsActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SelectElevatorFloorPayload.TYPE, SelectElevatorFloorPayload.STREAM_CODEC);
     }
 }

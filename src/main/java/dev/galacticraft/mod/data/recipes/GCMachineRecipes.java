@@ -1106,6 +1106,18 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.VEHICLE_PAD_TERMINAL)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('P', GCBlocks.REINFORCED_LAUNCH_PAD)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('C', GCBlocks.ALUMINUM_WIRE)
+                .pattern("SCS")
+                .pattern("PWP")
+                .pattern("SPS")
+                .unlockedBy(getHasName(GCBlocks.REINFORCED_LAUNCH_PAD), has(GCBlocks.REINFORCED_LAUNCH_PAD))
+                .emiDefaultRecipe(true)
+                .save(output);
+
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.AIR_LOCK_FRAME, 4)
                 .define('A', GCItems.COMPRESSED_ALUMINUM)
                 .define('S', GCItems.COMPRESSED_STEEL)

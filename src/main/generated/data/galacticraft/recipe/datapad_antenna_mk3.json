@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "K": {
+      "item": "galacticraft:deep_space_ka_band_feed"
+    },
+    "L": {
+      "item": "galacticraft:laser_comm_transponder"
+    },
+    "N": {
+      "item": "galacticraft:compressed_niobium"
+    },
+    "Q": {
+      "item": "galacticraft:quantum_archive_core"
+    },
+    "U": {
+      "item": "galacticraft:datapad_antenna_mk2"
+    }
+  },
+  "pattern": [
+    " K ",
+    "LUL",
+    "NQN"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:datapad_antenna_mk3"
+  }
+}

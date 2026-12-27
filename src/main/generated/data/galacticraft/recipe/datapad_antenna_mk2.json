@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "P": {
+      "item": "galacticraft:phase_locked_loop_module"
+    },
+    "T": {
+      "item": "galacticraft:telemetry_coprocessor_card"
+    },
+    "U": {
+      "item": "galacticraft:datapad_antenna_mk1"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    " P ",
+    "DUD",
+    "TWT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:datapad_antenna_mk2"
+  }
+}
