@@ -840,25 +840,24 @@ public class LaunchControllerTestSuite implements GalacticraftGameTest {
         }
         helper.assertTrue(droppedGold == 24, "Expected all 24 gold ingots dropped on rocket teardown, got " + droppedGold);
 
-        // Verify multiblock transformation: deck slabs switch to LANDING_PAD = true with proper CORNER/SIDE/CENTER parts
+        // Verify 3D multiblock transformation: deck slabs switch to PLATFORM_PROXY while formed
         BlockPos centerTile = landingPad.getPadCenterPos();
         BlockPos cornerTile = centerTile.offset(-2, 0, -2);
         var centerState = helper.getLevel().getBlockState(centerTile);
         var cornerState = helper.getLevel().getBlockState(cornerTile);
-        helper.assertTrue(centerState.getValue(ReinforcedLaunchPadBlock.LANDING_PAD)
-                        && centerState.getValue(ReinforcedLaunchPadBlock.PART) == ReinforcedLaunchPadBlock.PadPart.CENTER,
-                "Expected center tile transformed to LANDING_PAD=true CENTER on formation, got " + centerState);
-        helper.assertTrue(cornerState.getValue(ReinforcedLaunchPadBlock.LANDING_PAD)
-                        && cornerState.getValue(ReinforcedLaunchPadBlock.PART) == ReinforcedLaunchPadBlock.PadPart.CORNER,
-                "Expected corner tile transformed to LANDING_PAD=true CORNER on formation, got " + cornerState);
+        helper.assertTrue(centerState.is(GCBlocks.PLATFORM_PROXY),
+                "Expected center tile transformed to PLATFORM_PROXY on formation, got " + centerState);
+        helper.assertTrue(cornerState.is(GCBlocks.PLATFORM_PROXY),
+                "Expected corner tile transformed to PLATFORM_PROXY on formation, got " + cornerState);
 
-        // Breaking one ReinforcedLaunchPadBlock tile of the formed deck must cleanly unform the LandingPadTerminal
-        // and revert remaining deck tiles back to LANDING_PAD = false
+        // Breaking one PLATFORM_PROXY tile of the formed deck must cleanly unform the LandingPadTerminal
+        // and restore remaining deck tiles back to ReinforcedLaunchPadBlock with LANDING_PAD = false
         helper.getLevel().setBlockAndUpdate(centerTile, Blocks.AIR.defaultBlockState());
         helper.assertTrue(!landingPad.isPadFormed(), "Expected LandingPadTerminal unformed when a linked deck tile breaks");
         var revertedCorner = helper.getLevel().getBlockState(cornerTile);
-        helper.assertTrue(!revertedCorner.getValue(ReinforcedLaunchPadBlock.LANDING_PAD),
-                "Expected remaining deck tiles reverted to LANDING_PAD=false when pad unforms, got " + revertedCorner);
+        helper.assertTrue(revertedCorner.getBlock() instanceof ReinforcedLaunchPadBlock
+                        && !revertedCorner.getValue(ReinforcedLaunchPadBlock.LANDING_PAD),
+                "Expected remaining deck tiles restored to ReinforcedLaunchPadBlock (LANDING_PAD=false) when pad unforms, got " + revertedCorner);
         helper.succeed();
     }
 
