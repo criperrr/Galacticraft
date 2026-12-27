@@ -144,32 +144,54 @@ class PlatformUpgradeCoreUnitTest {
     }
 
     @Test
-    @DisplayName("All 18 adaptive upgrade runtime JSON models exist and carry emissive_quads")
-    void allEighteenRuntimeUpgradeModelsPresentWithEmissives() throws Exception {
-        int checked = 0;
-        for (PlatformUpgradeFamily family : PlatformUpgradeFamily.values()) {
-            for (PlatformUpgradeTier tier : PlatformUpgradeTier.values()) {
-                String modelKey = family.modelKey(tier);
-                String resourcePath = "/assets/galacticraft/models/platform_runtime/upgrades/" + modelKey + ".json";
-                try (InputStream is = PlatformUpgradeCoreUnitTest.class.getResourceAsStream(resourcePath)) {
-                    assertNotNull(is, "Missing runtime upgrade model JSON at " + resourcePath);
-                    JsonObject root = JsonParser.parseReader(new InputStreamReader(is, StandardCharsets.UTF_8)).getAsJsonObject();
-                    assertEquals(modelKey, root.get("id").getAsString(), "Model id mismatch for " + resourcePath);
-                    JsonArray bones = root.getAsJsonArray("bones");
-                    assertNotNull(bones);
-                    assertFalse(bones.isEmpty(), "Upgrade model has no bones: " + modelKey);
-                    int emissiveCount = 0;
-                    for (JsonElement elem : bones) {
-                        JsonArray em = elem.getAsJsonObject().getAsJsonArray("emissive_quads");
-                        if (em != null) {
-                            emissiveCount += em.size();
+    @DisplayName("All 170 structure-integrated upgrade runtime JSON models exist with valid geometry, emissives and animations")
+    void allStructuralRuntimeUpgradeModelsPresentWithAnimationsAndEmissives() throws Exception {
+        java.util.Set<String> checkedKeys = new java.util.HashSet<>();
+        for (var platformEntry : dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry.all().entrySet()) {
+            for (var famEntry : platformEntry.getValue().entrySet()) {
+                PlatformUpgradeFamily family = famEntry.getKey();
+                var anchor = famEntry.getValue();
+                for (PlatformUpgradeTier tier : PlatformUpgradeTier.values()) {
+                    String modelKey = anchor.resolveModelKey(family, tier);
+                    if (!checkedKeys.add(modelKey)) {
+                        continue;
+                    }
+                    String resourcePath = "/assets/galacticraft/models/platform_runtime/upgrades/" + modelKey + ".json";
+                    try (InputStream is = PlatformUpgradeCoreUnitTest.class.getResourceAsStream(resourcePath)) {
+                        assertNotNull(is, "Missing runtime upgrade model JSON at " + resourcePath);
+                        JsonObject root = JsonParser.parseReader(new InputStreamReader(is, StandardCharsets.UTF_8)).getAsJsonObject();
+                        assertEquals(modelKey, root.get("id").getAsString(), "Model id mismatch for " + resourcePath);
+                        JsonArray bones = root.getAsJsonArray("bones");
+                        assertNotNull(bones);
+                        assertFalse(bones.isEmpty(), "Upgrade model has no bones: " + modelKey);
+                        int opaqueCount = 0;
+                        int emissiveCount = 0;
+                        int animatedBones = 0;
+                        for (JsonElement elem : bones) {
+                            JsonObject bone = elem.getAsJsonObject();
+                            JsonArray op = bone.getAsJsonArray("opaque_quads");
+                            if (op != null) {
+                                opaqueCount += op.size();
+                            }
+                            JsonArray em = bone.getAsJsonArray("emissive_quads");
+                            if (em != null) {
+                                emissiveCount += em.size();
+                            }
+                            JsonArray ap = bone.getAsJsonArray("anim_pos");
+                            JsonArray ar = bone.getAsJsonArray("anim_rot");
+                            if ((ap != null && !ap.isEmpty()) || (ar != null && !ar.isEmpty())) {
+                                animatedBones++;
+                            }
+                        }
+                        assertTrue(opaqueCount > 0, "Expected opaque_quads > 0 in " + modelKey);
+                        if (family == PlatformUpgradeFamily.ASSEMBLY || family == PlatformUpgradeFamily.TELEMETRY) {
+                            assertTrue(emissiveCount > 0, "Expected emissive_quads > 0 in " + modelKey);
+                            assertTrue(animatedBones > 0, "Expected animated structural bones in " + modelKey);
                         }
                     }
-                    assertTrue(emissiveCount > 0, "Expected emissive_quads > 0 in " + modelKey);
-                    checked++;
                 }
             }
         }
-        assertEquals(18, checked);
+        assertEquals(170, checkedKeys.size());
     }
 }

@@ -374,14 +374,19 @@ class PlatformWalkabilityCollisionTest {
         assertEquals(13, anchorsByPlatform.size(), "Expected all 13 platform/pad keys in PlatformUpgradeAnchorRegistry");
 
         ClassLoader cl = PlatformWalkabilityCollisionTest.class.getClassLoader();
+        java.util.Set<String> uniqueModelKeys = new java.util.HashSet<>();
         for (var entry : anchorsByPlatform.entrySet()) {
             String platformKey = entry.getKey();
             assertFalse(entry.getValue().isEmpty(), "Empty anchor map for " + platformKey);
             for (var famEntry : entry.getValue().entrySet()) {
                 var family = famEntry.getKey();
                 var anchor = famEntry.getValue();
+                assertTrue(anchor.structuralOverlay(), "Expected structural overlay anchor for " + platformKey + " / " + family);
+                assertEquals(1.0F, anchor.scale(), 1.0E-5F, "Structural overlay must render at 1:1 platform scale");
                 for (var tier : dev.galacticraft.api.platform.PlatformUpgradeTier.values()) {
                     String modelKey = anchor.resolveModelKey(family, tier);
+                    assertTrue(modelKey.startsWith("struct_" + platformKey + "_"), "Unexpected structural model key: " + modelKey);
+                    uniqueModelKeys.add(modelKey);
                     String resPath = "assets/galacticraft/models/platform_runtime/upgrades/" + modelKey + ".json";
                     assertNotNull(
                             cl.getResource(resPath),
@@ -390,6 +395,7 @@ class PlatformWalkabilityCollisionTest {
                 }
             }
         }
+        assertEquals(170, uniqueModelKeys.size(), "Expected all 170 unique structure-integrated upgrade models");
     }
 
     @Test
