@@ -379,7 +379,7 @@ public final class PlatformCollisionRegistry {
 
     private static final Map<String, ElevatorTrack> ELEVATOR_TRACKS = Map.of(
             "vertical_5x5", new ElevatorTrack(-8.5, 0.875, -6.375, -1.1, 1.1, -1.09375, 1.09375, 30.0,
-                    new double[][]{{0.0, 0.0}, {8.0, 10.5}, {18.0, 17.0625}, {26.0, 5.25}, {30.0, 0.0}}),
+                    new double[][]{{0.0, 0.0}, {8.0, 10.9375}, {18.0, 16.84375}, {26.0, 5.03125}, {30.0, 0.0}}),
             "vertical_7x7", new ElevatorTrack(0.0, 0.875, -9.625, -1.09375, 1.09375, -1.1, 1.1, 30.0,
                     new double[][]{{0.0, 0.0}, {10.0, 23.5625}, {20.0, 26.28125}, {30.0, 0.0}}),
             "vertical_9x9", new ElevatorTrack(-10.375, 0.875, 0.0, -1.1, 1.1, -1.09375, 1.09375, 30.0,
