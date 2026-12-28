@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "galacticraft:compressed_desh"
+    },
+    "F": {
+      "item": "galacticraft:fuel_loader"
+    },
+    "H": {
+      "item": "galacticraft:reinforced_launch_pad"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TWT",
+    "DFD",
+    "HHH"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:campus_lab_kit_se_propellant"
+  }
+}
