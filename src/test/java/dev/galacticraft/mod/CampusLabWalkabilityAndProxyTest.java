@@ -527,4 +527,103 @@ class CampusLabWalkabilityAndProxyTest {
             assertTrue(emissiveQuads >= 40, "Expected full-bright countdown_clock & emitters on telemetry Mk III, got " + emissiveQuads);
         }
     }
+
+    @Test
+    void lightingBreakerPanelsAndCampusLabWallSwitchesAreValidAndZoneIsolated() {
+        List<String> allBasePlatforms = List.of(
+                "vertical_1x1", "vertical_3x3", "vertical_5x5", "vertical_7x7", "vertical_9x9", "vertical_11x11",
+                "horizontal_1x1", "horizontal_3x3",
+                "landing_pad_3x3", "landing_pad_5x5", "landing_pad_7x7",
+                "vehicle_pad_3x3", "vehicle_pad_5x5"
+        );
+        BlockPos padCenter = new BlockPos(100, 64, -40);
+
+        // 1. Every one of the 13 base platforms must export solid clickable central lighting breaker panel voxels
+        for (String modelKey : allBasePlatforms) {
+            List<PlatformCollisionRegistry.CollisionVoxel> voxels = PlatformCollisionRegistry.getByModelKey(modelKey, List.of());
+            Set<BlockPos> solidSet = new HashSet<>(voxels.size());
+            for (PlatformCollisionRegistry.CollisionVoxel v : voxels) {
+                solidSet.add(v.localPos());
+            }
+            List<BlockPos> panelLocals = PlatformCollisionRegistry.getLightingPanelLocalPositions(modelKey, List.of());
+            assertFalse(panelLocals.isEmpty(), "Missing central lighting breaker panel voxels on " + modelKey);
+            for (BlockPos local : panelLocals) {
+                assertTrue(solidSet.contains(local), "Breaker panel voxel must be a solid proxy on " + modelKey + ": " + local);
+                for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
+                    BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, local);
+                    assertTrue(
+                            PlatformCollisionRegistry.isLightingPanel(modelKey, List.of(), facing, padCenter, worldPos),
+                            "isLightingPanel failed on " + modelKey + " facing=" + facing + " local=" + local
+                    );
+                }
+            }
+        }
+
+        // 2. Every Campus Lab must export solid wall light switches disjoint from the Cleanroom door buttons
+        for (CampusLabType lab : CampusLabType.values()) {
+            PlatformCollisionRegistry.CampusLabCollisionMap map = PlatformCollisionRegistry.getCampusLab(lab);
+            Set<BlockPos> solidSet = new HashSet<>(map.voxels().size());
+            for (PlatformCollisionRegistry.CollisionVoxel v : map.voxels()) {
+                solidSet.add(v.localPos());
+            }
+            assertFalse(map.lightSwitchVoxels().isEmpty(), "Campus lab missing physical wall light switches: " + lab.modelKey());
+            var expectedZone = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.forCampusLab(lab);
+            for (BlockPos swLocal : map.lightSwitchVoxels()) {
+                assertTrue(solidSet.contains(swLocal), "Light switch voxel must sit on a solid proxy: " + lab.modelKey() + " @ " + swLocal);
+                for (PlatformCollisionRegistry.CampusLabDoorSpec door : map.doors()) {
+                    assertFalse(
+                            door.buttonLocalVoxels().contains(swLocal),
+                            "Light switch overlaps Cleanroom door button at " + swLocal
+                    );
+                }
+                for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
+                    BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, swLocal);
+                    assertEquals(
+                            expectedZone,
+                            PlatformCollisionRegistry.resolveLightSwitch("vertical_11x11", List.of(), facing, padCenter, worldPos, lab.bitMask()),
+                            "resolveLightSwitch mismatch on " + lab.modelKey() + " facing=" + facing
+                    );
+                }
+            }
+
+            // Verify disabling only this lab's zone zeroes lab-only light emitters without affecting base deck lights
+            BlockPos labOnlyLight = map.lights().stream()
+                    .map(PlatformCollisionRegistry.LightVoxel::localPos)
+                    .filter(p -> PlatformCollisionRegistry.getLightLevelByModelKey("vertical_11x11", List.of(), p) == 0)
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("Expected lab-only light voxel on " + lab.modelKey()));
+            int allOn = PlatformCollisionRegistry.getEffectiveLightLevel(
+                    "vertical_11x11", List.of(), lab.bitMask(), List.of(), labOnlyLight,
+                    dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK
+            );
+            int labOff = PlatformCollisionRegistry.getEffectiveLightLevel(
+                    "vertical_11x11", List.of(), lab.bitMask(), List.of(), labOnlyLight,
+                    expectedZone.withEnabled(dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK, false)
+            );
+            assertTrue(allOn >= 10, "Expected lab light >= 10 when ON for " + lab.modelKey() + ", got " + allOn);
+            assertEquals(0, labOff, "Expected lab light == 0 when zone toggled OFF for " + lab.modelKey());
+        }
+
+        // 3. Verify Deck vs Tower zone separation on V11x11 and Auto-Night daytime masking
+        assertTrue(PlatformCollisionRegistry.hasTowerLights("vertical_11x11", List.of()), "V11x11 must expose upper tower lighting zone");
+        assertFalse(PlatformCollisionRegistry.hasTowerLights("landing_pad_3x3", List.of()), "Flat landing pad should not expose tower lighting zone");
+        BlockPos deckLight = PlatformCollisionRegistry.getLightsByModelKey("vertical_11x11", List.of()).stream()
+                .map(PlatformCollisionRegistry.LightVoxel::localPos)
+                .filter(p -> p.getY() < dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER_MIN_LOCAL_Y)
+                .findFirst().orElseThrow();
+        BlockPos towerLight = PlatformCollisionRegistry.getLightsByModelKey("vertical_11x11", List.of()).stream()
+                .map(PlatformCollisionRegistry.LightVoxel::localPos)
+                .filter(p -> p.getY() >= dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER_MIN_LOCAL_Y)
+                .findFirst().orElseThrow();
+        int deckOnlyMask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK.bit();
+        assertTrue(PlatformCollisionRegistry.getEffectiveLightLevel("vertical_11x11", List.of(), 0, List.of(), deckLight, deckOnlyMask) > 0);
+        assertEquals(0, PlatformCollisionRegistry.getEffectiveLightLevel("vertical_11x11", List.of(), 0, List.of(), towerLight, deckOnlyMask));
+
+        int autoDayMask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.computeEffectiveMask(
+                dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK, true, false
+        );
+        assertFalse(dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK.isEnabledIn(autoDayMask));
+        assertFalse(dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER.isEnabledIn(autoDayMask));
+        assertTrue(dev.galacticraft.mod.content.block.platform.PlatformLightingZone.LAB_NW.isEnabledIn(autoDayMask));
+    }
 }
