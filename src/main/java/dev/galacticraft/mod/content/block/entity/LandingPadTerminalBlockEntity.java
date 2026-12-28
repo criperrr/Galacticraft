@@ -143,7 +143,7 @@ import java.util.UUID;
  */
 @SuppressWarnings("UnstableApiUsage")
 public class LandingPadTerminalBlockEntity extends BlockEntity
-        implements PlatformCollisionHost, PlatformDefenseHost, ModularPadHost, ExtendedScreenHandlerFactory<BlockPos> {
+        implements PlatformCollisionHost, dev.galacticraft.mod.content.block.platform.PlatformLightingHost, PlatformDefenseHost, ModularPadHost, ExtendedScreenHandlerFactory<BlockPos> {
     public static final int LAUNCH_COUNTDOWN_TOTAL_TICKS = HangarTerminalBlockEntity.LAUNCH_COUNTDOWN_TOTAL_TICKS;
     public static final int THRUST_BUILDUP_START_TICKS = HangarTerminalBlockEntity.THRUST_BUILDUP_START_TICKS;
     public static final int MAX_UPGRADE_SLOTS = 2;
@@ -174,6 +174,9 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     private static final String TAG_AUTONOMOUS_CTRL_POS = "AutonomousCtrlPos";
     private static final String TAG_TELEMETRY_FORECAST = "TelemetryForecast";
     private static final String TAG_TELEMETRY_FORECAST_CAT = "TelemetryForecastCat";
+    private static final String TAG_LIGHTING_ZONE_MASK = "LightingZoneMask";
+    private static final String TAG_LIGHTING_AUTO_NIGHT = "LightingAutoNight";
+    private static final String TAG_LIGHTING_AUTO_NIGHT_DARK = "LightingAutoNightDark";
 
     private String padName = "";
     private int padFrequency = LaunchFrequencySavedData.UNSET_FREQUENCY;
@@ -183,6 +186,9 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     private BlockPos padCenterOffset = new BlockPos(0, 0, -3);
     private int deckWidthX = PlatformSize.SIZE_3X3.padDeckWidth();
     private int deckDepthZ = PlatformSize.SIZE_3X3.padDeckWidth();
+    private int lightingZoneMask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+    private boolean lightingAutoNight = false;
+    private boolean lightingAutoNightDark = true;
     private final List<BlockPos> linkedPadTiles = new ArrayList<>();
     private final Long2ObjectOpenHashMap<BlockState> savedBlocks = new Long2ObjectOpenHashMap<>();
     private final List<BlockPos> activeProxies = new ArrayList<>();
@@ -795,7 +801,130 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
 
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
+        if (!this.formed || this.tearingDown) {
+            return InteractionResult.PASS;
+        }
+        String collisionKey = this.getCollisionModelKey();
+        if (collisionKey == null) {
+            return InteractionResult.PASS;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        List<PlatformBlueprint.IoPort> ioPorts = this.getIoPorts();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingZone switchZone = PlatformCollisionRegistry.resolveLightSwitch(
+                collisionKey,
+                ioPorts,
+                facing,
+                padCenter,
+                proxyPos,
+                0
+        );
+        if (switchZone != null) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            this.toggleLightingZone(switchZone, player);
+            return InteractionResult.CONSUME;
+        }
+        if (PlatformCollisionRegistry.isLightingPanel(collisionKey, ioPorts, facing, padCenter, proxyPos)) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            if (player.isShiftKeyDown()) {
+                boolean anyOn = (this.lightingZoneMask & this.getAvailableLightingZoneMask()) != 0;
+                this.setLightingAll(!anyOn, player);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                this.refreshAutoNightDarkState();
+                dev.galacticraft.mod.content.block.platform.PlatformLightingHost.openBreakerPanel(serverPlayer, this.worldPosition, this);
+            }
+            return InteractionResult.CONSUME;
+        }
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean isPlatformFormed() {
+        return this.formed && !this.tearingDown;
+    }
+
+    @Override
+    public @NotNull String getPlatformModelKey() {
+        String key = this.getCollisionModelKey();
+        return key != null ? key : "landing_pad_3x3";
+    }
+
+    @Override
+    public @NotNull Direction getPlatformFacing() {
+        return this.getPadFacing();
+    }
+
+    @Override
+    public int getLightingZoneMask() {
+        return this.lightingZoneMask;
+    }
+
+    @Override
+    public boolean isLightingAutoNight() {
+        return this.lightingAutoNight;
+    }
+
+    @Override
+    public boolean isLightingAutoNightDark() {
+        return this.lightingAutoNightDark;
+    }
+
+    @Override
+    public int getAvailableLightingZoneMask() {
+        int mask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK.bit();
+        String key = this.getCollisionModelKey();
+        if (key != null && PlatformCollisionRegistry.hasTowerLights(key, this.getIoPorts())) {
+            mask |= dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER.bit();
+        }
+        return mask;
+    }
+
+    private void refreshAutoNightDarkState() {
+        if (this.level != null && !this.level.isClientSide) {
+            this.lightingAutoNightDark = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(this.level);
+        }
+    }
+
+    @Override
+    public boolean toggleLightingZone(@NotNull dev.galacticraft.mod.content.block.platform.PlatformLightingZone zone, @Nullable Player player) {
+        this.lightingZoneMask = zone.toggleIn(this.lightingZoneMask);
+        boolean enabled = zone.isEnabledIn(this.lightingZoneMask);
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, enabled);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyZoneState(player, zone, enabled);
+        return enabled;
+    }
+
+    @Override
+    public void setLightingAll(boolean on, @Nullable Player player) {
+        this.lightingZoneMask = on ? dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK : 0;
+        if (on && this.lightingAutoNight) {
+            this.lightingAutoNight = false;
+        }
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, on);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyAllState(player, on);
+    }
+
+    @Override
+    public void setLightingAutoNight(boolean autoNight, @Nullable Player player) {
+        this.lightingAutoNight = autoNight;
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, autoNight);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyAutoNightState(player, autoNight);
     }
 
     @Override
@@ -1009,7 +1138,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                     ioPorts,
                     0,
                     this.upgradeSlots,
-                    localPos
+                    localPos,
+                    this.getEffectiveLightingZoneMask()
             );
             if (current.getValue(dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.LIGHT_LEVEL) != targetLight) {
                 this.level.setBlock(
@@ -2195,6 +2325,15 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (be.formed && !be.proxyLightsSynced) {
             be.syncPlatformProxyLights();
         }
+        if (be.formed && be.lightingAutoNight && ((serverLevel.getGameTime() + pos.asLong()) % 20L) == 0L) {
+            boolean darkNow = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(serverLevel);
+            if (darkNow != be.lightingAutoNightDark) {
+                be.lightingAutoNightDark = darkNow;
+                be.syncPlatformProxyLights();
+                be.setChanged();
+                be.sync();
+            }
+        }
         if (be.formed && (be.padFrequency <= LaunchFrequencySavedData.UNSET_FREQUENCY || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L)) {
             be.ensurePadRegistered(serverLevel);
             PlatformDefenseRegistry.register(serverLevel, pos);
@@ -2325,6 +2464,11 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         tag.putLong(TAG_PAD_CENTER_OFFSET, this.padCenterOffset.asLong());
         tag.putInt(TAG_DECK_WIDTH_X, this.getDeckWidthX());
         tag.putInt(TAG_DECK_DEPTH_Z, this.getDeckDepthZ());
+        tag.putInt(TAG_LIGHTING_ZONE_MASK, this.lightingZoneMask);
+        if (this.lightingAutoNight) {
+            tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT, true);
+        }
+        tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK, this.lightingAutoNightDark);
         if (!this.linkedPadTiles.isEmpty()) {
             long[] arr = new long[this.linkedPadTiles.size()];
             for (int i = 0; i < arr.length; i++) {
@@ -2461,6 +2605,11 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         this.deckDepthZ = tag.contains(TAG_DECK_DEPTH_Z, Tag.TAG_INT)
                 ? Math.max(3, tag.getInt(TAG_DECK_DEPTH_Z))
                 : this.padSize.padDeckWidth();
+        this.lightingZoneMask = tag.contains(TAG_LIGHTING_ZONE_MASK, Tag.TAG_INT)
+                ? (tag.getInt(TAG_LIGHTING_ZONE_MASK) & dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK)
+                : dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+        this.lightingAutoNight = tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT);
+        this.lightingAutoNightDark = !tag.contains(TAG_LIGHTING_AUTO_NIGHT_DARK, Tag.TAG_BYTE) || tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK);
         this.linkedPadTiles.clear();
         if (tag.contains(TAG_LINKED_TILES, Tag.TAG_LONG_ARRAY)) {
             for (long packed : tag.getLongArray(TAG_LINKED_TILES)) {

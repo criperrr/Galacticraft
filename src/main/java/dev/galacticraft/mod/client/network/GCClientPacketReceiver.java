@@ -50,6 +50,7 @@ public class GCClientPacketReceiver {
         register(DisasterEventVfxPayload.TYPE);
         register(FlightOpsSnapshotPayload.TYPE);
         register(OpenElevatorSelectorPayload.TYPE);
+        register(OpenPlatformLightingPanelPayload.TYPE);
     }
 
     public static <P extends S2CPayload> void register(CustomPacketPayload.Type<P> type) {

@@ -32,6 +32,7 @@ import dev.galacticraft.api.platform.PlatformType;
 import dev.galacticraft.mod.Constant;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -191,7 +192,9 @@ public final class PlatformCollisionRegistry {
             List<CampusLabDoorSpec> doors,
             Long2ObjectOpenHashMap<CampusLabDoorSpec> doorButtonByVoxel,
             List<LightVoxel> lights,
-            Long2IntOpenHashMap lightByLocalPos
+            Long2IntOpenHashMap lightByLocalPos,
+            List<BlockPos> lightSwitchVoxels,
+            Long2ObjectOpenHashMap<PlatformLightingZone> lightSwitchByVoxel
     ) {
         static CampusLabCollisionMap empty(CampusLabType lab) {
             return new CampusLabCollisionMap(
@@ -208,7 +211,9 @@ public final class PlatformCollisionRegistry {
                     List.of(),
                     new Long2ObjectOpenHashMap<>(0),
                     List.of(),
-                    emptyLightMap()
+                    emptyLightMap(),
+                    List.of(),
+                    new Long2ObjectOpenHashMap<>(0)
             );
         }
 
@@ -238,7 +243,11 @@ public final class PlatformCollisionRegistry {
             @Nullable ElevatorTrack elevatorTrack,
             @Nullable CrewBridgeSpec crewBridgeSpec,
             List<LightVoxel> lights,
-            Long2IntOpenHashMap lightByLocalPos
+            Long2IntOpenHashMap lightByLocalPos,
+            boolean hasTowerLights,
+            List<BlockPos> lightingPanelLocalPositions,
+            LongOpenHashSet lightingPanelVoxels,
+            Long2ObjectOpenHashMap<PlatformLightingZone> lightSwitchByVoxel
     ) {
         static final CollisionMap EMPTY = new CollisionMap(
                 List.of(),
@@ -249,7 +258,11 @@ public final class PlatformCollisionRegistry {
                 null,
                 null,
                 List.of(),
-                emptyLightMap()
+                emptyLightMap(),
+                false,
+                List.of(),
+                new LongOpenHashSet(0),
+                new Long2ObjectOpenHashMap<>(0)
         );
 
         Long2ObjectOpenHashMap<VoxelShape> shapesFor(Direction facing) {
@@ -874,8 +887,7 @@ public final class PlatformCollisionRegistry {
 
     /**
      * Computes the combined real block light emission (0..15) for a platform proxy at {@code localPos},
-     * taking the maximum across the base platform, active Campus Labs (for {@code vertical_11x11}),
-     * and all operational structural upgrades.
+     * assuming all lighting zones are enabled.
      */
     public static int getEffectiveLightLevel(
             String platformModelKey,
@@ -884,14 +896,37 @@ public final class PlatformCollisionRegistry {
             @Nullable List<PlatformUpgradeSlotState> slots,
             BlockPos localPos
     ) {
-        if (platformModelKey == null || localPos == null) {
+        return getEffectiveLightLevel(platformModelKey, ioPorts, activeLabMask, slots, localPos, PlatformLightingZone.ALL_MASK);
+    }
+
+    /**
+     * Computes the combined real block light emission (0..15) for a platform proxy at {@code localPos},
+     * taking the maximum across enabled lighting zones (deck, tower/upper gantry, active Campus Labs,
+     * and operational structural upgrades).
+     */
+    public static int getEffectiveLightLevel(
+            String platformModelKey,
+            List<PlatformBlueprint.IoPort> ioPorts,
+            int activeLabMask,
+            @Nullable List<PlatformUpgradeSlotState> slots,
+            BlockPos localPos,
+            int effectiveLightingZoneMask
+    ) {
+        if (platformModelKey == null || localPos == null || effectiveLightingZoneMask == 0) {
             return 0;
         }
         long key = localPos.asLong();
-        int best = getCollisionMapByKey(platformModelKey, ioPorts).lightByLocalPos().get(key);
+        CollisionMap baseMap = getCollisionMapByKey(platformModelKey, ioPorts);
+        boolean useTowerZone = baseMap.hasTowerLights() && localPos.getY() >= PlatformLightingZone.TOWER_MIN_LOCAL_Y;
+        boolean baseZoneLit = useTowerZone
+                ? PlatformLightingZone.TOWER.isEnabledIn(effectiveLightingZoneMask)
+                : PlatformLightingZone.DECK.isEnabledIn(effectiveLightingZoneMask);
+
+        int best = baseZoneLit ? baseMap.lightByLocalPos().get(key) : 0;
         if (activeLabMask != 0 && "vertical_11x11".equals(platformModelKey)) {
             for (CampusLabType lab : CampusLabType.values()) {
-                if (lab.isActiveIn(activeLabMask)) {
+                if (lab.isActiveIn(activeLabMask)
+                        && PlatformLightingZone.forCampusLab(lab).isEnabledIn(effectiveLightingZoneMask)) {
                     int lvl = getCampusLab(lab).lightByLocalPos().get(key);
                     if (lvl > best) {
                         best = lvl;
@@ -899,7 +934,7 @@ public final class PlatformCollisionRegistry {
                 }
             }
         }
-        if (slots != null && !slots.isEmpty()) {
+        if (baseZoneLit && slots != null && !slots.isEmpty()) {
             for (int i = 0; i < slots.size(); i++) {
                 PlatformUpgradeSlotState slot = slots.get(i);
                 if (slot == null || !slot.isOperational() || slot.family() == null || slot.tier() == null) {
@@ -916,6 +951,75 @@ public final class PlatformCollisionRegistry {
             }
         }
         return best;
+    }
+
+    public static boolean hasTowerLights(String modelKey, List<PlatformBlueprint.IoPort> ioPorts) {
+        if (modelKey == null) {
+            return false;
+        }
+        return getCollisionMapByKey(modelKey, ioPorts).hasTowerLights();
+    }
+
+    public static List<BlockPos> getLightingPanelLocalPositions(String modelKey, List<PlatformBlueprint.IoPort> ioPorts) {
+        if (modelKey == null) {
+            return List.of();
+        }
+        return getCollisionMapByKey(modelKey, ioPorts).lightingPanelLocalPositions();
+    }
+
+    /**
+     * Returns {@code true} if {@code proxyPos} belongs to the platform's central lighting breaker cabinet.
+     */
+    public static boolean isLightingPanel(
+            String modelKey,
+            List<PlatformBlueprint.IoPort> ioPorts,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos proxyPos
+    ) {
+        if (modelKey == null || padCenter == null || proxyPos == null) {
+            return false;
+        }
+        CollisionMap map = getCollisionMapByKey(modelKey, ioPorts);
+        if (map.lightingPanelVoxels().isEmpty()) {
+            return false;
+        }
+        return map.lightingPanelVoxels().contains(toLocalKey(facing, padCenter, proxyPos));
+    }
+
+    /**
+     * Resolves which lighting zone (if any) is toggled by a physical wall light switch at {@code proxyPos},
+     * checking both base platform switches and active Campus Lab switches.
+     */
+    public static @Nullable PlatformLightingZone resolveLightSwitch(
+            String modelKey,
+            List<PlatformBlueprint.IoPort> ioPorts,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos proxyPos,
+            int activeLabMask
+    ) {
+        if (modelKey == null || padCenter == null || proxyPos == null) {
+            return null;
+        }
+        long localKey = toLocalKey(facing, padCenter, proxyPos);
+        CollisionMap baseMap = getCollisionMapByKey(modelKey, ioPorts);
+        PlatformLightingZone baseZone = baseMap.lightSwitchByVoxel().get(localKey);
+        if (baseZone != null) {
+            return baseZone;
+        }
+        if (activeLabMask != 0 && "vertical_11x11".equals(modelKey)) {
+            for (CampusLabType lab : CampusLabType.values()) {
+                if (!lab.isActiveIn(activeLabMask)) {
+                    continue;
+                }
+                PlatformLightingZone labZone = getCampusLab(lab).lightSwitchByVoxel().get(localKey);
+                if (labZone != null) {
+                    return labZone;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -1333,7 +1437,32 @@ public final class PlatformCollisionRegistry {
                 CrewBridgeSpec crewBridgeSpec = parseCrewBridgeSpec(root.getAsJsonObject("crew_bridge"));
                 Long2IntOpenHashMap lightMap = emptyLightMap();
                 List<LightVoxel> lightList = parseLights(root.getAsJsonArray("lights"), reservedOutwardIoCells, lightMap);
-                return new CollisionMap(List.copyOf(result), northMap, eastMap, southMap, westMap, elevatorTrack, crewBridgeSpec, lightList, lightMap);
+                boolean hasTowerLights = false;
+                for (LightVoxel lv : lightList) {
+                    if (lv.localPos().getY() >= PlatformLightingZone.TOWER_MIN_LOCAL_Y) {
+                        hasTowerLights = true;
+                        break;
+                    }
+                }
+                LongOpenHashSet panelVoxelSet = new LongOpenHashSet();
+                List<BlockPos> panelPositions = parseLocalPosList(root.getAsJsonArray("lighting_panel_voxels"), reservedOutwardIoCells, panelVoxelSet);
+                Long2ObjectOpenHashMap<PlatformLightingZone> switchByVoxel = new Long2ObjectOpenHashMap<>();
+                parseLightSwitches(root.getAsJsonArray("light_switches"), reservedOutwardIoCells, switchByVoxel);
+                return new CollisionMap(
+                        List.copyOf(result),
+                        northMap,
+                        eastMap,
+                        southMap,
+                        westMap,
+                        elevatorTrack,
+                        crewBridgeSpec,
+                        lightList,
+                        lightMap,
+                        hasTowerLights,
+                        panelPositions,
+                        panelVoxelSet,
+                        switchByVoxel
+                );
             }
         } catch (Exception e) {
             Constant.LOGGER.error("Failed to load platform collision voxel map '{}'", resourcePath, e);
@@ -1717,6 +1846,8 @@ public final class PlatformCollisionRegistry {
 
                 Long2IntOpenHashMap lightMap = emptyLightMap();
                 List<LightVoxel> lightList = parseLights(root.getAsJsonArray("lights"), null, lightMap);
+                Long2ObjectOpenHashMap<PlatformLightingZone> labSwitchByVoxel = new Long2ObjectOpenHashMap<>();
+                List<BlockPos> labSwitchVoxels = parseLightSwitches(root.getAsJsonArray("light_switches"), null, labSwitchByVoxel);
 
                 return new CampusLabCollisionMap(
                         lab,
@@ -1732,7 +1863,9 @@ public final class PlatformCollisionRegistry {
                         List.copyOf(doors),
                         doorButtonByVoxel,
                         lightList,
-                        lightMap
+                        lightMap,
+                        labSwitchVoxels,
+                        labSwitchByVoxel
                 );
             }
         } catch (Exception e) {
@@ -1839,6 +1972,80 @@ public final class PlatformCollisionRegistry {
                 outMap.put(key, lvl);
             }
             out.add(new LightVoxel(new BlockPos(x, y, z), lvl));
+        }
+        return List.copyOf(out);
+    }
+
+    private static List<BlockPos> parseLocalPosList(
+            @Nullable JsonArray arr,
+            @Nullable LongOpenHashSet excludedKeys,
+            LongOpenHashSet outSet
+    ) {
+        if (arr == null || arr.isEmpty()) {
+            return List.of();
+        }
+        List<BlockPos> out = new ArrayList<>(arr.size());
+        for (JsonElement elem : arr) {
+            if (!elem.isJsonArray()) {
+                continue;
+            }
+            JsonArray row = elem.getAsJsonArray();
+            if (row.size() < 3) {
+                continue;
+            }
+            int x = row.get(0).getAsInt();
+            int y = row.get(1).getAsInt();
+            int z = row.get(2).getAsInt();
+            long key = BlockPos.asLong(x, y, z);
+            if (excludedKeys != null && excludedKeys.contains(key)) {
+                continue;
+            }
+            if (outSet.add(key)) {
+                out.add(new BlockPos(x, y, z));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static List<BlockPos> parseLightSwitches(
+            @Nullable JsonArray switchesArr,
+            @Nullable LongOpenHashSet excludedKeys,
+            Long2ObjectOpenHashMap<PlatformLightingZone> outMap
+    ) {
+        if (switchesArr == null || switchesArr.isEmpty()) {
+            return List.of();
+        }
+        List<BlockPos> out = new ArrayList<>();
+        for (JsonElement elem : switchesArr) {
+            if (!elem.isJsonObject()) {
+                continue;
+            }
+            JsonObject swObj = elem.getAsJsonObject();
+            String zoneId = swObj.has("zone") ? swObj.get("zone").getAsString() : "";
+            PlatformLightingZone zone = PlatformLightingZone.byId(zoneId);
+            if (zone == null || !swObj.has("voxels") || !swObj.get("voxels").isJsonArray()) {
+                continue;
+            }
+            for (JsonElement ve : swObj.getAsJsonArray("voxels")) {
+                if (!ve.isJsonArray()) {
+                    continue;
+                }
+                JsonArray row = ve.getAsJsonArray();
+                if (row.size() < 3) {
+                    continue;
+                }
+                int x = row.get(0).getAsInt();
+                int y = row.get(1).getAsInt();
+                int z = row.get(2).getAsInt();
+                long key = BlockPos.asLong(x, y, z);
+                if (excludedKeys != null && excludedKeys.contains(key)) {
+                    continue;
+                }
+                if (!outMap.containsKey(key)) {
+                    outMap.put(key, zone);
+                    out.add(new BlockPos(x, y, z));
+                }
+            }
         }
         return List.copyOf(out);
     }

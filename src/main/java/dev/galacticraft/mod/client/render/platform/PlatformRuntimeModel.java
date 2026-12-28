@@ -58,6 +58,8 @@ public final class PlatformRuntimeModel {
     private final int[][] childBoneIndices;
     private final boolean hasTranslucentQuads;
     private final boolean hasEmissiveQuads;
+    private final boolean hasLowFloodQuads;
+    private final boolean hasHighFloodQuads;
     private final int totalQuadCount;
 
     public PlatformRuntimeModel(
@@ -114,6 +116,8 @@ public final class PlatformRuntimeModel {
 
         boolean translucent = false;
         boolean emissive = false;
+        boolean lowFlood = false;
+        boolean highFlood = false;
         int quads = 0;
         for (int i = 0; i < count; i++) {
             int parentIdx = parentIndices[i];
@@ -123,12 +127,19 @@ public final class PlatformRuntimeModel {
                 childrenLists.get(parentIdx).add(i);
             }
             Bone bone = this.bones[i];
-            quads += bone.opaqueQuadCount() + bone.translucentQuadCount() + bone.emissiveQuadCount();
+            quads += bone.opaqueQuadCount() + bone.translucentQuadCount() + bone.emissiveQuadCount()
+                    + bone.lowFloodQuadCount() + bone.highFloodQuadCount();
             if (bone.translucentQuads.length > 0) {
                 translucent = true;
             }
             if (bone.emissiveQuads.length > 0) {
                 emissive = true;
+            }
+            if (bone.lowFloodQuads.length > 0) {
+                lowFlood = true;
+            }
+            if (bone.highFloodQuads.length > 0) {
+                highFlood = true;
             }
         }
 
@@ -139,6 +150,8 @@ public final class PlatformRuntimeModel {
         }
         this.hasTranslucentQuads = translucent;
         this.hasEmissiveQuads = emissive;
+        this.hasLowFloodQuads = lowFlood;
+        this.hasHighFloodQuads = highFlood;
         this.totalQuadCount = quads;
     }
 
@@ -193,6 +206,14 @@ public final class PlatformRuntimeModel {
         return this.hasEmissiveQuads;
     }
 
+    public boolean hasLowFloodQuads() {
+        return this.hasLowFloodQuads;
+    }
+
+    public boolean hasHighFloodQuads() {
+        return this.hasHighFloodQuads;
+    }
+
     public int totalQuadCount() {
         return this.totalQuadCount;
     }
@@ -212,6 +233,8 @@ public final class PlatformRuntimeModel {
         public final float[] opaqueQuads;
         public final float[] translucentQuads;
         public final float[] emissiveQuads;
+        public final float[] lowFloodQuads;
+        public final float[] highFloodQuads;
         public final float[] posTimes;
         public final float[] posValues;
         public final float[] rotTimes;
@@ -258,6 +281,30 @@ public final class PlatformRuntimeModel {
                 float[] rotTimes,
                 float[] rotValues
         ) {
+            this(name, parentName, originX, originY, originZ, rotX, rotY, rotZ,
+                    opaqueQuads, translucentQuads, emissiveQuads, EMPTY_FLOATS, EMPTY_FLOATS,
+                    posTimes, posValues, rotTimes, rotValues);
+        }
+
+        public Bone(
+                String name,
+                @Nullable String parentName,
+                float originX,
+                float originY,
+                float originZ,
+                float rotX,
+                float rotY,
+                float rotZ,
+                float[] opaqueQuads,
+                float[] translucentQuads,
+                float[] emissiveQuads,
+                float[] lowFloodQuads,
+                float[] highFloodQuads,
+                float[] posTimes,
+                float[] posValues,
+                float[] rotTimes,
+                float[] rotValues
+        ) {
             this.name = name;
             this.parentName = parentName;
             this.originX = originX;
@@ -269,6 +316,8 @@ public final class PlatformRuntimeModel {
             this.opaqueQuads = opaqueQuads != null ? opaqueQuads : EMPTY_FLOATS;
             this.translucentQuads = translucentQuads != null ? translucentQuads : EMPTY_FLOATS;
             this.emissiveQuads = emissiveQuads != null ? emissiveQuads : EMPTY_FLOATS;
+            this.lowFloodQuads = lowFloodQuads != null ? lowFloodQuads : EMPTY_FLOATS;
+            this.highFloodQuads = highFloodQuads != null ? highFloodQuads : EMPTY_FLOATS;
             this.posTimes = posTimes != null ? posTimes : EMPTY_FLOATS;
             this.posValues = posValues != null ? posValues : EMPTY_FLOATS;
             this.rotTimes = rotTimes != null ? rotTimes : EMPTY_FLOATS;
@@ -289,6 +338,14 @@ public final class PlatformRuntimeModel {
 
         public int emissiveQuadCount() {
             return this.emissiveQuads.length / FLOATS_PER_QUAD;
+        }
+
+        public int lowFloodQuadCount() {
+            return this.lowFloodQuads.length / FLOATS_PER_QUAD;
+        }
+
+        public int highFloodQuadCount() {
+            return this.highFloodQuads.length / FLOATS_PER_QUAD;
         }
 
         /**

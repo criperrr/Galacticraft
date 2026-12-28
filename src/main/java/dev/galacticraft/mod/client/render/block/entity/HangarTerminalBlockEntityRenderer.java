@@ -71,6 +71,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     private static final int PASS_OPAQUE = 0;
     private static final int PASS_TRANSLUCENT = 1;
     private static final int PASS_EMISSIVE = 2;
+    private static final int PASS_FLOOD_LOW = 3;
+    private static final int PASS_FLOOD_HIGH = 4;
     private static final ResourceLocation PORT_INDICATOR_TEXTURE = ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png");
 
     // Pre-allocated render-thread scratch buffers for zero-allocation vertex submission and FK sampling.
@@ -83,6 +85,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     private float cleanroomDoorOpenOverride = Float.NaN;
     private boolean parkSinterRingAtRest = false;
     private boolean suppressLegacyCrewArm = false;
+    private boolean deckFloodLit = true;
+    private boolean towerFloodLit = true;
 
     public HangarTerminalBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -162,6 +166,15 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             poseStack.mulPose(Axis.YP.rotationDegrees(yRotDeg));
         }
 
+        int effectiveLightingMask = blockEntity.getEffectiveLightingZoneMask();
+        boolean deckLit = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK.isEnabledIn(effectiveLightingMask);
+        boolean hasTowerZone = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER.isEnabledIn(blockEntity.getAvailableLightingZoneMask());
+        boolean towerLit = hasTowerZone
+                ? dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER.isEnabledIn(effectiveLightingMask)
+                : deckLit;
+        this.deckFloodLit = deckLit;
+        this.towerFloodLit = towerLit;
+
         this.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, 255, 255, 255, 255, false);
         this.elevatorCabDeltaYOverride = Float.NaN;
         this.suppressLegacyCrewArm = false;
@@ -176,6 +189,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         if (type == PlatformType.VERTICAL && size == PlatformSize.SIZE_11X11) {
             this.renderCampusLabs(blockEntity, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
         }
+        this.deckFloodLit = true;
+        this.towerFloodLit = true;
 
         poseStack.popPose();
     }
@@ -212,9 +227,17 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             if (isCleanroom) {
                 this.cleanroomDoorOpenOverride = blockEntity.getInterpolatedCleanroomDoorOpen(partialTick);
             }
+            boolean prevDeckLit = this.deckFloodLit;
+            boolean prevTowerLit = this.towerFloodLit;
+            boolean labLit = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.forCampusLab(lab)
+                    .isEnabledIn(blockEntity.getEffectiveLightingZoneMask());
+            this.deckFloodLit = labLit;
+            this.towerFloodLit = labLit;
             try {
                 this.renderRuntimeModel(labModel, seconds, poseStack, bufferSource, labLight, 255, 255, 255, 255, false);
             } finally {
+                this.deckFloodLit = prevDeckLit;
+                this.towerFloodLit = prevTowerLit;
                 if (isCleanroom) {
                     this.cleanroomDoorOpenOverride = Float.NaN;
                 }
@@ -407,6 +430,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         float[] quads = switch (pass) {
             case PASS_TRANSLUCENT -> bone.translucentQuads;
             case PASS_EMISSIVE -> bone.emissiveQuads;
+            case PASS_FLOOD_LOW -> bone.lowFloodQuads;
+            case PASS_FLOOD_HIGH -> bone.highFloodQuads;
             default -> bone.opaqueQuads;
         };
         if (quads.length > 0) {
@@ -471,6 +496,32 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             );
             for (int i = 0; i < roots.length; i++) {
                 this.renderBoneTree(model, roots[i], animTime, duration, poseStack, emissiveConsumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, PASS_EMISSIVE, r, g, b, a);
+            }
+        }
+
+        // Pass 4 & 5: Switchable floodlight diffusers (deck/lab vs upper tower/gantry).
+        if (model.hasLowFloodQuads()) {
+            VertexConsumer floodConsumer = bufferSource.getBuffer(
+                    forceTranslucent ? RenderType.entityTranslucent(model.texture()) : RenderType.entityCutoutNoCull(model.texture())
+            );
+            int flLight = this.deckFloodLit ? LightTexture.FULL_BRIGHT : light;
+            int fr = this.deckFloodLit ? r : (r * 92) / 255;
+            int fg = this.deckFloodLit ? g : (g * 98) / 255;
+            int fb = this.deckFloodLit ? b : (b * 110) / 255;
+            for (int i = 0; i < roots.length; i++) {
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, floodConsumer, flLight, OverlayTexture.NO_OVERLAY, PASS_FLOOD_LOW, fr, fg, fb, a);
+            }
+        }
+        if (model.hasHighFloodQuads()) {
+            VertexConsumer floodConsumer = bufferSource.getBuffer(
+                    forceTranslucent ? RenderType.entityTranslucent(model.texture()) : RenderType.entityCutoutNoCull(model.texture())
+            );
+            int flLight = this.towerFloodLit ? LightTexture.FULL_BRIGHT : light;
+            int fr = this.towerFloodLit ? r : (r * 92) / 255;
+            int fg = this.towerFloodLit ? g : (g * 98) / 255;
+            int fb = this.towerFloodLit ? b : (b * 110) / 255;
+            for (int i = 0; i < roots.length; i++) {
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, floodConsumer, flLight, OverlayTexture.NO_OVERLAY, PASS_FLOOD_HIGH, fr, fg, fb, a);
             }
         }
     }
@@ -725,6 +776,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         float[] quads = switch (pass) {
             case PASS_TRANSLUCENT -> bone.translucentQuads;
             case PASS_EMISSIVE -> bone.emissiveQuads;
+            case PASS_FLOOD_LOW -> bone.lowFloodQuads;
+            case PASS_FLOOD_HIGH -> bone.highFloodQuads;
             default -> bone.opaqueQuads;
         };
         if (quads.length > 0) {

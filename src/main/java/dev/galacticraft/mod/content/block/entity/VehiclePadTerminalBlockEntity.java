@@ -116,7 +116,7 @@ import java.util.Set;
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VehiclePadTerminalBlockEntity extends BlockEntity
-        implements PlatformCollisionHost, ExtendedScreenHandlerFactory<BlockPos> {
+        implements PlatformCollisionHost, dev.galacticraft.mod.content.block.platform.PlatformLightingHost, ExtendedScreenHandlerFactory<BlockPos> {
     public static final int MAX_UPGRADE_SLOTS = 2;
     public static final int CARGO_BUFFER_SLOTS = 27;
     public static final long BASE_ENERGY_CAPACITY_GJ = 50_000L;
@@ -146,6 +146,9 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private static final String TAG_REPAIRING_ACTIVE = "RepairingActive";
     private static final String TAG_UNLOADING_ACTIVE = "UnloadingActive";
     private static final String TAG_PAD_FREQUENCY = "PadFrequency";
+    private static final String TAG_LIGHTING_ZONE_MASK = "LightingZoneMask";
+    private static final String TAG_LIGHTING_AUTO_NIGHT = "LightingAutoNight";
+    private static final String TAG_LIGHTING_AUTO_NIGHT_DARK = "LightingAutoNightDark";
 
     private String padName = "";
     private int padFrequency = 0;
@@ -157,6 +160,9 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private final List<BlockPos> activeProxies = new ArrayList<>();
     private final List<BlockPos> activeUpgradeProxies = new ArrayList<>();
     private boolean proxyLightsSynced = false;
+    private int lightingZoneMask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+    private boolean lightingAutoNight = false;
+    private boolean lightingAutoNightDark = true;
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>(MAX_UPGRADE_SLOTS);
     private int installedUpgradeMask = 0;
 
@@ -1010,6 +1016,15 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         if (!be.proxyLightsSynced) {
             be.syncPlatformProxyLights();
         }
+        if (be.lightingAutoNight && ((serverLevel.getGameTime() + pos.asLong()) % 20L) == 0L) {
+            boolean darkNow = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(serverLevel);
+            if (darkNow != be.lightingAutoNightDark) {
+                be.lightingAutoNightDark = darkNow;
+                be.syncPlatformProxyLights();
+                be.setChanged();
+                be.sync();
+            }
+        }
         be.tickVehicleServicing(serverLevel);
     }
 
@@ -1273,7 +1288,125 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
+        if (!this.formed || this.tearingDown) {
+            return InteractionResult.PASS;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        String modelKey = this.padSize.modelKey();
+        List<PlatformBlueprint.IoPort> ioPorts = this.getIoPorts();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingZone switchZone = PlatformCollisionRegistry.resolveLightSwitch(
+                modelKey,
+                ioPorts,
+                facing,
+                padCenter,
+                proxyPos,
+                0
+        );
+        if (switchZone != null) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            this.toggleLightingZone(switchZone, player);
+            return InteractionResult.CONSUME;
+        }
+        if (PlatformCollisionRegistry.isLightingPanel(modelKey, ioPorts, facing, padCenter, proxyPos)) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            if (player.isShiftKeyDown()) {
+                boolean anyOn = (this.lightingZoneMask & this.getAvailableLightingZoneMask()) != 0;
+                this.setLightingAll(!anyOn, player);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                this.refreshAutoNightDarkState();
+                dev.galacticraft.mod.content.block.platform.PlatformLightingHost.openBreakerPanel(serverPlayer, this.worldPosition, this);
+            }
+            return InteractionResult.CONSUME;
+        }
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean isPlatformFormed() {
+        return this.formed && !this.tearingDown;
+    }
+
+    @Override
+    public @NotNull String getPlatformModelKey() {
+        return this.padSize.modelKey();
+    }
+
+    @Override
+    public @NotNull Direction getPlatformFacing() {
+        return this.getPadFacing();
+    }
+
+    @Override
+    public int getLightingZoneMask() {
+        return this.lightingZoneMask;
+    }
+
+    @Override
+    public boolean isLightingAutoNight() {
+        return this.lightingAutoNight;
+    }
+
+    @Override
+    public boolean isLightingAutoNightDark() {
+        return this.lightingAutoNightDark;
+    }
+
+    @Override
+    public int getAvailableLightingZoneMask() {
+        int mask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK.bit();
+        if (PlatformCollisionRegistry.hasTowerLights(this.padSize.modelKey(), this.getIoPorts())) {
+            mask |= dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER.bit();
+        }
+        return mask;
+    }
+
+    private void refreshAutoNightDarkState() {
+        if (this.level != null && !this.level.isClientSide) {
+            this.lightingAutoNightDark = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(this.level);
+        }
+    }
+
+    @Override
+    public boolean toggleLightingZone(@NotNull dev.galacticraft.mod.content.block.platform.PlatformLightingZone zone, @Nullable Player player) {
+        this.lightingZoneMask = zone.toggleIn(this.lightingZoneMask);
+        boolean enabled = zone.isEnabledIn(this.lightingZoneMask);
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, enabled);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyZoneState(player, zone, enabled);
+        return enabled;
+    }
+
+    @Override
+    public void setLightingAll(boolean on, @Nullable Player player) {
+        this.lightingZoneMask = on ? dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK : 0;
+        if (on && this.lightingAutoNight) {
+            this.lightingAutoNight = false;
+        }
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, on);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyAllState(player, on);
+    }
+
+    @Override
+    public void setLightingAutoNight(boolean autoNight, @Nullable Player player) {
+        this.lightingAutoNight = autoNight;
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, autoNight);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyAutoNightState(player, autoNight);
     }
 
     @Override
@@ -1468,7 +1601,8 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
                     ioPorts,
                     0,
                     this.upgradeSlots,
-                    localPos
+                    localPos,
+                    this.getEffectiveLightingZoneMask()
             );
             if (current.getValue(dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.LIGHT_LEVEL) != targetLight) {
                 this.level.setBlock(
@@ -1550,6 +1684,11 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         tag.putBoolean(TAG_REPAIRING_ACTIVE, this.repairingActive);
         tag.putBoolean(TAG_UNLOADING_ACTIVE, this.unloadingActive);
         tag.putInt(TAG_PAD_FREQUENCY, this.getPadFrequency());
+        tag.putInt(TAG_LIGHTING_ZONE_MASK, this.lightingZoneMask);
+        if (this.lightingAutoNight) {
+            tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT, true);
+        }
+        tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK, this.lightingAutoNightDark);
     }
 
     @Override
@@ -1559,6 +1698,11 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         this.padFrequency = tag.contains(TAG_PAD_FREQUENCY, Tag.TAG_INT) ? Math.max(0, tag.getInt(TAG_PAD_FREQUENCY)) : 0;
         this.padSize = VehiclePadSize.byName(tag.getString(TAG_PAD_SIZE), VehiclePadSize.SIZE_3X3);
         this.formed = tag.getBoolean(TAG_FORMED);
+        this.lightingZoneMask = tag.contains(TAG_LIGHTING_ZONE_MASK, Tag.TAG_INT)
+                ? (tag.getInt(TAG_LIGHTING_ZONE_MASK) & dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK)
+                : dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+        this.lightingAutoNight = tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT);
+        this.lightingAutoNightDark = !tag.contains(TAG_LIGHTING_AUTO_NIGHT_DARK, Tag.TAG_BYTE) || tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK);
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {
             this.padCenterOffset = BlockPos.of(tag.getLong(TAG_PAD_CENTER_OFFSET));
         }

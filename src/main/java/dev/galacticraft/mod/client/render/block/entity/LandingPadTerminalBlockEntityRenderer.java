@@ -109,20 +109,27 @@ public class LandingPadTerminalBlockEntityRenderer implements BlockEntityRendere
         if (xzScale != 1.0F) {
             poseStack.scale(xzScale, 1.0F, xzScale);
         }
-        this.modelRenderer.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, null);
-        this.modelRenderer.renderIntegratedUpgrades(
-                blockEntity.getRuntimeModelKey(),
-                blockEntity.getUpgradeSlotCount(),
-                blockEntity::getUpgradeSlot,
-                level,
-                padCenter,
-                blockEntity.getPadFacing(),
-                seconds,
-                partialTick,
-                poseStack,
-                bufferSource,
-                light
-        );
+        boolean padLit = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK
+                .isEnabledIn(blockEntity.getEffectiveLightingZoneMask());
+        this.modelRenderer.setFloodLightState(padLit, padLit);
+        try {
+            this.modelRenderer.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, null);
+            this.modelRenderer.renderIntegratedUpgrades(
+                    blockEntity.getRuntimeModelKey(),
+                    blockEntity.getUpgradeSlotCount(),
+                    blockEntity::getUpgradeSlot,
+                    level,
+                    padCenter,
+                    blockEntity.getPadFacing(),
+                    seconds,
+                    partialTick,
+                    poseStack,
+                    bufferSource,
+                    light
+            );
+        } finally {
+            this.modelRenderer.setFloodLightState(true, true);
+        }
         poseStack.popPose();
 
         this.modelRenderer.renderPerimeterIoPorts(blockEntity.getIoPorts(), poseStack, bufferSource);

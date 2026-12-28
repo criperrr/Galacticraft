@@ -59,6 +59,8 @@ import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprintRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformLightingHost;
+import dev.galacticraft.mod.content.block.platform.PlatformLightingZone;
 import dev.galacticraft.mod.content.block.platform.PlatformPadDetector;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
@@ -162,7 +164,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * auto-detected pad alignment, hologram preview state, and multiblock assembly/disassembly with
  * lossless original-block restoration.
  */
-public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCollisionHost, PlatformDefenseHost, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
+public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCollisionHost, PlatformLightingHost, PlatformDefenseHost, ModularPadHost, ExtendedScreenHandlerFactory<HangarTerminalOpeningData> {
     public static final int ROCKET_SLOT_COUNT = 8;
 
     private static final String TAG_PAD_NAME = "PadName";
@@ -186,6 +188,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
     private static final String TAG_INSTALLED_CAMPUS_LAB_MASK = "InstalledCampusLabMask";
     private static final String TAG_CLEANROOM_DOOR_OPEN = "CleanroomDoorOpen";
+    private static final String TAG_LIGHTING_ZONE_MASK = "LightingZoneMask";
+    private static final String TAG_LIGHTING_AUTO_NIGHT = "LightingAutoNight";
+    private static final String TAG_LIGHTING_AUTO_NIGHT_DARK = "LightingAutoNightDark";
     private static final String TAG_SAVED_BLOCKS = "SavedBlocks";
     private static final String TAG_ACTIVE_PROXIES = "ActiveProxies";
     private static final String TAG_ACTIVE_UPGRADE_PROXIES = "ActiveUpgradeProxies";
@@ -260,6 +265,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private float cleanroomDoorOpenProgress = 0.0F;
     private float cleanroomDoorPrevOpen = 0.0F;
     private boolean cleanroomDoorInitialized = false;
+    private int lightingZoneMask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+    private boolean lightingAutoNight = false;
+    private boolean lightingAutoNightDark = true;
     private boolean tearingDown = false;
     private boolean rocketAssembled = false;
     private boolean tearingDownRocket = false;
@@ -3135,6 +3143,15 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
             if (!terminal.proxyLightsSynced) {
                 terminal.syncPlatformProxyLights();
+            }
+            if (terminal.lightingAutoNight && ((serverLevel.getGameTime() + pos.asLong()) % 20L) == 0L) {
+                boolean darkNow = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(serverLevel);
+                if (darkNow != terminal.lightingAutoNightDark) {
+                    terminal.lightingAutoNightDark = darkNow;
+                    terminal.syncPlatformProxyLights();
+                    terminal.setChanged();
+                    terminal.sync();
+                }
             }
             if (terminal.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
                     || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L) {
@@ -6598,6 +6615,97 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         this.proxyLightsSynced = true;
     }
 
+    @Override
+    public boolean isPlatformFormed() {
+        return this.formed && !this.tearingDown;
+    }
+
+    @Override
+    public @NotNull String getPlatformModelKey() {
+        return this.platformSize.modelKey(this.platformType);
+    }
+
+    @Override
+    public @NotNull Direction getPlatformFacing() {
+        return this.getFacing();
+    }
+
+    @Override
+    public int getLightingZoneMask() {
+        return this.lightingZoneMask;
+    }
+
+    @Override
+    public boolean isLightingAutoNight() {
+        return this.lightingAutoNight;
+    }
+
+    @Override
+    public boolean isLightingAutoNightDark() {
+        return this.lightingAutoNightDark;
+    }
+
+    @Override
+    public int getAvailableLightingZoneMask() {
+        int mask = PlatformLightingZone.DECK.bit();
+        String key = this.getPlatformModelKey();
+        if (PlatformCollisionRegistry.hasTowerLights(key, this.getActiveBlueprint().ioPorts())) {
+            mask |= PlatformLightingZone.TOWER.bit();
+        }
+        if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (lab.isActiveIn(this.installedCampusLabMask)) {
+                    mask |= PlatformLightingZone.forCampusLab(lab).bit();
+                }
+            }
+        }
+        return mask;
+    }
+
+    private void refreshAutoNightDarkState() {
+        if (this.level != null && !this.level.isClientSide) {
+            this.lightingAutoNightDark = PlatformLightingZone.evaluateDarkForAutoNight(this.level);
+        }
+    }
+
+    @Override
+    public boolean toggleLightingZone(@NotNull PlatformLightingZone zone, @Nullable Player player) {
+        this.lightingZoneMask = zone.toggleIn(this.lightingZoneMask);
+        boolean enabled = zone.isEnabledIn(this.lightingZoneMask);
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, enabled);
+        PlatformLightingHost.notifyZoneState(player, zone, enabled);
+        return enabled;
+    }
+
+    @Override
+    public void setLightingAll(boolean on, @Nullable Player player) {
+        this.lightingZoneMask = on ? PlatformLightingZone.ALL_MASK : 0;
+        if (on && this.lightingAutoNight) {
+            this.lightingAutoNight = false;
+        }
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, on);
+        PlatformLightingHost.notifyAllState(player, on);
+    }
+
+    @Override
+    public void setLightingAutoNight(boolean autoNight, @Nullable Player player) {
+        this.lightingAutoNight = autoNight;
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, autoNight);
+        PlatformLightingHost.notifyAutoNightState(player, autoNight);
+    }
+
     private void applyLightsToProxyList(
             List<BlockPos> proxies,
             BlockPos padCenter,
@@ -6623,7 +6731,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                     ioPorts,
                     this.installedCampusLabMask,
                     this.upgradeSlots,
-                    localPos
+                    localPos,
+                    this.getEffectiveLightingZoneMask()
             );
             if (current.getValue(PlatformProxyBlock.LIGHT_LEVEL) != targetLight) {
                 this.level.setBlock(
@@ -6658,6 +6767,38 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 this.toggleCleanroomDoor(player);
                 return InteractionResult.CONSUME;
             }
+        }
+        String platformKey = this.getPlatformModelKey();
+        List<PlatformBlueprint.IoPort> ioPorts = this.getActiveBlueprint().ioPorts();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingZone switchZone = PlatformCollisionRegistry.resolveLightSwitch(
+                platformKey,
+                ioPorts,
+                this.getFacing(),
+                padCenter,
+                proxyPos,
+                this.installedCampusLabMask
+        );
+        if (switchZone != null) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            this.toggleLightingZone(switchZone, player);
+            return InteractionResult.CONSUME;
+        }
+        if (PlatformCollisionRegistry.isLightingPanel(platformKey, ioPorts, this.getFacing(), padCenter, proxyPos)) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            if (player.isShiftKeyDown()) {
+                boolean anyOn = (this.lightingZoneMask & this.getAvailableLightingZoneMask()) != 0;
+                this.setLightingAll(!anyOn, player);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                this.refreshAutoNightDarkState();
+                PlatformLightingHost.openBreakerPanel(serverPlayer, this.worldPosition, this);
+            }
+            return InteractionResult.CONSUME;
+        }
+        if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
             dev.galacticraft.mod.content.block.platform.CampusLabWorkbenchType workbench = PlatformCollisionRegistry.resolveCampusLabWorkbench(
                     this.getFacing(),
                     padCenter,
@@ -6894,6 +7035,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (this.cleanroomDoorOpen) {
             tag.putBoolean(TAG_CLEANROOM_DOOR_OPEN, true);
         }
+        tag.putInt(TAG_LIGHTING_ZONE_MASK, this.lightingZoneMask);
+        if (this.lightingAutoNight) {
+            tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT, true);
+        }
+        tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK, this.lightingAutoNightDark);
 
         if (!this.savedBlocks.isEmpty()) {
             ListTag savedList = new ListTag();
@@ -7130,6 +7276,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 ? (tag.getInt(TAG_INSTALLED_CAMPUS_LAB_MASK) & dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK)
                 : 0;
         this.cleanroomDoorOpen = tag.getBoolean(TAG_CLEANROOM_DOOR_OPEN);
+        this.lightingZoneMask = tag.contains(TAG_LIGHTING_ZONE_MASK, Tag.TAG_INT)
+                ? (tag.getInt(TAG_LIGHTING_ZONE_MASK) & dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK)
+                : dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+        this.lightingAutoNight = tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT);
+        this.lightingAutoNightDark = !tag.contains(TAG_LIGHTING_AUTO_NIGHT_DARK, Tag.TAG_BYTE) || tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK);
         if (!this.cleanroomDoorInitialized) {
             this.cleanroomDoorOpenProgress = this.cleanroomDoorOpen ? 1.0F : 0.0F;
             this.cleanroomDoorPrevOpen = this.cleanroomDoorOpenProgress;

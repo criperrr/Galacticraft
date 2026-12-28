@@ -64,6 +64,8 @@ public final class PlatformRuntimeModelRenderer {
     private static final int PASS_OPAQUE = 0;
     private static final int PASS_TRANSLUCENT = 1;
     private static final int PASS_EMISSIVE = 2;
+    private static final int PASS_FLOOD_LOW = 3;
+    private static final int PASS_FLOOD_HIGH = 4;
     private static final ResourceLocation PORT_INDICATOR_TEXTURE = ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png");
 
     private final float[] animPosScratch = new float[3];
@@ -87,6 +89,14 @@ public final class PlatformRuntimeModelRenderer {
         int block = Math.max(LightTexture.block(a), LightTexture.block(b));
         int sky = Math.max(LightTexture.sky(a), LightTexture.sky(b));
         return LightTexture.pack(block, sky);
+    }
+
+    private boolean deckFloodLit = true;
+    private boolean towerFloodLit = true;
+
+    public void setFloodLightState(boolean deckLit, boolean towerLit) {
+        this.deckFloodLit = deckLit;
+        this.towerFloodLit = towerLit;
     }
 
     public void renderRuntimeModel(
@@ -145,6 +155,32 @@ public final class PlatformRuntimeModelRenderer {
             );
             for (int i = 0; i < roots.length; i++) {
                 this.renderBoneTree(model, roots[i], animTime, duration, poseStack, emissiveConsumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, PASS_EMISSIVE, r, g, b, a, animateBonePredicate);
+            }
+        }
+
+        if (model.hasLowFloodQuads()) {
+            VertexConsumer floodConsumer = bufferSource.getBuffer(
+                    forceTranslucent ? RenderType.entityTranslucent(model.texture()) : RenderType.entityCutoutNoCull(model.texture())
+            );
+            int flLight = this.deckFloodLit ? LightTexture.FULL_BRIGHT : light;
+            int fr = this.deckFloodLit ? r : (r * 92) / 255;
+            int fg = this.deckFloodLit ? g : (g * 98) / 255;
+            int fb = this.deckFloodLit ? b : (b * 110) / 255;
+            for (int i = 0; i < roots.length; i++) {
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, floodConsumer, flLight, OverlayTexture.NO_OVERLAY, PASS_FLOOD_LOW, fr, fg, fb, a, animateBonePredicate);
+            }
+        }
+
+        if (model.hasHighFloodQuads()) {
+            VertexConsumer floodConsumer = bufferSource.getBuffer(
+                    forceTranslucent ? RenderType.entityTranslucent(model.texture()) : RenderType.entityCutoutNoCull(model.texture())
+            );
+            int flLight = this.towerFloodLit ? LightTexture.FULL_BRIGHT : light;
+            int fr = this.towerFloodLit ? r : (r * 92) / 255;
+            int fg = this.towerFloodLit ? g : (g * 98) / 255;
+            int fb = this.towerFloodLit ? b : (b * 110) / 255;
+            for (int i = 0; i < roots.length; i++) {
+                this.renderBoneTree(model, roots[i], animTime, duration, poseStack, floodConsumer, flLight, OverlayTexture.NO_OVERLAY, PASS_FLOOD_HIGH, fr, fg, fb, a, animateBonePredicate);
             }
         }
     }
@@ -351,6 +387,8 @@ public final class PlatformRuntimeModelRenderer {
         float[] quads = switch (pass) {
             case PASS_TRANSLUCENT -> bone.translucentQuads;
             case PASS_EMISSIVE -> bone.emissiveQuads;
+            case PASS_FLOOD_LOW -> bone.lowFloodQuads;
+            case PASS_FLOOD_HIGH -> bone.highFloodQuads;
             default -> bone.opaqueQuads;
         };
         if (quads.length > 0) {

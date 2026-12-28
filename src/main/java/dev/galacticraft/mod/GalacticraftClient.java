@@ -224,6 +224,10 @@ public class GalacticraftClient implements ClientModInitializer {
                 dev.galacticraft.mod.client.environment.ClientEnvironmentState::onSync;
         dev.galacticraft.mod.network.s2c.SensorMachineTelemetrySyncPayload.CLIENT_HANDLER =
                 dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay::onSync;
+        dev.galacticraft.mod.network.s2c.OpenPlatformLightingPanelPayload.CLIENT_HANDLER = payload -> {
+            net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+            client.setScreen(new dev.galacticraft.mod.client.gui.screen.PlatformLightingPanelScreen(payload));
+        };
         dev.galacticraft.mod.content.item.AntiRadiationConsumableItem.CLIENT_DOSE_SUPPLIER =
                 dev.galacticraft.mod.client.environment.ClientEnvironmentState::getAccumulatedDoseMSv;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
