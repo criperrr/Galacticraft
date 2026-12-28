@@ -716,6 +716,66 @@ class PlatformWalkabilityCollisionTest {
         }
     }
 
+    @Test
+    void endgameMk3UpgradesProvideMonumentalCollisionAndPreserveCampusBridgeCorridors() {
+        // BUG-008: V7x7..V11x11 Mk III structural upgrades must have monumental multi-block height & collision footprint
+        // while keeping all 4 V11x11 Campus Lab bridge plazas and the West tower elevator doorway unobstructed.
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Prop = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_02_propellant_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Power = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_06_power_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Maint = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_04_maintenance_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Telem = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_05_telemetry_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Safety = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_03_safety_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Assem = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_01_assembly_mk3");
+
+        assertTrue(v11Prop.voxels().size() >= 200, "V11x11 Mk III Cryo Silo Farm should export >= 200 collision voxels");
+        assertTrue(v11Power.voxels().size() >= 150, "V11x11 Mk III HV Substation should export >= 150 collision voxels");
+        assertTrue(v11Maint.voxels().size() >= 300, "V11x11 Mk III NDT Complex + Scanners should export >= 300 collision voxels");
+        assertTrue(v11Telem.voxels().size() >= 100, "V11x11 Mk III Deep-Space Comms Array should export >= 100 collision voxels");
+        assertTrue(v11Safety.voxels().size() >= 150, "V11x11 Mk III Lightning Towers + Deluge should export >= 150 collision voxels");
+        assertTrue(v11Assem.voxels().size() >= 250, "V11x11 Mk III Double-Deck Sintering Ring should export >= 250 collision voxels");
+
+        // Verify monumental vertical height on V11x11 ground installations (cryo silos >= 5b tall, HV gantry >= 4b tall)
+        boolean hasHighSilo = v11Prop.voxels().stream().anyMatch(v -> v.localPos().getZ() >= 8 && v.localPos().getY() >= 5);
+        boolean hasHighGantry = v11Power.voxels().stream().anyMatch(v -> v.localPos().getZ() >= 8 && v.localPos().getY() >= 4);
+        assertTrue(hasHighSilo, "V11x11 Mk III Cryo Silo Farm must rise at least 5 blocks on the South-West deck");
+        assertTrue(hasHighGantry, "V11x11 Mk III HV Substation Gantry must rise at least 4 blocks on the South-East deck");
+
+        // Verify V7x7 & V9x9 Mk III propellant/power upgrades also scaled up into substantial multi-block structures
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_7x7_02_propellant_mk3").voxels().size() >= 100);
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_7x7_06_power_mk3").voxels().size() >= 120);
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_9x9_02_propellant_mk3").voxels().size() >= 120);
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_9x9_06_power_mk3").voxels().size() >= 150);
+
+        // All 4 Campus Lab bridge landing plazas (X=+-13, Z=+-9) and West tower elevator door (-10, 1, -5)
+        // must stay 100% open across all 6 V11x11 Mk III upgrades simultaneously!
+        String[] allV11Mk3 = {
+                "struct_vertical_11x11_01_assembly_mk3",
+                "struct_vertical_11x11_02_propellant_mk3",
+                "struct_vertical_11x11_03_safety_mk3",
+                "struct_vertical_11x11_04_maintenance_mk3",
+                "struct_vertical_11x11_05_telemetry_mk3",
+                "struct_vertical_11x11_06_power_mk3"
+        };
+        BlockPos[] clearCorridors = {
+                new BlockPos(13, 1, -9),   // NE Engineering Annex bridge plaza
+                new BlockPos(-13, 1, -9),  // NW Cleanroom Payload bridge plaza
+                new BlockPos(13, 1, 10),   // SE Propellant Bunker bridge plaza
+                new BlockPos(-13, 1, 9),   // SW Crawler & GSE Bay bridge plaza
+                new BlockPos(-10, 1, -5)   // West tower elevator doorway approach
+        };
+        for (String modelKey : allV11Mk3) {
+            for (BlockPos local : clearCorridors) {
+                VoxelShape shape = PlatformCollisionRegistry.getUpgradeExactVoxelShape(
+                        modelKey, Direction.NORTH, PAD_CENTER, PAD_CENTER.offset(local)
+                );
+                assertTrue(
+                        shape == null || shape.isEmpty(),
+                        "Upgrade " + modelKey + " obstructed walkway/bridge plaza at local " + local
+                );
+            }
+        }
+    }
+
     private static AABB playerBox(double cx, double feetY, double cz) {
         return new AABB(
                 cx - PLAYER_HALF_WIDTH,
