@@ -57,6 +57,7 @@ public final class PlatformCollisionRegistry {
     private static final Map<String, CollisionMap> CACHE = new ConcurrentHashMap<>();
     private static final Map<String, Bounds> BOUNDS_CACHE = new ConcurrentHashMap<>();
     private static final Map<CampusLabType, CampusLabCollisionMap> CAMPUS_LAB_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, UpgradeCollisionMap> UPGRADE_CACHE = new ConcurrentHashMap<>();
 
     private PlatformCollisionRegistry() {
     }
@@ -110,6 +111,60 @@ public final class PlatformCollisionRegistry {
     public record CampusLabIoPortSpec(String portType, BlockPos localPos, Direction localOutwardFacing) {
     }
 
+    public record CampusLabDoorSpec(
+            String id,
+            List<CollisionVoxel> closedVoxels,
+            Long2ObjectOpenHashMap<VoxelShape> closedNorthShapes,
+            Long2ObjectOpenHashMap<VoxelShape> closedEastShapes,
+            Long2ObjectOpenHashMap<VoxelShape> closedSouthShapes,
+            Long2ObjectOpenHashMap<VoxelShape> closedWestShapes,
+            List<BlockPos> buttonLocalVoxels
+    ) {
+        Long2ObjectOpenHashMap<VoxelShape> closedShapesFor(@Nullable Direction facing) {
+            if (facing == null) {
+                return this.closedNorthShapes;
+            }
+            return switch (facing) {
+                case EAST -> this.closedEastShapes;
+                case SOUTH -> this.closedSouthShapes;
+                case WEST -> this.closedWestShapes;
+                default -> this.closedNorthShapes;
+            };
+        }
+    }
+
+    public record UpgradeCollisionMap(
+            String modelKey,
+            List<CollisionVoxel> voxels,
+            Long2ObjectOpenHashMap<VoxelShape> northShapes,
+            Long2ObjectOpenHashMap<VoxelShape> eastShapes,
+            Long2ObjectOpenHashMap<VoxelShape> southShapes,
+            Long2ObjectOpenHashMap<VoxelShape> westShapes
+    ) {
+        static UpgradeCollisionMap empty(String modelKey) {
+            return new UpgradeCollisionMap(
+                    modelKey,
+                    List.of(),
+                    new Long2ObjectOpenHashMap<>(0),
+                    new Long2ObjectOpenHashMap<>(0),
+                    new Long2ObjectOpenHashMap<>(0),
+                    new Long2ObjectOpenHashMap<>(0)
+            );
+        }
+
+        Long2ObjectOpenHashMap<VoxelShape> shapesFor(@Nullable Direction facing) {
+            if (facing == null) {
+                return this.northShapes;
+            }
+            return switch (facing) {
+                case EAST -> this.eastShapes;
+                case SOUTH -> this.southShapes;
+                case WEST -> this.westShapes;
+                default -> this.northShapes;
+            };
+        }
+    }
+
     public record CampusLabCollisionMap(
             CampusLabType lab,
             CampusLabPlacement placement,
@@ -120,7 +175,9 @@ public final class PlatformCollisionRegistry {
             Long2ObjectOpenHashMap<VoxelShape> westShapes,
             List<CampusLabWorkbenchZone> workbenches,
             Long2ObjectOpenHashMap<CampusLabWorkbenchType> workbenchByVoxel,
-            List<CampusLabIoPortSpec> ioPorts
+            List<CampusLabIoPortSpec> ioPorts,
+            List<CampusLabDoorSpec> doors,
+            Long2ObjectOpenHashMap<CampusLabDoorSpec> doorButtonByVoxel
     ) {
         static CampusLabCollisionMap empty(CampusLabType lab) {
             return new CampusLabCollisionMap(
@@ -133,7 +190,9 @@ public final class PlatformCollisionRegistry {
                     new Long2ObjectOpenHashMap<>(0),
                     List.of(),
                     new Long2ObjectOpenHashMap<>(0),
-                    List.of()
+                    List.of(),
+                    List.of(),
+                    new Long2ObjectOpenHashMap<>(0)
             );
         }
 
@@ -843,14 +902,100 @@ public final class PlatformCollisionRegistry {
     }
 
     /**
+     * Loads and caches the pre-voxelized collision map for an integrated structural platform upgrade
+     * ({@code data/galacticraft/platform_collision/upgrades/<structModelKey>.json}).
+     */
+    public static UpgradeCollisionMap getUpgrade(String structModelKey) {
+        if (structModelKey == null || structModelKey.isEmpty()) {
+            return UpgradeCollisionMap.empty("");
+        }
+        return UPGRADE_CACHE.computeIfAbsent(structModelKey, PlatformCollisionRegistry::loadUpgradeFromClasspath);
+    }
+
+    /**
+     * Resolves the pixel-accurate {@link VoxelShape} contributed by a single structural upgrade model
+     * at {@code worldPos}, or {@code null} when this upgrade does not occupy {@code worldPos}.
+     */
+    public static @Nullable VoxelShape getUpgradeExactVoxelShape(
+            String structModelKey,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos
+    ) {
+        if (structModelKey == null || structModelKey.isEmpty() || padCenter == null || worldPos == null) {
+            return null;
+        }
+        UpgradeCollisionMap map = getUpgrade(structModelKey);
+        if (map.voxels().isEmpty()) {
+            return null;
+        }
+        long localKey = toLocalKey(facing, padCenter, worldPos);
+        return map.shapesFor(facing).get(localKey);
+    }
+
+    /**
+     * Unions {@code baseShape} with every operational structural upgrade installed on the given platform.
+     */
+    public static @Nullable VoxelShape unionOperationalUpgradeShapes(
+            String platformModelKey,
+            List<PlatformUpgradeSlotState> slots,
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos,
+            @Nullable VoxelShape baseShape
+    ) {
+        if (platformModelKey == null || slots == null || slots.isEmpty() || padCenter == null || worldPos == null) {
+            return baseShape;
+        }
+        VoxelShape combined = baseShape != null ? baseShape : Shapes.empty();
+        boolean anyUpgradeHit = false;
+        long localKey = toLocalKey(facing, padCenter, worldPos);
+        for (int i = 0; i < slots.size(); i++) {
+            PlatformUpgradeSlotState slot = slots.get(i);
+            if (slot == null || !slot.isOperational() || slot.family() == null || slot.tier() == null) {
+                continue;
+            }
+            PlatformUpgradeAnchorRegistry.UpgradeAnchor anchor = PlatformUpgradeAnchorRegistry.get(platformModelKey, slot.family());
+            if (anchor == null) {
+                continue;
+            }
+            String structKey = anchor.resolveModelKey(slot.family(), slot.tier());
+            UpgradeCollisionMap map = getUpgrade(structKey);
+            if (map.voxels().isEmpty()) {
+                continue;
+            }
+            VoxelShape upgShape = map.shapesFor(facing).get(localKey);
+            if (upgShape != null && !upgShape.isEmpty()) {
+                combined = combined.isEmpty() ? upgShape : Shapes.or(combined, upgShape);
+                anyUpgradeHit = true;
+            }
+        }
+        return anyUpgradeHit ? combined : baseShape;
+    }
+
+    /**
      * Combines the base {@code vertical_11x11} platform collision shape with any active Campus Lab
-     * shapes occupying the same voxel (e.g. {@code y=0} bay foundation slab + lab subfloor).
+     * shapes occupying the same voxel (with the NW Cleanroom hermetic gate closed).
      */
     public static @Nullable VoxelShape getCombinedVertical11x11Shape(
             Direction facing,
             BlockPos padCenter,
             BlockPos worldPos,
             int activeLabMask
+    ) {
+        return getCombinedVertical11x11Shape(facing, padCenter, worldPos, activeLabMask, false);
+    }
+
+    /**
+     * Combines the base {@code vertical_11x11} platform collision shape with any active Campus Lab
+     * shapes and dynamic interactive door states occupying {@code worldPos}.
+     */
+    public static @Nullable VoxelShape getCombinedVertical11x11Shape(
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos worldPos,
+            int activeLabMask,
+            boolean cleanroomDoorOpen
     ) {
         if (padCenter == null || worldPos == null) {
             return null;
@@ -866,13 +1011,50 @@ public final class PlatformCollisionRegistry {
             if (!lab.isActiveIn(activeLabMask)) {
                 continue;
             }
-            VoxelShape labShape = getCampusLab(lab).shapesFor(facing).get(localKey);
+            CampusLabCollisionMap labMap = getCampusLab(lab);
+            VoxelShape labShape = labMap.shapesFor(facing).get(localKey);
             if (labShape != null && !labShape.isEmpty()) {
                 combined = combined.isEmpty() ? labShape : Shapes.or(combined, labShape);
                 anyLabHit = true;
             }
+            if (!cleanroomDoorOpen && lab == CampusLabType.CLEANROOM_PAYLOAD && !labMap.doors().isEmpty()) {
+                for (CampusLabDoorSpec door : labMap.doors()) {
+                    VoxelShape doorShape = door.closedShapesFor(facing).get(localKey);
+                    if (doorShape != null && !doorShape.isEmpty()) {
+                        combined = combined.isEmpty() ? doorShape : Shapes.or(combined, doorShape);
+                        anyLabHit = true;
+                    }
+                }
+            }
         }
         return anyLabHit ? combined : baseShape;
+    }
+
+    /**
+     * Resolves whether {@code proxyPos} belongs to an interactive Campus Lab door button panel
+     * (e.g. the NW Cleanroom hermetic transfer gate interior/exterior button).
+     */
+    public static @Nullable CampusLabDoorSpec resolveCampusLabDoorButton(
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos proxyPos,
+            int activeLabMask
+    ) {
+        if (padCenter == null || proxyPos == null || activeLabMask == 0) {
+            return null;
+        }
+        long localKey = toLocalKey(facing, padCenter, proxyPos);
+        for (CampusLabType lab : CampusLabType.values()) {
+            if (!lab.isActiveIn(activeLabMask)) {
+                continue;
+            }
+            CampusLabCollisionMap map = getCampusLab(lab);
+            CampusLabDoorSpec door = map.doorButtonByVoxel().get(localKey);
+            if (door != null) {
+                return door;
+            }
+        }
+        return null;
     }
 
     /**
@@ -1368,6 +1550,71 @@ public final class PlatformCollisionRegistry {
                     }
                 }
 
+                List<CampusLabDoorSpec> doors = new ArrayList<>();
+                Long2ObjectOpenHashMap<CampusLabDoorSpec> doorButtonByVoxel = new Long2ObjectOpenHashMap<>();
+                if (root.has("doors") && root.get("doors").isJsonArray()) {
+                    for (JsonElement dElem : root.getAsJsonArray("doors")) {
+                        JsonObject dObj = dElem.getAsJsonObject();
+                        String doorId = dObj.has("id") ? dObj.get("id").getAsString() : "door";
+                        JsonArray closedArr = dObj.getAsJsonArray("closed_voxels");
+                        int closedCount = closedArr != null ? closedArr.size() : 0;
+                        List<CollisionVoxel> closedVoxels = new ArrayList<>(closedCount);
+                        Long2ObjectOpenHashMap<VoxelShape> cNorth = new Long2ObjectOpenHashMap<>(closedCount);
+                        Long2ObjectOpenHashMap<VoxelShape> cEast = new Long2ObjectOpenHashMap<>(closedCount);
+                        Long2ObjectOpenHashMap<VoxelShape> cSouth = new Long2ObjectOpenHashMap<>(closedCount);
+                        Long2ObjectOpenHashMap<VoxelShape> cWest = new Long2ObjectOpenHashMap<>(closedCount);
+                        if (closedArr != null) {
+                            for (JsonElement ce : closedArr) {
+                                JsonArray row = ce.getAsJsonArray();
+                                if (row.size() < 4) {
+                                    continue;
+                                }
+                                int x = row.get(0).getAsInt();
+                                int y = row.get(1).getAsInt();
+                                int z = row.get(2).getAsInt();
+                                long lKey = BlockPos.asLong(x, y, z);
+                                BoundsShape fallback = parseShape(row.get(3).getAsString());
+                                closedVoxels.add(new CollisionVoxel(new BlockPos(x, y, z), fallback));
+                                if (row.size() >= 5 && row.get(4).isJsonArray()) {
+                                    VoxelShape[] rot = buildRotatedShapes(row.get(4).getAsJsonArray(), fallback, shapeIntern);
+                                    cNorth.put(lKey, rot[0]);
+                                    cEast.put(lKey, rot[1]);
+                                    cSouth.put(lKey, rot[2]);
+                                    cWest.put(lKey, rot[3]);
+                                } else {
+                                    VoxelShape base = fallback.getCollisionShape();
+                                    cNorth.put(lKey, base);
+                                    cEast.put(lKey, base);
+                                    cSouth.put(lKey, base);
+                                    cWest.put(lKey, base);
+                                }
+                            }
+                        }
+                        List<BlockPos> btnVoxels = new ArrayList<>();
+                        if (dObj.has("button_voxels") && dObj.get("button_voxels").isJsonArray()) {
+                            for (JsonElement be : dObj.getAsJsonArray("button_voxels")) {
+                                JsonArray bRow = be.getAsJsonArray();
+                                if (bRow.size() >= 3) {
+                                    btnVoxels.add(new BlockPos(bRow.get(0).getAsInt(), bRow.get(1).getAsInt(), bRow.get(2).getAsInt()));
+                                }
+                            }
+                        }
+                        CampusLabDoorSpec spec = new CampusLabDoorSpec(
+                                doorId,
+                                List.copyOf(closedVoxels),
+                                cNorth,
+                                cEast,
+                                cSouth,
+                                cWest,
+                                List.copyOf(btnVoxels)
+                        );
+                        doors.add(spec);
+                        for (BlockPos bp : btnVoxels) {
+                            doorButtonByVoxel.putIfAbsent(bp.asLong(), spec);
+                        }
+                    }
+                }
+
                 return new CampusLabCollisionMap(
                         lab,
                         placement,
@@ -1378,12 +1625,74 @@ public final class PlatformCollisionRegistry {
                         westMap,
                         List.copyOf(workbenches),
                         wbByVoxel,
-                        List.copyOf(ioPorts)
+                        List.copyOf(ioPorts),
+                        List.copyOf(doors),
+                        doorButtonByVoxel
                 );
             }
         } catch (Exception e) {
             Constant.LOGGER.error("Failed to load campus lab collision map '{}'", resourcePath, e);
             return CampusLabCollisionMap.empty(lab);
+        }
+    }
+
+    private static UpgradeCollisionMap loadUpgradeFromClasspath(String structModelKey) {
+        String resourcePath = "data/galacticraft/platform_collision/upgrades/" + structModelKey + ".json";
+        try (InputStream stream = PlatformCollisionRegistry.class.getClassLoader().getResourceAsStream(resourcePath)) {
+            if (stream == null) {
+                return UpgradeCollisionMap.empty(structModelKey);
+            }
+            try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                JsonArray voxelsArr = root.getAsJsonArray("voxels");
+                int count = voxelsArr != null ? voxelsArr.size() : 0;
+                List<CollisionVoxel> voxels = new ArrayList<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> northMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> eastMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> southMap = new Long2ObjectOpenHashMap<>(count);
+                Long2ObjectOpenHashMap<VoxelShape> westMap = new Long2ObjectOpenHashMap<>(count);
+                Map<String, VoxelShape[]> shapeIntern = new HashMap<>();
+
+                if (voxelsArr != null) {
+                    for (JsonElement elem : voxelsArr) {
+                        JsonArray row = elem.getAsJsonArray();
+                        if (row.size() < 4) {
+                            continue;
+                        }
+                        int x = row.get(0).getAsInt();
+                        int y = row.get(1).getAsInt();
+                        int z = row.get(2).getAsInt();
+                        long localKey = BlockPos.asLong(x, y, z);
+                        BoundsShape fallback = parseShape(row.get(3).getAsString());
+                        voxels.add(new CollisionVoxel(new BlockPos(x, y, z), fallback));
+                        if (row.size() >= 5 && row.get(4).isJsonArray()) {
+                            VoxelShape[] rotated = buildRotatedShapes(row.get(4).getAsJsonArray(), fallback, shapeIntern);
+                            northMap.put(localKey, rotated[0]);
+                            eastMap.put(localKey, rotated[1]);
+                            southMap.put(localKey, rotated[2]);
+                            westMap.put(localKey, rotated[3]);
+                        } else {
+                            VoxelShape base = fallback.getCollisionShape();
+                            northMap.put(localKey, base);
+                            eastMap.put(localKey, base);
+                            southMap.put(localKey, base);
+                            westMap.put(localKey, base);
+                        }
+                    }
+                }
+
+                return new UpgradeCollisionMap(
+                        structModelKey,
+                        List.copyOf(voxels),
+                        northMap,
+                        eastMap,
+                        southMap,
+                        westMap
+                );
+            }
+        } catch (Exception e) {
+            Constant.LOGGER.error("Failed to load structural upgrade collision map '{}'", resourcePath, e);
+            return UpgradeCollisionMap.empty(structModelKey);
         }
     }
 }

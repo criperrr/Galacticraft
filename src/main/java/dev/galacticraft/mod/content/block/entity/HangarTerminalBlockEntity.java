@@ -60,6 +60,7 @@ import dev.galacticraft.mod.content.block.platform.PlatformBlueprintRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformPadDetector;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSocketBlock;
@@ -184,8 +185,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private static final String TAG_DETECTED_PAD_SPAN = "DetectedPadSpan";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
     private static final String TAG_INSTALLED_CAMPUS_LAB_MASK = "InstalledCampusLabMask";
+    private static final String TAG_CLEANROOM_DOOR_OPEN = "CleanroomDoorOpen";
     private static final String TAG_SAVED_BLOCKS = "SavedBlocks";
     private static final String TAG_ACTIVE_PROXIES = "ActiveProxies";
+    private static final String TAG_ACTIVE_UPGRADE_PROXIES = "ActiveUpgradeProxies";
+    private static final String TAG_ACTIVE_DOOR_PROXIES = "ActiveDoorProxies";
     private static final String TAG_ACTIVE_SOCKETS = "ActiveSockets";
     private static final String TAG_UPGRADE_SLOTS = "UpgradeSlots";
     private static final String TAG_WATER_DELUGE = "WaterDelugeDroplets";
@@ -252,6 +256,10 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private int detectedPadSpan = 0;
     private int installedUpgradeMask = 0;
     private int installedCampusLabMask = 0;
+    private boolean cleanroomDoorOpen = false;
+    private float cleanroomDoorOpenProgress = 0.0F;
+    private float cleanroomDoorPrevOpen = 0.0F;
+    private boolean cleanroomDoorInitialized = false;
     private boolean tearingDown = false;
     private boolean rocketAssembled = false;
     private boolean tearingDownRocket = false;
@@ -312,6 +320,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     ));
     private final Map<Long, BlockState> savedBlocks = new LinkedHashMap<>();
     private final List<BlockPos> activeProxies = new ArrayList<>();
+    private final List<BlockPos> activeUpgradeProxies = new ArrayList<>();
+    private final List<BlockPos> activeDoorProxies = new ArrayList<>();
     private final List<BlockPos> activeSockets = new ArrayList<>();
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>();
     private final List<BlockPos> activeElevatorProxies = new ArrayList<>();
@@ -2115,6 +2125,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
         slot.beginInstall(family, tier, buildTicks);
         this.recomputeInstalledUpgradeMask();
+        this.syncUpgradeCollisionProxies();
 
         BlockPos socketPos = socketIndex < this.activeSockets.size() ? this.activeSockets.get(socketIndex) : this.worldPosition;
         if (buildTicks <= 0) {
@@ -2152,6 +2163,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING) {
             slot.clear();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.giveOrDropUpgradeItem(family, tier, player, socketPos);
             this.level.playSound(null, socketPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 0.9F);
             this.notifyUpgradeOperator(player, "Instalação cancelada; módulo devolvido.", false);
@@ -2162,6 +2174,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING) {
             slot.restoreInstalled();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.notifySocketNeighbors(socketIndex);
             this.level.playSound(null, socketPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.8F, 1.0F);
             this.notifyUpgradeOperator(player, "Desmontagem cancelada; módulo mantido ativo.", false);
@@ -2183,6 +2196,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (removeTicks <= 0) {
             slot.clear();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.notifySocketNeighbors(socketIndex);
             this.giveOrDropUpgradeItem(family, tier, player, socketPos);
             this.level.playSound(null, socketPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 1.0F);
@@ -2193,6 +2207,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
 
         slot.beginRemove(removeTicks);
         this.recomputeInstalledUpgradeMask();
+        this.syncUpgradeCollisionProxies();
         this.notifySocketNeighbors(socketIndex);
         this.level.playSound(null, socketPos, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.9F, 0.9F);
         this.notifyUpgradeOperator(player, "Desmontagem iniciada (" + (removeTicks / 20) + "s · clique novamente para cancelar).", false);
@@ -2242,6 +2257,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                     level.playSound(null, socketPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 0.95F);
                 }
                 this.recomputeInstalledUpgradeMask();
+                this.syncUpgradeCollisionProxies();
                 this.notifySocketNeighbors(i);
                 changed = true;
             }
@@ -3080,6 +3096,13 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     public static void clientTick(Level level, BlockPos pos, BlockState state, HangarTerminalBlockEntity terminal) {
         if (!level.isClientSide || !terminal.formed || terminal.tearingDown) {
             return;
+        }
+        terminal.cleanroomDoorPrevOpen = terminal.cleanroomDoorOpenProgress;
+        float doorTarget = terminal.cleanroomDoorOpen ? 1.0F : 0.0F;
+        if (terminal.cleanroomDoorOpenProgress < doorTarget) {
+            terminal.cleanroomDoorOpenProgress = Math.min(doorTarget, terminal.cleanroomDoorOpenProgress + 0.08F);
+        } else if (terminal.cleanroomDoorOpenProgress > doorTarget) {
+            terminal.cleanroomDoorOpenProgress = Math.max(doorTarget, terminal.cleanroomDoorOpenProgress - 0.08F);
         }
         PlatformCollisionRegistry.ElevatorTrack track = PlatformCollisionRegistry.getElevatorTrack(
                 terminal.platformType,
@@ -5840,9 +5863,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
 
             if (!collisionVoxels.isEmpty()) {
+                BlockPos terminalUpperPos = this.worldPosition.above();
                 for (PlatformCollisionRegistry.CollisionVoxel voxel : collisionVoxels) {
                     BlockPos proxyPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
                     if (proxyPos.equals(this.worldPosition)
+                            || proxyPos.equals(terminalUpperPos)
                             || socketWorldSet.contains(proxyPos)
                             || ioPortOutwardCells.contains(proxyPos)
                             || !this.level.isInWorldBounds(proxyPos)) {
@@ -5850,7 +5875,17 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                     }
                     BlockState existingState = this.level.getBlockState(proxyPos);
                     if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
-                        continue;
+                        // Excavate natural terrain inside below-deck flame trenches (by < 0) and archive it for clean restoration (BUG-004a)
+                        if (voxel.localPos().getY() < 0
+                                && !existingState.hasBlockEntity()
+                                && existingState.getDestroySpeed(this.level, proxyPos) >= 0.0F
+                                && MultiblockLinkManager.getMasterPos(this.level, proxyPos) == null) {
+                            long packedPos = proxyPos.asLong();
+                            rollbackStates.putIfAbsent(packedPos, existingState);
+                            this.savedBlocks.putIfAbsent(packedPos, existingState);
+                        } else {
+                            continue;
+                        }
                     }
                     BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape());
                     this.level.setBlock(proxyPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -5923,8 +5958,14 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             for (int i = 0; i < slotCapacity; i++) {
                 this.upgradeSlots.add(new PlatformUpgradeSlotState());
             }
+            this.activeUpgradeProxies.clear();
+            this.activeDoorProxies.clear();
             this.installedUpgradeMask = 0;
             this.installedCampusLabMask = 0;
+            this.cleanroomDoorOpen = false;
+            this.cleanroomDoorOpenProgress = 0.0F;
+            this.cleanroomDoorPrevOpen = 0.0F;
+            this.cleanroomDoorInitialized = true;
             this.saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
             this.formed = true;
             if (this.level instanceof ServerLevel serverLevel) {
@@ -5967,6 +6008,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 this.level.setBlock(BlockPos.of(entry.getKey()), entry.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
             this.activeProxies.clear();
+            this.activeUpgradeProxies.clear();
+            this.activeDoorProxies.clear();
             this.activeSockets.clear();
             this.upgradeSlots.clear();
             this.savedBlocks.clear();
@@ -6007,6 +6050,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 }
             }
 
+            if (!this.activeUpgradeProxies.isEmpty()) {
+                toClear.addAll(this.activeUpgradeProxies);
+            }
+            if (!this.activeDoorProxies.isEmpty()) {
+                toClear.addAll(this.activeDoorProxies);
+            }
             if (!this.activeElevatorProxies.isEmpty()) {
                 toClear.addAll(this.activeElevatorProxies);
             }
@@ -6047,8 +6096,15 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
 
             this.activeProxies.clear();
+            this.activeUpgradeProxies.clear();
+            this.activeDoorProxies.clear();
             this.activeSockets.clear();
             this.upgradeSlots.clear();
+            this.installedUpgradeMask = 0;
+            this.installedCampusLabMask = 0;
+            this.cleanroomDoorOpen = false;
+            this.cleanroomDoorOpenProgress = 0.0F;
+            this.cleanroomDoorPrevOpen = 0.0F;
             this.activeElevatorProxies.clear();
             this.activeCrewBridgeProxies.clear();
             this.lastElevatorBlockY = Integer.MIN_VALUE;
@@ -6155,7 +6211,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
 
         if (removedMask != 0) {
             Set<BlockPos> keepPositions = new HashSet<>(this.activeSockets);
+            keepPositions.addAll(this.activeUpgradeProxies);
             keepPositions.add(this.worldPosition);
+            keepPositions.add(this.worldPosition.above());
             for (PlatformCollisionRegistry.CollisionVoxel baseVoxel : PlatformCollisionRegistry.get(PlatformType.VERTICAL, PlatformSize.SIZE_11X11)) {
                 keepPositions.add(PlatformBlueprint.toWorldPos(padCenter, facing, baseVoxel.localPos()).immutable());
             }
@@ -6238,9 +6296,252 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         }
 
         this.installedCampusLabMask = nextMask;
+        if (!dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD.isActiveIn(nextMask)) {
+            this.cleanroomDoorOpen = false;
+            this.cleanroomDoorOpenProgress = 0.0F;
+            this.cleanroomDoorPrevOpen = 0.0F;
+        }
+        this.syncCleanroomDoorProxies();
         this.setChanged();
         this.sync();
         return true;
+    }
+
+    public boolean isCleanroomDoorOpen() {
+        return this.cleanroomDoorOpen;
+    }
+
+    public float getInterpolatedCleanroomDoorOpen(float partialTick) {
+        float linear = net.minecraft.util.Mth.clamp(
+                net.minecraft.util.Mth.lerp(partialTick, this.cleanroomDoorPrevOpen, this.cleanroomDoorOpenProgress),
+                0.0F,
+                1.0F
+        );
+        return linear * linear * (3.0F - 2.0F * linear);
+    }
+
+    /**
+     * Toggles the NW Cleanroom hermetic transfer gate between closed and open on the server,
+     * dynamically updating doorway collision proxies and broadcasting synced state to clients.
+     */
+    public boolean toggleCleanroomDoor(@Nullable Player player) {
+        if (!this.formed
+                || this.tearingDown
+                || this.level == null
+                || this.level.isClientSide
+                || this.platformType != PlatformType.VERTICAL
+                || this.platformSize != PlatformSize.SIZE_11X11
+                || !dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD.isActiveIn(this.installedCampusLabMask)) {
+            return false;
+        }
+        this.cleanroomDoorOpen = !this.cleanroomDoorOpen;
+        this.cleanroomDoorOpenProgress = this.cleanroomDoorOpen ? 1.0F : 0.0F;
+        this.cleanroomDoorPrevOpen = this.cleanroomDoorOpenProgress;
+        this.syncCleanroomDoorProxies();
+        BlockPos soundPos = player != null ? player.blockPosition() : this.worldPosition;
+        this.level.playSound(
+                null,
+                soundPos,
+                this.cleanroomDoorOpen ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT,
+                SoundSource.BLOCKS,
+                0.85F,
+                this.cleanroomDoorOpen ? 1.15F : 0.9F
+        );
+        if (player != null) {
+            player.displayClientMessage(
+                    Component.translatable(this.cleanroomDoorOpen
+                            ? "ui.galacticraft.campus_lab.cleanroom_door.opened"
+                            : "ui.galacticraft.campus_lab.cleanroom_door.closed"),
+                    true
+            );
+        }
+        this.setChanged();
+        this.sync();
+        return true;
+    }
+
+    private void syncCleanroomDoorProxies() {
+        if (this.level == null || this.level.isClientSide || this.tearingDown) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getFacing();
+        PlatformCollisionRegistry.CampusLabCollisionMap cleanroomMap = PlatformCollisionRegistry.getCampusLab(
+                dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD
+        );
+        boolean shouldBlockDoorway = this.formed
+                && this.platformType == PlatformType.VERTICAL
+                && this.platformSize == PlatformSize.SIZE_11X11
+                && dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD.isActiveIn(this.installedCampusLabMask)
+                && !this.cleanroomDoorOpen
+                && padCenter != null;
+
+        Set<BlockPos> baseOwned = new HashSet<>(this.activeProxies);
+        baseOwned.addAll(this.activeUpgradeProxies);
+        baseOwned.addAll(this.activeSockets);
+        baseOwned.add(this.worldPosition);
+        baseOwned.add(this.worldPosition.above());
+
+        Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> desiredDoorProxies = new LinkedHashMap<>();
+        List<BlockPos> sharedDoorPositions = new ArrayList<>();
+        if (padCenter != null && !cleanroomMap.doors().isEmpty()) {
+            for (PlatformCollisionRegistry.CampusLabDoorSpec door : cleanroomMap.doors()) {
+                for (PlatformCollisionRegistry.CollisionVoxel voxel : door.closedVoxels()) {
+                    BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                    if (!this.level.isInWorldBounds(worldPos)) {
+                        continue;
+                    }
+                    if (baseOwned.contains(worldPos)) {
+                        sharedDoorPositions.add(worldPos);
+                    } else if (shouldBlockDoorway) {
+                        desiredDoorProxies.putIfAbsent(worldPos, voxel.shape());
+                    }
+                }
+            }
+        }
+
+        List<BlockPos> toRemove = new ArrayList<>();
+        for (BlockPos existing : this.activeDoorProxies) {
+            if (!desiredDoorProxies.containsKey(existing) && !baseOwned.contains(existing)) {
+                toRemove.add(existing);
+            }
+        }
+        if (!toRemove.isEmpty()) {
+            MultiblockLinkManager.unlinkAll(this.level, toRemove);
+            Set<BlockPos> removeSet = new HashSet<>(toRemove);
+            this.activeDoorProxies.removeIf(removeSet::contains);
+            for (BlockPos pos : toRemove) {
+                if (this.level.isInWorldBounds(pos) && this.level.getBlockState(pos).getBlock() instanceof PlatformProxyBlock) {
+                    this.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+
+        if (!desiredDoorProxies.isEmpty()) {
+            Set<BlockPos> currentDoorSet = new HashSet<>(this.activeDoorProxies);
+            BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            List<BlockPos> newlyAdded = new ArrayList<>();
+            for (Map.Entry<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> entry : desiredDoorProxies.entrySet()) {
+                BlockPos pos = entry.getKey();
+                if (currentDoorSet.contains(pos) || baseOwned.contains(pos)) {
+                    continue;
+                }
+                BlockState existingState = this.level.getBlockState(pos);
+                if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
+                    continue;
+                }
+                BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue());
+                this.level.setBlock(pos, proxyState, Block.UPDATE_ALL);
+                this.activeDoorProxies.add(pos);
+                currentDoorSet.add(pos);
+                newlyAdded.add(pos);
+            }
+            if (!newlyAdded.isEmpty()) {
+                MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
+
+        for (BlockPos sharedPos : sharedDoorPositions) {
+            if (this.level.isLoaded(sharedPos)) {
+                BlockState st = this.level.getBlockState(sharedPos);
+                this.level.sendBlockUpdated(sharedPos, st, st, Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    /**
+     * Synchronizes purely-extra {@link PlatformProxyBlock}s for all operational structure-integrated
+     * upgrades ({@code struct_*}) so installed upgrades provide real solid collision without ever
+     * overwriting or deleting base platform, socket, or Campus Lab proxies (BUG-004c).
+     */
+    private void syncUpgradeCollisionProxies() {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return;
+        }
+        Direction facing = this.getFacing();
+        String platformKey = this.platformSize.modelKey(this.platformType);
+        PlatformBlueprint blueprint = this.getActiveBlueprint();
+
+        Set<BlockPos> baseOwned = new HashSet<>(this.activeProxies);
+        baseOwned.addAll(this.activeDoorProxies);
+        baseOwned.addAll(this.activeSockets);
+        baseOwned.add(this.worldPosition);
+        baseOwned.add(this.worldPosition.above());
+
+        Set<BlockPos> outwardIoCells = new HashSet<>(blueprint.ioPorts().size() * 2);
+        for (PlatformBlueprint.IoPort port : blueprint.ioPorts()) {
+            outwardIoCells.add(PlatformBlueprint.toWorldPos(
+                    padCenter, facing, port.localPos().relative(port.localOutwardFacing())
+            ).immutable());
+        }
+
+        Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> desiredUpgradeProxies = new LinkedHashMap<>();
+        for (int i = 0; i < this.upgradeSlots.size(); i++) {
+            PlatformUpgradeSlotState slot = this.upgradeSlots.get(i);
+            if (slot == null || !slot.isOperational() || slot.family() == null || slot.tier() == null) {
+                continue;
+            }
+            PlatformUpgradeAnchorRegistry.UpgradeAnchor anchor = PlatformUpgradeAnchorRegistry.get(platformKey, slot.family());
+            if (anchor == null) {
+                continue;
+            }
+            String structKey = anchor.resolveModelKey(slot.family(), slot.tier());
+            PlatformCollisionRegistry.UpgradeCollisionMap upgMap = PlatformCollisionRegistry.getUpgrade(structKey);
+            for (PlatformCollisionRegistry.CollisionVoxel voxel : upgMap.voxels()) {
+                BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                if (!this.level.isInWorldBounds(worldPos)
+                        || baseOwned.contains(worldPos)
+                        || outwardIoCells.contains(worldPos)) {
+                    continue;
+                }
+                desiredUpgradeProxies.putIfAbsent(worldPos, voxel.shape());
+            }
+        }
+
+        List<BlockPos> toRemove = new ArrayList<>();
+        for (BlockPos existing : this.activeUpgradeProxies) {
+            if (!desiredUpgradeProxies.containsKey(existing) && !baseOwned.contains(existing)) {
+                toRemove.add(existing);
+            }
+        }
+        if (!toRemove.isEmpty()) {
+            MultiblockLinkManager.unlinkAll(this.level, toRemove);
+            Set<BlockPos> removeSet = new HashSet<>(toRemove);
+            this.activeUpgradeProxies.removeIf(removeSet::contains);
+            for (BlockPos pos : toRemove) {
+                if (this.level.isInWorldBounds(pos) && this.level.getBlockState(pos).getBlock() instanceof PlatformProxyBlock) {
+                    this.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            }
+        }
+
+        if (!desiredUpgradeProxies.isEmpty()) {
+            Set<BlockPos> currentSet = new HashSet<>(this.activeUpgradeProxies);
+            BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            List<BlockPos> newlyAdded = new ArrayList<>();
+            for (Map.Entry<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> entry : desiredUpgradeProxies.entrySet()) {
+                BlockPos pos = entry.getKey();
+                if (currentSet.contains(pos) || baseOwned.contains(pos)) {
+                    continue;
+                }
+                BlockState existingState = this.level.getBlockState(pos);
+                if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
+                    continue;
+                }
+                BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue());
+                this.level.setBlock(pos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                this.activeUpgradeProxies.add(pos);
+                currentSet.add(pos);
+                newlyAdded.add(pos);
+            }
+            if (!newlyAdded.isEmpty()) {
+                MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
     }
 
     @Override
@@ -6253,6 +6554,19 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             return InteractionResult.PASS;
         }
         if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
+            PlatformCollisionRegistry.CampusLabDoorSpec door = PlatformCollisionRegistry.resolveCampusLabDoorButton(
+                    this.getFacing(),
+                    padCenter,
+                    proxyPos,
+                    this.installedCampusLabMask
+            );
+            if (door != null) {
+                if (level.isClientSide) {
+                    return InteractionResult.SUCCESS;
+                }
+                this.toggleCleanroomDoor(player);
+                return InteractionResult.CONSUME;
+            }
             dev.galacticraft.mod.content.block.platform.CampusLabWorkbenchType workbench = PlatformCollisionRegistry.resolveCampusLabWorkbench(
                     this.getFacing(),
                     padCenter,
@@ -6405,27 +6719,43 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
             return null;
         }
+        net.minecraft.world.phys.shapes.VoxelShape baseShape;
         if (this.platformType == PlatformType.VERTICAL && this.platformSize == PlatformSize.SIZE_11X11 && this.installedCampusLabMask != 0) {
-            return PlatformCollisionRegistry.getCombinedVertical11x11Shape(
+            baseShape = PlatformCollisionRegistry.getCombinedVertical11x11Shape(
                     this.getFacing(),
                     this.getPadCenterPos(),
                     proxyPos,
-                    this.installedCampusLabMask
+                    this.installedCampusLabMask,
+                    this.cleanroomDoorOpen
+            );
+        } else {
+            baseShape = PlatformCollisionRegistry.getExactVoxelShape(
+                    this.platformType,
+                    this.platformSize,
+                    this.getFacing(),
+                    this.getPadCenterPos(),
+                    proxyPos
             );
         }
-        return PlatformCollisionRegistry.getExactVoxelShape(
-                this.platformType,
-                this.platformSize,
-                this.getFacing(),
-                this.getPadCenterPos(),
-                proxyPos
-        );
+        if (this.installedUpgradeMask != 0) {
+            return PlatformCollisionRegistry.unionOperationalUpgradeShapes(
+                    this.platformSize.modelKey(this.platformType),
+                    this.upgradeSlots,
+                    this.getFacing(),
+                    this.getPadCenterPos(),
+                    proxyPos,
+                    baseShape
+            );
+        }
+        return baseShape;
     }
 
     @Override
     public boolean isPartOfStructure(BlockPos pos) {
         return this.formed && (pos.equals(this.worldPosition)
                 || this.activeProxies.contains(pos)
+                || this.activeUpgradeProxies.contains(pos)
+                || this.activeDoorProxies.contains(pos)
                 || this.activeSockets.contains(pos)
                 || this.savedBlocks.containsKey(pos.asLong()));
     }
@@ -6470,6 +6800,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         tag.putInt(TAG_DETECTED_PAD_SPAN, this.detectedPadSpan);
         tag.putInt(TAG_INSTALLED_UPGRADE_MASK, this.installedUpgradeMask);
         tag.putInt(TAG_INSTALLED_CAMPUS_LAB_MASK, this.installedCampusLabMask);
+        if (this.cleanroomDoorOpen) {
+            tag.putBoolean(TAG_CLEANROOM_DOOR_OPEN, true);
+        }
 
         if (!this.savedBlocks.isEmpty()) {
             ListTag savedList = new ListTag();
@@ -6488,6 +6821,22 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 packed[i] = this.activeProxies.get(i).asLong();
             }
             tag.putLongArray(TAG_ACTIVE_PROXIES, packed);
+        }
+
+        if (!this.activeUpgradeProxies.isEmpty()) {
+            long[] packedUpgrade = new long[this.activeUpgradeProxies.size()];
+            for (int i = 0; i < this.activeUpgradeProxies.size(); i++) {
+                packedUpgrade[i] = this.activeUpgradeProxies.get(i).asLong();
+            }
+            tag.putLongArray(TAG_ACTIVE_UPGRADE_PROXIES, packedUpgrade);
+        }
+
+        if (!this.activeDoorProxies.isEmpty()) {
+            long[] packedDoor = new long[this.activeDoorProxies.size()];
+            for (int i = 0; i < this.activeDoorProxies.size(); i++) {
+                packedDoor[i] = this.activeDoorProxies.get(i).asLong();
+            }
+            tag.putLongArray(TAG_ACTIVE_DOOR_PROXIES, packedDoor);
         }
 
         if (!this.activeSockets.isEmpty()) {
@@ -6689,6 +7038,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         this.installedCampusLabMask = tag.contains(TAG_INSTALLED_CAMPUS_LAB_MASK, Tag.TAG_INT)
                 ? (tag.getInt(TAG_INSTALLED_CAMPUS_LAB_MASK) & dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK)
                 : 0;
+        this.cleanroomDoorOpen = tag.getBoolean(TAG_CLEANROOM_DOOR_OPEN);
+        if (!this.cleanroomDoorInitialized) {
+            this.cleanroomDoorOpenProgress = this.cleanroomDoorOpen ? 1.0F : 0.0F;
+            this.cleanroomDoorPrevOpen = this.cleanroomDoorOpenProgress;
+            this.cleanroomDoorInitialized = true;
+        }
 
         this.savedBlocks.clear();
         if (tag.contains(TAG_SAVED_BLOCKS, Tag.TAG_LIST)) {
@@ -6712,6 +7067,20 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (tag.contains(TAG_ACTIVE_PROXIES, Tag.TAG_LONG_ARRAY)) {
             for (long packedPos : tag.getLongArray(TAG_ACTIVE_PROXIES)) {
                 this.activeProxies.add(BlockPos.of(packedPos));
+            }
+        }
+
+        this.activeUpgradeProxies.clear();
+        if (tag.contains(TAG_ACTIVE_UPGRADE_PROXIES, Tag.TAG_LONG_ARRAY)) {
+            for (long packedPos : tag.getLongArray(TAG_ACTIVE_UPGRADE_PROXIES)) {
+                this.activeUpgradeProxies.add(BlockPos.of(packedPos));
+            }
+        }
+
+        this.activeDoorProxies.clear();
+        if (tag.contains(TAG_ACTIVE_DOOR_PROXIES, Tag.TAG_LONG_ARRAY)) {
+            for (long packedPos : tag.getLongArray(TAG_ACTIVE_DOOR_PROXIES)) {
+                this.activeDoorProxies.add(BlockPos.of(packedPos));
             }
         }
 

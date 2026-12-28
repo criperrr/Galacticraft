@@ -1102,6 +1102,8 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("campus_lab.galacticraft.workbench.sw_cnc", "Centro CNC 5-Eixos & Reforma");
         builder.add("campus_lab.galacticraft.workbench.sw_hydraulic_pit", "Prensa Hidráulica de Fadiga & Fosso");
         builder.add("ui.galacticraft.campus_lab.workbench_preview", "[%s] %s — Bancada pronta");
+        builder.add("ui.galacticraft.campus_lab.cleanroom_door.opened", "Porta Hermética da Sala Limpa — ABERTA");
+        builder.add("ui.galacticraft.campus_lab.cleanroom_door.closed", "Porta Hermética da Sala Limpa — FECHADA");
         builder.add("commands.galacticraft.admin.platform.no_v11", "Nenhuma plataforma Vertical 11x11 formada encontrada em até 96 blocos");
         builder.add("commands.galacticraft.admin.platform.unknown_lab", "Laboratório de campus desconhecido '%s' (use ne, nw, se, sw ou all)");
         builder.add("commands.galacticraft.admin.platform.lab_installed", "Upgrade de Laboratório de Campus instalado: %s");

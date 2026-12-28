@@ -50,6 +50,7 @@ import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformPadDetector;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
 import dev.galacticraft.mod.content.block.platform.ReinforcedLaunchPadBlock;
@@ -127,6 +128,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -156,6 +158,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     private static final String TAG_LINKED_TILES = "LinkedTiles";
     private static final String TAG_SAVED_BLOCKS = "SavedBlocks";
     private static final String TAG_ACTIVE_PROXIES = "ActiveProxies";
+    private static final String TAG_ACTIVE_UPGRADE_PROXIES = "ActiveUpgradeProxies";
     private static final String TAG_UPGRADE_SLOTS = "UpgradeSlots";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
     private static final String TAG_ROCKET_DOCKED = "RocketDocked";
@@ -183,6 +186,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     private final List<BlockPos> linkedPadTiles = new ArrayList<>();
     private final Long2ObjectOpenHashMap<BlockState> savedBlocks = new Long2ObjectOpenHashMap<>();
     private final List<BlockPos> activeProxies = new ArrayList<>();
+    private final List<BlockPos> activeUpgradeProxies = new ArrayList<>();
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>(MAX_UPGRADE_SLOTS);
     private int installedUpgradeMask = 0;
     private int meteorDeflectorCooldownTicks = 0;
@@ -537,6 +541,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         }
         slot.beginInstall(family, tier, buildTicks);
         this.recomputeInstalledUpgradeMask();
+        this.syncUpgradeCollisionProxies();
 
         if (buildTicks <= 0) {
             this.level.playSound(null, this.worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.85F, 1.15F);
@@ -568,6 +573,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING) {
             slot.clear();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.giveOrDropUpgradeItem(family, tier, player);
             this.level.playSound(null, this.worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 0.9F);
             this.notifyUpgradeOperator(player, "Instalação cancelada; módulo devolvido.", false);
@@ -578,6 +584,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING) {
             slot.restoreInstalled();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.level.playSound(null, this.worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.8F, 1.0F);
             this.notifyUpgradeOperator(player, "Desmontagem cancelada; módulo mantido ativo.", false);
             this.setChanged();
@@ -599,6 +606,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (removeTicks <= 0) {
             slot.clear();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.giveOrDropUpgradeItem(family, tier, player);
             this.level.playSound(null, this.worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 1.0F);
             this.notifyUpgradeOperator(player, "Módulo removido.", false);
@@ -609,6 +617,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
 
         slot.beginRemove(removeTicks);
         this.recomputeInstalledUpgradeMask();
+        this.syncUpgradeCollisionProxies();
         this.level.playSound(null, this.worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.9F, 0.9F);
         this.notifyUpgradeOperator(player, "Desmontagem iniciada (" + (removeTicks / 20) + "s · clique novamente para cancelar).", false);
         this.setChanged();
@@ -657,6 +666,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                     serverLevel.playSound(null, this.worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 0.95F);
                 }
                 this.recomputeInstalledUpgradeMask();
+                this.syncUpgradeCollisionProxies();
                 changed = true;
             }
         }
@@ -827,6 +837,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
     public boolean isPartOfStructure(BlockPos pos) {
         return this.formed && (pos.equals(this.worldPosition)
                 || this.activeProxies.contains(pos)
+                || this.activeUpgradeProxies.contains(pos)
                 || this.savedBlocks.containsKey(pos.asLong())
                 || this.linkedPadTiles.contains(pos));
     }
@@ -840,13 +851,104 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (collisionKey == null) {
             return null;
         }
-        return PlatformCollisionRegistry.getExactVoxelShapeByKey(
+        VoxelShape baseShape = PlatformCollisionRegistry.getExactVoxelShapeByKey(
                 collisionKey,
                 this.getPadFacing(),
                 this.getPadCenterPos(),
                 proxyPos,
                 this.getIoPorts()
         );
+        if (this.installedUpgradeMask != 0) {
+            return PlatformCollisionRegistry.unionOperationalUpgradeShapes(
+                    collisionKey,
+                    this.upgradeSlots,
+                    this.getPadFacing(),
+                    this.getPadCenterPos(),
+                    proxyPos,
+                    baseShape
+            );
+        }
+        return baseShape;
+    }
+
+    private void syncUpgradeCollisionProxies() {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown) {
+            return;
+        }
+        String collisionKey = this.getCollisionModelKey();
+        if (collisionKey == null) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        Set<BlockPos> baseOwned = new HashSet<>(this.activeProxies);
+        baseOwned.add(this.worldPosition);
+
+        Set<BlockPos> outwardIo = new HashSet<>();
+        for (PlatformBlueprint.IoPort port : this.getIoPorts()) {
+            outwardIo.add(PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos().relative(port.localOutwardFacing())).immutable());
+        }
+
+        Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> desired = new LinkedHashMap<>();
+        for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+            if (slot == null || !slot.isOperational() || slot.family() == null || slot.tier() == null) {
+                continue;
+            }
+            PlatformUpgradeAnchorRegistry.UpgradeAnchor anchor = PlatformUpgradeAnchorRegistry.get(collisionKey, slot.family());
+            if (anchor == null) {
+                continue;
+            }
+            PlatformCollisionRegistry.UpgradeCollisionMap upgMap = PlatformCollisionRegistry.getUpgrade(
+                    anchor.resolveModelKey(slot.family(), slot.tier())
+            );
+            for (PlatformCollisionRegistry.CollisionVoxel voxel : upgMap.voxels()) {
+                BlockPos pos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                if (!this.level.isInWorldBounds(pos) || baseOwned.contains(pos) || outwardIo.contains(pos)) {
+                    continue;
+                }
+                desired.putIfAbsent(pos, voxel.shape());
+            }
+        }
+
+        List<BlockPos> toRemove = new ArrayList<>();
+        for (BlockPos existing : this.activeUpgradeProxies) {
+            if (!desired.containsKey(existing) && !baseOwned.contains(existing)) {
+                toRemove.add(existing);
+            }
+        }
+        if (!toRemove.isEmpty()) {
+            MultiblockLinkManager.unlinkAll(this.level, toRemove);
+            Set<BlockPos> removeSet = new HashSet<>(toRemove);
+            this.activeUpgradeProxies.removeIf(removeSet::contains);
+            for (BlockPos pos : toRemove) {
+                if (this.level.isInWorldBounds(pos) && this.level.getBlockState(pos).is(GCBlocks.PLATFORM_PROXY)) {
+                    this.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            }
+        }
+
+        if (!desired.isEmpty()) {
+            Set<BlockPos> currentSet = new HashSet<>(this.activeUpgradeProxies);
+            BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            List<BlockPos> newlyAdded = new ArrayList<>();
+            for (Map.Entry<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> entry : desired.entrySet()) {
+                BlockPos pos = entry.getKey();
+                if (currentSet.contains(pos) || baseOwned.contains(pos)) {
+                    continue;
+                }
+                BlockState existingState = this.level.getBlockState(pos);
+                if (!existingState.isAir() && !existingState.canBeReplaced() && !existingState.is(GCBlocks.PLATFORM_PROXY)) {
+                    continue;
+                }
+                this.level.setBlock(pos, proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                this.activeUpgradeProxies.add(pos);
+                currentSet.add(pos);
+                newlyAdded.add(pos);
+            }
+            if (!newlyAdded.isEmpty()) {
+                MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
     }
 
     @Override
@@ -1268,6 +1370,14 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
             if (!this.activeProxies.isEmpty()) {
                 MultiblockLinkManager.unlinkAll(serverLevel, this.activeProxies);
             }
+            if (!this.activeUpgradeProxies.isEmpty()) {
+                MultiblockLinkManager.unlinkAll(serverLevel, this.activeUpgradeProxies);
+                for (BlockPos upgPos : this.activeUpgradeProxies) {
+                    if (serverLevel.isLoaded(upgPos) && serverLevel.getBlockState(upgPos).is(GCBlocks.PLATFORM_PROXY)) {
+                        serverLevel.setBlock(upgPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
             if (!this.linkedPadTiles.isEmpty()) {
                 MultiblockLinkManager.unlinkAll(serverLevel, this.linkedPadTiles);
             }
@@ -1310,6 +1420,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
             }
 
             this.activeProxies.clear();
+            this.activeUpgradeProxies.clear();
             this.savedBlocks.clear();
             this.linkedPadTiles.clear();
             this.formed = false;
@@ -1330,7 +1441,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
 
     public void onTerminalBroken() {
         if (this.level instanceof ServerLevel serverLevel) {
-            if (this.formed || !this.activeProxies.isEmpty() || !this.linkedPadTiles.isEmpty()) {
+            if (this.formed || !this.activeProxies.isEmpty() || !this.activeUpgradeProxies.isEmpty() || !this.linkedPadTiles.isEmpty()) {
                 this.teardownFormedMultiblock(serverLevel, null, false, true);
             } else {
                 this.unbindDockedRocket(serverLevel, true);
@@ -2148,6 +2259,13 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
             }
             tag.putLongArray(TAG_ACTIVE_PROXIES, arr);
         }
+        if (!this.activeUpgradeProxies.isEmpty()) {
+            long[] arr = new long[this.activeUpgradeProxies.size()];
+            for (int i = 0; i < arr.length; i++) {
+                arr[i] = this.activeUpgradeProxies.get(i).asLong();
+            }
+            tag.putLongArray(TAG_ACTIVE_UPGRADE_PROXIES, arr);
+        }
         this.ensureUpgradeSlotListSize();
         ListTag upgradeList = new ListTag();
         for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
@@ -2273,6 +2391,12 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         if (tag.contains(TAG_ACTIVE_PROXIES, Tag.TAG_LONG_ARRAY)) {
             for (long packed : tag.getLongArray(TAG_ACTIVE_PROXIES)) {
                 this.activeProxies.add(BlockPos.of(packed));
+            }
+        }
+        this.activeUpgradeProxies.clear();
+        if (tag.contains(TAG_ACTIVE_UPGRADE_PROXIES, Tag.TAG_LONG_ARRAY)) {
+            for (long packed : tag.getLongArray(TAG_ACTIVE_UPGRADE_PROXIES)) {
+                this.activeUpgradeProxies.add(BlockPos.of(packed));
             }
         }
         this.upgradeSlots.clear();

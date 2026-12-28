@@ -79,6 +79,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
     private float elevatorCabDeltaYOverride = Float.NaN;
+    private float cleanroomDoorOpenOverride = Float.NaN;
+    private boolean parkSinterRingAtRest = false;
     private boolean suppressLegacyCrewArm = false;
 
     public HangarTerminalBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
@@ -171,7 +173,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         this.renderPerimeterIoPorts(blueprint.ioPorts(), poseStack, bufferSource);
         this.renderIntegratedUpgrades(blockEntity, modelKey, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
         if (type == PlatformType.VERTICAL && size == PlatformSize.SIZE_11X11) {
-            this.renderCampusLabs(blockEntity, level, padCenter, seconds, poseStack, bufferSource, light);
+            this.renderCampusLabs(blockEntity, level, padCenter, seconds, partialTick, poseStack, bufferSource, light);
         }
 
         poseStack.popPose();
@@ -182,6 +184,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             @org.jetbrains.annotations.Nullable Level level,
             BlockPos padCenter,
             double seconds,
+            float partialTick,
             PoseStack poseStack,
             MultiBufferSource bufferSource,
             int fallbackLight
@@ -206,7 +209,17 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             if (placement.rotYDeg() != 0) {
                 poseStack.mulPose(Axis.YP.rotationDegrees(placement.rotYDeg()));
             }
-            this.renderRuntimeModel(labModel, seconds, poseStack, bufferSource, labLight, 255, 255, 255, 255, false);
+            boolean isCleanroom = lab == dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD;
+            if (isCleanroom) {
+                this.cleanroomDoorOpenOverride = blockEntity.getInterpolatedCleanroomDoorOpen(partialTick);
+            }
+            try {
+                this.renderRuntimeModel(labModel, seconds, poseStack, bufferSource, labLight, 255, 255, 255, 255, false);
+            } finally {
+                if (isCleanroom) {
+                    this.cleanroomDoorOpenOverride = Float.NaN;
+                }
+            }
             poseStack.popPose();
         }
     }
@@ -578,7 +591,13 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                 if (s != 1.0F) {
                     poseStack.scale(s, s, s);
                 }
-                this.renderRuntimeModel(upgradeModel, seconds, poseStack, bufferSource, anchorLight, 255, 255, 255, 255, false);
+                boolean shouldParkRing = family == PlatformUpgradeFamily.ASSEMBLY && !blockEntity.isAssemblyInProgress();
+                this.parkSinterRingAtRest = shouldParkRing;
+                try {
+                    this.renderRuntimeModel(upgradeModel, seconds, poseStack, bufferSource, anchorLight, 255, 255, 255, 255, false);
+                } finally {
+                    this.parkSinterRingAtRest = false;
+                }
             } else {
                 float total = Math.max(1.0F, (float) slot.workTotalTicks());
                 float rawFraction = Mth.clamp(((float) slot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
@@ -656,7 +675,11 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         int[] children = model.childIndices(boneIndex);
 
         boolean isInteractiveElevator = "elevator_cab".equals(bone.name) && !Float.isNaN(this.elevatorCabDeltaYOverride);
-        boolean needsTransform = bone.hasOriginOffset || bone.hasRestRotation || bone.hasAnimPos || bone.hasAnimRot || isInteractiveElevator;
+        boolean isCleanroomGateN = !Float.isNaN(this.cleanroomDoorOpenOverride) && "hermetic_transfer_gate_n".equals(bone.name);
+        boolean isCleanroomGateS = !Float.isNaN(this.cleanroomDoorOpenOverride) && "hermetic_transfer_gate_s".equals(bone.name);
+        boolean isParkedSinterRing = this.parkSinterRingAtRest && "sinter_ring_carriage".equals(bone.name);
+        boolean needsTransform = bone.hasOriginOffset || bone.hasRestRotation || bone.hasAnimPos || bone.hasAnimRot
+                || isInteractiveElevator || isCleanroomGateN || isCleanroomGateS;
         if (needsTransform) {
             poseStack.pushPose();
 
@@ -665,7 +688,11 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             float tz = bone.originZ;
             if (isInteractiveElevator) {
                 ty += this.elevatorCabDeltaYOverride;
-            } else if (bone.hasAnimPos) {
+            } else if (isCleanroomGateN) {
+                tz -= 1.25F * this.cleanroomDoorOpenOverride;
+            } else if (isCleanroomGateS) {
+                tz += 1.25F * this.cleanroomDoorOpenOverride;
+            } else if (!isParkedSinterRing && bone.hasAnimPos) {
                 bone.samplePosition(animTime, duration, this.animPosScratch);
                 tx += this.animPosScratch[0];
                 ty += this.animPosScratch[1];
