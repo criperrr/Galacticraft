@@ -165,6 +165,19 @@ public record HangarTerminalActionPayload(BlockPos pos, Action action, int value
                     terminal.tryRemoveOrCancelUpgrade(this.value, player);
                 }
             }
+            case INSTALL_CAMPUS_LAB_FROM_INV -> {
+                if (terminal.isFormed()) {
+                    terminal.tryInstallCampusLabFromInventory(player, this.value & 0xFF);
+                }
+            }
+            case REMOVE_OR_CANCEL_CAMPUS_LAB -> {
+                if (terminal.isFormed()) {
+                    var labs = dev.galacticraft.mod.content.block.platform.CampusLabType.values();
+                    if (this.value >= 0 && this.value < labs.length) {
+                        terminal.tryRemoveOrCancelCampusLab(labs[this.value], player);
+                    }
+                }
+            }
         }
     }
 
@@ -193,7 +206,9 @@ public record HangarTerminalActionPayload(BlockPos pos, Action action, int value
         START_LAUNCH,
         ABORT_LAUNCH,
         INSTALL_UPGRADE_FROM_INV,
-        REMOVE_OR_CANCEL_UPGRADE;
+        REMOVE_OR_CANCEL_UPGRADE,
+        INSTALL_CAMPUS_LAB_FROM_INV,
+        REMOVE_OR_CANCEL_CAMPUS_LAB;
 
         public static final StreamCodec<ByteBuf, Action> STREAM_CODEC = ByteBufCodecs.idMapper(
                 i -> values()[Math.floorMod(i, values().length)],

@@ -261,6 +261,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
 
     // Upgrades-tab interactive state
     private final List<InventoryUpgradeEntry> inventoryUpgrades = new ArrayList<>();
+    private final List<InventoryLabKitEntry> inventoryLabKits = new ArrayList<>();
+    private boolean upgradesCampusLabView = false;
     private int upgradeInvScrollOffset = 0;
     private int selectedUpgradeSlot = -1;
 
@@ -1354,43 +1356,82 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             // -0.5. Click inside Internal Upgrades HUD tab
             if (this.activeTab == FormedTab.UPGRADES) {
                 this.refreshInventoryUpgrades();
-                // Left column: click a PlatformUpgradeItem in player inventory to install into selected/first empty slot
+                boolean supportsLabs = be.getPlatformType() == PlatformType.VERTICAL
+                        && be.getPlatformSize() == PlatformSize.SIZE_11X11;
+                if (!supportsLabs) {
+                    this.upgradesCampusLabView = false;
+                } else {
+                    int toggleX = x + UPG_SLOTS_X + UPG_SLOTS_W - 46;
+                    int toggleY = y + UPG_SLOTS_Y + 4;
+                    if (mouseX >= toggleX && mouseX < toggleX + 42 && mouseY >= toggleY && mouseY < toggleY + 12) {
+                        this.upgradesCampusLabView = !this.upgradesCampusLabView;
+                        return true;
+                    }
+                }
+
+                // Left column: click a PlatformUpgradeItem or CampusLabKitItem in player inventory
                 int invX = x + UPG_INV_X + 4;
                 int invY = y + UPG_INV_Y + 20;
                 int invW = UPG_INV_W - 8;
                 int invH = UPG_INV_VISIBLE_ROWS * UPG_INV_ROW_H;
                 if (mouseX >= invX && mouseX < invX + invW && mouseY >= invY && mouseY < invY + invH) {
                     int row = (int) ((mouseY - invY) / UPG_INV_ROW_H);
-                    int idx = this.upgradeInvScrollOffset + row;
-                    if (idx >= 0 && idx < this.inventoryUpgrades.size()) {
-                        InventoryUpgradeEntry entry = this.inventoryUpgrades.get(idx);
-                        int preferred = (this.selectedUpgradeSlot >= 0 && this.selectedUpgradeSlot < be.getUpgradeSlotCount())
-                                ? this.selectedUpgradeSlot
-                                : 0xFF;
-                        int payloadValue = ((preferred & 0xFF) << 8) | (entry.invSlot & 0xFF);
-                        this.sendAction(Action.INSTALL_UPGRADE_FROM_INV, payloadValue);
-                        return true;
+                    if (this.upgradesCampusLabView) {
+                        if (row >= 0 && row < this.inventoryLabKits.size()) {
+                            InventoryLabKitEntry kitEntry = this.inventoryLabKits.get(row);
+                            this.sendAction(Action.INSTALL_CAMPUS_LAB_FROM_INV, kitEntry.invSlot & 0xFF);
+                            return true;
+                        }
+                    } else {
+                        int idx = this.upgradeInvScrollOffset + row;
+                        if (idx >= 0 && idx < this.inventoryUpgrades.size()) {
+                            InventoryUpgradeEntry entry = this.inventoryUpgrades.get(idx);
+                            int preferred = (this.selectedUpgradeSlot >= 0 && this.selectedUpgradeSlot < be.getUpgradeSlotCount())
+                                    ? this.selectedUpgradeSlot
+                                    : 0xFF;
+                            int payloadValue = ((preferred & 0xFF) << 8) | (entry.invSlot & 0xFF);
+                            this.sendAction(Action.INSTALL_UPGRADE_FROM_INV, payloadValue);
+                            return true;
+                        }
                     }
                 }
 
-                // Center column: click internal slot card to select, or click its inline [Rem]/[X] button to remove/cancel
+                // Center column: sockets or 4 Campus Labs
                 int slotX = x + UPG_SLOTS_X + 4;
                 int slotY = y + UPG_SLOTS_Y + 20;
                 int slotW = UPG_SLOTS_W - 8;
-                int maxSlots = be.getPlatformSize().wingSocketCount(be.getPlatformType());
-                for (int i = 0; i < maxSlots; i++) {
-                    int ry = slotY + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP);
-                    if (mouseX >= slotX && mouseX < slotX + slotW && mouseY >= ry && mouseY < ry + UPG_SLOT_ROW_H) {
-                        PlatformUpgradeSlotState slot = be.getUpgradeSlot(i);
-                        int btnX = slotX + slotW - 28;
-                        int btnY = ry + 6;
-                        if (slot != null && !slot.isEmpty()
-                                && (button == 1 || (mouseX >= btnX && mouseX < btnX + 26 && mouseY >= btnY && mouseY < btnY + 15))) {
-                            this.sendAction(Action.REMOVE_OR_CANCEL_UPGRADE, i);
+                if (this.upgradesCampusLabView) {
+                    var labs = dev.galacticraft.mod.content.block.platform.CampusLabType.values();
+                    for (int i = 0; i < labs.length; i++) {
+                        int ry = slotY + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP + 4);
+                        if (mouseX >= slotX && mouseX < slotX + slotW && mouseY >= ry && mouseY < ry + UPG_SLOT_ROW_H + 2) {
+                            var labSlot = be.getCampusLabSlot(labs[i]);
+                            int btnX = slotX + slotW - 28;
+                            int btnY = ry + 6;
+                            if (labSlot != null && !labSlot.isEmpty()
+                                    && (button == 1 || (mouseX >= btnX && mouseX < btnX + 26 && mouseY >= btnY && mouseY < btnY + 15))) {
+                                this.sendAction(Action.REMOVE_OR_CANCEL_CAMPUS_LAB, i);
+                                return true;
+                            }
                             return true;
                         }
-                        this.selectedUpgradeSlot = (this.selectedUpgradeSlot == i) ? -1 : i;
-                        return true;
+                    }
+                } else {
+                    int maxSlots = be.getPlatformSize().wingSocketCount(be.getPlatformType());
+                    for (int i = 0; i < maxSlots; i++) {
+                        int ry = slotY + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP);
+                        if (mouseX >= slotX && mouseX < slotX + slotW && mouseY >= ry && mouseY < ry + UPG_SLOT_ROW_H) {
+                            PlatformUpgradeSlotState slot = be.getUpgradeSlot(i);
+                            int btnX = slotX + slotW - 28;
+                            int btnY = ry + 6;
+                            if (slot != null && !slot.isEmpty()
+                                    && (button == 1 || (mouseX >= btnX && mouseX < btnX + 26 && mouseY >= btnY && mouseY < btnY + 15))) {
+                                this.sendAction(Action.REMOVE_OR_CANCEL_UPGRADE, i);
+                                return true;
+                            }
+                            this.selectedUpgradeSlot = (this.selectedUpgradeSlot == i) ? -1 : i;
+                            return true;
+                        }
                     }
                 }
             }
@@ -1889,6 +1930,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
 
     private void refreshInventoryUpgrades() {
         this.inventoryUpgrades.clear();
+        this.inventoryLabKits.clear();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;
@@ -1898,6 +1940,8 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty() && stack.getItem() instanceof PlatformUpgradeItem upgradeItem) {
                 this.inventoryUpgrades.add(new InventoryUpgradeEntry(i, stack.copy(), upgradeItem.getFamily(), upgradeItem.getTier()));
+            } else if (!stack.isEmpty() && stack.getItem() instanceof dev.galacticraft.mod.content.item.CampusLabKitItem labKit) {
+                this.inventoryLabKits.add(new InventoryLabKitEntry(i, stack.copy(), labKit.getLabType()));
             }
         }
         int maxScroll = Math.max(0, this.inventoryUpgrades.size() - UPG_INV_VISIBLE_ROWS);
@@ -1907,18 +1951,47 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
     private void renderUpgradesTabMode(GuiGraphics graphics, int x, int y, int mouseX, int mouseY, HangarTerminalBlockEntity be) {
         this.refreshInventoryUpgrades();
         PlatformSize size = be.getPlatformSize();
+        boolean supportsLabs = be.getPlatformType() == PlatformType.VERTICAL && size == PlatformSize.SIZE_11X11;
+        if (!supportsLabs) {
+            this.upgradesCampusLabView = false;
+        }
         int maxSlots = size.wingSocketCount(be.getPlatformType());
         int maxTierLevel = size.maxUpgradeTier();
         String blockReason = be.getUpgradeModificationBlockReason();
 
-        // 1. Left Column — Inventory Upgrade Modules
+        // 1. Left Column — Inventory Upgrade Modules or Campus Lab Kits
         int lx = x + UPG_INV_X;
         int ly = y + UPG_INV_Y;
         graphics.fill(lx, ly, lx + UPG_INV_W, ly + UPG_INV_H, COLOR_BG_SECTION);
         graphics.renderOutline(lx, ly, UPG_INV_W, UPG_INV_H, COLOR_BORDER_SECTION);
-        graphics.drawString(this.font, Component.literal("MÓDULOS NO INVENTÁRIO"), lx + 5, ly + 6, COLOR_TEXT_HEADER, false);
+        graphics.drawString(this.font, Component.literal(this.upgradesCampusLabView ? "KITS CAMPUS LAB (T4)" : "MÓDULOS NO INVENTÁRIO"), lx + 5, ly + 6, COLOR_TEXT_HEADER, false);
         graphics.fill(lx + 4, ly + 17, lx + UPG_INV_W - 4, ly + 18, COLOR_BORDER_SECTION);
 
+        if (this.upgradesCampusLabView) {
+            if (this.inventoryLabKits.isEmpty()) {
+                graphics.drawCenteredString(this.font, Component.literal("Nenhum kit Lab"), lx + UPG_INV_W / 2, ly + 86, COLOR_TEXT_MUTED);
+                graphics.drawCenteredString(this.font, Component.literal("no inventário."), lx + UPG_INV_W / 2, ly + 98, COLOR_TEXT_MUTED);
+            } else {
+                int rowX = lx + 4;
+                int rowW = UPG_INV_W - 8;
+                int limit = Math.min(this.inventoryLabKits.size(), UPG_INV_VISIBLE_ROWS);
+                for (int idx = 0; idx < limit; idx++) {
+                    InventoryLabKitEntry kitEntry = this.inventoryLabKits.get(idx);
+                    int ry = ly + 20 + idx * UPG_INV_ROW_H;
+                    boolean hovered = mouseX >= rowX && mouseX < rowX + rowW && mouseY >= ry && mouseY < ry + UPG_INV_ROW_H - 1;
+                    var slot = be.getCampusLabSlot(kitEntry.lab);
+                    boolean empty = slot == null || slot.isEmpty();
+                    graphics.fill(rowX, ry, rowX + rowW, ry + UPG_INV_ROW_H - 2, hovered ? 0xFF1E2D42 : COLOR_BG_INSET);
+                    graphics.renderOutline(rowX, ry, rowW, UPG_INV_ROW_H - 2, empty ? (hovered ? COLOR_ACCENT_CYAN : 0xFF28435C) : 0xFF42282B);
+                    graphics.renderItem(kitEntry.stack, rowX + 3, ry + 4);
+                    String labTitle = kitEntry.lab.bayId().toUpperCase(java.util.Locale.ROOT) + " · " + Component.translatable(kitEntry.lab.translationKey()).getString();
+                    graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(labTitle, rowW - 26)), rowX + 22, ry + 4, COLOR_TEXT_PRIMARY, false);
+                    String sub = empty ? "Clique · 120s (Rampa livre)" : "Baía já ocupada";
+                    graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(sub, rowW - 25)), rowX + 22, ry + 14, empty ? COLOR_TEXT_OK : COLOR_TEXT_WARN, false);
+                }
+            }
+            graphics.drawString(this.font, Component.literal("Obra interdita só o Lab"), lx + 6, ly + UPG_INV_H - 13, COLOR_TEXT_MUTED, false);
+        } else {
         if (this.inventoryUpgrades.isEmpty()) {
             graphics.drawCenteredString(this.font, Component.literal("Nenhum módulo"), lx + UPG_INV_W / 2, ly + 86, COLOR_TEXT_MUTED);
             graphics.drawCenteredString(this.font, Component.literal("no inventário."), lx + UPG_INV_W / 2, ly + 98, COLOR_TEXT_MUTED);
@@ -1970,17 +2043,69 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             }
         }
         graphics.drawString(this.font, Component.literal("Clique p/ instalar no slot"), lx + 6, ly + UPG_INV_H - 13, COLOR_TEXT_MUTED, false);
+        }
 
-        // 2. Center Column — 2..6 Internal Upgrade Slots
+        // 2. Center Column — 2..6 Internal Upgrade Slots OR 4 Campus Labs (V11x11)
         int cx = x + UPG_SLOTS_X;
         int cy = y + UPG_SLOTS_Y;
         graphics.fill(cx, cy, cx + UPG_SLOTS_W, cy + UPG_SLOTS_H, COLOR_BG_SECTION);
         graphics.renderOutline(cx, cy, UPG_SLOTS_W, UPG_SLOTS_H, COLOR_BORDER_SECTION);
-        graphics.drawString(this.font, Component.literal("SLOTS INTERNOS (" + maxSlots + " ATIVOS)"), cx + 5, cy + 6, COLOR_TEXT_HEADER, false);
+        graphics.drawString(this.font, Component.literal(this.upgradesCampusLabView ? "CAMPUS LABS (4)" : "SLOTS INTERNOS (" + maxSlots + ")"), cx + 5, cy + 6, COLOR_TEXT_HEADER, false);
+        if (supportsLabs) {
+            int toggleX = cx + UPG_SLOTS_W - 46;
+            int toggleY = cy + 4;
+            boolean tHover = mouseX >= toggleX && mouseX < toggleX + 42 && mouseY >= toggleY && mouseY < toggleY + 12;
+            graphics.fill(toggleX, toggleY, toggleX + 42, toggleY + 12, this.upgradesCampusLabView ? 0xFF174A5A : (tHover ? 0xFF23374E : 0xFF152233));
+            graphics.renderOutline(toggleX, toggleY, 42, 12, this.upgradesCampusLabView ? COLOR_ACCENT_CYAN : 0xFF3E5A7A);
+            graphics.drawCenteredString(this.font, Component.literal(this.upgradesCampusLabView ? "Sockets" : "Labs"), toggleX + 21, toggleY + 2, COLOR_TEXT_PRIMARY);
+        }
         graphics.fill(cx + 4, cy + 17, cx + UPG_SLOTS_W - 4, cy + 18, COLOR_BORDER_SECTION);
 
         int slotX = cx + 4;
         int slotW = UPG_SLOTS_W - 8;
+        if (this.upgradesCampusLabView) {
+            var labs = dev.galacticraft.mod.content.block.platform.CampusLabType.values();
+            for (int i = 0; i < labs.length; i++) {
+                var lab = labs[i];
+                int ry = cy + 20 + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP + 4);
+                var labSlot = be.getCampusLabSlot(lab);
+                boolean empty = labSlot == null || labSlot.isEmpty();
+                int ledColor = empty ? 0xFF475569
+                        : (labSlot.isOperational() ? COLOR_TEXT_OK
+                        : (labSlot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.INSTALLING ? 0xFF38D9F5 : COLOR_TEXT_WARN));
+                graphics.fill(slotX, ry, slotX + slotW, ry + UPG_SLOT_ROW_H + 2, COLOR_BG_INSET);
+                graphics.renderOutline(slotX, ry, slotW, UPG_SLOT_ROW_H + 2, COLOR_BORDER_SECTION);
+                graphics.fill(slotX + 1, ry + 1, slotX + 4, ry + UPG_SLOT_ROW_H + 1, ledColor);
+
+                ItemStack icon = new ItemStack(GCItems.getCampusLabKitItem(lab));
+                graphics.renderItem(icon, slotX + 6, ry + 5);
+                String labLabel = lab.bayId().toUpperCase(java.util.Locale.ROOT) + " · " + Component.translatable(lab.translationKey()).getString();
+                graphics.drawString(this.font, Component.literal(this.font.plainSubstrByWidth(labLabel, slotW - 56)), slotX + 24, ry + 4, COLOR_TEXT_PRIMARY, false);
+                if (empty) {
+                    graphics.drawString(this.font, Component.literal("Baía livre · Clique Kit à esq."), slotX + 24, ry + 15, COLOR_TEXT_MUTED, false);
+                } else {
+                    if (labSlot.isWorkInProgress()) {
+                        float frac = labSlot.workFraction();
+                        int remSec = Math.max(0, (labSlot.workTotalTicks() - labSlot.workProgressTicks() + 19) / 20);
+                        String verb = labSlot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.INSTALLING ? "Obra " : "Rem. ";
+                        graphics.drawString(this.font, Component.literal(verb + Math.round(frac * 100.0F) + "% (" + remSec + "s)"), slotX + 24, ry + 14, ledColor, false);
+                        int barX = slotX + 24;
+                        int barW = slotW - 56;
+                        graphics.fill(barX, ry + 24, barX + barW, ry + 26, 0xFF1E293B);
+                        graphics.fill(barX, ry + 24, barX + Math.max(2, Math.round(barW * frac)), ry + 26, ledColor);
+                    } else {
+                        graphics.drawString(this.font, Component.literal("Operacional · I/O Ativo"), slotX + 24, ry + 15, COLOR_TEXT_OK, false);
+                    }
+                    int btnX = slotX + slotW - 28;
+                    int btnY = ry + 6;
+                    boolean btnHover = mouseX >= btnX && mouseX < btnX + 26 && mouseY >= btnY && mouseY < btnY + 15;
+                    graphics.fill(btnX, btnY, btnX + 26, btnY + 15, btnHover ? 0xFF5A242B : 0xFF331B20);
+                    graphics.renderOutline(btnX, btnY, 26, 15, btnHover ? COLOR_TEXT_ERROR : 0xFF6B323A);
+                    graphics.drawCenteredString(this.font, Component.literal(labSlot.isWorkInProgress() ? "X" : "Rem"), btnX + 13, btnY + 4, COLOR_TEXT_PRIMARY);
+                }
+            }
+            graphics.drawString(this.font, Component.literal("Rampa 11x11 livre durante obra"), cx + 6, cy + UPG_SLOTS_H - 13, COLOR_TEXT_OK, false);
+        } else {
         for (int i = 0; i < 6; i++) {
             int ry = cy + 20 + i * (UPG_SLOT_ROW_H + UPG_SLOT_GAP);
             if (i >= maxSlots) {
@@ -2044,6 +2169,7 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             }
         }
         graphics.drawString(this.font, Component.literal("Espalhamento 3D na Reforma"), cx + 6, cy + UPG_SLOTS_H - 13, 0xFF5D7288, false);
+        }
 
         // 3. Right Column — Diagnostics, Interlocks & Lateral Perimeter I/O Ports
         int rx = x + UPG_DIAG_X;
@@ -4131,6 +4257,13 @@ public class HangarTerminalScreen extends AbstractContainerScreen<HangarTerminal
             ItemStack stack,
             PlatformUpgradeFamily family,
             PlatformUpgradeTier tier
+    ) {
+    }
+
+    private record InventoryLabKitEntry(
+            int invSlot,
+            ItemStack stack,
+            dev.galacticraft.mod.content.block.platform.CampusLabType lab
     ) {
     }
 

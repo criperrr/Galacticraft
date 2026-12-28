@@ -916,6 +916,11 @@ public class GCCreativeModeTabs {
                 for (DataPadAntennaItem antenna : GCItems.allDataPadAntennaItems()) {
                     output.accept(antenna);
                 }
+
+                // ENDGAME T4 CAMPUS LAB CONSTRUCTION KITS
+                for (CampusLabKitItem kit : GCItems.allCampusLabKitItems()) {
+                    output.accept(kit);
+                }
             })
             .build();
 

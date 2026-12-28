@@ -61,6 +61,12 @@ public final class PlatformRuntimeModel {
     private final boolean hasLowFloodQuads;
     private final boolean hasHighFloodQuads;
     private final int totalQuadCount;
+    private final float minX;
+    private final float maxX;
+    private final float minY;
+    private final float maxY;
+    private final float minZ;
+    private final float maxZ;
 
     public PlatformRuntimeModel(
             String id,
@@ -153,6 +159,57 @@ public final class PlatformRuntimeModel {
         this.hasLowFloodQuads = lowFlood;
         this.hasHighFloodQuads = highFlood;
         this.totalQuadCount = quads;
+
+        float bMinX = Float.POSITIVE_INFINITY;
+        float bMaxX = Float.NEGATIVE_INFINITY;
+        float bMinY = Float.POSITIVE_INFINITY;
+        float bMaxY = Float.NEGATIVE_INFINITY;
+        float bMinZ = Float.POSITIVE_INFINITY;
+        float bMaxZ = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < count; i++) {
+            Bone bone = this.bones[i];
+            float ox = bone.originX;
+            float oy = bone.originY;
+            float oz = bone.originZ;
+            int cursor = parentIndices[i];
+            int guard = 0;
+            while (cursor != -1 && guard++ < count) {
+                ox += this.bones[cursor].originX;
+                oy += this.bones[cursor].originY;
+                oz += this.bones[cursor].originZ;
+                cursor = parentIndices[cursor];
+            }
+            for (int qPass = 0; qPass < 2; qPass++) {
+                float[] arr = qPass == 0 ? bone.opaqueQuads : bone.translucentQuads;
+                for (int q = 0; q + FLOATS_PER_QUAD <= arr.length; q += FLOATS_PER_QUAD) {
+                    for (int v = 0; v < 4; v++) {
+                        float vx = arr[q + v * 5] + ox;
+                        float vy = arr[q + v * 5 + 1] + oy;
+                        float vz = arr[q + v * 5 + 2] + oz;
+                        if (vx < bMinX) bMinX = vx;
+                        if (vx > bMaxX) bMaxX = vx;
+                        if (vy < bMinY) bMinY = vy;
+                        if (vy > bMaxY) bMaxY = vy;
+                        if (vz < bMinZ) bMinZ = vz;
+                        if (vz > bMaxZ) bMaxZ = vz;
+                    }
+                }
+            }
+        }
+        if (bMinX > bMaxX) {
+            bMinX = -1.0F;
+            bMaxX = 1.0F;
+            bMinY = 0.0F;
+            bMaxY = 2.0F;
+            bMinZ = -1.0F;
+            bMaxZ = 1.0F;
+        }
+        this.minX = bMinX;
+        this.maxX = bMaxX;
+        this.minY = bMinY;
+        this.maxY = bMaxY;
+        this.minZ = bMinZ;
+        this.maxZ = bMaxZ;
     }
 
     private static int[] toIntArray(List<Integer> list) {
@@ -216,6 +273,30 @@ public final class PlatformRuntimeModel {
 
     public int totalQuadCount() {
         return this.totalQuadCount;
+    }
+
+    public float minX() {
+        return this.minX;
+    }
+
+    public float maxX() {
+        return this.maxX;
+    }
+
+    public float minY() {
+        return this.minY;
+    }
+
+    public float maxY() {
+        return this.maxY;
+    }
+
+    public float minZ() {
+        return this.minZ;
+    }
+
+    public float maxZ() {
+        return this.maxZ;
     }
 
     /**

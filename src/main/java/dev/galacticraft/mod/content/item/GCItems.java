@@ -529,6 +529,30 @@ public class GCItems {
     public static final DataPadAntennaItem DATAPAD_ANTENNA_MK2 = ITEMS.register("datapad_antenna_mk2", new DataPadAntennaItem(PlatformUpgradeTier.MK2, new Item.Properties()));
     public static final DataPadAntennaItem DATAPAD_ANTENNA_MK3 = ITEMS.register("datapad_antenna_mk3", new DataPadAntennaItem(PlatformUpgradeTier.MK3, new Item.Properties()));
 
+    // ENDGAME T4 CAMPUS LAB CONSTRUCTION KITS
+    public static final CampusLabKitItem CAMPUS_LAB_KIT_NE_ENGINEERING = ITEMS.register("campus_lab_kit_ne_engineering", new CampusLabKitItem(dev.galacticraft.mod.content.block.platform.CampusLabType.ENGINEERING_ANNEX));
+    public static final CampusLabKitItem CAMPUS_LAB_KIT_NW_CLEANROOM = ITEMS.register("campus_lab_kit_nw_cleanroom", new CampusLabKitItem(dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD));
+    public static final CampusLabKitItem CAMPUS_LAB_KIT_SE_PROPELLANT = ITEMS.register("campus_lab_kit_se_propellant", new CampusLabKitItem(dev.galacticraft.mod.content.block.platform.CampusLabType.PROPELLANT_BUNKER));
+    public static final CampusLabKitItem CAMPUS_LAB_KIT_SW_CRAWLER = ITEMS.register("campus_lab_kit_sw_crawler", new CampusLabKitItem(dev.galacticraft.mod.content.block.platform.CampusLabType.CRAWLER_GSE_BAY));
+
+    public static CampusLabKitItem getCampusLabKitItem(dev.galacticraft.mod.content.block.platform.CampusLabType lab) {
+        return switch (lab) {
+            case ENGINEERING_ANNEX -> CAMPUS_LAB_KIT_NE_ENGINEERING;
+            case CLEANROOM_PAYLOAD -> CAMPUS_LAB_KIT_NW_CLEANROOM;
+            case PROPELLANT_BUNKER -> CAMPUS_LAB_KIT_SE_PROPELLANT;
+            case CRAWLER_GSE_BAY -> CAMPUS_LAB_KIT_SW_CRAWLER;
+        };
+    }
+
+    public static CampusLabKitItem[] allCampusLabKitItems() {
+        return new CampusLabKitItem[]{
+                CAMPUS_LAB_KIT_NE_ENGINEERING,
+                CAMPUS_LAB_KIT_NW_CLEANROOM,
+                CAMPUS_LAB_KIT_SE_PROPELLANT,
+                CAMPUS_LAB_KIT_SW_CRAWLER
+        };
+    }
+
     public static DataPadAntennaItem getDataPadAntennaItem(int tierLevel) {
         return switch (tierLevel) {
             case 2 -> DATAPAD_ANTENNA_MK2;

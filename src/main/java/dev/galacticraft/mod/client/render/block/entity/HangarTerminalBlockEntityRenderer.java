@@ -78,6 +78,8 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     // Pre-allocated render-thread scratch buffers for zero-allocation vertex submission and FK sampling.
     private final float[] animPosScratch = new float[3];
     private final float[] animRotScratch = new float[3];
+    private final dev.galacticraft.mod.client.render.platform.PlatformConstructionRenderer constructionRenderer =
+            new dev.galacticraft.mod.client.render.platform.PlatformConstructionRenderer();
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
     private final BlockPos.MutableBlockPos lightSampleScratch = new BlockPos.MutableBlockPos();
@@ -206,7 +208,10 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             int fallbackLight
     ) {
         for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
-            if (!blockEntity.isCampusLabInstalled(lab)) {
+            boolean operational = blockEntity.isCampusLabInstalled(lab);
+            dev.galacticraft.mod.content.block.platform.CampusLabSlotState labSlot = blockEntity.getCampusLabSlot(lab);
+            boolean underWork = labSlot != null && labSlot.isWorkInProgress();
+            if (!operational && !underWork) {
                 continue;
             }
             PlatformRuntimeModel labModel = PlatformModelLoader.INSTANCE.getModel(lab.modelKey());
@@ -229,12 +234,21 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             }
             boolean prevDeckLit = this.deckFloodLit;
             boolean prevTowerLit = this.towerFloodLit;
-            boolean labLit = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.forCampusLab(lab)
+            boolean labLit = operational && dev.galacticraft.mod.content.block.platform.PlatformLightingZone.forCampusLab(lab)
                     .isEnabledIn(blockEntity.getEffectiveLightingZoneMask());
             this.deckFloodLit = labLit;
             this.towerFloodLit = labLit;
             try {
-                this.renderRuntimeModel(labModel, seconds, poseStack, bufferSource, labLight, 255, 255, 255, 255, false);
+                if (operational) {
+                    this.renderRuntimeModel(labModel, seconds, poseStack, bufferSource, labLight, 255, 255, 255, 255, false);
+                } else {
+                    float total = Math.max(1.0F, (float) labSlot.workTotalTicks());
+                    float rawFraction = Mth.clamp(((float) labSlot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
+                    boolean removing = labSlot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.REMOVING;
+                    this.constructionRenderer.renderStagedConstruction(
+                            labModel, seconds, rawFraction, removing, poseStack, bufferSource, labLight
+                    );
+                }
             } finally {
                 this.deckFloodLit = prevDeckLit;
                 this.towerFloodLit = prevTowerLit;
@@ -652,14 +666,14 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                 float total = Math.max(1.0F, (float) slot.workTotalTicks());
                 float rawFraction = Mth.clamp(((float) slot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
                 boolean removing = slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING;
-                float buildHeight = removing ? Math.max(0.08F, 1.0F - rawFraction) : Math.max(0.08F, rawFraction);
 
                 poseStack.pushPose();
-                poseStack.scale(s, s * buildHeight, s);
-                int tintR = removing ? 255 : 120;
-                int tintG = removing ? 185 : 230;
-                int tintB = removing ? 75 : 255;
-                this.renderRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, anchorLight, tintR, tintG, tintB, 195, true);
+                if (s != 1.0F) {
+                    poseStack.scale(s, s, s);
+                }
+                this.constructionRenderer.renderStagedConstruction(
+                        upgradeModel, seconds, rawFraction, removing, poseStack, bufferSource, anchorLight
+                );
                 poseStack.popPose();
 
                 if (!anchor.structuralOverlay()) {

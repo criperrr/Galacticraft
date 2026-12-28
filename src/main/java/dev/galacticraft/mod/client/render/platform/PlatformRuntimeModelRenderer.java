@@ -70,6 +70,7 @@ public final class PlatformRuntimeModelRenderer {
 
     private final float[] animPosScratch = new float[3];
     private final float[] animRotScratch = new float[3];
+    private final PlatformConstructionRenderer constructionRenderer = new PlatformConstructionRenderer();
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
     private final BlockPos.MutableBlockPos lightSampleScratch = new BlockPos.MutableBlockPos();
@@ -251,12 +252,12 @@ public final class PlatformRuntimeModelRenderer {
                 float total = Math.max(1.0F, (float) slot.workTotalTicks());
                 float rawFraction = Mth.clamp(((float) slot.workProgressTicks() + partialTick) / total, 0.0F, 1.0F);
                 boolean removing = slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING;
-                float buildHeight = removing ? Math.max(0.08F, 1.0F - rawFraction) : Math.max(0.08F, rawFraction);
-                poseStack.scale(s, s * buildHeight, s);
-                int tintR = removing ? 255 : 120;
-                int tintG = removing ? 185 : 230;
-                int tintB = removing ? 75 : 255;
-                this.renderTintedRuntimeModel(upgradeModel, seconds * 0.35, poseStack, bufferSource, anchorLight, tintR, tintG, tintB, 195, true, null);
+                if (s != 1.0F) {
+                    poseStack.scale(s, s, s);
+                }
+                this.constructionRenderer.renderStagedConstruction(
+                        upgradeModel, seconds, rawFraction, removing, poseStack, bufferSource, anchorLight
+                );
             }
             poseStack.popPose();
         }
