@@ -2664,6 +2664,8 @@
   "ui.galacticraft.astro_miner_base.unlinked": "Right-Click w/ Miner Crate",
   "ui.galacticraft.body": "Body",
   "ui.galacticraft.booster": "Booster",
+  "ui.galacticraft.campus_lab.cleanroom_door.closed": "Cleanroom Hermetic Gate — SEALED",
+  "ui.galacticraft.campus_lab.cleanroom_door.opened": "Cleanroom Hermetic Gate — OPEN",
   "ui.galacticraft.campus_lab.workbench_preview": "[%s] %s — Station online",
   "ui.galacticraft.celestialselection.apply": "Apply",
   "ui.galacticraft.celestialselection.assign_name": "Assign Name",

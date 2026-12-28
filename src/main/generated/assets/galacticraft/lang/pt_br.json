@@ -2664,6 +2664,8 @@
   "ui.galacticraft.astro_miner_base.unlinked": "Use a Caixa do Minerador",
   "ui.galacticraft.body": "Corpo",
   "ui.galacticraft.booster": "Propulsor",
+  "ui.galacticraft.campus_lab.cleanroom_door.closed": "Porta Hermética da Sala Limpa — FECHADA",
+  "ui.galacticraft.campus_lab.cleanroom_door.opened": "Porta Hermética da Sala Limpa — ABERTA",
   "ui.galacticraft.campus_lab.workbench_preview": "[%s] %s — Bancada pronta",
   "ui.galacticraft.celestialselection.apply": "Aplicar",
   "ui.galacticraft.celestialselection.assign_name": "Definir Nome",
