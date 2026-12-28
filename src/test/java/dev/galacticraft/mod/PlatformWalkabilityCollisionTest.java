@@ -62,20 +62,52 @@ class PlatformWalkabilityCollisionTest {
                 List<PlatformCollisionRegistry.CollisionVoxel> voxels = PlatformCollisionRegistry.get(type, size);
                 assertFalse(voxels.isEmpty(), "Missing collision voxels for " + size.modelKey(type));
 
-                for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
-                    double supportY = sampleSupportY(type, size, facing, PAD_CENTER.getX() + 0.5, PAD_CENTER.getZ() + 0.5, PAD_CENTER.getY() + 1.0);
-                    assertEquals(
-                            PAD_CENTER.getY() + 0.5D,
-                            supportY,
-                            1.0E-5D,
-                            "Player standing at pad center on " + size.modelKey(type) + " (" + facing + ") must rest flush at 8px deck (no floating)"
-                    );
+                boolean hasOpenFlameTrench = type == PlatformType.VERTICAL && size.ordinal() >= PlatformSize.SIZE_5X5.ordinal();
+                double deckProbeOffset = switch (size) {
+                    case SIZE_5X5 -> 2.0D;
+                    case SIZE_7X7 -> 2.75D;
+                    case SIZE_9X9 -> 3.75D;
+                    case SIZE_11X11 -> 4.5D;
+                    default -> 0.0D;
+                };
 
-                    AABB standing = playerBox(PAD_CENTER.getX() + 0.5, supportY, PAD_CENTER.getZ() + 0.5);
-                    assertFalse(
-                            collidesWithPlatform(type, size, facing, standing),
-                            "Standing player at pad center on " + size.modelKey(type) + " (" + facing + ") must not intersect any overhead/bay collision"
-                    );
+                for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+                    if (hasOpenFlameTrench) {
+                        // BUG-004a: V5x5..V11x11 blast aperture at (0,0,0) is OPEN into the flame trench (y=-1),
+                        // while the surrounding concrete pad deck outside blast_half rests flush at 8px (y + 0.5).
+                        double trenchY = sampleSupportY(type, size, facing, PAD_CENTER.getX() + 0.5, PAD_CENTER.getZ() + 0.5, PAD_CENTER.getY() + 1.0);
+                        assertTrue(
+                                trenchY < PAD_CENTER.getY() + 0.05D && trenchY > PAD_CENTER.getY() - 0.95D,
+                                "Center blast pit on " + size.modelKey(type) + " (" + facing + ") must drop into below-deck flame trench, got supportY=" + trenchY
+                        );
+                        AABB inTrench = playerBox(PAD_CENTER.getX() + 0.5, trenchY + 1.0E-4, PAD_CENTER.getZ() + 0.5);
+                        assertFalse(
+                                collidesWithPlatform(type, size, facing, inTrench),
+                                "Standing player inside flame trench on " + size.modelKey(type) + " (" + facing + ") must not clip"
+                        );
+
+                        double deckY = sampleSupportY(type, size, facing, PAD_CENTER.getX() + 0.5 + deckProbeOffset, PAD_CENTER.getZ() + 0.5, PAD_CENTER.getY() + 1.0);
+                        assertEquals(
+                                PAD_CENTER.getY() + 0.5D,
+                                deckY,
+                                1.0E-5D,
+                                "Pad concrete deck rim on " + size.modelKey(type) + " (" + facing + ") must rest flush at 8px"
+                        );
+                    } else {
+                        double supportY = sampleSupportY(type, size, facing, PAD_CENTER.getX() + 0.5, PAD_CENTER.getZ() + 0.5, PAD_CENTER.getY() + 1.0);
+                        assertEquals(
+                                PAD_CENTER.getY() + 0.5D,
+                                supportY,
+                                1.0E-5D,
+                                "Player standing at pad center on " + size.modelKey(type) + " (" + facing + ") must rest flush at 8px deck (no floating)"
+                        );
+
+                        AABB standing = playerBox(PAD_CENTER.getX() + 0.5, supportY, PAD_CENTER.getZ() + 0.5);
+                        assertFalse(
+                                collidesWithPlatform(type, size, facing, standing),
+                                "Standing player at pad center on " + size.modelKey(type) + " (" + facing + ") must not intersect any overhead/bay collision"
+                        );
+                    }
                 }
             }
         }
@@ -535,17 +567,213 @@ class PlatformWalkabilityCollisionTest {
     }
 
     @Test
-    void vertical11x11HidesEmptyCampusLabSlabsUntilSpec2() {
-        PlatformCollisionRegistry.Bounds bounds = PlatformCollisionRegistry.getOccupiedBounds(
+    void vertical11x11BaseHasNoEmptyLabSlabsWhileEachCampusLabProvidesItsOwnBayFoundation() {
+        // BUG-006b: Base vertical_11x11 with installedCampusLabMask == 0 has compact 27x27 outer deck bounds ([-14..+14])
+        // with zero empty external concrete bay slabs.
+        PlatformCollisionRegistry.Bounds baseBounds = PlatformCollisionRegistry.getOccupiedBounds(
                 PlatformType.VERTICAL,
                 PlatformSize.SIZE_11X11
         );
-        assertTrue(bounds.minX() >= -15 && bounds.maxX() <= 15,
-                "V11x11 X bounds must stay within clean 27x27 main deck until Spec 2 Campus Labs, got ["
-                        + bounds.minX() + ".." + bounds.maxX() + "]");
-        assertTrue(bounds.minZ() >= -15 && bounds.maxZ() <= 15,
-                "V11x11 Z bounds must stay within clean 27x27 main deck until Spec 2 Campus Labs, got ["
-                        + bounds.minZ() + ".." + bounds.maxZ() + "]");
+        assertTrue(baseBounds.minX() >= -14 && baseBounds.maxX() <= 14,
+                "Base V11x11 without installed Campus Labs must not include empty external bay slabs, got X=["
+                        + baseBounds.minX() + ".." + baseBounds.maxX() + "]");
+        assertTrue(baseBounds.minZ() >= -14 && baseBounds.maxZ() <= 14,
+                "Base V11x11 without installed Campus Labs must stay within 27x27 deck Z bounds, got Z=["
+                        + baseBounds.minZ() + ".." + baseBounds.maxZ() + "]");
+
+        // Each Campus Lab carries its own apron foundation slab + access bridge in pad-local coordinates
+        int combinedMinX = baseBounds.minX();
+        int combinedMaxX = baseBounds.maxX();
+        for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+            PlatformCollisionRegistry.CampusLabCollisionMap labMap = PlatformCollisionRegistry.getCampusLab(lab);
+            assertFalse(labMap.voxels().isEmpty(), "Missing voxels for Campus Lab " + lab.modelKey());
+            for (PlatformCollisionRegistry.CollisionVoxel v : labMap.voxels()) {
+                combinedMinX = Math.min(combinedMinX, v.localPos().getX());
+                combinedMaxX = Math.max(combinedMaxX, v.localPos().getX());
+            }
+        }
+        assertTrue(combinedMinX <= -26 && combinedMaxX >= 28,
+                "Combined V11x11 + 4 Campus Labs must cover all 4 cardinal bay aprons, got X=["
+                        + combinedMinX + ".." + combinedMaxX + "]");
+    }
+
+    @Test
+    void upperSkyCraneAndGantryBridgesAreSolidlyWalkableAcrossTopSpan() {
+        // BUG-004b: V11x11 sky_crane_bridge (sky_catwalk_n at Z=-0.6, Y~50.96b) spans X=[-9.5..+9.5] solidly above bay
+        for (double lx = -9.5D; lx <= 9.5D; lx += 0.5D) {
+            double wx = PAD_CENTER.getX() + 0.5D + lx;
+            double wz = PAD_CENTER.getZ() + 0.5D - 0.6D;
+            double supportY = sampleSupportY(PlatformType.VERTICAL, PlatformSize.SIZE_11X11, Direction.NORTH, wx, wz, PAD_CENTER.getY() + 52.0D);
+            assertTrue(
+                    supportY >= PAD_CENTER.getY() + 50.5D && supportY <= PAD_CENTER.getY() + 51.2D,
+                    "V11x11 sky_crane_bridge lost solid top walkway support at lx=" + lx + ", supportY=" + (supportY - PAD_CENTER.getY())
+            );
+            AABB rider = playerBox(wx, supportY + 1.0E-4D, wz);
+            assertFalse(
+                    collidesWithPlatform(PlatformType.VERTICAL, PlatformSize.SIZE_11X11, Direction.NORTH, rider),
+                    "Standing player on V11x11 sky_crane_bridge collided at lx=" + lx
+            );
+        }
+
+        // V5x5 crane_gantry bridge spans X=[-5.5..+5.5] at Z=0.25, Y~25.0b solidly above bay
+        for (double lx = -5.5D; lx <= 5.5D; lx += 0.5D) {
+            double wx = PAD_CENTER.getX() + 0.5D + lx;
+            double wz = PAD_CENTER.getZ() + 0.5D + 0.25D;
+            double supportY = sampleSupportY(PlatformType.VERTICAL, PlatformSize.SIZE_5X5, Direction.NORTH, wx, wz, PAD_CENTER.getY() + 26.5D);
+            assertTrue(
+                    supportY >= PAD_CENTER.getY() + 24.5D && supportY <= PAD_CENTER.getY() + 25.8D,
+                    "V5x5 crane_gantry bridge lost solid top support at lx=" + lx + ", supportY=" + (supportY - PAD_CENTER.getY())
+            );
+        }
+    }
+
+    @Test
+    void all170IntegratedStructuralUpgradesExportCollisionAndSinterRingBlocksPlayer() {
+        // BUG-004c: Every one of the 170 integrated structural upgrades has an exported collision JSON on classpath;
+        // all 108 vertical upgrades, all 18 landing-pad upgrades, and all static HIF/VP upgrades expose non-empty voxels.
+        ClassLoader cl = PlatformWalkabilityCollisionTest.class.getClassLoader();
+        java.util.Set<String> verifiedKeys = new java.util.HashSet<>();
+        int nonEmptyCount = 0;
+        for (var entry : dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry.all().entrySet()) {
+            String platformKey = entry.getKey();
+            for (var familyEntry : entry.getValue().entrySet()) {
+                var family = familyEntry.getKey();
+                var anchor = familyEntry.getValue();
+                for (var tier : dev.galacticraft.api.platform.PlatformUpgradeTier.values()) {
+                    String structKey = anchor.resolveModelKey(family, tier);
+                    if (verifiedKeys.add(structKey)) {
+                        assertNotNull(
+                                cl.getResource("data/galacticraft/platform_collision/upgrades/" + structKey + ".json"),
+                                "Missing structural upgrade collision resource for " + structKey
+                        );
+                        PlatformCollisionRegistry.UpgradeCollisionMap map = PlatformCollisionRegistry.getUpgrade(structKey);
+                        if (!map.voxels().isEmpty()) {
+                            nonEmptyCount++;
+                        } else {
+                            // Only purely-animated moving overhead arches (HIF assembly/maintenance, VP Mk2 maintenance) have no static collision
+                            assertTrue(
+                                    platformKey.startsWith("horizontal_") || platformKey.startsWith("vehicle_pad_"),
+                                    "Unexpected empty structural upgrade collision map for vertical/landing upgrade " + structKey
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(170, verifiedKeys.size(), "Expected all 170 structural upgrades to export collision resources");
+        assertTrue(nonEmptyCount >= 156, "Expected >=156 non-empty structural upgrade collision maps, got " + nonEmptyCount);
+
+        // Verify V11x11 Orbital Sintering Ring (struct_vertical_11x11_01_assembly_mk3) produces real AABB collision
+        PlatformCollisionRegistry.UpgradeCollisionMap ringMap = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_01_assembly_mk3");
+        assertTrue(ringMap.voxels().size() >= 100, "V11x11 sintering ring + tower rails should export substantial collision voxels");
+        boolean ringHit = false;
+        for (PlatformCollisionRegistry.CollisionVoxel voxel : ringMap.voxels()) {
+            if (voxel.localPos().getY() >= 1 && voxel.localPos().getY() <= 4 && Math.abs(voxel.localPos().getZ()) >= 5) {
+                BlockPos worldPos = PAD_CENTER.offset(voxel.localPos());
+                VoxelShape shape = PlatformCollisionRegistry.getUpgradeExactVoxelShape(
+                        "struct_vertical_11x11_01_assembly_mk3", Direction.NORTH, PAD_CENTER, worldPos
+                );
+                if (shape != null && !shape.isEmpty()) {
+                    ringHit = true;
+                    break;
+                }
+            }
+        }
+        assertTrue(ringHit, "V11x11 Orbital Sintering Ring carriage at rest height must produce real non-empty VoxelShape collision");
+        assertFalse(PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_02_propellant_mk3").voxels().isEmpty());
+        assertFalse(PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_06_power_mk3").voxels().isEmpty());
+    }
+
+    @Test
+    void safetyDelugeUpgradesNeverIntersectDefaultHangarTerminalFootprint() {
+        // BUG-005: Red deluge feeder pipe must NEVER occupy the 2-block default HangarTerminalBlock column (0, 0..1, -distance)
+        // on any vertical platform (V1x1..V11x11), and HIF aft deluge pump must stay clear of the ground terminal cell (0, 0, -distance).
+        for (PlatformType type : PlatformType.values()) {
+            for (PlatformSize size : PlatformSize.values()) {
+                if (PlatformSize.clampForType(type, size) != size) {
+                    continue;
+                }
+                PlatformBlueprint bp = dev.galacticraft.mod.content.block.platform.PlatformBlueprintRegistry.get(type, size);
+                int halfExtent = Math.max(Math.abs(bp.minZ()), Math.abs(bp.maxZ()));
+                int terminalDist = halfExtent + 2;
+                String platformKey = size.modelKey(type);
+                int maxCheckY = type == PlatformType.VERTICAL ? 1 : 0;
+
+                for (int tier = 1; tier <= 3; tier++) {
+                    String structKey = "struct_" + platformKey + "_03_safety_mk" + tier;
+                    for (int dy = 0; dy <= maxCheckY; dy++) {
+                        BlockPos termWorldPos = PAD_CENTER.offset(0, dy, -terminalDist);
+                        VoxelShape shape = PlatformCollisionRegistry.getUpgradeExactVoxelShape(
+                                structKey, Direction.NORTH, PAD_CENTER, termWorldPos
+                        );
+                        assertTrue(
+                                shape == null || shape.isEmpty(),
+                                "Safety upgrade " + structKey + " collided with default HangarTerminalBlock at local (0, " + dy + ", " + (-terminalDist) + ")"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void endgameMk3UpgradesProvideMonumentalCollisionAndPreserveCampusBridgeCorridors() {
+        // BUG-008: V7x7..V11x11 Mk III structural upgrades must have monumental multi-block height & collision footprint
+        // while keeping all 4 V11x11 Campus Lab bridge plazas and the West tower elevator doorway unobstructed.
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Prop = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_02_propellant_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Power = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_06_power_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Maint = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_04_maintenance_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Telem = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_05_telemetry_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Safety = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_03_safety_mk3");
+        PlatformCollisionRegistry.UpgradeCollisionMap v11Assem = PlatformCollisionRegistry.getUpgrade("struct_vertical_11x11_01_assembly_mk3");
+
+        assertTrue(v11Prop.voxels().size() >= 200, "V11x11 Mk III Cryo Silo Farm should export >= 200 collision voxels");
+        assertTrue(v11Power.voxels().size() >= 150, "V11x11 Mk III HV Substation should export >= 150 collision voxels");
+        assertTrue(v11Maint.voxels().size() >= 300, "V11x11 Mk III NDT Complex + Scanners should export >= 300 collision voxels");
+        assertTrue(v11Telem.voxels().size() >= 100, "V11x11 Mk III Deep-Space Comms Array should export >= 100 collision voxels");
+        assertTrue(v11Safety.voxels().size() >= 150, "V11x11 Mk III Lightning Towers + Deluge should export >= 150 collision voxels");
+        assertTrue(v11Assem.voxels().size() >= 250, "V11x11 Mk III Double-Deck Sintering Ring should export >= 250 collision voxels");
+
+        // Verify monumental vertical height on V11x11 ground installations (cryo silos >= 5b tall, HV gantry >= 4b tall)
+        boolean hasHighSilo = v11Prop.voxels().stream().anyMatch(v -> v.localPos().getZ() >= 8 && v.localPos().getY() >= 5);
+        boolean hasHighGantry = v11Power.voxels().stream().anyMatch(v -> v.localPos().getZ() >= 8 && v.localPos().getY() >= 4);
+        assertTrue(hasHighSilo, "V11x11 Mk III Cryo Silo Farm must rise at least 5 blocks on the South-West deck");
+        assertTrue(hasHighGantry, "V11x11 Mk III HV Substation Gantry must rise at least 4 blocks on the South-East deck");
+
+        // Verify V7x7 & V9x9 Mk III propellant/power upgrades also scaled up into substantial multi-block structures
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_7x7_02_propellant_mk3").voxels().size() >= 100);
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_7x7_06_power_mk3").voxels().size() >= 120);
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_9x9_02_propellant_mk3").voxels().size() >= 120);
+        assertTrue(PlatformCollisionRegistry.getUpgrade("struct_vertical_9x9_06_power_mk3").voxels().size() >= 150);
+
+        // All 4 Campus Lab bridge landing plazas (X=+-13, Z=+-9) and West tower elevator door (-10, 1, -5)
+        // must stay 100% open across all 6 V11x11 Mk III upgrades simultaneously!
+        String[] allV11Mk3 = {
+                "struct_vertical_11x11_01_assembly_mk3",
+                "struct_vertical_11x11_02_propellant_mk3",
+                "struct_vertical_11x11_03_safety_mk3",
+                "struct_vertical_11x11_04_maintenance_mk3",
+                "struct_vertical_11x11_05_telemetry_mk3",
+                "struct_vertical_11x11_06_power_mk3"
+        };
+        BlockPos[] clearCorridors = {
+                new BlockPos(13, 1, -9),   // NE Engineering Annex bridge plaza
+                new BlockPos(-13, 1, -9),  // NW Cleanroom Payload bridge plaza
+                new BlockPos(13, 1, 10),   // SE Propellant Bunker bridge plaza
+                new BlockPos(-13, 1, 9),   // SW Crawler & GSE Bay bridge plaza
+                new BlockPos(-10, 1, -5)   // West tower elevator doorway approach
+        };
+        for (String modelKey : allV11Mk3) {
+            for (BlockPos local : clearCorridors) {
+                VoxelShape shape = PlatformCollisionRegistry.getUpgradeExactVoxelShape(
+                        modelKey, Direction.NORTH, PAD_CENTER, PAD_CENTER.offset(local)
+                );
+                assertTrue(
+                        shape == null || shape.isEmpty(),
+                        "Upgrade " + modelKey + " obstructed walkway/bridge plaza at local " + local
+                );
+            }
+        }
     }
 
     private static AABB playerBox(double cx, double feetY, double cz) {
@@ -564,12 +792,12 @@ class PlatformWalkabilityCollisionTest {
      * {@code maxSearchY}, falling back to ground level {@code PAD_CENTER.getY()}.
      */
     private static double sampleSupportY(PlatformType type, PlatformSize size, Direction facing, double wx, double wz, double maxSearchY) {
-        double bestY = PAD_CENTER.getY();
+        double bestY = PAD_CENTER.getY() - 1.0D;
         int minBx = Mth.floor(wx - PLAYER_HALF_WIDTH + 1.0E-5);
         int maxBx = Mth.floor(wx + PLAYER_HALF_WIDTH - 1.0E-5);
         int minBz = Mth.floor(wz - PLAYER_HALF_WIDTH + 1.0E-5);
         int maxBz = Mth.floor(wz + PLAYER_HALF_WIDTH - 1.0E-5);
-        int minBy = PAD_CENTER.getY();
+        int minBy = PAD_CENTER.getY() - 1;
         int maxBy = Mth.floor(maxSearchY);
 
         for (int by = minBy; by <= maxBy; by++) {

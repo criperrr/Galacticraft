@@ -269,15 +269,16 @@ public final class PlatformHologramRenderer {
             double occMaxY = Math.max(cornerA.getY(), cornerB.getY()) + 1.0 - camY;
             double occMaxZ = Math.max(cornerA.getZ(), cornerB.getZ()) + 1.0 - camZ;
 
-            // Ground footprint perimeter (bright amber-gold at deck base)
+            // Ground footprint perimeter (bright amber-gold flush at deck ground level, even when flame trench extends to y=-1)
+            double deckBaseY = padCenter.getY() - camY;
             LevelRenderer.renderLineBox(
                     poseStack,
                     lineBuf,
                     occMinX - 0.01,
-                    occMinY + 0.02,
+                    deckBaseY + 0.02,
                     occMinZ - 0.01,
                     occMaxX + 0.01,
-                    occMinY + 0.12,
+                    deckBaseY + 0.12,
                     occMaxZ + 0.01,
                     1.0F,
                     0.78F,

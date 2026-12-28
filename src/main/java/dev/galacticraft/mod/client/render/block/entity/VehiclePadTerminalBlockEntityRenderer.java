@@ -30,7 +30,6 @@ import dev.galacticraft.mod.client.render.platform.PlatformRuntimeModelRenderer;
 import dev.galacticraft.mod.content.block.entity.VehiclePadTerminalBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -87,9 +86,7 @@ public class VehiclePadTerminalBlockEntityRenderer implements BlockEntityRendere
         BlockPos terminalPos = blockEntity.getBlockPos();
         BlockPos padCenter = blockEntity.getPadCenterPos();
 
-        int light = level != null
-                ? LevelRenderer.getLightColor(level, padCenter.above())
-                : packedLight;
+        int light = this.modelRenderer.samplePlatformDeckLight(level, padCenter, packedLight);
 
         double seconds = level != null
                 ? ((double) level.getGameTime() + (double) partialTick) / 20.0
@@ -109,29 +106,36 @@ public class VehiclePadTerminalBlockEntityRenderer implements BlockEntityRendere
 
         boolean charging = blockEntity.isChargingActive();
         boolean repairing = blockEntity.isRepairingActive();
-        this.modelRenderer.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, boneName -> {
-            if (boneName.startsWith("chg_arm")) {
-                return charging;
-            }
-            if (boneName.startsWith("rep_arm")) {
-                return repairing;
-            }
-            return true;
-        });
+        boolean padLit = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK
+                .isEnabledIn(blockEntity.getEffectiveLightingZoneMask());
+        this.modelRenderer.setFloodLightState(padLit, padLit);
+        try {
+            this.modelRenderer.renderRuntimeModel(model, seconds, poseStack, bufferSource, light, boneName -> {
+                if (boneName.startsWith("chg_arm")) {
+                    return charging;
+                }
+                if (boneName.startsWith("rep_arm")) {
+                    return repairing;
+                }
+                return true;
+            });
 
-        this.modelRenderer.renderIntegratedUpgrades(
-                blockEntity.getRuntimeModelKey(),
-                blockEntity.getUpgradeSlotCount(),
-                blockEntity::getUpgradeSlot,
-                level,
-                padCenter,
-                blockEntity.getPadFacing(),
-                seconds,
-                partialTick,
-                poseStack,
-                bufferSource,
-                light
-        );
+            this.modelRenderer.renderIntegratedUpgrades(
+                    blockEntity.getRuntimeModelKey(),
+                    blockEntity.getUpgradeSlotCount(),
+                    blockEntity::getUpgradeSlot,
+                    level,
+                    padCenter,
+                    blockEntity.getPadFacing(),
+                    seconds,
+                    partialTick,
+                    poseStack,
+                    bufferSource,
+                    light
+            );
+        } finally {
+            this.modelRenderer.setFloodLightState(true, true);
+        }
 
         this.modelRenderer.renderPerimeterIoPorts(blockEntity.getIoPorts(), poseStack, bufferSource);
         poseStack.popPose();

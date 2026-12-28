@@ -28,7 +28,11 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import dev.galacticraft.api.platform.PlatformSize;
+import dev.galacticraft.api.platform.PlatformType;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
+import dev.galacticraft.mod.content.block.platform.CampusLabType;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartFamily;
 import dev.galacticraft.mod.research.ResearchCatalog;
@@ -41,9 +45,14 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -89,6 +98,15 @@ public final class GCAdminCommand {
         suggestions.add("all");
         for (ResearchDomain domain : ResearchDomain.values()) {
             suggestions.add(domain.id());
+        }
+        return SharedSuggestionProvider.suggest(suggestions, builder);
+    };
+
+    private static final SuggestionProvider<CommandSourceStack> CAMPUS_LAB_SUGGESTIONS = (ctx, builder) -> {
+        List<String> suggestions = new ArrayList<>(CampusLabType.values().length + 1);
+        suggestions.add("all");
+        for (CampusLabType lab : CampusLabType.values()) {
+            suggestions.add(lab.bayId());
         }
         return SharedSuggestionProvider.suggest(suggestions, builder);
     };
@@ -142,7 +160,19 @@ public final class GCAdminCommand {
                                                         ctx,
                                                         StringArgumentType.getString(ctx, "pool"),
                                                         IntegerArgumentType.getInteger(ctx, "amount")
-                                                )))))));
+                                                ))))))
+                .then(Commands.literal("platform")
+                        .then(Commands.literal("lab")
+                                .then(Commands.literal("install")
+                                        .then(Commands.argument("lab", StringArgumentType.word())
+                                                .suggests(CAMPUS_LAB_SUGGESTIONS)
+                                                .executes(ctx -> toggleCampusLab(ctx, StringArgumentType.getString(ctx, "lab"), true))))
+                                .then(Commands.literal("remove")
+                                        .then(Commands.argument("lab", StringArgumentType.word())
+                                                .suggests(CAMPUS_LAB_SUGGESTIONS)
+                                                .executes(ctx -> toggleCampusLab(ctx, StringArgumentType.getString(ctx, "lab"), false))))
+                                .then(Commands.literal("status")
+                                        .executes(GCAdminCommand::showCampusLabStatus)))));
     }
 
     private static @Nullable ResearchNode resolveNode(@NotNull ResourceLocation rawId) {
@@ -331,6 +361,98 @@ public final class GCAdminCommand {
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "commands.galacticraft.admin.science.added_domain", amount, domain.id(), next
         ).withStyle(ChatFormatting.AQUA), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static @Nullable HangarTerminalBlockEntity findNearestFormedV11Terminal(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        Vec3 origin = source.getPosition();
+        BlockPos originBlock = BlockPos.containing(origin);
+        int centerChunkX = originBlock.getX() >> 4;
+        int centerChunkZ = originBlock.getZ() >> 4;
+        HangarTerminalBlockEntity nearest = null;
+        double bestDistSq = 96.0D * 96.0D;
+
+        for (int cx = centerChunkX - 6; cx <= centerChunkX + 6; cx++) {
+            for (int cz = centerChunkZ - 6; cz <= centerChunkZ + 6; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof HangarTerminalBlockEntity terminal
+                            && terminal.isFormed()
+                            && terminal.getPlatformType() == PlatformType.VERTICAL
+                            && terminal.getPlatformSize() == PlatformSize.SIZE_11X11) {
+                        double distSq = terminal.getBlockPos().distToCenterSqr(origin);
+                        if (distSq < bestDistSq) {
+                            bestDistSq = distSq;
+                            nearest = terminal;
+                        }
+                    }
+                }
+            }
+        }
+        return nearest;
+    }
+
+    private static int toggleCampusLab(CommandContext<CommandSourceStack> ctx, String rawTarget, boolean install) {
+        HangarTerminalBlockEntity terminal = findNearestFormedV11Terminal(ctx.getSource());
+        if (terminal == null) {
+            ctx.getSource().sendFailure(Component.translatable("commands.galacticraft.admin.platform.no_v11"));
+            return 0;
+        }
+        String normalized = rawTarget.toLowerCase(Locale.ROOT);
+        int deltaMask;
+        Component label;
+        if ("all".equals(normalized)) {
+            deltaMask = CampusLabType.ALL_MASK;
+            label = Component.literal("all (NE, NW, SE, SW)");
+        } else {
+            CampusLabType lab = CampusLabType.byBayId(normalized);
+            if (lab == null) {
+                lab = CampusLabType.byModelKey(normalized);
+            }
+            if (lab == null) {
+                ctx.getSource().sendFailure(Component.translatable("commands.galacticraft.admin.platform.unknown_lab", rawTarget));
+                return 0;
+            }
+            deltaMask = lab.bitMask();
+            label = Component.translatable(lab.translationKey());
+        }
+        int current = terminal.getInstalledCampusLabMask();
+        int next = install ? (current | deltaMask) : (current & ~deltaMask);
+        terminal.setInstalledCampusLabMask(next);
+        String key = install
+                ? "commands.galacticraft.admin.platform.lab_installed"
+                : "commands.galacticraft.admin.platform.lab_removed";
+        Component finalLabel = label;
+        ctx.getSource().sendSuccess(
+                () -> Component.translatable(key, finalLabel).withStyle(install ? ChatFormatting.GREEN : ChatFormatting.GOLD),
+                true
+        );
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int showCampusLabStatus(CommandContext<CommandSourceStack> ctx) {
+        HangarTerminalBlockEntity terminal = findNearestFormedV11Terminal(ctx.getSource());
+        if (terminal == null) {
+            ctx.getSource().sendFailure(Component.translatable("commands.galacticraft.admin.platform.no_v11"));
+            return 0;
+        }
+        int mask = terminal.getInstalledCampusLabMask();
+        List<String> active = new ArrayList<>();
+        for (CampusLabType lab : CampusLabType.values()) {
+            if (lab.isActiveIn(mask)) {
+                active.add(lab.bayId().toUpperCase(Locale.ROOT));
+            }
+        }
+        String summary = active.isEmpty() ? "none" : String.join(", ", active);
+        ctx.getSource().sendSuccess(
+                () -> Component.translatable("commands.galacticraft.admin.platform.lab_status", summary, active.size(), CampusLabType.values().length)
+                        .withStyle(ChatFormatting.AQUA),
+                false
+        );
         return Command.SINGLE_SUCCESS;
     }
 }

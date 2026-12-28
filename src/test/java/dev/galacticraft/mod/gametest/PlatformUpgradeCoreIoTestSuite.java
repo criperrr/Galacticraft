@@ -584,4 +584,171 @@ public class PlatformUpgradeCoreIoTestSuite implements GalacticraftGameTest {
 
         helper.succeed();
     }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "platformNocturnalLighting", timeoutTicks = 240)
+    public void formedPlatformAndCampusLabEmitRealBlockLightAndCleanUpCompletely(GameTestHelper helper) {
+        HangarTerminalBlockEntity terminal = createFormedTerminal(
+                helper,
+                new BlockPos(8, 2, 13),
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_11X11
+        );
+        ServerLevel level = helper.getLevel();
+        BlockPos padCenter = terminal.getPadCenterPos();
+        Direction facing = terminal.getFacing();
+        var cleanroomMap = dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.getCampusLab(
+                dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD
+        );
+        BlockPos labLocalSample = BlockPos.containing(
+                cleanroomMap.placement().originX(),
+                cleanroomMap.placement().originY() + 2.0D,
+                cleanroomMap.placement().originZ()
+        );
+        BlockPos labWorldSample = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toWorldPos(
+                padCenter, facing, labLocalSample
+        );
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    // 1. Wait for async ThreadedLevelLightEngine to propagate formed V11x11 deck light (>= 10)
+                    int deckBlockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    helper.assertTrue(
+                            deckBlockLight >= 10,
+                            "Expected real block light >= 10 at V11x11 padCenter.above() " + padCenter.above() + ", got " + deckBlockLight
+                    );
+                })
+                .thenExecute(() -> {
+                    // 2. Install NW Cleanroom Campus Lab -> real interior block light >= 10 from ceiling luminaires
+                    helper.assertTrue(
+                            terminal.setInstalledCampusLabMask(dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD.bitMask()),
+                            "Expected NW Cleanroom lab install to succeed"
+                    );
+                })
+                .thenWaitUntil(() -> {
+                    int labBlockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    helper.assertTrue(
+                            labBlockLight >= 10,
+                            "Expected real block light >= 10 inside NW Cleanroom at " + labWorldSample + ", got " + labBlockLight
+                    );
+                })
+                .thenExecute(() -> {
+                    // 3. Remove NW Cleanroom lab -> synchronously verify every lab-only emitter is cleared
+                    helper.assertTrue(terminal.setInstalledCampusLabMask(0), "Expected NW Cleanroom lab removal to succeed");
+                    for (var lv : cleanroomMap.lights()) {
+                        BlockPos lp = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toWorldPos(
+                                padCenter, facing, lv.localPos()
+                        );
+                        if (dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.getLightLevel(
+                                PlatformType.VERTICAL, PlatformSize.SIZE_11X11, lv.localPos()) == 0) {
+                            helper.assertTrue(
+                                    level.getBlockState(lp).getLightEmission() == 0,
+                                    "Removed Campus Lab light emitter must be cleared at " + lp + ", found " + level.getBlockState(lp)
+                            );
+                        }
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    int labLightAfterRemove = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    helper.assertTrue(
+                            labLightAfterRemove <= 6,
+                            "Removing Campus Lab must extinguish lab interior lighting (leaving at most distant base spillover <= 6) at "
+                                    + labWorldSample + ", got " + labLightAfterRemove
+                    );
+                    int deckLightStillLit = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    helper.assertTrue(
+                            deckLightStillLit >= 10,
+                            "Base platform deck must remain lit after lab removal, got " + deckLightStillLit
+                    );
+                })
+                .thenExecute(() -> {
+                    // 4. Disassemble entire platform -> zero residual light anywhere (deck AND lab bay)
+                    terminal.disassemblePlatform(null, false);
+                })
+                .thenWaitUntil(() -> {
+                    int deckLightAfterTeardown = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    helper.assertTrue(
+                            deckLightAfterTeardown == 0,
+                            "Disassembling platform must extinguish all block light at " + padCenter.above() + ", got " + deckLightAfterTeardown
+                    );
+                    int labLightAfterTeardown = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    helper.assertTrue(
+                            labLightAfterTeardown == 0,
+                            "Disassembling platform must leave 0 block light in lab bay at " + labWorldSample + ", got " + labLightAfterTeardown
+                    );
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = PLATFORM_ARENA, batch = "platformLightingControls", timeoutTicks = 280)
+    public void physicalLabLightSwitchAndCentralBreakerPanelControlRealBlockLight(GameTestHelper helper) {
+        HangarTerminalBlockEntity terminal = createFormedTerminal(
+                helper,
+                new BlockPos(8, 2, 13),
+                PlatformType.VERTICAL,
+                PlatformSize.SIZE_11X11
+        );
+        ServerLevel level = helper.getLevel();
+        BlockPos padCenter = terminal.getPadCenterPos();
+        Direction facing = terminal.getFacing();
+        var cleanroomLab = dev.galacticraft.mod.content.block.platform.CampusLabType.CLEANROOM_PAYLOAD;
+        var cleanroomMap = dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry.getCampusLab(cleanroomLab);
+        helper.assertTrue(terminal.setInstalledCampusLabMask(cleanroomLab.bitMask()), "Expected NW Cleanroom install");
+
+        BlockPos switchLocal = cleanroomMap.lightSwitchVoxels().get(0);
+        BlockPos switchWorld = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toWorldPos(padCenter, facing, switchLocal);
+        BlockPos labLocalSample = BlockPos.containing(
+                cleanroomMap.placement().originX(),
+                cleanroomMap.placement().originY() + 2.0D,
+                cleanroomMap.placement().originZ()
+        );
+        BlockPos labWorldSample = dev.galacticraft.mod.content.block.platform.PlatformBlueprint.toWorldPos(padCenter, facing, labLocalSample);
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    int deckLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    int labLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    helper.assertTrue(deckLight >= 10 && labLight >= 10,
+                            "Expected initial deck (" + deckLight + ") and NW lab (" + labLight + ") block light >= 10");
+                })
+                .thenExecute(() -> {
+                    // 1. Click the physical wall light switch inside NW Cleanroom -> turns ONLY LAB_NW OFF
+                    var hit = new net.minecraft.world.phys.BlockHitResult(
+                            net.minecraft.world.phys.Vec3.atCenterOf(switchWorld), Direction.NORTH, switchWorld, false
+                    );
+                    var res = terminal.onProxyUse(level, switchWorld, player, hit);
+                    helper.assertTrue(res.consumesAction(), "Clicking wall light switch proxy must consume interaction");
+                    helper.assertFalse(
+                            dev.galacticraft.mod.content.block.platform.PlatformLightingZone.LAB_NW.isEnabledIn(terminal.getLightingZoneMask()),
+                            "Wall switch must toggle LAB_NW bit OFF"
+                    );
+                })
+                .thenWaitUntil(() -> {
+                    int labLightOff = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    int deckLightStillOn = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    helper.assertTrue(labLightOff <= 6, "Expected NW Cleanroom dark (<= 6) after wall switch OFF, got " + labLightOff);
+                    helper.assertTrue(deckLightStillOn >= 10, "Base deck must remain lit (>= 10) when only LAB_NW is OFF, got " + deckLightStillOn);
+                })
+                .thenExecute(() -> {
+                    // 2. Central Breaker Panel Master OFF -> extinguishes BOTH base deck and lab completely
+                    terminal.setLightingAll(false, player);
+                })
+                .thenWaitUntil(() -> {
+                    int deckAllOff = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    int labAllOff = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    helper.assertTrue(deckAllOff == 0 && labAllOff == 0,
+                            "Master OFF must drop deck (" + deckAllOff + ") and lab (" + labAllOff + ") block light to 0");
+                })
+                .thenExecute(() -> {
+                    // 3. Central Breaker Panel Master ON -> restores full illumination on deck and lab
+                    terminal.setLightingAll(true, player);
+                })
+                .thenWaitUntil(() -> {
+                    int deckRestored = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, padCenter.above());
+                    int labRestored = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, labWorldSample);
+                    helper.assertTrue(deckRestored >= 10 && labRestored >= 10,
+                            "Master ON must restore deck (" + deckRestored + ") and lab (" + labRestored + ") block light >= 10");
+                })
+                .thenSucceed();
+    }
 }

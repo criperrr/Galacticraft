@@ -31,11 +31,14 @@ import dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
 import dev.galacticraft.mod.telemetry.PerfStatsCalculator;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +47,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PolishWave3FollowupTest {
+    @BeforeAll
+    static void bootstrapMinecraft() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
     @Test
     void formedPlatformCollisionMapsHaveExactSubVoxelPrecisionAndHollowCenter() {
         // PlatformProxyBlock MUST opt into dynamicShape() so Minecraft's BlockStateBase.Cache never
@@ -61,13 +70,26 @@ class PolishWave3FollowupTest {
             }
         }
 
-        // vertical_9x9 hollow olm_armored_ring must NOT fill the open center at y=1, and pad center must be 8px deck
+        // vertical_9x9 hollow olm_armored_ring must NOT fill the open center at y=1;
+        // blast pit at (0,0,0) is open into the y=-1 flame trench (BUG-004a), while concrete rim at (4,0,0) is 8px deck.
         BlockPos padCenter = new BlockPos(100, 64, -50);
-        VoxelShape centerDeck = PlatformCollisionRegistry.getExactVoxelShape(
+        VoxelShape centerBlastPit = PlatformCollisionRegistry.getExactVoxelShape(
                 PlatformType.VERTICAL, PlatformSize.SIZE_9X9, Direction.NORTH, padCenter, padCenter
         );
-        assertNotNull(centerDeck);
-        assertEquals(0.5D, centerDeck.max(Direction.Axis.Y), 1.0E-6D, "Pad center deck must be 8px (0.5 blocks)");
+        assertNotNull(centerBlastPit);
+        assertTrue(centerBlastPit.isEmpty(), "vertical_9x9 center blast aperture at y=0 must be open into flame trench");
+
+        VoxelShape trenchFloor = PlatformCollisionRegistry.getExactVoxelShape(
+                PlatformType.VERTICAL, PlatformSize.SIZE_9X9, Direction.NORTH, padCenter, padCenter.below()
+        );
+        assertNotNull(trenchFloor);
+        assertFalse(trenchFloor.isEmpty(), "vertical_9x9 flame trench at y=-1 must provide solid floor/deflector support");
+
+        VoxelShape rimDeck = PlatformCollisionRegistry.getExactVoxelShape(
+                PlatformType.VERTICAL, PlatformSize.SIZE_9X9, Direction.NORTH, padCenter, padCenter.offset(4, 0, 0)
+        );
+        assertNotNull(rimDeck);
+        assertEquals(0.5D, rimDeck.max(Direction.Axis.Y), 1.0E-6D, "Pad concrete deck rim must be 8px (0.5 blocks)");
 
         VoxelShape hollowBay = PlatformCollisionRegistry.getExactVoxelShape(
                 PlatformType.VERTICAL, PlatformSize.SIZE_9X9, Direction.NORTH, padCenter, padCenter.above()

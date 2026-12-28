@@ -3098,6 +3098,55 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("ui.galacticraft.elevator.floor.booster_deck", "Booster Integration");
         this.add("ui.galacticraft.elevator.floor.core_stage", "Core Stage Deck");
         this.add("ui.galacticraft.elevator.floor.sky_crane_deck", "Sky-Crane Crown Deck");
+
+        // Campus Laboratories (vertical_11x11 Endgame)
+        this.add("campus_lab.galacticraft.ne_engineering", "Engineering Annex (NE)");
+        this.add("campus_lab.galacticraft.nw_cleanroom", "Cleanroom Payload Lab (NW)");
+        this.add("campus_lab.galacticraft.se_propellant", "Propellant Control Bunker (SE)");
+        this.add("campus_lab.galacticraft.sw_crawler", "Crawler & GSE Bay (SW)");
+        this.add("campus_lab.galacticraft.workbench.ne_characterization", "Characterization & Testing Bench");
+        this.add("campus_lab.galacticraft.workbench.ne_tuning", "Tuning & Overclock Console");
+        this.add("campus_lab.galacticraft.workbench.ne_weibull", "Weibull & FEA Simulation Station");
+        this.add("campus_lab.galacticraft.workbench.nw_optical", "Optical & Satellite Metrology Bench");
+        this.add("campus_lab.galacticraft.workbench.nw_tvac", "Thermal Vacuum (TVAC) Chamber");
+        this.add("campus_lab.galacticraft.workbench.nw_astrobiology", "Astrobiology & Hydroponics Rack");
+        this.add("campus_lab.galacticraft.workbench.se_propellant_mixer", "Free Propellant Mixing Console");
+        this.add("campus_lab.galacticraft.workbench.se_gcms_static_fire", "Static Fire & GC/MS Bench");
+        this.add("campus_lab.galacticraft.workbench.se_subcooling", "2K Cryogenic Subcooling Manifold");
+        this.add("campus_lab.galacticraft.workbench.sw_hover_rd", "Hovercraft & Vehicle R&D Bench");
+        this.add("campus_lab.galacticraft.workbench.sw_cnc", "5-Axis CNC & Overhaul Center");
+        this.add("campus_lab.galacticraft.workbench.sw_hydraulic_pit", "Hydraulic Fatigue Press & Pit");
+        this.add("ui.galacticraft.campus_lab.workbench_preview", "[%s] %s — Station online");
+        this.add("ui.galacticraft.campus_lab.cleanroom_door.opened", "Cleanroom Hermetic Gate — OPEN");
+        this.add("ui.galacticraft.campus_lab.cleanroom_door.closed", "Cleanroom Hermetic Gate — SEALED");
+        this.add("ui.galacticraft.lighting.title", "Lighting Breaker Panel");
+        this.add("ui.galacticraft.lighting.badge.auto_night", "AUTO · NIGHT");
+        this.add("ui.galacticraft.lighting.badge.auto_day", "AUTO · DAY");
+        this.add("ui.galacticraft.lighting.btn.all_on", "All ON");
+        this.add("ui.galacticraft.lighting.btn.all_off", "All OFF");
+        this.add("ui.galacticraft.lighting.btn.auto_on", "Auto: ON");
+        this.add("ui.galacticraft.lighting.btn.auto_off", "Auto: OFF");
+        this.add("ui.galacticraft.lighting.state.on", "ON");
+        this.add("ui.galacticraft.lighting.state.off", "OFF");
+        this.add("ui.galacticraft.lighting.state.standby_day", "DAY STANDBY");
+        this.add("ui.galacticraft.lighting.zone.deck", "Deck & Perimeter");
+        this.add("ui.galacticraft.lighting.zone.tower", "Tower & Gantry");
+        this.add("ui.galacticraft.lighting.zone.lab_ne", "NE Engineering Lab");
+        this.add("ui.galacticraft.lighting.zone.lab_nw", "NW Cleanroom Lab");
+        this.add("ui.galacticraft.lighting.zone.lab_se", "SE Propellant Bunker");
+        this.add("ui.galacticraft.lighting.zone.lab_sw", "SW Crawler & GSE Bay");
+        this.add("ui.galacticraft.lighting.zone_on", "Lighting [%s] — ON");
+        this.add("ui.galacticraft.lighting.zone_off", "Lighting [%s] — OFF");
+        this.add("ui.galacticraft.lighting.all_on", "Platform Lighting — ALL ON");
+        this.add("ui.galacticraft.lighting.all_off", "Platform Lighting — ALL OFF");
+        this.add("ui.galacticraft.lighting.auto_on", "Exterior Photocell Auto-Night — ENABLED");
+        this.add("ui.galacticraft.lighting.auto_off", "Exterior Photocell Auto-Night — MANUAL");
+        this.add("ui.galacticraft.lighting.hint", "1-6: Zone · A: Auto · ESC: Close");
+        this.add("commands.galacticraft.admin.platform.no_v11", "No formed Vertical 11x11 launch platform found within 96 blocks");
+        this.add("commands.galacticraft.admin.platform.unknown_lab", "Unknown campus lab '%s' (expected ne, nw, se, sw, or all)");
+        this.add("commands.galacticraft.admin.platform.lab_installed", "Installed Campus Lab upgrade: %s");
+        this.add("commands.galacticraft.admin.platform.lab_removed", "Removed Campus Lab upgrade: %s");
+        this.add("commands.galacticraft.admin.platform.lab_status", "Installed Campus Labs: %s (%s/%s)");
         this.add("ui.galacticraft.elevator.floor.top_deck", "Top Deck");
     }
 

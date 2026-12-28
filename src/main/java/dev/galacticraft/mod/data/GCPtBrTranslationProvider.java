@@ -1084,6 +1084,55 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("ui.galacticraft.elevator.floor.sky_crane_deck", "Deck da Ponte Aérea");
         builder.add("ui.galacticraft.elevator.floor.top_deck", "Deck Superior");
 
+        // Laboratórios de Campus (vertical_11x11 Endgame)
+        builder.add("campus_lab.galacticraft.ne_engineering", "Anexo de Engenharia (NE)");
+        builder.add("campus_lab.galacticraft.nw_cleanroom", "Sala Limpa de Carga Útil (NW)");
+        builder.add("campus_lab.galacticraft.se_propellant", "Bunker de Propelentes (SE)");
+        builder.add("campus_lab.galacticraft.sw_crawler", "Baía de Crawler & GSE (SW)");
+        builder.add("campus_lab.galacticraft.workbench.ne_characterization", "Bancada de Caracterização & Ensaio");
+        builder.add("campus_lab.galacticraft.workbench.ne_tuning", "Console de Tuning & Overclock");
+        builder.add("campus_lab.galacticraft.workbench.ne_weibull", "Estação de Simulação Weibull & FEA");
+        builder.add("campus_lab.galacticraft.workbench.nw_optical", "Mesa Óptica & Metrologia de Satélites");
+        builder.add("campus_lab.galacticraft.workbench.nw_tvac", "Câmara Térmica a Vácuo (TVAC)");
+        builder.add("campus_lab.galacticraft.workbench.nw_astrobiology", "Rack de Astrobiologia & Hidroponia");
+        builder.add("campus_lab.galacticraft.workbench.se_propellant_mixer", "Console de Mistura Livre de Propelentes");
+        builder.add("campus_lab.galacticraft.workbench.se_gcms_static_fire", "Bancada de Queima Estática & GC/MS");
+        builder.add("campus_lab.galacticraft.workbench.se_subcooling", "Manifold Criogênico Subcooling 2K");
+        builder.add("campus_lab.galacticraft.workbench.sw_hover_rd", "Bancada P&D Hovercraft & Veículos");
+        builder.add("campus_lab.galacticraft.workbench.sw_cnc", "Centro CNC 5-Eixos & Reforma");
+        builder.add("campus_lab.galacticraft.workbench.sw_hydraulic_pit", "Prensa Hidráulica de Fadiga & Fosso");
+        builder.add("ui.galacticraft.campus_lab.workbench_preview", "[%s] %s — Bancada pronta");
+        builder.add("ui.galacticraft.campus_lab.cleanroom_door.opened", "Porta Hermética da Sala Limpa — ABERTA");
+        builder.add("ui.galacticraft.campus_lab.cleanroom_door.closed", "Porta Hermética da Sala Limpa — FECHADA");
+        builder.add("ui.galacticraft.lighting.title", "Painel de Iluminação");
+        builder.add("ui.galacticraft.lighting.badge.auto_night", "AUTO · NOITE");
+        builder.add("ui.galacticraft.lighting.badge.auto_day", "AUTO · DIA");
+        builder.add("ui.galacticraft.lighting.btn.all_on", "Ligar Tudo");
+        builder.add("ui.galacticraft.lighting.btn.all_off", "Apagar Tudo");
+        builder.add("ui.galacticraft.lighting.btn.auto_on", "Auto: ON");
+        builder.add("ui.galacticraft.lighting.btn.auto_off", "Auto: OFF");
+        builder.add("ui.galacticraft.lighting.state.on", "LIGADA");
+        builder.add("ui.galacticraft.lighting.state.off", "APAGADA");
+        builder.add("ui.galacticraft.lighting.state.standby_day", "ESPERA DIA");
+        builder.add("ui.galacticraft.lighting.zone.deck", "Deck e Perímetro");
+        builder.add("ui.galacticraft.lighting.zone.tower", "Torre e Pórtico");
+        builder.add("ui.galacticraft.lighting.zone.lab_ne", "Lab NE · Engenharia");
+        builder.add("ui.galacticraft.lighting.zone.lab_nw", "Lab NW · Cleanroom");
+        builder.add("ui.galacticraft.lighting.zone.lab_se", "Lab SE · Propelentes");
+        builder.add("ui.galacticraft.lighting.zone.lab_sw", "Lab SW · Crawler & GSE");
+        builder.add("ui.galacticraft.lighting.zone_on", "Iluminação [%s] — LIGADA");
+        builder.add("ui.galacticraft.lighting.zone_off", "Iluminação [%s] — APAGADA");
+        builder.add("ui.galacticraft.lighting.all_on", "Iluminação da Plataforma — TUDO LIGADO");
+        builder.add("ui.galacticraft.lighting.all_off", "Iluminação da Plataforma — TUDO APAGADO");
+        builder.add("ui.galacticraft.lighting.auto_on", "Sensor Fotoelétrico Dia/Noite — ATIVADO");
+        builder.add("ui.galacticraft.lighting.auto_off", "Sensor Fotoelétrico Dia/Noite — MANUAL");
+        builder.add("ui.galacticraft.lighting.hint", "1-6: Zona · A: Auto · ESC: Fechar");
+        builder.add("commands.galacticraft.admin.platform.no_v11", "Nenhuma plataforma Vertical 11x11 formada encontrada em até 96 blocos");
+        builder.add("commands.galacticraft.admin.platform.unknown_lab", "Laboratório de campus desconhecido '%s' (use ne, nw, se, sw ou all)");
+        builder.add("commands.galacticraft.admin.platform.lab_installed", "Upgrade de Laboratório de Campus instalado: %s");
+        builder.add("commands.galacticraft.admin.platform.lab_removed", "Upgrade de Laboratório de Campus removido: %s");
+        builder.add("commands.galacticraft.admin.platform.lab_status", "Laboratórios de Campus instalados: %s (%s/%s)");
+
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);
     }

@@ -36,6 +36,7 @@ import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
 import dev.galacticraft.mod.content.block.platform.PlatformBlueprint;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import dev.galacticraft.mod.content.block.platform.PlatformCollisionRegistry;
+import dev.galacticraft.mod.content.block.platform.PlatformUpgradeAnchorRegistry;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeBonuses;
 import dev.galacticraft.mod.content.block.platform.PlatformUpgradeSlotState;
 import dev.galacticraft.mod.content.block.platform.ReinforcedLaunchPadBlock;
@@ -95,9 +96,11 @@ import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Master {@link BlockEntity} for the {@code Vehicle Service &amp; Charging Pad} ({@code 3x3} and
@@ -113,7 +116,7 @@ import java.util.Map;
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VehiclePadTerminalBlockEntity extends BlockEntity
-        implements PlatformCollisionHost, ExtendedScreenHandlerFactory<BlockPos> {
+        implements PlatformCollisionHost, dev.galacticraft.mod.content.block.platform.PlatformLightingHost, ExtendedScreenHandlerFactory<BlockPos> {
     public static final int MAX_UPGRADE_SLOTS = 2;
     public static final int CARGO_BUFFER_SLOTS = 27;
     public static final long BASE_ENERGY_CAPACITY_GJ = 50_000L;
@@ -128,6 +131,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private static final String TAG_PAD_CENTER_OFFSET = "PadCenterOffset";
     private static final String TAG_SAVED_BLOCKS = "SavedBlocks";
     private static final String TAG_ACTIVE_PROXIES = "ActiveProxies";
+    private static final String TAG_ACTIVE_UPGRADE_PROXIES = "ActiveUpgradeProxies";
     private static final String TAG_UPGRADE_SLOTS = "UpgradeSlots";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
     private static final String TAG_ENERGY_BUFFER = "EnergyBuffer";
@@ -142,6 +146,9 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private static final String TAG_REPAIRING_ACTIVE = "RepairingActive";
     private static final String TAG_UNLOADING_ACTIVE = "UnloadingActive";
     private static final String TAG_PAD_FREQUENCY = "PadFrequency";
+    private static final String TAG_LIGHTING_ZONE_MASK = "LightingZoneMask";
+    private static final String TAG_LIGHTING_AUTO_NIGHT = "LightingAutoNight";
+    private static final String TAG_LIGHTING_AUTO_NIGHT_DARK = "LightingAutoNightDark";
 
     private String padName = "";
     private int padFrequency = 0;
@@ -151,6 +158,11 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private BlockPos padCenterOffset = new BlockPos(0, 0, -2);
     private final Long2ObjectOpenHashMap<BlockState> savedBlocks = new Long2ObjectOpenHashMap<>();
     private final List<BlockPos> activeProxies = new ArrayList<>();
+    private final List<BlockPos> activeUpgradeProxies = new ArrayList<>();
+    private boolean proxyLightsSynced = false;
+    private int lightingZoneMask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+    private boolean lightingAutoNight = false;
+    private boolean lightingAutoNightDark = true;
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>(MAX_UPGRADE_SLOTS);
     private int installedUpgradeMask = 0;
 
@@ -529,6 +541,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         }
         slot.beginInstall(family, tier, buildTicks);
         this.recomputeInstalledUpgradeMask();
+        this.syncUpgradeCollisionProxies();
 
         if (buildTicks <= 0) {
             this.level.playSound(null, this.worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.85F, 1.15F);
@@ -560,6 +573,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         if (slot.workState() == PlatformUpgradeSlotState.WorkState.INSTALLING) {
             slot.clear();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.giveOrDropUpgradeItem(family, tier, player);
             this.level.playSound(null, this.worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 0.9F);
             this.notifyOperator(player, "Instalação cancelada; módulo devolvido.", false);
@@ -570,6 +584,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         if (slot.workState() == PlatformUpgradeSlotState.WorkState.REMOVING) {
             slot.restoreInstalled();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.level.playSound(null, this.worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.8F, 1.0F);
             this.notifyOperator(player, "Desmontagem cancelada; módulo mantido ativo.", false);
             this.setChanged();
@@ -585,6 +600,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         if (removeTicks <= 0) {
             slot.clear();
             this.recomputeInstalledUpgradeMask();
+            this.syncUpgradeCollisionProxies();
             this.clampEnergyBufferToCapacity();
             this.giveOrDropUpgradeItem(family, tier, player);
             this.level.playSound(null, this.worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8F, 1.0F);
@@ -596,6 +612,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
         slot.beginRemove(removeTicks);
         this.recomputeInstalledUpgradeMask();
+        this.syncUpgradeCollisionProxies();
         this.clampEnergyBufferToCapacity();
         this.level.playSound(null, this.worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.9F, 0.9F);
         this.notifyOperator(player, "Desmontagem iniciada (" + (removeTicks / 20) + "s · clique novamente para cancelar).", false);
@@ -645,6 +662,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
                     serverLevel.playSound(null, this.worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 0.95F);
                 }
                 this.recomputeInstalledUpgradeMask();
+                this.syncUpgradeCollisionProxies();
                 this.clampEnergyBufferToCapacity();
                 changed = true;
             }
@@ -816,9 +834,23 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         this.tearingDown = true;
         try {
             BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            String modelKey = this.padSize.modelKey();
+            Direction padFacing = this.getPadFacing();
             for (Map.Entry<BlockPos, BoundsShape> entry : proxyPlan.entrySet()) {
                 BlockPos proxyPos = entry.getKey();
-                serverLevel.setBlock(proxyPos, proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()), Block.UPDATE_ALL);
+                int lightLvl = PlatformCollisionRegistry.getLightLevelByModelKey(
+                        modelKey,
+                        ioPorts,
+                        PlatformBlueprint.toLocalPos(padCenter, padFacing, proxyPos)
+                );
+                serverLevel.setBlock(
+                        proxyPos,
+                        dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(
+                                proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()),
+                                lightLvl
+                        ),
+                        Block.UPDATE_ALL
+                );
                 this.activeProxies.add(proxyPos);
             }
         } finally {
@@ -827,6 +859,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
         MultiblockLinkManager.linkAll(serverLevel, this.activeProxies, this.worldPosition);
         this.formed = true;
+        this.proxyLightsSynced = true;
         this.cachedScanBox = null;
         this.updateActiveBlockState(true);
         serverLevel.playSound(null, padCenter, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -846,7 +879,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
     public void onTerminalBroken() {
         if (this.level instanceof ServerLevel serverLevel) {
-            if (this.formed || !this.activeProxies.isEmpty()) {
+            if (this.formed || !this.activeProxies.isEmpty() || !this.activeUpgradeProxies.isEmpty()) {
                 this.teardownFormedMultiblock(serverLevel, null, false, true);
             } else {
                 this.dropAllUpgrades(serverLevel);
@@ -873,6 +906,14 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         try {
             if (!this.activeProxies.isEmpty()) {
                 MultiblockLinkManager.unlinkAll(serverLevel, this.activeProxies);
+            }
+            if (!this.activeUpgradeProxies.isEmpty()) {
+                MultiblockLinkManager.unlinkAll(serverLevel, this.activeUpgradeProxies);
+                for (BlockPos upgPos : this.activeUpgradeProxies) {
+                    if (serverLevel.isLoaded(upgPos) && serverLevel.getBlockState(upgPos).is(GCBlocks.PLATFORM_PROXY)) {
+                        serverLevel.setBlock(upgPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
             }
             List<BlockPos> restoredTiles = new ArrayList<>();
             for (BlockPos proxyPos : this.activeProxies) {
@@ -909,7 +950,9 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
                 }
             }
             this.activeProxies.clear();
+            this.activeUpgradeProxies.clear();
             this.savedBlocks.clear();
+            this.proxyLightsSynced = false;
             this.formed = false;
             this.cachedScanBox = null;
             this.clearDockedTelemetry();
@@ -969,6 +1012,18 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
                 be.sync();
             }
             return;
+        }
+        if (!be.proxyLightsSynced) {
+            be.syncPlatformProxyLights();
+        }
+        if (be.lightingAutoNight && ((serverLevel.getGameTime() + pos.asLong()) % 20L) == 0L) {
+            boolean darkNow = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(serverLevel);
+            if (darkNow != be.lightingAutoNightDark) {
+                be.lightingAutoNightDark = darkNow;
+                be.syncPlatformProxyLights();
+                be.setChanged();
+                be.sync();
+            }
         }
         be.tickVehicleServicing(serverLevel);
     }
@@ -1233,7 +1288,125 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
     @Override
     public InteractionResult onProxyUse(Level level, BlockPos proxyPos, Player player, BlockHitResult hit) {
+        if (!this.formed || this.tearingDown) {
+            return InteractionResult.PASS;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        String modelKey = this.padSize.modelKey();
+        List<PlatformBlueprint.IoPort> ioPorts = this.getIoPorts();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingZone switchZone = PlatformCollisionRegistry.resolveLightSwitch(
+                modelKey,
+                ioPorts,
+                facing,
+                padCenter,
+                proxyPos,
+                0
+        );
+        if (switchZone != null) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            this.toggleLightingZone(switchZone, player);
+            return InteractionResult.CONSUME;
+        }
+        if (PlatformCollisionRegistry.isLightingPanel(modelKey, ioPorts, facing, padCenter, proxyPos)) {
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            if (player.isShiftKeyDown()) {
+                boolean anyOn = (this.lightingZoneMask & this.getAvailableLightingZoneMask()) != 0;
+                this.setLightingAll(!anyOn, player);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                this.refreshAutoNightDarkState();
+                dev.galacticraft.mod.content.block.platform.PlatformLightingHost.openBreakerPanel(serverPlayer, this.worldPosition, this);
+            }
+            return InteractionResult.CONSUME;
+        }
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean isPlatformFormed() {
+        return this.formed && !this.tearingDown;
+    }
+
+    @Override
+    public @NotNull String getPlatformModelKey() {
+        return this.padSize.modelKey();
+    }
+
+    @Override
+    public @NotNull Direction getPlatformFacing() {
+        return this.getPadFacing();
+    }
+
+    @Override
+    public int getLightingZoneMask() {
+        return this.lightingZoneMask;
+    }
+
+    @Override
+    public boolean isLightingAutoNight() {
+        return this.lightingAutoNight;
+    }
+
+    @Override
+    public boolean isLightingAutoNightDark() {
+        return this.lightingAutoNightDark;
+    }
+
+    @Override
+    public int getAvailableLightingZoneMask() {
+        int mask = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.DECK.bit();
+        if (PlatformCollisionRegistry.hasTowerLights(this.padSize.modelKey(), this.getIoPorts())) {
+            mask |= dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER.bit();
+        }
+        return mask;
+    }
+
+    private void refreshAutoNightDarkState() {
+        if (this.level != null && !this.level.isClientSide) {
+            this.lightingAutoNightDark = dev.galacticraft.mod.content.block.platform.PlatformLightingZone.evaluateDarkForAutoNight(this.level);
+        }
+    }
+
+    @Override
+    public boolean toggleLightingZone(@NotNull dev.galacticraft.mod.content.block.platform.PlatformLightingZone zone, @Nullable Player player) {
+        this.lightingZoneMask = zone.toggleIn(this.lightingZoneMask);
+        boolean enabled = zone.isEnabledIn(this.lightingZoneMask);
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, enabled);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyZoneState(player, zone, enabled);
+        return enabled;
+    }
+
+    @Override
+    public void setLightingAll(boolean on, @Nullable Player player) {
+        this.lightingZoneMask = on ? dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK : 0;
+        if (on && this.lightingAutoNight) {
+            this.lightingAutoNight = false;
+        }
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, on);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyAllState(player, on);
+    }
+
+    @Override
+    public void setLightingAutoNight(boolean autoNight, @Nullable Player player) {
+        this.lightingAutoNight = autoNight;
+        this.refreshAutoNightDarkState();
+        this.syncPlatformProxyLights();
+        this.setChanged();
+        this.sync();
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.playSwitchFeedback(this.level, player != null ? player.blockPosition() : this.worldPosition, autoNight);
+        dev.galacticraft.mod.content.block.platform.PlatformLightingHost.notifyAutoNightState(player, autoNight);
     }
 
     @Override
@@ -1267,6 +1440,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     public boolean isPartOfStructure(BlockPos pos) {
         return this.formed && (pos.equals(this.worldPosition)
                 || this.activeProxies.contains(pos)
+                || this.activeUpgradeProxies.contains(pos)
                 || this.savedBlocks.containsKey(pos.asLong()));
     }
 
@@ -1275,13 +1449,169 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         if (!this.formed) {
             return null;
         }
-        return PlatformCollisionRegistry.getExactVoxelShapeByKey(
-                this.padSize.modelKey(),
+        String modelKey = this.padSize.modelKey();
+        VoxelShape baseShape = PlatformCollisionRegistry.getExactVoxelShapeByKey(
+                modelKey,
                 this.getPadFacing(),
                 this.getPadCenterPos(),
                 proxyPos,
                 this.getIoPorts()
         );
+        if (this.installedUpgradeMask != 0) {
+            return PlatformCollisionRegistry.unionOperationalUpgradeShapes(
+                    modelKey,
+                    this.upgradeSlots,
+                    this.getPadFacing(),
+                    this.getPadCenterPos(),
+                    proxyPos,
+                    baseShape
+            );
+        }
+        return baseShape;
+    }
+
+    private void syncUpgradeCollisionProxies() {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown) {
+            return;
+        }
+        String modelKey = this.padSize.modelKey();
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        Set<BlockPos> baseOwned = new HashSet<>(this.activeProxies);
+        baseOwned.add(this.worldPosition);
+
+        Set<BlockPos> outwardIo = new HashSet<>();
+        for (PlatformBlueprint.IoPort port : this.getIoPorts()) {
+            outwardIo.add(PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos().relative(port.localOutwardFacing())).immutable());
+        }
+
+        Map<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> desired = new LinkedHashMap<>();
+        for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
+            if (slot == null || !slot.isOperational() || slot.family() == null || slot.tier() == null) {
+                continue;
+            }
+            PlatformUpgradeAnchorRegistry.UpgradeAnchor anchor = PlatformUpgradeAnchorRegistry.get(modelKey, slot.family());
+            if (anchor == null) {
+                continue;
+            }
+            PlatformCollisionRegistry.UpgradeCollisionMap upgMap = PlatformCollisionRegistry.getUpgrade(
+                    anchor.resolveModelKey(slot.family(), slot.tier())
+            );
+            for (PlatformCollisionRegistry.CollisionVoxel voxel : upgMap.voxels()) {
+                BlockPos pos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
+                if (!this.level.isInWorldBounds(pos) || baseOwned.contains(pos) || outwardIo.contains(pos)) {
+                    continue;
+                }
+                desired.putIfAbsent(pos, voxel.shape());
+            }
+        }
+
+        List<BlockPos> toRemove = new ArrayList<>();
+        for (BlockPos existing : this.activeUpgradeProxies) {
+            if (!desired.containsKey(existing) && !baseOwned.contains(existing)) {
+                toRemove.add(existing);
+            }
+        }
+        if (!toRemove.isEmpty()) {
+            MultiblockLinkManager.unlinkAll(this.level, toRemove);
+            Set<BlockPos> removeSet = new HashSet<>(toRemove);
+            this.activeUpgradeProxies.removeIf(removeSet::contains);
+            for (BlockPos pos : toRemove) {
+                if (this.level.isInWorldBounds(pos) && this.level.getBlockState(pos).is(GCBlocks.PLATFORM_PROXY)) {
+                    this.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            }
+        }
+
+        if (!desired.isEmpty()) {
+            Set<BlockPos> currentSet = new HashSet<>(this.activeUpgradeProxies);
+            BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            List<BlockPos> newlyAdded = new ArrayList<>();
+            for (Map.Entry<BlockPos, dev.galacticraft.api.multiblock.BoundsShape> entry : desired.entrySet()) {
+                BlockPos pos = entry.getKey();
+                if (currentSet.contains(pos) || baseOwned.contains(pos)) {
+                    continue;
+                }
+                BlockState existingState = this.level.getBlockState(pos);
+                if (!existingState.isAir() && !existingState.canBeReplaced() && !existingState.is(GCBlocks.PLATFORM_PROXY)) {
+                    continue;
+                }
+                BlockPos localPos = PlatformBlueprint.toLocalPos(padCenter, facing, pos);
+                int lightLvl = PlatformCollisionRegistry.getEffectiveLightLevel(
+                        modelKey,
+                        this.getIoPorts(),
+                        0,
+                        this.upgradeSlots,
+                        localPos
+                );
+                this.level.setBlock(
+                        pos,
+                        dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(
+                                proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()),
+                                lightLvl
+                        ),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                );
+                this.activeUpgradeProxies.add(pos);
+                currentSet.add(pos);
+                newlyAdded.add(pos);
+            }
+            if (!newlyAdded.isEmpty()) {
+                MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
+        this.syncPlatformProxyLights();
+    }
+
+    private void syncPlatformProxyLights() {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        String modelKey = this.padSize.modelKey();
+        List<PlatformBlueprint.IoPort> ioPorts = this.getIoPorts();
+        this.applyLightsToProxyList(this.activeProxies, padCenter, facing, modelKey, ioPorts);
+        this.applyLightsToProxyList(this.activeUpgradeProxies, padCenter, facing, modelKey, ioPorts);
+        this.proxyLightsSynced = true;
+    }
+
+    private void applyLightsToProxyList(
+            List<BlockPos> proxies,
+            BlockPos padCenter,
+            Direction facing,
+            String modelKey,
+            List<PlatformBlueprint.IoPort> ioPorts
+    ) {
+        if (this.level == null || proxies.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < proxies.size(); i++) {
+            BlockPos pos = proxies.get(i);
+            if (!this.level.isInWorldBounds(pos) || !this.level.isLoaded(pos)) {
+                continue;
+            }
+            BlockState current = this.level.getBlockState(pos);
+            if (!current.is(GCBlocks.PLATFORM_PROXY)) {
+                continue;
+            }
+            BlockPos localPos = PlatformBlueprint.toLocalPos(padCenter, facing, pos);
+            int targetLight = PlatformCollisionRegistry.getEffectiveLightLevel(
+                    modelKey,
+                    ioPorts,
+                    0,
+                    this.upgradeSlots,
+                    localPos,
+                    this.getEffectiveLightingZoneMask()
+            );
+            if (current.getValue(dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.LIGHT_LEVEL) != targetLight) {
+                this.level.setBlock(
+                        pos,
+                        dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(current, targetLight),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                );
+            }
+        }
     }
 
     // --- Persistence & Sync ---
@@ -1318,6 +1648,13 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
             }
             tag.putLongArray(TAG_ACTIVE_PROXIES, arr);
         }
+        if (!this.activeUpgradeProxies.isEmpty()) {
+            long[] arr = new long[this.activeUpgradeProxies.size()];
+            for (int i = 0; i < arr.length; i++) {
+                arr[i] = this.activeUpgradeProxies.get(i).asLong();
+            }
+            tag.putLongArray(TAG_ACTIVE_UPGRADE_PROXIES, arr);
+        }
         this.ensureUpgradeSlotListSize();
         ListTag upgradeList = new ListTag();
         for (PlatformUpgradeSlotState slot : this.upgradeSlots) {
@@ -1347,6 +1684,11 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         tag.putBoolean(TAG_REPAIRING_ACTIVE, this.repairingActive);
         tag.putBoolean(TAG_UNLOADING_ACTIVE, this.unloadingActive);
         tag.putInt(TAG_PAD_FREQUENCY, this.getPadFrequency());
+        tag.putInt(TAG_LIGHTING_ZONE_MASK, this.lightingZoneMask);
+        if (this.lightingAutoNight) {
+            tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT, true);
+        }
+        tag.putBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK, this.lightingAutoNightDark);
     }
 
     @Override
@@ -1356,6 +1698,11 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         this.padFrequency = tag.contains(TAG_PAD_FREQUENCY, Tag.TAG_INT) ? Math.max(0, tag.getInt(TAG_PAD_FREQUENCY)) : 0;
         this.padSize = VehiclePadSize.byName(tag.getString(TAG_PAD_SIZE), VehiclePadSize.SIZE_3X3);
         this.formed = tag.getBoolean(TAG_FORMED);
+        this.lightingZoneMask = tag.contains(TAG_LIGHTING_ZONE_MASK, Tag.TAG_INT)
+                ? (tag.getInt(TAG_LIGHTING_ZONE_MASK) & dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK)
+                : dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK;
+        this.lightingAutoNight = tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT);
+        this.lightingAutoNightDark = !tag.contains(TAG_LIGHTING_AUTO_NIGHT_DARK, Tag.TAG_BYTE) || tag.getBoolean(TAG_LIGHTING_AUTO_NIGHT_DARK);
         if (tag.contains(TAG_PAD_CENTER_OFFSET, Tag.TAG_LONG)) {
             this.padCenterOffset = BlockPos.of(tag.getLong(TAG_PAD_CENTER_OFFSET));
         }
@@ -1375,6 +1722,12 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         if (tag.contains(TAG_ACTIVE_PROXIES, Tag.TAG_LONG_ARRAY)) {
             for (long packed : tag.getLongArray(TAG_ACTIVE_PROXIES)) {
                 this.activeProxies.add(BlockPos.of(packed));
+            }
+        }
+        this.activeUpgradeProxies.clear();
+        if (tag.contains(TAG_ACTIVE_UPGRADE_PROXIES, Tag.TAG_LONG_ARRAY)) {
+            for (long packed : tag.getLongArray(TAG_ACTIVE_UPGRADE_PROXIES)) {
+                this.activeUpgradeProxies.add(BlockPos.of(packed));
             }
         }
         this.upgradeSlots.clear();

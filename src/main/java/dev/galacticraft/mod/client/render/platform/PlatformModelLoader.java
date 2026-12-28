@@ -163,8 +163,12 @@ public final class PlatformModelLoader implements SimpleSynchronousResourceReloa
         float[] rotation = parseVec3(obj, "rotation");
         float[] rawOpaqueQuads = parseQuads(obj, "opaque_quads");
         float[] translucentQuads = parseQuads(obj, "translucent_quads");
-        float[] emissiveQuads = parseQuads(obj, "emissive_quads");
-        float[] opaqueQuads = stripDuplicateEmissiveQuads(rawOpaqueQuads, emissiveQuads);
+        float[] rawEmissiveQuads = parseQuads(obj, "emissive_quads");
+        float[] opaqueQuads = stripDuplicateEmissiveQuads(rawOpaqueQuads, rawEmissiveQuads);
+        float[][] splitEmissives = partitionFloodLightQuads(rawEmissiveQuads, origin[1]);
+        float[] emissiveQuads = splitEmissives[0];
+        float[] lowFloodQuads = splitEmissives[1];
+        float[] highFloodQuads = splitEmissives[2];
 
         KeyframeTrack posTrack = parseKeyframes(obj, "anim_pos");
         KeyframeTrack rotTrack = parseKeyframes(obj, "anim_rot");
@@ -177,11 +181,81 @@ public final class PlatformModelLoader implements SimpleSynchronousResourceReloa
                 opaqueQuads,
                 translucentQuads,
                 emissiveQuads,
+                lowFloodQuads,
+                highFloodQuads,
                 posTrack.times,
                 posTrack.values,
                 rotTrack.times,
                 rotTrack.values
         );
+    }
+
+    /**
+     * Partitions loaded emissive quads into {@code [alwaysEmissive, lowFloodQuads, highFloodQuads]}
+     * once at asset load time so floodlight diffusers ({@code emitter_flood} at UV
+     * {@code [96..112, 192..208]/512}) can visually power down per lighting zone while consoles,
+     * countdown clocks, warning beacons, and switch LEDs remain backlit.
+     */
+    private static float[][] partitionFloodLightQuads(float[] rawEmissiveQuads, float boneOriginY) {
+        if (rawEmissiveQuads.length == 0) {
+            return new float[][]{
+                    PlatformRuntimeModel.EMPTY_FLOATS,
+                    PlatformRuntimeModel.EMPTY_FLOATS,
+                    PlatformRuntimeModel.EMPTY_FLOATS
+            };
+        }
+        int stride = PlatformRuntimeModel.FLOATS_PER_QUAD;
+        int count = rawEmissiveQuads.length / stride;
+        int alwaysCount = 0;
+        int lowCount = 0;
+        int highCount = 0;
+        byte[] bucket = new byte[count];
+        for (int q = 0; q < count; q++) {
+            int base = q * stride;
+            float u = 0.25F * (rawEmissiveQuads[base + 3] + rawEmissiveQuads[base + 8]
+                    + rawEmissiveQuads[base + 13] + rawEmissiveQuads[base + 18]);
+            float v = 0.25F * (rawEmissiveQuads[base + 4] + rawEmissiveQuads[base + 9]
+                    + rawEmissiveQuads[base + 14] + rawEmissiveQuads[base + 19]);
+            boolean isFlood = u >= 0.1874F && u <= 0.21885F && v >= 0.3749F && v <= 0.40635F;
+            if (!isFlood) {
+                bucket[q] = 0;
+                alwaysCount++;
+            } else {
+                float cy = boneOriginY + 0.25F * (rawEmissiveQuads[base + 1] + rawEmissiveQuads[base + 6]
+                        + rawEmissiveQuads[base + 11] + rawEmissiveQuads[base + 16]);
+                if (cy >= (float) dev.galacticraft.mod.content.block.platform.PlatformLightingZone.TOWER_MIN_LOCAL_Y) {
+                    bucket[q] = 2;
+                    highCount++;
+                } else {
+                    bucket[q] = 1;
+                    lowCount++;
+                }
+            }
+        }
+        if (lowCount == 0 && highCount == 0) {
+            return new float[][]{rawEmissiveQuads, PlatformRuntimeModel.EMPTY_FLOATS, PlatformRuntimeModel.EMPTY_FLOATS};
+        }
+        float[] always = alwaysCount > 0 ? new float[alwaysCount * stride] : PlatformRuntimeModel.EMPTY_FLOATS;
+        float[] low = lowCount > 0 ? new float[lowCount * stride] : PlatformRuntimeModel.EMPTY_FLOATS;
+        float[] high = highCount > 0 ? new float[highCount * stride] : PlatformRuntimeModel.EMPTY_FLOATS;
+        int ai = 0;
+        int li = 0;
+        int hi = 0;
+        for (int q = 0; q < count; q++) {
+            int src = q * stride;
+            byte b = bucket[q];
+            if (b == 0) {
+                System.arraycopy(rawEmissiveQuads, src, always, ai, stride);
+                ai += stride;
+            } else if (b == 1) {
+                System.arraycopy(rawEmissiveQuads, src, low, li, stride);
+                li += stride;
+            } else {
+                System.arraycopy(rawEmissiveQuads, src, high, hi, stride);
+                hi += stride;
+            }
+        }
+        return new float[][]{always, low, high};
     }
 
     /**

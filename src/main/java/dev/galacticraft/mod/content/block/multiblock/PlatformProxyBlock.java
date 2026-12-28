@@ -30,7 +30,10 @@ import dev.galacticraft.mod.content.block.platform.PlatformCollisionHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
@@ -38,9 +41,24 @@ import org.jetbrains.annotations.Nullable;
 
 public class PlatformProxyBlock extends AbstractBoundsProxyBlock {
     public static final MapCodec<PlatformProxyBlock> CODEC = simpleCodec(PlatformProxyBlock::new);
+    public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("light_level", 0, 15);
 
     public PlatformProxyBlock(Properties properties) {
         super(properties.dynamicShape());
+        this.registerDefaultState(this.defaultBlockState().setValue(LIGHT_LEVEL, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(LIGHT_LEVEL);
+    }
+
+    public static BlockState withLight(BlockState state, int lightLevel) {
+        int clamped = Math.clamp(lightLevel, 0, 15);
+        return state.hasProperty(LIGHT_LEVEL) && state.getValue(LIGHT_LEVEL) != clamped
+                ? state.setValue(LIGHT_LEVEL, clamped)
+                : state;
     }
 
     @Override
