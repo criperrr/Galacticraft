@@ -438,4 +438,93 @@ class CampusLabWalkabilityAndProxyTest {
         }
         return false;
     }
+
+    @Test
+    void allPlatformsAndCampusLabsExportSolidRealLightMapsAndBacklitScreens() throws Exception {
+        // 1. Verify PlatformProxyBlock real light emission property (0..15)
+        var proxyDefault = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+        assertEquals(0, proxyDefault.getLightEmission(), "Default PlatformProxyBlock must emit 0 light");
+        assertEquals(
+                15,
+                dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(proxyDefault, 15).getLightEmission(),
+                "Lit PlatformProxyBlock (15) must emit 15 real block light"
+        );
+        assertEquals(
+                12,
+                dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(proxyDefault, 12).getLightEmission(),
+                "Lit PlatformProxyBlock (12) must emit 12 real block light"
+        );
+
+        // 2. Verify all 13 base platforms have solid-only lights covering pad center (0, 1, 0) at >= 9
+        String[] baseModels = {
+                "horizontal_1x1", "horizontal_3x3",
+                "vertical_1x1", "vertical_3x3", "vertical_5x5", "vertical_7x7", "vertical_9x9", "vertical_11x11",
+                "landing_pad_3x3", "landing_pad_5x5", "landing_pad_7x7",
+                "vehicle_pad_3x3", "vehicle_pad_5x5"
+        };
+        for (String modelKey : baseModels) {
+            List<PlatformCollisionRegistry.CollisionVoxel> voxels = PlatformCollisionRegistry.getByModelKey(modelKey, List.of());
+            List<PlatformCollisionRegistry.LightVoxel> lights = PlatformCollisionRegistry.getLightsByModelKey(modelKey, List.of());
+            assertFalse(lights.isEmpty(), "Base platform must export real light voxels: " + modelKey);
+
+            Set<BlockPos> solidSet = new HashSet<>(voxels.size());
+            for (PlatformCollisionRegistry.CollisionVoxel v : voxels) {
+                solidSet.add(v.localPos());
+            }
+            int centerLight = 0;
+            for (PlatformCollisionRegistry.LightVoxel lv : lights) {
+                assertTrue(lv.lightLevel() >= 1 && lv.lightLevel() <= 15, "Invalid light level on " + modelKey + ": " + lv);
+                assertTrue(
+                        solidSet.contains(lv.localPos()),
+                        "Light voxel on " + modelKey + " must sit on an existing solid collision proxy (no air proxies): " + lv.localPos()
+                );
+                int dist = Math.abs(lv.localPos().getX()) + Math.abs(lv.localPos().getY() - 1) + Math.abs(lv.localPos().getZ());
+                centerLight = Math.max(centerLight, lv.lightLevel() - dist);
+            }
+            assertTrue(
+                    centerLight >= 9,
+                    "Expected real block light >= 9 at pad center (0,1,0) on " + modelKey + ", got " + centerLight
+            );
+        }
+
+        // 3. Verify all 4 Campus Labs have solid-only lights illuminating each lab interior center at >= 10
+        for (CampusLabType lab : CampusLabType.values()) {
+            PlatformCollisionRegistry.CampusLabCollisionMap map = PlatformCollisionRegistry.getCampusLab(lab);
+            assertFalse(map.lights().isEmpty(), "Campus lab must export real light voxels: " + lab.modelKey());
+            Set<BlockPos> solidSet = new HashSet<>(map.voxels().size());
+            for (PlatformCollisionRegistry.CollisionVoxel v : map.voxels()) {
+                solidSet.add(v.localPos());
+            }
+            BlockPos interiorSample = BlockPos.containing(
+                    map.placement().originX(),
+                    map.placement().originY() + 2.0D,
+                    map.placement().originZ()
+            );
+            int interiorLight = 0;
+            for (PlatformCollisionRegistry.LightVoxel lv : map.lights()) {
+                assertTrue(
+                        solidSet.contains(lv.localPos()),
+                        "Campus lab light voxel must sit on an existing solid proxy: " + lab.modelKey() + " @ " + lv.localPos()
+                );
+                int dist = lv.localPos().distManhattan(interiorSample);
+                interiorLight = Math.max(interiorLight, lv.lightLevel() - dist);
+            }
+            assertTrue(
+                    interiorLight >= 10,
+                    "Expected interior block light >= 10 inside " + lab.modelKey() + " at " + interiorSample + ", got " + interiorLight
+            );
+        }
+
+        // 4. Verify telemetry Mk III countdown clock & screens are exported as full-bright emissive_quads
+        String telemetryPath = "assets/galacticraft/models/platform_runtime/upgrades/struct_vertical_11x11_05_telemetry_mk3.json";
+        try (InputStream stream = getClass().getClassLoader().getResourceAsStream(telemetryPath)) {
+            assertNotNull(stream, "Missing telemetry Mk III runtime model");
+            JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            int emissiveQuads = 0;
+            for (JsonElement elem : root.getAsJsonArray("bones")) {
+                emissiveQuads += elem.getAsJsonObject().getAsJsonArray("emissive_quads").size();
+            }
+            assertTrue(emissiveQuads >= 40, "Expected full-bright countdown_clock & emitters on telemetry Mk III, got " + emissiveQuads);
+        }
+    }
 }
