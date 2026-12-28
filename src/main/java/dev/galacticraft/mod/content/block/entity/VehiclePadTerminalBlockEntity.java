@@ -156,6 +156,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
     private final Long2ObjectOpenHashMap<BlockState> savedBlocks = new Long2ObjectOpenHashMap<>();
     private final List<BlockPos> activeProxies = new ArrayList<>();
     private final List<BlockPos> activeUpgradeProxies = new ArrayList<>();
+    private boolean proxyLightsSynced = false;
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>(MAX_UPGRADE_SLOTS);
     private int installedUpgradeMask = 0;
 
@@ -827,9 +828,23 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
         this.tearingDown = true;
         try {
             BlockState proxyBase = GCBlocks.PLATFORM_PROXY.defaultBlockState();
+            String modelKey = this.padSize.modelKey();
+            Direction padFacing = this.getPadFacing();
             for (Map.Entry<BlockPos, BoundsShape> entry : proxyPlan.entrySet()) {
                 BlockPos proxyPos = entry.getKey();
-                serverLevel.setBlock(proxyPos, proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()), Block.UPDATE_ALL);
+                int lightLvl = PlatformCollisionRegistry.getLightLevelByModelKey(
+                        modelKey,
+                        ioPorts,
+                        PlatformBlueprint.toLocalPos(padCenter, padFacing, proxyPos)
+                );
+                serverLevel.setBlock(
+                        proxyPos,
+                        dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(
+                                proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()),
+                                lightLvl
+                        ),
+                        Block.UPDATE_ALL
+                );
                 this.activeProxies.add(proxyPos);
             }
         } finally {
@@ -838,6 +853,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
 
         MultiblockLinkManager.linkAll(serverLevel, this.activeProxies, this.worldPosition);
         this.formed = true;
+        this.proxyLightsSynced = true;
         this.cachedScanBox = null;
         this.updateActiveBlockState(true);
         serverLevel.playSound(null, padCenter, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -930,6 +946,7 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
             this.activeProxies.clear();
             this.activeUpgradeProxies.clear();
             this.savedBlocks.clear();
+            this.proxyLightsSynced = false;
             this.formed = false;
             this.cachedScanBox = null;
             this.clearDockedTelemetry();
@@ -989,6 +1006,9 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
                 be.sync();
             }
             return;
+        }
+        if (!be.proxyLightsSynced) {
+            be.syncPlatformProxyLights();
         }
         be.tickVehicleServicing(serverLevel);
     }
@@ -1383,13 +1403,79 @@ public class VehiclePadTerminalBlockEntity extends BlockEntity
                 if (!existingState.isAir() && !existingState.canBeReplaced() && !existingState.is(GCBlocks.PLATFORM_PROXY)) {
                     continue;
                 }
-                this.level.setBlock(pos, proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                BlockPos localPos = PlatformBlueprint.toLocalPos(padCenter, facing, pos);
+                int lightLvl = PlatformCollisionRegistry.getEffectiveLightLevel(
+                        modelKey,
+                        this.getIoPorts(),
+                        0,
+                        this.upgradeSlots,
+                        localPos
+                );
+                this.level.setBlock(
+                        pos,
+                        dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(
+                                proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()),
+                                lightLvl
+                        ),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                );
                 this.activeUpgradeProxies.add(pos);
                 currentSet.add(pos);
                 newlyAdded.add(pos);
             }
             if (!newlyAdded.isEmpty()) {
                 MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
+        this.syncPlatformProxyLights();
+    }
+
+    private void syncPlatformProxyLights() {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        Direction facing = this.getPadFacing();
+        String modelKey = this.padSize.modelKey();
+        List<PlatformBlueprint.IoPort> ioPorts = this.getIoPorts();
+        this.applyLightsToProxyList(this.activeProxies, padCenter, facing, modelKey, ioPorts);
+        this.applyLightsToProxyList(this.activeUpgradeProxies, padCenter, facing, modelKey, ioPorts);
+        this.proxyLightsSynced = true;
+    }
+
+    private void applyLightsToProxyList(
+            List<BlockPos> proxies,
+            BlockPos padCenter,
+            Direction facing,
+            String modelKey,
+            List<PlatformBlueprint.IoPort> ioPorts
+    ) {
+        if (this.level == null || proxies.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < proxies.size(); i++) {
+            BlockPos pos = proxies.get(i);
+            if (!this.level.isInWorldBounds(pos) || !this.level.isLoaded(pos)) {
+                continue;
+            }
+            BlockState current = this.level.getBlockState(pos);
+            if (!current.is(GCBlocks.PLATFORM_PROXY)) {
+                continue;
+            }
+            BlockPos localPos = PlatformBlueprint.toLocalPos(padCenter, facing, pos);
+            int targetLight = PlatformCollisionRegistry.getEffectiveLightLevel(
+                    modelKey,
+                    ioPorts,
+                    0,
+                    this.upgradeSlots,
+                    localPos
+            );
+            if (current.getValue(dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.LIGHT_LEVEL) != targetLight) {
+                this.level.setBlock(
+                        pos,
+                        dev.galacticraft.mod.content.block.multiblock.PlatformProxyBlock.withLight(current, targetLight),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                );
             }
         }
     }

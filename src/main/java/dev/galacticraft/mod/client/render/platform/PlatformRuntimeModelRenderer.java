@@ -70,6 +70,24 @@ public final class PlatformRuntimeModelRenderer {
     private final float[] animRotScratch = new float[3];
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
+    private final BlockPos.MutableBlockPos lightSampleScratch = new BlockPos.MutableBlockPos();
+
+    public int samplePlatformDeckLight(@Nullable Level level, BlockPos padCenter, int fallbackLight) {
+        if (level == null || padCenter == null) {
+            return fallbackLight;
+        }
+        this.lightSampleScratch.set(padCenter.getX(), padCenter.getY() + 1, padCenter.getZ());
+        int best = LevelRenderer.getLightColor(level, this.lightSampleScratch);
+        this.lightSampleScratch.set(padCenter.getX(), padCenter.getY() + 2, padCenter.getZ());
+        best = combineMaxPackedLight(best, LevelRenderer.getLightColor(level, this.lightSampleScratch));
+        return best == 0 ? fallbackLight : best;
+    }
+
+    public static int combineMaxPackedLight(int a, int b) {
+        int block = Math.max(LightTexture.block(a), LightTexture.block(b));
+        int sky = Math.max(LightTexture.sky(a), LightTexture.sky(b));
+        return LightTexture.pack(block, sky);
+    }
 
     public void renderRuntimeModel(
             PlatformRuntimeModel model,
@@ -179,7 +197,7 @@ public final class PlatformRuntimeModelRenderer {
                         Mth.floor(anchor.zBlocks())
                 );
                 BlockPos worldAnchor = PlatformBlueprint.toWorldPos(padCenter, facing != null ? facing : Direction.NORTH, localBlock);
-                anchorLight = LevelRenderer.getLightColor(level, worldAnchor);
+                anchorLight = combineMaxPackedLight(fallbackLight, LevelRenderer.getLightColor(level, worldAnchor));
             }
 
             poseStack.pushPose();

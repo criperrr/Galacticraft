@@ -78,6 +78,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
     private final float[] animRotScratch = new float[3];
     private final Vector3f posScratch = new Vector3f();
     private final Vector3f normalScratch = new Vector3f();
+    private final BlockPos.MutableBlockPos lightSampleScratch = new BlockPos.MutableBlockPos();
     private float elevatorCabDeltaYOverride = Float.NaN;
     private float cleanroomDoorOpenOverride = Float.NaN;
     private boolean parkSinterRingAtRest = false;
@@ -132,7 +133,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
         }
 
         int light = level != null
-                ? LevelRenderer.getLightColor(level, padCenter.above())
+                ? this.samplePlatformDeckLight(level, padCenter, blockEntity.getFacing(), packedLight)
                 : packedLight;
 
         double seconds = level != null
@@ -200,9 +201,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             PlatformCollisionRegistry.CampusLabPlacement placement = PlatformCollisionRegistry.getCampusLab(lab).placement();
             int labLight = fallbackLight;
             if (level != null) {
-                BlockPos localSample = BlockPos.containing(placement.originX(), placement.originY() + 2.0D, placement.originZ());
-                BlockPos worldSample = PlatformBlueprint.toWorldPos(padCenter, blockEntity.getFacing(), localSample);
-                labLight = LevelRenderer.getLightColor(level, worldSample);
+                labLight = this.sampleCampusLabLight(level, padCenter, blockEntity.getFacing(), placement, fallbackLight);
             }
             poseStack.pushPose();
             poseStack.translate(placement.originX(), placement.originY(), placement.originZ());
@@ -577,7 +576,7 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
                         Mth.floor(anchor.zBlocks())
                 );
                 BlockPos worldAnchor = PlatformBlueprint.toWorldPos(padCenter, facing, localBlock);
-                anchorLight = LevelRenderer.getLightColor(level, worldAnchor);
+                anchorLight = combineMaxPackedLight(fallbackLight, LevelRenderer.getLightColor(level, worldAnchor));
             }
 
             poseStack.pushPose();
@@ -835,6 +834,44 @@ public class HangarTerminalBlockEntityRenderer implements BlockEntityRenderer<Ha
             case SIZE_9X9 -> 1.22F;
             case SIZE_11X11 -> 1.28F;
         };
+    }
+
+    private int samplePlatformDeckLight(Level level, BlockPos padCenter, @org.jetbrains.annotations.Nullable Direction facing, int fallbackLight) {
+        this.lightSampleScratch.set(padCenter.getX(), padCenter.getY() + 1, padCenter.getZ());
+        int best = LevelRenderer.getLightColor(level, this.lightSampleScratch);
+        this.lightSampleScratch.set(padCenter.getX(), padCenter.getY() + 2, padCenter.getZ());
+        best = combineMaxPackedLight(best, LevelRenderer.getLightColor(level, this.lightSampleScratch));
+        Direction dir = facing != null ? facing : Direction.NORTH;
+        this.lightSampleScratch.set(
+                padCenter.getX() + dir.getStepX() * 2,
+                padCenter.getY() + 1,
+                padCenter.getZ() + dir.getStepZ() * 2
+        );
+        best = combineMaxPackedLight(best, LevelRenderer.getLightColor(level, this.lightSampleScratch));
+        return best == 0 ? fallbackLight : best;
+    }
+
+    private int sampleCampusLabLight(
+            Level level,
+            BlockPos padCenter,
+            @org.jetbrains.annotations.Nullable Direction facing,
+            PlatformCollisionRegistry.CampusLabPlacement placement,
+            int fallbackLight
+    ) {
+        int ox = Mth.floor(placement.originX());
+        int oy = Mth.floor(placement.originY());
+        int oz = Mth.floor(placement.originZ());
+        BlockPos s1 = PlatformBlueprint.toWorldPos(padCenter, facing, this.lightSampleScratch.set(ox, oy + 2, oz));
+        int best = LevelRenderer.getLightColor(level, s1);
+        BlockPos s2 = PlatformBlueprint.toWorldPos(padCenter, facing, this.lightSampleScratch.set(ox, oy + 3, oz));
+        best = combineMaxPackedLight(best, LevelRenderer.getLightColor(level, s2));
+        return best == 0 ? fallbackLight : best;
+    }
+
+    private static int combineMaxPackedLight(int a, int b) {
+        int block = Math.max(LightTexture.block(a), LightTexture.block(b));
+        int sky = Math.max(LightTexture.sky(a), LightTexture.sky(b));
+        return LightTexture.pack(block, sky);
     }
 
     /**

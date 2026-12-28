@@ -30,7 +30,6 @@ import dev.galacticraft.mod.client.render.platform.PlatformRuntimeModelRenderer;
 import dev.galacticraft.mod.content.block.entity.LandingPadTerminalBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -87,9 +86,7 @@ public class LandingPadTerminalBlockEntityRenderer implements BlockEntityRendere
         BlockPos terminalPos = blockEntity.getBlockPos();
         BlockPos padCenter = blockEntity.getPadCenterPos();
 
-        int light = level != null
-                ? LevelRenderer.getLightColor(level, padCenter.above())
-                : packedLight;
+        int light = this.modelRenderer.samplePlatformDeckLight(level, padCenter, packedLight);
 
         double seconds = level != null
                 ? ((double) level.getGameTime() + (double) partialTick) / 20.0

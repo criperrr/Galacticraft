@@ -326,6 +326,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private final List<PlatformUpgradeSlotState> upgradeSlots = new ArrayList<>();
     private final List<BlockPos> activeElevatorProxies = new ArrayList<>();
     private final List<BlockPos> activeCrewBridgeProxies = new ArrayList<>();
+    private boolean proxyLightsSynced = false;
     private int lastElevatorBlockY = Integer.MIN_VALUE;
     private double lastElevatorWorldY = Double.NaN;
     private int elevatorCurrentStopIndex = 0;
@@ -3132,6 +3133,9 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             if (terminal.saveSchemaVersion < CURRENT_SAVE_SCHEMA_VERSION) {
                 terminal.migrateLegacyPlatformIfNeeded(serverLevel);
             }
+            if (!terminal.proxyLightsSynced) {
+                terminal.syncPlatformProxyLights();
+            }
             if (terminal.padFrequency <= dev.galacticraft.mod.world.data.LaunchFrequencySavedData.UNSET_FREQUENCY
                     || ((serverLevel.getGameTime() + pos.asLong()) % 40L) == 0L) {
                 terminal.ensurePadRegistered(serverLevel);
@@ -5887,7 +5891,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                             continue;
                         }
                     }
-                    BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape());
+                    int voxelLight = PlatformCollisionRegistry.getLightLevel(this.platformType, this.platformSize, voxel.localPos());
+                    BlockState proxyState = PlatformProxyBlock.withLight(
+                            proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape()),
+                            voxelLight
+                    );
                     this.level.setBlock(proxyPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     this.activeProxies.add(proxyPos);
                 }
@@ -5937,7 +5945,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                         if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
                             continue;
                         }
-                        BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape());
+                        int labLight = labMap.lightLevelAt(voxel.localPos());
+                        BlockState proxyState = PlatformProxyBlock.withLight(
+                                proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape()),
+                                labLight
+                        );
                         this.level.setBlock(proxyPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                         this.activeProxies.add(proxyPos);
                         placedProxySet.add(proxyPos);
@@ -5967,6 +5979,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.cleanroomDoorPrevOpen = 0.0F;
             this.cleanroomDoorInitialized = true;
             this.saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
+            this.proxyLightsSynced = true;
             this.formed = true;
             if (this.level instanceof ServerLevel serverLevel) {
                 this.ensurePadRegistered(serverLevel);
@@ -6013,6 +6026,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.activeSockets.clear();
             this.upgradeSlots.clear();
             this.savedBlocks.clear();
+            this.proxyLightsSynced = false;
             this.formed = false;
             if (this.level instanceof ServerLevel serverLevel) {
                 this.unregisterFromGlobalIndex(serverLevel);
@@ -6124,6 +6138,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.crewBridgeInitialized = false;
             this.lastCrewBridgeProxyKey = Long.MIN_VALUE;
             this.savedBlocks.clear();
+            this.proxyLightsSynced = false;
             this.formed = false;
             if (this.level instanceof ServerLevel serverLevel) {
                 this.unregisterFromGlobalIndex(serverLevel);
@@ -6283,7 +6298,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                     if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
                         continue;
                     }
-                    BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape());
+                    PlatformCollisionRegistry.CampusLabCollisionMap labMap = PlatformCollisionRegistry.getCampusLab(lab);
+                    int labLight = labMap.lightLevelAt(voxel.localPos());
+                    BlockState proxyState = PlatformProxyBlock.withLight(
+                            proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, voxel.shape()),
+                            labLight
+                    );
                     this.level.setBlock(proxyPos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     this.activeProxies.add(proxyPos);
                     placedProxySet.add(proxyPos);
@@ -6302,6 +6322,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.cleanroomDoorPrevOpen = 0.0F;
         }
         this.syncCleanroomDoorProxies();
+        this.syncPlatformProxyLights();
         this.setChanged();
         this.sync();
         return true;
@@ -6532,7 +6553,18 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 if (!existingState.isAir() && !existingState.canBeReplaced() && !(existingState.getBlock() instanceof PlatformProxyBlock)) {
                     continue;
                 }
-                BlockState proxyState = proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue());
+                BlockPos localPos = PlatformBlueprint.toLocalPos(padCenter, facing, pos);
+                int lightLvl = PlatformCollisionRegistry.getEffectiveLightLevel(
+                        platformKey,
+                        blueprint.ioPorts(),
+                        this.installedCampusLabMask,
+                        this.upgradeSlots,
+                        localPos
+                );
+                BlockState proxyState = PlatformProxyBlock.withLight(
+                        proxyBase.setValue(AbstractBoundsProxyBlock.SHAPE, entry.getValue()),
+                        lightLvl
+                );
                 this.level.setBlock(pos, proxyState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 this.activeUpgradeProxies.add(pos);
                 currentSet.add(pos);
@@ -6540,6 +6572,65 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             }
             if (!newlyAdded.isEmpty()) {
                 MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+        }
+        this.syncPlatformProxyLights();
+    }
+
+    /**
+     * Synchronizes real Minecraft block light levels ({@link PlatformProxyBlock#LIGHT_LEVEL})
+     * across all active platform, Campus Lab, and structural upgrade proxies so nocturnal platforms
+     * and laboratory interiors are genuinely illuminated without phantom air light blocks (BUG-010).
+     */
+    private void syncPlatformProxyLights() {
+        if (this.level == null || this.level.isClientSide || !this.formed || this.tearingDown) {
+            return;
+        }
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null || this.platformType == null || this.platformSize == null) {
+            return;
+        }
+        Direction facing = this.getFacing();
+        String platformKey = this.platformSize.modelKey(this.platformType);
+        List<PlatformBlueprint.IoPort> ioPorts = this.getActiveBlueprint().ioPorts();
+        this.applyLightsToProxyList(this.activeProxies, padCenter, facing, platformKey, ioPorts);
+        this.applyLightsToProxyList(this.activeUpgradeProxies, padCenter, facing, platformKey, ioPorts);
+        this.proxyLightsSynced = true;
+    }
+
+    private void applyLightsToProxyList(
+            List<BlockPos> proxies,
+            BlockPos padCenter,
+            Direction facing,
+            String platformKey,
+            List<PlatformBlueprint.IoPort> ioPorts
+    ) {
+        if (this.level == null || proxies.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < proxies.size(); i++) {
+            BlockPos pos = proxies.get(i);
+            if (!this.level.isInWorldBounds(pos) || !this.level.isLoaded(pos)) {
+                continue;
+            }
+            BlockState current = this.level.getBlockState(pos);
+            if (!(current.getBlock() instanceof PlatformProxyBlock)) {
+                continue;
+            }
+            BlockPos localPos = PlatformBlueprint.toLocalPos(padCenter, facing, pos);
+            int targetLight = PlatformCollisionRegistry.getEffectiveLightLevel(
+                    platformKey,
+                    ioPorts,
+                    this.installedCampusLabMask,
+                    this.upgradeSlots,
+                    localPos
+            );
+            if (current.getValue(PlatformProxyBlock.LIGHT_LEVEL) != targetLight) {
+                this.level.setBlock(
+                        pos,
+                        PlatformProxyBlock.withLight(current, targetLight),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                );
             }
         }
     }
