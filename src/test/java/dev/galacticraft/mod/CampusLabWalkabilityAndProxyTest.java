@@ -269,6 +269,58 @@ class CampusLabWalkabilityAndProxyTest {
                 new double[]{-18.25, 6.4375},// Walk through 2.0b pass doorway into wide Glazed Office corridor
                 new double[]{-20.75, 6.4375} // Standing beside angled CAD / Hovercraft R&D Bench inside office
         ));
+
+        // 5. BUG-006a: Direct SW Office Pedestrian Bridge from main deck straight up office entrance stairs into Office!
+        assertWalkableRoute("SW Office Pedestrian Bridge -> Office Entrance -> Hovercraft R&D", List.of(
+                new double[]{-12.5, 4.5},    // Main deck West edge aligned with SW office curb gap
+                new double[]{-14.0, 4.5},    // New SW Office Pedestrian Bridge (closes 14px grass gap)
+                new double[]{-15.25, 4.5},   // Office entry steps & open 32x32 office portal
+                new double[]{-16.75, 4.5},   // Inside SW Office vestibule
+                new double[]{-18.25, 6.4375},// Office corridor
+                new double[]{-20.75, 6.4375} // Hovercraft R&D bench
+        ));
+    }
+
+    @Test
+    void cleanroomHermeticGateBlocksWhenClosedAndOpensViaInteractiveButton() {
+        // BUG-007: NW Cleanroom hermetic transfer gate has physical interior/exterior button panels,
+        // blocks passage while closed, and opens cleanly for walking when toggled open.
+        PlatformCollisionRegistry.CampusLabCollisionMap cleanroomMap = PlatformCollisionRegistry.getCampusLab(CampusLabType.CLEANROOM_PAYLOAD);
+        assertEquals(1, cleanroomMap.doors().size(), "NW Cleanroom must export its interactive hermetic transfer gate");
+        PlatformCollisionRegistry.CampusLabDoorSpec gate = cleanroomMap.doors().get(0);
+        assertEquals("nw_cleanroom_hermetic_gate", gate.id());
+        assertFalse(gate.closedVoxels().isEmpty(), "Closed gate must export exact sub-pixel closed_voxels");
+        assertTrue(gate.buttonLocalVoxels().size() >= 2, "Gate must export both interior and exterior clickable button voxels");
+
+        // Button voxels resolve cleanly across all 4 horizontal platform facings
+        for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            for (BlockPos localBtn : gate.buttonLocalVoxels()) {
+                BlockPos worldBtn = PlatformBlueprint.toWorldPos(PAD_CENTER, facing, localBtn);
+                PlatformCollisionRegistry.CampusLabDoorSpec resolved = PlatformCollisionRegistry.resolveCampusLabDoorButton(
+                        facing, PAD_CENTER, worldBtn, CampusLabType.ALL_MASK
+                );
+                assertNotNull(resolved, "Cleanroom door button voxel " + localBtn + " failed to resolve for facing " + facing);
+                assertEquals(gate.id(), resolved.id());
+            }
+        }
+
+        // Gate doorway center in V11 pad-local coords: lx = -20.25, lz = -15.88 (between apron z=-16.25 and interior z=-15.0)
+        AABB doorwayPlayer = new AABB(
+                PAD_CENTER.getX() + 0.5D - 20.25D - PLAYER_HALF_WIDTH,
+                PAD_CENTER.getY() + 0.95D,
+                PAD_CENTER.getZ() + 0.5D - 15.88D - PLAYER_HALF_WIDTH,
+                PAD_CENTER.getX() + 0.5D - 20.25D + PLAYER_HALF_WIDTH,
+                PAD_CENTER.getY() + 0.95D + PLAYER_HEIGHT,
+                PAD_CENTER.getZ() + 0.5D - 15.88D + PLAYER_HALF_WIDTH
+        );
+        assertTrue(
+                collidesWithCampus(doorwayPlayer, false),
+                "NW Cleanroom hermetic transfer gate MUST block a player when closed (cleanroomDoorOpen=false)"
+        );
+        assertFalse(
+                collidesWithCampus(doorwayPlayer, true),
+                "NW Cleanroom hermetic transfer gate MUST allow unobstructed passage when open (cleanroomDoorOpen=true)"
+        );
     }
 
     private static void assertWalkableRoute(String routeName, List<double[]> waypoints) {
@@ -354,6 +406,10 @@ class CampusLabWalkabilityAndProxyTest {
     }
 
     private static boolean collidesWithCampus(AABB box) {
+        return collidesWithCampus(box, false);
+    }
+
+    private static boolean collidesWithCampus(AABB box, boolean cleanroomDoorOpen) {
         int minBx = (int) Math.floor(box.minX);
         int maxBx = (int) Math.floor(box.maxX);
         int minBy = (int) Math.floor(box.minY);
@@ -366,7 +422,7 @@ class CampusLabWalkabilityAndProxyTest {
                 for (int bz = minBz; bz <= maxBz; bz++) {
                     BlockPos pos = new BlockPos(bx, by, bz);
                     VoxelShape shape = PlatformCollisionRegistry.getCombinedVertical11x11Shape(
-                            Direction.NORTH, PAD_CENTER, pos, CampusLabType.ALL_MASK
+                            Direction.NORTH, PAD_CENTER, pos, CampusLabType.ALL_MASK, cleanroomDoorOpen
                     );
                     if (shape == null || shape.isEmpty()) {
                         continue;
