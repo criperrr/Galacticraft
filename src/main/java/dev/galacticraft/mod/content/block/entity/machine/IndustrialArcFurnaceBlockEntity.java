@@ -47,6 +47,8 @@ import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneProvider;
@@ -106,9 +108,10 @@ import java.util.Map;
  * Pilot Phase 1B Industrial Multiblock ({@code 3x2x2}): Industrial Arc Furnace.
  *
  * <p>Implements 4-stage mechanical assembly ({@code 80 ticks = 4s} Survival, {@code 0 ticks} Creative),
- * 4 server-safe clickable 3D sub-zones (crucible, arc ignition lever, quench drawer, control panel),
- * difficulty-aware I/O port routing through {@link MultiVoxelMaster}, and semi-custom alloy smelting
- * attaching {@link AlloyFormulation} components ({@code 80/20|70/30|60/40} + {@code Annealed|Tempered}).
+ * 2 purposeful server-safe 3D sub-zones (front crucible for direct metal loading/ingot extraction and
+ * left control panel for GUI access), freely configurable per-port I/O routing through
+ * {@link MultiVoxelMaster}, and semi-custom alloy smelting attaching {@link AlloyFormulation} components
+ * ({@code 80/20|70/30|60/40} + {@code Annealed|Tempered}).
  */
 public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implements MultiVoxelMaster, SubZoneProvider {
     public static final int CHARGE_SLOT = 0;
@@ -124,17 +127,31 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     public static final long ENERGY_MAX_INSERT = 2_400L;
     public static final int AMBIENT_TEMP_K = 300;
     public static final int MAX_TEMP_K = 1850;
-    public static final int DEFAULT_PORT_MASK = 0b111; // Ports #1 (Energy), #2 (Item Input), #3 (Item Output)
+    public static final int PORT_COUNT = 3;
+    public static final List<MultiblockPortMode> SUPPORTED_PORT_MODES = List.of(
+            MultiblockPortMode.ENERGY_IN,
+            MultiblockPortMode.ITEM_IN,
+            MultiblockPortMode.ITEM_OUT,
+            MultiblockPortMode.ITEM_BOTH,
+            MultiblockPortMode.DISABLED
+    );
+    public static final int DEFAULT_PACKED_PORT_MODES = buildDefaultPackedPortModes();
 
     public static final String ZONE_CRUCIBLE = "crucible";
-    public static final String ZONE_ARC_LEVER = "arc_lever";
-    public static final String ZONE_QUENCH_DRAWER = "quench_drawer";
     public static final String ZONE_CONTROL_PANEL = "control_panel";
+
+    private static int buildDefaultPackedPortModes() {
+        int packed = 0;
+        packed = MultiblockPortMode.packMode(packed, 1, MultiblockPortMode.ENERGY_IN);
+        packed = MultiblockPortMode.packMode(packed, 2, MultiblockPortMode.ITEM_IN);
+        packed = MultiblockPortMode.packMode(packed, 3, MultiblockPortMode.ITEM_OUT);
+        return packed;
+    }
 
     /**
      * Canonical {@code NORTH}-facing 3D sub-zones relative to master block {@code (1,0,0)} origin {@code (0,0,0)}.
-     * Master cell spans {@code x in [0, 1]}, left cell {@code [-1, 0]}, right cell {@code [1, 2]},
-     * upper row {@code y in [1, 2]}, back row {@code z in [1, 2]}. Every zone is {@code >= 4x4px}.
+     * Only genuinely practical physical interactions are retained: the open crucible (direct metal/dopant load
+     * and finished ingot extraction) and the left control console (opens GUI). Every zone is {@code >= 4x4px}.
      */
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
@@ -145,22 +162,8 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
                     "subzone.galacticraft.arc_furnace.crucible.hint"
             ),
             new SubZoneDefinition(
-                    ZONE_ARC_LEVER,
-                    new AABB(-0.95, 0.85, 0.00, -0.25, 1.65, 0.65),
-                    SubZoneDefinition.Role.LEVER,
-                    "subzone.galacticraft.arc_furnace.lever",
-                    "subzone.galacticraft.arc_furnace.lever.hint"
-            ),
-            new SubZoneDefinition(
-                    ZONE_QUENCH_DRAWER,
-                    new AABB(1.15, 0.20, 0.00, 1.95, 0.95, 0.70),
-                    SubZoneDefinition.Role.DRAWER,
-                    "subzone.galacticraft.arc_furnace.quench",
-                    "subzone.galacticraft.arc_furnace.quench.hint"
-            ),
-            new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(-0.95, 0.05, 0.00, -0.15, 0.80, 0.65),
+                    new AABB(-0.95, 0.05, 0.00, -0.15, 0.90, 0.65),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.arc_furnace.panel",
                     "subzone.galacticraft.arc_furnace.panel.hint"
@@ -194,7 +197,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     private boolean leverEngaged = true;
     private AlloyFormulation.Ratio ratio = AlloyFormulation.Ratio.R70_30;
     private AlloyFormulation.Treatment treatment = AlloyFormulation.Treatment.ANNEALED;
-    private int enabledPortMask = DEFAULT_PORT_MASK;
+    private int packedPortModes = DEFAULT_PACKED_PORT_MODES;
     private int temperatureK = AMBIENT_TEMP_K;
     private int progress = 0;
     private int maxProgress = 160;
@@ -206,10 +209,6 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     private long lastClientAnimTick = Long.MIN_VALUE;
     private float prevElectrodeBlend = 0.0F;
     private float clientElectrodeBlend = 0.0F;
-    private float prevLeverBlend = 1.0F;
-    private float clientLeverBlend = 1.0F;
-    private float prevDrawerBlend = 0.0F;
-    private float clientDrawerBlend = 0.0F;
     private long clientEnergySnapshot = 0L;
     private boolean clientHasCharge = false;
     private String clientChargeSummary = "";
@@ -290,8 +289,57 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         return this.treatment;
     }
 
-    public int getEnabledPortMask() {
-        return this.enabledPortMask;
+    public int getPackedPortModes() {
+        return this.packedPortModes;
+    }
+
+    public @NotNull MultiblockPortMode getPortMode(int portNumber) {
+        IoPortRole fallback = switch (portNumber) {
+            case 1 -> IoPortRole.ENERGY;
+            case 2 -> IoPortRole.ITEM_INPUT;
+            default -> IoPortRole.ITEM_OUTPUT;
+        };
+        return MultiblockPortMode.unpackMode(this.packedPortModes, portNumber, fallback);
+    }
+
+    public void setPortMode(int portNumber, @NotNull MultiblockPortMode mode) {
+        if (portNumber < 1 || portNumber > PORT_COUNT) {
+            return;
+        }
+        this.packedPortModes = MultiblockPortMode.packMode(this.packedPortModes, portNumber, mode);
+        this.notifyPortNeighbors(portNumber);
+        this.setChanged();
+        this.syncToClients();
+    }
+
+    public void cyclePortMode(int portNumber, boolean reverse) {
+        if (portNumber < 1 || portNumber > PORT_COUNT) {
+            return;
+        }
+        MultiblockPortMode current = this.getPortMode(portNumber);
+        MultiblockPortMode next = MultiblockPortMode.cycle(current, SUPPORTED_PORT_MODES, reverse);
+        this.setPortMode(portNumber, next);
+    }
+
+    private void notifyPortNeighbors(int portNumber) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        IndustrialMultiblockBlueprint bp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID);
+        if (bp == null) {
+            return;
+        }
+        for (IndustrialMultiblockBlueprint.IoPortSpec spec : bp.ioPorts()) {
+            if (spec.portNumber() == portNumber) {
+                BlockPos portWorldPos = bp.toWorldPos(this.worldPosition, this.formedFacing,
+                        spec.localX(), spec.localY(), spec.localZ());
+                if (serverLevel.isLoaded(portWorldPos)) {
+                    serverLevel.updateNeighborsAt(portWorldPos, GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY);
+                    serverLevel.blockUpdated(portWorldPos, GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY);
+                }
+                break;
+            }
+        }
     }
 
     public int getTemperatureK() {
@@ -314,20 +362,8 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         return this.clientHasCharge;
     }
 
-    public boolean isPortEnabled(int portNumber) {
-        return (this.enabledPortMask & (1 << (portNumber - 1))) != 0;
-    }
-
     public float getClientElectrodeBlend(float partialTick) {
         return Mth.lerp(partialTick, this.prevElectrodeBlend, this.clientElectrodeBlend);
-    }
-
-    public float getClientLeverBlend(float partialTick) {
-        return Mth.lerp(partialTick, this.prevLeverBlend, this.clientLeverBlend);
-    }
-
-    public float getClientDrawerBlend(float partialTick) {
-        return Mth.lerp(partialTick, this.prevDrawerBlend, this.clientDrawerBlend);
     }
 
     /**
@@ -335,20 +371,8 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
      */
     public void applyClientSubZoneEvent(@NotNull SubZoneActionS2CPayload payload) {
         switch (payload.actionCode()) {
-            case SubZoneActionS2CPayload.ACTION_LEVER_TOGGLE -> {
-                this.leverEngaged = payload.value() != 0;
-                this.prevLeverBlend = this.clientLeverBlend;
-                this.clientLeverBlend = this.leverEngaged ? 1.0F : 0.0F;
-            }
-            case SubZoneActionS2CPayload.ACTION_DRAWER_CYCLE -> {
-                this.treatment = AlloyFormulation.Treatment.byIndex(payload.value());
-                this.prevDrawerBlend = this.clientDrawerBlend;
-                this.clientDrawerBlend = 1.0F;
-            }
-            case SubZoneActionS2CPayload.ACTION_QUENCH_COMPLETE -> {
-                this.prevDrawerBlend = this.clientDrawerBlend;
-                this.clientDrawerBlend = 1.0F;
-            }
+            case SubZoneActionS2CPayload.ACTION_LEVER_TOGGLE -> this.leverEngaged = payload.value() != 0;
+            case SubZoneActionS2CPayload.ACTION_DRAWER_CYCLE -> this.treatment = AlloyFormulation.Treatment.byIndex(payload.value());
             case SubZoneActionS2CPayload.ACTION_ASSEMBLY_STAGE -> {
                 if (payload.value() >= 4) {
                     this.assemblyTicks = ASSEMBLY_DURATION_TICKS;
@@ -369,14 +393,8 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         }
         this.lastClientAnimTick = gameTime;
         this.prevElectrodeBlend = this.clientElectrodeBlend;
-        this.prevLeverBlend = this.clientLeverBlend;
-        this.prevDrawerBlend = this.clientDrawerBlend;
         float targetElectrode = this.activeSmelting ? 1.0F : 0.0F;
         this.clientElectrodeBlend = Mth.lerp(0.18F, this.clientElectrodeBlend, targetElectrode);
-        float targetLever = this.leverEngaged ? 1.0F : 0.0F;
-        this.clientLeverBlend = Mth.lerp(0.25F, this.clientLeverBlend, targetLever);
-        float targetDrawer = (this.treatment != AlloyFormulation.Treatment.NONE && this.activeSmelting) ? 0.35F : 0.0F;
-        this.clientDrawerBlend = Mth.lerp(0.14F, this.clientDrawerBlend, targetDrawer);
         if (this.isAssembling()) {
             this.assemblyTicks = Math.min(ASSEMBLY_DURATION_TICKS, this.assemblyTicks + 1);
         }
@@ -491,7 +509,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
 
         if (this.treatment != AlloyFormulation.Treatment.NONE) {
             level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.55F, 1.35F);
-            SubZoneActionS2CPayload.broadcast(level, pos, ZONE_QUENCH_DRAWER, SubZoneActionS2CPayload.ACTION_QUENCH_COMPLETE, this.treatment.index());
+            SubZoneActionS2CPayload.broadcast(level, pos, ZONE_CRUCIBLE, SubZoneActionS2CPayload.ACTION_QUENCH_COMPLETE, this.treatment.index());
         } else {
             level.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.35F, 1.5F);
         }
@@ -660,19 +678,23 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             }
             case ArcFurnaceControlPayload.ACTION_CYCLE_TREATMENT -> {
                 this.treatment = this.treatment.nextArcFurnaceMode();
-                serverLevel.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.5F, 1.25F);
-                SubZoneActionS2CPayload.broadcast(serverLevel, this.worldPosition, ZONE_QUENCH_DRAWER,
+                serverLevel.playSound(null, this.worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5F, 1.2F);
+                SubZoneActionS2CPayload.broadcast(serverLevel, this.worldPosition, ZONE_CONTROL_PANEL,
                         SubZoneActionS2CPayload.ACTION_DRAWER_CYCLE, this.treatment.index());
             }
             case ArcFurnaceControlPayload.ACTION_TOGGLE_ARC -> {
                 this.leverEngaged = !this.leverEngaged;
                 serverLevel.playSound(null, this.worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.7F, this.leverEngaged ? 0.75F : 0.55F);
-                SubZoneActionS2CPayload.broadcast(serverLevel, this.worldPosition, ZONE_ARC_LEVER,
+                SubZoneActionS2CPayload.broadcast(serverLevel, this.worldPosition, ZONE_CONTROL_PANEL,
                         SubZoneActionS2CPayload.ACTION_LEVER_TOGGLE, this.leverEngaged ? 1 : 0);
             }
-            case ArcFurnaceControlPayload.ACTION_TOGGLE_IO_PORT -> {
-                if (param >= 1 && param <= 3) {
-                    this.enabledPortMask ^= (1 << (param - 1));
+            case ArcFurnaceControlPayload.ACTION_CYCLE_IO_PORT -> {
+                boolean reverse = param < 0;
+                int portNumber = Math.abs(param);
+                if (portNumber >= 1 && portNumber <= PORT_COUNT) {
+                    this.cyclePortMode(portNumber, reverse);
+                    serverLevel.playSound(null, this.worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5F, reverse ? 0.9F : 1.15F);
+                    return;
                 }
             }
             default -> {
@@ -713,20 +735,6 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         if (ZONE_CONTROL_PANEL.equals(zone.id())) {
             if (!player.level().isClientSide) {
                 player.openMenu(this);
-            }
-            return InteractionResult.sidedSuccess(player.level().isClientSide);
-        }
-
-        if (ZONE_ARC_LEVER.equals(zone.id())) {
-            if (!player.level().isClientSide && player instanceof ServerPlayer sp) {
-                this.handleControlAction(ArcFurnaceControlPayload.ACTION_TOGGLE_ARC, 0, sp);
-            }
-            return InteractionResult.sidedSuccess(player.level().isClientSide);
-        }
-
-        if (ZONE_QUENCH_DRAWER.equals(zone.id())) {
-            if (!player.level().isClientSide && player instanceof ServerPlayer sp) {
-                this.handleControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_TREATMENT, 0, sp);
             }
             return InteractionResult.sidedSuccess(player.level().isClientSide);
         }
@@ -901,13 +909,13 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             return null;
         }
         IndustrialMultiblockBlueprint.IoPortSpec port = bp.findPortAt(this.worldPosition, this.formedFacing, proxyPos);
-        if (port == null || !this.isPortEnabled(port.portNumber())) {
+        if (port == null) {
             return null;
         }
-        return switch (port.role()) {
-            case ITEM_INPUT -> this.itemStorage().getExposedStorage(ResourceFlow.INPUT);
-            case ITEM_OUTPUT -> this.itemStorage().getExposedStorage(ResourceFlow.OUTPUT);
-            case ANY -> this.itemStorage().getExposedStorage(ResourceFlow.BOTH);
+        return switch (this.getPortMode(port.portNumber())) {
+            case ITEM_IN -> this.itemStorage().getExposedStorage(ResourceFlow.INPUT);
+            case ITEM_OUT -> this.itemStorage().getExposedStorage(ResourceFlow.OUTPUT);
+            case ITEM_BOTH -> this.itemStorage().getExposedStorage(ResourceFlow.BOTH);
             default -> null;
         };
     }
@@ -927,13 +935,12 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             return null;
         }
         IndustrialMultiblockBlueprint.IoPortSpec port = bp.findPortAt(this.worldPosition, this.formedFacing, proxyPos);
-        if (port == null || !this.isPortEnabled(port.portNumber())) {
+        if (port == null) {
             return null;
         }
-        return switch (port.role()) {
-            case ENERGY, ANY -> this.energyStorage().getExposedStorage(ResourceFlow.INPUT);
-            default -> null;
-        };
+        return this.getPortMode(port.portNumber()) == MultiblockPortMode.ENERGY_IN
+                ? this.energyStorage().getExposedStorage(ResourceFlow.INPUT)
+                : null;
     }
 
     /**
@@ -1017,7 +1024,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         tag.putBoolean("Lever", this.leverEngaged);
         tag.putInt("Ratio", this.ratio.index());
         tag.putInt("Treatment", this.treatment.index());
-        tag.putInt("PortMask", this.enabledPortMask);
+        tag.putInt("PortModes", this.packedPortModes);
         tag.putInt("TempK", this.temperatureK);
         tag.putInt("Prog", this.progress);
         tag.putInt("MaxProg", this.maxProgress);
@@ -1043,7 +1050,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         tag.putBoolean("Lever", this.leverEngaged);
         tag.putInt("Ratio", this.ratio.index());
         tag.putInt("Treatment", this.treatment.index());
-        tag.putInt("PortMask", this.enabledPortMask);
+        tag.putInt("PortModes", this.packedPortModes);
         tag.putInt("TempK", this.temperatureK);
         tag.putInt("Prog", this.progress);
         tag.putInt("MaxProg", this.maxProgress);
@@ -1072,7 +1079,20 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         this.leverEngaged = !tag.contains("Lever") || tag.getBoolean("Lever");
         this.ratio = AlloyFormulation.Ratio.byIndex(tag.getInt("Ratio"));
         this.treatment = AlloyFormulation.Treatment.byIndex(tag.getInt("Treatment"));
-        this.enabledPortMask = tag.contains("PortMask") ? tag.getInt("PortMask") : DEFAULT_PORT_MASK;
+        if (tag.contains("PortModes")) {
+            this.packedPortModes = tag.getInt("PortModes");
+        } else if (tag.contains("PortMask")) {
+            int legacyMask = tag.getInt("PortMask");
+            int migrated = DEFAULT_PACKED_PORT_MODES;
+            for (int p = 1; p <= PORT_COUNT; p++) {
+                if ((legacyMask & (1 << (p - 1))) == 0) {
+                    migrated = MultiblockPortMode.packMode(migrated, p, MultiblockPortMode.DISABLED);
+                }
+            }
+            this.packedPortModes = migrated;
+        } else {
+            this.packedPortModes = DEFAULT_PACKED_PORT_MODES;
+        }
         this.temperatureK = tag.contains("TempK") ? tag.getInt("TempK") : AMBIENT_TEMP_K;
         this.progress = tag.getInt("Prog");
         this.maxProgress = Math.max(1, tag.contains("MaxProg") ? tag.getInt("MaxProg") : 160);

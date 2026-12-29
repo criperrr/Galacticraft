@@ -1208,13 +1208,19 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("gui.galacticraft.arc_furnace.arc_off", "DESL");
         builder.add("gui.galacticraft.arc_furnace.io_map", "Mapa I/O");
         builder.add("gui.galacticraft.io_floorplan.title", "Planta I/O");
+        builder.add("gui.galacticraft.io_floorplan.hint", "Clique: alterar modo");
+        builder.add("gui.galacticraft.io_port.disabled", "Desativado");
         builder.add("gui.galacticraft.io_port.energy", "Energia");
         builder.add("gui.galacticraft.io_port.item_in", "Entrada");
         builder.add("gui.galacticraft.io_port.item_out", "Saída");
+        builder.add("gui.galacticraft.io_port.item_both", "Itens E/S");
+        builder.add("gui.galacticraft.io_port.fluid_in", "Fluido E");
+        builder.add("gui.galacticraft.io_port.fluid_out", "Fluido S");
+        builder.add("tooltip.galacticraft.io_port.cycle_hint", "Clique esq.: próximo | Clique dir.: anterior");
         builder.add("tooltip.galacticraft.arc_furnace.thermal", "Temperatura do Cadinho: %s K");
         builder.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Alterna a proporção da liga (80/20, 70/30, 60/40)");
         builder.add("tooltip.galacticraft.arc_furnace.treatment_hint", "Alterna a têmpera (Padrão, Recozido -massa, Temperado +pressão)");
-        builder.add("tooltip.galacticraft.arc_furnace.arc_hint", "Liga/desliga a ignição do arco (espelha a alavanca física 3D)");
+        builder.add("tooltip.galacticraft.arc_furnace.arc_hint", "Liga/desliga a ignição do arco elétrico");
 
         builder.add("manual.galacticraft.multiblock.project_hologram", "Projetar Holograma no Mundo");
         builder.add("message.galacticraft.hologram.projected", "Holograma projetado: %s (DataPad: ancorar / Shift: camada | Criativo Shift+Chave: montar)");
@@ -1226,7 +1232,7 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.mb_title", "Forno de Arco Industrial 3x2x2");
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.caption", "Clique direito no Núcleo de Metalurgia com a Chave Padrão para montar em 4 etapas.");
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.h1", "Sub-Zonas 3D e Formulação de Ligas");
-        builder.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Encaixe metais base e dopantes direto no cadinho frontal, acione a Alavanca de Arco à esquerda, alterne Recozido ou Temperado na gaveta à direita ou abra o Painel de Controle. Use o Visor Aeroespacial (ou Capacete Espacial) para ver a telemetria diegética.");
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Carregue metais base e dopantes direto no cadinho frontal aberto (ou clique com a mão vazia para retirar lingotes prontos) e clique no Painel de Controle à esquerda para abrir a GUI. Abra a aba lateral Planta I/O para configurar livremente cada porta física (#1-#3) entre Energia, Entrada, Saída, Itens E/S ou Desativado. Use o Visor Aeroespacial (ou Capacete Espacial) para telemetria diegética.");
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.tip1", "No modo Hardcore, substitua as Portas I/O Universais por Portas Dedicadas de Energia (#1) e Itens (#2/#3) antes da montagem.");
 
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys

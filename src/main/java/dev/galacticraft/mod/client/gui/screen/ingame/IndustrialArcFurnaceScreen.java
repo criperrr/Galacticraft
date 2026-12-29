@@ -28,6 +28,8 @@ import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import dev.galacticraft.mod.network.c2s.ArcFurnaceControlPayload;
 import dev.galacticraft.mod.screen.IndustrialArcFurnaceMenu;
 import net.fabricmc.api.EnvType;
@@ -42,10 +44,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Pilot Design System v5 Industrial Screen ({@code 232x204 <= 256x220}) for the {@code 3x2x2} Industrial Arc Furnace.
+ * Native GC5 V4 Aerospace Dark-Titanium screen ({@code 232x204}) for the {@code 3x2x2} Industrial Arc Furnace.
  *
- * <p>Coordinates verified 1:1 against {@code verify_gui_layout.py} (0 overlaps across {@code en_us}/{@code pt_br}
- * and {@code GUI Scale 2x-4x @ 1080p}).
+ * <p>Uses {@link GCMachineScreen}'s Dark Titanium chassis, Dark-OLED display bays, animated {@code drawPipeFlowH/V}
+ * conduits, and the retractable Multiblock I/O Floor-Plan drawer with freely configurable per-port modes.
  */
 @Environment(EnvType.CLIENT)
 public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFurnaceBlockEntity, IndustrialArcFurnaceMenu> {
@@ -59,8 +61,6 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
         this.capacitorX = 10;
         this.capacitorY = 24;
         this.capacitorHeight = 54;
-        this.titleLabelX = 18;
-        this.titleLabelY = 8;
         this.inventoryLabelX = 35;
         this.inventoryLabelY = 111;
     }
@@ -72,29 +72,20 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
     }
 
     @Override
-    protected boolean useV5DesignSystem() {
-        return true;
-    }
-
-    @Override
-    protected GCGuiTheme.Theme getV5Theme() {
-        return GCGuiTheme.Theme.INDUSTRIAL;
-    }
-
-    @Override
     protected @Nullable IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
         return IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID);
     }
 
     @Override
-    protected int getMultiblockIoPortMask() {
-        return this.menu.getEnabledPortMask();
+    protected @NotNull MultiblockPortMode getMultiblockIoPortMode(int portNumber, @NotNull IoPortRole defaultRole) {
+        return this.menu.getPortMode(portNumber, defaultRole);
     }
 
     @Override
-    protected void onMultiblockIoPortClicked(int portNumber) {
+    protected void onMultiblockIoPortClicked(int portNumber, int mouseButton) {
+        int encoded = mouseButton == 1 ? -portNumber : portNumber;
         ClientPlayNetworking.send(new ArcFurnaceControlPayload(
-                this.menu.be.getBlockPos(), ArcFurnaceControlPayload.ACTION_TOGGLE_IO_PORT, portNumber));
+                this.menu.be.getBlockPos(), ArcFurnaceControlPayload.ACTION_CYCLE_IO_PORT, encoded));
     }
 
     @Override
@@ -113,73 +104,85 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
         int lx = this.leftPos;
         int ty = this.topPos;
-        GCGuiTheme.Theme theme = this.getV5Theme();
-
-        // 1. Recessed Industrial Concrete / Dark-Iron Bays matching 3D machine topology
-        GCGuiTheme.drawV5RecessedTray(graphics, lx + 32, ty + 22, 114, 68, theme, false);
-        GCGuiTheme.drawV5RecessedTray(graphics, lx + 150, ty + 22, 76, 68, theme, false);
-        GCGuiTheme.drawV5RecessedTray(graphics, lx + 32, ty + 92, 194, 18, theme, true);
-
-        // 2. Crisp 0px-gap edge-to-edge process manifold (Base A/B + Dopant -> Arc Bar -> Output)
         boolean active = this.menu.getProgress() > 0;
-        int outerPipe = theme.outerBorder;
-        int innerPipe = active ? theme.primaryAccent : theme.bevelLo;
-        // Dark outer conduit casing touching slot wells & meter edges with 0px gap:
-        // Base A bottom (y=49, cx=46), Base B bottom (y=49, cx=68), Dopant top (y=55, cx=57),
-        // collector bus (y=50..54, x=44..82), output bridge (y=50..54, x=114..119)
-        graphics.fill(lx + 44, ty + 49, lx + 48, ty + 54, outerPipe);
-        graphics.fill(lx + 66, ty + 49, lx + 70, ty + 54, outerPipe);
-        graphics.fill(lx + 55, ty + 50, lx + 59, ty + 55, outerPipe);
-        graphics.fill(lx + 44, ty + 50, lx + 82, ty + 54, outerPipe);
-        graphics.fill(lx + 114, ty + 50, lx + 119, ty + 54, outerPipe);
-        // Inner metallic/glowing channel
-        graphics.fill(lx + 45, ty + 49, lx + 47, ty + 53, innerPipe);
-        graphics.fill(lx + 67, ty + 49, lx + 69, ty + 53, innerPipe);
-        graphics.fill(lx + 56, ty + 51, lx + 58, ty + 55, innerPipe);
-        graphics.fill(lx + 45, ty + 51, lx + 82, ty + 53, innerPipe);
-        graphics.fill(lx + 114, ty + 51, lx + 119, ty + 53, innerPipe);
-        if (active) {
-            int pulseX = lx + 46 + (int) ((animSeconds * 28.0F) % 34.0F);
-            graphics.fill(pulseX, ty + 51, Math.min(lx + 82, pulseX + 4), ty + 53, 0xFFFFE082);
-        }
-
-        // 3. Electric Arc Progress Bar (82, 46, 32x14)
-        float progRatio = (float) this.menu.getProgress() / (float) this.menu.getMaxProgress();
-        GCGuiTheme.drawV5MeterBar(graphics, lx + 82, ty + 46, 32, 14, progRatio, theme.secondaryAccent, theme.primaryAccent, theme);
-        if (active) {
-            int pulse = (int) (Math.abs(Mth.sin(animSeconds * 5.0F)) * 3.0F);
-            graphics.fill(lx + 96, ty + 47, lx + 99, ty + 50 + pulse, 0xFFFFE082);
-        }
-
-        // 4. Right Control Bay: Ratio Button, Treatment Button, Arc Ignition Button
-        AlloyFormulation.Ratio ratio = this.menu.getRatio();
-        AlloyFormulation.Treatment treatment = this.menu.getTreatment();
         boolean leverOn = this.menu.isLeverEngaged();
 
-        boolean hovRatio = mouseIn(mouseX, mouseY, lx + 156, ty + 28, 64, 14);
-        GCGuiTheme.drawV5Button(graphics, this.font, lx + 156, ty + 28, 64, 14,
-                Component.translatable("gui.galacticraft.arc_furnace.ratio", ratio.displayLabel()), false, hovRatio, theme);
+        // 1. Power conduit linking Capacitor (x=26) -> Left Process OLED Bay (x=32)
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 26, ty + 48, 6, GCGuiTheme.CYAN, active || leverOn, animSeconds, false);
 
+        // 2. Classic V4 Dark-OLED Recessed Display Bays
+        GCGuiTheme.drawOledPanel(graphics, lx + 32, ty + 22, 114, 68, active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawOledPanel(graphics, lx + 150, ty + 22, 76, 68, leverOn ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawOledPanel(graphics, lx + 32, ty + 92, 194, 18, active ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, false);
+
+        // 3. Animated V4 Process Manifold (Base A/B + Dopant -> Electric Arc Bar -> Output)
+        // Base A bottom (46, 48 -> 51), Base B bottom (68, 48 -> 51), Dopant top (57, 52 -> 56)
+        GCGuiTheme.drawPipeFlowV(graphics, lx + 44, ty + 48, 6, GCGuiTheme.CYAN, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowV(graphics, lx + 66, ty + 48, 6, GCGuiTheme.CYAN, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowV(graphics, lx + 55, ty + 52, 5, GCGuiTheme.AMBER, active, animSeconds, true);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 44, ty + 51, 38, GCGuiTheme.AMBER, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 114, ty + 51, 6, GCGuiTheme.EMERALD, active, animSeconds, false);
+
+        // 4. Scissored Electric Arc Progress Bar (82, 46, 32x14)
+        float progRatio = Mth.clamp((float) this.menu.getProgress() / (float) this.menu.getMaxProgress(), 0.0F, 1.0F);
+        this.drawOledMeterBar(graphics, lx + 82, ty + 46, 32, 14, progRatio, GCGuiTheme.CYAN, GCGuiTheme.AMBER_HOT);
+        if (active) {
+            int spark = (int) (Math.abs(Mth.sin(animSeconds * 6.0F)) * 3.0F);
+            graphics.fill(lx + 96, ty + 47, lx + 99, ty + 50 + spark, 0xFFFFF0A8);
+        }
+
+        // 5. Right Control Bay: V4 Aerospace Buttons (Ratio, Quench Treatment, Arc Ignition)
+        AlloyFormulation.Ratio ratio = this.menu.getRatio();
+        AlloyFormulation.Treatment treatment = this.menu.getTreatment();
+
+        boolean hovRatio = mouseIn(mouseX, mouseY, lx + 156, ty + 28, 64, 14);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + 156, ty + 28, 64, 14, hovRatio, false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable("gui.galacticraft.arc_furnace.ratio", ratio.displayLabel()),
+                lx + 188, ty + 32, hovRatio ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, 58);
+
+        boolean treatActive = treatment != AlloyFormulation.Treatment.NONE;
         boolean hovTreat = mouseIn(mouseX, mouseY, lx + 156, ty + 45, 64, 14);
-        GCGuiTheme.drawV5Button(graphics, this.font, lx + 156, ty + 45, 64, 14,
-                Component.translatable(treatment.translationKey()), treatment != AlloyFormulation.Treatment.NONE, hovTreat, theme);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + 156, ty + 45, 64, 14, hovTreat, treatActive, GCGuiTheme.AMBER);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(treatment.translationKey()),
+                lx + 188, ty + 49, treatActive ? GCGuiTheme.AMBER_HOT : (hovTreat ? GCGuiTheme.TEXT_PRIMARY : GCGuiTheme.TEXT_MUTED),
+                0.72F, 1, 58);
 
         boolean hovArc = mouseIn(mouseX, mouseY, lx + 182, ty + 64, 38, 18);
-        GCGuiTheme.drawV5Button(graphics, this.font, lx + 182, ty + 64, 38, 18,
+        int arcAccent = leverOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL;
+        GCGuiTheme.drawAerospaceButton(graphics, lx + 182, ty + 64, 38, 18, hovArc, leverOn, arcAccent);
+        GCGuiTheme.drawScaledText(graphics, this.font,
                 Component.translatable(leverOn ? "gui.galacticraft.arc_furnace.arc_on" : "gui.galacticraft.arc_furnace.arc_off"),
-                leverOn, hovArc, theme);
+                lx + 201, ty + 70, leverOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.74F, 1, 32);
 
-        // 5. Bottom Telemetry Strip: Thermal Gauge (36, 95, 112x12) + Floor-Plan I/O Map Toggle (154, 94, 68x14)
+        // 6. Bottom Telemetry Strip: Scissored Thermal Gauge (36, 95, 112x12) + Multiblock I/O Drawer Toggle (154, 94, 68x14)
         int tempK = this.menu.getTemperatureK();
         float tempRatio = Mth.clamp((float) (tempK - IndustrialArcFurnaceBlockEntity.AMBIENT_TEMP_K)
                 / (float) (IndustrialArcFurnaceBlockEntity.MAX_TEMP_K - IndustrialArcFurnaceBlockEntity.AMBIENT_TEMP_K), 0.0F, 1.0F);
-        GCGuiTheme.drawV5MeterBar(graphics, lx + 36, ty + 95, 112, 12, tempRatio, theme.secondaryAccent, theme.alertAccent, theme);
+        this.drawOledMeterBar(graphics, lx + 36, ty + 95, 112, 12, tempRatio, GCGuiTheme.AMBER, GCGuiTheme.CORAL);
         Component thermalText = Component.literal(tempK + " K  [" + (leverOn ? "ARC" : "OFF") + "]");
-        GCGuiTheme.drawScaledText(graphics, this.font, thermalText, lx + 40, ty + 98, 0xFFF1F5F9, 0.72F, 0, 104);
+        GCGuiTheme.drawScaledText(graphics, this.font, thermalText, lx + 40, ty + 98, GCGuiTheme.TEXT_PRIMARY, 0.72F, 0, 104);
 
+        boolean ioOpen = this.isMultiblockIoDrawerOpen();
         boolean hovIo = mouseIn(mouseX, mouseY, lx + 154, ty + 94, 68, 14);
-        GCGuiTheme.drawV5Button(graphics, this.font, lx + 154, ty + 94, 68, 14,
-                Component.translatable("gui.galacticraft.arc_furnace.io_map"), this.isMultiblockIoDrawerOpen(), hovIo, theme);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + 154, ty + 94, 68, 14, hovIo, ioOpen, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable("gui.galacticraft.arc_furnace.io_map"),
+                lx + 188, ty + 98, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, 62);
+    }
+
+    private void drawOledMeterBar(GuiGraphics graphics, int x, int y, int w, int h, float ratio, int colorLow, int colorHigh) {
+        graphics.fill(x, y, x + w, y + h, GCGuiTheme.OLED_BORDER);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0A101A);
+        int innerW = Math.max(0, w - 2);
+        int fillW = Math.round(innerW * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            graphics.enableScissor(x + 1, y + 1, x + 1 + fillW, y + h - 1);
+            graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, colorHigh, colorLow);
+            graphics.disableScissor();
+        }
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, 0x24FFFFFF);
     }
 
     @Override

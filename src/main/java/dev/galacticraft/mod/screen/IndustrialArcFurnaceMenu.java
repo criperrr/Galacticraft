@@ -26,14 +26,16 @@ import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Synchronized MachineLib menu for the {@code 3x2x2} Industrial Arc Furnace ({@code 232x204} Industrial v5 GUI).
- * Uses full 32-bit {@link MenuData#registerInt} channels for telemetry sync.
+ * Synchronized MachineLib menu for the {@code 3x2x2} Industrial Arc Furnace ({@code 232x204} V4 Dark Titanium GUI).
+ * Uses full 32-bit {@link MenuData#registerInt} channels for telemetry and per-port I/O mode sync.
  */
 public class IndustrialArcFurnaceMenu extends MachineMenu<IndustrialArcFurnaceBlockEntity> {
     private int progress;
@@ -42,7 +44,7 @@ public class IndustrialArcFurnaceMenu extends MachineMenu<IndustrialArcFurnaceBl
     private int ratioIndex = AlloyFormulation.Ratio.R70_30.index();
     private int treatmentIndex = AlloyFormulation.Treatment.ANNEALED.index();
     private int leverEngaged = 1;
-    private int enabledPortMask = IndustrialArcFurnaceBlockEntity.DEFAULT_PORT_MASK;
+    private int packedPortModes = IndustrialArcFurnaceBlockEntity.DEFAULT_PACKED_PORT_MODES;
 
     public IndustrialArcFurnaceMenu(int syncId, @NotNull ServerPlayer player, @NotNull IndustrialArcFurnaceBlockEntity machine) {
         super(GCMenuTypes.INDUSTRIAL_ARC_FURNACE, syncId, player, machine);
@@ -61,7 +63,7 @@ public class IndustrialArcFurnaceMenu extends MachineMenu<IndustrialArcFurnaceBl
         data.registerInt(() -> this.be.getRatio().index(), v -> this.ratioIndex = v);
         data.registerInt(() -> this.be.getTreatment().index(), v -> this.treatmentIndex = v);
         data.registerInt(() -> this.be.isLeverEngaged() ? 1 : 0, v -> this.leverEngaged = v);
-        data.registerInt(this.be::getEnabledPortMask, v -> this.enabledPortMask = v);
+        data.registerInt(this.be::getPackedPortModes, v -> this.packedPortModes = v);
     }
 
     public int getProgress() {
@@ -88,7 +90,11 @@ public class IndustrialArcFurnaceMenu extends MachineMenu<IndustrialArcFurnaceBl
         return this.leverEngaged != 0;
     }
 
-    public int getEnabledPortMask() {
-        return this.enabledPortMask;
+    public int getPackedPortModes() {
+        return this.packedPortModes;
+    }
+
+    public @NotNull MultiblockPortMode getPortMode(int portNumber, @NotNull IoPortRole fallback) {
+        return MultiblockPortMode.unpackMode(this.packedPortModes, portNumber, fallback);
     }
 }

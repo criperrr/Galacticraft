@@ -37,7 +37,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Client-to-server control payload for the Industrial Arc Furnace (alloy ratio step, quench treatment,
- * arc ignition toggle, and multiblock floor-plan I/O port enable mask).
+ * arc ignition toggle, and per-port multiblock I/O mode cycling).
  */
 public record ArcFurnaceControlPayload(
         @NotNull BlockPos pos,
@@ -47,7 +47,7 @@ public record ArcFurnaceControlPayload(
     public static final int ACTION_CYCLE_RATIO = 0;
     public static final int ACTION_CYCLE_TREATMENT = 1;
     public static final int ACTION_TOGGLE_ARC = 2;
-    public static final int ACTION_TOGGLE_IO_PORT = 3;
+    public static final int ACTION_CYCLE_IO_PORT = 3;
 
     public static final ResourceLocation ID = Constant.id("arc_furnace_control");
     public static final Type<ArcFurnaceControlPayload> TYPE = new Type<>(ID);

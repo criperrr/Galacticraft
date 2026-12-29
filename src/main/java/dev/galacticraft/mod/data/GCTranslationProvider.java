@@ -3224,13 +3224,19 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("gui.galacticraft.arc_furnace.arc_off", "OFF");
         this.add("gui.galacticraft.arc_furnace.io_map", "I/O Map");
         this.add("gui.galacticraft.io_floorplan.title", "Multiblock I/O");
+        this.add("gui.galacticraft.io_floorplan.hint", "LMB/RMB: change mode");
+        this.add("gui.galacticraft.io_port.disabled", "Disabled");
         this.add("gui.galacticraft.io_port.energy", "Energy");
         this.add("gui.galacticraft.io_port.item_in", "Item In");
         this.add("gui.galacticraft.io_port.item_out", "Item Out");
+        this.add("gui.galacticraft.io_port.item_both", "Item I/O");
+        this.add("gui.galacticraft.io_port.fluid_in", "Fluid In");
+        this.add("gui.galacticraft.io_port.fluid_out", "Fluid Out");
+        this.add("tooltip.galacticraft.io_port.cycle_hint", "Left-click: next mode | Right-click: previous");
         this.add("tooltip.galacticraft.arc_furnace.thermal", "Crucible Temperature: %s K");
         this.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Click to cycle alloy ratio (80/20, 70/30, 60/40)");
         this.add("tooltip.galacticraft.arc_furnace.treatment_hint", "Click to cycle quench treatment (Standard, Annealed -mass, Tempered +pressure)");
-        this.add("tooltip.galacticraft.arc_furnace.arc_hint", "Toggle electric arc ignition (mirrors physical 3D lever)");
+        this.add("tooltip.galacticraft.arc_furnace.arc_hint", "Toggle electric arc ignition");
 
         this.add("manual.galacticraft.multiblock.project_hologram", "Project Hologram in World");
         this.add("message.galacticraft.hologram.projected", "Hologram projected: %s (DataPad: re-anchor / Shift: layer | Creative Shift+Wrench: build)");
@@ -3242,7 +3248,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.industrial_arc_furnace.mb_title", "Industrial Arc Furnace 3x2x2");
         this.add("manual.galacticraft.entry.industrial_arc_furnace.caption", "Right-click the Metallurgy Core with a Standard Wrench to run 4-stage mechanical assembly.");
         this.add("manual.galacticraft.entry.industrial_arc_furnace.h1", "3D Sub-Zones & Alloy Formulation");
-        this.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Load base metals and dopants directly into the open front crucible, flip the left Arc Lever, cycle Annealed or Tempered quench on the right drawer, or open the Control Panel. Equip the Aerospace Visor (or any Space Helmet) for live diegetic telemetry.");
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Load base metals and dopants directly into the open front crucible (or click with an empty hand to take finished ingots), and click the left Control Panel to open the Industrial GUI. Open the Multiblock I/O side tab to freely configure each physical port (#1-#3) between Energy, Item In, Item Out, Item I/O, or Disabled. Equip the Aerospace Visor (or any Space Helmet) for live diegetic telemetry.");
         this.add("manual.galacticraft.entry.industrial_arc_furnace.tip1", "In Hardcore mode, replace Universal I/O Ports with dedicated Energy (#1) and Item (#2/#3) ports before assembly.");
     }
 
