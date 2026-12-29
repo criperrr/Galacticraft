@@ -118,6 +118,17 @@ class IndustrialMultiblockUnitTest {
         assertTrue(annealed.massMultiplier() < 1.0F, "Annealed must reduce mass");
         assertTrue(tempered.pressureMultiplier() > annealed.pressureMultiplier(), "Tempered 60/40 must increase pressure resistance");
         assertTrue(tempered.thermalBonusK() > annealed.thermalBonusK(), "Tempered 60/40 must raise thermal ceiling");
+
+        // Verify distinct stoichiometric batch quantities for 80/20 (4:1), 70/30 (7:3), 60/40 (3:2)
+        assertEquals(4, AlloyFormulation.Ratio.R80_20.baseCost());
+        assertEquals(1, AlloyFormulation.Ratio.R80_20.dopantCost());
+        assertEquals("4:1", AlloyFormulation.Ratio.R80_20.costLabel());
+        assertEquals(7, AlloyFormulation.Ratio.R70_30.baseCost());
+        assertEquals(3, AlloyFormulation.Ratio.R70_30.dopantCost());
+        assertEquals("7:3", AlloyFormulation.Ratio.R70_30.costLabel());
+        assertEquals(3, AlloyFormulation.Ratio.R60_40.baseCost());
+        assertEquals(2, AlloyFormulation.Ratio.R60_40.dopantCost());
+        assertEquals("3:2", AlloyFormulation.Ratio.R60_40.costLabel());
     }
 
     @Test

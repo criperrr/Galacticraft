@@ -203,10 +203,11 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
             be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).extract(1L);
             be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).extract(1L);
 
-            // Load Iron Ingot + Coal into crucible slots
+            // Load 7 Iron Ingots (split 4 + 3 across BASE_A/BASE_B) + 3 Coal into crucible slots for default 70/30 (7:3)
             try (Transaction tx = Transaction.openOuter()) {
-                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).insert(Items.IRON_INGOT, net.minecraft.core.component.DataComponentPatch.EMPTY, 1L, tx);
-                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, net.minecraft.core.component.DataComponentPatch.EMPTY, 1L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).insert(Items.IRON_INGOT, net.minecraft.core.component.DataComponentPatch.EMPTY, 4L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).insert(Items.IRON_INGOT, net.minecraft.core.component.DataComponentPatch.EMPTY, 3L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, net.minecraft.core.component.DataComponentPatch.EMPTY, 3L, tx);
                 tx.commit();
             }
         });
@@ -214,6 +215,10 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
         helper.runAtTickTime(IndustrialArcFurnaceBlockEntity.ASSEMBLY_DURATION_TICKS + 175, () -> {
             ItemStack out = be.itemStorage().getItem(IndustrialArcFurnaceBlockEntity.OUTPUT_SLOT).copy();
             helper.assertTrue(out.is(GCItems.COMPRESSED_STEEL), "Arc Furnace must smelt Iron + Coal into Compressed Steel");
+            helper.assertTrue(out.getCount() == 7, "70/30 batch (7:3) must yield exactly 7 alloy ingots (got " + out.getCount() + ")");
+            helper.assertTrue(be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).isEmpty(), "All 4 BASE_A ingots must be consumed");
+            helper.assertTrue(be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).isEmpty(), "All 3 BASE_B ingots must be consumed");
+            helper.assertTrue(be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).isEmpty(), "All 3 Coal dopants must be consumed");
             AlloyFormulation formulation = out.get(GCDataComponents.ALLOY_FORMULATION);
             helper.assertTrue(formulation != null, "Output ingot must carry AlloyFormulation component");
             helper.assertTrue(formulation.ratio() == AlloyFormulation.Ratio.R70_30, "Formulation must preserve active ratio");
@@ -401,5 +406,88 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
         }
 
         helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+    public void alloyRatiosConsumeDistinctAmountsAndSyncIdleChargeStacks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos masterPos = helper.absolutePos(new BlockPos(3, 2, 3));
+        placeArcFurnaceStructure(level, masterPos, Direction.NORTH, false);
+        helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null), "Arc Furnace must form");
+
+        IndustrialArcFurnaceBlockEntity be = (IndustrialArcFurnaceBlockEntity) level.getBlockEntity(masterPos);
+        helper.assertTrue(be != null, "Master BE must exist");
+
+        helper.runAtTickTime(IndustrialArcFurnaceBlockEntity.ASSEMBLY_DURATION_TICKS + 2, () -> {
+            // Turn arc OFF so we verify idle ingot sync without triggering active smelting / molten pool
+            be.applyControlAction(ArcFurnaceControlPayload.ACTION_TOGGLE_ARC, 0, level);
+            helper.assertFalse(be.isLeverEngaged(), "Arc must be OFF");
+
+            // 1. Verify idle crucible charge syncs exact ItemStack to client with ActiveSmelt=false
+            try (Transaction tx = Transaction.openOuter()) {
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).insert(Items.IRON_INGOT, DataComponentPatch.EMPTY, 3L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, DataComponentPatch.EMPTY, 1L, tx);
+                tx.commit();
+            }
+            var syncTag = be.getUpdateTag(level.registryAccess());
+            helper.assertFalse(syncTag.getBoolean("ActiveSmelt"), "Idle loaded crucible must not report ActiveSmelt=true (no molten pool before smelting)");
+            helper.assertTrue(syncTag.contains("DispA"), "Update tag must sync BASE_A display stack to client BER");
+            helper.assertTrue(syncTag.contains("DispD"), "Update tag must sync DOPANT display stack to client BER");
+            be.loadAdditional(syncTag, level.registryAccess());
+            helper.assertTrue(be.getClientBaseAStack().is(Items.IRON_INGOT) && be.getClientBaseAStack().getCount() == 3,
+                    "Client display stack must mirror 3x Iron Ingot in BASE_A");
+            helper.assertTrue(be.getClientDopantStack().is(Items.COAL) && be.getClientDopantStack().getCount() == 1,
+                    "Client display stack must mirror 1x Coal in DOPANT");
+
+            // 2. Active ratio starts at 70/30 (7:3): 3 Iron + 1 Coal must NOT match
+            helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R70_30, "Default ratio must be 70/30");
+            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "3 Iron + 1 Coal must be rejected for 70/30 (needs 7:3)");
+
+            // Cycle to 60/40 (3:2): 3 Iron + 1 Coal must STILL be rejected (needs 2 dopant!)
+            be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level);
+            helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R60_40, "Ratio must cycle to 60/40");
+            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "3 Iron + 1 Coal must be rejected for 60/40 (needs 3:2)");
+
+            // Add 1 more Coal -> 3 Iron + 2 Coal MUST match 60/40 with exact 3:2 consumption & 3 output
+            try (Transaction tx = Transaction.openOuter()) {
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, DataComponentPatch.EMPTY, 1L, tx);
+                tx.commit();
+            }
+            var match60 = be.resolvePilotAlloyMatch();
+            helper.assertTrue(match60 != null, "3 Iron + 2 Coal must match 60/40");
+            helper.assertTrue(match60.consumeFromA() == 3 && match60.consumeFromB() == 0 && match60.consumeFromDopant() == 2 && match60.outputCount() == 3,
+                    "60/40 must consume 3 base + 2 dopant and yield 3 ingots");
+
+            // Cycle to 80/20 (4:1): 3 Iron + 2 Coal must be rejected (needs 4 base!)
+            be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level);
+            helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R80_20, "Ratio must cycle to 80/20");
+            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "3 Iron + 2 Coal must be rejected for 80/20 (needs 4:1)");
+
+            // Add 1 Iron in BASE_B -> 3 (A) + 1 (B) = 4 Iron + 2 Coal MUST match 80/20 consuming 3A + 1B + 1D -> 4 output
+            try (Transaction tx = Transaction.openOuter()) {
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).insert(Items.IRON_INGOT, DataComponentPatch.EMPTY, 1L, tx);
+                tx.commit();
+            }
+            var match80 = be.resolvePilotAlloyMatch();
+            helper.assertTrue(match80 != null, "4 Iron (split 3+1) + 2 Coal must match 80/20");
+            helper.assertTrue(match80.consumeFromA() == 3 && match80.consumeFromB() == 1 && match80.consumeFromDopant() == 1 && match80.outputCount() == 4,
+                    "80/20 must consume 4 base (3A+1B) + 1 dopant and yield 4 ingots");
+
+            // Cycle back to 70/30 (7:3): 4 Iron + 2 Coal must be rejected; top up to 7 Iron + 3 Coal -> exact 7:3 match!
+            be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level);
+            helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R70_30, "Ratio must cycle back to 70/30");
+            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "4 Iron + 2 Coal must be rejected for 70/30 (needs 7:3)");
+            try (Transaction tx = Transaction.openOuter()) {
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).insert(Items.IRON_INGOT, DataComponentPatch.EMPTY, 3L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, DataComponentPatch.EMPTY, 1L, tx);
+                tx.commit();
+            }
+            var match70 = be.resolvePilotAlloyMatch();
+            helper.assertTrue(match70 != null, "7 Iron (split 3+4) + 3 Coal must match 70/30");
+            helper.assertTrue(match70.consumeFromA() == 3 && match70.consumeFromB() == 4 && match70.consumeFromDopant() == 3 && match70.outputCount() == 7,
+                    "70/30 must consume 7 base (3A+4B) + 3 dopant and yield 7 ingots");
+
+            helper.succeed();
+        });
     }
 }
