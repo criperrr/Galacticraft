@@ -25,6 +25,8 @@ package dev.galacticraft.mod;
 import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
 import net.minecraft.core.BlockPos;
@@ -64,16 +66,10 @@ class IndustrialMultiblockUnitTest {
     }
 
     @Test
-    void subZoneMatcherRayClipsRecessedArcFurnaceZones() {
+    void subZoneMatcherRayClipsPurposefulArcFurnaceZones() {
         BlockPos origin = new BlockPos(0, 70, 0);
         List<SubZoneDefinition> zones = IndustrialArcFurnaceBlockEntity.SUB_ZONES;
-
-        // Player standing in front (-Z) aiming at the left upper arc lever
-        Vec3 eye = new Vec3(-0.60, 71.25, -2.5);
-        Vec3 end = new Vec3(-0.60, 71.25, 2.0);
-        SubZoneDefinition leverHit = SubZoneMatcher.matchRay(origin, Direction.NORTH, eye, end, zones);
-        assertNotNull(leverHit);
-        assertEquals(IndustrialArcFurnaceBlockEntity.ZONE_ARC_LEVER, leverHit.id());
+        assertEquals(2, zones.size(), "Only practical 3D sub-zones (crucible + control panel) should be registered");
 
         // Aiming at center open crucible bay
         Vec3 crucEye = new Vec3(0.50, 70.85, -2.5);
@@ -82,12 +78,30 @@ class IndustrialMultiblockUnitTest {
         assertNotNull(crucibleHit);
         assertEquals(IndustrialArcFurnaceBlockEntity.ZONE_CRUCIBLE, crucibleHit.id());
 
-        // Aiming at right quench drawer
-        Vec3 quenchEye = new Vec3(1.55, 70.55, -2.5);
-        Vec3 quenchEnd = new Vec3(1.55, 70.55, 2.0);
-        SubZoneDefinition quenchHit = SubZoneMatcher.matchRay(origin, Direction.NORTH, quenchEye, quenchEnd, zones);
-        assertNotNull(quenchHit);
-        assertEquals(IndustrialArcFurnaceBlockEntity.ZONE_QUENCH_DRAWER, quenchHit.id());
+        // Aiming at left ergonomic operator control panel
+        Vec3 panelEye = new Vec3(-0.60, 70.50, -2.5);
+        Vec3 panelEnd = new Vec3(-0.60, 70.50, 2.0);
+        SubZoneDefinition panelHit = SubZoneMatcher.matchRay(origin, Direction.NORTH, panelEye, panelEnd, zones);
+        assertNotNull(panelHit);
+        assertEquals(IndustrialArcFurnaceBlockEntity.ZONE_CONTROL_PANEL, panelHit.id());
+    }
+
+    @Test
+    void multiblockPortModePacksUnpacksAndCyclesCleanly() {
+        int packed = IndustrialArcFurnaceBlockEntity.DEFAULT_PACKED_PORT_MODES;
+        assertEquals(MultiblockPortMode.ENERGY_IN, MultiblockPortMode.unpackMode(packed, 1, IoPortRole.ENERGY));
+        assertEquals(MultiblockPortMode.ITEM_IN, MultiblockPortMode.unpackMode(packed, 2, IoPortRole.ITEM_INPUT));
+        assertEquals(MultiblockPortMode.ITEM_OUT, MultiblockPortMode.unpackMode(packed, 3, IoPortRole.ITEM_OUTPUT));
+
+        int updated = MultiblockPortMode.packMode(packed, 1, MultiblockPortMode.ITEM_BOTH);
+        assertEquals(MultiblockPortMode.ITEM_BOTH, MultiblockPortMode.unpackMode(updated, 1, IoPortRole.ENERGY));
+        assertEquals(MultiblockPortMode.ITEM_IN, MultiblockPortMode.unpackMode(updated, 2, IoPortRole.ITEM_INPUT));
+        assertEquals(MultiblockPortMode.ITEM_OUT, MultiblockPortMode.unpackMode(updated, 3, IoPortRole.ITEM_OUTPUT));
+
+        MultiblockPortMode next = MultiblockPortMode.cycle(MultiblockPortMode.ENERGY_IN, IndustrialArcFurnaceBlockEntity.SUPPORTED_PORT_MODES, false);
+        assertEquals(MultiblockPortMode.ITEM_IN, next);
+        MultiblockPortMode prev = MultiblockPortMode.cycle(MultiblockPortMode.ENERGY_IN, IndustrialArcFurnaceBlockEntity.SUPPORTED_PORT_MODES, true);
+        assertEquals(MultiblockPortMode.DISABLED, prev);
     }
 
     @Test

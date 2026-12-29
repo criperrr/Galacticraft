@@ -32,6 +32,7 @@ import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -103,6 +104,21 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
             helper.assertTrue(energy != null, "Port #1 must expose EnergyStorage once assembled");
             helper.assertTrue(itemsIn != null, "Port #2 must expose ItemStorage once assembled");
             helper.assertTrue(wrongCellEnergy == null, "Non-port chassis proxy must never expose EnergyStorage");
+
+            // Runtime configurable I/O port test: reassign Port #1 from ENERGY_IN -> ITEM_IN -> DISABLED
+            IndustrialArcFurnaceBlockEntity be = (IndustrialArcFurnaceBlockEntity) level.getBlockEntity(masterPos);
+            helper.assertTrue(be != null, "Master BE must exist");
+            be.setPortMode(1, MultiblockPortMode.ITEM_IN);
+            helper.assertTrue(EnergyStorage.SIDED.find(level, port1Energy, Direction.SOUTH) == null,
+                    "Port #1 must stop exposing EnergyStorage once switched to ITEM_IN");
+            helper.assertTrue(ItemStorage.SIDED.find(level, port1Energy, Direction.SOUTH) != null,
+                    "Port #1 must expose ItemStorage once switched to ITEM_IN");
+            be.setPortMode(1, MultiblockPortMode.DISABLED);
+            helper.assertTrue(ItemStorage.SIDED.find(level, port1Energy, Direction.SOUTH) == null,
+                    "Port #1 must expose no storage when DISABLED");
+            be.setPortMode(1, MultiblockPortMode.ENERGY_IN);
+            helper.assertTrue(EnergyStorage.SIDED.find(level, port1Energy, Direction.SOUTH) != null,
+                    "Port #1 must expose EnergyStorage again when switched back to ENERGY_IN");
             helper.succeed();
         });
     }
