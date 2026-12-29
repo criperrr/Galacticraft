@@ -1,0 +1,52 @@
+{
+  "icon_item": "galacticraft:metallurgy_core",
+  "id": "galacticraft:industrial_arc_furnace_3d",
+  "order": 5,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "blueprint_id": "galacticraft:industrial_arc_furnace",
+      "caption": "manual.galacticraft.entry.industrial_arc_furnace.caption",
+      "layers": [
+        [
+          "HMI",
+          "IHI"
+        ],
+        [
+          "CGC",
+          "CHC"
+        ]
+      ],
+      "palette": {
+        "C": "galacticraft:aerospace_chassis",
+        "G": "galacticraft:reinforced_chamber_glass",
+        "H": "galacticraft:heavy_engineering_block",
+        "I": "galacticraft:universal_io_port",
+        "M": "galacticraft:metallurgy_core"
+      },
+      "title": "manual.galacticraft.entry.industrial_arc_furnace.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.industrial_arc_furnace.body1",
+      "callout": "manual.galacticraft.entry.industrial_arc_furnace.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.industrial_arc_furnace.h1",
+      "showcase_items": [
+        "galacticraft:metallurgy_core",
+        "galacticraft:standard_wrench",
+        "galacticraft:aerospace_visor"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:metallurgy_core",
+    "galacticraft:aerospace_chassis",
+    "galacticraft:heavy_engineering_block",
+    "galacticraft:universal_io_port",
+    "galacticraft:reinforced_chamber_glass",
+    "galacticraft:aerospace_visor"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.industrial_arc_furnace.title"
+}

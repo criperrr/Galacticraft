@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "minecraft:blast_furnace"
+    },
+    "H": {
+      "item": "galacticraft:heavy_engineering_block"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "HHH",
+    "HFW",
+    "HHH"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:metallurgy_core"
+  }
+}

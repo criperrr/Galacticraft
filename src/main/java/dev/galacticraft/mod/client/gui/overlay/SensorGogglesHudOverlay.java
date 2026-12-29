@@ -129,6 +129,10 @@ public final class SensorGogglesHudOverlay {
         if (!SensorGlassesItem.isWearing(player)) {
             return;
         }
+        if (dev.galacticraft.mod.content.item.AerospaceVisorItem.isActive(player)
+                && AerospaceVisorHudOverlay.isAimingAtSubZoneProvider(mc)) {
+            return;
+        }
         HitResult hit = mc.hitResult;
         if (hit == null || hit.getType() == HitResult.Type.MISS) {
             return;

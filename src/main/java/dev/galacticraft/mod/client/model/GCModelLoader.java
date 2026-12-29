@@ -111,7 +111,8 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
                     return new CannedFoodBakedModel(model);
                 }
                 if (context.resourceId().getNamespace().equals(Constant.MOD_ID)
-                        && context.resourceId().getPath().startsWith("block/machine_v4/")) {
+                        && (context.resourceId().getPath().startsWith("block/machine_v4/")
+                        || context.resourceId().getPath().startsWith("block/machine_v5/"))) {
                     return new GCMachineBakedModel(model);
                 }
             }

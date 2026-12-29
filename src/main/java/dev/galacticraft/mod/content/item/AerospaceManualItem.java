@@ -66,7 +66,14 @@ public class AerospaceManualItem extends Item {
                 player,
                 context.getItemInHand()
         );
-        return res.consumesAction() ? InteractionResult.sidedSuccess(context.getLevel().isClientSide) : InteractionResult.PASS;
+        if (res.consumesAction()) {
+            return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        }
+        if (context.getLevel().isClientSide
+                && dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialHologramClientBridge.handleDataPadClient(context)) {
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
     }
 
     @Override

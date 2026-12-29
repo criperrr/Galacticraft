@@ -50,6 +50,7 @@ public class GCPackets {
         PayloadTypeRegistry.playS2C().register(FlightOpsSnapshotPayload.TYPE, FlightOpsSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenElevatorSelectorPayload.TYPE, OpenElevatorSelectorPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenPlatformLightingPanelPayload.TYPE, OpenPlatformLightingPanelPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(SubZoneActionS2CPayload.TYPE, SubZoneActionS2CPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.playC2S().register(ControlEntityPayload.TYPE, ControlEntityPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(EjectCanPayload.TYPE, EjectCanPayload.STREAM_CODEC);
@@ -97,5 +98,7 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(FlightOpsActionPayload.TYPE, FlightOpsActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SelectElevatorFloorPayload.TYPE, SelectElevatorFloorPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(UpdatePlatformLightingPayload.TYPE, UpdatePlatformLightingPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(InstantBuildMultiblockPayload.TYPE, InstantBuildMultiblockPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ArcFurnaceControlPayload.TYPE, ArcFurnaceControlPayload.STREAM_CODEC);
     }
 }

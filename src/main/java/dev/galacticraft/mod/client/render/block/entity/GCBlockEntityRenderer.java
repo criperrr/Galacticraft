@@ -50,6 +50,7 @@ public class GCBlockEntityRenderer {
         BlockEntityRenderers.register(GCBlockEntityTypes.ELECTRIC_COMPRESSOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ELECTRIC_FURNACE, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ELECTRIC_ARC_FURNACE, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.INDUSTRIAL_ARC_FURNACE, IndustrialArcFurnaceBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.CIRCUIT_FABRICATOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.REFINERY, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.FOOD_CANNER, GCMachineAnimationRenderer::new);

@@ -66,6 +66,7 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MULTIBLOCK_SOLAR = Constant.id("machines/solar_panel_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_CRYO = Constant.id("machines/cryogenic_chamber_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_FUSION_REACTOR = Constant.id("machines/fusion_reactor_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_INDUSTRIAL_ARC_FURNACE = Constant.id("industrial_arc_furnace_3d");
     public static final ResourceLocation ENTRY_CHAIN_NIOBIUM = Constant.id("machines/niobium_metallurgy");
     public static final ResourceLocation ENTRY_CHAIN_SABATIER = Constant.id("machines/sabatier_isru");
     public static final ResourceLocation ENTRY_CHAIN_ACID_LEACHING = Constant.id("machines/venus_acid_leaching");
@@ -921,6 +922,53 @@ public final class ManualCatalog {
                                 "manual.galacticraft.entry.fusion_reactor_3d.recipe",
                                 Constant.id("helium3_fusion_reactor"),
                                 "manual.galacticraft.entry.fusion_reactor_3d.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_INDUSTRIAL_ARC_FURNACE,
+                ManualTab.MACHINES, 1, 5,
+                "manual.galacticraft.entry.industrial_arc_furnace.title",
+                Constant.id("metallurgy_core"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(
+                        Constant.id("metallurgy_core"),
+                        Constant.id("aerospace_chassis"),
+                        Constant.id("heavy_engineering_block"),
+                        Constant.id("universal_io_port"),
+                        Constant.id("reinforced_chamber_glass"),
+                        Constant.id("aerospace_visor")
+                ),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.industrial_arc_furnace.mb_title",
+                                "manual.galacticraft.entry.industrial_arc_furnace.caption",
+                                List.of(
+                                        List.of("HMI", "IHI"),
+                                        List.of("CGC", "CHC")
+                                ),
+                                orderedPalette(
+                                        "M", Constant.id("metallurgy_core"),
+                                        "H", Constant.id("heavy_engineering_block"),
+                                        "C", Constant.id("aerospace_chassis"),
+                                        "I", Constant.id("universal_io_port"),
+                                        "G", Constant.id("reinforced_chamber_glass")
+                                ),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.industrial_arc_furnace.h1",
+                                "manual.galacticraft.entry.industrial_arc_furnace.body1",
+                                "tip",
+                                "manual.galacticraft.entry.industrial_arc_furnace.tip1",
+                                List.of(
+                                        Constant.id("metallurgy_core"),
+                                        Constant.id("standard_wrench"),
+                                        Constant.id("aerospace_visor")
+                                ),
+                                List.of()
                         )
                 )
         ));

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "galacticraft:block/machine_v5/universal_io_port"
+  }
+}

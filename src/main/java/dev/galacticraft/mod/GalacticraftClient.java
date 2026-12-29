@@ -178,6 +178,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.TELEMETRY_ANALYZER, TelemetryAnalyzerScreen::new);
         MenuScreens.register(GCMenuTypes.ELECTRIC_FURNACE, ElectricFurnaceScreen::new);
         MenuScreens.register(GCMenuTypes.ELECTRIC_ARC_FURNACE, ElectricArcFurnaceScreen::new);
+        MenuScreens.register(GCMenuTypes.INDUSTRIAL_ARC_FURNACE, IndustrialArcFurnaceScreen::new);
         MenuScreens.register(GCMenuTypes.COMPRESSOR, CompressorScreen::new);
         MenuScreens.register(GCMenuTypes.ELECTRIC_COMPRESSOR, ElectricCompressorScreen::new);
         MenuScreens.register(GCMenuTypes.ENERGY_STORAGE_MODULE, EnergyStorageModuleScreen::new);
@@ -228,6 +229,33 @@ public class GalacticraftClient implements ClientModInitializer {
             net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
             client.setScreen(new dev.galacticraft.mod.client.gui.screen.PlatformLightingPanelScreen(payload));
         };
+        dev.galacticraft.mod.network.s2c.SubZoneActionS2CPayload.CLIENT_HANDLER = payload -> {
+            net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+            if (client.level != null
+                    && client.level.getBlockEntity(payload.masterPos()) instanceof dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity be) {
+                be.applyClientSubZoneEvent(payload);
+            }
+        };
+        dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialHologramClientBridge.ON_WRENCH_USE =
+                dev.galacticraft.mod.client.render.multiblock.IndustrialMultiblockHologramRenderer::handleWrenchUseOn;
+        dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialHologramClientBridge.ON_DATAPAD_USE_ON =
+                dev.galacticraft.mod.client.render.multiblock.IndustrialMultiblockHologramRenderer::handleDataPadUseOn;
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, ctx, type, lines) -> {
+            dev.galacticraft.api.component.AlloyFormulation formulation = stack.get(dev.galacticraft.api.component.GCDataComponents.ALLOY_FORMULATION);
+            if (formulation != null) {
+                lines.add(net.minecraft.network.chat.Component.translatable(
+                        "tooltip.galacticraft.alloy_formulation.summary",
+                        formulation.ratio().displayLabel(),
+                        net.minecraft.network.chat.Component.translatable(formulation.treatment().translationKey()))
+                        .withStyle(net.minecraft.ChatFormatting.GOLD));
+                lines.add(net.minecraft.network.chat.Component.translatable(
+                        "tooltip.galacticraft.alloy_formulation.stats",
+                        Math.round(formulation.massMultiplier() * 100.0F),
+                        Math.round(formulation.pressureMultiplier() * 100.0F),
+                        formulation.thermalBonusK())
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+        });
         dev.galacticraft.mod.content.item.AntiRadiationConsumableItem.CLIENT_DOSE_SUPPLIER =
                 dev.galacticraft.mod.client.environment.ClientEnvironmentState::getAccumulatedDoseMSv;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -237,6 +265,8 @@ public class GalacticraftClient implements ClientModInitializer {
             dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
             dev.galacticraft.mod.client.gui.overlay.VisorVignetteOverlay.reset();
             dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
+            dev.galacticraft.mod.client.gui.overlay.AerospaceVisorHudOverlay.reset();
+            dev.galacticraft.mod.client.render.multiblock.IndustrialMultiblockHologramRenderer.clear();
             dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
             dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
             dev.galacticraft.mod.client.render.astro.AstroSkyEngine.resetSession();
@@ -326,7 +356,7 @@ public class GalacticraftClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(GCBlocks.CAVERNOUS_VINES_PLANT, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(GCBlocks.OLIVINE_CLUSTER, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(GCBlocks.MOON_CHEESE_LEAVES, RenderType.cutoutMipped());
-        BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), GCBlocks.VACUUM_GLASS, GCBlocks.CLEAR_VACUUM_GLASS, GCBlocks.STRONG_VACUUM_GLASS, GCBlocks.FUSION_PLASMA_GLASS);
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), GCBlocks.VACUUM_GLASS, GCBlocks.CLEAR_VACUUM_GLASS, GCBlocks.STRONG_VACUUM_GLASS, GCBlocks.FUSION_PLASMA_GLASS, GCBlocks.REINFORCED_CHAMBER_GLASS);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), GCBlocks.CRYOGENIC_CHAMBER, GCBlocks.CRYOGENIC_CHAMBER_PART, GCBlocks.PLAYER_TRANSPORT_TUBE);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), GCBlocks.OLIVINE_GLASS, GCBlocks.OLIVINE_GLASS_PANE, GCBlocks.MOON_GLASS, GCBlocks.MOON_GLASS_PANE);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), GCBlocks.MOON_WEED, GCBlocks.MOON_SHRUBS, GCBlocks.MOON_TANGLE);

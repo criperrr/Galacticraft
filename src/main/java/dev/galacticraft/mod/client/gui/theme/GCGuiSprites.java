@@ -77,6 +77,7 @@ public final class GCGuiSprites {
     public static final ResourceLocation ELECTRIC_COMPRESSOR = tex("electric_compressor.png");
     public static final ResourceLocation ELECTRIC_FURNACE = tex("electric_furnace.png");
     public static final ResourceLocation ELECTRIC_ARC_FURNACE = tex("electric_arc_furnace.png");
+    public static final ResourceLocation INDUSTRIAL_ARC_FURNACE = tex("industrial_arc_furnace.png");
     public static final ResourceLocation INFUSER = tex("infuser.png");
     public static final ResourceLocation COMPOSITE_AUTOCLAVE = tex("composite_autoclave.png");
     public static final ResourceLocation ISOTOPIC_CENTRIFUGE = tex("isotopic_centrifuge.png");

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "galacticraft:block/chemistry_core",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "galacticraft:block/chemistry_core"
+    },
+    "facing=south": {
+      "model": "galacticraft:block/chemistry_core",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "galacticraft:block/chemistry_core",
+      "y": 270
+    }
+  }
+}

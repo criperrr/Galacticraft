@@ -55,6 +55,7 @@ public class ClientEventHandler {
         WorldRenderEvents.BLOCK_OUTLINE.register(GCBlockOutlineRenderer::renderBlockOutlines);
         WorldRenderEvents.LAST.register(FootprintRenderer::renderFootprints);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(PlatformHologramRenderer::render);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(dev.galacticraft.mod.client.render.multiblock.IndustrialMultiblockHologramRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(RocketPartPlacementPreviewRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(dev.galacticraft.mod.client.disaster.PlanetaryDisasterWorldRenderer::renderSkyOvercast);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(dev.galacticraft.mod.client.disaster.PlanetaryDisasterWorldRenderer::render);
@@ -64,6 +65,7 @@ public class ClientEventHandler {
         HudRenderCallback.EVENT.register(OxygenOverlay::onHudRender);
         HudRenderCallback.EVENT.register(EnvironmentHudOverlay::onHudRender);
         HudRenderCallback.EVENT.register(dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay::onHudRender);
+        HudRenderCallback.EVENT.register(dev.galacticraft.mod.client.gui.overlay.AerospaceVisorHudOverlay::render);
         HudRenderCallback.EVENT.register(RocketOverlay::onHudRender);
         HudRenderCallback.EVENT.register(LanderOverlay::onRenderHud);
         HudRenderCallback.EVENT.register(CountdownOverlay::renderCountdown);
@@ -81,6 +83,8 @@ public class ClientEventHandler {
         dev.galacticraft.mod.client.gui.overlay.EnvironmentHudOverlay.reset();
         dev.galacticraft.mod.client.disaster.ClientDisasterAtmosphere.reset();
         dev.galacticraft.mod.client.gui.overlay.SensorGogglesHudOverlay.reset();
+        dev.galacticraft.mod.client.gui.overlay.AerospaceVisorHudOverlay.reset();
+        dev.galacticraft.mod.client.render.multiblock.IndustrialMultiblockHologramRenderer.clear();
         dev.galacticraft.mod.client.sounds.ClientAcousticController.reset();
         dev.galacticraft.mod.client.sounds.ClientHazardAudioController.reset();
         Holder<CelestialBody<?, ?>> holder = level.galacticraft$getCelestialBody();

@@ -2342,7 +2342,16 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.app.home", "Home");
         this.add("manual.galacticraft.app.progression", "Progression");
         this.add("manual.galacticraft.app.atlas", "Atlas");
+        this.add("manual.galacticraft.app.machines", "Machines");
         this.add("manual.galacticraft.app.workshop", "Workshop 3D");
+        this.add("manual.galacticraft.machines.filter.all", "All");
+        this.add("manual.galacticraft.machines.filter.industrial", "Holo");
+        this.add("manual.galacticraft.machines.filter.multiblocks", "3D");
+        this.add("manual.galacticraft.machines.filter.chains", "Flows");
+        this.add("manual.galacticraft.workshop.filter.all", "All");
+        this.add("manual.galacticraft.workshop.filter.multiblocks", "3D");
+        this.add("manual.galacticraft.workshop.filter.machines", "Mach.");
+        this.add("manual.galacticraft.workshop.filter.alloys", "Alloys");
         this.add("manual.galacticraft.app.flight_ops", "Flight Ops");
         this.add("manual.galacticraft.flight_ops.sync", "SYNC");
         this.add("manual.galacticraft.flight_ops.locked_title", "FLIGHT OPS LOCKED — ENDGAME RESEARCH REQUIRED");
@@ -3157,6 +3166,90 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("tooltip.galacticraft.campus_lab_kit.requires_11x11", "Requires formed Vertical 11x11 Platform");
         this.add("tooltip.galacticraft.campus_lab_kit.build_time", "Base build time: %ss (scaled by difficulty)");
         this.add("tooltip.galacticraft.campus_lab_kit.non_blocking", "Interdicts Lab bay only — central pad stays open");
+
+        // Phase 1B: Aerospace Visor, IE Multiblocks & Pilot Industrial Arc Furnace
+        this.item(GCItems.AEROSPACE_VISOR, "Aerospace Visor");
+        this.add("tooltip.galacticraft.aerospace_visor.hud", "Displays diegetic 3D sub-zone telemetry and click actions.");
+        this.add("tooltip.galacticraft.aerospace_visor.suit_integrated", "Equip in Helmet or Accessory slot (auto-integrated into Space Helmets).");
+
+        this.block(GCBlocks.METALLURGY_CORE, "Metallurgy Core");
+        this.block(GCBlocks.CHEMISTRY_CORE, "Chemistry Core");
+        this.block(GCBlocks.MACHINING_CORE, "Machining Core");
+        this.block(GCBlocks.PROPULSION_CORE, "Propulsion Core");
+        this.block(GCBlocks.SCIENCE_CORE, "Science Core");
+        this.block(GCBlocks.AEROSPACE_CHASSIS, "Aerospace Chassis");
+        this.block(GCBlocks.HEAVY_ENGINEERING_BLOCK, "Heavy Engineering Block");
+        this.block(GCBlocks.UNIVERSAL_IO_PORT, "Universal I/O Port");
+        this.block(GCBlocks.ENERGY_IO_PORT, "Energy I/O Port");
+        this.block(GCBlocks.FLUID_IO_PORT, "Fluid I/O Port");
+        this.block(GCBlocks.ITEM_IO_PORT, "Item I/O Port");
+        this.block(GCBlocks.REINFORCED_CHAMBER_GLASS, "Reinforced Chamber Glass");
+        this.block(GCBlocks.INDUSTRIAL_ARC_FURNACE, "Industrial Arc Furnace");
+        this.block(GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY, "Industrial Multiblock Structure");
+
+        this.add("tooltip.galacticraft.core.wrench_hint", "Right-click with Standard Wrench once built to assemble.");
+        this.add("tooltip.galacticraft.hold_shift_multiblocks", "Hold [Shift] to list multiblocks in this category.");
+        this.add("tooltip.galacticraft.core.metallurgy.list", "Multiblocks: Industrial Arc Furnace (3x2x2), Vacuum Infuser, Autoclave, Regolith Desorber");
+        this.add("tooltip.galacticraft.core.chemistry.list", "Multiblocks: Distillation Refinery, Cryogenic Gas Plant, Sabatier Reactor, Acid Leaching");
+        this.add("tooltip.galacticraft.core.machining.list", "Multiblocks: Aerospace CNC Lathe, Rocket Workbench, Vehicle Assembly Bay");
+        this.add("tooltip.galacticraft.core.propulsion.list", "Multiblocks: Base Static Fire Test Stand");
+        this.add("tooltip.galacticraft.core.science.list", "Multiblocks: R&D Terminal, Data Link Antenna, Orbital Zero-G Chamber");
+
+        this.add("tooltip.galacticraft.structural.chassis", "Shared industrial multiblock structural frame.");
+        this.add("tooltip.galacticraft.structural.heavy_engineering", "Heavy load-bearing industrial transformer and drive block.");
+        this.add("tooltip.galacticraft.structural.universal_io", "Universal I/O Port (accepted in Easy and Normal difficulties).");
+        this.add("tooltip.galacticraft.structural.energy_io", "Dedicated Energy I/O Port (required for power ports in Hardcore).");
+        this.add("tooltip.galacticraft.structural.fluid_io", "Dedicated Fluid I/O Port (required for fluid ports in Hardcore).");
+        this.add("tooltip.galacticraft.structural.item_io", "Dedicated Item I/O Port (required for item ports in Hardcore).");
+        this.add("tooltip.galacticraft.structural.chamber_glass", "Reinforced borosilicate observation glass for industrial chambers.");
+
+        this.add("alloy.galacticraft.treatment.none", "Standard");
+        this.add("alloy.galacticraft.treatment.annealed", "Annealed");
+        this.add("alloy.galacticraft.treatment.tempered", "Tempered");
+        this.add("alloy.galacticraft.treatment.refractory", "Refractory");
+        this.add("tooltip.galacticraft.alloy_formulation.summary", "Alloy Formulation: %s | %s");
+        this.add("tooltip.galacticraft.alloy_formulation.stats", "Mass %s%% | Pressure %s%% | Thermal +%s K");
+
+        this.add("subzone.galacticraft.arc_furnace.crucible", "Crucible");
+        this.add("subzone.galacticraft.arc_furnace.crucible.hint", "Click with metal/dopant to load, or empty hand to take output");
+        this.add("subzone.galacticraft.arc_furnace.lever", "Arc Lever");
+        this.add("subzone.galacticraft.arc_furnace.lever.hint", "Click to toggle Arc Ignition");
+        this.add("subzone.galacticraft.arc_furnace.quench", "Quench Drawer");
+        this.add("subzone.galacticraft.arc_furnace.quench.hint", "Click to cycle Annealed / Tempered quench");
+        this.add("subzone.galacticraft.arc_furnace.panel", "Control Panel");
+        this.add("subzone.galacticraft.arc_furnace.panel.hint", "Click to open Industrial GUI");
+
+        this.add("gui.galacticraft.arc_furnace.ratio", "%s");
+        this.add("gui.galacticraft.arc_furnace.arc_on", "ARC");
+        this.add("gui.galacticraft.arc_furnace.arc_off", "OFF");
+        this.add("gui.galacticraft.arc_furnace.io_map", "I/O Map");
+        this.add("gui.galacticraft.io_floorplan.title", "Multiblock I/O");
+        this.add("gui.galacticraft.io_floorplan.hint", "LMB/RMB: change mode");
+        this.add("gui.galacticraft.io_port.disabled", "Disabled");
+        this.add("gui.galacticraft.io_port.energy", "Energy");
+        this.add("gui.galacticraft.io_port.item_in", "Item In");
+        this.add("gui.galacticraft.io_port.item_out", "Item Out");
+        this.add("gui.galacticraft.io_port.item_both", "Item I/O");
+        this.add("gui.galacticraft.io_port.fluid_in", "Fluid In");
+        this.add("gui.galacticraft.io_port.fluid_out", "Fluid Out");
+        this.add("tooltip.galacticraft.io_port.cycle_hint", "Left-click: next mode | Right-click: previous");
+        this.add("tooltip.galacticraft.arc_furnace.thermal", "Crucible Temperature: %s K");
+        this.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Mix %s: consumes %s Base + %s Dopant -> %s Alloys (click to cycle)");
+        this.add("tooltip.galacticraft.arc_furnace.treatment_hint", "Click to cycle quench treatment (Standard, Annealed -mass, Tempered +pressure)");
+        this.add("tooltip.galacticraft.arc_furnace.arc_hint", "Toggle electric arc ignition");
+
+        this.add("manual.galacticraft.multiblock.project_hologram", "Project Hologram in World");
+        this.add("message.galacticraft.hologram.projected", "Hologram projected: %s (DataPad: re-anchor / Shift: layer | Creative Shift+Wrench: build)");
+        this.add("message.galacticraft.hologram.anchored", "Multiblock hologram anchored at %s");
+        this.add("message.galacticraft.hologram.layer", "Hologram layer %s / %s");
+        this.add("message.galacticraft.hologram.cleared", "Multiblock hologram cleared");
+
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.title", "Industrial Arc Furnace (3x2x2)");
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.mb_title", "Industrial Arc Furnace 3x2x2");
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.caption", "Right-click the Metallurgy Core with a Standard Wrench to run 4-stage mechanical assembly.");
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.h1", "3D Sub-Zones & Alloy Formulation");
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Load base metals and dopants directly into the open front crucible (or click with an empty hand to take finished ingots), and click the left Control Panel to open the Industrial GUI. Open the Multiblock I/O side tab to freely configure each physical port (#1-#3) between Energy, Item In, Item Out, Item I/O, or Disabled. Equip the Aerospace Visor (or any Space Helmet) for live diegetic telemetry.");
+        this.add("manual.galacticraft.entry.industrial_arc_furnace.tip1", "In Hardcore mode, replace Universal I/O Ports with dedicated Energy (#1) and Item (#2/#3) ports before assembly.");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

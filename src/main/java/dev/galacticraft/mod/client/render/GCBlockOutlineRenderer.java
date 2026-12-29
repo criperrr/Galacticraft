@@ -27,10 +27,14 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.galacticraft.api.rocket.part.modular.FootprintMode;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
+import dev.galacticraft.mod.client.gui.overlay.AerospaceVisorHudOverlay;
 import dev.galacticraft.mod.client.render.rocket.part.RocketPartMeshRenderer;
 import dev.galacticraft.mod.content.block.entity.HangarTerminalBlockEntity;
 import dev.galacticraft.mod.content.block.entity.ModularRocketPartBlockEntity;
 import dev.galacticraft.mod.content.block.multiblock.RocketPartBoundsBlock;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneProvider;
 import dev.galacticraft.mod.content.block.rocket.ModularRocketPartBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
@@ -65,7 +69,44 @@ public class GCBlockOutlineRenderer {
     private static final float ASSEMBLED_ROCKET_B = 0.65F;
     private static final float ASSEMBLED_ROCKET_A = 0.90F;
 
+    // Crisp thin outline for aimed clickable 3D machine/multiblock sub-zones
+    private static final float SUBZONE_R = 0.90F;
+    private static final float SUBZONE_G = 0.65F;
+    private static final float SUBZONE_B = 0.13F;
+    private static final float SUBZONE_A = 0.92F;
+
     public static boolean renderBlockOutlines(WorldRenderContext worldContext, BlockOutlineContext context) {
+        if (worldContext.world() != null && worldContext.matrixStack() != null && worldContext.consumers() != null) {
+            SubZoneProvider provider = AerospaceVisorHudOverlay.resolveProvider(worldContext.world(), context.blockPos());
+            if (provider != null && context.entity() instanceof net.minecraft.world.entity.player.Player player) {
+                net.minecraft.world.phys.HitResult hr = net.minecraft.client.Minecraft.getInstance().hitResult;
+                net.minecraft.world.phys.BlockHitResult bhr = hr instanceof net.minecraft.world.phys.BlockHitResult b ? b : null;
+                SubZoneDefinition aimed = SubZoneMatcher.matchPlayer(
+                        player, provider.getSubZoneOrigin(), provider.getSubZoneFacing(), bhr, provider.getSubZones());
+                if (aimed != null) {
+                    AABB worldBox = SubZoneMatcher.localToWorld(
+                            provider.getSubZoneOrigin(), provider.getSubZoneFacing(), aimed.localBounds())
+                            .move(-context.cameraX(), -context.cameraY(), -context.cameraZ())
+                            .inflate(0.004);
+                    VertexConsumer lineConsumer = worldContext.consumers().getBuffer(RenderType.lines());
+                    LevelRenderer.renderLineBox(
+                            worldContext.matrixStack(),
+                            lineConsumer,
+                            worldBox.minX,
+                            worldBox.minY,
+                            worldBox.minZ,
+                            worldBox.maxX,
+                            worldBox.maxY,
+                            worldBox.maxZ,
+                            SUBZONE_R,
+                            SUBZONE_G,
+                            SUBZONE_B,
+                            SUBZONE_A
+                    );
+                    return false;
+                }
+            }
+        }
         BlockState blockState = context.blockState();
         if (blockState.getBlock() instanceof ModularRocketPartBlock || blockState.getBlock() instanceof RocketPartBoundsBlock) {
             if (worldContext.world() != null && worldContext.matrixStack() != null && worldContext.consumers() != null) {

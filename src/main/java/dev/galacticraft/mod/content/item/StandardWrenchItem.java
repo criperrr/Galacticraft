@@ -92,7 +92,31 @@ public class StandardWrenchItem extends Item {
         BlockState state = world.getBlockState(pos);
         Block block = state.getBlock();
 
+        if (world.isClientSide && player != null) {
+            if (dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialHologramClientBridge.handleWrenchClient(context)) {
+                return InteractionResult.SUCCESS;
+            }
+            if (block instanceof dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock) {
+                return InteractionResult.SUCCESS;
+            }
+            return InteractionResult.PASS;
+        }
+
         if (!world.isClientSide && player != null) {
+            if (block instanceof dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock
+                    && world instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                if (dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.tryForm(serverLevel, pos, player)) {
+                    if (!player.isCreative()) {
+                        context.getItemInHand().hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(context.getHand()));
+                    }
+                    return InteractionResult.SUCCESS;
+                }
+            }
+            // Guard formed multi-voxel masters & proxies from generic in-place facing rotation
+            if (world.getBlockEntity(pos) instanceof dev.galacticraft.api.multiblock.MultiVoxelMaster
+                    || block instanceof dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockProxyBlock) {
+                return InteractionResult.PASS;
+            }
             if (world.getBlockEntity(pos) instanceof BeamNode clickedNode) {
                 return handleBeamNodeLinking(world, pos, player, clickedNode);
             }

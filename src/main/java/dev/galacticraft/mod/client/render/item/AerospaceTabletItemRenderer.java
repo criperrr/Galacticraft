@@ -348,21 +348,23 @@ public final class AerospaceTabletItemRenderer implements BuiltinItemRendererReg
         drawUiRect(ui, p, 46, 118, 174, 133, 0.38F, 0xD80A1220, overlay);
         drawUiRect(ui, p, 46, 118, 174, 119.2F, 0.52F, ManualTabletTheme.withAlpha(accent, 0xAA), overlay);
 
-        // 3. Right 3x2 Real 64x64 App Icons on the 3D glass!
+        // 3. Right 4x2 Real 64x64 App Icons on the 3D glass (1:1 parity with Home Screen!)
         ResourceLocation[] appIcons = {
                 ManualTabletTheme.ICON_ROUTE,
                 ManualTabletTheme.ICON_ATLAS,
+                ManualTabletTheme.ICON_MULTIBLOCKS,
                 ManualTabletTheme.ICON_MACHINES,
+                ManualTabletTheme.ICON_FLIGHT_OPS,
                 ManualTabletTheme.ICON_CAMERA,
                 ManualTabletTheme.ICON_LAB,
                 ManualTabletTheme.ICON_SETTINGS
         };
-        float iconSz = 24.0F;
+        float iconSz = 20.0F;
         for (int i = 0; i < appIcons.length; i++) {
-            int col = i % 3;
-            int row = i / 3;
-            float ix = 114.0F + col * 34.0F;
-            float iy = 24.0F + row * 44.0F;
+            int col = i % 4;
+            int row = i / 4;
+            float ix = 108.0F + col * 26.5F;
+            float iy = 26.0F + row * 44.0F;
             VertexConsumer ic = buffer.getBuffer(RenderType.entityCutoutNoCull(appIcons[i]));
             drawUiRect(ic, p, ix, iy, ix + iconSz, iy + iconSz, 0.60F, 0xFFFFFFFF, overlay);
         }

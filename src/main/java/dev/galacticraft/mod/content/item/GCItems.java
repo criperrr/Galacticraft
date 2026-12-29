@@ -284,6 +284,7 @@ public class GCItems {
     public static final Item TITANIUM_BOOTS = ITEMS.register(Constant.Item.TITANIUM_BOOTS, new ArmorItem(GCArmorMaterials.TITANIUM, ArmorItem.Type.BOOTS, new Item.Properties().stacksTo(1)));
 
     public static final Item SENSOR_GLASSES = ITEMS.register(Constant.Item.SENSOR_GLASSES, new SensorGlassesItem(GCArmorMaterials.SENSOR_GLASSES, new Item.Properties().stacksTo(1)));
+    public static final Item AEROSPACE_VISOR = ITEMS.register(Constant.Item.AEROSPACE_VISOR, new AerospaceVisorItem(GCArmorMaterials.AEROSPACE_VISOR, new Item.Properties().stacksTo(1)));
 
     // SPACE SUITS — IVA LINE (2 TIERS, SLIM SKIN-ALIGNED, 0% WEIGHT PENALTY)
     public static final Item IVA_FLIGHT_HELMET = ITEMS.register(Constant.Item.IVA_FLIGHT_HELMET, new SpaceSuitArmorItem(dev.galacticraft.api.suit.SpaceSuitTier.IVA_FLIGHT, GCArmorMaterials.IVA_FLIGHT, ArmorItem.Type.HELMET, 18, new Item.Properties().stacksTo(1)));

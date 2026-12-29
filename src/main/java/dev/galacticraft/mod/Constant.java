@@ -471,6 +471,20 @@ public interface Constant {
         String ELECTRIC_COMPRESSOR = "electric_compressor";
         String ELECTRIC_FURNACE = "electric_furnace";
         String ELECTRIC_ARC_FURNACE = "electric_arc_furnace";
+        String INDUSTRIAL_ARC_FURNACE = "industrial_arc_furnace";
+        String INDUSTRIAL_MULTIBLOCK_PROXY = "industrial_multiblock_proxy";
+        String METALLURGY_CORE = "metallurgy_core";
+        String CHEMISTRY_CORE = "chemistry_core";
+        String MACHINING_CORE = "machining_core";
+        String PROPULSION_CORE = "propulsion_core";
+        String SCIENCE_CORE = "science_core";
+        String AEROSPACE_CHASSIS = "aerospace_chassis";
+        String HEAVY_ENGINEERING_BLOCK = "heavy_engineering_block";
+        String UNIVERSAL_IO_PORT = "universal_io_port";
+        String ENERGY_IO_PORT = "energy_io_port";
+        String FLUID_IO_PORT = "fluid_io_port";
+        String ITEM_IO_PORT = "item_io_port";
+        String REINFORCED_CHAMBER_GLASS = "reinforced_chamber_glass";
         String OXYGEN_COLLECTOR = "oxygen_collector";
         String OXYGEN_COMPRESSOR = "oxygen_compressor";
         String GAS_COMPRESSOR = "gas_compressor";
@@ -781,6 +795,7 @@ public interface Constant {
         String TITANIUM_LEGGINGS = "titanium_leggings";
         String TITANIUM_BOOTS = "titanium_boots";
         String SENSOR_GLASSES = "sensor_glasses";
+        String AEROSPACE_VISOR = "aerospace_visor";
         // SPACE SUITS (DUAL-LINE: 2 IVA + 4 EVA)
         String IVA_FLIGHT_HELMET = "iva_flight_helmet";
         String IVA_FLIGHT_CHESTPLATE = "iva_flight_chestplate";
@@ -1594,6 +1609,7 @@ public interface Constant {
         String TELEMETRY_ANALYZER_MENU = "telemetry_analyzer_menu";
         String ELECTRIC_FURNACE_MENU = "electric_furnace_menu";
         String ELECTRIC_ARC_FURNACE_MENU = "electric_arc_furnace_menu";
+        String INDUSTRIAL_ARC_FURNACE_MENU = "industrial_arc_furnace_menu";
         String OXYGEN_COLLECTOR_MENU = "oxygen_collector_menu";
         String OXYGEN_DETECTOR_MENU = "oxygen_detector_menu";
         String BUBBLE_DISTRIBUTOR_MENU = "bubble_distributor_menu";

@@ -619,4 +619,293 @@ public final class GCGuiTheme {
         graphics.fill(ix - 2, iy - 2, ix + 2, iy + 2, 0xFF3E4E66);
         graphics.fill(ix - 1, iy - 1, ix + 1, iy + 1, hubColor);
     }
+
+    // =========================================================================
+    // Design System v5 — Dual Cohesive Themes (60-30-10) and Crisp 9-Slice Chrome
+    // =========================================================================
+
+    public enum Theme {
+        /**
+         * Industrial Theme (Metallurgy, Refining, Chemistry, CNC Lathe, Static Fire Base):
+         * 60% brushed medium steel + light industrial concrete, 30% dark iron + copper/bronze,
+         * 10% safety amber/orange.
+         */
+        INDUSTRIAL(
+                0xFF1C2128, // outerBorder
+                0xFFB5C0CC, // bevelHi
+                0xFF46505C, // bevelLo
+                0xFF8C98A6, // bodyTop
+                0xFF7A8694, // bodyBot
+                0xFF2B313A, // headerBg
+                0xFFE6EDF5, // headerText
+                0xFFB4B0A6, // trayBg
+                0xFF99958B, // trayShadow
+                0xFF2B313A, // wellBg
+                0xFF161A20, // wellShadow
+                0xFFB8703E, // bezelAccent (machined copper/bronze)
+                0xFFE6A622, // primaryAccent (safety amber)
+                0xFFDF6B27, // secondaryAccent (hazard orange)
+                0xFF38B86D, // nominalAccent
+                0xFFD94A4A  // alertAccent
+        ),
+        /**
+         * Aerospace Theme (Rocket Workbench, Refurbish/Paint, R&amp;D, Campus Labs, Terminals):
+         * 60% calm NASA white-gray, 30% structural graphite/slate, 10% tower red / SOFI / cryo cyan.
+         */
+        AEROSPACE(
+                0xFF242B35, // outerBorder
+                0xFFF1F5F9, // bevelHi
+                0xFF7D8996, // bevelLo
+                0xFFD8DFE6, // bodyTop
+                0xFFC4CDD6, // bodyBot
+                0xFF262E3A, // headerBg
+                0xFFF1F5F9, // headerText
+                0xFF37414F, // trayBg
+                0xFF262E3A, // trayShadow
+                0xFF121923, // wellBg
+                0xFF0A0F16, // wellShadow
+                0xFF454F5E, // bezelAccent (structural graphite)
+                0xFF2DC7E6, // primaryAccent (cryo cyan)
+                0xFFD97828, // secondaryAccent (SOFI orange)
+                0xFF38B86D, // nominalAccent
+                0xFFC93B3B  // alertAccent (tower red)
+        );
+
+        public final int outerBorder;
+        public final int bevelHi;
+        public final int bevelLo;
+        public final int bodyTop;
+        public final int bodyBot;
+        public final int headerBg;
+        public final int headerText;
+        public final int trayBg;
+        public final int trayShadow;
+        public final int wellBg;
+        public final int wellShadow;
+        public final int bezelAccent;
+        public final int primaryAccent;
+        public final int secondaryAccent;
+        public final int nominalAccent;
+        public final int alertAccent;
+
+        Theme(int outerBorder, int bevelHi, int bevelLo, int bodyTop, int bodyBot,
+              int headerBg, int headerText, int trayBg, int trayShadow,
+              int wellBg, int wellShadow, int bezelAccent,
+              int primaryAccent, int secondaryAccent, int nominalAccent, int alertAccent) {
+            this.outerBorder = outerBorder;
+            this.bevelHi = bevelHi;
+            this.bevelLo = bevelLo;
+            this.bodyTop = bodyTop;
+            this.bodyBot = bodyBot;
+            this.headerBg = headerBg;
+            this.headerText = headerText;
+            this.trayBg = trayBg;
+            this.trayShadow = trayShadow;
+            this.wellBg = wellBg;
+            this.wellShadow = wellShadow;
+            this.bezelAccent = bezelAccent;
+            this.primaryAccent = primaryAccent;
+            this.secondaryAccent = secondaryAccent;
+            this.nominalAccent = nominalAccent;
+            this.alertAccent = alertAccent;
+        }
+    }
+
+    /**
+     * Draws a crisp 1:1 pixel-art 9-slice v5 panel ({@code <= 256x220}) with chamfered outer border,
+     * specular top-left bevel, bottom-right shadow, and recessed title plate.
+     */
+    public static void drawV5NineSlicePanel(GuiGraphics graphics, int x, int y, int w, int h, Theme theme) {
+        // 9-slice chamfered outer border (1px corners cut)
+        graphics.fill(x + 1, y, x + w - 1, y + h, theme.outerBorder);
+        graphics.fill(x, y + 1, x + w, y + h - 1, theme.outerBorder);
+
+        // Main panel body (calm 60% surface)
+        int ix = x + 1;
+        int iy = y + 1;
+        int iw = w - 2;
+        int ih = h - 2;
+        graphics.fillGradient(ix, iy, ix + iw, iy + ih, theme.bodyTop, theme.bodyBot);
+
+        // 1px specular top/left bevel & bottom/right shadow
+        graphics.fill(ix, iy, ix + iw - 1, iy + 1, theme.bevelHi);
+        graphics.fill(ix, iy, ix + 1, iy + ih - 1, theme.bevelHi);
+        graphics.fill(ix + 1, iy + ih - 1, ix + iw, iy + ih, theme.bevelLo);
+        graphics.fill(ix + iw - 1, iy + 1, ix + iw, iy + ih, theme.bevelLo);
+
+        // Corner 3x3 pixel-art 9-slice brackets
+        int c = theme.bevelLo;
+        graphics.fill(ix + 2, iy + 2, ix + 4, iy + 3, c);
+        graphics.fill(ix + iw - 4, iy + 2, ix + iw - 2, iy + 3, c);
+        graphics.fill(ix + 2, iy + ih - 3, ix + 4, iy + ih - 2, c);
+        graphics.fill(ix + iw - 4, iy + ih - 3, ix + iw - 2, iy + ih - 2, c);
+
+        // Integrated dark-contrast header strip
+        int hx = x + 4;
+        int hy = y + 4;
+        int hw = w - 8;
+        int hh = 15;
+        graphics.fill(hx, hy, hx + hw, hy + hh, theme.headerBg);
+        drawOutline(graphics, hx, hy, hw, hh, theme.outerBorder);
+        graphics.fill(hx + 1, hy + hh - 1, hx + hw - 1, hy + hh, theme.bezelAccent);
+    }
+
+    /**
+     * Draws a recessed v5 hardware/process bay or inventory tray.
+     */
+    public static void drawV5RecessedTray(GuiGraphics graphics, int x, int y, int w, int h, Theme theme, boolean darkWell) {
+        int bg = darkWell ? theme.wellBg : theme.trayBg;
+        int topShadow = darkWell ? theme.wellShadow : theme.bevelLo;
+        int botLip = darkWell ? theme.bezelAccent : theme.bevelHi;
+        graphics.fill(x, y, x + w, y + h, bg);
+        graphics.fill(x, y, x + w, y + 1, topShadow);
+        graphics.fill(x, y, x + 1, y + h, topShadow);
+        graphics.fill(x, y + h - 1, x + w, y + h, botLip);
+        graphics.fill(x + w - 1, y, x + w, y + h, botLip);
+    }
+
+    /**
+     * Draws a v5 18x18 role-colored slot well (matching item coords {@code x, y}).
+     */
+    public static void drawV5SlotWell(GuiGraphics graphics, int x, int y, SlotRole role, boolean hovered, Theme theme) {
+        int sx = x - 1;
+        int sy = y - 1;
+        graphics.fill(sx, sy, sx + 18, sy + 18, theme.wellBg);
+        if (role.tintColor != 0) {
+            graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, role.tintColor);
+        }
+        graphics.fill(sx, sy, sx + 18, sy + 1, theme.wellShadow);
+        graphics.fill(sx, sy, sx + 1, sy + 18, theme.wellShadow);
+        int edge = hovered ? theme.primaryAccent : (role == SlotRole.GENERIC ? theme.bevelLo : role.borderColor);
+        graphics.fill(sx + 1, sy + 17, sx + 18, sy + 18, edge);
+        graphics.fill(sx + 17, sy + 1, sx + 18, sy + 18, edge);
+        if (hovered) {
+            drawOutline(graphics, sx, sy, 18, 18, theme.primaryAccent);
+        }
+    }
+
+    /**
+     * Draws a tactile v5 pixel-art button with overflow-clamped label (en_us / pt_br safe).
+     */
+    public static void drawV5Button(
+            GuiGraphics graphics,
+            Font font,
+            int x,
+            int y,
+            int w,
+            int h,
+            Component label,
+            boolean active,
+            boolean hovered,
+            Theme theme
+    ) {
+        int border = hovered ? theme.primaryAccent : theme.outerBorder;
+        int fillTop = active ? theme.bezelAccent : (hovered ? theme.bevelHi : theme.bodyTop);
+        int fillBot = active ? theme.wellBg : theme.bodyBot;
+        graphics.fill(x, y, x + w, y + h, border);
+        graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, fillTop, fillBot);
+        if (!active) {
+            graphics.fill(x + 1, y + 1, x + w - 2, y + 2, theme.bevelHi);
+            graphics.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, theme.bevelLo);
+        } else {
+            graphics.fill(x + 2, y + 2, x + 4, y + h - 2, theme.primaryAccent);
+        }
+        int textColor = active ? 0xFFFFFFFF : 0xFF1C2128;
+        drawScaledText(graphics, font, label, x + w / 2 + (active ? 1 : 0), y + (h - 6) / 2, textColor, 0.78F, 1, w - 6);
+    }
+
+    /**
+     * Draws a scissored v5 horizontal meter bar (thermal / progress / vacuum) with copper or graphite bezel.
+     */
+    public static void drawV5MeterBar(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int w,
+            int h,
+            float ratio,
+            int fillLow,
+            int fillHigh,
+            Theme theme
+    ) {
+        graphics.fill(x, y, x + w, y + h, theme.outerBorder);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, theme.wellBg);
+        int innerW = Math.max(0, w - 2);
+        int fillW = Math.round(innerW * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            graphics.enableScissor(x + 1, y + 1, x + 1 + fillW, y + h - 1);
+            graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, fillHigh, fillLow);
+            graphics.disableScissor();
+        }
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, 0x26FFFFFF);
+    }
+
+    /**
+     * Draws a top-down multiblock I/O floor-plan drawer showing numbered physical ports ({@code #1}, {@code #2}, ...).
+     */
+    public static void drawV5FloorPlanDrawer(
+            GuiGraphics graphics,
+            Font font,
+            int x,
+            int y,
+            int w,
+            int h,
+            dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint blueprint,
+            int enabledPortMask,
+            int mouseX,
+            int mouseY,
+            Theme theme
+    ) {
+        drawV5NineSlicePanel(graphics, x, y, w, h, theme);
+        drawScaledText(graphics, font, Component.translatable("gui.galacticraft.io_floorplan.title"),
+                x + 8, y + 8, theme.headerText, 0.72F, 0, w - 14);
+
+        int gridX = x + 8;
+        int gridY = y + 24;
+        int cellSize = Math.min(20, Math.max(12, (w - 16) / Math.max(1, blueprint.sizeX())));
+        int gridW = blueprint.sizeX() * cellSize;
+        int gridH = blueprint.sizeZ() * cellSize;
+        int offsetX = gridX + ((w - 16) - gridW) / 2;
+        drawV5RecessedTray(graphics, offsetX - 2, gridY - 2, gridW + 4, gridH + 4, theme, true);
+
+        // Draw cells for ground footprint (Y = 0)
+        for (int lz = 0; lz < blueprint.sizeZ(); lz++) {
+            for (int lx = 0; lx < blueprint.sizeX(); lx++) {
+                int cx = offsetX + lx * cellSize;
+                int cy = gridY + lz * cellSize;
+                boolean isCore = lx == blueprint.masterLocalPos().getX() && lz == blueprint.masterLocalPos().getZ();
+                graphics.fill(cx + 1, cy + 1, cx + cellSize - 1, cy + cellSize - 1, isCore ? theme.bezelAccent : 0xFF39424E);
+                if (isCore) {
+                    drawScaledText(graphics, font, Component.literal("M"), cx + cellSize / 2, cy + (cellSize - 6) / 2, 0xFFFFFFFF, 0.68F, 1, cellSize - 2);
+                }
+            }
+        }
+
+        // Overlay numbered I/O ports
+        int listY = gridY + gridH + 8;
+        for (dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint.IoPortSpec port : blueprint.ioPorts()) {
+            int cx = offsetX + port.localX() * cellSize;
+            int cy = gridY + port.localZ() * cellSize;
+            boolean enabled = (enabledPortMask & (1 << (port.portNumber() - 1))) != 0;
+            boolean hovered = mouseX >= cx && mouseX < cx + cellSize && mouseY >= cy && mouseY < cy + cellSize;
+            int color = enabled ? port.role().badgeColor() : 0xFF555E6B;
+            graphics.fill(cx + 1, cy + 1, cx + cellSize - 1, cy + cellSize - 1, color);
+            if (hovered) {
+                drawOutline(graphics, cx, cy, cellSize, cellSize, 0xFFFFFFFF);
+            }
+            drawScaledText(graphics, font, Component.literal("#" + port.portNumber()),
+                    cx + cellSize / 2, cy + (cellSize - 6) / 2, 0xFF10151C, 0.66F, 1, cellSize - 2);
+
+            // Legend row below floor-plan
+            if (listY + 10 < y + h - 4) {
+                graphics.fill(x + 8, listY + 1, x + 13, listY + 6, color);
+                Component rowLabel = Component.literal("#" + port.portNumber() + " ")
+                        .append(Component.translatable(port.labelKey()))
+                        .append(Component.literal(enabled ? " [ON]" : " [OFF]"));
+                drawScaledText(graphics, font, rowLabel, x + 16, listY + 1,
+                        enabled ? 0xFF1C2128 : 0xFF4B5563, 0.64F, 0, w - 22);
+                listY += 11;
+            }
+        }
+    }
 }

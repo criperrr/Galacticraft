@@ -452,6 +452,18 @@ public class GCCreativeModeTabs {
                 output.accept(ENERGY_STORAGE_MODULE);
                 output.accept(ELECTRIC_FURNACE);
                 output.accept(ELECTRIC_ARC_FURNACE);
+                output.accept(METALLURGY_CORE);
+                output.accept(CHEMISTRY_CORE);
+                output.accept(MACHINING_CORE);
+                output.accept(PROPULSION_CORE);
+                output.accept(SCIENCE_CORE);
+                output.accept(AEROSPACE_CHASSIS);
+                output.accept(HEAVY_ENGINEERING_BLOCK);
+                output.accept(UNIVERSAL_IO_PORT);
+                output.accept(ENERGY_IO_PORT);
+                output.accept(FLUID_IO_PORT);
+                output.accept(ITEM_IO_PORT);
+                output.accept(REINFORCED_CHAMBER_GLASS);
                 output.accept(REFINERY);
                 output.accept(REGOLITH_THERMAL_DESORBER);
                 output.accept(ISOTOPIC_CENTRIFUGE);
@@ -875,6 +887,7 @@ public class GCCreativeModeTabs {
                 output.accept(MK4_DEEP_SPACE_BOOTS);
 
                 output.accept(SENSOR_GLASSES);
+                output.accept(AEROSPACE_VISOR);
 
                 // SPACE SUIT MODULES (GEAR SLOTS 8..11)
                 output.accept(PRESSURE_SEAL_MK1);

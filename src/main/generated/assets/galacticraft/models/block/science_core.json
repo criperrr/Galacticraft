@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "galacticraft:block/machine_v5/core_science",
+    "side": "galacticraft:block/machine_v5/aerospace_chassis",
+    "top": "galacticraft:block/machine_v5/industrial_steel"
+  }
+}
