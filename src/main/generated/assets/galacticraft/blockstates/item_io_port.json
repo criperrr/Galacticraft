@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "galacticraft:block/item_io_port"
+    }
+  }
+}

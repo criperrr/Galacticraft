@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "galacticraft:block/fluid_io_port"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "galacticraft:block/propulsion_core",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "galacticraft:block/propulsion_core"
+    },
+    "facing=south": {
+      "model": "galacticraft:block/propulsion_core",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "galacticraft:block/propulsion_core",
+      "y": 270
+    }
+  }
+}

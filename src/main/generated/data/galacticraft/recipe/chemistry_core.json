@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:cauldron"
+    },
+    "H": {
+      "item": "galacticraft:heavy_engineering_block"
+    },
+    "W": {
+      "item": "galacticraft:basic_wafer"
+    }
+  },
+  "pattern": [
+    "HHH",
+    "HCW",
+    "HHH"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:chemistry_core"
+  }
+}
