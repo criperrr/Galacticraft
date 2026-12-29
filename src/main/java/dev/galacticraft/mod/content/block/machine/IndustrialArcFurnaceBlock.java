@@ -26,9 +26,11 @@ import com.mojang.serialization.MapCodec;
 import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -41,8 +43,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,6 +62,20 @@ import org.jetbrains.annotations.Nullable;
 public class IndustrialArcFurnaceBlock extends MachineBlock {
     public static final MapCodec<IndustrialArcFurnaceBlock> CODEC = simpleCodec(IndustrialArcFurnaceBlock::new);
     public static final BooleanProperty ASSEMBLING = BooleanProperty.create("assembling");
+
+    /**
+     * Canonical {@link Direction#NORTH}-facing {@link VoxelShape} for the master cell {@code (1, 0, 0)},
+     * fitted to the open crucible hearth, pouring spout, and side refractory cheeks.
+     */
+    public static final VoxelShape MASTER_NORTH_SHAPE = Shapes.or(
+            Block.box(0.0, 0.0, 0.0, 16.0, 3.5, 16.0),
+            Block.box(0.5, 3.5, 2.5, 15.5, 9.5, 16.0),
+            Block.box(4.2, 6.0, 0.3, 11.8, 9.4, 2.5),
+            Block.box(0.0, 3.5, 4.2, 1.5, 14.6, 16.0),
+            Block.box(14.5, 3.5, 4.2, 16.0, 14.6, 16.0)
+    ).optimize();
+
+    private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public IndustrialArcFurnaceBlock(@NotNull Properties settings) {
         super(settings);
@@ -71,6 +91,19 @@ public class IndustrialArcFurnaceBlock extends MachineBlock {
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(ASSEMBLING);
+    }
+
+    @Override
+    protected @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
+        Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                : Direction.NORTH;
+        return MASTER_SHAPES[IndustrialMultiblockBlueprint.horizontalIndex(facing)];
+    }
+
+    @Override
+    protected @NotNull VoxelShape getCollisionShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
+        return this.getShape(state, level, pos, context);
     }
 
     @Override

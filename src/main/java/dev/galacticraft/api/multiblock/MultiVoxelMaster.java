@@ -32,9 +32,12 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
@@ -73,5 +76,21 @@ public interface MultiVoxelMaster {
 
     default @Nullable EnergyStorage getProxyEnergyStorage(BlockPos proxyPos, @Nullable Direction side) {
         return null;
+    }
+
+    /**
+     * Resolves a custom outline {@link VoxelShape} for a linked proxy block at {@code proxyPos},
+     * or returns {@code null} to fall back to the proxy's default {@link BoundsShape}.
+     */
+    default @Nullable VoxelShape getProxyShape(BlockState state, BlockGetter level, BlockPos proxyPos) {
+        return null;
+    }
+
+    /**
+     * Resolves a custom collision {@link VoxelShape} for a linked proxy block at {@code proxyPos},
+     * defaulting to {@link #getProxyShape(BlockState, BlockGetter, BlockPos)}.
+     */
+    default @Nullable VoxelShape getProxyCollisionShape(BlockState state, BlockGetter level, BlockPos proxyPos) {
+        return this.getProxyShape(state, level, proxyPos);
     }
 }

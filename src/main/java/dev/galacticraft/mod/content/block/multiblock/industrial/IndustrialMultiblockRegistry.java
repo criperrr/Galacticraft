@@ -39,6 +39,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -205,21 +207,97 @@ public final class IndustrialMultiblockRegistry {
         IndustrialMultiblockBlueprint.IoPortSpec port3Output = new IndustrialMultiblockBlueprint.IoPortSpec(
                 3, 2, 0, 1, IoPortRole.ITEM_OUTPUT, "gui.galacticraft.io_port.item_out");
 
-        // Layer Y = 0 (Bottom 3x2)
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port2Input));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port1Energy));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port3Output));
+        // Layer Y = 0 (Bottom 3x2) — fitted to industrial_arc_furnace.json bounds
+        VoxelShape shape000 = Shapes.or(
+                Block.box(0.0, 0.0, 0.5, 16.0, 3.5, 16.0),
+                Block.box(1.4, 3.5, 2.0, 10.6, 13.5, 16.0),
+                Block.box(1.4, 13.5, 4.2, 10.6, 16.0, 16.0),
+                Block.box(12.4, 3.5, 4.2, 16.0, 14.6, 16.0)
+        );
+        VoxelShape shape100 = IndustrialArcFurnaceBlock.MASTER_NORTH_SHAPE;
+        VoxelShape shape200 = Shapes.or(
+                Block.box(0.0, 0.0, 0.5, 16.0, 3.5, 16.0),
+                Block.box(0.0, 3.5, 4.2, 2.0, 14.6, 16.0),
+                Block.box(3.6, 3.5, 1.2, 13.8, 14.4, 8.5),
+                Block.box(4.4, 3.5, 8.5, 13.0, 16.0, 16.0),
+                Block.box(13.0, 4.0, 3.5, 16.0, 14.0, 13.5)
+        );
+        VoxelShape shape001 = Shapes.or(
+                Block.box(0.0, 0.0, 0.0, 16.0, 3.5, 15.5),
+                Block.box(1.0, 3.5, 0.0, 10.6, 14.0, 11.5),
+                Block.box(2.0, 4.0, 11.5, 10.0, 14.0, 16.0),
+                Block.box(10.4, 3.5, 1.5, 16.0, 16.0, 6.0),
+                Block.box(14.5, 3.5, 0.0, 16.0, 14.6, 1.5),
+                Block.box(15.5, 3.5, 6.0, 16.0, 16.0, 13.5),
+                Block.box(4.0, 14.0, 6.0, 8.0, 16.0, 10.0)
+        );
+        VoxelShape shape101 = Shapes.or(
+                Block.box(0.0, 0.0, 0.0, 16.0, 3.5, 15.5),
+                Block.box(0.0, 3.5, 0.0, 16.0, 14.6, 3.5),
+                Block.box(0.0, 3.5, 6.0, 16.0, 16.0, 15.6)
+        );
+        VoxelShape shape201 = Shapes.or(
+                Block.box(0.0, 0.0, 0.0, 16.0, 3.5, 15.5),
+                Block.box(0.0, 3.5, 0.0, 1.8, 14.6, 1.8),
+                Block.box(0.0, 3.5, 1.8, 4.5, 16.0, 5.6),
+                Block.box(4.4, 3.5, 0.0, 13.0, 16.0, 12.5),
+                Block.box(13.0, 4.0, 2.5, 16.0, 14.0, 12.5)
+        );
 
-        // Layer Y = 1 (Top 3x2)
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, shape000));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, shape100));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port2Input, shape200));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port1Energy, shape001));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, shape101));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port3Output, shape201));
+
+        // Layer Y = 1 (Top 3x2) — fitted to low console hood, blast shield, electrode gantry, and side drum
+        VoxelShape shape010 = Shapes.or(
+                Block.box(1.4, 0.0, 3.6, 10.5, 7.0, 16.0),
+                Block.box(14.2, 9.0, 3.0, 16.0, 11.0, 16.0),
+                Block.box(11.8, 6.5, 15.5, 13.8, 14.4, 16.0)
+        );
+        VoxelShape shape110 = Shapes.or(
+                Block.box(0.4, 3.2, 2.2, 15.6, 9.2, 3.4),
+                Block.box(0.0, 9.0, 3.0, 16.0, 11.0, 4.8),
+                Block.box(2.2, 10.0, 5.8, 5.8, 14.4, 16.0),
+                Block.box(6.2, 10.0, 7.8, 9.8, 14.4, 16.0),
+                Block.box(10.2, 10.0, 5.8, 13.8, 14.4, 16.0)
+        );
+        VoxelShape shape210 = Shapes.or(
+                Block.box(0.0, 9.0, 3.0, 1.8, 11.0, 16.0),
+                Block.box(4.6, 0.0, 9.6, 13.0, 7.9, 16.0),
+                Block.box(7.4, 7.9, 14.1, 10.2, 10.0, 16.0)
+        );
+        VoxelShape shape011 = Shapes.or(
+                Block.box(4.0, 0.0, 0.0, 8.0, 4.4, 10.0),
+                Block.box(7.2, 2.0, 6.5, 16.0, 4.4, 9.0),
+                Block.box(10.4, 0.0, 1.0, 16.0, 16.0, 6.5),
+                Block.box(14.2, 9.2, 0.0, 15.6, 11.0, 1.8),
+                Block.box(15.5, 0.0, 6.0, 16.0, 5.5, 13.5)
+        );
+        VoxelShape shape111 = Shapes.or(
+                Block.box(0.0, 12.0, 1.8, 16.0, 16.0, 5.6),
+                Block.box(2.8, 11.0, 0.0, 13.2, 14.4, 1.8),
+                Block.box(0.0, 0.0, 6.0, 16.0, 7.2, 13.5),
+                Block.box(0.5, 0.0, 13.5, 15.5, 4.0, 15.6),
+                Block.box(2.5, 7.2, 5.6, 5.5, 13.8, 11.5),
+                Block.box(6.5, 7.2, 5.6, 9.5, 13.8, 11.5),
+                Block.box(10.5, 7.2, 5.6, 13.5, 13.8, 11.5)
+        );
+        VoxelShape shape211 = Shapes.or(
+                Block.box(0.0, 0.0, 1.4, 4.8, 16.0, 6.0),
+                Block.box(0.4, 9.2, 0.0, 1.8, 11.0, 1.8),
+                Block.box(4.6, 0.0, 0.0, 13.0, 7.9, 10.4),
+                Block.box(7.4, 7.9, 0.0, 10.2, 10.0, 0.9)
+        );
+
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, shape010));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, shape110));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, shape210));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, shape011));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, shape111));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, shape211));
 
         return new IndustrialMultiblockBlueprint(
                 INDUSTRIAL_ARC_FURNACE_ID,
