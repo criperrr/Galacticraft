@@ -25,14 +25,20 @@ package dev.galacticraft.mod;
 import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreCategory;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
 import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -129,5 +135,61 @@ class IndustrialMultiblockUnitTest {
         Vec3 clampedEnd = new Vec3(0.50, 70.85, 1.65);
         SubZoneDefinition hit = SubZoneMatcher.matchRay(origin, Direction.NORTH, rearEye, clampedEnd, IndustrialArcFurnaceBlockEntity.SUB_ZONES);
         assertNull(hit, "Clamped ray hitting the solid rear wall must not x-ray match front crucible/controls");
+    }
+
+    @Test
+    void rotateShapeMatchesHorizontalBlockStateConventionAcrossAllFourFacings() {
+        // Asymmetric box in NORTH space: x in [2/16, 6/16], y in [0, 8/16], z in [0, 4/16] (front-left)
+        VoxelShape north = Shapes.box(0.125, 0.0, 0.0, 0.375, 0.5, 0.25);
+
+        AABB bNorth = IndustrialMultiblockBlueprint.rotateShape(north, Direction.NORTH).bounds();
+        assertEquals(new AABB(0.125, 0.0, 0.0, 0.375, 0.5, 0.25), bNorth);
+
+        // EAST (90 deg CW): [1 - maxZ, minY, minX] -> [1 - minZ, maxY, maxX] = [0.75, 0, 0.125] -> [1.0, 0.5, 0.375]
+        AABB bEast = IndustrialMultiblockBlueprint.rotateShape(north, Direction.EAST).bounds();
+        assertEquals(new AABB(0.75, 0.0, 0.125, 1.0, 0.5, 0.375), bEast);
+
+        // SOUTH (180 deg): [1 - maxX, minY, 1 - maxZ] -> [1 - minX, maxY, 1 - minZ] = [0.625, 0, 0.75] -> [0.875, 0.5, 1.0]
+        AABB bSouth = IndustrialMultiblockBlueprint.rotateShape(north, Direction.SOUTH).bounds();
+        assertEquals(new AABB(0.625, 0.0, 0.75, 0.875, 0.5, 1.0), bSouth);
+
+        // WEST (270 deg CW): [minZ, minY, 1 - maxX] -> [maxZ, maxY, 1 - minX] = [0.0, 0, 0.625] -> [0.25, 0.5, 0.875]
+        AABB bWest = IndustrialMultiblockBlueprint.rotateShape(north, Direction.WEST).bounds();
+        assertEquals(new AABB(0.0, 0.0, 0.625, 0.25, 0.5, 0.875), bWest);
+    }
+
+    @Test
+    void blueprintToLocalPosAndResolveShapeRoundTripAllFourFacings() {
+        VoxelShape lowConsoleCap = Shapes.box(0.125, 0.0, 0.25, 0.625, 0.4375, 1.0);
+        VoxelShape masterShape = Shapes.box(0.0, 0.0, 0.0, 1.0, 0.875, 1.0);
+        IndustrialMultiblockBlueprint bp = new IndustrialMultiblockBlueprint(
+                ResourceLocation.fromNamespaceAndPath("galacticraft", "test_hitbox_bp"),
+                "test.bp",
+                IndustrialCoreCategory.METALLURGY,
+                3, 2, 2,
+                new Vec3i(1, 0, 0),
+                List.of(
+                        new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, masterShape),
+                        new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, lowConsoleCap)
+                ),
+                (level, masterPos, facing, originalStates, instantCreative, player) -> true
+        );
+
+        BlockPos masterPos = new BlockPos(42, 70, -15);
+        for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            BlockPos consoleWorld = bp.toWorldPos(masterPos, facing, 0, 1, 0);
+            Vec3i back = bp.toLocalPos(masterPos, facing, consoleWorld);
+            assertEquals(new Vec3i(0, 1, 0), back, "toLocalPos must round-trip for " + facing);
+
+            VoxelShape resolved = bp.resolveShape(masterPos, facing, consoleWorld);
+            assertNotNull(resolved, "resolveShape must return cached shape for " + facing);
+            assertEquals(
+                    IndustrialMultiblockBlueprint.rotateShape(lowConsoleCap, facing).bounds(),
+                    resolved.bounds(),
+                    "resolveShape must match rotated canonical shape for " + facing
+            );
+            assertEquals(0.4375, resolved.bounds().maxY, 1.0e-5, "Low console cap must stay 7px tall for " + facing);
+            assertNull(bp.resolveShape(masterPos, facing, masterPos.above(5)), "Out-of-bounds cell must return null");
+        }
     }
 }

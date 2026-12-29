@@ -38,6 +38,8 @@ import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBl
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.network.c2s.ArcFurnaceControlPayload;
@@ -56,6 +58,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import team.reborn.energy.api.EnergyStorage;
 
 /**
@@ -316,5 +323,83 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
                     "Battery in CHARGE_SLOT must actively charge the Industrial Arc Furnace");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+    public void fittedCellHitboxesMatch3DModelAcrossAllFourRotations(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        IndustrialMultiblockBlueprint bp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID);
+        helper.assertTrue(bp != null, "Industrial Arc Furnace blueprint must be registered");
+
+        Direction[] facings = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+        BlockPos[] masters = {
+                helper.absolutePos(new BlockPos(3, 2, 3)),
+                helper.absolutePos(new BlockPos(10, 2, 3)),
+                helper.absolutePos(new BlockPos(3, 2, 10)),
+                helper.absolutePos(new BlockPos(10, 2, 10))
+        };
+
+        // Canonical air probes that were solid under BoundsShape.FULL and caused players to float on y=1
+        VoxelShape airAboveConsoleHoodNorth = Shapes.box(0.15, 0.55, 0.25, 0.60, 0.98, 0.90);
+        VoxelShape airAboveRightChuteNorth = Shapes.box(0.25, 0.05, 0.05, 0.95, 0.95, 0.50);
+
+        for (int i = 0; i < 4; i++) {
+            Direction facing = facings[i];
+            BlockPos masterPos = masters[i];
+            placeArcFurnaceStructure(level, masterPos, facing, false);
+            helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null),
+                    "Arc Furnace must form facing " + facing);
+
+            // 1. Verify every cell (master + all 11 proxies) returns its fitted, non-empty rotated shape
+            for (IndustrialMultiblockBlueprint.CellRequirement cell : bp.cells()) {
+                BlockPos cellPos = bp.toWorldPos(masterPos, facing, cell.localX(), cell.localY(), cell.localZ());
+                BlockState state = level.getBlockState(cellPos);
+                VoxelShape expected = bp.resolveShape(masterPos, facing, cellPos);
+                VoxelShape actualOutline = state.getShape(level, cellPos);
+                VoxelShape actualCollision = state.getCollisionShape(level, cellPos);
+
+                helper.assertTrue(expected != null && !expected.isEmpty(),
+                        "Blueprint shape must exist for cell (" + cell.localX() + "," + cell.localY() + "," + cell.localZ() + ") facing " + facing);
+                helper.assertTrue(!Shapes.joinIsNotEmpty(expected, actualOutline, BooleanOp.ONLY_FIRST)
+                                && !Shapes.joinIsNotEmpty(actualOutline, expected, BooleanOp.ONLY_FIRST),
+                        "BlockState#getShape must match blueprint cell shape for (" + cell.localX() + "," + cell.localY() + "," + cell.localZ() + ") facing " + facing);
+                helper.assertTrue(!Shapes.joinIsNotEmpty(expected, actualCollision, BooleanOp.ONLY_FIRST)
+                                && !Shapes.joinIsNotEmpty(actualCollision, expected, BooleanOp.ONLY_FIRST),
+                        "BlockState#getCollisionShape must match blueprint cell shape for (" + cell.localX() + "," + cell.localY() + "," + cell.localZ() + ") facing " + facing);
+            }
+
+            // 2. Master cell (1,0,0) must have fitted crucible height (< 1.0) rather than full cube
+            BlockState masterState = level.getBlockState(masterPos);
+            AABB masterBounds = masterState.getCollisionShape(level, masterPos).bounds();
+            helper.assertTrue(masterBounds.maxY < 0.95,
+                    "Master crucible cell must not be full height for " + facing + " (maxY=" + masterBounds.maxY + ")");
+
+            // 3. Upper-left console cell (0,1,0): empty air above 7px console hood must have ZERO collision
+            BlockPos consoleTopPos = bp.toWorldPos(masterPos, facing, 0, 1, 0);
+            VoxelShape consoleTopCollision = level.getBlockState(consoleTopPos).getCollisionShape(level, consoleTopPos);
+            VoxelShape rotatedConsoleAir = IndustrialMultiblockBlueprint.rotateShape(airAboveConsoleHoodNorth, facing);
+            helper.assertFalse(Shapes.joinIsNotEmpty(consoleTopCollision, rotatedConsoleAir, BooleanOp.AND),
+                    "Air above 7px console hood in (0,1,0) must be pass-through (no floating player) for " + facing);
+
+            // 4. Upper-right front cell (2,1,0): open air quadrant above chute must have ZERO collision
+            BlockPos rightTopPos = bp.toWorldPos(masterPos, facing, 2, 1, 0);
+            VoxelShape rightTopCollision = level.getBlockState(rightTopPos).getCollisionShape(level, rightTopPos);
+            VoxelShape rotatedRightAir = IndustrialMultiblockBlueprint.rotateShape(airAboveRightChuteNorth, facing);
+            helper.assertFalse(Shapes.joinIsNotEmpty(rightTopCollision, rotatedRightAir, BooleanOp.AND),
+                    "Open front-right quadrant in (2,1,0) must be pass-through (no floating player) for " + facing);
+
+            // 5. Sub-zones (Crucible + Control Panel) must still match hits on the fitted front surfaces across all 4 rotations
+            Vec3 crucibleSurfaceWorld = SubZoneMatcher.localToWorld(masterPos, facing, new Vec3(0.5, 0.5, 0.18));
+            SubZoneDefinition crucibleZone = SubZoneMatcher.matchPoint(masterPos, facing, crucibleSurfaceWorld, IndustrialArcFurnaceBlockEntity.SUB_ZONES);
+            helper.assertTrue(crucibleZone != null && IndustrialArcFurnaceBlockEntity.ZONE_CRUCIBLE.equals(crucibleZone.id()),
+                    "Crucible sub-zone must remain clickable on fitted hearth surface for " + facing);
+
+            Vec3 panelSurfaceWorld = SubZoneMatcher.localToWorld(masterPos, facing, new Vec3(-0.62, 0.55, 0.13));
+            SubZoneDefinition panelZone = SubZoneMatcher.matchPoint(masterPos, facing, panelSurfaceWorld, IndustrialArcFurnaceBlockEntity.SUB_ZONES);
+            helper.assertTrue(panelZone != null && IndustrialArcFurnaceBlockEntity.ZONE_CONTROL_PANEL.equals(panelZone.id()),
+                    "Control panel sub-zone must remain clickable on fitted console surface for " + facing);
+        }
+
+        helper.succeed();
     }
 }
