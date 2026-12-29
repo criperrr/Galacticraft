@@ -3219,7 +3219,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("subzone.galacticraft.arc_furnace.panel", "Control Panel");
         this.add("subzone.galacticraft.arc_furnace.panel.hint", "Click to open Industrial GUI");
 
-        this.add("gui.galacticraft.arc_furnace.ratio", "%s Mix");
+        this.add("gui.galacticraft.arc_furnace.ratio", "%s");
         this.add("gui.galacticraft.arc_furnace.arc_on", "ARC");
         this.add("gui.galacticraft.arc_furnace.arc_off", "OFF");
         this.add("gui.galacticraft.arc_furnace.io_map", "I/O Map");
@@ -3234,7 +3234,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("gui.galacticraft.io_port.fluid_out", "Fluid Out");
         this.add("tooltip.galacticraft.io_port.cycle_hint", "Left-click: next mode | Right-click: previous");
         this.add("tooltip.galacticraft.arc_furnace.thermal", "Crucible Temperature: %s K");
-        this.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Click to cycle alloy ratio (80/20, 70/30, 60/40)");
+        this.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Mix %s: consumes %s Base + %s Dopant -> %s Alloys (click to cycle)");
         this.add("tooltip.galacticraft.arc_furnace.treatment_hint", "Click to cycle quench treatment (Standard, Annealed -mass, Tempered +pressure)");
         this.add("tooltip.galacticraft.arc_furnace.arc_hint", "Toggle electric arc ignition");
 

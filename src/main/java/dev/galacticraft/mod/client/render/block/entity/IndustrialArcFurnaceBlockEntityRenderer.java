@@ -35,9 +35,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -60,7 +63,10 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
     private static final ResourceLocation TEX_AMBER = Constant.id("textures/block/machine_v5/safety_amber.png");
     private static final ResourceLocation TEX_MOLTEN = Constant.id("textures/block/machine_v5/molten_metal_emissive.png");
 
+    private final ItemRenderer itemRenderer;
+
     public IndustrialArcFurnaceBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
+        this.itemRenderer = context.getItemRenderer();
     }
 
     @Override
@@ -107,7 +113,7 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
         if (be.isAssembling() || assemblingState) {
             renderFourStageMechanicalAssembly(be, partialTick, poseStack, buffers, packedLight, packedOverlay);
         } else {
-            renderArticulatedMechanisms(be, partialTick, phase, poseStack, buffers, packedLight, packedOverlay);
+            renderArticulatedMechanisms(this.itemRenderer, be, partialTick, phase, poseStack, buffers, packedLight, packedOverlay);
         }
 
         poseStack.popPose();
@@ -167,6 +173,7 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
     }
 
     private static void renderArticulatedMechanisms(
+            @NotNull ItemRenderer itemRenderer,
             @NotNull IndustrialArcFurnaceBlockEntity be,
             float partialTick,
             float phase,
@@ -217,30 +224,37 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
             emitBox(poseStack, beacon, 0.964F, 1.715F, 0.215F, 1.036F, 1.78F, 0.273F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
         }
 
-        // 4. Incandescent Molten Alloy Bath & Multi-Stage Thermal Electrode Tips inside the open refractory crucible
-        if (smelting || be.isClientHasCharge()) {
-            float bathY = smelting ? 0.64F + Mth.sin(phase * 3.0F) * 0.014F : 0.55F;
-            int glowLight = smelting ? LightTexture.FULL_BRIGHT : light;
-            emitBox(poseStack, beacon, 0.11F, 0.48F, 0.36F, 0.89F, bathY, 1.01F, glowLight, overlay, 255, 255, 255, 255);
-            if (smelting) {
-                // Bright central molten convection core ripple
-                emitBox(poseStack, beacon, 0.22F, bathY, 0.44F, 0.78F, bathY + 0.014F, 0.86F,
-                        LightTexture.FULL_BRIGHT, overlay, 255, 245, 200, 255);
-                // Warm orange-red thermal glow transition band above each white-hot electrode tip
-                emitBox(poseStack, beacon, 0.186F, 1.06F - electrodeDrop + jitter, 0.406F, 0.314F, 1.13F - electrodeDrop + jitter, 0.534F,
-                        LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
-                emitBox(poseStack, beacon, 0.436F, 1.04F - electrodeDrop - jitter, 0.526F, 0.564F, 1.11F - electrodeDrop - jitter, 0.654F,
-                        LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
-                emitBox(poseStack, beacon, 0.686F, 1.06F - electrodeDrop + jitter, 0.406F, 0.814F, 1.13F - electrodeDrop + jitter, 0.534F,
-                        LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
-                // Glowing white-hot incandescent tips at the bottom of the 3 graphite electrodes
-                emitBox(poseStack, beacon, 0.185F, 0.98F - electrodeDrop + jitter, 0.405F, 0.315F, 1.06F - electrodeDrop + jitter, 0.535F,
-                        LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
-                emitBox(poseStack, beacon, 0.435F, 0.96F - electrodeDrop - jitter, 0.525F, 0.565F, 1.04F - electrodeDrop - jitter, 0.655F,
-                        LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
-                emitBox(poseStack, beacon, 0.685F, 0.98F - electrodeDrop + jitter, 0.405F, 0.815F, 1.06F - electrodeDrop + jitter, 0.535F,
-                        LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
-            }
+        // 4. Physical Solid Ingots/Dopants on the Crucible Hearth when NOT processing;
+        //    Incandescent Molten Alloy Bath & White-Hot Tips ONLY appear once active smelting starts!
+        if (!smelting) {
+            renderCrucibleChargeItems(itemRenderer, be, poseStack, buffers, light, overlay);
+        } else {
+            float bathY = 0.64F + Mth.sin(phase * 3.0F) * 0.014F;
+            emitBox(poseStack, beacon, 0.11F, 0.48F, 0.36F, 0.89F, bathY, 1.01F, LightTexture.FULL_BRIGHT, overlay, 255, 255, 255, 255);
+            // Bright central molten convection core ripple
+            emitBox(poseStack, beacon, 0.22F, bathY, 0.44F, 0.78F, bathY + 0.014F, 0.86F,
+                    LightTexture.FULL_BRIGHT, overlay, 255, 245, 200, 255);
+            // Warm orange-red thermal glow transition band above each white-hot electrode tip
+            emitBox(poseStack, beacon, 0.186F, 1.06F - electrodeDrop + jitter, 0.406F, 0.314F, 1.13F - electrodeDrop + jitter, 0.534F,
+                    LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
+            emitBox(poseStack, beacon, 0.436F, 1.04F - electrodeDrop - jitter, 0.526F, 0.564F, 1.11F - electrodeDrop - jitter, 0.654F,
+                    LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
+            emitBox(poseStack, beacon, 0.686F, 1.06F - electrodeDrop + jitter, 0.406F, 0.814F, 1.13F - electrodeDrop + jitter, 0.534F,
+                    LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
+            // Glowing white-hot incandescent tips at the bottom of the 3 graphite electrodes
+            emitBox(poseStack, beacon, 0.185F, 0.98F - electrodeDrop + jitter, 0.405F, 0.315F, 1.06F - electrodeDrop + jitter, 0.535F,
+                    LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
+            emitBox(poseStack, beacon, 0.435F, 0.96F - electrodeDrop - jitter, 0.525F, 0.565F, 1.04F - electrodeDrop - jitter, 0.655F,
+                    LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
+            emitBox(poseStack, beacon, 0.685F, 0.98F - electrodeDrop + jitter, 0.405F, 0.815F, 1.06F - electrodeDrop + jitter, 0.535F,
+                    LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
+        }
+
+        // 4b. Finished cast alloy ingots resting on the right-wing steel discharge conveyor rollers
+        ItemStack outputStack = be.getClientOutputStack();
+        if (!outputStack.isEmpty()) {
+            renderFlatItemPile(itemRenderer, outputStack, be, poseStack, buffers, light, overlay,
+                    1.54F, 0.425F, 0.30F, 0.40F, Math.min(3, outputStack.getCount()), 90.0F);
         }
 
         // 5. Three Double-Sided Volumetric Electric Plasma Arcs (Sodium/Iris-safe)
@@ -250,6 +264,67 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
             emitVolumetricArc(poseStack, lightning, 0.25F, 0.64F, 0.47F, 0.34F, 0.85F * flicker, 0.92F * flicker, 1.0F);
             emitVolumetricArc(poseStack, lightning, 0.50F, 0.64F, 0.59F, 0.36F, 1.0F * flicker, 0.80F * flicker, 0.42F);
             emitVolumetricArc(poseStack, lightning, 0.75F, 0.64F, 0.47F, 0.34F, 0.85F * flicker, 0.92F * flicker, 1.0F);
+        }
+    }
+
+    /**
+     * Renders solid loaded base ingots and dopants physically lying on the firebrick crucible hearth
+     * before the electric arc ignites and melts them into liquid metal.
+     */
+    private static void renderCrucibleChargeItems(
+            @NotNull ItemRenderer itemRenderer,
+            @NotNull IndustrialArcFurnaceBlockEntity be,
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource buffers,
+            int light,
+            int overlay
+    ) {
+        ItemStack baseA = be.getClientBaseAStack();
+        ItemStack baseB = be.getClientBaseBStack();
+        ItemStack dopant = be.getClientDopantStack();
+
+        if (!baseA.isEmpty()) {
+            int layers = Math.min(4, Math.max(1, (baseA.getCount() + 1) / 2));
+            renderFlatItemPile(itemRenderer, baseA, be, poseStack, buffers, light, overlay,
+                    0.34F, 0.495F, 0.66F, 0.42F, layers, 16.0F);
+        }
+        if (!baseB.isEmpty()) {
+            int layers = Math.min(4, Math.max(1, (baseB.getCount() + 1) / 2));
+            renderFlatItemPile(itemRenderer, baseB, be, poseStack, buffers, light, overlay,
+                    0.66F, 0.495F, 0.68F, 0.42F, layers, -18.0F);
+        }
+        if (!dopant.isEmpty()) {
+            int layers = Math.min(3, dopant.getCount());
+            renderFlatItemPile(itemRenderer, dopant, be, poseStack, buffers, light, overlay,
+                    0.50F, 0.505F, 0.49F, 0.34F, layers, 42.0F);
+        }
+    }
+
+    private static void renderFlatItemPile(
+            @NotNull ItemRenderer itemRenderer,
+            @NotNull ItemStack stack,
+            @NotNull IndustrialArcFurnaceBlockEntity be,
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource buffers,
+            int light,
+            int overlay,
+            float cx,
+            float baseY,
+            float cz,
+            float scale,
+            int layers,
+            float baseYawDeg
+    ) {
+        for (int i = 0; i < layers; i++) {
+            poseStack.pushPose();
+            float jitterX = ((i % 2) == 0 ? -0.015F : 0.015F) * i;
+            float jitterZ = ((i % 3) - 1) * 0.012F;
+            poseStack.translate(cx + jitterX, baseY + i * 0.036F, cz + jitterZ);
+            poseStack.mulPose(Axis.YP.rotationDegrees(baseYawDeg + i * 19.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.scale(scale, scale, scale);
+            itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, light, overlay, poseStack, buffers, be.getLevel(), 0);
+            poseStack.popPose();
         }
     }
 

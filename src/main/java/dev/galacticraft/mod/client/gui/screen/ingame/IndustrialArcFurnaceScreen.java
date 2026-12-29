@@ -221,8 +221,8 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
         boolean hovRatio = mouseIn(mouseX, mouseY, lx + RATIO_X, ty + RATIO_Y, RATIO_W, RATIO_H);
         GCGuiTheme.drawAerospaceButton(graphics, lx + RATIO_X, ty + RATIO_Y, RATIO_W, RATIO_H, hovRatio, false, GCGuiTheme.CYAN);
         GCGuiTheme.drawScaledText(graphics, this.font,
-                Component.translatable("gui.galacticraft.arc_furnace.ratio", ratio.displayLabel()),
-                lx + RATIO_X + RATIO_W / 2, ty + RATIO_Y + 4, hovRatio ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, RATIO_W - 6);
+                Component.translatable("gui.galacticraft.arc_furnace.ratio", ratio.displayLabel() + " (" + ratio.costLabel() + ")"),
+                lx + RATIO_X + RATIO_W / 2, ty + RATIO_Y + 4, hovRatio ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, RATIO_W - 6);
 
         boolean treatActive = treatment != AlloyFormulation.Treatment.NONE;
         boolean hovTreat = mouseIn(mouseX, mouseY, lx + TREAT_X, ty + TREAT_Y, TREAT_W, TREAT_H);
@@ -272,7 +272,11 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
                     Component.translatable("tooltip.galacticraft.arc_furnace.thermal", this.menu.getTemperatureK()),
                     mouseX, mouseY);
         } else if (mouseIn(mouseX, mouseY, lx + RATIO_X, ty + RATIO_Y, RATIO_W, RATIO_H)) {
-            graphics.renderTooltip(this.font, Component.translatable("tooltip.galacticraft.arc_furnace.ratio_hint"), mouseX, mouseY);
+            AlloyFormulation.Ratio r = this.menu.getRatio();
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.arc_furnace.ratio_hint",
+                            r.displayLabel(), r.baseCost(), r.dopantCost(), r.baseCost()),
+                    mouseX, mouseY);
         } else if (mouseIn(mouseX, mouseY, lx + TREAT_X, ty + TREAT_Y, TREAT_W, TREAT_H)) {
             graphics.renderTooltip(this.font, Component.translatable("tooltip.galacticraft.arc_furnace.treatment_hint"), mouseX, mouseY);
         } else if (mouseIn(mouseX, mouseY, lx + ARC_X, ty + ARC_Y, ARC_W, ARC_H)) {

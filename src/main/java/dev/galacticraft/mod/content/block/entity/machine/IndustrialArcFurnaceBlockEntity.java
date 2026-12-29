@@ -209,14 +209,19 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     private boolean activeSmelting = false;
     private boolean disassembling = false;
     private int syncTicker = 0;
+    private int lastDisplaySyncHash = Integer.MIN_VALUE;
 
-    // Client-side interpolation fields (20Hz gameTime-gated, Iris shadow-pass & FPS independent)
+    // Client-side interpolation & physical crucible/roller display fields (20Hz gameTime-gated, Iris-safe)
     private long lastClientAnimTick = Long.MIN_VALUE;
     private float prevElectrodeBlend = 0.0F;
     private float clientElectrodeBlend = 0.0F;
     private long clientEnergySnapshot = 0L;
     private boolean clientHasCharge = false;
     private String clientChargeSummary = "";
+    private ItemStack clientBaseAStack = ItemStack.EMPTY;
+    private ItemStack clientBaseBStack = ItemStack.EMPTY;
+    private ItemStack clientDopantStack = ItemStack.EMPTY;
+    private ItemStack clientOutputStack = ItemStack.EMPTY;
 
     public IndustrialArcFurnaceBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
         super(GCBlockEntityTypes.INDUSTRIAL_ARC_FURNACE, pos, state, SPEC);
@@ -376,6 +381,39 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         return this.clientHasCharge;
     }
 
+    public @NotNull ItemStack getClientBaseAStack() {
+        return this.clientBaseAStack;
+    }
+
+    public @NotNull ItemStack getClientBaseBStack() {
+        return this.clientBaseBStack;
+    }
+
+    public @NotNull ItemStack getClientDopantStack() {
+        return this.clientDopantStack;
+    }
+
+    public @NotNull ItemStack getClientOutputStack() {
+        return this.clientOutputStack;
+    }
+
+    private int computeDisplayInventoryHash() {
+        int h = 1;
+        h = 31 * h + slotSyncHash(BASE_A_SLOT);
+        h = 31 * h + slotSyncHash(BASE_B_SLOT);
+        h = 31 * h + slotSyncHash(DOPANT_SLOT);
+        h = 31 * h + slotSyncHash(OUTPUT_SLOT);
+        return h;
+    }
+
+    private int slotSyncHash(int slotIdx) {
+        ItemResourceSlot slot = this.itemStorage().slot(slotIdx);
+        if (slot.isEmpty()) {
+            return 0;
+        }
+        return System.identityHashCode(slot.getResource()) * 67 + (int) slot.getAmount();
+    }
+
     public float getClientElectrodeBlend(float partialTick) {
         return Mth.lerp(partialTick, this.prevElectrodeBlend, this.clientElectrodeBlend);
     }
@@ -449,8 +487,10 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         if (!this.activeSmelting && this.temperatureK > AMBIENT_TEMP_K) {
             this.temperatureK = Math.max(AMBIENT_TEMP_K, this.temperatureK - 4);
         }
+        int displayHash = this.computeDisplayInventoryHash();
         this.syncTicker++;
-        if (this.syncTicker >= 10) {
+        if (displayHash != this.lastDisplaySyncHash || this.syncTicker >= 10) {
+            this.lastDisplaySyncHash = displayHash;
             this.syncTicker = 0;
             this.syncToClients();
         }
@@ -509,12 +549,14 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         ItemResourceSlot slotDopant = this.itemStorage().slot(DOPANT_SLOT);
         ItemResourceSlot slotOut = this.itemStorage().slot(OUTPUT_SLOT);
 
-        slotA.extractOne();
-        if (match.consumesBaseB()) {
-            slotB.extractOne();
+        if (match.consumeFromA() > 0) {
+            slotA.extract(match.consumeFromA());
         }
-        if (match.consumesDopant()) {
-            slotDopant.extractOne();
+        if (match.consumeFromB() > 0) {
+            slotB.extract(match.consumeFromB());
+        }
+        if (match.consumeFromDopant() > 0) {
+            slotDopant.extract(match.consumeFromDopant());
         }
 
         try (Transaction tx = Transaction.openOuter()) {
@@ -528,6 +570,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         } else {
             level.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.35F, 1.5F);
         }
+        this.lastDisplaySyncHash = this.computeDisplayInventoryHash();
         this.setChanged();
         this.syncToClients();
     }
@@ -554,8 +597,9 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             @NotNull String dopantId,
             @NotNull Item outputItem,
             int outputCount,
-            boolean consumesBaseB,
-            boolean consumesDopant
+            int consumeFromA,
+            int consumeFromB,
+            int consumeFromDopant
     ) {
     }
 
@@ -581,6 +625,11 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
                 || item == GCItems.TITANIUM_INGOT;
     }
 
+    /**
+     * Resolves whether the loaded crucible slots satisfy the active {@link AlloyFormulation.Ratio}
+     * stoichiometry ({@code 80/20 = 4:1}, {@code 70/30 = 7:3}, {@code 60/40 = 3:2}) with strict 1:1
+     * base-metal conservation (zero duplication).
+     */
     public @Nullable PilotAlloyMatch resolvePilotAlloyMatch() {
         ItemResourceSlot slotA = this.itemStorage().slot(BASE_A_SLOT);
         ItemResourceSlot slotB = this.itemStorage().slot(BASE_B_SLOT);
@@ -589,73 +638,114 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             return null;
         }
         Item a = slotA.getResource();
+        if (!isCompatibleBaseMetal(a)) {
+            return null;
+        }
+        int countA = (int) slotA.getAmount();
         Item b = slotB.isEmpty() ? null : slotB.getResource();
+        int countB = slotB.isEmpty() ? 0 : (int) slotB.getAmount();
         Item d = slotDopant.isEmpty() ? null : slotDopant.getResource();
+        int countD = slotDopant.isEmpty() ? 0 : (int) slotDopant.getAmount();
 
         // Reject invalid dopants (prevents sticks/dirt triggering rare metal formulations)
         if (d != null && !isCompatibleDopant(d)) {
             return null;
         }
-        // Require either a valid second base ingot OR a valid dopant
-        if (b == null && d == null) {
+
+        int reqBase = this.ratio.baseCost();
+        int reqDopant = this.ratio.dopantCost();
+
+        // Pool matching primary metal across BASE_A + BASE_B, or accept a valid secondary dopant in BASE_B
+        int availBase;
+        int availDopant;
+        Item dopantItem;
+        boolean bIsBase = b == a;
+        boolean bIsSecondary = b != null && !bIsBase && isValidSecondaryFor(a, b);
+        if (b != null && !bIsBase && !bIsSecondary) {
             return null;
         }
 
-        // Only double output when BOTH base slots hold the SAME valid primary metal (anti-dupe invariant!)
-        boolean doubleBase = b == a;
+        if (bIsBase) {
+            availBase = countA + countB;
+            availDopant = countD;
+            dopantItem = d;
+        } else if (bIsSecondary) {
+            availBase = countA;
+            if (d != null && d != b) {
+                return null;
+            }
+            availDopant = countB + countD;
+            dopantItem = b;
+        } else {
+            availBase = countA;
+            availDopant = countD;
+            dopantItem = d;
+        }
 
-        if (a == Items.IRON_INGOT) {
-            if (b != null && b != Items.IRON_INGOT && !isCarbon(b)) {
-                return null;
-            }
-            if (isCarbon(d) || isCarbon(b) || doubleBase) {
-                boolean consumeB = doubleBase || isCarbon(b);
-                return new PilotAlloyMatch("iron", d != null ? shortItemId(d) : "carbon",
-                        GCItems.COMPRESSED_STEEL, doubleBase ? 2 : 1, consumeB, d != null);
-            }
+        if (dopantItem == null || !isDopantAllowedForBase(a, dopantItem)) {
             return null;
         }
-        if (a == Items.COPPER_INGOT) {
-            if (b != null && b != Items.COPPER_INGOT && b != GCItems.TIN_INGOT) {
-                return null;
-            }
-            if (b == GCItems.TIN_INGOT || d == GCItems.TIN_INGOT || doubleBase) {
-                boolean consumeB = doubleBase || b == GCItems.TIN_INGOT;
-                return new PilotAlloyMatch("copper", d != null ? shortItemId(d) : "tin",
-                        GCItems.COMPRESSED_BRONZE, doubleBase ? 2 : 1, consumeB, d != null);
-            }
+        if (availBase < reqBase || availDopant < reqDopant) {
             return null;
         }
-        if (a == GCItems.ALUMINUM_INGOT) {
-            if (b != null && b != GCItems.ALUMINUM_INGOT && b != Items.COPPER_INGOT) {
-                return null;
-            }
-            boolean consumeB = doubleBase || b == Items.COPPER_INGOT;
-            return new PilotAlloyMatch("aluminum", d != null ? shortItemId(d) : "silicon",
-                    GCItems.COMPRESSED_ALUMINUM, doubleBase ? 2 : 1, consumeB, d != null);
+
+        int takeA = Math.min(countA, reqBase);
+        int takeBFromBase = reqBase - takeA;
+        int takeD = Math.min(countD, reqDopant);
+        int takeBFromDopant = reqDopant - takeD;
+        int consumeB = takeBFromBase + takeBFromDopant;
+
+        String baseMetalId = baseMetalIdFor(a);
+        Item outputItem = outputItemFor(a);
+        if (baseMetalId == null || outputItem == null) {
+            return null;
         }
-        if (a == GCItems.METEORIC_IRON_INGOT) {
-            if (b != null && b != GCItems.METEORIC_IRON_INGOT) {
-                return null;
-            }
-            return new PilotAlloyMatch("meteoric_iron", d != null ? shortItemId(d) : "silicon",
-                    GCItems.COMPRESSED_METEORIC_IRON, doubleBase ? 2 : 1, doubleBase, d != null);
+        return new PilotAlloyMatch(baseMetalId, shortItemId(dopantItem), outputItem, reqBase, takeA, consumeB, takeD);
+    }
+
+    private static boolean isValidSecondaryFor(@NotNull Item base, @NotNull Item secondary) {
+        if (base == Items.IRON_INGOT) {
+            return isCarbon(secondary);
         }
-        if (a == GCItems.DESH_INGOT) {
-            if (b != null && b != GCItems.DESH_INGOT) {
-                return null;
-            }
-            return new PilotAlloyMatch("desh", d != null ? shortItemId(d) : "carbon",
-                    GCItems.COMPRESSED_DESH, doubleBase ? 2 : 1, doubleBase, d != null);
+        if (base == Items.COPPER_INGOT) {
+            return secondary == GCItems.TIN_INGOT;
         }
-        if (a == GCItems.TITANIUM_INGOT) {
-            if (b != null && b != GCItems.TITANIUM_INGOT && b != GCItems.ALUMINUM_INGOT) {
-                return null;
-            }
-            boolean consumeB = doubleBase || b == GCItems.ALUMINUM_INGOT;
-            return new PilotAlloyMatch("titanium", d != null ? shortItemId(d) : "aluminum",
-                    GCItems.COMPRESSED_TITANIUM, doubleBase ? 2 : 1, consumeB, d != null);
+        if (base == GCItems.ALUMINUM_INGOT) {
+            return secondary == Items.COPPER_INGOT || secondary == GCItems.SILICON;
         }
+        if (base == GCItems.TITANIUM_INGOT) {
+            return secondary == GCItems.ALUMINUM_INGOT;
+        }
+        return false;
+    }
+
+    private static boolean isDopantAllowedForBase(@NotNull Item base, @NotNull Item dopant) {
+        if (base == Items.IRON_INGOT) {
+            return isCarbon(dopant);
+        }
+        if (base == Items.COPPER_INGOT) {
+            return dopant == GCItems.TIN_INGOT;
+        }
+        return isCompatibleDopant(dopant);
+    }
+
+    private static @Nullable String baseMetalIdFor(@NotNull Item base) {
+        if (base == Items.IRON_INGOT) return "iron";
+        if (base == Items.COPPER_INGOT) return "copper";
+        if (base == GCItems.ALUMINUM_INGOT) return "aluminum";
+        if (base == GCItems.METEORIC_IRON_INGOT) return "meteoric_iron";
+        if (base == GCItems.DESH_INGOT) return "desh";
+        if (base == GCItems.TITANIUM_INGOT) return "titanium";
+        return null;
+    }
+
+    private static @Nullable Item outputItemFor(@NotNull Item base) {
+        if (base == Items.IRON_INGOT) return GCItems.COMPRESSED_STEEL;
+        if (base == Items.COPPER_INGOT) return GCItems.COMPRESSED_BRONZE;
+        if (base == GCItems.ALUMINUM_INGOT) return GCItems.COMPRESSED_ALUMINUM;
+        if (base == GCItems.METEORIC_IRON_INGOT) return GCItems.COMPRESSED_METEORIC_IRON;
+        if (base == GCItems.DESH_INGOT) return GCItems.COMPRESSED_DESH;
+        if (base == GCItems.TITANIUM_INGOT) return GCItems.COMPRESSED_TITANIUM;
         return null;
     }
 
@@ -836,7 +926,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         String summary = !this.clientChargeSummary.isEmpty()
                 ? this.clientChargeSummary
                 : (this.isAssembling() ? ("Stage " + this.getAssemblyStage() + "/4") : (this.leverEngaged ? "ARC READY" : "ARC STANDBY"));
-        String mode = "Mix " + this.ratio.displayLabel() + " | " + this.treatment.getSerializedName().toUpperCase();
+        String mode = "Mix " + this.ratio.displayLabel() + " (" + this.ratio.costLabel() + ") | " + this.treatment.getSerializedName().toUpperCase();
         return new VisorTelemetry(
                 "block.galacticraft.industrial_arc_furnace",
                 this.activeSmelting,
@@ -1098,7 +1188,20 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             summary = this.itemStorage().getItem(OUTPUT_SLOT).getHoverName().getString();
         }
         tag.putString("ChargeSummary", summary);
+        writeDisplaySlot(tag, "DispA", BASE_A_SLOT, registries);
+        writeDisplaySlot(tag, "DispB", BASE_B_SLOT, registries);
+        writeDisplaySlot(tag, "DispD", DOPANT_SLOT, registries);
+        writeDisplaySlot(tag, "DispOut", OUTPUT_SLOT, registries);
         return tag;
+    }
+
+    private void writeDisplaySlot(@NotNull CompoundTag tag, @NotNull String key, int slotIdx, HolderLookup.@NotNull Provider registries) {
+        if (!this.itemStorage().slot(slotIdx).isEmpty()) {
+            ItemStack stack = this.itemStorage().getItem(slotIdx);
+            if (!stack.isEmpty()) {
+                tag.put(key, stack.saveOptional(registries));
+            }
+        }
     }
 
     @Override
@@ -1161,6 +1264,18 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         }
         this.clientHasCharge = tag.getBoolean("HasCharge");
         this.clientChargeSummary = tag.getString("ChargeSummary");
+        this.clientBaseAStack = tag.contains("DispA", Tag.TAG_COMPOUND)
+                ? ItemStack.parseOptional(lookup, tag.getCompound("DispA"))
+                : ItemStack.EMPTY;
+        this.clientBaseBStack = tag.contains("DispB", Tag.TAG_COMPOUND)
+                ? ItemStack.parseOptional(lookup, tag.getCompound("DispB"))
+                : ItemStack.EMPTY;
+        this.clientDopantStack = tag.contains("DispD", Tag.TAG_COMPOUND)
+                ? ItemStack.parseOptional(lookup, tag.getCompound("DispD"))
+                : ItemStack.EMPTY;
+        this.clientOutputStack = tag.contains("DispOut", Tag.TAG_COMPOUND)
+                ? ItemStack.parseOptional(lookup, tag.getCompound("DispOut"))
+                : ItemStack.EMPTY;
 
         if (tag.contains("OriginalStates", Tag.TAG_LIST)) {
             this.savedOriginalStates.clear();

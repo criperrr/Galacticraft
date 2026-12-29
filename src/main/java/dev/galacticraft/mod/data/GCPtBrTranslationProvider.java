@@ -1203,7 +1203,7 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("subzone.galacticraft.arc_furnace.panel", "Painel de Controle");
         builder.add("subzone.galacticraft.arc_furnace.panel.hint", "Clique para abrir a GUI Industrial");
 
-        builder.add("gui.galacticraft.arc_furnace.ratio", "Liga %s");
+        builder.add("gui.galacticraft.arc_furnace.ratio", "%s");
         builder.add("gui.galacticraft.arc_furnace.arc_on", "ARCO");
         builder.add("gui.galacticraft.arc_furnace.arc_off", "DESL");
         builder.add("gui.galacticraft.arc_furnace.io_map", "Mapa I/O");
@@ -1218,7 +1218,7 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("gui.galacticraft.io_port.fluid_out", "Fluido S");
         builder.add("tooltip.galacticraft.io_port.cycle_hint", "Clique esq.: próximo | Clique dir.: anterior");
         builder.add("tooltip.galacticraft.arc_furnace.thermal", "Temperatura do Cadinho: %s K");
-        builder.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Alterna a proporção da liga (80/20, 70/30, 60/40)");
+        builder.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Mistura %s: consome %s Base + %s Dopante -> %s Ligas (clique para alternar)");
         builder.add("tooltip.galacticraft.arc_furnace.treatment_hint", "Alterna a têmpera (Padrão, Recozido -massa, Temperado +pressão)");
         builder.add("tooltip.galacticraft.arc_furnace.arc_hint", "Liga/desliga a ignição do arco elétrico");
 

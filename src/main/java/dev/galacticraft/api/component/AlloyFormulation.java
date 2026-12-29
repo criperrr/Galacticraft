@@ -103,9 +103,9 @@ public record AlloyFormulation(
     }
 
     public enum Ratio implements StringRepresentable {
-        R80_20(0, "80_20", "80/20"),
-        R70_30(1, "70_30", "70/30"),
-        R60_40(2, "60_40", "60/40");
+        R80_20(0, "80_20", "80/20", 4, 1),
+        R70_30(1, "70_30", "70/30", 7, 3),
+        R60_40(2, "60_40", "60/40", 3, 2);
 
         public static final Codec<Ratio> CODEC = StringRepresentable.fromEnum(Ratio::values);
         public static final StreamCodec<ByteBuf, Ratio> STREAM_CODEC = ByteBufCodecs.VAR_INT.map(Ratio::byIndex, Ratio::index);
@@ -113,11 +113,15 @@ public record AlloyFormulation(
         private final int index;
         private final String serializedName;
         private final String displayLabel;
+        private final int baseCost;
+        private final int dopantCost;
 
-        Ratio(int index, String serializedName, String displayLabel) {
+        Ratio(int index, String serializedName, String displayLabel, int baseCost, int dopantCost) {
             this.index = index;
             this.serializedName = serializedName;
             this.displayLabel = displayLabel;
+            this.baseCost = baseCost;
+            this.dopantCost = dopantCost;
         }
 
         public int index() {
@@ -126,6 +130,27 @@ public record AlloyFormulation(
 
         public String displayLabel() {
             return this.displayLabel;
+        }
+
+        /**
+         * Number of primary base metal ingots consumed (and alloy ingots yielded 1:1) per smelting batch.
+         */
+        public int baseCost() {
+            return this.baseCost;
+        }
+
+        /**
+         * Number of dopant items consumed per smelting batch.
+         */
+        public int dopantCost() {
+            return this.dopantCost;
+        }
+
+        /**
+         * Compact stoichiometric cost label such as {@code "4:1"}, {@code "7:3"}, or {@code "3:2"}.
+         */
+        public String costLabel() {
+            return this.baseCost + ":" + this.dopantCost;
         }
 
         public Ratio next() {
