@@ -230,7 +230,8 @@ public final class Multiblock3DRendererWidget {
 
     public int preferredHeight() {
         int legendRows = Math.max(1, (this.blockCounts.size() + 1) / 2);
-        return 146 + legendRows * 16;
+        int extra = this.page.blueprintId().isPresent() ? 20 : 0;
+        return 146 + legendRows * 16 + extra;
     }
 
     public @NotNull List<ResourceLocation> materialBlockIds() {
@@ -321,6 +322,14 @@ public final class Multiblock3DRendererWidget {
             String label = e.getValue() + "x " + block.getName().getString();
             GCGuiTheme.drawScaledText(graphics, font, Component.literal(label), lx + 15, ly + 3, 0xFFE2E8F0, 0.70F, 0, colW - 18);
             idx++;
+        }
+
+        if (this.page.blueprintId().isPresent()) {
+            int pBtnX = x + 6;
+            int pBtnY = y + h - 18;
+            int pBtnW = w - 12;
+            String btnLabel = Component.translatable("manual.galacticraft.multiblock.project_hologram").getString();
+            drawMiniButton(graphics, font, pBtnX, pBtnY, pBtnW, 14, btnLabel, mouseX, mouseY);
         }
     }
 
@@ -510,6 +519,17 @@ public final class Multiblock3DRendererWidget {
             this.pitchDeg = 26.0F;
             this.autoSpin = true;
             return true;
+        }
+        if (this.page.blueprintId().isPresent()) {
+            int pBtnX = this.lastX + 6;
+            int pBtnY = this.lastY + this.lastH - 18;
+            int pBtnW = this.lastW - 12;
+            if (inRect(mouseX, mouseY, pBtnX, pBtnY, pBtnW, 14)) {
+                dev.galacticraft.mod.client.render.multiblock.IndustrialMultiblockHologramRenderer
+                        .projectFromManual(this.page.blueprintId().get());
+                Minecraft.getInstance().setScreen(null);
+                return true;
+            }
         }
         if (inRect(mouseX, mouseY, this.lastX + 6, this.lastY + 19, this.lastW - 12, STAGE_HEIGHT)) {
             this.dragging = true;

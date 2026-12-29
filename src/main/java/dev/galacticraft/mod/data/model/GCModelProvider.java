@@ -314,6 +314,8 @@ public class GCModelProvider extends FabricModelProvider {
         this.createLandingPadTerminal(generator);
         this.createVehiclePadTerminal(generator);
         generator.createAirLikeBlock(GCBlocks.PLATFORM_PROXY, GCItems.COMPRESSED_STEEL);
+        generator.createAirLikeBlock(GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY, GCItems.COMPRESSED_STEEL);
+        this.createIndustrialMultiblockModels(generator);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_COMMAND);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_ENGINE);
         this.createModularRocketPartBlock(generator, GCBlocks.ROCKET_PART_TANK);
@@ -1144,7 +1146,7 @@ public class GCModelProvider extends FabricModelProvider {
 
         // ARMOR
         for (var item : BuiltInRegistries.ITEM.asLookup().filterElements(item -> BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(Constant.MOD_ID)).listElements().map(Holder::value).toList()) {
-            if (item == GCItems.SENSOR_GLASSES || item instanceof dev.galacticraft.mod.content.item.SpaceSuitArmorItem) {
+            if (item == GCItems.SENSOR_GLASSES || item == GCItems.AEROSPACE_VISOR || item instanceof dev.galacticraft.mod.content.item.SpaceSuitArmorItem) {
                 continue;
             }
             if (item instanceof ArmorItem armorItem) {
@@ -1153,6 +1155,7 @@ public class GCModelProvider extends FabricModelProvider {
         }
 
         generator.generateFlatItem(GCItems.SENSOR_GLASSES, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.AEROSPACE_VISOR, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.EVA_RCS_TANK, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.INFINITE_RCS_TANK, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.NITROGEN_TANK, ModelTemplates.FLAT_ITEM);
@@ -1874,6 +1877,58 @@ public class GCModelProvider extends FabricModelProvider {
                         .with(BlockModelGenerators.createHorizontalFacingDispatch())
         );
         generator.delegateItemModel(GCBlocks.METEOR_DEFLECTOR, idleModel);
+    }
+
+    private void createIndustrialMultiblockModels(BlockModelGenerators generator) {
+        // 7 shared structural & I/O port blocks using native 16x16 machine_v5 textures
+        createV5CubeBlock(generator, GCBlocks.AEROSPACE_CHASSIS, "aerospace_chassis");
+        createV5CubeBlock(generator, GCBlocks.HEAVY_ENGINEERING_BLOCK, "heavy_engineering_block");
+        createV5CubeBlock(generator, GCBlocks.UNIVERSAL_IO_PORT, "universal_io_port");
+        createV5CubeBlock(generator, GCBlocks.ENERGY_IO_PORT, "energy_io_port");
+        createV5CubeBlock(generator, GCBlocks.FLUID_IO_PORT, "fluid_io_port");
+        createV5CubeBlock(generator, GCBlocks.ITEM_IO_PORT, "item_io_port");
+        createV5CubeBlock(generator, GCBlocks.REINFORCED_CHAMBER_GLASS, "reinforced_chamber_glass");
+
+        // 5 universal category Core blocks (oriented front face + clean steel casing)
+        createV5CoreBlock(generator, GCBlocks.METALLURGY_CORE, "core_metallurgy");
+        createV5CoreBlock(generator, GCBlocks.CHEMISTRY_CORE, "core_chemistry");
+        createV5CoreBlock(generator, GCBlocks.MACHINING_CORE, "core_machining");
+        createV5CoreBlock(generator, GCBlocks.PROPULSION_CORE, "core_propulsion");
+        createV5CoreBlock(generator, GCBlocks.SCIENCE_CORE, "core_science");
+
+        // Pilot 3x2x2 Industrial Arc Furnace formed master (assembling vs static v5 model)
+        ResourceLocation assembledModel = Constant.id("block/machine_v5/industrial_arc_furnace");
+        ResourceLocation assemblingModel = Constant.id("block/machine_v5/industrial_arc_furnace_assembling");
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(GCBlocks.INDUSTRIAL_ARC_FURNACE)
+                        .with(PropertyDispatch.property(dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock.ASSEMBLING)
+                                .select(false, Variant.variant().with(VariantProperties.MODEL, assembledModel))
+                                .select(true, Variant.variant().with(VariantProperties.MODEL, assemblingModel)))
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
+    }
+
+    private static void createV5CubeBlock(BlockModelGenerators generator, Block block, String texName) {
+        ResourceLocation tex = Constant.id("block/machine_v5/" + texName);
+        ResourceLocation modelId = ModelTemplates.CUBE_ALL.create(block, TextureMapping.cube(tex), generator.modelOutput);
+        generator.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block, modelId));
+        generator.delegateItemModel(block, modelId);
+    }
+
+    private static void createV5CoreBlock(BlockModelGenerators generator, Block block, String frontTexName) {
+        ResourceLocation front = Constant.id("block/machine_v5/" + frontTexName);
+        ResourceLocation side = Constant.id("block/machine_v5/aerospace_chassis");
+        ResourceLocation top = Constant.id("block/machine_v5/industrial_steel");
+        TextureMapping mapping = new TextureMapping()
+                .put(TextureSlot.FRONT, front)
+                .put(TextureSlot.SIDE, side)
+                .put(TextureSlot.TOP, top);
+        ResourceLocation modelId = ModelTemplates.CUBE_ORIENTABLE.create(block, mapping, generator.modelOutput);
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(block, Variant.variant().with(VariantProperties.MODEL, modelId))
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
+        generator.delegateItemModel(block, modelId);
     }
 
     private void generateAliasedFlatItem(ItemModelGenerators generator, Item item, ResourceLocation texture) {

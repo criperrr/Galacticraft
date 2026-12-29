@@ -99,6 +99,9 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     protected static final int UPG_DRAWER_HEIGHT = 122;
     protected static final int MNT_DRAWER_WIDTH = 104;
     protected static final int MNT_DRAWER_HEIGHT = 126;
+    protected static final int FLOORPLAN_DRAWER_WIDTH = 92;
+    protected static final int FLOORPLAN_DRAWER_HEIGHT = 112;
+    private boolean floorPlanIoDrawerOpen = false;
 
     // Exact MachineLib internal control positions so checkConfigurationPanelClick and handleSlotHighlight match 1:1
     private static final int REDSTONE_IGNORE_X = 14;
@@ -286,6 +289,50 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
      * Renders machine-specific OLED displays, focal hardware sprites, animated pipes, and kinematics.
      * Mounted slots are drawn automatically right after this hook so items sit cleanly above the hardware.
      */
+    /**
+     * Opt-in switch for the Design System v5 ({@code <= 256x220}, 9-slice dual Industrial/Aerospace theme).
+     * Defaults to {@code false} so legacy v4 screens remain untouched until their scheduled overhaul phase.
+     */
+    protected boolean useV5DesignSystem() {
+        return false;
+    }
+
+    protected GCGuiTheme.Theme getV5Theme() {
+        return GCGuiTheme.Theme.AEROSPACE;
+    }
+
+    /**
+     * When non-null, replaces the legacy 1x1 6-face {@code Tab.CONFIGURATION} panel with a retractable
+     * right-side multiblock floor-plan I/O drawer displaying numbered world ports.
+     */
+    protected @Nullable dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
+        return null;
+    }
+
+    protected int getMultiblockIoPortMask() {
+        return ~0;
+    }
+
+    protected void onMultiblockIoPortClicked(int portNumber) {
+    }
+
+    protected boolean isMultiblockIoDrawerOpen() {
+        return this.floorPlanIoDrawerOpen;
+    }
+
+    protected void toggleMultiblockIoDrawer() {
+        this.floorPlanIoDrawerOpen = !this.floorPlanIoDrawerOpen;
+        if (this.floorPlanIoDrawerOpen) {
+            if (Tab.STATS.isOpen()) {
+                Tab.STATS.toggle();
+            }
+            if (Tab.SECURITY.isOpen()) {
+                Tab.SECURITY.toggle();
+            }
+            this.upgradeDrawerOpen = false;
+        }
+    }
+
     protected abstract void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds);
 
     @Override
@@ -293,8 +340,15 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         float animSeconds = GCGuiAnimator.getCalmSeconds(this.minecraft != null ? this.minecraft.level : null, delta);
         this.lastAnimSeconds = animSeconds;
 
-        // 1. Brushed titanium aerospace chassis
-        GCGuiTheme.drawChassis(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+        boolean v5 = this.useV5DesignSystem();
+        GCGuiTheme.Theme v5Theme = this.getV5Theme();
+
+        // 1. Chassis (v5 9-slice Dual Theme OR legacy v4 brushed titanium)
+        if (v5) {
+            GCGuiTheme.drawV5NineSlicePanel(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, v5Theme);
+        } else {
+            GCGuiTheme.drawChassis(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+        }
 
         // 2. Recessed player inventory tray detected from live player inventory slots
         int invX = -1;
@@ -307,17 +361,29 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
             }
         }
         if (invX >= 0) {
-            GCGuiTheme.drawInventoryTray(graphics, this.leftPos + invX, this.topPos + invY);
+            if (v5) {
+                GCGuiTheme.drawV5RecessedTray(graphics, this.leftPos + invX - 4, this.topPos + invY - 4, 9 * 18 + 8, 76 + 8, v5Theme, false);
+            } else {
+                GCGuiTheme.drawInventoryTray(graphics, this.leftPos + invX, this.topPos + invY);
+            }
         }
 
         // 3. Draw standard (non-mounted) slot wells behind hardware layer
         for (Slot slot : this.menu.slots) {
             if (slot.container == this.menu.playerInventory) {
                 boolean hovered = mouseIn(mouseX, mouseY, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 18, 18);
-                GCGuiTheme.drawSlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, GCGuiTheme.SlotRole.GENERIC, hovered);
+                if (v5) {
+                    GCGuiTheme.drawV5SlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, GCGuiTheme.SlotRole.GENERIC, hovered, v5Theme);
+                } else {
+                    GCGuiTheme.drawSlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, GCGuiTheme.SlotRole.GENERIC, hovered);
+                }
             } else if (!this.isSlotMounted(slot)) {
                 boolean hovered = mouseIn(mouseX, mouseY, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 18, 18);
-                GCGuiTheme.drawSlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, this.getSlotRole(slot), hovered);
+                if (v5) {
+                    GCGuiTheme.drawV5SlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, this.getSlotRole(slot), hovered, v5Theme);
+                } else {
+                    GCGuiTheme.drawSlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, this.getSlotRole(slot), hovered);
+                }
             }
         }
 
@@ -328,7 +394,11 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         for (Slot slot : this.menu.slots) {
             if (slot.container != this.menu.playerInventory && this.isSlotMounted(slot)) {
                 boolean hovered = mouseIn(mouseX, mouseY, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 18, 18);
-                GCGuiTheme.drawMountedSlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, this.getSlotRole(slot), hovered);
+                if (v5) {
+                    GCGuiTheme.drawV5SlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, this.getSlotRole(slot), hovered, v5Theme);
+                } else {
+                    GCGuiTheme.drawMountedSlotWell(graphics, this.leftPos + slot.x, this.topPos + slot.y, this.getSlotRole(slot), hovered);
+                }
             }
         }
     }
@@ -336,8 +406,9 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     @Override
     protected void drawTitle(@NotNull GuiGraphics graphics) {
         // Header breathing LED at top-left inside dark header bar (local coords)
-        GCGuiTheme.drawStatusLed(graphics, 8, 6, this.getStatusLedColor(), this.lastAnimSeconds);
-        graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, GCGuiTheme.TEXT_PRIMARY, false);
+        GCGuiTheme.drawStatusLed(graphics, 8, this.useV5DesignSystem() ? 8 : 6, this.getStatusLedColor(), this.lastAnimSeconds);
+        int titleColor = this.useV5DesignSystem() ? this.getV5Theme().headerText : GCGuiTheme.TEXT_PRIMARY;
+        graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, titleColor, false);
     }
 
     @Override
@@ -587,8 +658,15 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         int leftY = this.topPos + SPACING;
         int rightY = this.topPos + SPACING;
 
-        // Draw 4 restyled MachineLib side tabs / drawer frames
+        // Draw 4 restyled MachineLib side tabs / drawer frames (suppressing 1x1 Tab.CONFIGURATION on multiblocks)
+        dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint multiblockBp = this.getMultiblockIoBlueprint();
+        if (multiblockBp != null && Tab.CONFIGURATION.isOpen()) {
+            Tab.CONFIGURATION.toggle();
+        }
         for (Tab tab : Tab.values()) {
+            if (multiblockBp != null && tab == Tab.CONFIGURATION) {
+                continue;
+            }
             boolean open = tab.isOpen();
             int w = open ? PANEL_WIDTH : TAB_WIDTH;
             int h = open ? PANEL_HEIGHT : TAB_HEIGHT;
@@ -615,6 +693,19 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         } else {
             this.drawAerospaceTabShell(graphics, rightX, upgY, TAB_WIDTH, TAB_HEIGHT, false, false, GCGuiTheme.AMBER_HOT);
             GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TAB_UPGRADE, rightX + 6, upgY + 6, 10, 10);
+        }
+
+        // Draw Multiblock Retractable Floor-Plan I/O Drawer cleanly below UPG on Right Rail
+        if (multiblockBp != null) {
+            int fpY = upgY + (this.upgradeDrawerOpen ? UPG_DRAWER_HEIGHT : TAB_HEIGHT) + SPACING;
+            if (this.floorPlanIoDrawerOpen) {
+                GCGuiTheme.drawV5FloorPlanDrawer(
+                        graphics, this.font, rightX, fpY, FLOORPLAN_DRAWER_WIDTH, FLOORPLAN_DRAWER_HEIGHT,
+                        multiblockBp, this.getMultiblockIoPortMask(), mouseX, mouseY, this.getV5Theme());
+            } else {
+                this.drawAerospaceTabShell(graphics, rightX, fpY, TAB_WIDTH, TAB_HEIGHT, false, false, this.getV5Theme().primaryAccent);
+                GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.TAB_IO, rightX + 6, fpY + 6, 10, 10);
+            }
         }
 
         // Draw Left-Rail Maintenance (MNT) Tab / Interactive Component Drawer (zero impact on center 54 OLED layouts!)
@@ -1026,10 +1117,50 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
             }
         }
 
+        // Multiblock Retractable Floor-Plan I/O Drawer clicks (right rail, below UPG)
+        dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint multiblockBp = this.getMultiblockIoBlueprint();
+        if (multiblockBp != null) {
+            int fpY = upgY + (this.upgradeDrawerOpen ? UPG_DRAWER_HEIGHT : TAB_HEIGHT) + SPACING;
+            if (this.floorPlanIoDrawerOpen) {
+                if (mouseIn(mouseX, mouseY, rightX, fpY, FLOORPLAN_DRAWER_WIDTH, 18)) {
+                    this.floorPlanIoDrawerOpen = false;
+                    this.playButtonSound();
+                    return true;
+                }
+                if (mouseIn(mouseX, mouseY, rightX, fpY, FLOORPLAN_DRAWER_WIDTH, FLOORPLAN_DRAWER_HEIGHT)) {
+                    int cellSize = Math.min(20, Math.max(12, (FLOORPLAN_DRAWER_WIDTH - 16) / Math.max(1, multiblockBp.sizeX())));
+                    int gridW = multiblockBp.sizeX() * cellSize;
+                    int offsetX = rightX + 8 + ((FLOORPLAN_DRAWER_WIDTH - 16) - gridW) / 2;
+                    int gridY = fpY + 24;
+                    for (var port : multiblockBp.ioPorts()) {
+                        int cx = offsetX + port.localX() * cellSize;
+                        int cy = gridY + port.localZ() * cellSize;
+                        if (mouseIn(mouseX, mouseY, cx, cy, cellSize, cellSize)) {
+                            this.onMultiblockIoPortClicked(port.portNumber());
+                            this.playButtonSound();
+                            return true;
+                        }
+                    }
+                    return true;
+                }
+            } else if (mouseIn(mouseX, mouseY, rightX, fpY, TAB_WIDTH, TAB_HEIGHT)) {
+                this.toggleMultiblockIoDrawer();
+                this.playButtonSound();
+                return true;
+            }
+        }
+
         boolean wasSecurityOpen = Tab.SECURITY.isOpen();
         boolean handled = super.checkConfigurationPanelClick(mouseX, mouseY, button);
+        if (multiblockBp != null && Tab.CONFIGURATION.isOpen()) {
+            Tab.CONFIGURATION.toggle();
+        }
         if (Tab.STATS.isOpen() || Tab.SECURITY.isOpen()) {
             this.upgradeDrawerOpen = false;
+            this.floorPlanIoDrawerOpen = false;
+        }
+        if (this.upgradeDrawerOpen) {
+            this.floorPlanIoDrawerOpen = false;
         }
         if (Tab.REDSTONE.isOpen() || Tab.CONFIGURATION.isOpen()) {
             this.maintenanceDrawerOpen = false;
@@ -1133,6 +1264,15 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                 this.upgradeDrawerOpen ? UPG_DRAWER_WIDTH : TAB_WIDTH,
                 this.upgradeDrawerOpen ? UPG_DRAWER_HEIGHT : TAB_HEIGHT
         ));
+        if (this.getMultiblockIoBlueprint() != null) {
+            int fpY = upgY + (this.upgradeDrawerOpen ? UPG_DRAWER_HEIGHT : TAB_HEIGHT) + SPACING;
+            areas.add(new Rect2i(
+                    rightX,
+                    fpY,
+                    this.floorPlanIoDrawerOpen ? FLOORPLAN_DRAWER_WIDTH : TAB_WIDTH,
+                    this.floorPlanIoDrawerOpen ? FLOORPLAN_DRAWER_HEIGHT : TAB_HEIGHT
+            ));
+        }
         MachineMaintenanceSnapshot maintSnap = this.getMaintenanceSnapshot();
         if (this.showMaintenanceSideTab() && maintSnap.supported()) {
             int mntY = this.getMaintenanceTabY();

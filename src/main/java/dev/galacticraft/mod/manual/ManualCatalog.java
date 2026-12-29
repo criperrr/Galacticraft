@@ -926,6 +926,53 @@ public final class ManualCatalog {
         ));
 
         list.add(new ManualEntry(
+                Constant.id("industrial_arc_furnace_3d"),
+                ManualTab.MACHINES, 1, 35,
+                "manual.galacticraft.entry.industrial_arc_furnace.title",
+                Constant.id("metallurgy_core"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(
+                        Constant.id("metallurgy_core"),
+                        Constant.id("aerospace_chassis"),
+                        Constant.id("heavy_engineering_block"),
+                        Constant.id("universal_io_port"),
+                        Constant.id("reinforced_chamber_glass"),
+                        Constant.id("aerospace_visor")
+                ),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.industrial_arc_furnace.mb_title",
+                                "manual.galacticraft.entry.industrial_arc_furnace.caption",
+                                List.of(
+                                        List.of("HMI", "IHI"),
+                                        List.of("CGC", "CHC")
+                                ),
+                                orderedPalette(
+                                        "M", Constant.id("metallurgy_core"),
+                                        "H", Constant.id("heavy_engineering_block"),
+                                        "C", Constant.id("aerospace_chassis"),
+                                        "I", Constant.id("universal_io_port"),
+                                        "G", Constant.id("reinforced_chamber_glass")
+                                ),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.industrial_arc_furnace.h1",
+                                "manual.galacticraft.entry.industrial_arc_furnace.body1",
+                                "tip",
+                                "manual.galacticraft.entry.industrial_arc_furnace.tip1",
+                                List.of(
+                                        Constant.id("metallurgy_core"),
+                                        Constant.id("standard_wrench"),
+                                        Constant.id("aerospace_visor")
+                                ),
+                                List.of()
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
                 ENTRY_MACHINE_FABRICATOR,
                 ManualTab.MACHINES, 1, 38,
                 "manual.galacticraft.entry.circuit_fabricator.title",

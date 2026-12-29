@@ -31,6 +31,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Polymorphic data-driven page blocks for {@link ManualEntry}, dispatched via {@code Codec.dispatch("type", ...)}.
@@ -184,13 +185,24 @@ public sealed interface ManualPage permits
             @NotNull String titleKey,
             @NotNull String captionKey,
             @NotNull List<List<String>> layers,
-            @NotNull Map<String, ResourceLocation> palette
+            @NotNull Map<String, ResourceLocation> palette,
+            @NotNull Optional<ResourceLocation> blueprintId
     ) implements ManualPage {
+        public Multiblock3DPage(
+                @NotNull String titleKey,
+                @NotNull String captionKey,
+                @NotNull List<List<String>> layers,
+                @NotNull Map<String, ResourceLocation> palette
+        ) {
+            this(titleKey, captionKey, layers, palette, Optional.empty());
+        }
+
         public static final MapCodec<Multiblock3DPage> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Codec.STRING.fieldOf("title").forGetter(Multiblock3DPage::titleKey),
                 Codec.STRING.optionalFieldOf("caption", "").forGetter(Multiblock3DPage::captionKey),
                 Codec.STRING.listOf().listOf().fieldOf("layers").forGetter(Multiblock3DPage::layers),
-                Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).fieldOf("palette").forGetter(Multiblock3DPage::palette)
+                Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).fieldOf("palette").forGetter(Multiblock3DPage::palette),
+                ResourceLocation.CODEC.optionalFieldOf("blueprint_id").forGetter(Multiblock3DPage::blueprintId)
         ).apply(instance, Multiblock3DPage::new));
 
         @Override

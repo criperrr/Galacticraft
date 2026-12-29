@@ -253,8 +253,10 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             context.popTransform();
         }
 
-        // Phase B: Dynamic per-BlockPos MachineLib IOConfig flush port overlays
-        if (state.getBlock() instanceof MachineBlock && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+        // Phase B: Dynamic per-BlockPos MachineLib IOConfig flush port overlays (skip on IE multiblocks with physical world I/O ports)
+        if (state.getBlock() instanceof MachineBlock
+                && !(state.getBlock() instanceof dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock)
+                && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
             Object data = blockView.getBlockEntityRenderData(pos);
             if (data instanceof MachineRenderData renderData) {
                 IOConfig config = renderData.getIOConfig();
@@ -294,7 +296,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             return true;
         }
         String path = sprite.contents().name().getPath();
-        if (!path.startsWith(MACHINE_V4_PREFIX)) {
+        if (!path.startsWith(MACHINE_V4_PREFIX) && !path.startsWith("block/machine_v5/")) {
             return true;
         }
         boolean isGlass = path.contains("_glass");

@@ -54,6 +54,7 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.ELECTRIC_COMPRESSOR,
             GCBlockEntityTypes.ELECTRIC_FURNACE,
             GCBlockEntityTypes.ELECTRIC_ARC_FURNACE,
+            GCBlockEntityTypes.INDUSTRIAL_ARC_FURNACE,
             GCBlockEntityTypes.REFINERY,
             GCBlockEntityTypes.REGOLITH_THERMAL_DESORBER,
             GCBlockEntityTypes.ISOTOPIC_CENTRIFUGE,
@@ -135,15 +136,15 @@ public class GCApiLookupProviders {
         ItemStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
             MultiVoxelMaster master = MultiblockLinkManager.getMaster(world, pos);
             return master != null ? master.getProxyItemStorage(pos, direction) : null;
-        }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS);
+        }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS, GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY);
         FluidStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
             MultiVoxelMaster master = MultiblockLinkManager.getMaster(world, pos);
             return master != null ? master.getProxyFluidStorage(pos, direction) : null;
-        }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS);
+        }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS, GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY);
         EnergyStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
             MultiVoxelMaster master = MultiblockLinkManager.getMaster(world, pos);
             return master != null ? master.getProxyEnergyStorage(pos, direction) : null;
-        }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS);
+        }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS, GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY);
 
         // Zero direct pipe/cable inputs on Hangar/Landing Terminals:
         // Resources enter via color-coded lateral perimeter ports (PLATFORM_PROXY / REINFORCED_LAUNCH_PAD)

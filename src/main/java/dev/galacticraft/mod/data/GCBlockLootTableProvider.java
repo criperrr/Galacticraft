@@ -509,6 +509,18 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.ENERGY_STORAGE_MODULE);
         this.dropSelf(GCBlocks.ELECTRIC_FURNACE);
         this.dropSelf(GCBlocks.ELECTRIC_ARC_FURNACE);
+        this.dropSelf(GCBlocks.METALLURGY_CORE);
+        this.dropSelf(GCBlocks.CHEMISTRY_CORE);
+        this.dropSelf(GCBlocks.MACHINING_CORE);
+        this.dropSelf(GCBlocks.PROPULSION_CORE);
+        this.dropSelf(GCBlocks.SCIENCE_CORE);
+        this.dropSelf(GCBlocks.AEROSPACE_CHASSIS);
+        this.dropSelf(GCBlocks.HEAVY_ENGINEERING_BLOCK);
+        this.dropSelf(GCBlocks.UNIVERSAL_IO_PORT);
+        this.dropSelf(GCBlocks.ENERGY_IO_PORT);
+        this.dropSelf(GCBlocks.FLUID_IO_PORT);
+        this.dropSelf(GCBlocks.ITEM_IO_PORT);
+        this.dropSelf(GCBlocks.REINFORCED_CHAMBER_GLASS);
         this.dropSelf(GCBlocks.REFINERY);
         this.dropSelf(GCBlocks.REGOLITH_THERMAL_DESORBER);
         this.dropSelf(GCBlocks.ISOTOPIC_CENTRIFUGE);

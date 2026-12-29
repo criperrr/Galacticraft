@@ -1142,6 +1142,84 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("tooltip.galacticraft.campus_lab_kit.build_time", "Tempo base de obra: %ss (escala pela dificuldade)");
         builder.add("tooltip.galacticraft.campus_lab_kit.non_blocking", "Interdita apenas o Lab — rampa central liberada");
 
+        // Fase 1B: Visor Aeroespacial, Multiblocos IE & Forno de Arco Industrial (3x2x2)
+        builder.add("item.galacticraft.aerospace_visor", "Visor Aeroespacial");
+        builder.add("tooltip.galacticraft.aerospace_visor.hud", "Exibe HUD diegético com telemetria e ações de sub-zonas 3D.");
+        builder.add("tooltip.galacticraft.aerospace_visor.suit_integrated", "Equipe no elmo ou Acessórios (integrado automaticamente aos Capacetes Espaciais).");
+
+        builder.add("block.galacticraft.metallurgy_core", "Núcleo de Metalurgia");
+        builder.add("block.galacticraft.chemistry_core", "Núcleo de Química");
+        builder.add("block.galacticraft.machining_core", "Núcleo de Usinagem");
+        builder.add("block.galacticraft.propulsion_core", "Núcleo de Propulsão");
+        builder.add("block.galacticraft.science_core", "Núcleo de Ciência e R&D");
+        builder.add("block.galacticraft.aerospace_chassis", "Chassi Aeroespacial");
+        builder.add("block.galacticraft.heavy_engineering_block", "Bloco de Engenharia Pesada");
+        builder.add("block.galacticraft.universal_io_port", "Porta I/O Universal");
+        builder.add("block.galacticraft.energy_io_port", "Porta I/O de Energia");
+        builder.add("block.galacticraft.fluid_io_port", "Porta I/O de Fluido");
+        builder.add("block.galacticraft.item_io_port", "Porta I/O de Itens");
+        builder.add("block.galacticraft.reinforced_chamber_glass", "Vidro de Câmara Reforçada");
+        builder.add("block.galacticraft.industrial_arc_furnace", "Forno de Arco Industrial");
+        builder.add("block.galacticraft.industrial_multiblock_proxy", "Estrutura de Multibloco Industrial");
+
+        builder.add("tooltip.galacticraft.core.wrench_hint", "Clique direito com a Chave Padrão após montar para iniciar a construção.");
+        builder.add("tooltip.galacticraft.hold_shift_multiblocks", "Segure [Shift] para listar os multiblocos desta categoria.");
+        builder.add("tooltip.galacticraft.core.metallurgy.list", "Multiblocos: Forno de Arco Industrial (3x2x2), Infusor a Vácuo, Autoclave, Dessorção de Regolito");
+        builder.add("tooltip.galacticraft.core.chemistry.list", "Multiblocos: Refinaria de Destilação, Planta Criogênica, Reator Sabatier, Lixiviação Química");
+        builder.add("tooltip.galacticraft.core.machining.list", "Multiblocos: Torno CNC Aeroespacial, Bancada de Foguetes, Baia de Veículos");
+        builder.add("tooltip.galacticraft.core.propulsion.list", "Multiblocos: Bancada de Teste Estático da Base");
+        builder.add("tooltip.galacticraft.core.science.list", "Multiblocos: Terminal R&D, Antena Data Link, Câmara Zero-G Orbital");
+
+        builder.add("tooltip.galacticraft.structural.chassis", "Estrutura modular compartilhada para multiblocos industriais.");
+        builder.add("tooltip.galacticraft.structural.heavy_engineering", "Bloco pesado de transformadores e transmissão industrial.");
+        builder.add("tooltip.galacticraft.structural.universal_io", "Porta I/O Universal (aceita em Fácil e Normal).");
+        builder.add("tooltip.galacticraft.structural.energy_io", "Porta Dedicada de Energia (exigida em Hardcore).");
+        builder.add("tooltip.galacticraft.structural.fluid_io", "Porta Dedicada de Fluido (exigida em Hardcore).");
+        builder.add("tooltip.galacticraft.structural.item_io", "Porta Dedicada de Itens (exigida em Hardcore).");
+        builder.add("tooltip.galacticraft.structural.chamber_glass", "Vidro borossilicato reforçado para câmaras industriais.");
+
+        builder.add("alloy.galacticraft.treatment.none", "Padrão");
+        builder.add("alloy.galacticraft.treatment.annealed", "Recozido");
+        builder.add("alloy.galacticraft.treatment.tempered", "Temperado");
+        builder.add("alloy.galacticraft.treatment.refractory", "Refratário");
+        builder.add("tooltip.galacticraft.alloy_formulation.summary", "Formulação da Liga: %s | %s");
+        builder.add("tooltip.galacticraft.alloy_formulation.stats", "Massa %s%% | Pressão %s%% | Térmico +%s K");
+
+        builder.add("subzone.galacticraft.arc_furnace.crucible", "Cadinho");
+        builder.add("subzone.galacticraft.arc_furnace.crucible.hint", "Clique com metal/dopante para carregar ou mão vazia p/ retirar");
+        builder.add("subzone.galacticraft.arc_furnace.lever", "Alavanca de Arco");
+        builder.add("subzone.galacticraft.arc_furnace.lever.hint", "Clique para ligar/desligar a ignição do arco");
+        builder.add("subzone.galacticraft.arc_furnace.quench", "Gaveta de Têmpera");
+        builder.add("subzone.galacticraft.arc_furnace.quench.hint", "Clique para alternar Recozido / Temperado");
+        builder.add("subzone.galacticraft.arc_furnace.panel", "Painel de Controle");
+        builder.add("subzone.galacticraft.arc_furnace.panel.hint", "Clique para abrir a GUI Industrial");
+
+        builder.add("gui.galacticraft.arc_furnace.ratio", "Liga %s");
+        builder.add("gui.galacticraft.arc_furnace.arc_on", "ARCO");
+        builder.add("gui.galacticraft.arc_furnace.arc_off", "DESL");
+        builder.add("gui.galacticraft.arc_furnace.io_map", "Mapa I/O");
+        builder.add("gui.galacticraft.io_floorplan.title", "Planta I/O");
+        builder.add("gui.galacticraft.io_port.energy", "Energia");
+        builder.add("gui.galacticraft.io_port.item_in", "Entrada");
+        builder.add("gui.galacticraft.io_port.item_out", "Saída");
+        builder.add("tooltip.galacticraft.arc_furnace.thermal", "Temperatura do Cadinho: %s K");
+        builder.add("tooltip.galacticraft.arc_furnace.ratio_hint", "Alterna a proporção da liga (80/20, 70/30, 60/40)");
+        builder.add("tooltip.galacticraft.arc_furnace.treatment_hint", "Alterna a têmpera (Padrão, Recozido -massa, Temperado +pressão)");
+        builder.add("tooltip.galacticraft.arc_furnace.arc_hint", "Liga/desliga a ignição do arco (espelha a alavanca física 3D)");
+
+        builder.add("manual.galacticraft.multiblock.project_hologram", "Projetar Holograma no Mundo");
+        builder.add("message.galacticraft.hologram.projected", "Holograma projetado: %s (DataPad: ancorar / Shift: camada | Criativo Shift+Chave: montar)");
+        builder.add("message.galacticraft.hologram.anchored", "Holograma de multibloco ancorado em %s");
+        builder.add("message.galacticraft.hologram.layer", "Camada do holograma %s / %s");
+        builder.add("message.galacticraft.hologram.cleared", "Holograma de multibloco removido");
+
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.title", "Forno de Arco Industrial (3x2x2)");
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.mb_title", "Forno de Arco Industrial 3x2x2");
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.caption", "Clique direito no Núcleo de Metalurgia com a Chave Padrão para montar em 4 etapas.");
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.h1", "Sub-Zonas 3D e Formulação de Ligas");
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Encaixe metais base e dopantes direto no cadinho frontal, acione a Alavanca de Arco à esquerda, alterne Recozido ou Temperado na gaveta à direita ou abra o Painel de Controle. Use o Visor Aeroespacial (ou Capacete Espacial) para ver a telemetria diegética.");
+        builder.add("manual.galacticraft.entry.industrial_arc_furnace.tip1", "No modo Hardcore, substitua as Portas I/O Universais por Portas Dedicadas de Energia (#1) e Itens (#2/#3) antes da montagem.");
+
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);
     }
