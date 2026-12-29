@@ -251,22 +251,29 @@ public final class IndustrialMultiblockRegistry {
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, shape101));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, port3Output, shape201));
 
-        // Layer Y = 1 (Top 3x2) — fitted to low console hood, blast shield, electrode gantry, and side drum
+        // Layer Y = 1 (Top 3x2) — fitted to low console hood, blast shield, electrode gantry, oil conservator and side drum
         VoxelShape shape010 = Shapes.or(
                 Block.box(1.4, 0.0, 3.6, 10.5, 7.0, 16.0),
+                Block.box(2.4, 7.0, 5.2, 4.6, 8.5, 7.4),
                 Block.box(14.2, 9.0, 3.0, 16.0, 11.0, 16.0),
+                Block.box(15.2, 11.0, 3.2, 16.0, 12.4, 4.6),
                 Block.box(11.8, 6.5, 15.5, 13.8, 14.4, 16.0)
         );
         VoxelShape shape110 = Shapes.or(
-                Block.box(0.4, 3.2, 2.2, 15.6, 9.2, 3.4),
+                Block.box(0.0, 3.2, 2.2, 16.0, 9.2, 3.4),
                 Block.box(0.0, 9.0, 3.0, 16.0, 11.0, 4.8),
-                Block.box(2.2, 10.0, 5.8, 5.8, 14.4, 16.0),
-                Block.box(6.2, 10.0, 7.8, 9.8, 14.4, 16.0),
-                Block.box(10.2, 10.0, 5.8, 13.8, 14.4, 16.0)
+                Block.box(0.0, 11.0, 3.2, 0.8, 12.4, 4.6),
+                Block.box(15.2, 11.0, 3.2, 16.0, 12.4, 4.6),
+                Block.box(2.2, 9.5, 5.5, 5.8, 14.4, 16.0),
+                Block.box(6.2, 9.5, 7.7, 9.8, 14.4, 16.0),
+                Block.box(10.2, 9.5, 5.5, 13.8, 14.4, 16.0)
         );
         VoxelShape shape210 = Shapes.or(
                 Block.box(0.0, 9.0, 3.0, 1.8, 11.0, 16.0),
+                Block.box(0.0, 11.0, 3.2, 0.8, 12.4, 4.6),
                 Block.box(4.6, 0.0, 9.6, 13.0, 7.9, 16.0),
+                Block.box(7.3, 2.5, 8.6, 10.3, 5.5, 9.6),
+                Block.box(12.6, 1.6, 14.6, 13.7, 6.4, 16.0),
                 Block.box(7.4, 7.9, 14.1, 10.2, 10.0, 16.0)
         );
         VoxelShape shape011 = Shapes.or(
@@ -281,9 +288,10 @@ public final class IndustrialMultiblockRegistry {
                 Block.box(2.8, 11.0, 0.0, 13.2, 14.4, 1.8),
                 Block.box(0.0, 0.0, 6.0, 16.0, 7.2, 13.5),
                 Block.box(0.5, 0.0, 13.5, 15.5, 4.0, 15.6),
-                Block.box(2.5, 7.2, 5.6, 5.5, 13.8, 11.5),
-                Block.box(6.5, 7.2, 5.6, 9.5, 13.8, 11.5),
-                Block.box(10.5, 7.2, 5.6, 13.5, 13.8, 11.5)
+                Block.box(1.4, 7.2, 11.9, 14.6, 10.4, 14.3),
+                Block.box(2.2, 7.2, 5.6, 5.8, 13.8, 11.8),
+                Block.box(6.2, 7.2, 5.6, 9.8, 13.8, 11.8),
+                Block.box(10.2, 7.2, 5.6, 13.8, 13.8, 11.8)
         );
         VoxelShape shape211 = Shapes.or(
                 Block.box(0.0, 0.0, 1.4, 4.8, 16.0, 6.0),

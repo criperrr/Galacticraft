@@ -186,6 +186,11 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
         emitBox(poseStack, iron, 0.44F, 1.02F - electrodeDrop - jitter, 0.53F, 0.56F, 1.64F - electrodeDrop, 0.65F, light, overlay, 255, 255, 255, 255);
         emitBox(poseStack, iron, 0.69F, 1.04F - electrodeDrop + jitter, 0.41F, 0.81F, 1.64F - electrodeDrop, 0.53F, light, overlay, 255, 255, 255, 255);
 
+        // 1b. Machined mid-joint graphite electrode coupler collars riding midway down each column
+        emitBox(poseStack, iron, 0.175F, 1.24F - electrodeDrop + jitter, 0.395F, 0.325F, 1.29F - electrodeDrop + jitter, 0.545F, light, overlay, 215, 225, 235, 255);
+        emitBox(poseStack, iron, 0.425F, 1.24F - electrodeDrop - jitter, 0.515F, 0.575F, 1.29F - electrodeDrop - jitter, 0.665F, light, overlay, 215, 225, 235, 255);
+        emitBox(poseStack, iron, 0.675F, 1.24F - electrodeDrop + jitter, 0.395F, 0.825F, 1.29F - electrodeDrop + jitter, 0.545F, light, overlay, 215, 225, 235, 255);
+
         // 2. Water-cooled copper electrode clamp rings riding along with the descending electrodes
         VertexConsumer copper = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX_COPPER));
         emitBox(poseStack, copper, 0.16F, 1.48F - electrodeDrop, 0.38F, 0.34F, 1.56F - electrodeDrop, 0.56F, light, overlay, 255, 255, 255, 255);
@@ -201,13 +206,34 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
         int beaconLight = (smelting || leverOn) ? LightTexture.FULL_BRIGHT : light;
         emitBox(poseStack, beacon, -0.82F, 1.24F, 0.235F, -0.43F, 1.31F, 0.262F, beaconLight, overlay, br, bg, bb, 255);
 
-        // 4. Incandescent Molten Alloy Bath & White-Hot Electrode Tips inside the open refractory crucible
+        // 3b. Active safety strobe pulse halo on switchgear roof beacon & twin visor warning lamps
+        if (smelting) {
+            float strobe = 0.62F + 0.38F * Mth.sin(phase * 11.0F);
+            int sr = (int) (255 * strobe);
+            int sg = (int) (185 * strobe);
+            int sb = (int) (45 * strobe);
+            emitBox(poseStack, beacon, -0.825F, 1.47F, 0.35F, -0.738F, 1.535F, 0.438F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
+            emitBox(poseStack, beacon, -0.036F, 1.715F, 0.215F, 0.036F, 1.78F, 0.273F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
+            emitBox(poseStack, beacon, 0.964F, 1.715F, 0.215F, 1.036F, 1.78F, 0.273F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
+        }
+
+        // 4. Incandescent Molten Alloy Bath & Multi-Stage Thermal Electrode Tips inside the open refractory crucible
         if (smelting || be.isClientHasCharge()) {
             float bathY = smelting ? 0.64F + Mth.sin(phase * 3.0F) * 0.014F : 0.55F;
             int glowLight = smelting ? LightTexture.FULL_BRIGHT : light;
             emitBox(poseStack, beacon, 0.11F, 0.48F, 0.36F, 0.89F, bathY, 1.01F, glowLight, overlay, 255, 255, 255, 255);
             if (smelting) {
-                // Glowing incandescent tips at the bottom of the 3 graphite electrodes
+                // Bright central molten convection core ripple
+                emitBox(poseStack, beacon, 0.22F, bathY, 0.44F, 0.78F, bathY + 0.014F, 0.86F,
+                        LightTexture.FULL_BRIGHT, overlay, 255, 245, 200, 255);
+                // Warm orange-red thermal glow transition band above each white-hot electrode tip
+                emitBox(poseStack, beacon, 0.186F, 1.06F - electrodeDrop + jitter, 0.406F, 0.314F, 1.13F - electrodeDrop + jitter, 0.534F,
+                        LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
+                emitBox(poseStack, beacon, 0.436F, 1.04F - electrodeDrop - jitter, 0.526F, 0.564F, 1.11F - electrodeDrop - jitter, 0.654F,
+                        LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
+                emitBox(poseStack, beacon, 0.686F, 1.06F - electrodeDrop + jitter, 0.406F, 0.814F, 1.13F - electrodeDrop + jitter, 0.534F,
+                        LightTexture.FULL_BRIGHT, overlay, 245, 118, 42, 255);
+                // Glowing white-hot incandescent tips at the bottom of the 3 graphite electrodes
                 emitBox(poseStack, beacon, 0.185F, 0.98F - electrodeDrop + jitter, 0.405F, 0.315F, 1.06F - electrodeDrop + jitter, 0.535F,
                         LightTexture.FULL_BRIGHT, overlay, 255, 240, 190, 255);
                 emitBox(poseStack, beacon, 0.435F, 0.96F - electrodeDrop - jitter, 0.525F, 0.565F, 1.04F - electrodeDrop - jitter, 0.655F,
