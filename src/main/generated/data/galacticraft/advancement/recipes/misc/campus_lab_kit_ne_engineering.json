@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_environmental_test_chamber": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:environmental_test_chamber"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:campus_lab_kit_ne_engineering"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_environmental_test_chamber"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:campus_lab_kit_ne_engineering"
+    ]
+  }
+}

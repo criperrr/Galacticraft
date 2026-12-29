@@ -116,6 +116,9 @@ public final class PlatformCollisionRegistry {
     public record CampusLabIoPortSpec(String portType, BlockPos localPos, Direction localOutwardFacing) {
     }
 
+    public record ResolvedCampusLabIoPort(CampusLabType lab, CampusLabIoPortSpec spec) {
+    }
+
     public record CampusLabDoorSpec(
             String id,
             List<CollisionVoxel> closedVoxels,
@@ -189,6 +192,7 @@ public final class PlatformCollisionRegistry {
             List<CampusLabWorkbenchZone> workbenches,
             Long2ObjectOpenHashMap<CampusLabWorkbenchType> workbenchByVoxel,
             List<CampusLabIoPortSpec> ioPorts,
+            Long2ObjectOpenHashMap<CampusLabIoPortSpec> ioPortByVoxel,
             List<CampusLabDoorSpec> doors,
             Long2ObjectOpenHashMap<CampusLabDoorSpec> doorButtonByVoxel,
             List<LightVoxel> lights,
@@ -208,6 +212,7 @@ public final class PlatformCollisionRegistry {
                     List.of(),
                     new Long2ObjectOpenHashMap<>(0),
                     List.of(),
+                    new Long2ObjectOpenHashMap<>(0),
                     List.of(),
                     new Long2ObjectOpenHashMap<>(0),
                     List.of(),
@@ -1286,6 +1291,33 @@ public final class PlatformCollisionRegistry {
         return null;
     }
 
+    /**
+     * Resolves whether {@code proxyPos} is one of the 12 external wall I/O ports
+     * ({@code energy}, {@code fluid}, {@code item}) belonging to an operational Campus Lab.
+     */
+    public static @Nullable ResolvedCampusLabIoPort resolveCampusLabIoPort(
+            Direction facing,
+            BlockPos padCenter,
+            BlockPos proxyPos,
+            int activeLabMask
+    ) {
+        if (padCenter == null || proxyPos == null || activeLabMask == 0) {
+            return null;
+        }
+        long localKey = toLocalKey(facing, padCenter, proxyPos);
+        for (CampusLabType lab : CampusLabType.values()) {
+            if (!lab.isActiveIn(activeLabMask)) {
+                continue;
+            }
+            CampusLabCollisionMap map = getCampusLab(lab);
+            CampusLabIoPortSpec direct = map.ioPortByVoxel().get(localKey);
+            if (direct != null) {
+                return new ResolvedCampusLabIoPort(lab, direct);
+            }
+        }
+        return null;
+    }
+
     private static long toLocalKey(@Nullable Direction facing, BlockPos padCenter, BlockPos worldPos) {
         int dx = worldPos.getX() - padCenter.getX();
         int dy = worldPos.getY() - padCenter.getY();
@@ -1762,6 +1794,7 @@ public final class PlatformCollisionRegistry {
                 }
 
                 List<CampusLabIoPortSpec> ioPorts = new ArrayList<>();
+                Long2ObjectOpenHashMap<CampusLabIoPortSpec> ioPortByVoxel = new Long2ObjectOpenHashMap<>();
                 if (root.has("io_ports") && root.get("io_ports").isJsonArray()) {
                     for (JsonElement elem : root.getAsJsonArray("io_ports")) {
                         JsonObject pObj = elem.getAsJsonObject();
@@ -1771,11 +1804,10 @@ public final class PlatformCollisionRegistry {
                         }
                         String pType = pObj.has("type") ? pObj.get("type").getAsString() : "energy";
                         Direction facing = parseHorizontalDirection(pObj.has("facing") ? pObj.get("facing").getAsString() : "north");
-                        ioPorts.add(new CampusLabIoPortSpec(
-                                pType,
-                                new BlockPos(posArr.get(0).getAsInt(), posArr.get(1).getAsInt(), posArr.get(2).getAsInt()),
-                                facing
-                        ));
+                        BlockPos localPortPos = new BlockPos(posArr.get(0).getAsInt(), posArr.get(1).getAsInt(), posArr.get(2).getAsInt());
+                        CampusLabIoPortSpec portSpec = new CampusLabIoPortSpec(pType, localPortPos, facing);
+                        ioPorts.add(portSpec);
+                        ioPortByVoxel.putIfAbsent(localPortPos.asLong(), portSpec);
                     }
                 }
 
@@ -1860,6 +1892,7 @@ public final class PlatformCollisionRegistry {
                         List.copyOf(workbenches),
                         wbByVoxel,
                         List.copyOf(ioPorts),
+                        ioPortByVoxel,
                         List.copyOf(doors),
                         doorButtonByVoxel,
                         lightList,

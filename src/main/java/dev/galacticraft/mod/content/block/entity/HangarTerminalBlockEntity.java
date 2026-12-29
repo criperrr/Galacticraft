@@ -187,6 +187,8 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private static final String TAG_DETECTED_PAD_SPAN = "DetectedPadSpan";
     private static final String TAG_INSTALLED_UPGRADE_MASK = "InstalledUpgradeMask";
     private static final String TAG_INSTALLED_CAMPUS_LAB_MASK = "InstalledCampusLabMask";
+    private static final String TAG_CAMPUS_LAB_SLOTS = "CampusLabSlots";
+    private static final String TAG_CAMPUS_LAB_BUFFERS = "CampusLabBuffers";
     private static final String TAG_CLEANROOM_DOOR_OPEN = "CleanroomDoorOpen";
     private static final String TAG_LIGHTING_ZONE_MASK = "LightingZoneMask";
     private static final String TAG_LIGHTING_AUTO_NIGHT = "LightingAutoNight";
@@ -261,6 +263,26 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     private int detectedPadSpan = 0;
     private int installedUpgradeMask = 0;
     private int installedCampusLabMask = 0;
+    private final dev.galacticraft.mod.content.block.platform.CampusLabSlotState[] campusLabSlots = createCampusLabSlots();
+    private final dev.galacticraft.mod.content.block.platform.CampusLabBufferState[] campusLabBuffers = createCampusLabBuffers(this::setChanged);
+
+    private static dev.galacticraft.mod.content.block.platform.CampusLabSlotState[] createCampusLabSlots() {
+        dev.galacticraft.mod.content.block.platform.CampusLabSlotState[] arr =
+                new dev.galacticraft.mod.content.block.platform.CampusLabSlotState[dev.galacticraft.mod.content.block.platform.CampusLabType.values().length];
+        for (int i = 0; i < arr.length; i++) {
+            arr[i] = new dev.galacticraft.mod.content.block.platform.CampusLabSlotState();
+        }
+        return arr;
+    }
+
+    private static dev.galacticraft.mod.content.block.platform.CampusLabBufferState[] createCampusLabBuffers(Runnable onChange) {
+        dev.galacticraft.mod.content.block.platform.CampusLabBufferState[] arr =
+                new dev.galacticraft.mod.content.block.platform.CampusLabBufferState[dev.galacticraft.mod.content.block.platform.CampusLabType.values().length];
+        for (int i = 0; i < arr.length; i++) {
+            arr[i] = new dev.galacticraft.mod.content.block.platform.CampusLabBufferState(onChange);
+        }
+        return arr;
+    }
     private boolean cleanroomDoorOpen = false;
     private float cleanroomDoorOpenProgress = 0.0F;
     private float cleanroomDoorPrevOpen = 0.0F;
@@ -3161,6 +3183,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             terminal.tickTelemetryForecast(serverLevel);
         }
         terminal.tickUpgradeConstruction(level);
+        terminal.tickCampusLabConstruction(level);
         terminal.tickPlatformEnergyTransfer(level);
         terminal.tickProgressiveAssembly(level);
         terminal.tickLaunchSequence(level);
@@ -5991,6 +6014,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.activeDoorProxies.clear();
             this.installedUpgradeMask = 0;
             this.installedCampusLabMask = 0;
+            for (var labSlot : this.campusLabSlots) {
+                labSlot.clear();
+            }
+            for (var labBuf : this.campusLabBuffers) {
+                labBuf.clear();
+            }
             this.cleanroomDoorOpen = false;
             this.cleanroomDoorOpenProgress = 0.0F;
             this.cleanroomDoorPrevOpen = 0.0F;
@@ -6071,6 +6100,7 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.cancelProgressiveAssembly(null);
             this.unbindAssembledRocket();
             this.dropAllUpgradeItems();
+            this.dropAllCampusLabKitsAndBuffers();
 
             List<BlockPos> toClear = !this.activeProxies.isEmpty()
                     ? new ArrayList<>(this.activeProxies)
@@ -6133,6 +6163,12 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
             this.upgradeSlots.clear();
             this.installedUpgradeMask = 0;
             this.installedCampusLabMask = 0;
+            for (var labSlot : this.campusLabSlots) {
+                labSlot.clear();
+            }
+            for (var labBuf : this.campusLabBuffers) {
+                labBuf.clear();
+            }
             this.cleanroomDoorOpen = false;
             this.cleanroomDoorOpenProgress = 0.0F;
             this.cleanroomDoorPrevOpen = 0.0F;
@@ -6209,6 +6245,25 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         return this.installedCampusLabMask;
     }
 
+    public dev.galacticraft.mod.content.block.platform.CampusLabSlotState getCampusLabSlot(
+            dev.galacticraft.mod.content.block.platform.CampusLabType lab
+    ) {
+        return this.campusLabSlots[lab.index()];
+    }
+
+    public dev.galacticraft.mod.content.block.platform.CampusLabBufferState getCampusLabBuffer(
+            dev.galacticraft.mod.content.block.platform.CampusLabType lab
+    ) {
+        return this.campusLabBuffers[lab.index()];
+    }
+
+    public boolean isCampusLabUnderWork(dev.galacticraft.mod.content.block.platform.CampusLabType lab) {
+        return this.platformType == PlatformType.VERTICAL
+                && this.platformSize == PlatformSize.SIZE_11X11
+                && lab != null
+                && this.campusLabSlots[lab.index()].isWorkInProgress();
+    }
+
     public boolean isCampusLabInstalled(dev.galacticraft.mod.content.block.platform.CampusLabType lab) {
         return this.platformType == PlatformType.VERTICAL
                 && this.platformSize == PlatformSize.SIZE_11X11
@@ -6217,10 +6272,251 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
     }
 
     /**
+     * Starts constructing an endgame Campus Lab from the player's inventory kit on a formed
+     * {@code vertical_11x11} platform. Lab construction (120s base scaled by difficulty) only
+     * interdicts that specific Lab and NEVER blocks central pad rocket launches.
+     */
+    public boolean tryInstallCampusLabFromInventory(ServerPlayer player, int invSlot) {
+        if (player == null || this.level == null || this.level.isClientSide) {
+            return false;
+        }
+        if (invSlot < 0 || invSlot >= player.getInventory().getContainerSize()) {
+            return false;
+        }
+        ItemStack stack = player.getInventory().getItem(invSlot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof dev.galacticraft.mod.content.item.CampusLabKitItem kitItem)) {
+            return false;
+        }
+        return this.tryInstallCampusLab(kitItem.getLabType(), stack, player);
+    }
+
+    public boolean tryInstallCampusLab(
+            dev.galacticraft.mod.content.block.platform.CampusLabType lab,
+            ItemStack stack,
+            @Nullable ServerPlayer player
+    ) {
+        if (this.level == null || this.level.isClientSide || lab == null || stack.isEmpty()
+                || !(stack.getItem() instanceof dev.galacticraft.mod.content.item.CampusLabKitItem kitItem)
+                || kitItem.getLabType() != lab) {
+            return false;
+        }
+        if (!this.formed || this.tearingDown || this.platformType != PlatformType.VERTICAL || this.platformSize != PlatformSize.SIZE_11X11) {
+            this.notifyUpgradeOperator(player, "Campus Labs exigem plataforma Vertical 11x11 formada.", true);
+            return false;
+        }
+        dev.galacticraft.mod.content.block.platform.CampusLabSlotState slot = this.campusLabSlots[lab.index()];
+        if (!slot.isEmpty()) {
+            this.notifyUpgradeOperator(player, "Este Campus Lab já está instalado ou em obra.", true);
+            return false;
+        }
+
+        boolean creative = player != null && player.isCreative();
+        GCModDifficulty difficulty = this.level instanceof ServerLevel sl
+                ? DifficultyProfileSavedData.get(sl).getDifficulty()
+                : GCModDifficulty.NORMAL;
+        int buildTicks = dev.galacticraft.mod.content.item.CampusLabKitItem.scaledConstructionTicks(difficulty, creative);
+        if (!creative) {
+            stack.shrink(1);
+        }
+
+        if (buildTicks <= 0) {
+            slot.setInstalled();
+            this.applyCampusLabMaskWithoutSlotReset(this.installedCampusLabMask | lab.bitMask());
+            this.level.playSound(null, this.campusLabWorldCenter(lab), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.1F);
+            this.notifyUpgradeOperator(player, "Campus Lab " + lab.bayId().toUpperCase(java.util.Locale.ROOT) + " concluído instantaneamente.", false);
+        } else {
+            slot.beginInstall(buildTicks);
+            this.level.playSound(null, this.campusLabWorldCenter(lab), SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 1.0F, 0.95F);
+            this.notifyUpgradeOperator(
+                    player,
+                    "Obra do Campus Lab " + lab.bayId().toUpperCase(java.util.Locale.ROOT) + " iniciada (" + (buildTicks / 20) + "s · rampa central liberada).",
+                    false
+            );
+            this.setChanged();
+            this.sync();
+        }
+        return true;
+    }
+
+    public boolean tryRemoveOrCancelCampusLab(
+            dev.galacticraft.mod.content.block.platform.CampusLabType lab,
+            @Nullable ServerPlayer player
+    ) {
+        if (this.level == null || this.level.isClientSide || lab == null || !this.formed || this.tearingDown) {
+            return false;
+        }
+        if (this.platformType != PlatformType.VERTICAL || this.platformSize != PlatformSize.SIZE_11X11) {
+            return false;
+        }
+        dev.galacticraft.mod.content.block.platform.CampusLabSlotState slot = this.campusLabSlots[lab.index()];
+        if (slot.isEmpty()) {
+            return false;
+        }
+        BlockPos labCenter = this.campusLabWorldCenter(lab);
+
+        if (slot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.INSTALLING) {
+            slot.clear();
+            this.giveOrDropCampusLabKit(lab, player, labCenter);
+            this.level.playSound(null, labCenter, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 0.95F);
+            this.notifyUpgradeOperator(player, "Obra do Lab cancelada; kit devolvido.", false);
+            this.setChanged();
+            this.sync();
+            return true;
+        }
+
+        if (slot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.REMOVING) {
+            slot.restoreInstalled();
+            this.applyCampusLabMaskWithoutSlotReset(this.installedCampusLabMask | lab.bitMask());
+            this.level.playSound(null, labCenter, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.85F, 1.05F);
+            this.notifyUpgradeOperator(player, "Desmontagem do Lab cancelada; instalação reativada.", false);
+            return true;
+        }
+
+        boolean creative = player != null && player.isCreative();
+        GCModDifficulty difficulty = this.level instanceof ServerLevel sl
+                ? DifficultyProfileSavedData.get(sl).getDifficulty()
+                : GCModDifficulty.NORMAL;
+        int removeTicks = dev.galacticraft.mod.content.item.CampusLabKitItem.scaledConstructionTicks(difficulty, creative);
+        // Interdict only this Lab immediately (remove proxies while keeping central pad open)
+        this.applyCampusLabMaskWithoutSlotReset(this.installedCampusLabMask & ~lab.bitMask());
+        if (removeTicks <= 0) {
+            slot.clear();
+            this.campusLabBuffers[lab.index()].dropItems(this.level, labCenter);
+            this.campusLabBuffers[lab.index()].clear();
+            this.giveOrDropCampusLabKit(lab, player, labCenter);
+            this.level.playSound(null, labCenter, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 1.0F);
+            this.notifyUpgradeOperator(player, "Campus Lab removido.", false);
+            this.setChanged();
+            this.sync();
+            return true;
+        }
+
+        slot.beginRemove(removeTicks);
+        this.level.playSound(null, labCenter, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.95F, 0.9F);
+        this.notifyUpgradeOperator(
+                player,
+                "Desmontagem do Lab iniciada (" + (removeTicks / 20) + "s · rampa central liberada).",
+                false
+        );
+        this.setChanged();
+        this.sync();
+        return true;
+    }
+
+    private void tickCampusLabConstruction(Level level) {
+        if (!this.formed || this.platformType != PlatformType.VERTICAL || this.platformSize != PlatformSize.SIZE_11X11) {
+            return;
+        }
+        boolean anyWork = false;
+        boolean changed = false;
+        boolean periodicSync = (level.getGameTime() % 5L) == 0L;
+
+        for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+            dev.galacticraft.mod.content.block.platform.CampusLabSlotState slot = this.campusLabSlots[lab.index()];
+            if (!slot.isWorkInProgress()) {
+                continue;
+            }
+            anyWork = true;
+            BlockPos labCenter = this.campusLabWorldCenter(lab);
+            if (level instanceof ServerLevel sl && (level.getGameTime() % 8L) == 0L) {
+                float rawFrac = slot.workFraction();
+                boolean removing = slot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.REMOVING;
+                float buildFrac = removing ? (1.0F - rawFrac) : rawFrac;
+                float activeY = labCenter.getY() + 0.5F + 5.8F * net.minecraft.util.Mth.clamp(buildFrac / 0.90F, 0.0F, 1.0F);
+                double angle = (level.getGameTime() * 0.35) + lab.index() * 1.57;
+                double sx = labCenter.getX() + 0.5 + Math.cos(angle) * 3.8;
+                double sz = labCenter.getZ() + 0.5 + Math.sin(angle) * 3.8;
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, sx, activeY, sz, 7, 0.45, 0.25, 0.45, 0.06);
+                sl.sendParticles(ParticleTypes.SMALL_FLAME, sx, activeY, sz, 2, 0.2, 0.15, 0.2, 0.015);
+            }
+            if (slot.tickWork()) {
+                if (slot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.INSTALLING) {
+                    slot.setInstalled();
+                    this.applyCampusLabMaskWithoutSlotReset(this.installedCampusLabMask | lab.bitMask());
+                    level.playSound(null, labCenter, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.15F);
+                } else if (slot.workState() == dev.galacticraft.mod.content.block.platform.CampusLabSlotState.WorkState.REMOVING) {
+                    slot.clear();
+                    this.campusLabBuffers[lab.index()].dropItems(level, labCenter);
+                    this.campusLabBuffers[lab.index()].clear();
+                    this.giveOrDropCampusLabKit(lab, null, labCenter);
+                    level.playSound(null, labCenter, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.9F, 0.95F);
+                }
+                changed = true;
+            }
+        }
+        if (changed || (anyWork && periodicSync)) {
+            this.setChanged();
+            this.sync();
+        }
+    }
+
+    private BlockPos campusLabWorldCenter(dev.galacticraft.mod.content.block.platform.CampusLabType lab) {
+        BlockPos padCenter = this.getPadCenterPos();
+        if (padCenter == null) {
+            return this.worldPosition;
+        }
+        PlatformCollisionRegistry.CampusLabPlacement p = PlatformCollisionRegistry.getCampusLab(lab).placement();
+        BlockPos local = new BlockPos(
+                (int) Math.round(p.originX()),
+                (int) Math.round(p.originY() + 1.0),
+                (int) Math.round(p.originZ())
+        );
+        return PlatformBlueprint.toWorldPos(padCenter, this.getFacing(), local);
+    }
+
+    private void giveOrDropCampusLabKit(
+            dev.galacticraft.mod.content.block.platform.CampusLabType lab,
+            @Nullable ServerPlayer player,
+            BlockPos dropPos
+    ) {
+        ItemStack kit = new ItemStack(dev.galacticraft.mod.content.item.GCItems.getCampusLabKitItem(lab));
+        if (player != null) {
+            if (!player.getInventory().add(kit)) {
+                player.drop(kit, false);
+            }
+        } else if (this.level != null) {
+            Containers.dropItemStack(this.level, dropPos.getX() + 0.5, dropPos.getY() + 0.5, dropPos.getZ() + 0.5, kit);
+        }
+    }
+
+    private void dropAllCampusLabKitsAndBuffers() {
+        if (this.level == null || this.level.isClientSide) {
+            return;
+        }
+        for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+            dev.galacticraft.mod.content.block.platform.CampusLabSlotState slot = this.campusLabSlots[lab.index()];
+            BlockPos dropPos = this.campusLabWorldCenter(lab);
+            if (!slot.isEmpty()) {
+                this.giveOrDropCampusLabKit(lab, null, dropPos);
+            }
+            slot.clear();
+            this.campusLabBuffers[lab.index()].dropItems(this.level, dropPos);
+            this.campusLabBuffers[lab.index()].clear();
+        }
+    }
+
+    /**
      * Installs or removes one or more endgame Campus Labs on a formed {@code vertical_11x11}
-     * platform, updating collision/workbench proxies and syncing the bitmask to clients.
+     * platform immediately (admin / instant path), updating slot state, proxies, and client sync.
      */
     public boolean setInstalledCampusLabMask(int targetMask) {
+        int nextMask = targetMask & dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK;
+        boolean ok = this.applyCampusLabMaskWithoutSlotReset(nextMask);
+        if (ok) {
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (lab.isActiveIn(nextMask)) {
+                    this.campusLabSlots[lab.index()].setInstalled();
+                } else {
+                    this.campusLabSlots[lab.index()].clear();
+                }
+            }
+            this.setChanged();
+            this.sync();
+        }
+        return ok;
+    }
+
+    private boolean applyCampusLabMaskWithoutSlotReset(int targetMask) {
         if (!this.formed
                 || this.tearingDown
                 || this.platformType != PlatformType.VERTICAL
@@ -6256,18 +6552,31 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                 for (PlatformCollisionRegistry.CollisionVoxel voxel : PlatformCollisionRegistry.getCampusLab(lab).voxels()) {
                     keepPositions.add(PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable());
                 }
+                for (PlatformCollisionRegistry.CampusLabIoPortSpec port : PlatformCollisionRegistry.getCampusLab(lab).ioPorts()) {
+                    keepPositions.add(PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos()).immutable());
+                }
             }
             Set<BlockPos> activeProxySet = new HashSet<>(this.activeProxies);
             List<BlockPos> toRemove = new ArrayList<>();
+            List<BlockPos> removedIoPorts = new ArrayList<>();
             for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
                 if (!lab.isActiveIn(removedMask)) {
                     continue;
                 }
-                for (PlatformCollisionRegistry.CollisionVoxel voxel : PlatformCollisionRegistry.getCampusLab(lab).voxels()) {
+                PlatformCollisionRegistry.CampusLabCollisionMap labMap = PlatformCollisionRegistry.getCampusLab(lab);
+                for (PlatformCollisionRegistry.CollisionVoxel voxel : labMap.voxels()) {
                     BlockPos worldPos = PlatformBlueprint.toWorldPos(padCenter, facing, voxel.localPos()).immutable();
                     if (activeProxySet.contains(worldPos) && !keepPositions.contains(worldPos)) {
                         toRemove.add(worldPos);
                         activeProxySet.remove(worldPos);
+                    }
+                }
+                for (PlatformCollisionRegistry.CampusLabIoPortSpec port : labMap.ioPorts()) {
+                    BlockPos portWorldPos = PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos()).immutable();
+                    removedIoPorts.add(portWorldPos);
+                    if (activeProxySet.contains(portWorldPos) && !keepPositions.contains(portWorldPos)) {
+                        toRemove.add(portWorldPos);
+                        activeProxySet.remove(portWorldPos);
                     }
                 }
             }
@@ -6279,6 +6588,11 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                     if (this.level.isInWorldBounds(pos) && this.level.getBlockState(pos).getBlock() instanceof PlatformProxyBlock) {
                         this.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
+                }
+            }
+            for (BlockPos portPos : removedIoPorts) {
+                if (this.level.isInWorldBounds(portPos)) {
+                    this.level.updateNeighborsAt(portPos, Blocks.AIR);
                 }
             }
         }
@@ -6326,9 +6640,37 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
                     placedProxySet.add(proxyPos);
                     newlyAdded.add(proxyPos);
                 }
+                // Guarantee every external wall I/O port has a linked proxy so cables/pipes/hoppers always connect
+                for (PlatformCollisionRegistry.CampusLabIoPortSpec port : PlatformCollisionRegistry.getCampusLab(lab).ioPorts()) {
+                    BlockPos portWorldPos = PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos()).immutable();
+                    if (!placedProxySet.contains(portWorldPos)
+                            && !portWorldPos.equals(this.worldPosition)
+                            && !socketWorldSet.contains(portWorldPos)
+                            && this.level.isInWorldBounds(portWorldPos)) {
+                        BlockState existing = this.level.getBlockState(portWorldPos);
+                        if (existing.isAir() || existing.canBeReplaced() || existing.getBlock() instanceof PlatformProxyBlock) {
+                            this.level.setBlock(portWorldPos, proxyBase, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                            this.activeProxies.add(portWorldPos);
+                            placedProxySet.add(portWorldPos);
+                            newlyAdded.add(portWorldPos);
+                        }
+                    }
+                }
             }
             if (!newlyAdded.isEmpty()) {
                 MultiblockLinkManager.linkAll(this.level, newlyAdded, this.worldPosition);
+            }
+            // Notify neighbors around external I/O ports so adjacent cables/pipes auto-connect immediately
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (!lab.isActiveIn(addedMask)) {
+                    continue;
+                }
+                for (PlatformCollisionRegistry.CampusLabIoPortSpec port : PlatformCollisionRegistry.getCampusLab(lab).ioPorts()) {
+                    BlockPos portWorldPos = PlatformBlueprint.toWorldPos(padCenter, facing, port.localPos()).immutable();
+                    if (this.level.isInWorldBounds(portWorldPos)) {
+                        this.level.updateNeighborsAt(portWorldPos, GCBlocks.PLATFORM_PROXY);
+                    }
+                }
             }
         }
 
@@ -6877,20 +7219,28 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (port != null && port.portType() == PlatformIoPortType.CARGO) {
             return this.rocketCargoStorage;
         }
+        PlatformCollisionRegistry.ResolvedCampusLabIoPort labPort = this.resolveActiveCampusLabIoPort(proxyPos);
+        if (labPort != null && "item".equals(labPort.spec().portType())) {
+            return this.campusLabBuffers[labPort.lab().index()].itemStorage();
+        }
         return null;
     }
 
     @Override
     public @Nullable Storage<FluidVariant> getProxyFluidStorage(BlockPos proxyPos, @Nullable Direction side) {
         PlatformBlueprint.IoPort port = this.getIoPortAt(proxyPos);
-        if (port == null) {
-            return null;
+        if (port != null) {
+            return switch (port.portType()) {
+                case WATER -> this.getWaterDelugeStorage();
+                case PROPELLANT -> this.getPlatformPropellantFluidStorage();
+                default -> null;
+            };
         }
-        return switch (port.portType()) {
-            case WATER -> this.getWaterDelugeStorage();
-            case PROPELLANT -> this.getPlatformPropellantFluidStorage();
-            default -> null;
-        };
+        PlatformCollisionRegistry.ResolvedCampusLabIoPort labPort = this.resolveActiveCampusLabIoPort(proxyPos);
+        if (labPort != null && "fluid".equals(labPort.spec().portType())) {
+            return this.campusLabBuffers[labPort.lab().index()].fluidStorage();
+        }
+        return null;
     }
 
     @Override
@@ -6899,7 +7249,27 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         if (port != null && port.portType() == PlatformIoPortType.ENERGY) {
             return this.getPlatformOrRocketEnergyStorage();
         }
+        PlatformCollisionRegistry.ResolvedCampusLabIoPort labPort = this.resolveActiveCampusLabIoPort(proxyPos);
+        if (labPort != null && "energy".equals(labPort.spec().portType())) {
+            return this.campusLabBuffers[labPort.lab().index()].energyStorage();
+        }
         return null;
+    }
+
+    private @Nullable PlatformCollisionRegistry.ResolvedCampusLabIoPort resolveActiveCampusLabIoPort(@Nullable BlockPos proxyPos) {
+        if (!this.formed
+                || proxyPos == null
+                || this.platformType != PlatformType.VERTICAL
+                || this.platformSize != PlatformSize.SIZE_11X11
+                || this.installedCampusLabMask == 0) {
+            return null;
+        }
+        return PlatformCollisionRegistry.resolveCampusLabIoPort(
+                this.getFacing(),
+                this.getPadCenterPos(),
+                proxyPos,
+                this.installedCampusLabMask
+        );
     }
 
     @Override
@@ -7032,6 +7402,16 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         tag.putInt(TAG_DETECTED_PAD_SPAN, this.detectedPadSpan);
         tag.putInt(TAG_INSTALLED_UPGRADE_MASK, this.installedUpgradeMask);
         tag.putInt(TAG_INSTALLED_CAMPUS_LAB_MASK, this.installedCampusLabMask);
+        ListTag labSlotList = new ListTag();
+        for (var labSlot : this.campusLabSlots) {
+            labSlotList.add(labSlot.save());
+        }
+        tag.put(TAG_CAMPUS_LAB_SLOTS, labSlotList);
+        ListTag labBufList = new ListTag();
+        for (var labBuf : this.campusLabBuffers) {
+            labBufList.add(labBuf.save(registries));
+        }
+        tag.put(TAG_CAMPUS_LAB_BUFFERS, labBufList);
         if (this.cleanroomDoorOpen) {
             tag.putBoolean(TAG_CLEANROOM_DOOR_OPEN, true);
         }
@@ -7275,6 +7655,38 @@ public class HangarTerminalBlockEntity extends BlockEntity implements PlatformCo
         this.installedCampusLabMask = tag.contains(TAG_INSTALLED_CAMPUS_LAB_MASK, Tag.TAG_INT)
                 ? (tag.getInt(TAG_INSTALLED_CAMPUS_LAB_MASK) & dev.galacticraft.mod.content.block.platform.CampusLabType.ALL_MASK)
                 : 0;
+        if (tag.contains(TAG_CAMPUS_LAB_SLOTS, Tag.TAG_LIST)) {
+            ListTag labSlotList = tag.getList(TAG_CAMPUS_LAB_SLOTS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < this.campusLabSlots.length; i++) {
+                if (i < labSlotList.size()) {
+                    this.campusLabSlots[i].load(labSlotList.getCompound(i));
+                } else {
+                    this.campusLabSlots[i].clear();
+                }
+            }
+        } else {
+            for (dev.galacticraft.mod.content.block.platform.CampusLabType lab : dev.galacticraft.mod.content.block.platform.CampusLabType.values()) {
+                if (lab.isActiveIn(this.installedCampusLabMask)) {
+                    this.campusLabSlots[lab.index()].setInstalled();
+                } else {
+                    this.campusLabSlots[lab.index()].clear();
+                }
+            }
+        }
+        if (tag.contains(TAG_CAMPUS_LAB_BUFFERS, Tag.TAG_LIST)) {
+            ListTag labBufList = tag.getList(TAG_CAMPUS_LAB_BUFFERS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < this.campusLabBuffers.length; i++) {
+                if (i < labBufList.size()) {
+                    this.campusLabBuffers[i].load(labBufList.getCompound(i), registries);
+                } else {
+                    this.campusLabBuffers[i].clear();
+                }
+            }
+        } else {
+            for (var labBuf : this.campusLabBuffers) {
+                labBuf.clear();
+            }
+        }
         this.cleanroomDoorOpen = tag.getBoolean(TAG_CLEANROOM_DOOR_OPEN);
         this.lightingZoneMask = tag.contains(TAG_LIGHTING_ZONE_MASK, Tag.TAG_INT)
                 ? (tag.getInt(TAG_LIGHTING_ZONE_MASK) & dev.galacticraft.mod.content.block.platform.PlatformLightingZone.ALL_MASK)

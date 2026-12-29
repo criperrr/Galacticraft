@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "galacticraft:environmental_test_chamber"
+    },
+    "H": {
+      "item": "galacticraft:reinforced_launch_pad"
+    },
+    "N": {
+      "item": "galacticraft:compressed_niobium"
+    },
+    "T": {
+      "item": "galacticraft:compressed_titanium"
+    },
+    "W": {
+      "item": "galacticraft:advanced_wafer"
+    }
+  },
+  "pattern": [
+    "TWT",
+    "NBN",
+    "HHH"
+  ],
+  "result": {
+    "count": 1,
+    "id": "galacticraft:campus_lab_kit_ne_engineering"
+  }
+}

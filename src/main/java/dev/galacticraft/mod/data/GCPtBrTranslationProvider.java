@@ -1133,6 +1133,15 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("commands.galacticraft.admin.platform.lab_removed", "Upgrade de Laboratório de Campus removido: %s");
         builder.add("commands.galacticraft.admin.platform.lab_status", "Laboratórios de Campus instalados: %s (%s/%s)");
 
+        // Kits dos Campus Labs (Infraestrutura 11x11)
+        builder.add("item.galacticraft.campus_lab_kit_ne_engineering", "Kit de Lab de Campus: Anexo de Engenharia (NE)");
+        builder.add("item.galacticraft.campus_lab_kit_nw_cleanroom", "Kit de Lab de Campus: Sala Limpa de Carga Útil (NW)");
+        builder.add("item.galacticraft.campus_lab_kit_se_propellant", "Kit de Lab de Campus: Bunker de Propelentes (SE)");
+        builder.add("item.galacticraft.campus_lab_kit_sw_crawler", "Kit de Lab de Campus: Baía de Crawler & GSE (SW)");
+        builder.add("tooltip.galacticraft.campus_lab_kit.requires_11x11", "Requer Plataforma Vertical 11x11 formada");
+        builder.add("tooltip.galacticraft.campus_lab_kit.build_time", "Tempo base de obra: %ss (escala pela dificuldade)");
+        builder.add("tooltip.galacticraft.campus_lab_kit.non_blocking", "Interdita apenas o Lab — rampa central liberada");
+
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);
     }

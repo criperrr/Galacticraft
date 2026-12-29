@@ -3148,6 +3148,15 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("commands.galacticraft.admin.platform.lab_removed", "Removed Campus Lab upgrade: %s");
         this.add("commands.galacticraft.admin.platform.lab_status", "Installed Campus Labs: %s (%s/%s)");
         this.add("ui.galacticraft.elevator.floor.top_deck", "Top Deck");
+
+        // Campus Lab Construction Kits (11x11 Endgame Infrastructure)
+        this.item(GCItems.CAMPUS_LAB_KIT_NE_ENGINEERING, "Campus Lab Kit: Engineering Annex (NE)");
+        this.item(GCItems.CAMPUS_LAB_KIT_NW_CLEANROOM, "Campus Lab Kit: Cleanroom Payload (NW)");
+        this.item(GCItems.CAMPUS_LAB_KIT_SE_PROPELLANT, "Campus Lab Kit: Propellant Bunker (SE)");
+        this.item(GCItems.CAMPUS_LAB_KIT_SW_CRAWLER, "Campus Lab Kit: Crawler & GSE Bay (SW)");
+        this.add("tooltip.galacticraft.campus_lab_kit.requires_11x11", "Requires formed Vertical 11x11 Platform");
+        this.add("tooltip.galacticraft.campus_lab_kit.build_time", "Base build time: %ss (scaled by difficulty)");
+        this.add("tooltip.galacticraft.campus_lab_kit.non_blocking", "Interdicts Lab bay only — central pad stays open");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

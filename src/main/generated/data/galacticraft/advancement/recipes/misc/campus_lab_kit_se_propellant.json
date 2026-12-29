@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_fuel_loader": {
+      "conditions": {
+        "items": [
+          {
+            "items": "galacticraft:fuel_loader"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "galacticraft:campus_lab_kit_se_propellant"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_fuel_loader"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "galacticraft:campus_lab_kit_se_propellant"
+    ]
+  }
+}

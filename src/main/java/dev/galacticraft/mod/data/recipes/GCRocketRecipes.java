@@ -200,6 +200,9 @@ public class GCRocketRecipes extends FabricRecipeProvider {
 
         // Aerospace DataPad OS Flight Ops Antenna Modules (Mk I -> Mk II -> Mk III)
         buildDataPadAntennaRecipes(output);
+
+        // Endgame T4 Walkable Campus Lab Construction Kits (vertical_11x11 cardinal bays)
+        buildCampusLabKitRecipes(output);
     }
 
     private static void buildPlatformUpgradeRecipes(RecipeOutput output) {
@@ -481,6 +484,60 @@ public class GCRocketRecipes extends FabricRecipeProvider {
                 .pattern("LUL")
                 .pattern("NQN")
                 .unlockedBy(getHasName(GCItems.DATAPAD_ANTENNA_MK2), has(GCItems.DATAPAD_ANTENNA_MK2))
+                .emiDefaultRecipe(true)
+                .save(output);
+    }
+
+    private static void buildCampusLabKitRecipes(RecipeOutput output) {
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.CAMPUS_LAB_KIT_NE_ENGINEERING)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('B', GCBlocks.ENVIRONMENTAL_TEST_CHAMBER)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('N', GCItems.COMPRESSED_NIOBIUM)
+                .define('H', GCBlocks.REINFORCED_LAUNCH_PAD)
+                .pattern("TWT")
+                .pattern("NBN")
+                .pattern("HHH")
+                .unlockedBy(getHasName(GCBlocks.ENVIRONMENTAL_TEST_CHAMBER), has(GCBlocks.ENVIRONMENTAL_TEST_CHAMBER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.CAMPUS_LAB_KIT_NW_CLEANROOM)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('G', Items.GLASS)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('S', GCBlocks.OXYGEN_SEALER)
+                .define('H', GCBlocks.REINFORCED_LAUNCH_PAD)
+                .pattern("TGT")
+                .pattern("WSW")
+                .pattern("HHH")
+                .unlockedBy(getHasName(GCBlocks.OXYGEN_SEALER), has(GCBlocks.OXYGEN_SEALER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.CAMPUS_LAB_KIT_SE_PROPELLANT)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('F', GCBlocks.FUEL_LOADER)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('D', GCItems.COMPRESSED_DESH)
+                .define('H', GCBlocks.REINFORCED_LAUNCH_PAD)
+                .pattern("TWT")
+                .pattern("DFD")
+                .pattern("HHH")
+                .unlockedBy(getHasName(GCBlocks.FUEL_LOADER), has(GCBlocks.FUEL_LOADER))
+                .emiDefaultRecipe(true)
+                .save(output);
+
+        GCShapedRecipeBuilder.crafting(RecipeCategory.MISC, GCItems.CAMPUS_LAB_KIT_SW_CRAWLER)
+                .define('T', GCItems.COMPRESSED_TITANIUM)
+                .define('V', GCBlocks.VEHICLE_PART_FABRICATOR)
+                .define('W', GCItems.ADVANCED_WAFER)
+                .define('S', GCItems.COMPRESSED_STEEL)
+                .define('H', GCBlocks.REINFORCED_LAUNCH_PAD)
+                .pattern("TWT")
+                .pattern("SVS")
+                .pattern("HHH")
+                .unlockedBy(getHasName(GCBlocks.VEHICLE_PART_FABRICATOR), has(GCBlocks.VEHICLE_PART_FABRICATOR))
                 .emiDefaultRecipe(true)
                 .save(output);
     }

@@ -930,6 +930,15 @@ public class GCModelProvider extends FabricModelProvider {
             );
         }
 
+        // ENDGAME T4 CAMPUS LAB CONSTRUCTION KITS
+        ResourceLocation hangarModelId = ModelLocationUtils.getModelLocation(GCBlocks.HANGAR_TERMINAL);
+        for (var labKit : GCItems.allCampusLabKitItems()) {
+            generator.output.accept(
+                    ModelLocationUtils.getModelLocation(labKit),
+                    new DelegatedModel(hangarModelId)
+            );
+        }
+
         // AEROSPACE DATAPAD OS ANTENNA MODULES (MK I - MK III)
         generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK1, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.DATAPAD_ANTENNA_MK2, ModelTemplates.FLAT_ITEM);
