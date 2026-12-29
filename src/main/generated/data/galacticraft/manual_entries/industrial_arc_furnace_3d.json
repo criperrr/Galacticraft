@@ -1,7 +1,7 @@
 {
   "icon_item": "galacticraft:metallurgy_core",
   "id": "galacticraft:industrial_arc_furnace_3d",
-  "order": 35,
+  "order": 5,
   "pages": [
     {
       "type": "multiblock_3d",
