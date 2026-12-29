@@ -58,6 +58,7 @@ import dev.galacticraft.mod.machine.GCMachineStatuses;
 import dev.galacticraft.mod.network.c2s.ArcFurnaceControlPayload;
 import dev.galacticraft.mod.network.s2c.SubZoneActionS2CPayload;
 import dev.galacticraft.mod.screen.IndustrialArcFurnaceMenu;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -72,6 +73,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -84,6 +86,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -178,15 +181,15 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(38, 32),
+                            .pos(56, 41),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(60, 32),
+                            .pos(80, 41),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(49, 56),
+                            .pos(68, 61),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(158, 64),
+                            .pos(163, 60),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(120, 44)
+                            .pos(127, 48)
             ),
             MachineEnergyStorage.spec(ENERGY_CAPACITY, ENERGY_MAX_INSERT, 0)
     );
@@ -252,6 +255,9 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             }
             this.setChanged();
             this.syncToClients();
+            if (!this.isAssembling()) {
+                this.notifyAllPortNeighbors();
+            }
         }
     }
 
@@ -307,9 +313,9 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             return;
         }
         this.packedPortModes = MultiblockPortMode.packMode(this.packedPortModes, portNumber, mode);
-        this.notifyPortNeighbors(portNumber);
         this.setChanged();
         this.syncToClients();
+        this.notifyPortNeighbors(portNumber);
     }
 
     public void cyclePortMode(int portNumber, boolean reverse) {
@@ -319,6 +325,12 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         MultiblockPortMode current = this.getPortMode(portNumber);
         MultiblockPortMode next = MultiblockPortMode.cycle(current, SUPPORTED_PORT_MODES, reverse);
         this.setPortMode(portNumber, next);
+    }
+
+    private void notifyAllPortNeighbors() {
+        for (int portNumber = 1; portNumber <= PORT_COUNT; portNumber++) {
+            this.notifyPortNeighbors(portNumber);
+        }
     }
 
     private void notifyPortNeighbors(int portNumber) {
@@ -423,6 +435,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
                 SubZoneActionS2CPayload.broadcast(level, pos, "assembly", SubZoneActionS2CPayload.ACTION_ASSEMBLY_STAGE, 4);
                 this.setChanged();
                 this.syncToClients();
+                this.notifyAllPortNeighbors();
             } else if ((this.assemblyTicks % 5) == 0) {
                 this.syncToClients();
             }
@@ -667,10 +680,13 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     // =========================================================================
 
     public void handleControlAction(int action, int param, @NotNull ServerPlayer player) {
+        this.applyControlAction(action, param, player.serverLevel());
+    }
+
+    public void applyControlAction(int action, int param, @NotNull ServerLevel serverLevel) {
         if (this.isAssembling()) {
             return;
         }
-        ServerLevel serverLevel = player.serverLevel();
         switch (action) {
             case ArcFurnaceControlPayload.ACTION_CYCLE_RATIO -> {
                 this.ratio = this.ratio.next();
@@ -734,7 +750,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
 
         if (ZONE_CONTROL_PANEL.equals(zone.id())) {
             if (!player.level().isClientSide) {
-                player.openMenu(this);
+                this.openMachineMenu(player);
             }
             return InteractionResult.sidedSuccess(player.level().isClientSide);
         }
@@ -782,7 +798,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
                         this.syncToClients();
                         return InteractionResult.SUCCESS;
                     }
-                    player.openMenu(this);
+                    this.openMachineMenu(player);
                 }
                 return InteractionResult.sidedSuccess(player.level().isClientSide);
             }
@@ -866,7 +882,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             }
         }
         if (!level.isClientSide && !this.isAssembling()) {
-            player.openMenu(this);
+            this.openMachineMenu(player);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -888,7 +904,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
             }
         }
         if (!level.isClientSide && !this.isAssembling()) {
-            player.openMenu(this);
+            this.openMachineMenu(player);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -1000,6 +1016,41 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     // =========================================================================
     // Menu & Persistence / Client Sync
     // =========================================================================
+
+    /**
+     * Opens the MachineLib menu through an {@link ExtendedScreenHandlerFactory} that invokes
+     * {@code menu.registerData(menu.getData())} on the server (matching {@code BaseBlock.useWithoutItem}),
+     * ensuring live synchronization of energy, status, progress, temperature, controls, and I/O ports.
+     */
+    public void openMachineMenu(@NotNull Player player) {
+        if (!(player instanceof ServerPlayer serverPlayer) || this.isAssembling()) {
+            return;
+        }
+        this.getSecurity().tryUpdate(serverPlayer.getUUID());
+        if (!this.getSecurity().hasAccess(serverPlayer)) {
+            return;
+        }
+        serverPlayer.openMenu(new ExtendedScreenHandlerFactory<BlockPos>() {
+            @Override
+            public BlockPos getScreenOpeningData(ServerPlayer openingPlayer) {
+                return IndustrialArcFurnaceBlockEntity.this.getScreenOpeningData(openingPlayer);
+            }
+
+            @Override
+            public Component getDisplayName() {
+                return IndustrialArcFurnaceBlockEntity.this.getDisplayName();
+            }
+
+            @Override
+            public @Nullable AbstractContainerMenu createMenu(int syncId, Inventory inv, Player openingPlayer) {
+                MachineMenu<? extends MachineBlockEntity> menu = IndustrialArcFurnaceBlockEntity.this.createMenu(syncId, inv, openingPlayer);
+                if (menu != null) {
+                    menu.registerData(menu.getData());
+                }
+                return menu;
+            }
+        });
+    }
 
     @Override
     public @Nullable MachineMenu<? extends MachineBlockEntity> createMenu(int syncId, @NotNull Inventory inv, @NotNull Player player) {

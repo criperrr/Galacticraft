@@ -67,7 +67,7 @@ public record ArcFurnaceControlPayload(
     @Override
     public void handle(ServerPlayNetworking.@NotNull Context context) {
         ServerPlayer player = context.player();
-        if (player.blockPosition().distSqr(this.pos) > 10.0 * 10.0) {
+        if (player.blockPosition().distSqr(this.pos) > 12.0 * 12.0) {
             return;
         }
         if (player.serverLevel().getBlockEntity(this.pos) instanceof IndustrialArcFurnaceBlockEntity be) {

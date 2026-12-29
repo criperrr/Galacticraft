@@ -132,7 +132,7 @@ public class IndustrialArcFurnaceBlock extends MachineBlock {
                 }
             }
             if (!level.isClientSide && !be.isAssembling()) {
-                player.openMenu(be);
+                be.openMachineMenu(player);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

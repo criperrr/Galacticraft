@@ -51,7 +51,7 @@ public class IndustrialArcFurnaceMenu extends MachineMenu<IndustrialArcFurnaceBl
     }
 
     public IndustrialArcFurnaceMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.INDUSTRIAL_ARC_FURNACE, syncId, inventory, pos, 35, 122);
+        super(GCMenuTypes.INDUSTRIAL_ARC_FURNACE, syncId, inventory, pos, 37, 124);
     }
 
     @Override
