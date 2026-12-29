@@ -369,6 +369,10 @@
     "galacticraft:platform_upgrade_power_mk3",
     "galacticraft:datapad_antenna_mk1",
     "galacticraft:datapad_antenna_mk2",
-    "galacticraft:datapad_antenna_mk3"
+    "galacticraft:datapad_antenna_mk3",
+    "galacticraft:campus_lab_kit_ne_engineering",
+    "galacticraft:campus_lab_kit_nw_cleanroom",
+    "galacticraft:campus_lab_kit_se_propellant",
+    "galacticraft:campus_lab_kit_sw_crawler"
   ]
 }
