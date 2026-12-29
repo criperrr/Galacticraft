@@ -2342,7 +2342,16 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.app.home", "Home");
         this.add("manual.galacticraft.app.progression", "Progression");
         this.add("manual.galacticraft.app.atlas", "Atlas");
+        this.add("manual.galacticraft.app.machines", "Machines");
         this.add("manual.galacticraft.app.workshop", "Workshop 3D");
+        this.add("manual.galacticraft.machines.filter.all", "All");
+        this.add("manual.galacticraft.machines.filter.industrial", "Holo");
+        this.add("manual.galacticraft.machines.filter.multiblocks", "3D");
+        this.add("manual.galacticraft.machines.filter.chains", "Flows");
+        this.add("manual.galacticraft.workshop.filter.all", "All");
+        this.add("manual.galacticraft.workshop.filter.multiblocks", "3D");
+        this.add("manual.galacticraft.workshop.filter.machines", "Mach.");
+        this.add("manual.galacticraft.workshop.filter.alloys", "Alloys");
         this.add("manual.galacticraft.app.flight_ops", "Flight Ops");
         this.add("manual.galacticraft.flight_ops.sync", "SYNC");
         this.add("manual.galacticraft.flight_ops.locked_title", "FLIGHT OPS LOCKED — ENDGAME RESEARCH REQUIRED");

@@ -62,7 +62,13 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
         this.titleLabelX = 18;
         this.titleLabelY = 8;
         this.inventoryLabelX = 35;
-        this.inventoryLabelY = 112;
+        this.inventoryLabelY = 111;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        return slot.container != this.menu.playerInventory
+                && slot.getContainerSlot() != IndustrialArcFurnaceBlockEntity.CHARGE_SLOT;
     }
 
     @Override
@@ -112,19 +118,35 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
         // 1. Recessed Industrial Concrete / Dark-Iron Bays matching 3D machine topology
         GCGuiTheme.drawV5RecessedTray(graphics, lx + 32, ty + 22, 114, 68, theme, false);
         GCGuiTheme.drawV5RecessedTray(graphics, lx + 150, ty + 22, 76, 68, theme, false);
-        GCGuiTheme.drawV5RecessedTray(graphics, lx + 32, ty + 94, 194, 20, theme, true);
+        GCGuiTheme.drawV5RecessedTray(graphics, lx + 32, ty + 92, 194, 18, theme, true);
 
-        // 2. Crisp edge-to-edge process conduits (Base A/B + Dopant -> Arc Bar -> Output)
-        int pipeColor = this.menu.getProgress() > 0 ? theme.primaryAccent : theme.bevelLo;
-        graphics.fill(lx + 46, ty + 50, lx + 48, ty + 55, pipeColor);
-        graphics.fill(lx + 68, ty + 50, lx + 70, ty + 55, pipeColor);
-        graphics.fill(lx + 67, ty + 64, lx + 82, ty + 66, pipeColor);
-        graphics.fill(lx + 114, ty + 52, lx + 119, ty + 54, pipeColor);
+        // 2. Crisp 0px-gap edge-to-edge process manifold (Base A/B + Dopant -> Arc Bar -> Output)
+        boolean active = this.menu.getProgress() > 0;
+        int outerPipe = theme.outerBorder;
+        int innerPipe = active ? theme.primaryAccent : theme.bevelLo;
+        // Dark outer conduit casing touching slot wells & meter edges with 0px gap:
+        // Base A bottom (y=49, cx=46), Base B bottom (y=49, cx=68), Dopant top (y=55, cx=57),
+        // collector bus (y=50..54, x=44..82), output bridge (y=50..54, x=114..119)
+        graphics.fill(lx + 44, ty + 49, lx + 48, ty + 54, outerPipe);
+        graphics.fill(lx + 66, ty + 49, lx + 70, ty + 54, outerPipe);
+        graphics.fill(lx + 55, ty + 50, lx + 59, ty + 55, outerPipe);
+        graphics.fill(lx + 44, ty + 50, lx + 82, ty + 54, outerPipe);
+        graphics.fill(lx + 114, ty + 50, lx + 119, ty + 54, outerPipe);
+        // Inner metallic/glowing channel
+        graphics.fill(lx + 45, ty + 49, lx + 47, ty + 53, innerPipe);
+        graphics.fill(lx + 67, ty + 49, lx + 69, ty + 53, innerPipe);
+        graphics.fill(lx + 56, ty + 51, lx + 58, ty + 55, innerPipe);
+        graphics.fill(lx + 45, ty + 51, lx + 82, ty + 53, innerPipe);
+        graphics.fill(lx + 114, ty + 51, lx + 119, ty + 53, innerPipe);
+        if (active) {
+            int pulseX = lx + 46 + (int) ((animSeconds * 28.0F) % 34.0F);
+            graphics.fill(pulseX, ty + 51, Math.min(lx + 82, pulseX + 4), ty + 53, 0xFFFFE082);
+        }
 
         // 3. Electric Arc Progress Bar (82, 46, 32x14)
         float progRatio = (float) this.menu.getProgress() / (float) this.menu.getMaxProgress();
         GCGuiTheme.drawV5MeterBar(graphics, lx + 82, ty + 46, 32, 14, progRatio, theme.secondaryAccent, theme.primaryAccent, theme);
-        if (this.menu.getProgress() > 0) {
+        if (active) {
             int pulse = (int) (Math.abs(Mth.sin(animSeconds * 5.0F)) * 3.0F);
             graphics.fill(lx + 96, ty + 47, lx + 99, ty + 50 + pulse, 0xFFFFE082);
         }
@@ -147,16 +169,16 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
                 Component.translatable(leverOn ? "gui.galacticraft.arc_furnace.arc_on" : "gui.galacticraft.arc_furnace.arc_off"),
                 leverOn, hovArc, theme);
 
-        // 5. Bottom Telemetry Strip: Thermal Gauge (36, 98, 112x12) + Floor-Plan I/O Map Toggle (154, 97, 68x14)
+        // 5. Bottom Telemetry Strip: Thermal Gauge (36, 95, 112x12) + Floor-Plan I/O Map Toggle (154, 94, 68x14)
         int tempK = this.menu.getTemperatureK();
         float tempRatio = Mth.clamp((float) (tempK - IndustrialArcFurnaceBlockEntity.AMBIENT_TEMP_K)
                 / (float) (IndustrialArcFurnaceBlockEntity.MAX_TEMP_K - IndustrialArcFurnaceBlockEntity.AMBIENT_TEMP_K), 0.0F, 1.0F);
-        GCGuiTheme.drawV5MeterBar(graphics, lx + 36, ty + 98, 112, 12, tempRatio, theme.secondaryAccent, theme.alertAccent, theme);
+        GCGuiTheme.drawV5MeterBar(graphics, lx + 36, ty + 95, 112, 12, tempRatio, theme.secondaryAccent, theme.alertAccent, theme);
         Component thermalText = Component.literal(tempK + " K  [" + (leverOn ? "ARC" : "OFF") + "]");
-        GCGuiTheme.drawScaledText(graphics, this.font, thermalText, lx + 40, ty + 101, 0xFFF1F5F9, 0.72F, 0, 104);
+        GCGuiTheme.drawScaledText(graphics, this.font, thermalText, lx + 40, ty + 98, 0xFFF1F5F9, 0.72F, 0, 104);
 
-        boolean hovIo = mouseIn(mouseX, mouseY, lx + 154, ty + 97, 68, 14);
-        GCGuiTheme.drawV5Button(graphics, this.font, lx + 154, ty + 97, 68, 14,
+        boolean hovIo = mouseIn(mouseX, mouseY, lx + 154, ty + 94, 68, 14);
+        GCGuiTheme.drawV5Button(graphics, this.font, lx + 154, ty + 94, 68, 14,
                 Component.translatable("gui.galacticraft.arc_furnace.io_map"), this.isMultiblockIoDrawerOpen(), hovIo, theme);
     }
 
@@ -165,7 +187,7 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
         super.renderForeground(graphics, mouseX, mouseY, delta);
         int lx = this.leftPos;
         int ty = this.topPos;
-        if (mouseIn(mouseX, mouseY, lx + 36, ty + 98, 112, 12)) {
+        if (mouseIn(mouseX, mouseY, lx + 36, ty + 95, 112, 12)) {
             graphics.renderTooltip(this.font,
                     Component.translatable("tooltip.galacticraft.arc_furnace.thermal", this.menu.getTemperatureK()),
                     mouseX, mouseY);
@@ -201,7 +223,7 @@ public class IndustrialArcFurnaceScreen extends GCMachineScreen<IndustrialArcFur
                 this.playButtonSound();
                 return true;
             }
-            if (mouseIn(mouseX, mouseY, lx + 154, ty + 97, 68, 14)) {
+            if (mouseIn(mouseX, mouseY, lx + 154, ty + 94, 68, 14)) {
                 this.toggleMultiblockIoDrawer();
                 this.playButtonSound();
                 return true;

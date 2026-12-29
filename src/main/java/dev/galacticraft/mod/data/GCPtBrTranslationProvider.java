@@ -404,7 +404,16 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("gui.galacticraft.terminal.tab.operations", "OPERAÇÃO");
         builder.add("gui.galacticraft.terminal.tab.service", "SERVIÇO");
         builder.add("gui.galacticraft.terminal.tab.upgrades", "UPGRADES E DIAG.");
+        builder.add("manual.galacticraft.app.machines", "Máquinas");
         builder.add("manual.galacticraft.app.flight_ops", "Flight Ops");
+        builder.add("manual.galacticraft.machines.filter.all", "Todas");
+        builder.add("manual.galacticraft.machines.filter.industrial", "Holo");
+        builder.add("manual.galacticraft.machines.filter.multiblocks", "3D");
+        builder.add("manual.galacticraft.machines.filter.chains", "Fluxos");
+        builder.add("manual.galacticraft.workshop.filter.all", "Todos");
+        builder.add("manual.galacticraft.workshop.filter.multiblocks", "3D");
+        builder.add("manual.galacticraft.workshop.filter.machines", "Máq.");
+        builder.add("manual.galacticraft.workshop.filter.alloys", "Ligas");
         builder.add("manual.galacticraft.flight_ops.sync", "SYNC");
         builder.add("manual.galacticraft.flight_ops.locked_title", "FLIGHT OPS BLOQUEADO — PESQUISA ENDGAME");
         builder.add("manual.galacticraft.flight_ops.locked_desc", "Desbloqueie Telemetria Quântica (Era 5) para telemetria ao vivo e disparo remoto.");

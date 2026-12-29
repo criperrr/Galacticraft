@@ -112,6 +112,7 @@ public class AerospaceManualScreen extends Screen {
         PROGRESSION,
         ATLAS,
         PLANET_INSPECTOR,
+        MACHINES,
         WORKSHOP,
         FLIGHT_OPS,
         CAMERA,
@@ -219,6 +220,12 @@ public class AerospaceManualScreen extends Screen {
     private double planetDragLastX = 0.0;
     private float planetRightScroll = 0.0F;
     private final Map<ResourceLocation, OreStratigraphyChartWidget> stratWidgets = new HashMap<>();
+
+    // Dedicated Machines & Multiblocks App (ManualTab.MACHINES)
+    private @Nullable ResourceLocation selectedMachinesEntryId = ManualCatalog.ENTRY_MULTIBLOCK_INDUSTRIAL_ARC_FURNACE;
+    private int machinesFilter = 0; // 0=All, 1=Industrial Holo, 2=3D Multiblocks, 3=Chains/Machines
+    private float machinesListScroll = 0.0F;
+    private float machinesDetailScroll = 0.0F;
 
     // Workshop 3D
     private @Nullable ResourceLocation selectedWorkshopEntryId = ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD;
@@ -551,9 +558,12 @@ public class AerospaceManualScreen extends Screen {
         GCGuiTheme.drawScaledText(g, this.font, Component.translatable("manual.galacticraft.home.open_atlas_3d"), tx, w2Y + 30, accent, 0.64F, 0, leftW - cubeBox - 18);
         this.contentZones.add(new ClickZone(this.bodyX, w2Y, leftW, w2H, () -> openPlanetInspectorByPath(curPath)));
 
-        // Right 4x2 App Launcher Grid (7 crisp Minecraft beveled 64x64 PNG icons)
+        // Right 4x2 App Launcher Grid (8 crisp Minecraft beveled 64x64 PNG icons)
         record AppTile(TabletApp app, ResourceLocation icon, String labelKey, @Nullable String badge) {}
         int photosCount = TabletPhotoAlbumManager.photos().size();
+        int multiblocksCount = (int) ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES).stream()
+                .filter(AerospaceManualScreen::hasMultiblockPage)
+                .count();
         DataPadFlightOpsData localOps = this.readLocalDataPadOps();
         String flightOpsBadge = !localOps.pairedTerminals().isEmpty()
                 ? String.valueOf(localOps.pairedTerminals().size())
@@ -561,6 +571,7 @@ public class AerospaceManualScreen extends Screen {
         List<AppTile> tiles = List.of(
                 new AppTile(TabletApp.PROGRESSION, ManualTabletTheme.ICON_ROUTE, "manual.galacticraft.app.progression", String.valueOf(countStageRemaining(frontierIdx))),
                 new AppTile(TabletApp.ATLAS, ManualTabletTheme.ICON_ATLAS, "manual.galacticraft.app.atlas", null),
+                new AppTile(TabletApp.MACHINES, ManualTabletTheme.ICON_MULTIBLOCKS, "manual.galacticraft.app.machines", multiblocksCount > 0 ? multiblocksCount + " 3D" : null),
                 new AppTile(TabletApp.WORKSHOP, ManualTabletTheme.ICON_MACHINES, "manual.galacticraft.app.workshop", null),
                 new AppTile(TabletApp.FLIGHT_OPS, ManualTabletTheme.ICON_FLIGHT_OPS, "manual.galacticraft.app.flight_ops", flightOpsBadge),
                 new AppTile(TabletApp.CAMERA, ManualTabletTheme.ICON_CAMERA, "manual.galacticraft.app.camera", photosCount > 0 ? String.valueOf(photosCount) : null),
@@ -624,6 +635,7 @@ public class AerospaceManualScreen extends Screen {
             case PROGRESSION -> Component.translatable("manual.galacticraft.app.progression");
             case ATLAS -> Component.translatable("manual.galacticraft.app.atlas");
             case PLANET_INSPECTOR -> Component.translatable("manual.galacticraft.atlas.inspector_title");
+            case MACHINES -> Component.translatable("manual.galacticraft.app.machines");
             case WORKSHOP -> Component.translatable("manual.galacticraft.app.workshop");
             case FLIGHT_OPS -> Component.translatable("manual.galacticraft.app.flight_ops");
             case CAMERA -> Component.translatable("manual.galacticraft.app.camera");
@@ -666,6 +678,7 @@ public class AerospaceManualScreen extends Screen {
             case PROGRESSION -> renderProgressionApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case ATLAS -> renderAtlasApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case PLANET_INSPECTOR -> renderPlanetInspectorApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
+            case MACHINES -> renderMachinesApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case WORKSHOP -> renderWorkshopApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case FLIGHT_OPS -> renderFlightOpsApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
             case CAMERA -> renderCameraApp(g, cx, cy, cw, ch, mouseX, mouseY, accent);
@@ -1060,7 +1073,46 @@ public class AerospaceManualScreen extends Screen {
     }
 
     // =========================================================================
-    // APP 3: OFICINA 3D (3D MULTIBLOCKS, LIVE RECIPES, INFUSERS & MATERIALS)
+    // APP 3A: MACHINES & MULTIBLOCKS (DEDICATED ManualTab.MACHINES HUB)
+    // =========================================================================
+    private void renderMachinesApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
+        List<ManualEntry> allEntries = new ArrayList<>(ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES));
+        if (allEntries.isEmpty()) {
+            return;
+        }
+        // Highlight Industrial Hologram Multiblocks first, then other 3D multiblocks, then single machines/chains
+        allEntries.sort((a, b) -> {
+            int pa = hasHologramBlueprint(a) ? 0 : (hasMultiblockPage(a) ? 1 : 2);
+            int pb = hasHologramBlueprint(b) ? 0 : (hasMultiblockPage(b) ? 1 : 2);
+            return Integer.compare(pa, pb);
+        });
+        List<ManualEntry> entries = allEntries.stream().filter(e -> switch (this.machinesFilter) {
+            case 1 -> hasHologramBlueprint(e);
+            case 2 -> hasMultiblockPage(e);
+            case 3 -> !hasMultiblockPage(e);
+            default -> true;
+        }).toList();
+        if (entries.isEmpty()) {
+            entries = allEntries;
+        }
+
+        ManualEntry selected = ManualManager.INSTANCE.get(this.selectedMachinesEntryId);
+        if (selected == null || !entries.contains(selected)) {
+            selected = entries.getFirst();
+            this.selectedMachinesEntryId = selected.id();
+        }
+
+        String[] filterKeys = {
+                "manual.galacticraft.machines.filter.all",
+                "manual.galacticraft.machines.filter.industrial",
+                "manual.galacticraft.machines.filter.multiblocks",
+                "manual.galacticraft.machines.filter.chains"
+        };
+        renderCatalogSplitView(g, x, y, w, h, mouseX, mouseY, accent, entries, selected, filterKeys, true);
+    }
+
+    // =========================================================================
+    // APP 3B: OFICINA 3D (3D MULTIBLOCKS, LIVE RECIPES, INFUSERS & MATERIALS)
     // =========================================================================
     private void renderWorkshopApp(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
         List<ManualEntry> allEntries = new ArrayList<>(ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES));
@@ -1084,25 +1136,54 @@ public class AerospaceManualScreen extends Screen {
             this.selectedWorkshopEntryId = selected.id();
         }
 
+        String[] filterKeys = {
+                "manual.galacticraft.workshop.filter.all",
+                "manual.galacticraft.workshop.filter.multiblocks",
+                "manual.galacticraft.workshop.filter.machines",
+                "manual.galacticraft.workshop.filter.alloys"
+        };
+        renderCatalogSplitView(g, x, y, w, h, mouseX, mouseY, accent, entries, selected, filterKeys, false);
+    }
+
+    private void renderCatalogSplitView(
+            GuiGraphics g,
+            int x,
+            int y,
+            int w,
+            int h,
+            int mouseX,
+            int mouseY,
+            int accent,
+            List<ManualEntry> entries,
+            ManualEntry selected,
+            String[] filterKeys,
+            boolean machinesMode
+    ) {
         // Left 34%: Category Filter Bar + Entry List
         int leftW = Math.max(96, Math.round(w * 0.34F));
         ManualTabletTheme.drawBevelPane(g, x, y, leftW, h, 0xDD0B1322, 0x667DA5D2);
 
-        String[] filterLabels = {"Todos", "3D", "Máq.", "Ligas"};
+        int activeFilter = machinesMode ? this.machinesFilter : this.workshopFilter;
         int fGap = 2;
-        int fW = (leftW - 8 - fGap * (filterLabels.length - 1)) / filterLabels.length;
-        for (int i = 0; i < filterLabels.length; i++) {
+        int fW = (leftW - 8 - fGap * (filterKeys.length - 1)) / filterKeys.length;
+        for (int i = 0; i < filterKeys.length; i++) {
             int fx = x + 4 + i * (fW + fGap);
             int fy = y + 4;
-            boolean act = this.workshopFilter == i;
+            boolean act = activeFilter == i;
             boolean hov = inRect(mouseX, mouseY, fx, fy, fW, 12);
             ManualTabletTheme.drawActionButton(g, fx, fy, fW, 12, hov, act, accent);
-            GCGuiTheme.drawScaledText(g, this.font, Component.literal(filterLabels[i]), fx + fW / 2, fy + 3, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.62F, 1, fW - 2);
+            GCGuiTheme.drawScaledText(g, this.font, Component.translatable(filterKeys[i]), fx + fW / 2, fy + 3, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.62F, 1, fW - 2);
             final int filterIdx = i;
             this.contentZones.add(new ClickZone(fx, fy, fW, 12, () -> {
-                this.workshopFilter = filterIdx;
-                this.workshopListScroll = 0.0F;
-                this.workshopDetailScroll = 0.0F;
+                if (machinesMode) {
+                    this.machinesFilter = filterIdx;
+                    this.machinesListScroll = 0.0F;
+                    this.machinesDetailScroll = 0.0F;
+                } else {
+                    this.workshopFilter = filterIdx;
+                    this.workshopListScroll = 0.0F;
+                    this.workshopDetailScroll = 0.0F;
+                }
             }));
         }
 
@@ -1111,14 +1192,19 @@ public class AerospaceManualScreen extends Screen {
         int rowH = 18;
         int listTotalH = entries.size() * (rowH + 3) + 4;
         float listMaxScroll = Math.max(0.0F, listTotalH - listH);
-        this.workshopListScroll = Mth.clamp(this.workshopListScroll, 0.0F, listMaxScroll);
+        float listScroll = Mth.clamp(machinesMode ? this.machinesListScroll : this.workshopListScroll, 0.0F, listMaxScroll);
+        if (machinesMode) {
+            this.machinesListScroll = listScroll;
+        } else {
+            this.workshopListScroll = listScroll;
+        }
 
         g.flush();
         g.enableScissor(x + 2, listY, x + leftW - 2, listY + listH);
         try {
             for (int i = 0; i < entries.size(); i++) {
                 ManualEntry e = entries.get(i);
-                int ry = listY + 2 + i * (rowH + 3) - Math.round(this.workshopListScroll);
+                int ry = listY + 2 + i * (rowH + 3) - Math.round(listScroll);
                 if (ry + rowH < listY || ry > listY + listH) {
                     continue;
                 }
@@ -1133,16 +1219,25 @@ public class AerospaceManualScreen extends Screen {
                 g.renderFakeItem(new ItemStack(iconItem == Items.AIR ? Items.CRAFTING_TABLE : iconItem), 0, 0);
                 g.pose().popPose();
 
+                boolean isHolo = hasHologramBlueprint(e);
                 boolean is3d = hasMultiblockPage(e);
-                int badgeW = is3d ? 14 : 0;
-                if (is3d) {
+                int badgeW = isHolo ? 22 : (is3d ? 14 : 0);
+                if (isHolo) {
+                    g.fill(x + leftW - 29, ry + 4, x + leftW - 8, ry + 13, 0xCC78350F);
+                    GCGuiTheme.drawScaledText(g, this.font, Component.literal("HOLO"), x + leftW - 18, ry + 6, GCGuiTheme.AMBER, 0.54F, 1, 20);
+                } else if (is3d) {
                     g.fill(x + leftW - 21, ry + 4, x + leftW - 8, ry + 13, 0xCC064E3B);
                     GCGuiTheme.drawScaledText(g, this.font, Component.literal("3D"), x + leftW - 14, ry + 6, GCGuiTheme.EMERALD, 0.56F, 1, 12);
                 }
                 GCGuiTheme.drawScaledText(g, this.font, Component.translatable(e.titleKey()), x + 22, ry + 6, act ? 0xFFFFFFFF : 0xFFCBD5E1, 0.68F, 0, leftW - 30 - badgeW);
                 addClampedZone(this.contentZones, x + 4, ry, leftW - 10, rowH, x, listY, leftW, listH, () -> {
-                    this.selectedWorkshopEntryId = e.id();
-                    this.workshopDetailScroll = 0.0F;
+                    if (machinesMode) {
+                        this.selectedMachinesEntryId = e.id();
+                        this.machinesDetailScroll = 0.0F;
+                    } else {
+                        this.selectedWorkshopEntryId = e.id();
+                        this.workshopDetailScroll = 0.0F;
+                    }
                 });
             }
             g.flush();
@@ -1150,7 +1245,7 @@ public class AerospaceManualScreen extends Screen {
             g.disableScissor();
         }
         if (listMaxScroll > 1.0F) {
-            ManualTabletTheme.drawScrollbar(g, x + leftW - 5, listY, listH, this.workshopListScroll / listMaxScroll, (float) listH / listTotalH, false, accent);
+            ManualTabletTheme.drawScrollbar(g, x + leftW - 5, listY, listH, listScroll / listMaxScroll, (float) listH / listTotalH, false, accent);
         }
 
         // Right 66%: Entry Pages (3D Multiblock, Crafting Grid, Infuser, Materials/Simulator, Flowchart, Text)
@@ -1160,12 +1255,17 @@ public class AerospaceManualScreen extends Screen {
 
         int contentTotalH = estimateWorkshopHeight(selected, rw - 16);
         float maxScroll = Math.max(0.0F, contentTotalH - h);
-        this.workshopDetailScroll = Mth.clamp(this.workshopDetailScroll, 0.0F, maxScroll);
+        float detailScroll = Mth.clamp(machinesMode ? this.machinesDetailScroll : this.workshopDetailScroll, 0.0F, maxScroll);
+        if (machinesMode) {
+            this.machinesDetailScroll = detailScroll;
+        } else {
+            this.workshopDetailScroll = detailScroll;
+        }
 
         g.flush();
         g.enableScissor(rx + 2, y + 2, rx + rw - 2, y + h - 2);
         try {
-            int cy = y + 6 - Math.round(this.workshopDetailScroll);
+            int cy = y + 6 - Math.round(detailScroll);
             GCGuiTheme.drawScaledText(g, this.font, Component.translatable(selected.titleKey()), rx + 8, cy, accent, 0.86F, 0, rw - 18);
             cy += 15;
 
@@ -1199,13 +1299,22 @@ public class AerospaceManualScreen extends Screen {
             g.disableScissor();
         }
         if (maxScroll > 1.0F) {
-            ManualTabletTheme.drawScrollbar(g, rx + rw - 5, y + 2, h - 4, this.workshopDetailScroll / maxScroll, (float) h / contentTotalH, false, accent);
+            ManualTabletTheme.drawScrollbar(g, rx + rw - 5, y + 2, h - 4, detailScroll / maxScroll, (float) h / contentTotalH, false, accent);
         }
     }
 
     private static boolean hasMultiblockPage(@NotNull ManualEntry entry) {
         for (ManualPage p : entry.pages()) {
             if (p instanceof ManualPage.Multiblock3DPage) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasHologramBlueprint(@NotNull ManualEntry entry) {
+        for (ManualPage p : entry.pages()) {
+            if (p instanceof ManualPage.Multiblock3DPage mb && mb.blueprintId().isPresent()) {
                 return true;
             }
         }
@@ -2177,6 +2286,7 @@ public class AerospaceManualScreen extends Screen {
                     navigateTo(TabletApp.PROGRESSION);
                 }),
                 new DockItem(TabletApp.ATLAS, ManualTabletTheme.ICON_ATLAS, "manual.galacticraft.app.atlas", () -> navigateTo(TabletApp.ATLAS)),
+                new DockItem(TabletApp.MACHINES, ManualTabletTheme.ICON_MULTIBLOCKS, "manual.galacticraft.app.machines", () -> navigateTo(TabletApp.MACHINES)),
                 new DockItem(TabletApp.WORKSHOP, ManualTabletTheme.ICON_MACHINES, "manual.galacticraft.app.workshop", () -> navigateTo(TabletApp.WORKSHOP)),
                 new DockItem(TabletApp.FLIGHT_OPS, ManualTabletTheme.ICON_FLIGHT_OPS, "manual.galacticraft.app.flight_ops", () -> navigateTo(TabletApp.FLIGHT_OPS)),
                 new DockItem(TabletApp.CAMERA, ManualTabletTheme.ICON_CAMERA, "manual.galacticraft.app.camera", () -> navigateTo(TabletApp.CAMERA)),
@@ -2265,12 +2375,12 @@ public class AerospaceManualScreen extends Screen {
         }
         for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.MACHINES)) {
             String title = Component.translatable(e.titleKey()).getString();
-            all.add(new SpotlightHit("OFICINA", 0xFFF59E0B, title, "Oficina 3D & Receitas", normalizeSearch(title + " " + e.id().getPath()),
+            all.add(new SpotlightHit("MÁQUINA", 0xFFF59E0B, title, "Máquinas & Multiblocos 3D", normalizeSearch(title + " " + e.id().getPath()),
                     () -> {
-                        this.workshopFilter = 0;
-                        this.selectedWorkshopEntryId = e.id();
-                        this.workshopDetailScroll = 0.0F;
-                        navigateTo(TabletApp.WORKSHOP);
+                        this.machinesFilter = 0;
+                        this.selectedMachinesEntryId = e.id();
+                        this.machinesDetailScroll = 0.0F;
+                        navigateTo(TabletApp.MACHINES);
                     }));
         }
         for (ManualEntry e : ManualManager.INSTANCE.entriesForTab(ManualTab.MATERIALS)) {
@@ -2378,7 +2488,7 @@ public class AerospaceManualScreen extends Screen {
                     playUiClick();
                     return true;
                 }
-            } else if (this.activeApp == TabletApp.WORKSHOP) {
+            } else if (this.activeApp == TabletApp.WORKSHOP || this.activeApp == TabletApp.MACHINES) {
                 int cw = this.bodyW - 12;
                 int leftW = Math.max(96, Math.round(cw * 0.34F));
                 int rx = this.bodyX + 6 + leftW + 6;
@@ -2390,7 +2500,10 @@ public class AerospaceManualScreen extends Screen {
                         playUiClick();
                         return true;
                     }
-                    Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
+                    ResourceLocation activeEntryId = this.activeApp == TabletApp.MACHINES
+                            ? this.selectedMachinesEntryId
+                            : this.selectedWorkshopEntryId;
+                    Multiblock3DRendererWidget mb = this.multiblockWidgets.get(activeEntryId);
                     if (mb != null && mb.mouseClicked(mouseX, mouseY, button)) {
                         playUiClick();
                         return true;
@@ -2413,7 +2526,7 @@ public class AerospaceManualScreen extends Screen {
                 }
             }
         }
-        if (button == 1 && !this.spotlightOpen && this.activeApp == TabletApp.WORKSHOP) {
+        if (button == 1 && !this.spotlightOpen && (this.activeApp == TabletApp.WORKSHOP || this.activeApp == TabletApp.MACHINES)) {
             int cw = this.bodyW - 12;
             int leftW = Math.max(96, Math.round(cw * 0.34F));
             int rx = this.bodyX + 6 + leftW + 6;
@@ -2438,8 +2551,11 @@ public class AerospaceManualScreen extends Screen {
         if (this.activeApp == TabletApp.RESEARCH && this.researchWidget.mouseDragged(mouseX, mouseY, button)) {
             return true;
         }
-        if (this.activeApp == TabletApp.WORKSHOP) {
-            Multiblock3DRendererWidget mb = this.multiblockWidgets.get(this.selectedWorkshopEntryId);
+        if (this.activeApp == TabletApp.WORKSHOP || this.activeApp == TabletApp.MACHINES) {
+            ResourceLocation activeEntryId = this.activeApp == TabletApp.MACHINES
+                    ? this.selectedMachinesEntryId
+                    : this.selectedWorkshopEntryId;
+            Multiblock3DRendererWidget mb = this.multiblockWidgets.get(activeEntryId);
             if (mb != null && mb.mouseDragged(dragX, dragY)) {
                 return true;
             }
@@ -2476,6 +2592,15 @@ public class AerospaceManualScreen extends Screen {
         }
         if (this.activeApp == TabletApp.PLANET_INSPECTOR) {
             this.planetRightScroll = Math.max(0.0F, this.planetRightScroll + delta);
+            return true;
+        }
+        if (this.activeApp == TabletApp.MACHINES) {
+            int leftW = Math.max(96, Math.round((this.bodyW - 12) * 0.34F));
+            if (mouseX < this.bodyX + 6 + leftW) {
+                this.machinesListScroll = Math.max(0.0F, this.machinesListScroll + delta);
+            } else {
+                this.machinesDetailScroll = Math.max(0.0F, this.machinesDetailScroll + delta);
+            }
             return true;
         }
         if (this.activeApp == TabletApp.WORKSHOP) {
@@ -2575,6 +2700,10 @@ public class AerospaceManualScreen extends Screen {
                 sessionTab = ManualTab.ATLAS;
                 sessionEntryId = this.selectedAtlasEntryId;
             }
+            case MACHINES -> {
+                sessionTab = ManualTab.MACHINES;
+                sessionEntryId = this.selectedMachinesEntryId;
+            }
             case WORKSHOP -> {
                 sessionTab = ManualTab.MACHINES;
                 sessionEntryId = this.selectedWorkshopEntryId;
@@ -2599,7 +2728,12 @@ public class AerospaceManualScreen extends Screen {
         if (entry.tab() == ManualTab.ATLAS) {
             this.selectedAtlasEntryId = entry.id();
             navigateTo(TabletApp.PLANET_INSPECTOR);
-        } else if (entry.tab() == ManualTab.MACHINES || entry.tab() == ManualTab.MATERIALS) {
+        } else if (entry.tab() == ManualTab.MACHINES) {
+            this.machinesFilter = 0;
+            this.selectedMachinesEntryId = entry.id();
+            this.machinesDetailScroll = 0.0F;
+            navigateTo(TabletApp.MACHINES);
+        } else if (entry.tab() == ManualTab.MATERIALS) {
             this.workshopFilter = 0;
             this.selectedWorkshopEntryId = entry.id();
             this.workshopDetailScroll = 0.0F;
@@ -2633,12 +2767,11 @@ public class AerospaceManualScreen extends Screen {
             case ATLAS_PLANET -> openPlanetInspectorByPath(node.actionArg());
             case WORKSHOP -> {
                 ResourceLocation id = ResourceLocation.tryParse(node.actionArg());
-                if (id != null) {
-                    this.workshopFilter = 0;
-                    this.selectedWorkshopEntryId = id;
-                    this.workshopDetailScroll = 0.0F;
+                if (id != null && ManualManager.INSTANCE.get(id) != null) {
+                    openManualEntry(id);
+                } else {
+                    navigateTo(TabletApp.WORKSHOP);
                 }
-                navigateTo(TabletApp.WORKSHOP);
             }
             case RESEARCH_NODE -> {
                 ResourceLocation id = ResourceLocation.tryParse(node.actionArg());

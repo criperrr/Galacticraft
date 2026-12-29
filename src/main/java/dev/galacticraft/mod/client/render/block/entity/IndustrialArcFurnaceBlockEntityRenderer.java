@@ -180,48 +180,53 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
     ) {
         float electrodeDrop = be.getClientElectrodeBlend(partialTick) * 0.38F;
         float drawerOut = be.getClientDrawerBlend(partialTick) * 0.24F;
-        float leverAngle = Mth.lerp(be.getClientLeverBlend(partialTick), -30.0F, 35.0F);
+        // Extend forward along -Z so +35 deg pitches up-forward (ON) and -35 deg pitches down-forward (OFF),
+        // keeping both lever poses 100% outside the breaker cabinet front face (z=3.5 px -> 0.219).
+        float leverAngle = Mth.lerp(be.getClientLeverBlend(partialTick), -35.0F, 35.0F);
 
         // Batch ALL TEX_IRON geometry before requesting any other RenderType (BufferSource flushes non-fixed RenderTypes!)
         VertexConsumer iron = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX_IRON));
 
-        // 1. Three descending graphite electrodes inside the open front crucible bay
+        // 1. Three descending graphite electrodes aligned 1:1 beneath the overhead ceramic insulator collars
         float jitter = be.isActiveSmelting() ? Mth.sin(phase * 9.0F) * 0.012F : 0.0F;
-        emitBox(poseStack, iron, 0.19F, 1.08F - electrodeDrop + jitter, 0.40F, 0.31F, 1.66F - electrodeDrop, 0.52F, light, overlay, 255, 255, 255, 255);
-        emitBox(poseStack, iron, 0.44F, 1.06F - electrodeDrop - jitter, 0.54F, 0.56F, 1.66F - electrodeDrop, 0.66F, light, overlay, 255, 255, 255, 255);
-        emitBox(poseStack, iron, 0.69F, 1.08F - electrodeDrop + jitter, 0.40F, 0.81F, 1.66F - electrodeDrop, 0.52F, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, iron, 0.19F, 1.04F - electrodeDrop + jitter, 0.41F, 0.31F, 1.64F - electrodeDrop, 0.53F, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, iron, 0.44F, 1.02F - electrodeDrop - jitter, 0.53F, 0.56F, 1.64F - electrodeDrop, 0.65F, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, iron, 0.69F, 1.04F - electrodeDrop + jitter, 0.41F, 0.81F, 1.64F - electrodeDrop, 0.53F, light, overlay, 255, 255, 255, 255);
 
-        // 2a. Quench drawer iron handle (part of TEX_IRON batch)
-        emitBox(poseStack, iron, 1.44F, 0.42F, -0.04F - drawerOut, 1.66F, 0.52F, 0.02F - drawerOut, light, overlay, 255, 255, 255, 255);
+        // 2a. Quench drawer iron handle (part of TEX_IRON batch, seated cleanly inside x=21..28.5 bay)
+        emitBox(poseStack, iron, 1.44F, 0.44F, 0.04F - drawerOut, 1.65F, 0.52F, 0.10F - drawerOut, light, overlay, 255, 255, 255, 255);
 
-        // 2b. Physical Arc Ignition Lever shaft (TEX_IRON) & knob (TEX_AMBER)
+        // 2b. Physical Arc Ignition Lever shaft (TEX_IRON) & knob (TEX_AMBER) mounted flush on breaker cabinet (z=3.5 -> 0.22)
         poseStack.pushPose();
-        poseStack.translate(-0.60F, 1.18F, 0.08F);
+        poseStack.translate(-0.625F, 1.10F, 0.21F);
         poseStack.mulPose(Axis.XP.rotationDegrees(leverAngle));
-        emitBox(poseStack, iron, -0.04F, 0.0F, -0.04F, 0.04F, 0.34F, 0.04F, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, iron, -0.04F, -0.04F, -0.28F, 0.04F, 0.04F, 0.0F, light, overlay, 255, 255, 255, 255);
         VertexConsumer amber = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX_AMBER));
-        emitBox(poseStack, amber, -0.09F, 0.30F, -0.06F, 0.09F, 0.39F, 0.06F,
+        emitBox(poseStack, amber, -0.09F, -0.06F, -0.34F, 0.09F, 0.06F, -0.25F,
                 be.isLeverEngaged() ? LightTexture.FULL_BRIGHT : light, overlay, 255, 255, 255, 255);
         poseStack.popPose();
 
-        // 3. Sliding Physical Quench Drawer copper body (TEX_COPPER)
+        // 3. Sliding Physical Quench Drawer copper body & copper electrode clamp rings (TEX_COPPER)
         VertexConsumer copper = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX_COPPER));
-        emitBox(poseStack, copper, 1.24F, 0.26F, 0.02F - drawerOut, 1.86F, 0.68F, 0.46F - drawerOut, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, copper, 1.32F, 0.24F, 0.10F - drawerOut, 1.77F, 0.72F, 0.50F - drawerOut, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, copper, 0.16F, 1.48F - electrodeDrop, 0.38F, 0.34F, 1.56F - electrodeDrop, 0.56F, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, copper, 0.41F, 1.48F - electrodeDrop, 0.50F, 0.59F, 1.56F - electrodeDrop, 0.68F, light, overlay, 255, 255, 255, 255);
+        emitBox(poseStack, copper, 0.66F, 1.48F - electrodeDrop, 0.38F, 0.84F, 1.56F - electrodeDrop, 0.56F, light, overlay, 255, 255, 255, 255);
 
-        // 4. Molten Metal Bath & Volumetric Electric Arc when charged/active
+        // 4. Molten Metal Bath & Volumetric Electric Arc cleanly inside octagonal refractory crucible
         if (be.isActiveSmelting() || be.isClientHasCharge()) {
             VertexConsumer molten = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX_MOLTEN));
-            float bathY = be.isActiveSmelting() ? 0.66F + Mth.sin(phase * 3.0F) * 0.015F : 0.58F;
+            float bathY = be.isActiveSmelting() ? 0.64F + Mth.sin(phase * 3.0F) * 0.015F : 0.56F;
             int glowLight = be.isActiveSmelting() ? LightTexture.FULL_BRIGHT : light;
-            emitBox(poseStack, molten, 0.08F, 0.50F, 0.24F, 0.92F, bathY, 1.06F, glowLight, overlay, 255, 255, 255, 255);
+            emitBox(poseStack, molten, 0.11F, 0.48F, 0.36F, 0.89F, bathY, 1.01F, glowLight, overlay, 255, 255, 255, 255);
         }
 
         if (be.isActiveSmelting()) {
             VertexConsumer lightning = buffers.getBuffer(RenderType.lightning());
             float flicker = 0.78F + 0.22F * Mth.sin(phase * 17.0F);
-            emitVolumetricArc(poseStack, lightning, 0.25F, 0.66F, 0.46F, 0.34F, 0.95F * flicker, 0.82F * flicker, 1.0F);
-            emitVolumetricArc(poseStack, lightning, 0.50F, 0.66F, 0.60F, 0.36F, 1.0F * flicker, 0.75F * flicker, 0.40F);
-            emitVolumetricArc(poseStack, lightning, 0.75F, 0.66F, 0.46F, 0.34F, 0.95F * flicker, 0.82F * flicker, 1.0F);
+            emitVolumetricArc(poseStack, lightning, 0.25F, 0.64F, 0.47F, 0.34F, 0.95F * flicker, 0.82F * flicker, 1.0F);
+            emitVolumetricArc(poseStack, lightning, 0.50F, 0.64F, 0.59F, 0.36F, 1.0F * flicker, 0.75F * flicker, 0.40F);
+            emitVolumetricArc(poseStack, lightning, 0.75F, 0.64F, 0.47F, 0.34F, 0.95F * flicker, 0.82F * flicker, 1.0F);
         }
     }
 

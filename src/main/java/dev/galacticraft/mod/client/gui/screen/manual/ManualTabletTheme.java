@@ -43,6 +43,7 @@ public final class ManualTabletTheme {
     public static final ResourceLocation ICON_HOME = Constant.id("textures/gui/tablet/app_home.png");
     public static final ResourceLocation ICON_ROUTE = Constant.id("textures/gui/tablet/app_route.png");
     public static final ResourceLocation ICON_ATLAS = Constant.id("textures/gui/tablet/app_atlas.png");
+    public static final ResourceLocation ICON_MULTIBLOCKS = Constant.id("textures/gui/tablet/app_multiblocks.png");
     public static final ResourceLocation ICON_MACHINES = Constant.id("textures/gui/tablet/app_machines.png");
     public static final ResourceLocation ICON_CAMERA = Constant.id("textures/gui/tablet/app_camera.png");
     public static final ResourceLocation ICON_LAB = Constant.id("textures/gui/tablet/app_lab.png");

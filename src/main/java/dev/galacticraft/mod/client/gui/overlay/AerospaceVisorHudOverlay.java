@@ -35,13 +35,18 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Diegetic Create-Goggles-style HUD overlay powered by {@link AerospaceVisorItem}
@@ -61,8 +66,9 @@ public final class AerospaceVisorHudOverlay {
     private static final int TEXT_LIGHT = 0xFFE8EEF5;
     private static final int TEXT_MUTED = 0xFFA2B0C2;
 
-    private static final Component[] CACHED_LINES = new Component[5];
-    private static final int[] CACHED_COLORS = new int[5];
+    private static final int MAX_WRAPPED_LINES = 12;
+    private static final FormattedCharSequence[] CACHED_LINES = new FormattedCharSequence[MAX_WRAPPED_LINES];
+    private static final int[] CACHED_COLORS = new int[MAX_WRAPPED_LINES];
     private static int cachedCount = 0;
     private static int cachedWidth = 0;
     private static long lastSignature = Long.MIN_VALUE;
@@ -121,10 +127,17 @@ public final class AerospaceVisorHudOverlay {
                 player, provider.getSubZoneOrigin(), provider.getSubZoneFacing(), bhr, provider.getSubZones());
         SubZoneProvider.VisorTelemetry telemetry = provider.getVisorTelemetry(aimedZone);
 
-        long sig = computeSignature(telemetry);
+        int screenW = graphics.guiWidth();
+        int screenH = graphics.guiHeight();
+        int padX = 7;
+        int padY = 5;
+        int lineH = 10;
+        int maxTextW = Mth.clamp(screenW / 2 - 34, 130, 224);
+
+        long sig = computeSignature(telemetry, maxTextW);
         Font font = mc.font;
         if (sig != lastSignature || cachedCount == 0) {
-            rebuildLines(font, telemetry);
+            rebuildLines(font, telemetry, maxTextW);
             lastSignature = sig;
         }
 
@@ -132,23 +145,18 @@ public final class AerospaceVisorHudOverlay {
             return;
         }
 
-        int screenW = graphics.guiWidth();
-        int screenH = graphics.guiHeight();
-        int padX = 7;
-        int padY = 5;
-        int lineH = 10;
-        int boxW = Math.min(210, cachedWidth + padX * 2 + 4);
+        int boxW = Math.min(screenW - 12, Math.max(cachedWidth + padX * 2 + 2, 84));
         int boxH = padY * 2 + cachedCount * lineH;
 
         int x = screenW / 2 + 12;
         int y = screenH / 2 - boxH / 2;
         if (x + boxW > screenW - 6) {
-            x = screenW / 2 - boxW - 12;
+            x = Math.max(6, screenW / 2 - boxW - 12);
         }
         if (y < 6) {
             y = 6;
         } else if (y + boxH > screenH - 6) {
-            y = screenH - boxH - 6;
+            y = Math.max(6, screenH - boxH - 6);
         }
 
         // Crisp industrial/aerospace diegetic frame (9-slice pixel aesthetic)
@@ -163,47 +171,48 @@ public final class AerospaceVisorHudOverlay {
         }
     }
 
-    private static long computeSignature(@NotNull SubZoneProvider.VisorTelemetry t) {
-        long h = t.machineNameKey().hashCode();
+    private static long computeSignature(@NotNull SubZoneProvider.VisorTelemetry t, int maxTextW) {
+        long h = System.identityHashCode(Language.getInstance());
+        h = h * 31L + t.machineNameKey().hashCode();
+        h = h * 31L + maxTextW;
         h = h * 31L + (t.active() ? 1 : 0);
         h = h * 31L + (t.assembling() ? 1 : 0);
         h = h * 31L + t.progressPercent();
-        h = h * 31L + (t.energyStored() / 100L);
+        long energyBucket = t.energyStored() < 1_000L ? t.energyStored() : (t.energyStored() / 100L);
+        h = h * 31L + energyBucket;
+        h = h * 31L + t.energyCapacity();
         h = h * 31L + t.temperatureK();
         h = h * 31L + t.summaryLine().hashCode();
         h = h * 31L + t.modeLine().hashCode();
         h = h * 31L + (t.aimedZoneLabelKey() != null ? t.aimedZoneLabelKey().hashCode() : 0);
+        h = h * 31L + (t.aimedActionHintKey() != null ? t.aimedActionHintKey().hashCode() : 0);
         return h;
     }
 
-    private static void rebuildLines(@NotNull Font font, @NotNull SubZoneProvider.VisorTelemetry t) {
+    private static void rebuildLines(@NotNull Font font, @NotNull SubZoneProvider.VisorTelemetry t, int maxTextW) {
         int idx = 0;
-        CACHED_LINES[idx] = Component.translatable(t.machineNameKey());
-        CACHED_COLORS[idx++] = TEXT_LIGHT;
+        idx = appendWrapped(font, Component.translatable(t.machineNameKey()), TEXT_LIGHT, maxTextW, idx);
 
         if (!t.summaryLine().isEmpty()) {
-            CACHED_LINES[idx] = Component.literal(t.summaryLine());
-            CACHED_COLORS[idx++] = ACCENT_AMBER;
+            idx = appendWrapped(font, Component.literal(t.summaryLine()), ACCENT_AMBER, maxTextW, idx);
         }
 
         String energyStr = formatEnergy(t.energyStored()) + "/" + formatEnergy(t.energyCapacity()) + " TRE";
         String statLine = t.assembling()
                 ? ("ASSEMBLY " + t.progressPercent() + "%")
                 : (t.progressPercent() + "%  |  " + t.temperatureK() + " K  |  " + energyStr);
-        CACHED_LINES[idx] = Component.literal(statLine);
-        CACHED_COLORS[idx++] = t.active() ? ACCENT_EMERALD : TEXT_MUTED;
+        idx = appendWrapped(font, Component.literal(statLine), t.active() ? ACCENT_EMERALD : TEXT_MUTED, maxTextW, idx);
 
         if (!t.modeLine().isEmpty()) {
-            CACHED_LINES[idx] = Component.literal(t.modeLine());
-            CACHED_COLORS[idx++] = TEXT_MUTED;
+            idx = appendWrapped(font, Component.literal(t.modeLine()), TEXT_MUTED, maxTextW, idx);
         }
 
         if (t.aimedZoneLabelKey() != null && t.aimedActionHintKey() != null) {
-            CACHED_LINES[idx] = Component.literal("[")
+            Component actionLine = Component.literal("[")
                     .append(Component.translatable(t.aimedZoneLabelKey()))
                     .append("] ")
                     .append(Component.translatable(t.aimedActionHintKey()));
-            CACHED_COLORS[idx++] = ACCENT_CYAN;
+            idx = appendWrapped(font, actionLine, ACCENT_CYAN, maxTextW, idx);
         }
 
         cachedCount = idx;
@@ -212,6 +221,19 @@ public final class AerospaceVisorHudOverlay {
             maxW = Math.max(maxW, font.width(CACHED_LINES[i]));
         }
         cachedWidth = maxW;
+    }
+
+    private static int appendWrapped(@NotNull Font font, @NotNull Component text, int color, int maxTextW, int idx) {
+        if (idx >= MAX_WRAPPED_LINES) {
+            return idx;
+        }
+        List<FormattedCharSequence> wrapped = font.split(text, maxTextW);
+        for (int i = 0; i < wrapped.size() && idx < MAX_WRAPPED_LINES; i++) {
+            CACHED_LINES[idx] = wrapped.get(i);
+            CACHED_COLORS[idx] = color;
+            idx++;
+        }
+        return idx;
     }
 
     private static String formatEnergy(long value) {

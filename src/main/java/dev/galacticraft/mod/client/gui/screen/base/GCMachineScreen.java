@@ -182,8 +182,13 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     @Override
     protected void init() {
         super.init();
-        this.titleLabelX = 16;
-        this.titleLabelY = 5;
+        if (this.useV5DesignSystem()) {
+            this.titleLabelX = 18;
+            this.titleLabelY = 8;
+        } else {
+            this.titleLabelX = 16;
+            this.titleLabelY = 5;
+        }
         this.refreshMachineModel();
     }
 

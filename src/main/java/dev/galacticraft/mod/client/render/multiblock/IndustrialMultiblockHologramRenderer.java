@@ -39,11 +39,15 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -51,6 +55,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * World-space 3D layer-by-layer hologram projection for Immersive-Engineering-style industrial multiblocks,
@@ -61,10 +68,21 @@ import org.jetbrains.annotations.Nullable;
  */
 @Environment(EnvType.CLIENT)
 public final class IndustrialMultiblockHologramRenderer {
+    private static final float MISSING_MINI_SCALE = 0.42F;
+    private static final double MISSING_MINI_OFFSET = (1.0 - MISSING_MINI_SCALE) * 0.5;
+    private static final float GHOST_ALPHA = 0.58F;
+
     private static @Nullable ResourceLocation activeBlueprintId = null;
     private static @Nullable BlockPos anchorMasterPos = null;
     private static Direction anchorFacing = Direction.NORTH;
     private static int visibleMaxLayer = -1; // -1 = all layers
+
+    private static final List<PendingCell> MISSING_CELLS = new ArrayList<>(32);
+    private static final List<BlockPos> WRONG_CELLS = new ArrayList<>(16);
+    private static final GhostVertexConsumer GHOST_CONSUMER = new GhostVertexConsumer();
+
+    private record PendingCell(int x, int y, int z, BlockState expectedState, boolean isCore) {
+    }
 
     private IndustrialMultiblockHologramRenderer() {
     }
@@ -80,7 +98,7 @@ public final class IndustrialMultiblockHologramRenderer {
     }
 
     /**
-     * Starts projecting {@code blueprintId} in front of the player (or clears if the same blueprint is re-clicked).
+     * Starts or re-anchors projecting {@code blueprintId} in front of the player.
      */
     public static void projectFromManual(@NotNull ResourceLocation blueprintId) {
         Minecraft mc = Minecraft.getInstance();
@@ -185,53 +203,262 @@ public final class IndustrialMultiblockHologramRenderer {
             clear();
             return;
         }
+
+        double camX = cam.x;
+        double camY = cam.y;
+        double camZ = cam.z;
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
 
-        for (IndustrialMultiblockBlueprint.CellRequirement cell : bp.cells()) {
+        MISSING_CELLS.clear();
+        WRONG_CELLS.clear();
+
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+
+        List<IndustrialMultiblockBlueprint.CellRequirement> cells = bp.cells();
+        for (int i = 0; i < cells.size(); i++) {
+            IndustrialMultiblockBlueprint.CellRequirement cell = cells.get(i);
+            BlockPos worldPos = bp.toWorldPos(anchorMasterPos, anchorFacing, cell.localX(), cell.localY(), cell.localZ());
+            minX = Math.min(minX, worldPos.getX());
+            minY = Math.min(minY, worldPos.getY());
+            minZ = Math.min(minZ, worldPos.getZ());
+            maxX = Math.max(maxX, worldPos.getX());
+            maxY = Math.max(maxY, worldPos.getY());
+            maxZ = Math.max(maxZ, worldPos.getZ());
+
             if (visibleMaxLayer >= 0 && cell.localY() > visibleMaxLayer) {
                 continue;
             }
-            BlockPos worldPos = bp.toWorldPos(anchorMasterPos, anchorFacing, cell.localX(), cell.localY(), cell.localZ());
+            if (!level.isLoaded(worldPos)) {
+                continue;
+            }
             BlockState actual = level.getBlockState(worldPos);
-            boolean matched = cell.matches(actual.getBlock(), bp.category(), difficulty);
-
-            double rx = worldPos.getX() - cam.x;
-            double ry = worldPos.getY() - cam.y;
-            double rz = worldPos.getZ() - cam.z;
-
-            if (matched) {
-                VertexConsumer lineConsumer = consumers.getBuffer(RenderType.lines());
-                LevelRenderer.renderLineBox(poseStack, lineConsumer,
-                        rx + 0.02, ry + 0.02, rz + 0.02,
-                        rx + 0.98, ry + 0.98, rz + 0.98,
-                        0.22F, 0.85F, 0.45F, 0.55F);
-            } else if (!actual.isAir()) {
-                VertexConsumer lineConsumer = consumers.getBuffer(RenderType.lines());
-                LevelRenderer.renderLineBox(poseStack, lineConsumer,
-                        rx + 0.01, ry + 0.01, rz + 0.01,
-                        rx + 0.99, ry + 0.99, rz + 0.99,
-                        0.95F, 0.25F, 0.25F, 0.95F);
-            } else {
-                // Render scaled ghost mini-block inside the missing cell
+            if (cell.matches(actual.getBlock(), bp.category(), difficulty)) {
+                // Matching blocks disappear cleanly from the hologram guide (same pattern as PlatformHologramRenderer)
+                continue;
+            }
+            if (actual.isAir() || actual.canBeReplaced()) {
                 Block expectedBlock = cell.displayBlock(bp.category(), difficulty);
                 BlockState expectedState = expectedBlock.defaultBlockState();
-                poseStack.pushPose();
-                poseStack.translate(rx + 0.175, ry + 0.175, rz + 0.175);
-                poseStack.scale(0.65F, 0.65F, 0.65F);
-                dispatcher.renderSingleBlock(expectedState, poseStack, consumers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                poseStack.popPose();
-
-                // Re-acquire RenderType.lines() AFTER renderSingleBlock (Fabulous graphics flushes shared buffers!)
-                VertexConsumer lineConsumer = consumers.getBuffer(RenderType.lines());
-                boolean isCore = cell.kind() == IndustrialMultiblockBlueprint.CellKind.CORE;
-                LevelRenderer.renderLineBox(poseStack, lineConsumer,
-                        rx + 0.04, ry + 0.04, rz + 0.04,
-                        rx + 0.96, ry + 0.96, rz + 0.96,
-                        isCore ? 0.95F : 0.18F,
-                        isCore ? 0.72F : 0.78F,
-                        isCore ? 0.15F : 0.95F,
-                        0.85F);
+                if (expectedState.hasProperty(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock.FACING)) {
+                    expectedState = expectedState.setValue(
+                            dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock.FACING,
+                            anchorFacing
+                    );
+                }
+                MISSING_CELLS.add(new PendingCell(
+                        worldPos.getX(), worldPos.getY(), worldPos.getZ(),
+                        expectedState,
+                        cell.kind() == IndustrialMultiblockBlueprint.CellKind.CORE
+                ));
+            } else {
+                WRONG_CELLS.add(worldPos.immutable());
             }
+        }
+
+        boolean renderedAny = false;
+
+        // Sub-pass 1: Translucent ghost mini-blocks centered inside each missing world cell
+        // (Replicates PlatformHologramRenderer's direct BakedModel rendering + translucent alpha wrapper;
+        // never calls renderSingleBlock inside AFTER_TRANSLUCENT so vertices never drift or render opaque.)
+        if (!MISSING_CELLS.isEmpty()) {
+            VertexConsumer rawBlockBuf = consumers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+            GHOST_CONSUMER.bind(rawBlockBuf, GHOST_ALPHA);
+            try {
+                for (int i = 0; i < MISSING_CELLS.size(); i++) {
+                    PendingCell cell = MISSING_CELLS.get(i);
+                    poseStack.pushPose();
+                    poseStack.translate(
+                            (double) cell.x - camX + MISSING_MINI_OFFSET,
+                            (double) cell.y - camY + MISSING_MINI_OFFSET,
+                            (double) cell.z - camZ + MISSING_MINI_OFFSET
+                    );
+                    poseStack.scale(MISSING_MINI_SCALE, MISSING_MINI_SCALE, MISSING_MINI_SCALE);
+                    BakedModel bakedModel = dispatcher.getBlockModel(cell.expectedState);
+                    float r = cell.isCore ? 1.0F : 0.86F;
+                    float g = cell.isCore ? 0.94F : 0.96F;
+                    float b = cell.isCore ? 0.72F : 1.0F;
+                    dispatcher.getModelRenderer().renderModel(
+                            poseStack.last(),
+                            GHOST_CONSUMER,
+                            cell.expectedState,
+                            bakedModel,
+                            r, g, b,
+                            LightTexture.FULL_BRIGHT,
+                            OverlayTexture.NO_OVERLAY
+                    );
+                    poseStack.popPose();
+                }
+            } finally {
+                GHOST_CONSUMER.unbind();
+            }
+            renderedAny = true;
+        }
+
+        // Sub-pass 2: Clean footprint perimeter, 3D volume envelope, centered missing guides, and pulsing red wrong boxes
+        if (minX <= maxX) {
+            VertexConsumer lineBuf = consumers.getBuffer(RenderType.lines());
+            double envMinX = minX - camX;
+            double envMinY = minY - camY;
+            double envMinZ = minZ - camZ;
+            double envMaxX = maxX + 1.0 - camX;
+            double envMaxY = maxY + 1.0 - camY;
+            double envMaxZ = maxZ + 1.0 - camZ;
+
+            // Ground footprint perimeter (bright amber-gold)
+            LevelRenderer.renderLineBox(
+                    poseStack, lineBuf,
+                    envMinX - 0.01, envMinY + 0.01, envMinZ - 0.01,
+                    envMaxX + 0.01, envMinY + 0.08, envMaxZ + 0.01,
+                    1.0F, 0.78F, 0.18F, 0.80F
+            );
+            // Full 3D occupied volume outer wireframe (soft cyan-amber envelope)
+            LevelRenderer.renderLineBox(
+                    poseStack, lineBuf,
+                    envMinX - 0.01, envMinY + 0.01, envMinZ - 0.01,
+                    envMaxX + 0.01, envMaxY, envMaxZ + 0.01,
+                    0.22F, 0.80F, 0.95F, 0.32F
+            );
+
+            for (int i = 0; i < MISSING_CELLS.size(); i++) {
+                PendingCell cell = MISSING_CELLS.get(i);
+                double pad = cell.isCore ? 0.24 : 0.27;
+                double hi = 1.0 - pad;
+                LevelRenderer.renderLineBox(
+                        poseStack, lineBuf,
+                        (double) cell.x - camX + pad,
+                        (double) cell.y - camY + pad,
+                        (double) cell.z - camZ + pad,
+                        (double) cell.x - camX + hi,
+                        (double) cell.y - camY + hi,
+                        (double) cell.z - camZ + hi,
+                        cell.isCore ? 0.98F : 0.16F,
+                        cell.isCore ? 0.76F : 0.86F,
+                        cell.isCore ? 0.18F : 1.0F,
+                        0.78F
+                );
+            }
+
+            if (!WRONG_CELLS.isEmpty()) {
+                float partialTick = context.tickCounter().getGameTimeDeltaPartialTick(false);
+                float pulse = 0.65F + 0.35F * Mth.sin(((float) (level.getGameTime() % 24000L) + partialTick) * 0.25F);
+                float redAlpha = 0.55F + 0.35F * pulse;
+                for (int i = 0; i < WRONG_CELLS.size(); i++) {
+                    BlockPos wp = WRONG_CELLS.get(i);
+                    LevelRenderer.renderLineBox(
+                            poseStack, lineBuf,
+                            (double) wp.getX() - camX - 0.002,
+                            (double) wp.getY() - camY - 0.002,
+                            (double) wp.getZ() - camZ - 0.002,
+                            (double) wp.getX() - camX + 1.002,
+                            (double) wp.getY() - camY + 1.002,
+                            (double) wp.getZ() - camZ + 1.002,
+                            1.0F, 0.18F, 0.18F, redAlpha
+                    );
+                }
+            }
+            renderedAny = true;
+        }
+
+        // Sub-pass 3: Flush hologram batches cleanly inside AFTER_TRANSLUCENT (Sodium / Iris / ImmediatelyFast safe)
+        if (renderedAny && consumers instanceof MultiBufferSource.BufferSource bufferSource) {
+            bufferSource.endBatch(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+            bufferSource.endBatch(RenderType.lines());
+        }
+    }
+
+    /**
+     * Reusable zero-allocation {@link VertexConsumer} wrapper that attenuates vertex alpha so
+     * {@link net.minecraft.client.renderer.block.ModelBlockRenderer#renderModel} renders crisp translucent holograms.
+     */
+    private static final class GhostVertexConsumer implements VertexConsumer {
+        private VertexConsumer delegate;
+        private float alphaScale = 1.0F;
+        private int alphaScale255 = 255;
+
+        void bind(@NotNull VertexConsumer delegate, float alphaScale) {
+            this.delegate = delegate;
+            this.alphaScale = Mth.clamp(alphaScale, 0.0F, 1.0F);
+            this.alphaScale255 = Math.round(this.alphaScale * 255.0F);
+        }
+
+        void unbind() {
+            this.delegate = null;
+        }
+
+        @Override
+        public @NotNull VertexConsumer addVertex(float x, float y, float z) {
+            this.delegate.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setColor(int r, int g, int b, int a) {
+            this.delegate.setColor(r, g, b, (a * this.alphaScale255) / 255);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setUv(float u, float v) {
+            this.delegate.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setUv1(int u, int v) {
+            this.delegate.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setUv2(int u, int v) {
+            this.delegate.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setNormal(float nx, float ny, float nz) {
+            this.delegate.setNormal(nx, ny, nz);
+            return this;
+        }
+
+        @Override
+        public void addVertex(
+                float x, float y, float z,
+                int color,
+                float u, float v,
+                int overlay, int light,
+                float nx, float ny, float nz
+        ) {
+            int a = (((color >>> 24) & 0xFF) * this.alphaScale255) / 255;
+            int ghostColor = (a << 24) | (color & 0x00FFFFFF);
+            this.delegate.addVertex(x, y, z, ghostColor, u, v, overlay, light, nx, ny, nz);
+        }
+
+        @Override
+        public void putBulkData(
+                @NotNull PoseStack.Pose pose,
+                @NotNull BakedQuad quad,
+                float r, float g, float b, float a,
+                int light, int overlay
+        ) {
+            this.delegate.putBulkData(pose, quad, r, g, b, a * this.alphaScale, light, overlay);
+        }
+
+        @Override
+        public void putBulkData(
+                @NotNull PoseStack.Pose pose,
+                @NotNull BakedQuad quad,
+                float[] brightness,
+                float r, float g, float b, float a,
+                int[] lights, int overlay,
+                boolean mulColor
+        ) {
+            this.delegate.putBulkData(pose, quad, brightness, r, g, b, a * this.alphaScale, lights, overlay, mulColor);
         }
     }
 }
