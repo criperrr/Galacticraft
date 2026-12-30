@@ -132,19 +132,5 @@ public enum IndustrialMultiblockWailaProvider implements IBlockComponentProvider
         if (!t.summaryLine().isEmpty()) {
             tooltip.addLine(Component.literal(t.summaryLine()).withStyle(ChatFormatting.AQUA));
         }
-        if (t.energyCapacity() > 0L) {
-            tooltip.addLine(Component.translatable(
-                    "tooltip.galacticraft.waila.energy",
-                    formatEnergy(t.energyStored()),
-                    formatEnergy(t.energyCapacity())
-            ).withStyle(ChatFormatting.YELLOW));
-        }
-    }
-
-    private static String formatEnergy(long amount) {
-        if (amount >= 1_000L) {
-            return String.format(java.util.Locale.ROOT, "%.1fkJ", amount / 1000.0);
-        }
-        return amount + "J";
     }
 }

@@ -33,11 +33,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Formed master block ({@code 3x2x2} IE multiblock) for the Vacuum Metallurgical Infuser.
+ * Formed master block ({@code 2x3x2} IE multiblock) for the Vacuum Metallurgical Infuser.
  */
 public class VacuumMetallurgicInfuserBlock extends AbstractIndustrialMultiblockBlock {
     public static final com.mojang.serialization.MapCodec<VacuumMetallurgicInfuserBlock> CODEC = simpleCodec(VacuumMetallurgicInfuserBlock::new);
-    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(1.0, 0.0, 1.4, 16.0, 16.0, 16.0);
     private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public VacuumMetallurgicInfuserBlock(Properties settings) {

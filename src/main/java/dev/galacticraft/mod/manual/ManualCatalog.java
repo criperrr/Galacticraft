@@ -990,7 +990,7 @@ public final class ManualCatalog {
                         new ManualPage.Multiblock3DPage(
                                 "manual.galacticraft.entry.vacuum_infuser.mb_title",
                                 "manual.galacticraft.entry.vacuum_infuser.caption",
-                                List.of(List.of("CMI", "IHI"), List.of("GGH", "HGC")),
+                                List.of(List.of("CI", "II"), List.of("MG", "GG"), List.of("HH", "CC")),
                                 orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
                                 Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID)
                         ),
@@ -1017,8 +1017,8 @@ public final class ManualCatalog {
                         new ManualPage.Multiblock3DPage(
                                 "manual.galacticraft.entry.composite_autoclave.mb_title",
                                 "manual.galacticraft.entry.composite_autoclave.caption",
-                                List.of(List.of("IMI", "IHI"), List.of("HGH", "HHH")),
-                                orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                List.of(List.of("HI", "MI", "II"), List.of("GG", "HH", "CC")),
+                                orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
                                 Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID)
                         ),
                         new ManualPage.TextPage(
@@ -1044,7 +1044,7 @@ public final class ManualCatalog {
                         new ManualPage.Multiblock3DPage(
                                 "manual.galacticraft.entry.chemical_leaching.mb_title",
                                 "manual.galacticraft.entry.chemical_leaching.caption",
-                                List.of(List.of("IKI", "IHI"), List.of("GGC", "GHC")),
+                                List.of(List.of("IHI", "IHI"), List.of("GKG", "CGG"), List.of("CHH", "CHC")),
                                 orderedPalette("K", Constant.id("chemistry_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
                                 Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID)
                         ),
@@ -1071,7 +1071,7 @@ public final class ManualCatalog {
                         new ManualPage.Multiblock3DPage(
                                 "manual.galacticraft.entry.regolith_desorber.mb_title",
                                 "manual.galacticraft.entry.regolith_desorber.caption",
-                                List.of(List.of("HMI", "ICI"), List.of("HIG", "HCI")),
+                                List.of(List.of("HMCC", "IHII"), List.of("IHHG", "CCCI")),
                                 orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
                                 Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID)
                         ),

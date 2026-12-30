@@ -135,21 +135,21 @@ public class CompositeAutoclaveBlockEntity extends AbstractIndustrialMultiblockB
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_HATCH,
-                    new AABB(0.00, 0.50, 0.00, 1.00, 1.65, 0.45),
+                    new AABB(0.35, 0.50, -0.98, 1.65, 1.72, -0.55),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.autoclave.hatch",
                     "subzone.galacticraft.autoclave.hatch.hint"
             ),
             new SubZoneDefinition(
                     ZONE_PRESSURE_VALVE,
-                    new AABB(0.20, 1.75, 0.50, 0.80, 2.00, 1.15),
+                    new AABB(0.60, 1.75, 0.25, 1.40, 2.00, 0.90),
                     SubZoneDefinition.Role.VALVE,
                     "subzone.galacticraft.autoclave.valve",
                     "subzone.galacticraft.autoclave.valve.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(1.20, 0.80, 0.00, 1.95, 1.65, 0.75),
+                    new AABB(1.45, 0.20, -0.98, 2.00, 0.95, -0.50),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.autoclave.panel",
                     "subzone.galacticraft.autoclave.panel.hint"

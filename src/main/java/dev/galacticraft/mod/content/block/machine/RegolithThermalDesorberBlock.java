@@ -33,11 +33,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Formed master block ({@code 3x2x2} IE multiblock) for the Regolith Thermal Desorber.
+ * Formed master block ({@code 4x2x2} IE multiblock) for the Regolith Thermal Desorber.
  */
 public class RegolithThermalDesorberBlock extends AbstractIndustrialMultiblockBlock {
     public static final com.mojang.serialization.MapCodec<RegolithThermalDesorberBlock> CODEC = simpleCodec(RegolithThermalDesorberBlock::new);
-    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.2, 16.0, 16.0, 16.0);
     private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public RegolithThermalDesorberBlock(Properties settings) {

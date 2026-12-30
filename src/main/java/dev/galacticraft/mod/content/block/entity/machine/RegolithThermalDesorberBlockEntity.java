@@ -137,21 +137,21 @@ public class RegolithThermalDesorberBlockEntity extends AbstractIndustrialMultib
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_ROTARY_DRUM,
-                    new AABB(-0.85, 0.80, 0.25, 0.95, 1.95, 1.65),
+                    new AABB(-0.92, 1.00, 0.15, 1.75, 1.98, 1.65),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.desorber.drum",
                     "subzone.galacticraft.desorber.drum.hint"
             ),
             new SubZoneDefinition(
                     ZONE_HEATER_SWITCH,
-                    new AABB(1.25, 0.95, 0.20, 1.90, 1.95, 0.90),
+                    new AABB(2.05, 0.95, 0.20, 2.95, 1.98, 1.75),
                     SubZoneDefinition.Role.LEVER,
                     "subzone.galacticraft.desorber.heater",
                     "subzone.galacticraft.desorber.heater.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(-0.90, 0.25, 0.00, -0.25, 0.85, 0.45),
+                    new AABB(-0.95, 0.25, 0.00, -0.25, 0.95, 0.45),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.desorber.panel",
                     "subzone.galacticraft.desorber.panel.hint"

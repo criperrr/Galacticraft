@@ -125,21 +125,21 @@ public class ChemicalLeachingPlantBlockEntity extends AbstractIndustrialMultiblo
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_ORE_HOPPER,
-                    new AABB(0.00, 0.55, 0.20, 1.00, 1.95, 1.65),
+                    new AABB(0.15, -0.15, 0.20, 1.80, 1.45, 1.80),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.chemical_leaching.hopper",
                     "subzone.galacticraft.chemical_leaching.hopper.hint"
             ),
             new SubZoneDefinition(
                     ZONE_DRAIN_VALVE,
-                    new AABB(0.30, 0.25, 0.00, 0.70, 0.60, 0.30),
+                    new AABB(0.55, 1.45, 0.60, 1.35, 2.00, 1.40),
                     SubZoneDefinition.Role.VALVE,
                     "subzone.galacticraft.chemical_leaching.valve",
                     "subzone.galacticraft.chemical_leaching.valve.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(1.25, 0.80, 0.00, 1.95, 1.60, 0.80),
+                    new AABB(-0.95, -0.55, 0.00, -0.25, 0.25, 0.45),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.chemical_leaching.panel",
                     "subzone.galacticraft.chemical_leaching.panel.hint"

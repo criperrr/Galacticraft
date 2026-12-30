@@ -33,11 +33,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Formed master block ({@code 3x2x2} IE multiblock) for the Pressurized Composite Autoclave.
+ * Formed master block ({@code 2x2x3} IE multiblock) for the Pressurized Composite Autoclave.
  */
 public class CompositeAutoclaveBlock extends AbstractIndustrialMultiblockBlock {
     public static final com.mojang.serialization.MapCodec<CompositeAutoclaveBlock> CODEC = simpleCodec(CompositeAutoclaveBlock::new);
-    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(1.2, 0.0, 0.0, 16.0, 16.0, 16.0);
     private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public CompositeAutoclaveBlock(Properties settings) {

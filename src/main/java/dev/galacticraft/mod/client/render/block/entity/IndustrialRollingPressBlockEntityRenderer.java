@@ -48,6 +48,12 @@ import org.jetbrains.annotations.NotNull;
 @Environment(EnvType.CLIENT)
 public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRenderer<IndustrialRollingPressBlockEntity> {
     private static final float[] ROLLER_CENTERS_X = {1.106F, 1.281F, 1.456F};
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec PORT_LEFT =
+            new IndustrialPortOverlayRenderer.PortFaceSpec(1, net.minecraft.core.Direction.WEST, 0.6F, 7.8F, 8.0F, 6.6F);
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec PORT_BACK =
+            new IndustrialPortOverlayRenderer.PortFaceSpec(2, net.minecraft.core.Direction.SOUTH, 8.2F, 8.2F, 15.4F, 6.6F);
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec PORT_RIGHT =
+            new IndustrialPortOverlayRenderer.PortFaceSpec(3, net.minecraft.core.Direction.EAST, 31.4F, 7.4F, 9.8F, 6.0F);
 
     private final ItemRenderer itemRenderer;
     private final Font font;
@@ -146,7 +152,18 @@ public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRen
             poseStack.popPose();
         }
 
-        // 5. External Diegetic Aerospace OLED Console on right HEAD recessed alcove (x_right: 9.5..14.9 -> FOOT-relative x0=25.5)
+        // 5. Dynamic discrete 3D I/O port overlays reading live MachineLib IOConfig faces
+        if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
+            var io = be.getIOConfig();
+            IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffer, PORT_LEFT,
+                    IndustrialPortOverlayRenderer.fromIoFace(io.get(dev.galacticraft.machinelib.api.util.BlockFace.LEFT)), packedLight);
+            IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffer, PORT_BACK,
+                    IndustrialPortOverlayRenderer.fromIoFace(io.get(dev.galacticraft.machinelib.api.util.BlockFace.BACK)), packedLight);
+            IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffer, PORT_RIGHT,
+                    IndustrialPortOverlayRenderer.fromIoFace(io.get(dev.galacticraft.machinelib.api.util.BlockFace.RIGHT)), packedLight);
+        }
+
+        // 6. External Diegetic Aerospace OLED Console on right HEAD recessed alcove (x_right: 9.5..14.9 -> FOOT-relative x0=25.5)
         long energy = be.getClientEnergySnapshot();
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
                 active, be.isPressEnabled(), energy, 80L, !outStack.isEmpty());

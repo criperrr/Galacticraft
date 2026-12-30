@@ -88,6 +88,9 @@ public final class Multiblock3DRendererWidget {
     private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Map<ResourceLocation, Integer> blockCounts = new LinkedHashMap<>();
     private final @Nullable BlockState formedModelState;
+    private final float formedOffsetX;
+    private final float formedOffsetY;
+    private final float formedOffsetZ;
     private final int sizeY;
     private final float boundsMinX, boundsMaxX;
     private final float boundsMinY, boundsMaxY;
@@ -175,6 +178,24 @@ public final class Multiblock3DRendererWidget {
         this.sizeY = Math.max(1, layers);
         this.maxVisibleLayer = this.sizeY - 1;
         this.formedModelState = resolveFormedMachineState(page);
+        float fx = -0.5F;
+        float fy = -1.0F;
+        float fz = 0.0F;
+        if (this.formedModelState != null && page.blueprintId().isPresent()) {
+            var bp = dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.get(page.blueprintId().get());
+            if (bp != null) {
+                // Formed model faces SOUTH (180 deg around block center (0.5, y, 0.5))
+                float mx = bp.masterLocalPos().getX() + 1.0F - bp.sizeX() * 0.5F;
+                float my = bp.sizeY() * 0.5F - bp.masterLocalPos().getY();
+                float mz = bp.masterLocalPos().getZ() + 1.0F - bp.sizeZ() * 0.5F;
+                fx = -mx;
+                fy = -my;
+                fz = -mz;
+            }
+        }
+        this.formedOffsetX = fx;
+        this.formedOffsetY = fy;
+        this.formedOffsetZ = fz;
         this.showFormedModel = this.formedModelState != null;
     }
 
@@ -412,9 +433,8 @@ public final class Multiblock3DRendererWidget {
         drawHologramBasePlate(pose, buffer, this.boundsMinX - cx, this.boundsMaxX - cx, -cy - 0.02F, this.boundsMinZ - cz, this.boundsMaxZ - cz);
 
         if (this.showFormedModel && this.formedModelState != null) {
-            // Formed 3x2x2 machine_v5 model (facing SOUTH: X[-1..2], Y[0..2], Z[-1..1] -> center at (0.5, 1.0, 0.0))
             pose.pushPose();
-            pose.translate(-0.5F, -1.0F, 0.0F);
+            pose.translate(this.formedOffsetX, this.formedOffsetY, this.formedOffsetZ);
             dispatcher.renderSingleBlock(
                     this.formedModelState,
                     pose,

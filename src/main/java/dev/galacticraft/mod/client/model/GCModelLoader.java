@@ -85,12 +85,15 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
 
     public static final ResourceLocation CANNED_FOOD_ROUND = Constant.id("block/canned_food_round");
     public static final ResourceLocation CANNED_FOOD_SQUARE = Constant.id("block/canned_food_square");
+    public static final ResourceLocation DESORBER_MAIN_MODEL = Constant.id("block/machine_v5/regolith_thermal_desorber");
+    public static final ResourceLocation DESORBER_CONDENSER_MODEL = Constant.id("block/machine_v5/regolith_thermal_desorber_condenser");
 
     private Map<ResourceLocation, GCModel> models = ImmutableMap.of();
     private AtlasSet atlases;
 
     @Override
     public void onInitializeModelLoader(Context pluginContext) {
+        pluginContext.addModels(DESORBER_CONDENSER_MODEL);
         pluginContext.modifyModelOnLoad().register(ModelModifier.OVERRIDE_PHASE, (model, context) -> {
             if (context.resourceId() != null && context.resourceId().equals(Constant.BakedModel.CANNED_FOOD)) {
                 if (Galacticraft.CONFIG.squareCannedFood()) {
@@ -109,6 +112,15 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
             if (context.resourceId() != null) {
                 if (context.resourceId().equals(Constant.BakedModel.CANNED_FOOD)) {
                     return new CannedFoodBakedModel(model);
+                }
+                if (context.resourceId().equals(DESORBER_MAIN_MODEL)) {
+                    net.minecraft.client.resources.model.BakedModel condenser = context.baker().bake(DESORBER_CONDENSER_MODEL, context.settings());
+                    if (condenser != null) {
+                        org.joml.Vector3f offset = new org.joml.Vector3f(2.0F, 0.0F, 0.0F);
+                        context.settings().getRotation().getLeftRotation().transform(offset);
+                        return new GCMachineBakedModel(model, condenser, offset.x, offset.y, offset.z);
+                    }
+                    return new GCMachineBakedModel(model);
                 }
                 if (context.resourceId().getNamespace().equals(Constant.MOD_ID)
                         && (context.resourceId().getPath().startsWith("block/machine_v4/")

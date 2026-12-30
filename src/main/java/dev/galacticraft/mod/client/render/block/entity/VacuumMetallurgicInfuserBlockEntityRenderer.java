@@ -48,6 +48,12 @@ import org.jetbrains.annotations.NotNull;
  */
 @Environment(EnvType.CLIENT)
 public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityRenderer<VacuumMetallurgicInfuserBlockEntity> {
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec[] PORT_SPECS = {
+            new IndustrialPortOverlayRenderer.PortFaceSpec(1, net.minecraft.core.Direction.WEST, 0.6F, -7.4F, 24.0F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(2, net.minecraft.core.Direction.EAST, 31.3F, -7.4F, 8.0F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(3, net.minecraft.core.Direction.EAST, 31.3F, -7.4F, 24.0F, 8.0F)
+    };
+
     private final ItemRenderer itemRenderer;
     private final Font font;
 
@@ -80,7 +86,8 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
 
         if (be.isAssembling()) {
             IndustrialMultiblockRenderHelper.renderFourStageAssembly(
-                    poseStack, buffer, be.getAssemblyProgress(), packedLight, IndustrialMultiblockRenderHelper.TEX_COIL);
+                    poseStack, buffer, be.getAssemblyProgress(), packedLight, IndustrialMultiblockRenderHelper.TEX_COIL,
+                    0.0F, -1.0F, 0.0F, 2.0F, 2.0F, 2.0F);
             poseStack.popPose();
             return;
         }
@@ -97,11 +104,11 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
         ItemStack dopant = be.getClientDopantStack();
         ItemStack output = be.getClientOutputStack();
 
-        // 1. Base ingot resting on crucible hearth (idle) or levitating & spinning inside RF field (active)
+        // 1. Base ingot resting on crucible hearth (idle) or levitating & spinning inside tall vertical RF chamber (X=1.0, Z=1.0)
         if (!base.isEmpty()) {
             poseStack.pushPose();
-            float levitateY = active ? (1.24F + Mth.sin(t * 1.1F) * 0.07F) : 0.86F;
-            poseStack.translate(0.50F, levitateY, 0.94F);
+            float levitateY = active ? (0.76F + Mth.sin(t * 1.1F) * 0.08F) : 0.34F;
+            poseStack.translate(1.00F, levitateY, 1.00F);
             if (active) {
                 poseStack.mulPose(Axis.YP.rotation(t * 0.95F));
                 poseStack.mulPose(Axis.ZP.rotation(Mth.sin(t * 0.7F) * 0.18F));
@@ -118,14 +125,14 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
         if (!dopant.isEmpty()) {
             poseStack.pushPose();
             if (active) {
-                float ox = 0.50F + Mth.cos(t * 1.9F) * 0.22F;
-                float oz = 0.94F + Mth.sin(t * 1.9F) * 0.22F;
-                float oy = 1.24F + Mth.cos(t * 1.4F) * 0.08F;
+                float ox = 1.00F + Mth.cos(t * 1.9F) * 0.24F;
+                float oz = 1.00F + Mth.sin(t * 1.9F) * 0.24F;
+                float oy = 0.76F + Mth.cos(t * 1.4F) * 0.10F;
                 poseStack.translate(ox, oy, oz);
                 poseStack.mulPose(Axis.YP.rotation(-t * 2.2F));
                 poseStack.scale(0.28F, 0.28F, 0.28F);
             } else {
-                poseStack.translate(0.50F, 0.86F, 0.72F);
+                poseStack.translate(1.00F, 0.34F, 0.78F);
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
                 poseStack.scale(0.32F, 0.32F, 0.32F);
             }
@@ -134,10 +141,10 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
             poseStack.popPose();
         }
 
-        // 3. Finished sintered alloy ingot on front-right airlock roller tray
+        // 3. Finished sintered alloy ingot on front-right airlock cooling tray shelf
         if (!output.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(1.56F, 1.05F, 0.52F);
+            poseStack.translate(1.58F, -0.04F, 0.24F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.scale(0.42F, 0.42F, 0.42F);
             this.itemRenderer.renderStatic(output, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, buffer, be.getLevel(), 0);
@@ -148,33 +155,37 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
         if (active) {
             float pulse = 0.55F + 0.45F * Mth.sin(t * 2.6F);
             VertexConsumer coilVc = buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_COIL));
-            // Inner levitation plasma column
             IndustrialMultiblockRenderHelper.drawBox(
                     poseStack, coilVc,
-                    0.28F, 1.02F, 0.72F, 0.72F, 1.46F, 1.16F,
+                    0.76F, 0.38F, 0.76F, 1.24F, 1.16F, 1.24F,
                     LightTexture.FULL_BRIGHT,
                     0.28F + 0.42F * pulse, 0.88F, 1.0F, 0.26F + 0.16F * pulse
             );
 
-            // Counter-rotating upper & lower RF magnetic containment rings
             VertexConsumer copperVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER));
             for (int ring = 0; ring < 2; ring++) {
                 poseStack.pushPose();
-                float ry = ring == 0 ? 1.08F : 1.40F;
-                poseStack.translate(0.50F, ry, 0.94F);
+                float ry = ring == 0 ? 0.56F : 0.96F;
+                poseStack.translate(1.00F, ry, 1.00F);
                 poseStack.mulPose(Axis.YP.rotation(ring == 0 ? t * 1.6F : -t * 1.6F));
-                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, -0.32F, -0.025F, -0.32F, -0.24F, 0.025F, 0.32F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
-                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, 0.24F, -0.025F, -0.32F, 0.32F, 0.025F, 0.32F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
-                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, -0.24F, -0.025F, -0.32F, 0.24F, 0.025F, -0.24F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
-                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, -0.24F, -0.025F, 0.24F, 0.24F, 0.025F, 0.32F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
+                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, -0.34F, -0.025F, -0.34F, -0.26F, 0.025F, 0.34F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
+                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, 0.26F, -0.025F, -0.34F, 0.34F, 0.025F, 0.34F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
+                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, -0.26F, -0.025F, -0.34F, 0.26F, 0.025F, -0.26F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
+                IndustrialMultiblockRenderHelper.drawBox(poseStack, copperVc, -0.26F, -0.025F, 0.26F, 0.26F, 0.025F, 0.34F, LightTexture.FULL_BRIGHT, 0.70F, 0.95F, 1.0F, 1.0F);
                 poseStack.popPose();
             }
 
-            // Volumetric cyan plasma filaments linking coils to levitating ingot
-            emitPlasmaFilament(poseStack, buffer.getBuffer(RenderType.lightning()), 0.50F, 1.00F, 0.94F, 0.48F, 0.30F, 0.90F * pulse, 1.0F);
+            emitPlasmaFilament(poseStack, buffer.getBuffer(RenderType.lightning()), 1.00F, 0.32F, 1.00F, 0.88F, 0.30F, 0.90F * pulse, 1.0F);
         }
 
-        // 5. External Diegetic Aerospace OLED Console (front-left lectern: X:-14.2..-5.8, Y:14.8..20.4, Z:2.0)
+        // 5. Dynamic discrete 3D I/O port overlays
+        if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
+            for (var spec : PORT_SPECS) {
+                IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffer, spec, be.getPortMode(spec.portNumber()), packedLight);
+            }
+        }
+
+        // 6. External Diegetic Aerospace OLED Console (front-left chest height: X:1.8..10.2, Y:-6.4..-1.0, Z:0.4)
         long energy = be.getClientEnergySnapshot();
         float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
@@ -185,7 +196,7 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
         String telemetry = pa < 1000 ? (pa + "Pa VAC") : ((pa / 1000) + "kPa ATM");
         IndustrialDiegeticDisplayRenderer.renderOledPanel(
                 this.font, be.getBlockPos(), poseStack, buffer,
-                -14.2F, 14.8F, 2.0F, 8.4F, 5.6F, 3.2F, 22.5F,
+                1.8F, -6.4F, 0.4F, 8.4F, 5.4F, 3.0F, 22.5F,
                 "VIM", badge, badgeCol, telemetry,
                 prog, energy, VacuumMetallurgicInfuserBlockEntity.ENERGY_CAPACITY, 0xFF38D9F5
         );

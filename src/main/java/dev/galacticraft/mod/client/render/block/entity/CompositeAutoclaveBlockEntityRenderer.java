@@ -47,6 +47,13 @@ import org.jetbrains.annotations.NotNull;
  */
 @Environment(EnvType.CLIENT)
 public class CompositeAutoclaveBlockEntityRenderer implements BlockEntityRenderer<CompositeAutoclaveBlockEntity> {
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec[] PORT_SPECS = {
+            new IndustrialPortOverlayRenderer.PortFaceSpec(1, net.minecraft.core.Direction.WEST, 0.6F, 8.8F, 24.0F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(2, net.minecraft.core.Direction.SOUTH, 24.0F, 8.8F, 31.3F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(3, net.minecraft.core.Direction.EAST, 31.3F, 8.8F, -8.0F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(4, net.minecraft.core.Direction.EAST, 31.3F, 8.8F, 8.0F, 8.0F)
+    };
+
     private final ItemRenderer itemRenderer;
     private final Font font;
 
@@ -79,7 +86,8 @@ public class CompositeAutoclaveBlockEntityRenderer implements BlockEntityRendere
 
         if (be.isAssembling()) {
             IndustrialMultiblockRenderHelper.renderFourStageAssembly(
-                    poseStack, buffer, be.getAssemblyProgress(), packedLight, IndustrialMultiblockRenderHelper.TEX_STEEL);
+                    poseStack, buffer, be.getAssemblyProgress(), packedLight, IndustrialMultiblockRenderHelper.TEX_STEEL,
+                    0.0F, 0.0F, -1.0F, 2.0F, 2.0F, 2.0F);
             poseStack.popPose();
             return;
         }
@@ -92,34 +100,25 @@ public class CompositeAutoclaveBlockEntityRenderer implements BlockEntityRendere
             IndustrialMachineClientEffects.tickCompositeAutoclave(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
         }
 
-        // 1. Composite precursor preview visibly curing behind the armored circular front porthole (center Y=1.1125)
+        // 1. Composite precursor preview visibly curing behind the armored circular front porthole (X=1.0, Y=1.09, Z=-0.85)
         ItemStack preview = be.getClientPreviewStack();
         if (!preview.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(0.50F, 1.11F, 0.24F);
+            poseStack.translate(1.00F, 1.09F, -0.84F);
             if (active) {
                 poseStack.mulPose(Axis.YP.rotation(Mth.sin(t * 0.6F) * 0.22F));
             }
-            poseStack.scale(0.38F, 0.38F, 0.38F);
+            poseStack.scale(0.34F, 0.34F, 0.34F);
             this.itemRenderer.renderStatic(preview, ItemDisplayContext.FIXED,
                     active ? LightTexture.FULL_BRIGHT : packedLight, packedOverlay, poseStack, buffer, be.getLevel(), 0);
             poseStack.popPose();
         }
 
-        // 2. Finished cured composite sheet resting on right roller discharge tray
         ItemStack output = be.getClientOutputStack();
-        if (!output.isEmpty()) {
-            poseStack.pushPose();
-            poseStack.translate(1.56F, 1.04F, 0.58F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.scale(0.42F, 0.42F, 0.42F);
-            this.itemRenderer.renderStatic(output, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, buffer, be.getLevel(), 0);
-            poseStack.popPose();
-        }
 
-        // 3. 4-Spoke Copper Bayonet-Lock Hatch Handwheel + central hub nut centered on circular porthole (0.50, 1.1125, 0.065)
+        // 2. 4-Spoke Copper Bayonet-Lock Hatch Handwheel centered on circular front porthole (1.00, 1.094, -0.945)
         poseStack.pushPose();
-        poseStack.translate(0.50F, 1.1125F, 0.065F);
+        poseStack.translate(1.00F, 1.094F, -0.945F);
         float pressureFrac = Mth.clamp((be.getPressureBar() - 1.0F) / 19.0F, 0.0F, 1.0F);
         float wheelRot = pressureFrac * 1.15F + (active ? Mth.sin(t * 1.6F) * 0.14F : 0.0F);
         poseStack.mulPose(Axis.ZP.rotation(wheelRot));
@@ -130,37 +129,44 @@ public class CompositeAutoclaveBlockEntityRenderer implements BlockEntityRendere
                 -0.042F, -0.042F, -0.026F, 0.042F, 0.042F, 0.022F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
         poseStack.popPose();
 
-        // 4. Pressurized N2 / Resin sight-gauge level inside left vertical cylinder (X:-0.80..-0.42, Y:1.08..1.72, Z:0.32..0.70)
+        // 3. Pressurized N2 / Resin sight-gauge level inside left vertical cylinder (X:0.12..0.27, Y:0.79..1.39, Z:0.08..0.29)
         if (pressureFrac > 0.02F || active) {
             float lvl = Math.max(0.18F, pressureFrac);
             IndustrialMultiblockRenderHelper.drawBox(
                     poseStack,
                     buffer.getBuffer(RenderType.entityTranslucent(IndustrialMultiblockRenderHelper.TEX_CRYO_GLASS)),
-                    -0.78F, 1.08F, 0.34F, -0.44F, 1.08F + lvl * 0.62F, 0.68F,
+                    0.125F, 0.795F, 0.085F, 0.265F, 0.795F + lvl * 0.59F, 0.285F,
                     active ? LightTexture.FULL_BRIGHT : packedLight,
-                    0.35F, 0.82F, 1.0F, 0.52F
+                    0.35F, 0.82F, 1.0F, 0.56F
             );
         }
 
-        // 5. Active pressurized thermal curing glow behind glass porthole + top amber strobe halo
+        // 4. Active pressurized thermal curing glow behind glass porthole + top amber strobe halo
         if (active) {
             float pulse = 0.62F + 0.38F * Mth.sin(t * 2.1F);
             var moltenVc = buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_MOLTEN));
             IndustrialMultiblockRenderHelper.drawBox(
                     poseStack, moltenVc,
-                    0.29F, 0.88F, 0.14F, 0.71F, 1.34F, 0.21F,
+                    0.79F, 0.88F, -0.89F, 1.21F, 1.30F, -0.85F,
                     LightTexture.FULL_BRIGHT,
-                    1.0F, 0.58F, 0.18F, 0.34F * pulse
+                    1.0F, 0.58F, 0.18F, 0.36F * pulse
             );
             IndustrialMultiblockRenderHelper.drawBox(
                     poseStack, moltenVc,
-                    0.42F, 1.85F, 0.31F, 0.58F, 2.00F, 0.47F,
+                    0.93F, 1.86F, 0.62F, 1.07F, 2.01F, 0.76F,
                     LightTexture.FULL_BRIGHT,
                     1.0F, 0.76F, 0.20F, 0.50F * pulse
             );
         }
 
-        // 6. External Diegetic Aerospace OLED Console (front-right kiosk: X:21.0..29.4, Y:16.0..21.6, Z:2.0)
+        // 5. Dynamic discrete 3D I/O port overlays
+        if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
+            for (var spec : PORT_SPECS) {
+                IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffer, spec, be.getPortMode(spec.portNumber()), packedLight);
+            }
+        }
+
+        // 6. External Diegetic Aerospace OLED Console (front-right pedestal: X:24.4..31.0, Y:6.8..11.3, Z:-15.0)
         long energy = be.getClientEnergySnapshot();
         float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
@@ -170,7 +176,7 @@ public class CompositeAutoclaveBlockEntityRenderer implements BlockEntityRendere
         String telemetry = be.getTemperature() + "C " + be.getPressureBar() + "bar";
         IndustrialDiegeticDisplayRenderer.renderOledPanel(
                 this.font, be.getBlockPos(), poseStack, buffer,
-                21.0F, 16.0F, 2.0F, 8.4F, 5.6F, 3.2F, 22.5F,
+                24.4F, 6.8F, -15.0F, 6.6F, 4.5F, 2.6F, 22.5F,
                 "CLAVE", badge, badgeCol, telemetry,
                 prog, energy, CompositeAutoclaveBlockEntity.ENERGY_CAPACITY, 0xFFF59E0B
         );

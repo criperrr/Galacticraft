@@ -33,11 +33,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Formed master block ({@code 3x2x2} IE multiblock) for the Chemical Leaching Plant.
+ * Formed master block ({@code 3x3x2} IE multiblock) for the Chemical Leaching Plant.
  */
 public class ChemicalLeachingPlantBlock extends AbstractIndustrialMultiblockBlock {
     public static final com.mojang.serialization.MapCodec<ChemicalLeachingPlantBlock> CODEC = simpleCodec(ChemicalLeachingPlantBlock::new);
-    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(2.2, 0.0, 2.7, 16.0, 16.0, 16.0);
     private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public ChemicalLeachingPlantBlock(Properties settings) {

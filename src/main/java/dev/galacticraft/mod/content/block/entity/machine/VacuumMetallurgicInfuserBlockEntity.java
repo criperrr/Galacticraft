@@ -135,21 +135,21 @@ public class VacuumMetallurgicInfuserBlockEntity extends AbstractIndustrialMulti
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_CHAMBER,
-                    new AABB(-0.10, 0.70, 0.20, 1.10, 1.85, 1.65),
+                    new AABB(0.25, 0.10, 0.25, 1.75, 1.45, 1.75),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.vacuum_infuser.chamber",
                     "subzone.galacticraft.vacuum_infuser.chamber.hint"
             ),
             new SubZoneDefinition(
                     ZONE_VACUUM_VALVE,
-                    new AABB(-0.30, 0.45, 0.00, 0.05, 0.85, 0.35),
+                    new AABB(0.55, 1.50, 0.55, 1.45, 2.00, 1.45),
                     SubZoneDefinition.Role.VALVE,
                     "subzone.galacticraft.vacuum_infuser.valve",
                     "subzone.galacticraft.vacuum_infuser.valve.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(-0.95, 0.20, 0.00, -0.25, 1.40, 0.90),
+                    new AABB(0.05, -0.75, 0.00, 0.72, 0.05, 0.45),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.vacuum_infuser.panel",
                     "subzone.galacticraft.vacuum_infuser.panel.hint"

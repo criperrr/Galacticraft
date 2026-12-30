@@ -79,8 +79,7 @@ public final class IndustrialMultiblockRenderHelper {
     }
 
     /**
-     * Renders the universal 4-stage mechanical assembly sequence for a {@code 3x2x2} industrial multiblock:
-     * (1) Base skid locks in -> (2) Side housings &amp; I/O bays slide inward -> (3) Core mechanism descends -> (4) LEDs boot up.
+     * Renders the universal 4-stage mechanical assembly sequence for a {@code 3x2x2} industrial multiblock.
      */
     public static void renderFourStageAssembly(
             @NotNull PoseStack poseStack,
@@ -89,30 +88,68 @@ public final class IndustrialMultiblockRenderHelper {
             int packedLight,
             @NotNull ResourceLocation coreAccentTex
     ) {
+        renderFourStageAssembly(poseStack, buffer, progress, packedLight, coreAccentTex,
+                -1.0F, 0.0F, 0.0F, 2.0F, 2.0F, 2.0F);
+    }
+
+    /**
+     * Renders the universal 4-stage mechanical assembly sequence scaled cleanly to any formed multiblock
+     * footprint {@code [minX..maxX] x [minY..maxY] x [minZ..maxZ]} in canonical master-relative blocks.
+     */
+    public static void renderFourStageAssembly(
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource buffer,
+            float progress,
+            int packedLight,
+            @NotNull ResourceLocation coreAccentTex,
+            float minX, float minY, float minZ,
+            float maxX, float maxY, float maxZ
+    ) {
         float s1 = smoothStep(0.00F, 0.25F, progress);
         float s2 = smoothStep(0.25F, 0.50F, progress);
         float s3 = smoothStep(0.50F, 0.80F, progress);
         float s4 = smoothStep(0.80F, 1.00F, progress);
 
+        float spanX = Math.max(1.0F, maxX - minX);
+        float spanY = Math.max(1.0F, maxY - minY);
+        float spanZ = Math.max(1.0F, maxZ - minZ);
+        float midX = (minX + maxX) * 0.5F;
+
         if (s1 > 0.01F) {
             float lift = (1.0F - s1) * 0.16F;
             drawBox(poseStack, buffer.getBuffer(RenderType.entitySolid(TEX_CONCRETE)),
-                    -0.96F, lift, 0.04F, 1.96F, 0.22F + lift, 1.96F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+                    minX + 0.04F, minY + lift, minZ + 0.04F,
+                    maxX - 0.04F, minY + 0.22F + lift, maxZ - 0.04F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
         }
         if (s2 > 0.01F) {
             float slide = (1.0F - s2) * 0.45F;
+            float sideW = Math.min(0.70F, spanX * 0.26F);
+            float housingTop = minY + Math.min(spanY * 0.72F, spanY - 0.30F);
             VertexConsumer ti = buffer.getBuffer(RenderType.entitySolid(TEX_TITANIUM));
-            drawBox(poseStack, ti, -0.94F - slide, 0.22F, 0.12F, -0.22F - slide, 1.40F, 1.88F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
-            drawBox(poseStack, ti, 1.22F + slide, 0.22F, 0.12F, 1.94F + slide, 1.40F, 1.88F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+            drawBox(poseStack, ti,
+                    minX + 0.06F - slide, minY + 0.22F, minZ + 0.12F,
+                    minX + 0.06F + sideW - slide, housingTop, maxZ - 0.12F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+            drawBox(poseStack, ti,
+                    maxX - 0.06F - sideW + slide, minY + 0.22F, minZ + 0.12F,
+                    maxX - 0.06F + slide, housingTop, maxZ - 0.12F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
         }
         if (s3 > 0.01F) {
             float drop = (1.0F - s3) * 0.70F;
+            float coreHalfW = Math.min(0.60F, spanX * 0.28F);
             drawBox(poseStack, buffer.getBuffer(RenderType.entitySolid(coreAccentTex)),
-                    -0.10F, 0.30F + drop, 0.20F, 1.10F, 1.78F + drop, 1.75F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+                    midX - coreHalfW, minY + 0.28F + drop, minZ + 0.18F,
+                    midX + coreHalfW, maxY - 0.18F + drop, maxZ - 0.18F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
         }
         if (s4 > 0.05F) {
             VertexConsumer led = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEX_AMBER));
-            drawBox(poseStack, led, 0.38F, 1.86F, 0.25F, 0.62F, 1.98F, 0.48F, LightTexture.FULL_BRIGHT, 1.0F, 0.90F, 0.40F, s4);
+            drawBox(poseStack, led,
+                    midX - 0.12F, maxY - 0.14F, minZ + 0.20F,
+                    midX + 0.12F, maxY - 0.02F, minZ + 0.44F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.90F, 0.40F, s4);
         }
     }
 

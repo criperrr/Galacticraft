@@ -58,6 +58,12 @@ import org.jetbrains.annotations.NotNull;
  */
 @Environment(EnvType.CLIENT)
 public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRenderer<IndustrialArcFurnaceBlockEntity> {
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec[] PORT_SPECS = {
+            new IndustrialPortOverlayRenderer.PortFaceSpec(1, Direction.SOUTH, -10.0F, 9.0F, 31.5F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(2, Direction.EAST, 31.5F, 9.0F, 8.5F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(3, Direction.EAST, 31.5F, 9.0F, 23.5F, 8.0F)
+    };
+
     private static final ResourceLocation TEX_TITANIUM = Constant.id("textures/block/machine_v5/dark_titanium_chassis.png");
     private static final ResourceLocation TEX_IRON = Constant.id("textures/block/machine_v5/dark_iron.png");
     private static final ResourceLocation TEX_COPPER = Constant.id("textures/block/machine_v5/machined_copper.png");
@@ -134,6 +140,11 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
                     "ARC", badge, badgeCol, telemetry,
                     prog, energy, IndustrialArcFurnaceBlockEntity.ENERGY_CAPACITY, 0xFFF5A623
             );
+            if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
+                for (var spec : PORT_SPECS) {
+                    IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffers, spec, be.getPortMode(spec.portNumber()), packedLight);
+                }
+            }
         }
 
         poseStack.popPose();
