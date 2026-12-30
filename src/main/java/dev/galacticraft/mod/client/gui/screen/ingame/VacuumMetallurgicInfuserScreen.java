@@ -22,163 +22,201 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
+import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.screen.VacuumMetallurgicInfuserMenu;
-import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Modernized aerospace screen for the Vacuum Metallurgic Infuser featuring the 1:1 uncropped
- * RF vacuum bell-jar sprite, spinning vacuum pump rotor, vacuum gauge needle, glowing RF coils,
- * falling plasma droplets, mounted input bays inside the OLED, and external right-corner output.
+ * V4 Dark-Titanium focal 1:1 GUI ({@code 236x208}) for the {@code 3x2x2} Vacuum Metallurgical Infuser.
  */
 @Environment(EnvType.CLIENT)
 public class VacuumMetallurgicInfuserScreen extends GCMachineScreen<VacuumMetallurgicInfuserBlockEntity, VacuumMetallurgicInfuserMenu> {
-    private static final int OLED_X = 46;
+    private static final int PANEL_W = 236;
+    private static final int PANEL_H = 208;
+    private static final int OLED_X = 32;
     private static final int OLED_Y = 20;
-    private static final int OLED_W = 142;
+    private static final int OLED_W = 122;
     private static final int OLED_H = 88;
+    private static final int CTRL_X = 158;
+    private static final int CTRL_Y = 20;
+    private static final int CTRL_W = 70;
+    private static final int CTRL_H = 88;
+    private static final int RATIO_X = 162;
+    private static final int RATIO_Y = 24;
+    private static final int RATIO_W = 62;
+    private static final int RATIO_H = 14;
+    private static final int TREAT_X = 162;
+    private static final int TREAT_Y = 41;
+    private static final int TREAT_W = 62;
+    private static final int TREAT_H = 14;
+    private static final int PUMP_X = 183;
+    private static final int PUMP_Y = 59;
+    private static final int PUMP_W = 41;
+    private static final int PUMP_H = 18;
+    private static final int IO_X = 162;
+    private static final int IO_Y = 84;
+    private static final int IO_W = 62;
+    private static final int IO_H = 18;
+    private static final int VAC_X = 36;
+    private static final int VAC_Y = 98;
+    private static final int VAC_W = 68;
+    private static final int VAC_H = 7;
 
-    public VacuumMetallurgicInfuserScreen(VacuumMetallurgicInfuserMenu handler, Inventory inv, Component title) {
+    public VacuumMetallurgicInfuserScreen(@NotNull VacuumMetallurgicInfuserMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
-        this.imageWidth = 226;
-        this.imageHeight = 200;
-        this.capacitorX = 8;
+        this.imageWidth = PANEL_W;
+        this.imageHeight = PANEL_H;
+        this.capacitorX = 10;
         this.capacitorY = 22;
-        this.capacitorHeight = 48;
-    }
-
-    @Override
-    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
-        if (slot.index == VacuumMetallurgicInfuserBlockEntity.CHARGE_SLOT) {
-            return GCGuiTheme.SlotRole.ENERGY;
-        }
-        if (slot.index == VacuumMetallurgicInfuserBlockEntity.OUTPUT_SLOT) {
-            return GCGuiTheme.SlotRole.OUTPUT;
-        }
-        if (slot.index == VacuumMetallurgicInfuserBlockEntity.INFUSION_AGENT_SLOT) {
-            return GCGuiTheme.SlotRole.UPGRADE;
-        }
-        return GCGuiTheme.SlotRole.INPUT;
+        this.capacitorHeight = 56;
+        this.inventoryLabelX = 37;
+        this.inventoryLabelY = 113;
     }
 
     @Override
     protected boolean isSlotMounted(Slot slot) {
-        return slot.index == VacuumMetallurgicInfuserBlockEntity.INFUSION_AGENT_SLOT
-                || slot.index == VacuumMetallurgicInfuserBlockEntity.BASE_METAL_SLOT;
+        return slot.container != this.menu.playerInventory
+                && slot.getContainerSlot() != VacuumMetallurgicInfuserBlockEntity.CHARGE_SLOT;
+    }
+
+    @Override
+    protected @Nullable IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
+        return IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID);
+    }
+
+    @Override
+    protected @NotNull MultiblockPortMode getMultiblockIoPortMode(int portNumber, @NotNull IoPortRole defaultRole) {
+        return this.menu.getPortMode(portNumber, defaultRole);
+    }
+
+    @Override
+    protected void onMultiblockIoPortClicked(int portNumber, int mouseButton) {
+        int encoded = mouseButton == 1 ? -portNumber : portNumber;
+        ClientPlayNetworking.send(new IndustrialMachineControlPayload(
+                this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT, encoded));
+    }
+
+    @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return switch (slot.getContainerSlot()) {
+            case VacuumMetallurgicInfuserBlockEntity.CHARGE_SLOT -> GCGuiTheme.SlotRole.ENERGY;
+            case VacuumMetallurgicInfuserBlockEntity.BASE_A_SLOT, VacuumMetallurgicInfuserBlockEntity.BASE_B_SLOT -> GCGuiTheme.SlotRole.INPUT;
+            case VacuumMetallurgicInfuserBlockEntity.DOPANT_SLOT -> GCGuiTheme.SlotRole.UPGRADE;
+            case VacuumMetallurgicInfuserBlockEntity.QUENCH_MEDIA_SLOT -> GCGuiTheme.SlotRole.FUEL;
+            case VacuumMetallurgicInfuserBlockEntity.OUTPUT_SLOT -> GCGuiTheme.SlotRole.OUTPUT;
+            default -> GCGuiTheme.SlotRole.GENERIC;
+        };
     }
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        int amount = this.menu.getInfusionAmount();
-        int typeId = this.menu.getInfusionTypeId();
-        int maxProgress = Math.max(1, this.menu.getMaxProgress());
+        int lx = this.leftPos;
+        int ty = this.topPos;
         int progress = this.menu.getProgress();
-        float ratio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
-        boolean active = progress > 0;
-        boolean alert = this.isMachineAlert();
+        int maxProgress = this.menu.getMaxProgress();
+        float progRatio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
+        int vacPa = this.menu.getVacuumPressurePa();
+        float vacQuality = Mth.clamp(1.0F - ((float) vacPa / (float) VacuumMetallurgicInfuserBlockEntity.ATMOSPHERIC_PA), 0.0F, 1.0F);
+        boolean pumpOn = this.menu.isPumpEngaged();
 
-        int agentTop = switch (typeId) {
-            case 1 -> 0xFF7E8CA0; // Carbon
-            case 2 -> 0xFFFF8844; // Alloy/Niobium
-            case 3 -> 0xFFC48AFF; // Exotic/Titanium
-            default -> 0xFFFF6B6B;
-        };
-        int agentBot = switch (typeId) {
-            case 1 -> 0xFF28303E;
-            case 2 -> 0xFF8C3610;
-            case 3 -> 0xFF56248C;
-            default -> 0xFF921818;
-        };
-        int alloyCol = switch (typeId) {
-            case 1 -> 0xFF9CE6FF;
-            case 2 -> 0xFFFFB26E;
-            case 3 -> 0xFFE2A6FF;
-            default -> 0xFFFF9D6E;
-        };
-        String agentName = switch (typeId) {
-            case 1 -> "Carbon";
-            case 2 -> "Alloy";
-            case 3 -> "Exotic";
-            default -> "Empty";
-        };
+        GCGuiTheme.drawOledPanel(graphics, lx + OLED_X, ty + OLED_Y, OLED_W, OLED_H, progress > 0 ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.VACUUM_METALLURGIC_INFUSER, lx + OLED_X + 4, ty + OLED_Y + 2, 114, 74);
 
-        // Scissor-clipped vertical reagent buffer tank on left (x=27..37, y=23..75)
-        int tankX = this.leftPos + 27;
-        int tankY = this.topPos + 23;
-        int tankW = 10;
-        int tankH = 52;
-        GCGuiTheme.drawOledPanel(graphics, tankX - 1, tankY - 1, tankW + 2, tankH + 2, amount > 0 ? agentTop : GCGuiTheme.OLED_BORDER, false);
-        if (amount > 0) {
-            int fillH = Mth.clamp(Math.round((float) amount / (float) VacuumMetallurgicInfuserBlockEntity.MAX_INFUSION * tankH), 1, tankH);
-            graphics.enableScissor(tankX, tankY, tankX + tankW, tankY + tankH);
-            graphics.fillGradient(tankX, tankY + tankH - fillH, tankX + tankW, tankY + tankH, agentTop, agentBot);
-            graphics.fill(tankX, tankY + tankH - fillH, tankX + tankW, tankY + tankH - fillH + 1, 0xCCFFFFFF);
+        // Animated induction glow + sintering progress inside vacuum bell
+        if (progress > 0) {
+            float pulse = 0.55F + 0.45F * Mth.sin(animSeconds * 9.0F);
+            int glowA = (int) (pulse * 110.0F);
+            graphics.fill(lx + OLED_X + 38, ty + OLED_Y + 18, lx + OLED_X + 82, ty + OLED_Y + 54, (glowA << 24) | 0x2DC7E6);
+            int barW = Math.round(progRatio * 34.0F);
+            graphics.fill(lx + OLED_X + 88, ty + OLED_Y + 46, lx + OLED_X + 88 + barW, ty + OLED_Y + 50, GCGuiTheme.CYAN);
+        }
+
+        // Vacuum bar (bottom of OLED)
+        graphics.fill(lx + VAC_X, ty + VAC_Y, lx + VAC_X + VAC_W, ty + VAC_Y + VAC_H, 0xFF0A1018);
+        int fillW = Math.round(vacQuality * (VAC_W - 2));
+        if (fillW > 0) {
+            graphics.enableScissor(lx + VAC_X + 1, ty + VAC_Y + 1, lx + VAC_X + 1 + fillW, ty + VAC_Y + VAC_H - 1);
+            graphics.fill(lx + VAC_X + 1, ty + VAC_Y + 1, lx + VAC_X + VAC_W - 1, ty + VAC_Y + VAC_H - 1,
+                    vacPa <= VacuumMetallurgicInfuserBlockEntity.TARGET_VACUUM_PA ? GCGuiTheme.EMERALD : GCGuiTheme.CYAN);
             graphics.disableScissor();
         }
-        graphics.fill(tankX + 2, tankY + 1, tankX + 3, tankY + tankH - 1, 0x26FFFFFF);
+        String vacLabel = vacPa <= VacuumMetallurgicInfuserBlockEntity.TARGET_VACUUM_PA ? "5 Pa" : (vacPa / 1000 + " kPa");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(vacLabel), lx + VAC_X + VAC_W + 4, ty + VAC_Y, GCGuiTheme.CYAN, 0.72F, 0, 42);
 
-        // Exact edge-to-edge conduits: Buffer Tank (38) -> OLED (46), OLED (188) -> Output (200)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 38, this.topPos + 44, 8, agentTop, amount > 0 || active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 54, 12, alloyCol, active, animSeconds, false);
+        // Right control bay
+        GCGuiTheme.drawOledPanel(graphics, lx + CTRL_X, ty + CTRL_Y, CTRL_W, CTRL_H, pumpOn ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
 
-        // Center OLED with 1:1 uncropped 98x72 RF Vacuum Bell-Jar sprite + mounted left input bays
-        int bx = this.leftPos + OLED_X;
-        int by = this.topPos + OLED_Y;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, alert ? GCGuiTheme.CORAL : (active ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER), true);
+        AlloyFormulation.Ratio ratio = this.menu.getRatio();
+        AlloyFormulation.Treatment treatment = this.menu.getTreatment();
 
-        int sx = bx + 38;
-        int sy = by + 2;
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.INFUSER, sx, sy, 98, 72);
+        boolean hovRatio = isOver(mouseX, mouseY, lx + RATIO_X, ty + RATIO_Y, RATIO_W, RATIO_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + RATIO_X, ty + RATIO_Y, RATIO_W, RATIO_H, hovRatio, false, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(ratio.displayLabel() + " (" + ratio.costLabel() + ")"),
+                lx + RATIO_X + RATIO_W / 2, ty + RATIO_Y + 4, hovRatio ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, RATIO_W - 6);
 
-        // Internal hardware pipes from mounted Agent (53,30) & Base (53,60) slots into bell jar
-        GCGuiTheme.drawPipeFlowH(graphics, bx + 25, sy + 14, 16, agentTop, amount > 0 || active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, bx + 25, sy + 44, 16, GCGuiTheme.CYAN, active, animSeconds, false);
+        boolean treatActive = treatment != AlloyFormulation.Treatment.NONE;
+        boolean hovTreat = isOver(mouseX, mouseY, lx + TREAT_X, ty + TREAT_Y, TREAT_W, TREAT_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + TREAT_X, ty + TREAT_Y, TREAT_W, TREAT_H, hovTreat, treatActive, GCGuiTheme.AMBER);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(treatment.translationKey()),
+                lx + TREAT_X + TREAT_W / 2, ty + TREAT_Y + 4, treatActive ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.70F, 1, TREAT_W - 6);
 
-        // Spinning 6-blade vacuum pump rotor & analog vacuum gauge needle
-        GCGuiTheme.drawSpinnerBlades(graphics, sx + 72.0F, sy + 60.0F, 6, 4.5F, active ? animSeconds * 12.0F : 0.4F, 0xFF9EC2E6, 0xFF587496, 0xFFE8F4FF);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 20.0F, sy + 59.0F, 3.6F, alert ? -0.35F : (active ? (-2.15F + Mth.sin(animSeconds * 6.0F) * 0.08F) : -1.1F), alert ? GCGuiTheme.CORAL : GCGuiTheme.EMERALD);
+        boolean hovPump = isOver(mouseX, mouseY, lx + PUMP_X, ty + PUMP_Y, PUMP_W, PUMP_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + PUMP_X, ty + PUMP_Y, PUMP_W, PUMP_H, hovPump, pumpOn, pumpOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(pumpOn ? "gui.galacticraft.vacuum_infuser.pump_on" : "gui.galacticraft.vacuum_infuser.pump_off"),
+                lx + PUMP_X + PUMP_W / 2, ty + PUMP_Y + 6, pumpOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.70F, 1, PUMP_W - 6);
 
-        // Active RF induction coils, molten ingot glow, and falling reagent plasma droplets
-        if (active) {
-            for (int turn = 0; turn < 4; turn++) {
-                float glow = (0.45F + 0.55F * Mth.sin(animSeconds * 7.0F - turn * 1.1F)) * 0.65F;
-                int a = Math.round(glow * 255.0F);
-                graphics.fill(sx + 32, sy + 33 + turn * 3, sx + 66, sy + 34 + turn * 3, (a << 24) | 0xFFE076);
+        boolean ioOpen = this.isMultiblockIoDrawerOpen();
+        boolean hovIo = isOver(mouseX, mouseY, lx + IO_X, ty + IO_Y, IO_W, IO_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + IO_X, ty + IO_Y, IO_W, IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.arc_furnace.io_map"),
+                lx + IO_X + IO_W / 2, ty + IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.72F, 1, IO_W - 6);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (button == 0) {
+            if (isOver(mouseX, mouseY, lx + RATIO_X, ty + RATIO_Y, RATIO_W, RATIO_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0));
+                return true;
             }
-            graphics.fill(sx + 36, sy + 30, sx + 62, sy + 33, alloyCol);
-            graphics.fill(sx + 38, sy + 29, sx + 60, sy + 31, 0xFFFFF2B8);
-            graphics.fill(sx + 48, sy + 20, sx + 50, sy + 30, (0x66 << 24) | (agentTop & 0x00FFFFFF));
-            for (int d = 0; d < 3; d++) {
-                int dy = sy + 20 + Math.floorMod(Math.round(animSeconds * 18.0F + d * 4), 10);
-                graphics.fill(sx + 47, dy, sx + 51, dy + 1, agentTop);
-                graphics.fill(sx + 48, dy, sx + 50, dy + 2, 0xFFFFFFFF);
+            if (isOver(mouseX, mouseY, lx + TREAT_X, ty + TREAT_Y, TREAT_W, TREAT_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_MODE_B, 0));
+                return true;
+            }
+            if (isOver(mouseX, mouseY, lx + PUMP_X, ty + PUMP_Y, PUMP_W, PUMP_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                return true;
+            }
+            if (isOver(mouseX, mouseY, lx + IO_X, ty + IO_Y, IO_W, IO_H)) {
+                this.toggleMultiblockIoDrawer();
+                return true;
             }
         }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 
-        // Clean bottom progress bar + live agent/vacuum readout strictly below the 72px sprite
-        int barX = bx + 6;
-        int barY = by + 76;
-        int barW = OLED_W - 12;
-        graphics.fill(barX, barY, barX + barW, barY + 3, 0xFF101824);
-        if (ratio > 0.0F) {
-            graphics.fillGradient(barX, barY, barX + Math.round(barW * ratio), barY + 3, agentTop, alloyCol);
-        }
-        String statusStr = amount > 0
-                ? (agentName + " " + amount + "/" + VacuumMetallurgicInfuserBlockEntity.MAX_INFUSION + "mB • RF")
-                : "VACUUM STANDBY • 60 gJ/t";
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(statusStr), bx + OLED_W / 2, by + 81,
-                active ? GCGuiTheme.AMBER_HOT : (amount > 0 ? agentTop : GCGuiTheme.TEXT_MUTED), 0.66F, 1, OLED_W - 10);
-
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 208, this.topPos + 68, GCGuiTheme.EMERALD, 0.68F, 1, 24);
+    private static boolean isOver(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

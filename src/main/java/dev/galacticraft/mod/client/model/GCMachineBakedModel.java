@@ -255,7 +255,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
 
         // Phase B: Dynamic per-BlockPos MachineLib IOConfig flush port overlays (skip on IE multiblocks with physical world I/O ports)
         if (state.getBlock() instanceof MachineBlock
-                && !(state.getBlock() instanceof dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock)
+                && !(state.getBlock() instanceof dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockMasterBlock)
                 && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
             Object data = blockView.getBlockEntityRenderData(pos);
             if (data instanceof MachineRenderData renderData) {

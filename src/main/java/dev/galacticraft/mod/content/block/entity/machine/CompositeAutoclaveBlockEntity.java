@@ -23,38 +23,59 @@
 package dev.galacticraft.mod.content.block.entity.machine;
 
 import com.mojang.datafixers.util.Pair;
-import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.api.component.AlloyFormulation;
+import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.machinelib.api.filter.ResourceFilters;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
 import dev.galacticraft.machinelib.api.machine.MachineStatuses;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.storage.MachineEnergyStorage;
+import dev.galacticraft.machinelib.api.storage.MachineFluidStorage;
 import dev.galacticraft.machinelib.api.storage.MachineItemStorage;
 import dev.galacticraft.machinelib.api.storage.StorageSpec;
+import dev.galacticraft.machinelib.api.storage.slot.FluidResourceSlot;
 import dev.galacticraft.machinelib.api.storage.slot.ItemResourceSlot;
 import dev.galacticraft.machinelib.api.transfer.TransferType;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
+import dev.galacticraft.mod.content.GCFluids;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
+import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.machine.GCMachineStatuses;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.recipe.CompositeAutoclaveRecipe;
 import dev.galacticraft.mod.recipe.GCRecipes;
 import dev.galacticraft.mod.screen.CompositeAutoclaveMenu;
+import dev.galacticraft.mod.util.FluidUtil;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -62,269 +83,435 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public class CompositeAutoclaveBlockEntity extends MachineBlockEntity {
+/**
+ * {@code 3x2x2} IE Multiblock Pressurized Composite Autoclave.
+ *
+ * <p>Cures COPV carbon fiber composites (automatically stamped with {@link AlloyFormulation}
+ * {@code carbon_composite}), ablative TPS heat tiles, and SOFI insulation under pressurized thermal ramp.
+ * Optional catalyst fluid ({@code CRUDE_OIL} / {@code FUEL} / {@code WATER}) speeds curing by {@code -25%}.
+ */
+public class CompositeAutoclaveBlockEntity extends AbstractIndustrialMultiblockBlockEntity {
     public static final int CHARGE_SLOT = 0;
-    public static final int INPUT_SLOT_0 = 1;
-    public static final int INPUT_SLOT_1 = 2;
-    public static final int INPUT_SLOT_2 = 3;
-    public static final int INPUT_SLOT_3 = 4;
-    public static final int OUTPUT_SLOT = 5;
-
-    public static final int GRID_START = INPUT_SLOT_0;
-    public static final int GRID_SIZE = 4;
-
-    public static final long ENERGY_CAPACITY = 60_000L;
-    public static final long ENERGY_CONSUMPTION = 80L;
+    public static final int FLUID_BUCKET_SLOT = 1;
+    public static final int INPUT_SLOT_START = 2;
+    public static final int INPUT_SLOT_COUNT = 4;
+    public static final int OUTPUT_SLOT = 6;
+    public static final int CATALYST_TANK = 0;
 
     public static final int AMBIENT_TEMPERATURE = 20;
     public static final int MAX_TEMPERATURE = 600;
-    public static final int HEAT_RATE = 25;
-    public static final int COOL_RATE = 12;
-
     public static final int AMBIENT_PRESSURE_BAR = 1;
     public static final int MAX_PRESSURE_BAR = 20;
-    public static final int PRESSURIZE_RATE = 1;
-    public static final int DEPRESSURIZE_RATE = 1;
+    public static final long ENERGY_CAPACITY = 60_000L;
+    public static final long ENERGY_MAX_INSERT = 2_400L;
+    public static final long ENERGY_PER_TICK = 80L;
+    public static final long CATALYST_TANK_CAPACITY = FluidUtil.bucketsToDroplets(8);
+    public static final long CATALYST_COST_DROPLETS = 100L * FluidUtil.MILLIBUCKET;
+
+    public static final String ZONE_HATCH = "hatch";
+    public static final String ZONE_PRESSURE_VALVE = "pressure_valve";
+    public static final String ZONE_CONTROL_PANEL = "control_panel";
+
+    private static final int PORT_COUNT = 4;
+    private static final List<MultiblockPortMode> SUPPORTED_MODES = List.of(
+            MultiblockPortMode.FLUID_IN,
+            MultiblockPortMode.ENERGY_IN,
+            MultiblockPortMode.ITEM_IN,
+            MultiblockPortMode.ITEM_OUT,
+            MultiblockPortMode.ITEM_BOTH,
+            MultiblockPortMode.DISABLED
+    );
+    private static final int DEFAULT_PORT_MODES = buildDefaultPortModes();
+
+    private static int buildDefaultPortModes() {
+        int packed = 0;
+        packed = MultiblockPortMode.packMode(packed, 1, MultiblockPortMode.FLUID_IN);
+        packed = MultiblockPortMode.packMode(packed, 2, MultiblockPortMode.ENERGY_IN);
+        packed = MultiblockPortMode.packMode(packed, 3, MultiblockPortMode.ITEM_IN);
+        packed = MultiblockPortMode.packMode(packed, 4, MultiblockPortMode.ITEM_OUT);
+        return packed;
+    }
+
+    public static final List<SubZoneDefinition> SUB_ZONES = List.of(
+            new SubZoneDefinition(
+                    ZONE_HATCH,
+                    new AABB(0.00, 0.50, 0.00, 1.00, 1.65, 0.45),
+                    SubZoneDefinition.Role.CRADLE,
+                    "subzone.galacticraft.autoclave.hatch",
+                    "subzone.galacticraft.autoclave.hatch.hint"
+            ),
+            new SubZoneDefinition(
+                    ZONE_PRESSURE_VALVE,
+                    new AABB(0.20, 1.75, 0.50, 0.80, 2.00, 1.15),
+                    SubZoneDefinition.Role.VALVE,
+                    "subzone.galacticraft.autoclave.valve",
+                    "subzone.galacticraft.autoclave.valve.hint"
+            ),
+            new SubZoneDefinition(
+                    ZONE_CONTROL_PANEL,
+                    new AABB(1.20, 0.80, 0.00, 1.95, 1.65, 0.75),
+                    SubZoneDefinition.Role.PANEL,
+                    "subzone.galacticraft.autoclave.panel",
+                    "subzone.galacticraft.autoclave.panel.hint"
+            )
+    );
 
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 76)
+                            .pos(8, 84)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
-                    ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(26, 32),
-                    ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(44, 32),
-                    ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(26, 50),
-                    ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(44, 50),
-                    ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(200, 48)
+                    ItemResourceSlot.builder(TransferType.TRANSFER)
+                            .pos(28, 84)
+                            .capacity(1)
+                            .filter((item, components) -> ResourceFilters.canExtractFluid(GCFluids.CRUDE_OIL).test(item, components)
+                                    || ResourceFilters.canExtractFluid(GCFluids.FUEL).test(item, components)
+                                    || ResourceFilters.canExtractFluid(Fluids.WATER).test(item, components)),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(62, 39),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(82, 39),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(62, 59),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(82, 59),
+                    ItemResourceSlot.builder(TransferType.OUTPUT).pos(136, 49)
             ),
-            MachineEnergyStorage.spec(
-                    ENERGY_CAPACITY,
-                    ENERGY_CONSUMPTION * 4,
-                    0
+            MachineEnergyStorage.spec(ENERGY_CAPACITY, ENERGY_MAX_INSERT, 0),
+            MachineFluidStorage.spec(
+                    FluidResourceSlot.builder(TransferType.INPUT)
+                            .pos(28, 22)
+                            .capacity(CATALYST_TANK_CAPACITY)
+                            .filter((fluid, components) -> fluid == GCFluids.CRUDE_OIL || fluid == GCFluids.FUEL || fluid == Fluids.WATER)
             )
     );
 
     private final RecipeManager.CachedCheck<CompositeAutoclaveRecipe.Input, CompositeAutoclaveRecipe> quickCheck =
             RecipeManager.createCheck(GCRecipes.COMPOSITE_AUTOCLAVE_TYPE);
+
+    private boolean pressurizeEnabled = true;
     private int temperature = AMBIENT_TEMPERATURE;
     private int pressureBar = AMBIENT_PRESSURE_BAR;
-    private int targetTemperature = 450;
+    private int targetTemperature = 400;
     private int targetPressureBar = 12;
-    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
-
-    private final Item[] cachedGridItems = new Item[GRID_SIZE];
-    private @Nullable CompositeAutoclaveRecipe cachedRecipe;
-    private int @Nullable [] cachedMatchedSlots;
-    private long cachedRecipeTick = Long.MIN_VALUE;
     private int progress = 0;
-    private int maxProgress = 120;
+    private int maxProgress = 100;
+    private boolean activeCuring = false;
 
-    public CompositeAutoclaveBlockEntity(BlockPos pos, BlockState state) {
-        super(GCBlockEntityTypes.COMPOSITE_AUTOCLAVE, pos, state, SPEC);
+    private ItemStack clientPreviewStack = ItemStack.EMPTY;
+    private ItemStack clientOutputStack = ItemStack.EMPTY;
+
+    public CompositeAutoclaveBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
+        super(GCBlockEntityTypes.COMPOSITE_AUTOCLAVE, pos, state, SPEC, DEFAULT_PORT_MODES);
+        // Master IOConfig faces remain ResourceType.NONE; all automation routes through proxy world I/O ports.
+    }
+
+    @Override
+    public @NotNull ResourceLocation getBlueprintId() {
+        return IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID;
+    }
+
+    @Override
+    protected int getPortCount() {
+        return PORT_COUNT;
+    }
+
+    @Override
+    protected @NotNull IoPortRole getDefaultPortRole(int portNumber) {
+        return switch (portNumber) {
+            case 1 -> IoPortRole.FLUID;
+            case 2 -> IoPortRole.ENERGY;
+            case 3 -> IoPortRole.ITEM_INPUT;
+            default -> IoPortRole.ITEM_OUTPUT;
+        };
+    }
+
+    @Override
+    protected @NotNull List<MultiblockPortMode> getSupportedPortModes() {
+        return SUPPORTED_MODES;
+    }
+
+    @Override
+    protected @NotNull net.minecraft.world.level.block.Block getCloneCoreBlock() {
+        return dev.galacticraft.mod.content.GCBlocks.METALLURGY_CORE;
+    }
+
+    @Override
+    protected @NotNull MachineMenu<?> createMultiblockMenu(int syncId, @NotNull Inventory inv, @NotNull Player player) {
+        return new CompositeAutoclaveMenu(syncId, inv, this);
     }
 
     @Override
     protected void tickConstant(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
-        super.tickConstant(level, pos, state, profiler);
+        if (this.tickAssemblyPhase(level, pos, state)) {
+            return;
+        }
         this.chargeFromSlot(CHARGE_SLOT);
+        this.takeFluidFromSlot(FLUID_BUCKET_SLOT, CATALYST_TANK, GCFluids.CRUDE_OIL);
+        this.takeFluidFromSlot(FLUID_BUCKET_SLOT, CATALYST_TANK, GCFluids.FUEL);
+        this.takeFluidFromSlot(FLUID_BUCKET_SLOT, CATALYST_TANK, Fluids.WATER);
+
+        if (!this.activeCuring) {
+            if (this.temperature > AMBIENT_TEMPERATURE) this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature - 12);
+            if (this.pressureBar > AMBIENT_PRESSURE_BAR) this.pressureBar = Math.max(AMBIENT_PRESSURE_BAR, this.pressureBar - 1);
+        }
+        this.tickDisplaySync();
     }
 
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
-        boolean hasAnyInput = false;
-        for (int i = 0; i < GRID_SIZE; i++) {
-            if (!this.itemStorage().slot(GRID_START + i).isEmpty()) {
-                hasAnyInput = true;
-                break;
-            }
+        if (this.isAssembling()) {
+            this.activeCuring = false;
+            return MachineStatuses.IDLE;
         }
-        if (!hasAnyInput) {
+        if (!this.pressurizeEnabled) {
+            this.activeCuring = false;
+            this.progress = Math.max(0, this.progress - 2);
+            return MachineStatuses.IDLE;
+        }
+
+        CompositeAutoclaveRecipe.Input input = this.buildRecipeInput();
+        Optional<RecipeHolder<CompositeAutoclaveRecipe>> holderOpt = this.quickCheck.getRecipeFor(input, level);
+        if (holderOpt.isEmpty()) {
+            this.activeCuring = false;
             this.progress = 0;
-            this.coolAndDepressurize();
-            return MachineStatuses.INVALID_RECIPE;
+            return MachineStatuses.IDLE;
         }
 
-        boolean gridUnchanged = this.cachedRecipeTick != Long.MIN_VALUE
-                && (level.getGameTime() - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS;
-        if (gridUnchanged) {
-            for (int i = 0; i < GRID_SIZE; i++) {
-                ItemResourceSlot slot = this.itemStorage().slot(GRID_START + i);
-                Item item = slot.isEmpty() ? null : slot.getResource();
-                if (item != this.cachedGridItems[i]) {
-                    gridUnchanged = false;
-                    break;
-                }
-            }
-        }
-
-        if (!gridUnchanged) {
-            List<ItemStack> gridStacks = new ArrayList<>(GRID_SIZE);
-            for (int i = 0; i < GRID_SIZE; i++) {
-                ItemResourceSlot slot = this.itemStorage().slot(GRID_START + i);
-                Item item = slot.isEmpty() ? null : slot.getResource();
-                this.cachedGridItems[i] = item;
-                gridStacks.add(item == null ? ItemStack.EMPTY : new ItemStack(item, 1));
-            }
-            CompositeAutoclaveRecipe.Input recipeInput = new CompositeAutoclaveRecipe.Input(gridStacks);
-            Optional<RecipeHolder<CompositeAutoclaveRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
-            this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
-            this.cachedMatchedSlots = this.cachedRecipe != null ? this.cachedRecipe.matchSlots(recipeInput) : null;
-            this.cachedRecipeTick = level.getGameTime();
-        }
-
-        CompositeAutoclaveRecipe recipe = this.cachedRecipe;
-        if (recipe == null || this.cachedMatchedSlots == null) {
+        CompositeAutoclaveRecipe recipe = holderOpt.get().value();
+        int[] assigned = recipe.matchSlots(input);
+        if (assigned == null) {
+            this.activeCuring = false;
             this.progress = 0;
-            this.coolAndDepressurize();
-            return MachineStatuses.INVALID_RECIPE;
+            return MachineStatuses.IDLE;
         }
-        this.maxProgress = Math.max(1, recipe.getProcessingTime());
+
         this.targetTemperature = recipe.getTargetTemperature();
         this.targetPressureBar = recipe.getTargetPressureBar();
 
-        ItemStack result = recipe.getResult();
-        ItemResourceSlot outputSlot = this.itemStorage().slot(OUTPUT_SLOT);
-        if (!outputSlot.canInsert(result.getItem(), result.getCount())) {
-            this.coolAndDepressurize();
+        ItemStack result = buildFormulatedCompositeOutput(recipe.getResultItem(level.registryAccess()).copy(), input);
+        if (!this.itemStorage().slot(OUTPUT_SLOT).canInsert(result.getItem(), result.getComponentsPatch(), result.getCount())) {
+            this.activeCuring = false;
             return MachineStatuses.OUTPUT_FULL;
         }
 
-        // Stage 1: Heat and pressurize the autoclave chamber to target curing envelope
+        if (!this.energyStorage().canExtract(ENERGY_PER_TICK)) {
+            this.activeCuring = false;
+            return MachineStatuses.NOT_ENOUGH_ENERGY;
+        }
+        this.energyStorage().extract(ENERGY_PER_TICK);
+        this.activeCuring = true;
+
         if (this.temperature < this.targetTemperature || this.pressureBar < this.targetPressureBar) {
-            try (Transaction tx = Transaction.openOuter()) {
-                long usedEnergy = this.energyStorage().extract(ENERGY_CONSUMPTION, tx);
-                if (usedEnergy < ENERGY_CONSUMPTION) {
-                    this.coolAndDepressurize();
-                    return MachineStatuses.NOT_ENOUGH_ENERGY;
-                }
-                tx.commit();
-            }
-            this.temperature = Math.min(MAX_TEMPERATURE, this.temperature + HEAT_RATE);
-            this.pressureBar = Math.min(MAX_PRESSURE_BAR, this.pressureBar + PRESSURIZE_RATE);
+            this.temperature = Math.min(this.targetTemperature, this.temperature + 25);
+            this.pressureBar = Math.min(this.targetPressureBar, this.pressureBar + 1);
             return GCMachineStatuses.PRESSURIZING;
         }
 
-        // Stage 2: Autoclave curing under heat and pressure
-        if (this.progress + 1 >= this.maxProgress) {
-            int[] matchedSlots = this.cachedMatchedSlots;
-            if (matchedSlots == null) {
-                this.progress = 0;
-                return MachineStatuses.INVALID_RECIPE;
-            }
+        boolean hasCatalyst = !this.fluidStorage().slot(CATALYST_TANK).isEmpty()
+                && this.fluidStorage().slot(CATALYST_TANK).getAmount() >= CATALYST_COST_DROPLETS;
+        GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
+        int baseTicks = scaleDuration(difficulty, recipe.getProcessingTime());
+        this.maxProgress = hasCatalyst ? Math.max(20, Math.round(baseTicks * 0.75F)) : baseTicks;
+        this.progress++;
+
+        if (this.progress >= this.maxProgress) {
+            this.progress = 0;
             try (Transaction tx = Transaction.openOuter()) {
-                long usedEnergy = this.energyStorage().extract(ENERGY_CONSUMPTION, tx);
-                if (usedEnergy < ENERGY_CONSUMPTION) {
-                    this.coolAndDepressurize();
-                    return MachineStatuses.NOT_ENOUGH_ENERGY;
+                for (int slotIdx : assigned) {
+                    ItemResourceSlot inSlot = this.itemStorage().slot(INPUT_SLOT_START + slotIdx);
+                    inSlot.extract(inSlot.getResource(), inSlot.getComponents(), 1L, tx);
                 }
-                for (int gridIdx : matchedSlots) {
-                    ItemResourceSlot slot = this.itemStorage().slot(GRID_START + gridIdx);
-                    Item item = slot.getResource();
-                    if (item == null || slot.extract(item, null, 1L, tx) < 1L) {
-                        return MachineStatuses.INVALID_RECIPE;
-                    }
+                if (hasCatalyst) {
+                    FluidResourceSlot tank = this.fluidStorage().slot(CATALYST_TANK);
+                    tank.extract(tank.getResource(), net.minecraft.core.component.DataComponentPatch.EMPTY, CATALYST_COST_DROPLETS, tx);
                 }
-                long inserted = outputSlot.insert(result.getItem(), DataComponentPatch.EMPTY, result.getCount(), tx);
-                if (inserted < result.getCount()) {
-                    return MachineStatuses.OUTPUT_FULL;
-                }
+                this.itemStorage().slot(OUTPUT_SLOT).insert(result.getItem(), result.getComponentsPatch(), result.getCount(), tx);
                 tx.commit();
             }
-            this.progress = 0;
+            level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5F, 1.25F);
             this.setChanged();
-            return GCMachineStatuses.CURING;
+            this.syncToClients();
         }
-
-        try (Transaction tx = Transaction.openOuter()) {
-            long usedEnergy = this.energyStorage().extract(ENERGY_CONSUMPTION, tx);
-            if (usedEnergy < ENERGY_CONSUMPTION) {
-                this.coolAndDepressurize();
-                return MachineStatuses.NOT_ENOUGH_ENERGY;
-            }
-            tx.commit();
-        }
-
-        this.progress++;
         return GCMachineStatuses.CURING;
     }
 
-    @Override
-    protected void tickDisabled(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
-        this.coolAndDepressurize();
-    }
-
-    private void coolAndDepressurize() {
-        if (this.temperature > AMBIENT_TEMPERATURE) {
-            this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature - COOL_RATE);
+    private CompositeAutoclaveRecipe.Input buildRecipeInput() {
+        List<ItemStack> grid = new ArrayList<>(INPUT_SLOT_COUNT);
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            ItemResourceSlot slot = this.itemStorage().slot(INPUT_SLOT_START + i);
+            grid.add(slot.isEmpty() ? ItemStack.EMPTY : new ItemStack(slot.getResource(), (int) slot.getAmount()));
         }
-        if (this.pressureBar > AMBIENT_PRESSURE_BAR) {
-            this.pressureBar = Math.max(AMBIENT_PRESSURE_BAR, this.pressureBar - DEPRESSURIZE_RATE);
+        return new CompositeAutoclaveRecipe.Input(grid);
+    }
+
+    private static @NotNull ItemStack buildFormulatedCompositeOutput(@NotNull ItemStack raw, @NotNull CompositeAutoclaveRecipe.Input input) {
+        if (raw.is(GCItems.CARBON_FIBER_PLATE) && raw.get(GCDataComponents.ALLOY_FORMULATION) == null) {
+            String dopant = "carbon";
+            for (int i = 0; i < input.size(); i++) {
+                ItemStack s = input.getItem(i);
+                if (s.is(GCItems.SILICON)) dopant = "silicon";
+                else if (s.is(GCItems.OLIVINE_SHARD)) dopant = "olivine";
+            }
+            raw.set(GCDataComponents.ALLOY_FORMULATION, new AlloyFormulation(
+                    "carbon_composite", dopant, AlloyFormulation.Ratio.R70_30, AlloyFormulation.Treatment.NONE, AlloyFormulation.RollForm.SHEET));
+        }
+        return raw;
+    }
+
+    @Override
+    public void handleIndustrialControl(@NotNull ServerPlayer player, int action, int value) {
+        if (this.isAssembling()) return;
+        switch (action) {
+            case IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE -> {
+                this.pressurizeEnabled = !this.pressurizeEnabled;
+                if (this.level != null) {
+                    this.level.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.55F, this.pressurizeEnabled ? 1.15F : 0.85F);
+                }
+                this.setChanged();
+                this.syncToClients();
+            }
+            case IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT -> this.cyclePortMode(Math.abs(value), value < 0);
+            default -> {
+            }
         }
     }
 
-    public int getTemperature() {
-        return this.temperature;
-    }
-
-    public void setTemperature(int temperature) {
-        this.temperature = Math.max(AMBIENT_TEMPERATURE, Math.min(MAX_TEMPERATURE, temperature));
-    }
-
-    public int getPressureBar() {
-        return this.pressureBar;
-    }
-
-    public void setPressureBar(int pressureBar) {
-        this.pressureBar = Math.max(AMBIENT_PRESSURE_BAR, Math.min(MAX_PRESSURE_BAR, pressureBar));
-    }
-
-    public int getTargetTemperature() {
-        return this.targetTemperature;
-    }
-
-    public int getTargetPressureBar() {
-        return this.targetPressureBar;
-    }
-
-    public int getProgress() {
-        return this.progress;
-    }
-
-    public int getMaxProgress() {
-        return this.maxProgress;
+    @Override
+    public @NotNull List<SubZoneDefinition> getSubZones() {
+        return SUB_ZONES;
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
-        super.saveAdditional(tag, lookup);
-        tag.putInt("temperature", this.temperature);
-        tag.putInt("pressure_bar", this.pressureBar);
-        tag.putInt("target_temperature", this.targetTemperature);
-        tag.putInt("target_pressure_bar", this.targetPressureBar);
-        tag.putInt("progress", this.progress);
-        tag.putInt("max_progress", this.maxProgress);
+    public @NotNull InteractionResult interactSubZone(@NotNull Player player, @NotNull InteractionHand hand, @NotNull SubZoneDefinition zone, @NotNull BlockHitResult hit) {
+        if (this.isAssembling()) return InteractionResult.sidedSuccess(player.level().isClientSide);
+        if (ZONE_PRESSURE_VALVE.equals(zone.id())) {
+            if (!player.level().isClientSide && player instanceof ServerPlayer sp) {
+                this.handleIndustrialControl(sp, IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0);
+            }
+            return InteractionResult.sidedSuccess(player.level().isClientSide);
+        }
+        if (ZONE_HATCH.equals(zone.id())) {
+            ItemStack held = player.getItemInHand(hand);
+            if (!held.isEmpty()) {
+                if (!player.level().isClientSide) {
+                    for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+                        ItemResourceSlot slot = this.itemStorage().slot(INPUT_SLOT_START + i);
+                        if (slot.isEmpty() || slot.getResource() == held.getItem()) {
+                            long inserted = slot.insert(held.getItem(), held.getComponentsPatch(), 1);
+                            if (inserted > 0) {
+                                if (!player.isCreative()) held.shrink(1);
+                                this.setChanged();
+                                this.syncToClients();
+                                return InteractionResult.CONSUME;
+                            }
+                        }
+                    }
+                }
+                return InteractionResult.sidedSuccess(player.level().isClientSide);
+            } else {
+                ItemResourceSlot out = this.itemStorage().slot(OUTPUT_SLOT);
+                if (!out.isEmpty()) {
+                    if (!player.level().isClientSide) {
+                        ItemStack taken = this.snapshotSlot(OUTPUT_SLOT);
+                        out.extract(out.getAmount());
+                        if (!player.addItem(taken)) player.drop(taken, false);
+                        this.setChanged();
+                        this.syncToClients();
+                    }
+                    return InteractionResult.sidedSuccess(player.level().isClientSide);
+                }
+            }
+        }
+        if (!player.level().isClientSide) this.openMachineMenu(player);
+        return InteractionResult.sidedSuccess(player.level().isClientSide);
     }
 
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
-        super.loadAdditional(tag, lookup);
-        this.temperature = tag.contains("temperature") ? tag.getInt("temperature") : AMBIENT_TEMPERATURE;
-        this.pressureBar = tag.contains("pressure_bar") ? tag.getInt("pressure_bar") : AMBIENT_PRESSURE_BAR;
-        this.targetTemperature = tag.contains("target_temperature") ? tag.getInt("target_temperature") : 450;
-        this.targetPressureBar = tag.contains("target_pressure_bar") ? tag.getInt("target_pressure_bar") : 12;
-        this.progress = tag.getInt("progress");
-        this.maxProgress = tag.contains("max_progress") ? Math.max(1, tag.getInt("max_progress")) : 120;
+    public @NotNull VisorTelemetry getVisorTelemetry(@Nullable SubZoneDefinition aimedZone) {
+        int pct = this.maxProgress > 0 ? Math.min(100, (this.progress * 100) / this.maxProgress) : 0;
+        return new VisorTelemetry(
+                "block.galacticraft.composite_autoclave",
+                this.activeCuring,
+                this.isAssembling(),
+                pct,
+                this.level != null && this.level.isClientSide ? this.clientEnergySnapshot : this.energyStorage().getAmount(),
+                ENERGY_CAPACITY,
+                this.temperature + 273,
+                this.pressureBar + " bar · " + this.temperature + "C",
+                this.pressurizeEnabled ? "PRESSURIZED" : "VENTED",
+                aimedZone != null ? aimedZone.labelKey() : null,
+                aimedZone != null ? aimedZone.actionHintKey() : null
+        );
+    }
+
+    public int getTemperature() { return this.temperature; }
+    public int getPressureBar() { return this.pressureBar; }
+    public int getTargetTemperature() { return this.targetTemperature; }
+    public int getTargetPressureBar() { return this.targetPressureBar; }
+    public int getProgress() { return this.progress; }
+    public int getMaxProgress() { return Math.max(1, this.maxProgress); }
+    public boolean isPressurizeEnabled() { return this.pressurizeEnabled; }
+    public boolean isActiveCuring() { return this.activeCuring; }
+    public @NotNull ItemStack getClientPreviewStack() { return this.clientPreviewStack; }
+    public @NotNull ItemStack getClientOutputStack() { return this.clientOutputStack; }
+
+    @Override
+    protected int computeDisplayInventoryHash() {
+        int h = 0;
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) h = 31 * h + hashSlot(this.itemStorage().slot(INPUT_SLOT_START + i));
+        h = 31 * h + hashSlot(this.itemStorage().slot(OUTPUT_SLOT));
+        h = 31 * h + (this.activeCuring ? 1 : 0);
+        return h;
     }
 
     @Override
-    public @Nullable MachineMenu<? extends MachineBlockEntity> createMenu(int syncId, Inventory inv, Player player) {
-        return new CompositeAutoclaveMenu(syncId, (ServerPlayer) player, this);
+    protected void writeClientDisplayTag(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        tag.putBoolean("PressOn", this.pressurizeEnabled);
+        tag.putInt("Temp", this.temperature);
+        tag.putInt("Bar", this.pressureBar);
+        tag.putInt("Prog", this.progress);
+        tag.putInt("MaxProg", this.maxProgress);
+        tag.putBoolean("ActCure", this.activeCuring);
+        ItemStack preview = ItemStack.EMPTY;
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            ItemResourceSlot s = this.itemStorage().slot(INPUT_SLOT_START + i);
+            if (!s.isEmpty()) {
+                preview = this.snapshotSlot(INPUT_SLOT_START + i);
+                break;
+            }
+        }
+        tag.put("DispPrev", preview.saveOptional(registries));
+        tag.put("DispOut", this.snapshotSlot(OUTPUT_SLOT).saveOptional(registries));
+    }
+
+    @Override
+    protected void readClientDisplayTag(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        if (tag.contains("PressOn", Tag.TAG_BYTE)) this.pressurizeEnabled = tag.getBoolean("PressOn");
+        if (tag.contains("Temp", Tag.TAG_INT)) this.temperature = Mth.clamp(tag.getInt("Temp"), AMBIENT_TEMPERATURE, MAX_TEMPERATURE);
+        if (tag.contains("Bar", Tag.TAG_INT)) this.pressureBar = Mth.clamp(tag.getInt("Bar"), AMBIENT_PRESSURE_BAR, MAX_PRESSURE_BAR);
+        if (tag.contains("Prog", Tag.TAG_INT)) this.progress = tag.getInt("Prog");
+        if (tag.contains("MaxProg", Tag.TAG_INT)) this.maxProgress = Math.max(1, tag.getInt("MaxProg"));
+        if (tag.contains("ActCure", Tag.TAG_BYTE)) this.activeCuring = tag.getBoolean("ActCure");
+        if (tag.contains("DispPrev", Tag.TAG_COMPOUND)) this.clientPreviewStack = ItemStack.parseOptional(registries, tag.getCompound("DispPrev"));
+        if (tag.contains("DispOut", Tag.TAG_COMPOUND)) this.clientOutputStack = ItemStack.parseOptional(registries, tag.getCompound("DispOut"));
+    }
+
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putBoolean("PressOn", this.pressurizeEnabled);
+        tag.putInt("Temp", this.temperature);
+        tag.putInt("Bar", this.pressureBar);
+        tag.putInt("Prog", this.progress);
+        tag.putInt("MaxProg", this.maxProgress);
+    }
+
+    @Override
+    public void loadAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("PressOn", Tag.TAG_BYTE)) this.pressurizeEnabled = tag.getBoolean("PressOn");
+        if (tag.contains("Temp", Tag.TAG_INT)) this.temperature = Mth.clamp(tag.getInt("Temp"), AMBIENT_TEMPERATURE, MAX_TEMPERATURE);
+        if (tag.contains("Bar", Tag.TAG_INT)) this.pressureBar = Mth.clamp(tag.getInt("Bar"), AMBIENT_PRESSURE_BAR, MAX_PRESSURE_BAR);
+        if (tag.contains("Prog", Tag.TAG_INT)) this.progress = tag.getInt("Prog");
+        if (tag.contains("MaxProg", Tag.TAG_INT)) this.maxProgress = Math.max(1, tag.getInt("MaxProg"));
     }
 }

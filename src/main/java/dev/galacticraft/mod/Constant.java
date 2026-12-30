@@ -472,6 +472,7 @@ public interface Constant {
         String ELECTRIC_FURNACE = "electric_furnace";
         String ELECTRIC_ARC_FURNACE = "electric_arc_furnace";
         String INDUSTRIAL_ARC_FURNACE = "industrial_arc_furnace";
+        String INDUSTRIAL_ROLLING_PRESS = "industrial_rolling_press";
         String INDUSTRIAL_MULTIBLOCK_PROXY = "industrial_multiblock_proxy";
         String METALLURGY_CORE = "metallurgy_core";
         String CHEMISTRY_CORE = "chemistry_core";
@@ -700,6 +701,7 @@ public interface Constant {
         String NIOBIUM_INGOT = "niobium_ingot";
         String NIOBIUM_NUGGET = "niobium_nugget";
         String STEEL_INGOT = "steel_ingot";
+        String BRONZE_INGOT = "bronze_ingot";
         String LUNAR_SAPPHIRE = "lunar_sapphire";
         String OLIVINE_SHARD = "olivine_shard";
         String DESH_STICK = "desh_stick";
@@ -720,6 +722,7 @@ public interface Constant {
         String COMPRESSED_STEEL = "compressed_steel";
         String COMPRESSED_METEORIC_IRON = "compressed_meteoric_iron";
         String COMPRESSED_DESH = "compressed_desh";
+        String COMPRESSED_LEAD = "compressed_lead";
         String COMPRESSED_TITANIUM = "compressed_titanium";
         String COMPRESSED_FERRONIOBIUM = "compressed_ferroniobium";
         String COMPRESSED_NIOBIUM = "compressed_niobium";
@@ -1610,6 +1613,7 @@ public interface Constant {
         String ELECTRIC_FURNACE_MENU = "electric_furnace_menu";
         String ELECTRIC_ARC_FURNACE_MENU = "electric_arc_furnace_menu";
         String INDUSTRIAL_ARC_FURNACE_MENU = "industrial_arc_furnace_menu";
+        String INDUSTRIAL_ROLLING_PRESS_MENU = "industrial_rolling_press_menu";
         String OXYGEN_COLLECTOR_MENU = "oxygen_collector_menu";
         String OXYGEN_DETECTOR_MENU = "oxygen_detector_menu";
         String BUBBLE_DISTRIBUTOR_MENU = "bubble_distributor_menu";

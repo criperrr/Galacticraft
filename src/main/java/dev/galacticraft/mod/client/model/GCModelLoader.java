@@ -119,7 +119,8 @@ public class GCModelLoader implements ModelLoadingPlugin, IdentifiableResourceRe
             if (context.topLevelId() != null
                     && context.topLevelId().id().getNamespace().equals(Constant.MOD_ID)
                     && "inventory".equals(context.topLevelId().getVariant())
-                    && GCMachineBakedModel.isV4MachineId(context.topLevelId().id().getPath())) {
+                    && (GCMachineBakedModel.isV4MachineId(context.topLevelId().id().getPath())
+                    || Constant.Block.INDUSTRIAL_ROLLING_PRESS.equals(context.topLevelId().id().getPath()))) {
                 return new GCMachineBakedModel(model);
             }
             return model;

@@ -56,6 +56,7 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<ElectricFurnaceBlockEntity> ELECTRIC_FURNACE = register(Constant.Block.ELECTRIC_FURNACE, ElectricFurnaceBlockEntity::new, GCBlocks.ELECTRIC_FURNACE);
     public static final BlockEntityType<ElectricArcFurnaceBlockEntity> ELECTRIC_ARC_FURNACE = register(Constant.Block.ELECTRIC_ARC_FURNACE, ElectricArcFurnaceBlockEntity::new, GCBlocks.ELECTRIC_ARC_FURNACE);
     public static final BlockEntityType<IndustrialArcFurnaceBlockEntity> INDUSTRIAL_ARC_FURNACE = register(Constant.Block.INDUSTRIAL_ARC_FURNACE, IndustrialArcFurnaceBlockEntity::new, GCBlocks.INDUSTRIAL_ARC_FURNACE);
+    public static final BlockEntityType<IndustrialRollingPressBlockEntity> INDUSTRIAL_ROLLING_PRESS = register(Constant.Block.INDUSTRIAL_ROLLING_PRESS, IndustrialRollingPressBlockEntity::new, GCBlocks.INDUSTRIAL_ROLLING_PRESS);
     public static final BlockEntityType<RefineryBlockEntity> REFINERY = register(Constant.Block.REFINERY, RefineryBlockEntity::new, GCBlocks.REFINERY);
     public static final BlockEntityType<RegolithThermalDesorberBlockEntity> REGOLITH_THERMAL_DESORBER = register(Constant.Block.REGOLITH_THERMAL_DESORBER, RegolithThermalDesorberBlockEntity::new, GCBlocks.REGOLITH_THERMAL_DESORBER);
     public static final BlockEntityType<IsotopicCentrifugeBlockEntity> ISOTOPIC_CENTRIFUGE = register(Constant.Block.ISOTOPIC_CENTRIFUGE, IsotopicCentrifugeBlockEntity::new, GCBlocks.ISOTOPIC_CENTRIFUGE);

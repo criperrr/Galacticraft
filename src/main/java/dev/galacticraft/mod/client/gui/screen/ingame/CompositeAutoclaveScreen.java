@@ -26,101 +26,159 @@ import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.CompositeAutoclaveBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.screen.CompositeAutoclaveMenu;
-import dev.galacticraft.mod.util.Translations;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Modernized aerospace screen for the Composite Autoclave featuring the 1:1 uncropped horizontal
- * pressurized autoclave vessel sprite, glowing thermal curing chamber, drifting steam wisps,
- * dual analog temp/bar needles, 2x2 layup grid, and external right-corner output port.
+ * V4 Dark-Titanium focal 1:1 GUI ({@code 236x208}) for the {@code 3x2x2} Composite Autoclave.
  */
 @Environment(EnvType.CLIENT)
 public class CompositeAutoclaveScreen extends GCMachineScreen<CompositeAutoclaveBlockEntity, CompositeAutoclaveMenu> {
-    private static final int OLED_X = 70;
+    private static final int PANEL_W = 236;
+    private static final int PANEL_H = 208;
+    private static final int OLED_X = 49;
     private static final int OLED_Y = 20;
-    private static final int OLED_W = 118;
+    private static final int OLED_W = 114;
     private static final int OLED_H = 88;
+    private static final int CTRL_X = 167;
+    private static final int CTRL_Y = 20;
+    private static final int CTRL_W = 61;
+    private static final int CTRL_H = 88;
+    private static final int BTN_PRESS_X = 171;
+    private static final int BTN_PRESS_Y = 26;
+    private static final int BTN_PRESS_W = 53;
+    private static final int BTN_PRESS_H = 18;
+    private static final int BTN_IO_X = 171;
+    private static final int BTN_IO_Y = 84;
+    private static final int BTN_IO_W = 53;
+    private static final int BTN_IO_H = 18;
+    private static final int BAR_X = 54;
+    private static final int BAR_Y = 98;
+    private static final int BAR_W = 74;
+    private static final int BAR_H = 7;
 
-    public CompositeAutoclaveScreen(CompositeAutoclaveMenu handler, Inventory inv, Component title) {
+    public CompositeAutoclaveScreen(@NotNull CompositeAutoclaveMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
-        this.imageWidth = 226;
-        this.imageHeight = 200;
+        this.imageWidth = PANEL_W;
+        this.imageHeight = PANEL_H;
         this.capacitorX = 8;
         this.capacitorY = 22;
-        this.capacitorHeight = 48;
+        this.capacitorHeight = 56;
+        this.inventoryLabelX = 37;
+        this.inventoryLabelY = 113;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        return slot.container != this.menu.playerInventory
+                && slot.getContainerSlot() != CompositeAutoclaveBlockEntity.CHARGE_SLOT
+                && slot.getContainerSlot() != CompositeAutoclaveBlockEntity.FLUID_BUCKET_SLOT;
+    }
+
+    @Override
+    protected @Nullable IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
+        return IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID);
+    }
+
+    @Override
+    protected @NotNull MultiblockPortMode getMultiblockIoPortMode(int portNumber, @NotNull IoPortRole defaultRole) {
+        return this.menu.getPortMode(portNumber, defaultRole);
+    }
+
+    @Override
+    protected void onMultiblockIoPortClicked(int portNumber, int mouseButton) {
+        int encoded = mouseButton == 1 ? -portNumber : portNumber;
+        ClientPlayNetworking.send(new IndustrialMachineControlPayload(
+                this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT, encoded));
     }
 
     @Override
     protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
-        if (slot.index == CompositeAutoclaveBlockEntity.CHARGE_SLOT) {
-            return GCGuiTheme.SlotRole.ENERGY;
-        }
-        if (slot.index == CompositeAutoclaveBlockEntity.OUTPUT_SLOT) {
-            return GCGuiTheme.SlotRole.OUTPUT;
-        }
+        int idx = slot.getContainerSlot();
+        if (idx == CompositeAutoclaveBlockEntity.CHARGE_SLOT) return GCGuiTheme.SlotRole.ENERGY;
+        if (idx == CompositeAutoclaveBlockEntity.OUTPUT_SLOT) return GCGuiTheme.SlotRole.OUTPUT;
         return GCGuiTheme.SlotRole.INPUT;
     }
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        int maxProgress = Math.max(1, this.menu.getMaxProgress());
+        int lx = this.leftPos;
+        int ty = this.topPos;
         int progress = this.menu.getProgress();
-        float ratio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
+        int maxProgress = this.menu.getMaxProgress();
+        float progRatio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
         int temp = this.menu.getTemperature();
-        int targetTemp = Math.max(1, this.menu.getTargetTemperature());
         int bar = this.menu.getPressureBar();
-        int targetBar = Math.max(1, this.menu.getTargetPressureBar());
-        boolean curing = progress > 0;
-        boolean heating = temp > 25 || bar > 1;
+        boolean pressOn = this.menu.isPressurizeEnabled();
 
-        // Exact edge-to-edge conduits: 2x2 Layup (62) -> Autoclave OLED (70), OLED (188) -> Output (200)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 62, this.topPos + 48, 8, GCGuiTheme.AMBER, heating || curing, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 54, 12, GCGuiTheme.EMERALD, curing, animSeconds, false);
+        GCGuiTheme.drawOledPanel(graphics, lx + OLED_X, ty + OLED_Y, OLED_W, OLED_H, progress > 0 ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.COMPOSITE_AUTOCLAVE, lx + OLED_X, ty + OLED_Y + 2, 114, 74);
 
-        int bx = this.leftPos + OLED_X;
-        int by = this.topPos + OLED_Y;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, curing ? GCGuiTheme.AMBER_HOT : (heating ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER), true);
+        if (progress > 0 || temp > 60) {
+            float heat = Mth.clamp((temp - 20.0F) / 580.0F, 0.0F, 1.0F);
+            int glowA = (int) (heat * 95.0F);
+            graphics.fill(lx + OLED_X + 20, ty + OLED_Y + 22, lx + OLED_X + 94, ty + OLED_Y + 58, (glowA << 24) | 0xDF6B27);
+        }
 
-        // 1:1 uncropped 104x74 pressurized autoclave vessel sprite
-        int sx = bx + 7;
-        int sy = by + 1;
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.COMPOSITE_AUTOCLAVE, sx, sy, 104, 74);
+        // Cure progress bar
+        graphics.fill(lx + BAR_X, ty + BAR_Y, lx + BAR_X + BAR_W, ty + BAR_Y + BAR_H, 0xFF0A1018);
+        int fillW = Math.round(progRatio * (BAR_W - 2));
+        if (fillW > 0) {
+            graphics.enableScissor(lx + BAR_X + 1, ty + BAR_Y + 1, lx + BAR_X + 1 + fillW, ty + BAR_Y + BAR_H - 1);
+            graphics.fill(lx + BAR_X + 1, ty + BAR_Y + 1, lx + BAR_X + BAR_W - 1, ty + BAR_Y + BAR_H - 1, GCGuiTheme.AMBER_HOT);
+            graphics.disableScissor();
+        }
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(Math.round(progRatio * 100.0F) + "%"),
+                lx + BAR_X + BAR_W + 4, ty + BAR_Y, GCGuiTheme.AMBER_HOT, 0.72F, 0, 28);
 
-        if (curing || heating) {
-            float gl = 0.32F + 0.22F * Mth.sin(animSeconds * 3.5F);
-            int a = Math.round(gl * 255.0F);
-            graphics.fill(sx + 33, sy + 20, sx + 85, sy + 44, (a << 24) | 0xFF942A);
-            for (int st = 0; st < 3; st++) {
-                int wx = sx + 36 + Math.floorMod(Math.round(animSeconds * 16.0F + st * 17), 44);
-                graphics.fill(wx, sy + 21 + st * 9, wx + 6, sy + 22 + st * 9, 0x8CFFEBBE);
+        // Right control & telemetry bay
+        GCGuiTheme.drawOledPanel(graphics, lx + CTRL_X, ty + CTRL_Y, CTRL_W, CTRL_H, pressOn ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
+        boolean hovPress = isOver(mouseX, mouseY, lx + BTN_PRESS_X, ty + BTN_PRESS_Y, BTN_PRESS_W, BTN_PRESS_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_PRESS_X, ty + BTN_PRESS_Y, BTN_PRESS_W, BTN_PRESS_H, hovPress, pressOn, pressOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(pressOn ? "gui.galacticraft.autoclave.press_on" : "gui.galacticraft.autoclave.press_off"),
+                lx + BTN_PRESS_X + BTN_PRESS_W / 2, ty + BTN_PRESS_Y + 6, pressOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.70F, 1, BTN_PRESS_W - 6);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(temp + "C"), lx + CTRL_X + 6, ty + 50, GCGuiTheme.AMBER_HOT, 0.78F, 0, 50);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(bar + " bar"), lx + CTRL_X + 6, ty + 62, GCGuiTheme.CYAN, 0.78F, 0, 50);
+        boolean ioOpen = this.isMultiblockIoDrawerOpen();
+        boolean hovIo = isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.arc_furnace.io_map"),
+                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.70F, 1, BTN_IO_W - 6);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (button == 0) {
+            if (isOver(mouseX, mouseY, lx + BTN_PRESS_X, ty + BTN_PRESS_Y, BTN_PRESS_W, BTN_PRESS_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                return true;
+            }
+            if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+                this.toggleMultiblockIoDrawer();
+                return true;
             }
         }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 
-        // Dual analog temperature & barometric pressure dial needles
-        float tempFrac = Mth.clamp((float) temp / (float) targetTemp, 0.0F, 1.0F);
-        float barFrac = Mth.clamp((float) bar / (float) targetBar, 0.0F, 1.0F);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 36.0F, sy + 62.0F, 3.8F, -2.3F + tempFrac * 1.85F, GCGuiTheme.AMBER_HOT);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 68.0F, sy + 62.0F, 3.8F, -2.3F + barFrac * 1.70F, GCGuiTheme.CYAN);
-
-        // Clean bottom progress bar + live temp/bar telemetry strictly below the 74px sprite
-        int barX = bx + 6;
-        int barY = by + 76;
-        int barW = OLED_W - 12;
-        graphics.fill(barX, barY, barX + barW, barY + 3, 0xFF0E1520);
-        if (ratio > 0.0F) {
-            graphics.fillGradient(barX, barY, barX + Math.round(barW * ratio), barY + 3, GCGuiTheme.AMBER_HOT, 0xFFE65C1A);
-        }
-        String tel = temp + "\u00B0C  •  " + bar + " BAR" + (curing ? "  •  CURING" : "");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(tel), bx + OLED_W / 2, by + 81,
-                curing ? GCGuiTheme.EMERALD : (heating ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED), 0.66F, 1, OLED_W - 8);
-
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 208, this.topPos + 68, GCGuiTheme.EMERALD, 0.68F, 1, 24);
+    private static boolean isOver(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

@@ -22,46 +22,45 @@
 
 package dev.galacticraft.mod.content.block.machine;
 
-import com.mojang.serialization.MapCodec;
-import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.entity.machine.RegolithThermalDesorberBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
-public class RegolithThermalDesorberBlock extends MachineBlock {
-    private static final MapCodec<RegolithThermalDesorberBlock> CODEC = simpleCodec(RegolithThermalDesorberBlock::new);
+/**
+ * Formed master block ({@code 3x2x2} IE multiblock) for the Regolith Thermal Desorber.
+ */
+public class RegolithThermalDesorberBlock extends AbstractIndustrialMultiblockBlock {
+    public static final com.mojang.serialization.MapCodec<RegolithThermalDesorberBlock> CODEC = simpleCodec(RegolithThermalDesorberBlock::new);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0);
+    private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public RegolithThermalDesorberBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected @NotNull MapCodec<? extends BaseEntityBlock> codec() {
+    protected @NotNull com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.block.BaseEntityBlock> codec() {
         return CODEC;
     }
 
     @Override
-    public @NotNull MachineBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new RegolithThermalDesorberBlockEntity(pos, state);
+    protected @NotNull VoxelShape[] getMasterShapes() {
+        return MASTER_SHAPES;
     }
 
     @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        super.animateTick(state, level, pos, random);
-        if (isActive(state)) {
-            double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.5;
-            double y = pos.getY() + 1.02;
-            double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.5;
-            level.addParticle(ParticleTypes.SMOKE, x, y, z, 0.0, 0.03, 0.0);
-            if (random.nextFloat() < 0.35f) {
-                level.addParticle(ParticleTypes.FLAME, x, y - 0.1, z, 0.0, 0.01, 0.0);
-            }
-        }
+    protected @NotNull Block getCloneCoreBlock() {
+        return GCBlocks.METALLURGY_CORE;
+    }
+
+    @Override
+    public @NotNull MachineBlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
+        return new RegolithThermalDesorberBlockEntity(pos, state);
     }
 }

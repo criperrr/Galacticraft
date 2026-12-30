@@ -146,6 +146,25 @@ public class GCApiLookupProviders {
             return master != null ? master.getProxyEnergyStorage(pos, direction) : null;
         }, GCBlocks.PLATFORM_PROXY, GCBlocks.ROCKET_PART_BOUNDS, GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY);
 
+        // Unified 2x1x1 Industrial Rolling Press I/O lookup (GCBlockEntityTypes.INDUSTRIAL_ROLLING_PRESS):
+        // both FOOT and HEAD cells route cleanly to the FOOT master BlockEntity without duplicate Fabric providers.
+        ItemStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var footPos = dev.galacticraft.mod.content.block.machine.IndustrialRollingPressBlock.resolveFootPos(pos, state);
+            if (world.getBlockEntity(footPos) instanceof dev.galacticraft.mod.content.block.entity.machine.IndustrialRollingPressBlockEntity be
+                    && be.getType() == GCBlockEntityTypes.INDUSTRIAL_ROLLING_PRESS) {
+                return be.itemStorage().getExposedStorage(dev.galacticraft.machinelib.api.transfer.ResourceFlow.BOTH);
+            }
+            return null;
+        }, GCBlocks.INDUSTRIAL_ROLLING_PRESS);
+        EnergyStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var footPos = dev.galacticraft.mod.content.block.machine.IndustrialRollingPressBlock.resolveFootPos(pos, state);
+            if (world.getBlockEntity(footPos) instanceof dev.galacticraft.mod.content.block.entity.machine.IndustrialRollingPressBlockEntity be
+                    && be.getType() == GCBlockEntityTypes.INDUSTRIAL_ROLLING_PRESS) {
+                return be.energyStorage().getExposedStorage(dev.galacticraft.machinelib.api.transfer.ResourceFlow.INPUT);
+            }
+            return null;
+        }, GCBlocks.INDUSTRIAL_ROLLING_PRESS);
+
         // Zero direct pipe/cable inputs on Hangar/Landing Terminals:
         // Resources enter via color-coded lateral perimeter ports (PLATFORM_PROXY / REINFORCED_LAUNCH_PAD)
         // and Upgrade Wing sockets (PLATFORM_UPGRADE_SOCKET), each exposing only its installed upgrade's I/O.

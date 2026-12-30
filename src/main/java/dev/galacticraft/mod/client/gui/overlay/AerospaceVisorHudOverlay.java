@@ -94,6 +94,17 @@ public final class AerospaceVisorHudOverlay {
         if (masterPos != null && level.getBlockEntity(masterPos) instanceof SubZoneProvider provider) {
             return provider;
         }
+        // Resolve 2x1x1 compact BED_PART.HEAD extension cells back to their FOOT master BlockEntity
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.BED_PART)
+                && state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                && state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.BED_PART)
+                == net.minecraft.world.level.block.state.properties.BedPart.HEAD) {
+            BlockPos footPos = pos.relative(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getCounterClockWise());
+            if (level.getBlockEntity(footPos) instanceof SubZoneProvider provider) {
+                return provider;
+            }
+        }
         return null;
     }
 

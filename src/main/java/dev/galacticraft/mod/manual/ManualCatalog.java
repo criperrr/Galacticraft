@@ -67,6 +67,11 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MULTIBLOCK_CRYO = Constant.id("machines/cryogenic_chamber_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_FUSION_REACTOR = Constant.id("machines/fusion_reactor_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_INDUSTRIAL_ARC_FURNACE = Constant.id("industrial_arc_furnace_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_VACUUM_INFUSER = Constant.id("machines/vacuum_metallurgic_infuser_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_COMPOSITE_AUTOCLAVE = Constant.id("machines/composite_autoclave_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_CHEMICAL_LEACHING = Constant.id("machines/chemical_leaching_plant_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_REGOLITH_DESORBER = Constant.id("machines/regolith_thermal_desorber_3d");
+    public static final ResourceLocation ENTRY_MACHINE_ROLLING_PRESS = Constant.id("machines/industrial_rolling_press");
     public static final ResourceLocation ENTRY_CHAIN_NIOBIUM = Constant.id("machines/niobium_metallurgy");
     public static final ResourceLocation ENTRY_CHAIN_SABATIER = Constant.id("machines/sabatier_isru");
     public static final ResourceLocation ENTRY_CHAIN_ACID_LEACHING = Constant.id("machines/venus_acid_leaching");
@@ -974,6 +979,139 @@ public final class ManualCatalog {
         ));
 
         list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_VACUUM_INFUSER,
+                ManualTab.MACHINES, 2, 12,
+                "manual.galacticraft.entry.vacuum_infuser.title",
+                Constant.id("metallurgy_core"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("metallurgy_core"), Constant.id("reinforced_chamber_glass"), Constant.id("heavy_engineering_block"), Constant.id("universal_io_port"), Constant.id("titanium_ingot"), Constant.id("niobium_ingot")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.vacuum_infuser.mb_title",
+                                "manual.galacticraft.entry.vacuum_infuser.caption",
+                                List.of(List.of("CMI", "IHI"), List.of("GGH", "HGC")),
+                                orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.vacuum_infuser.h1",
+                                "manual.galacticraft.entry.vacuum_infuser.body1",
+                                "tip",
+                                "manual.galacticraft.entry.vacuum_infuser.tip1",
+                                List.of(Constant.id("metallurgy_core"), Constant.id("titanium_ingot"), Constant.id("niobium_ingot")),
+                                List.of(ENTRY_MULTIBLOCK_INDUSTRIAL_ARC_FURNACE)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_COMPOSITE_AUTOCLAVE,
+                ManualTab.MACHINES, 2, 14,
+                "manual.galacticraft.entry.composite_autoclave.title",
+                Constant.id("carbon_fiber_plate"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("metallurgy_core"), Constant.id("heavy_engineering_block"), Constant.id("reinforced_chamber_glass"), Constant.id("universal_io_port"), Constant.id("carbon_fiber_plate")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.composite_autoclave.mb_title",
+                                "manual.galacticraft.entry.composite_autoclave.caption",
+                                List.of(List.of("IMI", "IHI"), List.of("HGH", "HHH")),
+                                orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.composite_autoclave.h1",
+                                "manual.galacticraft.entry.composite_autoclave.body1",
+                                "tip",
+                                "manual.galacticraft.entry.composite_autoclave.tip1",
+                                List.of(Constant.id("carbon_fiber_plate"), Constant.id("ablative_heat_tile"), Constant.id("sofi_insulation")),
+                                List.of()
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_CHEMICAL_LEACHING,
+                ManualTab.MACHINES, 3, 16,
+                "manual.galacticraft.entry.chemical_leaching.title",
+                Constant.id("chemistry_core"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("chemistry_core"), Constant.id("reinforced_chamber_glass"), Constant.id("heavy_engineering_block"), Constant.id("universal_io_port"), Constant.id("sulfuric_acid_bucket")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.chemical_leaching.mb_title",
+                                "manual.galacticraft.entry.chemical_leaching.caption",
+                                List.of(List.of("IKI", "IHI"), List.of("GGC", "GHC")),
+                                orderedPalette("K", Constant.id("chemistry_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.chemical_leaching.h1",
+                                "manual.galacticraft.entry.chemical_leaching.body1",
+                                "tip",
+                                "manual.galacticraft.entry.chemical_leaching.tip1",
+                                List.of(Constant.id("chemistry_core"), Constant.id("sulfuric_acid_bucket"), Constant.id("niobium_oxide")),
+                                List.of(ENTRY_CHAIN_ACID_LEACHING)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_REGOLITH_DESORBER,
+                ManualTab.MACHINES, 2, 18,
+                "manual.galacticraft.entry.regolith_desorber.title",
+                Constant.id("helium3_cell"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("metallurgy_core"), Constant.id("heavy_engineering_block"), Constant.id("aerospace_chassis"), Constant.id("reinforced_chamber_glass"), Constant.id("universal_io_port")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.regolith_desorber.mb_title",
+                                "manual.galacticraft.entry.regolith_desorber.caption",
+                                List.of(List.of("HMI", "ICI"), List.of("HIG", "HCI")),
+                                orderedPalette("M", Constant.id("metallurgy_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.regolith_desorber.h1",
+                                "manual.galacticraft.entry.regolith_desorber.body1",
+                                "tip",
+                                "manual.galacticraft.entry.regolith_desorber.tip1",
+                                List.of(Constant.id("metallurgy_core"), Constant.id("helium3_cell"), Constant.id("silicon")),
+                                List.of(ENTRY_CHAIN_HELIUM3_FUSION)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MACHINE_ROLLING_PRESS,
+                ManualTab.MACHINES, 1, 20,
+                "manual.galacticraft.entry.rolling_press.title",
+                Constant.id("industrial_rolling_press"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("industrial_rolling_press"), Constant.id("steel_ingot"), Constant.id("bronze_ingot"), Constant.id("compressed_steel"), Constant.id("compressed_lead")),
+                List.of(
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.rolling_press.h1",
+                                "manual.galacticraft.entry.rolling_press.body1",
+                                "tip",
+                                "manual.galacticraft.entry.rolling_press.tip1",
+                                List.of(Constant.id("industrial_rolling_press"), Constant.id("steel_ingot"), Constant.id("compressed_steel")),
+                                List.of(ENTRY_MULTIBLOCK_INDUSTRIAL_ARC_FURNACE)
+                        ),
+                        new ManualPage.CraftingPage(
+                                "manual.galacticraft.entry.rolling_press.recipe",
+                                Constant.id("industrial_rolling_press"),
+                                "manual.galacticraft.entry.rolling_press.recipe_cap"
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
                 ENTRY_MACHINE_FABRICATOR,
                 ManualTab.MACHINES, 1, 38,
                 "manual.galacticraft.entry.circuit_fabricator.title",
@@ -1063,16 +1201,16 @@ public final class ManualCatalog {
                 ENTRY_CHAIN_ACID_LEACHING,
                 ManualTab.MACHINES, 4, 60,
                 "manual.galacticraft.entry.acid_leaching.title",
-                Constant.id("chemical_leaching_plant"),
+                Constant.id("chemistry_core"),
                 Optional.of(ResearchCatalog.VENUS_ACID_LEACHING),
                 "manual.galacticraft.hint.venus_leaching",
-                List.of(Constant.id("chemical_leaching_plant"), Constant.id("sulfuric_acid_bucket"), Constant.id("raw_niobium"), Constant.id("raw_titanium")),
+                List.of(Constant.id("chemistry_core"), Constant.id("sulfuric_acid_bucket"), Constant.id("raw_niobium"), Constant.id("raw_titanium")),
                 List.of(
                         new ManualPage.FlowchartPage(
                                 "manual.galacticraft.entry.acid_leaching.flow_title",
                                 List.of(
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("sulfuric_acid_bucket"), "manual.galacticraft.flow.acid.s1", "manual.galacticraft.flow.acid.d1", 0xFFEAB308),
-                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("chemical_leaching_plant"), "manual.galacticraft.flow.acid.s2", "manual.galacticraft.flow.acid.d2", 0xFFF97316),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("chemistry_core"), "manual.galacticraft.flow.acid.s2", "manual.galacticraft.flow.acid.d2", 0xFFF97316),
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("niobium_oxide"), "manual.galacticraft.flow.acid.s3", "manual.galacticraft.flow.acid.d3", 0xFF10B981)
                                 ),
                                 "manual.galacticraft.entry.acid_leaching.caption"
@@ -1087,12 +1225,12 @@ public final class ManualCatalog {
                 Constant.id("helium3_fusion_reactor"),
                 Optional.of(ResearchCatalog.ZERO_G_ANEUTRONIC_MHD_FUSION),
                 "manual.galacticraft.hint.helium3_fusion",
-                List.of(Constant.id("regolith_thermal_desorber"), Constant.id("isotopic_centrifuge"), Constant.id("helium3_cell"), Constant.id("helium3_fusion_cell"), Constant.id("helium3_fusion_reactor")),
+                List.of(Constant.id("metallurgy_core"), Constant.id("isotopic_centrifuge"), Constant.id("helium3_cell"), Constant.id("helium3_fusion_cell"), Constant.id("helium3_fusion_reactor")),
                 List.of(
                         new ManualPage.FlowchartPage(
                                 "manual.galacticraft.entry.helium3_fusion.flow_title",
                                 List.of(
-                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("regolith_thermal_desorber"), "manual.galacticraft.flow.he3.s1", "manual.galacticraft.flow.he3.d1", 0xFF38BDF8),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("metallurgy_core"), "manual.galacticraft.flow.he3.s1", "manual.galacticraft.flow.he3.d1", 0xFF38BDF8),
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("isotopic_centrifuge"), "manual.galacticraft.flow.he3.s2", "manual.galacticraft.flow.he3.d2", 0xFFA855F7),
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("helium3_fusion_cell"), "manual.galacticraft.flow.he3.s3", "manual.galacticraft.flow.he3.d3", 0xFF22D3EE),
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("helium3_fusion_reactor"), "manual.galacticraft.flow.he3.s4", "manual.galacticraft.flow.he3.d4", 0xFF10B981)

@@ -59,7 +59,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #ASSEMBLING} = {@code true}) and switches to {@link RenderShape#MODEL} once assembled so
  * Sodium bakes the entire static {@code 3x2x2} {@code machine_v5/} hull into chunk VBOs.
  */
-public class IndustrialArcFurnaceBlock extends MachineBlock {
+public class IndustrialArcFurnaceBlock extends MachineBlock implements dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockMasterBlock {
     public static final MapCodec<IndustrialArcFurnaceBlock> CODEC = simpleCodec(IndustrialArcFurnaceBlock::new);
     public static final BooleanProperty ASSEMBLING = BooleanProperty.create("assembling");
 

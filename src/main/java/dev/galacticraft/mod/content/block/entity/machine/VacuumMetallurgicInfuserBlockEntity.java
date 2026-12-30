@@ -23,7 +23,8 @@
 package dev.galacticraft.mod.content.block.entity.machine;
 
 import com.mojang.datafixers.util.Pair;
-import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.api.component.AlloyFormulation;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.machinelib.api.filter.ResourceFilters;
 import dev.galacticraft.machinelib.api.machine.MachineStatus;
 import dev.galacticraft.machinelib.api.machine.MachineStatuses;
@@ -34,20 +35,33 @@ import dev.galacticraft.machinelib.api.storage.StorageSpec;
 import dev.galacticraft.machinelib.api.storage.slot.ItemResourceSlot;
 import dev.galacticraft.machinelib.api.transfer.TransferType;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.alloy.AlloyRegistry;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import dev.galacticraft.mod.machine.GCMachineStatuses;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.recipe.GCRecipes;
 import dev.galacticraft.mod.recipe.MetallurgicInfusingRecipe;
 import dev.galacticraft.mod.screen.VacuumMetallurgicInfuserMenu;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -55,323 +69,539 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Optional;
+import java.util.List;
 
-public class VacuumMetallurgicInfuserBlockEntity extends MachineBlockEntity {
-    public static final int CHARGE_SLOT = 0;
-    public static final int INFUSION_AGENT_SLOT = 1;
-    public static final int BASE_METAL_SLOT = 2;
-    public static final int OUTPUT_SLOT = 3;
-
-    public static final long ENERGY_CAPACITY = 60_000L;
-    public static final long ENERGY_CONSUMPTION = 60L;
-    public static final int MAX_INFUSION = 1000;
-
-    public static final String INFUSION_NONE = "";
+/**
+ * {@code 3x2x2} IE Multiblock Vacuum Metallurgical Infuser.
+ *
+ * <p>Handles all T3-T4 reactive aerospace superalloys ({@code titanium}, {@code niobium}, {@code palladium},
+ * {@code magnesium}, {@code lonsdaleite}, {@code superionic_ice}), noble dopants, and {@link AlloyFormulation.Treatment#REFRACTORY}
+ * heat treatment under active vacuum ({@code <= 5 Pa}), while remaining 100% compatible with datapack
+ * {@link MetallurgicInfusingRecipe}s (e.g., {@code superconducting_coil}).
+ */
+public class VacuumMetallurgicInfuserBlockEntity extends AbstractIndustrialMultiblockBlockEntity {
     public static final String INFUSION_CARBON = "carbon";
     public static final String INFUSION_NIOBIUM_OXIDE = "niobium_oxide";
     public static final String INFUSION_TITANIUM = "titanium";
     public static final String INFUSION_TIN = "tin";
 
-    private static final StorageSpec SPEC = StorageSpec.of(
-            MachineItemStorage.spec(
-                    ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(8, 76)
-                            .capacity(1)
-                            .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
-                            .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
-                    ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(53, 30)
-                            .filter((item, components) -> resolveAgent(item) != null),
-                    ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(53, 60),
-                    ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(200, 48)
+    public static final int CHARGE_SLOT = 0;
+    public static final int BASE_A_SLOT = 1;
+    public static final int BASE_B_SLOT = 2;
+    public static final int DOPANT_SLOT = 3;
+    public static final int QUENCH_MEDIA_SLOT = 4;
+    public static final int OUTPUT_SLOT = 5;
+
+    // Legacy slot index aliases kept for compatibility with recipe viewers / helpers
+    public static final int INFUSION_AGENT_SLOT = DOPANT_SLOT;
+    public static final int BASE_METAL_SLOT = BASE_A_SLOT;
+    public static final int MAX_INFUSION = 1000;
+
+    public static final int ATMOSPHERIC_PA = 101_325;
+    public static final int TARGET_VACUUM_PA = 5;
+    public static final long ENERGY_CAPACITY = 60_000L;
+    public static final long ENERGY_MAX_INSERT = 3_200L;
+    public static final long ENERGY_PER_TICK = 120L;
+    public static final int BASE_DURATION_NORMAL = 220; // 11s Normal
+
+    public static final String ZONE_CHAMBER = "chamber";
+    public static final String ZONE_VACUUM_VALVE = "vacuum_valve";
+    public static final String ZONE_CONTROL_PANEL = "control_panel";
+
+    private static final int PORT_COUNT = 3;
+    private static final List<MultiblockPortMode> SUPPORTED_MODES = List.of(
+            MultiblockPortMode.ENERGY_IN,
+            MultiblockPortMode.ITEM_IN,
+            MultiblockPortMode.ITEM_OUT,
+            MultiblockPortMode.ITEM_BOTH,
+            MultiblockPortMode.DISABLED
+    );
+    private static final int DEFAULT_PORT_MODES = buildDefaultPortModes();
+
+    private static int buildDefaultPortModes() {
+        int packed = 0;
+        packed = MultiblockPortMode.packMode(packed, 1, MultiblockPortMode.ENERGY_IN);
+        packed = MultiblockPortMode.packMode(packed, 2, MultiblockPortMode.ITEM_IN);
+        packed = MultiblockPortMode.packMode(packed, 3, MultiblockPortMode.ITEM_OUT);
+        return packed;
+    }
+
+    public static final List<SubZoneDefinition> SUB_ZONES = List.of(
+            new SubZoneDefinition(
+                    ZONE_CHAMBER,
+                    new AABB(-0.10, 0.70, 0.20, 1.10, 1.85, 1.65),
+                    SubZoneDefinition.Role.CRADLE,
+                    "subzone.galacticraft.vacuum_infuser.chamber",
+                    "subzone.galacticraft.vacuum_infuser.chamber.hint"
             ),
-            MachineEnergyStorage.spec(
-                    ENERGY_CAPACITY,
-                    ENERGY_CONSUMPTION * 4,
-                    0
+            new SubZoneDefinition(
+                    ZONE_VACUUM_VALVE,
+                    new AABB(-0.30, 0.45, 0.00, 0.05, 0.85, 0.35),
+                    SubZoneDefinition.Role.VALVE,
+                    "subzone.galacticraft.vacuum_infuser.valve",
+                    "subzone.galacticraft.vacuum_infuser.valve.hint"
+            ),
+            new SubZoneDefinition(
+                    ZONE_CONTROL_PANEL,
+                    new AABB(-0.95, 0.20, 0.00, -0.25, 1.40, 0.90),
+                    SubZoneDefinition.Role.PANEL,
+                    "subzone.galacticraft.vacuum_infuser.panel",
+                    "subzone.galacticraft.vacuum_infuser.panel.hint"
             )
     );
 
-    private final RecipeManager.CachedCheck<MetallurgicInfusingRecipe.Input, MetallurgicInfusingRecipe> quickCheck =
-            RecipeManager.createCheck(GCRecipes.METALLURGIC_INFUSING_TYPE);
-    private String infusionType = INFUSION_NONE;
-    private int infusionAmount = 0;
-    private int progress = 0;
-    private int maxProgress = 100;
+    private static final StorageSpec SPEC = StorageSpec.of(
+            MachineItemStorage.spec(
+                    ItemResourceSlot.builder(TransferType.TRANSFER)
+                            .pos(10, 84)
+                            .capacity(1)
+                            .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
+                            .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(47, 41),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(71, 41),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(59, 63),
+                    ItemResourceSlot.builder(TransferType.INPUT).pos(163, 60),
+                    ItemResourceSlot.builder(TransferType.OUTPUT).pos(127, 48)
+            ),
+            MachineEnergyStorage.spec(ENERGY_CAPACITY, ENERGY_MAX_INSERT, 0)
+    );
 
-    public VacuumMetallurgicInfuserBlockEntity(BlockPos pos, BlockState state) {
-        super(GCBlockEntityTypes.VACUUM_METALLURGIC_INFUSER, pos, state, SPEC);
+    private boolean pumpEngaged = true;
+    private AlloyFormulation.Ratio ratio = AlloyFormulation.Ratio.R70_30;
+    private AlloyFormulation.Treatment treatment = AlloyFormulation.Treatment.REFRACTORY;
+    private int vacuumPressurePa = ATMOSPHERIC_PA;
+    private int progress = 0;
+    private int maxProgress = BASE_DURATION_NORMAL;
+    private boolean activeInfusing = false;
+
+    // Client display snapshots
+    private ItemStack clientBaseStack = ItemStack.EMPTY;
+    private ItemStack clientDopantStack = ItemStack.EMPTY;
+    private ItemStack clientOutputStack = ItemStack.EMPTY;
+
+    public VacuumMetallurgicInfuserBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
+        super(GCBlockEntityTypes.VACUUM_METALLURGIC_INFUSER, pos, state, SPEC, DEFAULT_PORT_MODES);
+        // Master IOConfig faces remain ResourceType.NONE; all automation routes through proxy world I/O ports.
+    }
+
+    @Override
+    public @NotNull ResourceLocation getBlueprintId() {
+        return IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID;
+    }
+
+    @Override
+    protected int getPortCount() {
+        return PORT_COUNT;
+    }
+
+    @Override
+    protected @NotNull IoPortRole getDefaultPortRole(int portNumber) {
+        return switch (portNumber) {
+            case 1 -> IoPortRole.ENERGY;
+            case 2 -> IoPortRole.ITEM_INPUT;
+            default -> IoPortRole.ITEM_OUTPUT;
+        };
+    }
+
+    @Override
+    protected @NotNull List<MultiblockPortMode> getSupportedPortModes() {
+        return SUPPORTED_MODES;
+    }
+
+    @Override
+    protected @NotNull net.minecraft.world.level.block.Block getCloneCoreBlock() {
+        return dev.galacticraft.mod.content.GCBlocks.METALLURGY_CORE;
+    }
+
+    @Override
+    protected @NotNull MachineMenu<?> createMultiblockMenu(int syncId, @NotNull Inventory inv, @NotNull Player player) {
+        return new VacuumMetallurgicInfuserMenu(syncId, inv, this);
     }
 
     @Override
     protected void tickConstant(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
-        super.tickConstant(level, pos, state, profiler);
+        if (this.tickAssemblyPhase(level, pos, state)) {
+            return;
+        }
         this.chargeFromSlot(CHARGE_SLOT);
-        this.absorbInfusionAgent();
+        if (!this.pumpEngaged && this.vacuumPressurePa < ATMOSPHERIC_PA) {
+            this.vacuumPressurePa = Math.min(ATMOSPHERIC_PA, this.vacuumPressurePa + 4_500);
+        }
+        this.tickDisplaySync();
     }
-
-    private void absorbInfusionAgent() {
-        ItemResourceSlot agentSlot = this.itemStorage().slot(INFUSION_AGENT_SLOT);
-        if (agentSlot.isEmpty()) {
-            return;
-        }
-        Item agentItem = agentSlot.getResource();
-        InfusionAgentSpec spec = resolveAgent(agentItem);
-        if (spec == null) {
-            return;
-        }
-        if (this.infusionAmount > 0 && !this.infusionType.equals(spec.type)) {
-            return;
-        }
-        if (this.infusionAmount + spec.units > MAX_INFUSION) {
-            return;
-        }
-        try (Transaction tx = Transaction.openOuter()) {
-            long extracted = agentSlot.extract(agentItem, null, 1L, tx);
-            if (extracted == 1L) {
-                tx.commit();
-                this.infusionType = spec.type;
-                this.infusionAmount += spec.units;
-                this.setChanged();
-            }
-        }
-    }
-
-    private static final long RECIPE_CACHE_TTL_TICKS = 200L;
-
-    private @Nullable Item cachedBaseItem;
-    private @Nullable String cachedInfusionType;
-    private int cachedFailedInfusionAmount = -1;
-    private @Nullable MetallurgicInfusingRecipe cachedRecipe;
-    private long cachedRecipeTick = Long.MIN_VALUE;
 
     @Override
     protected @NotNull MachineStatus tick(@NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ProfilerFiller profiler) {
-        ItemResourceSlot baseSlot = this.itemStorage().slot(BASE_METAL_SLOT);
-        if (baseSlot.isEmpty()) {
-            this.progress = 0;
-            return MachineStatuses.INVALID_RECIPE;
+        if (this.isAssembling()) {
+            this.activeInfusing = false;
+            return MachineStatuses.IDLE;
+        }
+        if (!this.pumpEngaged) {
+            this.activeInfusing = false;
+            this.progress = Math.max(0, this.progress - 2);
+            return MachineStatuses.IDLE;
         }
 
-        if (this.infusionAmount <= 0 || this.infusionType.isEmpty()) {
+        AlloyRegistry.AlloyMatchResult alloyMatch = this.resolveAlloyMatch();
+        RecipeHolder<MetallurgicInfusingRecipe> legacyMatch = alloyMatch == null ? this.findLegacyInfusingRecipe(level) : null;
+        if (alloyMatch == null && legacyMatch == null) {
+            this.activeInfusing = false;
             this.progress = 0;
-            return GCMachineStatuses.MISSING_INFUSION_AGENT;
+            if (this.vacuumPressurePa < ATMOSPHERIC_PA) {
+                this.vacuumPressurePa = Math.min(ATMOSPHERIC_PA, this.vacuumPressurePa + 1_200);
+            }
+            return MachineStatuses.IDLE;
         }
 
-        Item baseItem = baseSlot.getResource();
-        MetallurgicInfusingRecipe recipe = this.resolveInfusingRecipe(level, baseItem, this.infusionType, this.infusionAmount);
-        if (recipe == null) {
-            this.progress = 0;
-            return MachineStatuses.INVALID_RECIPE;
-        }
-        this.maxProgress = Math.max(1, recipe.getProcessingTime());
-
-        ItemStack result = recipe.getResult();
-        ItemResourceSlot outputSlot = this.itemStorage().slot(OUTPUT_SLOT);
-        if (!outputSlot.canInsert(result.getItem(), result.getCount())) {
+        ItemStack plannedOutput = alloyMatch != null
+                ? alloyMatch.buildOutputStack(this.ratio, this.treatment)
+                : legacyMatch.value().getResultItem(level.registryAccess()).copy();
+        if (!this.itemStorage().slot(OUTPUT_SLOT).canInsert(plannedOutput.getItem(), plannedOutput.getComponentsPatch(), plannedOutput.getCount())) {
+            this.activeInfusing = false;
             return MachineStatuses.OUTPUT_FULL;
         }
 
-        if (this.progress + 1 >= this.maxProgress) {
-            try (Transaction tx = Transaction.openOuter()) {
-                long usedEnergy = this.energyStorage().extract(ENERGY_CONSUMPTION, tx);
-                if (usedEnergy < ENERGY_CONSUMPTION) {
-                    return MachineStatuses.NOT_ENOUGH_ENERGY;
-                }
-                if (this.infusionAmount < recipe.getInfusionAmount()) {
-                    return GCMachineStatuses.MISSING_INFUSION_AGENT;
-                }
-                long extractedBase = baseSlot.extract(baseItem, null, 1L, tx);
-                if (extractedBase < 1L) {
-                    return MachineStatuses.INVALID_RECIPE;
-                }
-                long insertedOut = outputSlot.insert(result.getItem(), DataComponentPatch.EMPTY, result.getCount(), tx);
-                if (insertedOut < result.getCount()) {
-                    return MachineStatuses.OUTPUT_FULL;
-                }
-                tx.commit();
-            }
-            this.infusionAmount -= recipe.getInfusionAmount();
-            if (this.infusionAmount <= 0) {
-                this.infusionAmount = 0;
-                this.infusionType = INFUSION_NONE;
-            }
-            this.progress = 0;
-            this.setChanged();
-            return GCMachineStatuses.INFUSING;
+        boolean hasQuench = this.hasActiveQuenchMedia();
+        long energyCost = hasQuench
+                ? Math.max(1L, Math.round(ENERGY_PER_TICK * AlloyRegistry.QUENCH_ENERGY_MULTIPLIER))
+                : ENERGY_PER_TICK;
+        if (!this.energyStorage().canExtract(energyCost)) {
+            this.activeInfusing = false;
+            return MachineStatuses.NOT_ENOUGH_ENERGY;
+        }
+        this.energyStorage().extract(energyCost);
+
+        // Stage 1: Evacuate chamber to high vacuum (<= 5 Pa)
+        if (this.vacuumPressurePa > TARGET_VACUUM_PA) {
+            this.activeInfusing = true;
+            this.vacuumPressurePa = Math.max(TARGET_VACUUM_PA, this.vacuumPressurePa - Math.max(4_000, this.vacuumPressurePa / 4));
+            return GCMachineStatuses.EVACUATING_CHAMBER;
         }
 
-        try (Transaction tx = Transaction.openOuter()) {
-            long usedEnergy = this.energyStorage().extract(ENERGY_CONSUMPTION, tx);
-            if (usedEnergy < ENERGY_CONSUMPTION) {
-                return MachineStatuses.NOT_ENOUGH_ENERGY;
-            }
-            tx.commit();
-        }
-
+        // Stage 2: Vacuum induction sintering / infusion
+        GCModDifficulty difficulty = DifficultyProfileSavedData.get(level).getDifficulty();
+        int baseTicks = alloyMatch != null ? BASE_DURATION_NORMAL : legacyMatch.value().getProcessingTime();
+        int scaled = scaleDuration(difficulty, baseTicks);
+        this.maxProgress = hasQuench ? Math.max(20, Math.round(scaled * AlloyRegistry.QUENCH_TIME_MULTIPLIER)) : scaled;
+        this.activeInfusing = true;
         this.progress++;
+
+        if (this.progress >= this.maxProgress) {
+            this.progress = 0;
+            if (alloyMatch != null) {
+                this.completeAlloyInfusion(level, pos, alloyMatch, plannedOutput, hasQuench);
+            } else {
+                this.completeLegacyInfusion(level, pos, legacyMatch.value(), plannedOutput);
+            }
+        }
         return GCMachineStatuses.INFUSING;
     }
 
-    private @Nullable MetallurgicInfusingRecipe resolveInfusingRecipe(
-            ServerLevel level,
-            Item baseItem,
-            String infusionType,
-            int infusionAmount
-    ) {
-        long gameTime = level.getGameTime();
-        boolean cacheFresh = this.cachedRecipeTick != Long.MIN_VALUE
-                && (gameTime - this.cachedRecipeTick) < RECIPE_CACHE_TTL_TICKS
-                && baseItem == this.cachedBaseItem
-                && infusionType.equals(this.cachedInfusionType);
-        if (cacheFresh) {
-            if (this.cachedRecipe != null && infusionAmount >= this.cachedRecipe.getInfusionAmount()) {
-                return this.cachedRecipe;
-            }
-            if (this.cachedRecipe == null && infusionAmount <= this.cachedFailedInfusionAmount) {
-                return null;
-            }
-        }
-        MetallurgicInfusingRecipe.Input recipeInput = new MetallurgicInfusingRecipe.Input(
-                new ItemStack(baseItem, 1),
-                infusionType,
-                infusionAmount
+    public @Nullable AlloyRegistry.AlloyMatchResult resolveAlloyMatch() {
+        ItemResourceSlot a = this.itemStorage().slot(BASE_A_SLOT);
+        ItemResourceSlot b = this.itemStorage().slot(BASE_B_SLOT);
+        ItemResourceSlot d = this.itemStorage().slot(DOPANT_SLOT);
+        return AlloyRegistry.matchAlloy(
+                a.isEmpty() ? null : a.getResource(), a.isEmpty() ? 0 : (int) a.getAmount(),
+                b.isEmpty() ? null : b.getResource(), b.isEmpty() ? 0 : (int) b.getAmount(),
+                d.isEmpty() ? null : d.getResource(), d.isEmpty() ? 0 : (int) d.getAmount(),
+                this.ratio,
+                this.treatment,
+                AlloyRegistry.MachineTier.VACUUM_INFUSER
         );
-        Optional<RecipeHolder<MetallurgicInfusingRecipe>> match = this.quickCheck.getRecipeFor(recipeInput, level);
-        this.cachedBaseItem = baseItem;
-        this.cachedInfusionType = infusionType;
-        this.cachedRecipe = match.map(RecipeHolder::value).orElse(null);
-        this.cachedFailedInfusionAmount = this.cachedRecipe == null ? infusionAmount : -1;
-        this.cachedRecipeTick = gameTime;
-        return this.cachedRecipe;
     }
 
-    public static @Nullable InfusionAgentSpec resolveAgent(@Nullable Item item) {
-        if (item == null) {
+    private @Nullable RecipeHolder<MetallurgicInfusingRecipe> findLegacyInfusingRecipe(@NotNull ServerLevel level) {
+        ItemResourceSlot baseSlot = this.itemStorage().slot(BASE_A_SLOT);
+        ItemResourceSlot dopantSlot = this.itemStorage().slot(DOPANT_SLOT);
+        if (baseSlot.isEmpty() || dopantSlot.isEmpty()) {
             return null;
         }
-        if (item == GCItems.CARBON_FRAGMENTS) {
-            return new InfusionAgentSpec(INFUSION_CARBON, 20);
+        String agentType = agentTypeForItem(dopantSlot.getResource());
+        if (agentType == null) {
+            return null;
         }
-        if (item == Items.COAL || item == Items.CHARCOAL) {
-            return new InfusionAgentSpec(INFUSION_CARBON, 10);
-        }
-        if (item == GCItems.NIOBIUM_OXIDE) {
-            return new InfusionAgentSpec(INFUSION_NIOBIUM_OXIDE, 20);
-        }
-        if (item == GCItems.TITANIUM_INGOT) {
-            return new InfusionAgentSpec(INFUSION_TITANIUM, 20);
-        }
-        if (item == GCItems.TITANIUM_NUGGET) {
-            return new InfusionAgentSpec(INFUSION_TITANIUM, 2);
-        }
-        if (item == GCItems.TIN_INGOT) {
-            return new InfusionAgentSpec(INFUSION_TIN, 20);
-        }
-        if (item == GCItems.TIN_NUGGET) {
-            return new InfusionAgentSpec(INFUSION_TIN, 2);
+        ItemStack baseStack = new ItemStack(baseSlot.getResource(), (int) baseSlot.getAmount());
+        for (RecipeHolder<MetallurgicInfusingRecipe> holder : level.getRecipeManager().getAllRecipesFor(GCRecipes.METALLURGIC_INFUSING_TYPE)) {
+            MetallurgicInfusingRecipe r = holder.value();
+            if (r.getInfusionType().equals(agentType) && r.getBaseIngredient().test(baseStack)) {
+                return holder;
+            }
         }
         return null;
     }
 
-    public static int typeToId(String type) {
-        if (INFUSION_CARBON.equals(type)) return 1;
-        if (INFUSION_NIOBIUM_OXIDE.equals(type)) return 2;
-        if (INFUSION_TITANIUM.equals(type)) return 3;
-        if (INFUSION_TIN.equals(type)) return 4;
-        return 0;
+    private void completeAlloyInfusion(
+            @NotNull ServerLevel level,
+            @NotNull BlockPos pos,
+            @NotNull AlloyRegistry.AlloyMatchResult match,
+            @NotNull ItemStack output,
+            boolean consumedQuench
+    ) {
+        if (match.consumeFromA() > 0) this.itemStorage().slot(BASE_A_SLOT).extract(match.consumeFromA());
+        if (match.consumeFromB() > 0) this.itemStorage().slot(BASE_B_SLOT).extract(match.consumeFromB());
+        if (match.consumeFromDopant() > 0) this.itemStorage().slot(DOPANT_SLOT).extract(match.consumeFromDopant());
+        if (consumedQuench) {
+            ItemResourceSlot quenchSlot = this.itemStorage().slot(QUENCH_MEDIA_SLOT);
+            if (!quenchSlot.isEmpty()) {
+                Item mediaItem = quenchSlot.getResource();
+                if (AlloyRegistry.returnsEmptyBucketOnQuench(mediaItem)) {
+                    if (quenchSlot.getAmount() == 1L) {
+                        quenchSlot.extract(1);
+                        quenchSlot.insert(Items.BUCKET, 1);
+                    }
+                } else if (mediaItem != GCItems.NITROGEN_TANK) {
+                    quenchSlot.extract(1);
+                }
+            }
+        }
+        try (Transaction tx = Transaction.openOuter()) {
+            this.itemStorage().slot(OUTPUT_SLOT).insert(output.getItem(), output.getComponentsPatch(), output.getCount(), tx);
+            tx.commit();
+        }
+        level.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.55F, 1.3F);
+        this.setChanged();
+        this.syncToClients();
     }
 
-    public static String idToDisplayName(int id) {
+    private void completeLegacyInfusion(
+            @NotNull ServerLevel level,
+            @NotNull BlockPos pos,
+            @NotNull MetallurgicInfusingRecipe recipe,
+            @NotNull ItemStack output
+    ) {
+        this.itemStorage().slot(BASE_A_SLOT).extract(1);
+        this.itemStorage().slot(DOPANT_SLOT).extract(1);
+        try (Transaction tx = Transaction.openOuter()) {
+            this.itemStorage().slot(OUTPUT_SLOT).insert(output.getItem(), output.getComponentsPatch(), output.getCount(), tx);
+            tx.commit();
+        }
+        level.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.55F, 1.2F);
+        this.setChanged();
+        this.syncToClients();
+    }
+
+    private boolean hasActiveQuenchMedia() {
+        ItemResourceSlot slot = this.itemStorage().slot(QUENCH_MEDIA_SLOT);
+        return !slot.isEmpty() && AlloyRegistry.isValidQuenchMedia(slot.getResource());
+    }
+
+    @Override
+    public void handleIndustrialControl(@NotNull ServerPlayer player, int action, int value) {
+        if (this.isAssembling()) {
+            return;
+        }
+        switch (action) {
+            case IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE -> {
+                this.pumpEngaged = !this.pumpEngaged;
+                if (this.level != null) {
+                    this.level.playSound(null, this.worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.6F, this.pumpEngaged ? 1.2F : 0.8F);
+                }
+            }
+            case IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A -> this.ratio = this.ratio.next();
+            case IndustrialMachineControlPayload.ACTION_CYCLE_MODE_B -> this.treatment = this.treatment.nextVacuumInfuserMode();
+            case IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT -> {
+                int portNumber = Math.abs(value);
+                this.cyclePortMode(portNumber, value < 0);
+                return;
+            }
+            default -> {
+                return;
+            }
+        }
+        this.setChanged();
+        this.syncToClients();
+    }
+
+    @Override
+    public @NotNull List<SubZoneDefinition> getSubZones() {
+        return SUB_ZONES;
+    }
+
+    @Override
+    public @NotNull InteractionResult interactSubZone(@NotNull Player player, @NotNull InteractionHand hand, @NotNull SubZoneDefinition zone, @NotNull BlockHitResult hit) {
+        if (this.isAssembling()) {
+            return InteractionResult.sidedSuccess(player.level().isClientSide);
+        }
+        if (ZONE_VACUUM_VALVE.equals(zone.id())) {
+            if (!player.level().isClientSide && player instanceof ServerPlayer sp) {
+                this.handleIndustrialControl(sp, IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0);
+            }
+            return InteractionResult.sidedSuccess(player.level().isClientSide);
+        }
+        if (ZONE_CHAMBER.equals(zone.id())) {
+            ItemStack held = player.getItemInHand(hand);
+            if (!held.isEmpty()) {
+                if (!player.level().isClientSide) {
+                    int targetSlot = AlloyRegistry.isCompatibleBaseForMachine(held.getItem(), AlloyRegistry.MachineTier.VACUUM_INFUSER)
+                            ? BASE_A_SLOT
+                            : (AlloyRegistry.isCompatibleDopant(held.getItem()) ? DOPANT_SLOT : -1);
+                    if (targetSlot >= 0) {
+                        ItemResourceSlot slot = this.itemStorage().slot(targetSlot);
+                        long inserted = slot.insert(held.getItem(), held.getComponentsPatch(), 1);
+                        if (inserted > 0) {
+                            if (!player.isCreative()) held.shrink(1);
+                            this.setChanged();
+                            this.syncToClients();
+                            return InteractionResult.CONSUME;
+                        }
+                    }
+                }
+                return InteractionResult.sidedSuccess(player.level().isClientSide);
+            } else {
+                ItemResourceSlot out = this.itemStorage().slot(OUTPUT_SLOT);
+                if (!out.isEmpty()) {
+                    if (!player.level().isClientSide) {
+                        ItemStack taken = this.snapshotSlot(OUTPUT_SLOT);
+                        out.extract(out.getAmount());
+                        if (!player.addItem(taken)) {
+                            player.drop(taken, false);
+                        }
+                        this.setChanged();
+                        this.syncToClients();
+                    }
+                    return InteractionResult.sidedSuccess(player.level().isClientSide);
+                }
+            }
+        }
+        if (!player.level().isClientSide) {
+            this.openMachineMenu(player);
+        }
+        return InteractionResult.sidedSuccess(player.level().isClientSide);
+    }
+
+    @Override
+    public @NotNull VisorTelemetry getVisorTelemetry(@Nullable SubZoneDefinition aimedZone) {
+        int pct = this.maxProgress > 0 ? Math.min(100, (this.progress * 100) / this.maxProgress) : 0;
+        String vacText = this.vacuumPressurePa <= TARGET_VACUUM_PA ? "HIGH VAC 5 Pa" : (this.vacuumPressurePa + " Pa");
+        return new VisorTelemetry(
+                "block.galacticraft.vacuum_metallurgic_infuser",
+                this.activeInfusing,
+                this.isAssembling(),
+                pct,
+                this.level != null && this.level.isClientSide ? this.clientEnergySnapshot : this.energyStorage().getAmount(),
+                ENERGY_CAPACITY,
+                this.activeInfusing ? 1850 : 295,
+                vacText,
+                this.ratio.displayLabel() + " · " + this.treatment.getSerializedName().toUpperCase(),
+                aimedZone != null ? aimedZone.labelKey() : null,
+                aimedZone != null ? aimedZone.actionHintKey() : null
+        );
+    }
+
+    public boolean isPumpEngaged() { return this.pumpEngaged; }
+    public @NotNull AlloyFormulation.Ratio getRatio() { return this.ratio; }
+    public @NotNull AlloyFormulation.Treatment getTreatment() { return this.treatment; }
+    public int getVacuumPressurePa() { return this.vacuumPressurePa; }
+    public int getProgress() { return this.progress; }
+    public int getMaxProgress() { return Math.max(1, this.maxProgress); }
+    public boolean isActiveInfusing() { return this.activeInfusing; }
+    public @NotNull ItemStack getClientBaseStack() { return this.clientBaseStack; }
+    public @NotNull ItemStack getClientDopantStack() { return this.clientDopantStack; }
+    public @NotNull ItemStack getClientOutputStack() { return this.clientOutputStack; }
+
+    // Legacy static helpers referenced by AerospaceRecipeCatalog
+    public static int typeToId(@NotNull String type) {
+        return switch (type) {
+            case INFUSION_CARBON -> 1;
+            case INFUSION_NIOBIUM_OXIDE -> 2;
+            case INFUSION_TITANIUM -> 3;
+            case INFUSION_TIN -> 4;
+            default -> 0;
+        };
+    }
+
+    public static @NotNull String idToDisplayName(int id) {
         return switch (id) {
             case 1 -> "Carbon";
             case 2 -> "Nb2O5";
             case 3 -> "Titanium";
             case 4 -> "Tin";
-            default -> "Empty";
+            default -> "None";
         };
     }
 
-    public static int idToBarColor(int id) {
-        return switch (id) {
-            case 1 -> 0xFF3E444E;
-            case 2 -> 0xFF8AB8E6;
-            case 3 -> 0xFF9AC5DC;
-            case 4 -> 0xFFD0D6DC;
-            default -> 0xFF23252B;
-        };
-    }
-
-    public static Item representativeAgentItem(String infusionType) {
-        return switch (infusionType) {
+    public static @NotNull Item representativeAgentItem(@NotNull String type) {
+        return switch (type) {
             case INFUSION_CARBON -> GCItems.CARBON_FRAGMENTS;
             case INFUSION_NIOBIUM_OXIDE -> GCItems.NIOBIUM_OXIDE;
             case INFUSION_TITANIUM -> GCItems.TITANIUM_INGOT;
             case INFUSION_TIN -> GCItems.TIN_INGOT;
-            default -> GCItems.CARBON_FRAGMENTS;
+            default -> Items.COAL;
         };
     }
 
-    public record InfusionAgentSpec(String type, int units) {
-    }
-
-    public String getInfusionType() {
-        return this.infusionType;
-    }
-
-    public int getInfusionTypeId() {
-        return typeToId(this.infusionType);
-    }
-
-    public int getInfusionAmount() {
-        return this.infusionAmount;
-    }
-
-    public void setInfusionBuffer(String type, int amount) {
-        this.infusionAmount = Math.max(0, Math.min(MAX_INFUSION, amount));
-        this.infusionType = this.infusionAmount > 0 ? type : INFUSION_NONE;
-        this.setChanged();
-    }
-
-    public int getProgress() {
-        return this.progress;
-    }
-
-    public int getMaxProgress() {
-        return this.maxProgress;
+    private static @Nullable String agentTypeForItem(@NotNull Item item) {
+        if (item == Items.COAL || item == Items.CHARCOAL || item == GCItems.CARBON_FRAGMENTS) return INFUSION_CARBON;
+        if (item == GCItems.NIOBIUM_OXIDE) return INFUSION_NIOBIUM_OXIDE;
+        if (item == GCItems.TITANIUM_INGOT || item == GCItems.TITANIUM_NUGGET) return INFUSION_TITANIUM;
+        if (item == GCItems.TIN_INGOT || item == GCItems.TIN_NUGGET) return INFUSION_TIN;
+        return null;
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
-        super.saveAdditional(tag, lookup);
-        tag.putString("infusion_type", this.infusionType);
-        tag.putInt("infusion_amount", this.infusionAmount);
-        tag.putInt("progress", this.progress);
-        tag.putInt("max_progress", this.maxProgress);
+    protected int computeDisplayInventoryHash() {
+        int h = hashSlot(this.itemStorage().slot(BASE_A_SLOT));
+        h = 31 * h + hashSlot(this.itemStorage().slot(DOPANT_SLOT));
+        h = 31 * h + hashSlot(this.itemStorage().slot(OUTPUT_SLOT));
+        h = 31 * h + (this.activeInfusing ? 1 : 0);
+        h = 31 * h + (this.vacuumPressurePa / 5000);
+        return h;
     }
 
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
-        super.loadAdditional(tag, lookup);
-        this.infusionType = tag.getString("infusion_type");
-        this.infusionAmount = Math.max(0, Math.min(MAX_INFUSION, tag.getInt("infusion_amount")));
-        if (this.infusionAmount == 0) {
-            this.infusionType = INFUSION_NONE;
-        }
-        this.progress = tag.getInt("progress");
-        this.maxProgress = tag.contains("max_progress") ? Math.max(1, tag.getInt("max_progress")) : 100;
+    protected void writeClientDisplayTag(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        tag.putBoolean("Pump", this.pumpEngaged);
+        tag.putInt("Ratio", this.ratio.index());
+        tag.putInt("Treat", this.treatment.index());
+        tag.putInt("VacPa", this.vacuumPressurePa);
+        tag.putInt("Prog", this.progress);
+        tag.putInt("MaxProg", this.maxProgress);
+        tag.putBoolean("ActInf", this.activeInfusing);
+        tag.put("DispBase", this.snapshotSlot(BASE_A_SLOT).saveOptional(registries));
+        tag.put("DispDop", this.snapshotSlot(DOPANT_SLOT).saveOptional(registries));
+        tag.put("DispOut", this.snapshotSlot(OUTPUT_SLOT).saveOptional(registries));
     }
 
     @Override
-    public @Nullable MachineMenu<? extends MachineBlockEntity> createMenu(int syncId, Inventory inv, Player player) {
-        return new VacuumMetallurgicInfuserMenu(syncId, (ServerPlayer) player, this);
+    protected void readClientDisplayTag(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        if (tag.contains("Pump", Tag.TAG_BYTE)) this.pumpEngaged = tag.getBoolean("Pump");
+        if (tag.contains("Ratio", Tag.TAG_INT)) this.ratio = AlloyFormulation.Ratio.byIndex(tag.getInt("Ratio"));
+        if (tag.contains("Treat", Tag.TAG_INT)) this.treatment = AlloyFormulation.Treatment.byIndex(tag.getInt("Treat"));
+        if (tag.contains("VacPa", Tag.TAG_INT)) this.vacuumPressurePa = Mth.clamp(tag.getInt("VacPa"), 0, ATMOSPHERIC_PA);
+        if (tag.contains("Prog", Tag.TAG_INT)) this.progress = tag.getInt("Prog");
+        if (tag.contains("MaxProg", Tag.TAG_INT)) this.maxProgress = Math.max(1, tag.getInt("MaxProg"));
+        if (tag.contains("ActInf", Tag.TAG_BYTE)) this.activeInfusing = tag.getBoolean("ActInf");
+        if (tag.contains("DispBase", Tag.TAG_COMPOUND)) this.clientBaseStack = ItemStack.parseOptional(registries, tag.getCompound("DispBase"));
+        if (tag.contains("DispDop", Tag.TAG_COMPOUND)) this.clientDopantStack = ItemStack.parseOptional(registries, tag.getCompound("DispDop"));
+        if (tag.contains("DispOut", Tag.TAG_COMPOUND)) this.clientOutputStack = ItemStack.parseOptional(registries, tag.getCompound("DispOut"));
+    }
+
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putBoolean("Pump", this.pumpEngaged);
+        tag.putInt("Ratio", this.ratio.index());
+        tag.putInt("Treat", this.treatment.index());
+        tag.putInt("VacPa", this.vacuumPressurePa);
+        tag.putInt("Prog", this.progress);
+        tag.putInt("MaxProg", this.maxProgress);
+    }
+
+    @Override
+    public void loadAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("Pump", Tag.TAG_BYTE)) this.pumpEngaged = tag.getBoolean("Pump");
+        if (tag.contains("Ratio", Tag.TAG_INT)) this.ratio = AlloyFormulation.Ratio.byIndex(tag.getInt("Ratio"));
+        if (tag.contains("Treat", Tag.TAG_INT)) this.treatment = AlloyFormulation.Treatment.byIndex(tag.getInt("Treat"));
+        if (tag.contains("VacPa", Tag.TAG_INT)) this.vacuumPressurePa = Mth.clamp(tag.getInt("VacPa"), 0, ATMOSPHERIC_PA);
+        if (tag.contains("Prog", Tag.TAG_INT)) this.progress = tag.getInt("Prog");
+        if (tag.contains("MaxProg", Tag.TAG_INT)) this.maxProgress = Math.max(1, tag.getInt("MaxProg"));
     }
 }

@@ -464,14 +464,11 @@ public class GCCreativeModeTabs {
                 output.accept(FLUID_IO_PORT);
                 output.accept(ITEM_IO_PORT);
                 output.accept(REINFORCED_CHAMBER_GLASS);
+                output.accept(INDUSTRIAL_ROLLING_PRESS);
                 output.accept(REFINERY);
-                output.accept(REGOLITH_THERMAL_DESORBER);
                 output.accept(ISOTOPIC_CENTRIFUGE);
                 output.accept(HELIUM3_FUSION_REACTOR);
                 output.accept(FUSION_CELL_SYNTHESIZER);
-                output.accept(VACUUM_METALLURGIC_INFUSER);
-                output.accept(CHEMICAL_LEACHING_PLANT);
-                output.accept(COMPOSITE_AUTOCLAVE);
                 output.accept(ELECTROLYTIC_SEPARATOR);
                 output.accept(WATER_PURIFIER);
                 output.accept(STATION_WATER_MONITOR);
@@ -609,6 +606,8 @@ public class GCCreativeModeTabs {
 
                 output.accept(TIN_INGOT);
                 output.accept(ALUMINUM_INGOT);
+                output.accept(STEEL_INGOT);
+                output.accept(BRONZE_INGOT);
                 output.accept(METEORIC_IRON_INGOT);
                 output.accept(DESH_INGOT);
                 output.accept(TITANIUM_INGOT);
@@ -625,6 +624,7 @@ public class GCCreativeModeTabs {
                 output.accept(COMPRESSED_FERRONIOBIUM);
                 output.accept(COMPRESSED_METEORIC_IRON);
                 output.accept(COMPRESSED_DESH);
+                output.accept(COMPRESSED_LEAD);
                 output.accept(COMPRESSED_TITANIUM);
                 output.accept(COMPRESSED_NIOBIUM);
                 output.accept(SUPERCONDUCTING_COIL);

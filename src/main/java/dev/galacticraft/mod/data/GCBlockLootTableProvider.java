@@ -521,14 +521,11 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.FLUID_IO_PORT);
         this.dropSelf(GCBlocks.ITEM_IO_PORT);
         this.dropSelf(GCBlocks.REINFORCED_CHAMBER_GLASS);
+        this.dropSelf(GCBlocks.INDUSTRIAL_ROLLING_PRESS);
         this.dropSelf(GCBlocks.REFINERY);
-        this.dropSelf(GCBlocks.REGOLITH_THERMAL_DESORBER);
         this.dropSelf(GCBlocks.ISOTOPIC_CENTRIFUGE);
         this.dropSelf(GCBlocks.HELIUM3_FUSION_REACTOR);
         this.dropSelf(GCBlocks.FUSION_CELL_SYNTHESIZER);
-        this.dropSelf(GCBlocks.VACUUM_METALLURGIC_INFUSER);
-        this.dropSelf(GCBlocks.CHEMICAL_LEACHING_PLANT);
-        this.dropSelf(GCBlocks.COMPOSITE_AUTOCLAVE);
         this.dropSelf(GCBlocks.ELECTROLYTIC_SEPARATOR);
         this.dropSelf(GCBlocks.WATER_PURIFIER);
         this.dropSelf(GCBlocks.STATION_WATER_MONITOR);
