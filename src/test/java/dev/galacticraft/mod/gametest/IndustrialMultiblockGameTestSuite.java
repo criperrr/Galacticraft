@@ -33,7 +33,10 @@ import dev.galacticraft.mod.attachments.MultiblockLinkManager;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.entity.machine.EnergyStorageModuleBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.IndustrialRollingPressBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
 import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
+import dev.galacticraft.mod.content.block.machine.IndustrialRollingPressBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
@@ -53,11 +56,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
@@ -198,7 +203,7 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
                 be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.STICK, net.minecraft.core.component.DataComponentPatch.EMPTY, 1L, tx);
                 tx.commit();
             }
-            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "Unrelated items in BASE_B/DOPANT must never match or duplicate rare metals");
+            helper.assertTrue(be.resolveAlloyMatch() == null, "Unrelated items in BASE_B/DOPANT must never match or duplicate rare metals");
             be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).extract(1L);
             be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).extract(1L);
             be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).extract(1L);
@@ -214,7 +219,7 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
 
         helper.runAtTickTime(IndustrialArcFurnaceBlockEntity.ASSEMBLY_DURATION_TICKS + 175, () -> {
             ItemStack out = be.itemStorage().getItem(IndustrialArcFurnaceBlockEntity.OUTPUT_SLOT).copy();
-            helper.assertTrue(out.is(GCItems.COMPRESSED_STEEL), "Arc Furnace must smelt Iron + Coal into Compressed Steel");
+            helper.assertTrue(out.is(GCItems.STEEL_INGOT), "Arc Furnace must smelt Iron + Coal into Steel Ingot");
             helper.assertTrue(out.getCount() == 7, "70/30 batch (7:3) must yield exactly 7 alloy ingots (got " + out.getCount() + ")");
             helper.assertTrue(be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).isEmpty(), "All 4 BASE_A ingots must be consumed");
             helper.assertTrue(be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).isEmpty(), "All 3 BASE_B ingots must be consumed");
@@ -441,19 +446,19 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
 
             // 2. Active ratio starts at 70/30 (7:3): 3 Iron + 1 Coal must NOT match
             helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R70_30, "Default ratio must be 70/30");
-            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "3 Iron + 1 Coal must be rejected for 70/30 (needs 7:3)");
+            helper.assertTrue(be.resolveAlloyMatch() == null, "3 Iron + 1 Coal must be rejected for 70/30 (needs 7:3)");
 
             // Cycle to 60/40 (3:2): 3 Iron + 1 Coal must STILL be rejected (needs 2 dopant!)
             be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level);
             helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R60_40, "Ratio must cycle to 60/40");
-            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "3 Iron + 1 Coal must be rejected for 60/40 (needs 3:2)");
+            helper.assertTrue(be.resolveAlloyMatch() == null, "3 Iron + 1 Coal must be rejected for 60/40 (needs 3:2)");
 
             // Add 1 more Coal -> 3 Iron + 2 Coal MUST match 60/40 with exact 3:2 consumption & 3 output
             try (Transaction tx = Transaction.openOuter()) {
                 be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, DataComponentPatch.EMPTY, 1L, tx);
                 tx.commit();
             }
-            var match60 = be.resolvePilotAlloyMatch();
+            var match60 = be.resolveAlloyMatch();
             helper.assertTrue(match60 != null, "3 Iron + 2 Coal must match 60/40");
             helper.assertTrue(match60.consumeFromA() == 3 && match60.consumeFromB() == 0 && match60.consumeFromDopant() == 2 && match60.outputCount() == 3,
                     "60/40 must consume 3 base + 2 dopant and yield 3 ingots");
@@ -461,14 +466,14 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
             // Cycle to 80/20 (4:1): 3 Iron + 2 Coal must be rejected (needs 4 base!)
             be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level);
             helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R80_20, "Ratio must cycle to 80/20");
-            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "3 Iron + 2 Coal must be rejected for 80/20 (needs 4:1)");
+            helper.assertTrue(be.resolveAlloyMatch() == null, "3 Iron + 2 Coal must be rejected for 80/20 (needs 4:1)");
 
             // Add 1 Iron in BASE_B -> 3 (A) + 1 (B) = 4 Iron + 2 Coal MUST match 80/20 consuming 3A + 1B + 1D -> 4 output
             try (Transaction tx = Transaction.openOuter()) {
                 be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).insert(Items.IRON_INGOT, DataComponentPatch.EMPTY, 1L, tx);
                 tx.commit();
             }
-            var match80 = be.resolvePilotAlloyMatch();
+            var match80 = be.resolveAlloyMatch();
             helper.assertTrue(match80 != null, "4 Iron (split 3+1) + 2 Coal must match 80/20");
             helper.assertTrue(match80.consumeFromA() == 3 && match80.consumeFromB() == 1 && match80.consumeFromDopant() == 1 && match80.outputCount() == 4,
                     "80/20 must consume 4 base (3A+1B) + 1 dopant and yield 4 ingots");
@@ -476,18 +481,214 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
             // Cycle back to 70/30 (7:3): 4 Iron + 2 Coal must be rejected; top up to 7 Iron + 3 Coal -> exact 7:3 match!
             be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level);
             helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R70_30, "Ratio must cycle back to 70/30");
-            helper.assertTrue(be.resolvePilotAlloyMatch() == null, "4 Iron + 2 Coal must be rejected for 70/30 (needs 7:3)");
+            helper.assertTrue(be.resolveAlloyMatch() == null, "4 Iron + 2 Coal must be rejected for 70/30 (needs 7:3)");
             try (Transaction tx = Transaction.openOuter()) {
                 be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_B_SLOT).insert(Items.IRON_INGOT, DataComponentPatch.EMPTY, 3L, tx);
                 be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(Items.COAL, DataComponentPatch.EMPTY, 1L, tx);
                 tx.commit();
             }
-            var match70 = be.resolvePilotAlloyMatch();
+            var match70 = be.resolveAlloyMatch();
             helper.assertTrue(match70 != null, "7 Iron (split 3+4) + 3 Coal must match 70/30");
             helper.assertTrue(match70.consumeFromA() == 3 && match70.consumeFromB() == 4 && match70.consumeFromDopant() == 3 && match70.outputCount() == 7,
                     "70/30 must consume 7 base (3A+4B) + 3 dopant and yield 7 ingots");
 
             helper.succeed();
         });
+    }
+
+    private static void placeBlueprintStructure(
+            ServerLevel level,
+            ResourceLocation blueprintId,
+            BlockPos masterPos,
+            Direction facing,
+            GCModDifficulty portMode
+    ) {
+        IndustrialMultiblockBlueprint bp = IndustrialMultiblockRegistry.get(blueprintId);
+        for (IndustrialMultiblockBlueprint.CellRequirement cell : bp.cells()) {
+            BlockPos wp = bp.toWorldPos(masterPos, facing, cell.localX(), cell.localY(), cell.localZ());
+            Block block = cell.displayBlock(bp.category(), portMode);
+            BlockState state = block.defaultBlockState();
+            if (state.hasProperty(IndustrialCoreBlock.FACING)) {
+                state = state.setValue(IndustrialCoreBlock.FACING, facing);
+            }
+            level.setBlock(wp, state, Block.UPDATE_ALL);
+        }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 260)
+    public void arcFurnaceMetallicMassConservationAndQuenchMediaTest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos masterPos = helper.absolutePos(new BlockPos(3, 2, 3));
+        placeArcFurnaceStructure(level, masterPos, Direction.NORTH, false);
+        helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null), "Arc Furnace must form");
+
+        IndustrialArcFurnaceBlockEntity be = (IndustrialArcFurnaceBlockEntity) level.getBlockEntity(masterPos);
+        helper.assertTrue(be != null, "Arc Furnace BE must exist");
+
+        helper.runAtTickTime(IndustrialArcFurnaceBlockEntity.ASSEMBLY_DURATION_TICKS + 2, () -> {
+            be.energyStorage().setEnergy(40_000L);
+            // Switch ratio to 80/20 (4:1): 4 Copper + 1 Tin (metallic dopant) -> 5 Bronze Ingots!
+            be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level); // 60/40
+            be.applyControlAction(ArcFurnaceControlPayload.ACTION_CYCLE_RATIO, 0, level); // 80/20
+            helper.assertTrue(be.getRatio() == AlloyFormulation.Ratio.R80_20, "Ratio must be 80/20");
+
+            try (Transaction tx = Transaction.openOuter()) {
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.BASE_A_SLOT).insert(Items.COPPER_INGOT, DataComponentPatch.EMPTY, 4L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.DOPANT_SLOT).insert(GCItems.TIN_INGOT, DataComponentPatch.EMPTY, 1L, tx);
+                be.itemStorage().slot(IndustrialArcFurnaceBlockEntity.QUENCH_MEDIA_SLOT).insert(Items.WATER_BUCKET, DataComponentPatch.EMPTY, 1L, tx);
+                tx.commit();
+            }
+        });
+
+        // With Water Bucket quench media (-25% time: 160 * 0.75 = 120 ticks), finishes before tick 82 + 130 = 212
+        helper.runAtTickTime(IndustrialArcFurnaceBlockEntity.ASSEMBLY_DURATION_TICKS + 132, () -> {
+            ItemStack out = be.itemStorage().getItem(IndustrialArcFurnaceBlockEntity.OUTPUT_SLOT).copy();
+            helper.assertTrue(out.is(GCItems.BRONZE_INGOT), "Copper + Tin must emit Bronze Ingot, got " + out);
+            helper.assertTrue(out.getCount() == 5, "Metallic dopant 4 Copper + 1 Tin must conserve mass -> 5 Bronze Ingots (got " + out.getCount() + ")");
+            AlloyFormulation f = out.get(GCDataComponents.ALLOY_FORMULATION);
+            helper.assertTrue(f != null && "copper".equals(f.baseMetal()) && "tin".equals(f.dopant()),
+                    "Bronze output must preserve copper+tin AlloyFormulation");
+            ItemStack quenchLeft = be.itemStorage().getItem(IndustrialArcFurnaceBlockEntity.QUENCH_MEDIA_SLOT).copy();
+            helper.assertTrue(quenchLeft.is(Items.BUCKET), "Water Bucket quench media must return empty Bucket");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 360)
+    public void vacuumInfuserFormsAndProducesRefractoryTitaniumAlloyTest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos masterPos = helper.absolutePos(new BlockPos(3, 3, 3));
+        placeBlueprintStructure(level, IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID, masterPos, Direction.NORTH, GCModDifficulty.NORMAL);
+        helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null), "Vacuum Infuser 2x3x2 must form");
+        helper.assertTrue(level.getBlockState(masterPos).is(GCBlocks.VACUUM_METALLURGIC_INFUSER), "Master must convert to VACUUM_METALLURGIC_INFUSER");
+
+        VacuumMetallurgicInfuserBlockEntity be = (VacuumMetallurgicInfuserBlockEntity) level.getBlockEntity(masterPos);
+        helper.assertTrue(be != null, "Vacuum Infuser BE must exist");
+
+        helper.runAtTickTime(82, () -> {
+            be.energyStorage().setEnergy(55_000L);
+            // Default 70/30 + REFRACTORY: 7 Titanium + 3 Aluminum -> 10 Ti-6Al-4V (titanium+aluminum)
+            try (Transaction tx = Transaction.openOuter()) {
+                be.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.BASE_A_SLOT).insert(GCItems.TITANIUM_INGOT, DataComponentPatch.EMPTY, 7L, tx);
+                be.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.DOPANT_SLOT).insert(GCItems.ALUMINUM_INGOT, DataComponentPatch.EMPTY, 3L, tx);
+                tx.commit();
+            }
+        });
+
+        // Vacuum evacuation (~15t) + 220t infusion = ~235t -> check at 82 + 255 = 337
+        helper.runAtTickTime(340, () -> {
+            ItemStack out = be.itemStorage().getItem(VacuumMetallurgicInfuserBlockEntity.OUTPUT_SLOT).copy();
+            helper.assertTrue(out.is(GCItems.TITANIUM_INGOT), "Ti-6Al-4V output must be formulated TITANIUM_INGOT, got " + out);
+            helper.assertTrue(out.getCount() == 10, "7 Ti + 3 Al metallic conservation must yield 10 ingots (got " + out.getCount() + ")");
+            AlloyFormulation f = out.get(GCDataComponents.ALLOY_FORMULATION);
+            helper.assertTrue(f != null && "titanium".equals(f.baseMetal()) && "aluminum".equals(f.dopant())
+                            && f.treatment() == AlloyFormulation.Treatment.REFRACTORY,
+                    "Vacuum Infuser must stamp Ti+Al REFRACTORY AlloyFormulation");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 150)
+    public void rollingPressTwoBlockPlacementAndFormulationPreservationTest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos footPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos headPos = footPos.relative(Direction.NORTH.getClockWise());
+        level.setBlock(footPos, GCBlocks.INDUSTRIAL_ROLLING_PRESS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(IndustrialRollingPressBlock.PART, BedPart.FOOT), Block.UPDATE_ALL);
+        level.setBlock(headPos, GCBlocks.INDUSTRIAL_ROLLING_PRESS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(IndustrialRollingPressBlock.PART, BedPart.HEAD), Block.UPDATE_ALL);
+
+        IndustrialRollingPressBlockEntity be = (IndustrialRollingPressBlockEntity) level.getBlockEntity(footPos);
+        helper.assertTrue(be != null, "Rolling Press FOOT BE must exist");
+
+        // Verify HEAD -> FOOT Transfer API forwarding (energy & item lookups succeed on HEAD cell)
+        helper.assertTrue(EnergyStorage.SIDED.find(level, headPos, Direction.EAST) != null,
+                "HEAD cell must forward EnergyStorage.SIDED to FOOT BE");
+        helper.assertTrue(ItemStorage.SIDED.find(level, headPos, Direction.EAST) != null,
+                "HEAD cell must forward ItemStorage.SIDED to FOOT BE");
+
+        be.energyStorage().setEnergy(20_000L);
+        ItemStack formulatedSteel = new ItemStack(GCItems.STEEL_INGOT, 1);
+        AlloyFormulation expectedIngot = new AlloyFormulation("iron", "carbon", AlloyFormulation.Ratio.R70_30, AlloyFormulation.Treatment.TEMPERED);
+        formulatedSteel.set(GCDataComponents.ALLOY_FORMULATION, expectedIngot);
+
+        try (Transaction tx = Transaction.openOuter()) {
+            be.itemStorage().slot(IndustrialRollingPressBlockEntity.INPUT_SLOT)
+                    .insert(formulatedSteel.getItem(), formulatedSteel.getComponentsPatch(), 1L, tx);
+            tx.commit();
+        }
+
+        // Default SHEET mode in Normal takes BASE_DURATION_NORMAL = 100 ticks -> check at tick 115
+        helper.assertTrue(be.getRollForm() == AlloyFormulation.RollForm.SHEET, "Default roll form must be SHEET");
+        helper.runAtTickTime(115, () -> {
+            ItemStack out = be.itemStorage().getItem(IndustrialRollingPressBlockEntity.OUTPUT_SLOT).copy();
+            helper.assertTrue(out.is(GCItems.COMPRESSED_STEEL) && out.getCount() == 1,
+                    "Rolling Press must roll 1:1 Steel Ingot -> 1x Compressed Steel, got " + out);
+            AlloyFormulation rolled = out.get(GCDataComponents.ALLOY_FORMULATION);
+            helper.assertTrue(rolled != null
+                            && "iron".equals(rolled.baseMetal())
+                            && "carbon".equals(rolled.dopant())
+                            && rolled.ratio() == AlloyFormulation.Ratio.R70_30
+                            && rolled.treatment() == AlloyFormulation.Treatment.TEMPERED
+                            && rolled.form() == AlloyFormulation.RollForm.SHEET,
+                    "Rolling Press must preserve AlloyFormulation and stamp RollForm.SHEET (got " + rolled + ")");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+    public void allFiveIndustrialMultiblocksFormWithoutPatternCollisionTest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ResourceLocation[] ids = {
+                IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID,
+                IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID,
+                IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID,
+                IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID,
+                IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID
+        };
+        Block[] expectedBlocks = {
+                GCBlocks.INDUSTRIAL_ARC_FURNACE,
+                GCBlocks.VACUUM_METALLURGIC_INFUSER,
+                GCBlocks.COMPOSITE_AUTOCLAVE,
+                GCBlocks.CHEMICAL_LEACHING_PLANT,
+                GCBlocks.REGOLITH_THERMAL_DESORBER
+        };
+
+        int[][] expectedDims = {
+                {3, 2, 2},
+                {2, 3, 2},
+                {2, 2, 3},
+                {3, 3, 2},
+                {4, 2, 2}
+        };
+        BlockPos[] relMasters = {
+                new BlockPos(2, 1, 1), // Arc Furnace 3x2x2 -> X[1..3], Y[1..2], Z[1..2]
+                new BlockPos(5, 2, 1), // VIM 2x3x2 (master 0,1,0) -> X[5..6], Y[1..3], Z[1..2]
+                new BlockPos(1, 1, 5), // Autoclave 2x2x3 (master 0,0,1) -> X[1..2], Y[1..2], Z[4..6]
+                new BlockPos(5, 2, 5), // Leaching 3x3x2 (master 1,1,0) -> X[4..6], Y[1..3], Z[5..6]
+                new BlockPos(2, 5, 1)  // Desorber 4x2x2 (master 1,0,0) -> X[1..4], Y[5..6], Z[1..2]
+        };
+        for (int i = 0; i < ids.length; i++) {
+            var bp = IndustrialMultiblockRegistry.get(ids[i]);
+            helper.assertTrue(bp != null
+                            && bp.sizeX() == expectedDims[i][0]
+                            && bp.sizeY() == expectedDims[i][1]
+                            && bp.sizeZ() == expectedDims[i][2],
+                    "Blueprint " + ids[i] + " must match distinct realistic footprint");
+            BlockPos masterPos = helper.absolutePos(relMasters[i]);
+            placeBlueprintStructure(level, ids[i], masterPos, Direction.NORTH, GCModDifficulty.NORMAL);
+            helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null),
+                    "Blueprint " + ids[i] + " must form cleanly in NORMAL");
+            helper.assertTrue(level.getBlockState(masterPos).is(expectedBlocks[i]),
+                    "Blueprint " + ids[i] + " collided with wrong master block: " + level.getBlockState(masterPos).getBlock());
+            for (var cell : bp.cells()) {
+                BlockPos cellPos = bp.toWorldPos(masterPos, Direction.NORTH, cell.localX(), cell.localY(), cell.localZ());
+                helper.assertTrue(!bp.resolveShape(masterPos, Direction.NORTH, cellPos).isEmpty(),
+                        "Blueprint " + ids[i] + " cell " + cell.localX() + "," + cell.localY() + "," + cell.localZ() + " must have non-empty VoxelShape");
+            }
+        }
+        helper.succeed();
     }
 }

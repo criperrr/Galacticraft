@@ -179,6 +179,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.ELECTRIC_FURNACE, ElectricFurnaceScreen::new);
         MenuScreens.register(GCMenuTypes.ELECTRIC_ARC_FURNACE, ElectricArcFurnaceScreen::new);
         MenuScreens.register(GCMenuTypes.INDUSTRIAL_ARC_FURNACE, IndustrialArcFurnaceScreen::new);
+        MenuScreens.register(GCMenuTypes.INDUSTRIAL_ROLLING_PRESS, IndustrialRollingPressScreen::new);
         MenuScreens.register(GCMenuTypes.COMPRESSOR, CompressorScreen::new);
         MenuScreens.register(GCMenuTypes.ELECTRIC_COMPRESSOR, ElectricCompressorScreen::new);
         MenuScreens.register(GCMenuTypes.ENERGY_STORAGE_MODULE, EnergyStorageModuleScreen::new);
@@ -232,8 +233,8 @@ public class GalacticraftClient implements ClientModInitializer {
         dev.galacticraft.mod.network.s2c.SubZoneActionS2CPayload.CLIENT_HANDLER = payload -> {
             net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
             if (client.level != null
-                    && client.level.getBlockEntity(payload.masterPos()) instanceof dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity be) {
-                be.applyClientSubZoneEvent(payload);
+                    && client.level.getBlockEntity(payload.masterPos()) instanceof dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneProvider provider) {
+                provider.applyClientSubZoneEvent(payload);
             }
         };
         dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialHologramClientBridge.ON_WRENCH_USE =
@@ -243,17 +244,44 @@ public class GalacticraftClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, ctx, type, lines) -> {
             dev.galacticraft.api.component.AlloyFormulation formulation = stack.get(dev.galacticraft.api.component.GCDataComponents.ALLOY_FORMULATION);
             if (formulation != null) {
-                lines.add(net.minecraft.network.chat.Component.translatable(
-                        "tooltip.galacticraft.alloy_formulation.summary",
-                        formulation.ratio().displayLabel(),
-                        net.minecraft.network.chat.Component.translatable(formulation.treatment().translationKey()))
-                        .withStyle(net.minecraft.ChatFormatting.GOLD));
+                dev.galacticraft.api.alloy.AlloyPillars pillars = dev.galacticraft.mod.alloy.AlloyRegistry.evaluate(formulation);
+                if (pillars.canonicalNameKey() != null) {
+                    lines.add(net.minecraft.network.chat.Component.translatable(pillars.canonicalNameKey())
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                }
+                if (formulation.form() != dev.galacticraft.api.component.AlloyFormulation.RollForm.INGOT) {
+                    lines.add(net.minecraft.network.chat.Component.translatable(
+                            "tooltip.galacticraft.alloy_formulation.summary_formed",
+                            formulation.ratio().displayLabel(),
+                            net.minecraft.network.chat.Component.translatable(formulation.treatment().translationKey()),
+                            net.minecraft.network.chat.Component.translatable(formulation.form().translationKey()))
+                            .withStyle(net.minecraft.ChatFormatting.GOLD));
+                } else {
+                    lines.add(net.minecraft.network.chat.Component.translatable(
+                            "tooltip.galacticraft.alloy_formulation.summary",
+                            formulation.ratio().displayLabel(),
+                            net.minecraft.network.chat.Component.translatable(formulation.treatment().translationKey()))
+                            .withStyle(net.minecraft.ChatFormatting.GOLD));
+                }
                 lines.add(net.minecraft.network.chat.Component.translatable(
                         "tooltip.galacticraft.alloy_formulation.stats",
-                        Math.round(formulation.massMultiplier() * 100.0F),
-                        Math.round(formulation.pressureMultiplier() * 100.0F),
-                        formulation.thermalBonusK())
+                        Math.round((1.0 + pillars.massModifier()) * 100.0),
+                        Math.round(pillars.pressureMultiplier() * 100.0),
+                        Math.round(pillars.thermalBonusKelvin()))
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
+                lines.add(net.minecraft.network.chat.Component.translatable(
+                        "tooltip.galacticraft.alloy_formulation.pillars",
+                        Math.round(pillars.integrityMultiplier() * 100.0),
+                        String.format(java.util.Locale.ROOT, "%.2f", pillars.radiationShieldSvPerHour()),
+                        Math.round(pillars.acidResistance() * 100.0),
+                        Math.round(pillars.micrometeoriteResistance() * 100.0))
+                        .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+                if (pillars.chamberBonus() > 0.001) {
+                    lines.add(net.minecraft.network.chat.Component.translatable(
+                            "tooltip.galacticraft.alloy_formulation.chamber",
+                            Math.round(pillars.chamberBonus() * 100.0))
+                            .withStyle(net.minecraft.ChatFormatting.GREEN));
+                }
             }
         });
         dev.galacticraft.mod.content.item.AntiRadiationConsumableItem.CLIENT_DOSE_SUPPLIER =

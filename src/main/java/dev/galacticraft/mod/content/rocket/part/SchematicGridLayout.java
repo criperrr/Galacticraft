@@ -22,6 +22,9 @@
 
 package dev.galacticraft.mod.content.rocket.part;
 
+import dev.galacticraft.api.component.AlloyFormulation;
+import dev.galacticraft.api.component.GCDataComponents;
+import dev.galacticraft.api.difficulty.GCModDifficulty;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile.SlotRole;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialTrait;
@@ -33,6 +36,7 @@ import dev.galacticraft.machinelib.api.storage.SlottedStorageAccess;
 import dev.galacticraft.machinelib.api.storage.slot.ItemResourceSlot;
 import dev.galacticraft.machinelib.api.util.ItemStackUtil;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.alloy.AlloyRegistry;
 import dev.galacticraft.mod.content.item.PartCategorySchematicItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -461,9 +465,51 @@ public final class SchematicGridLayout {
             RocketMaterialProfile profile = resolved.get();
             ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             List<RocketMaterialTrait> traits = resolveContextualTraits(this.category, req.role(), profile);
-            entries.add(SlotMaterialEntry.of(i, req.role(), itemId, traits));
+            AlloyFormulation formulation = stack.get(GCDataComponents.ALLOY_FORMULATION);
+            entries.add(SlotMaterialEntry.of(i, req.role(), itemId, traits, formulation));
         }
         return entries.isEmpty() ? RocketPartComposition.EMPTY : new RocketPartComposition(entries);
+    }
+
+    /**
+     * Validates the T1 Pure vs. T2+ Formulated Alloy policy for {@code NORMAL} and {@code HARDCORE} difficulties.
+     *
+     * <p>In {@link GCModDifficulty#EASY} or Creative mode, pure ingots/plates remain accepted for all tiers.
+     * In {@link GCModDifficulty#NORMAL} and {@link GCModDifficulty#HARDCORE}, T1 metals ({@code aluminum},
+     * {@code copper/bronze}, {@code iron/steel}, {@code meteoric_iron}) allow Pure 100/0 while T2+ structural metals
+     * ({@code desh}, {@code lead}, {@code titanium}, {@code niobium}, {@code palladium}, {@code magnesium},
+     * {@code lonsdaleite}, {@code superionic_ice}) require a formulated {@link AlloyFormulation} component.
+     */
+    public boolean satisfiesAlloyFormulationPolicy(
+            @NotNull SlottedStorageAccess<Item, ItemResourceSlot> gridStorage,
+            @NotNull GCModDifficulty difficulty,
+            boolean creativeBypass
+    ) {
+        if (!this.isModular() || creativeBypass || difficulty == GCModDifficulty.EASY) {
+            return true;
+        }
+        if (gridStorage.size() < GRID_SIZE) {
+            return false;
+        }
+        for (int i = 0; i < GRID_SIZE; i++) {
+            if (!this.activeMask[i]) {
+                continue;
+            }
+            SlotRequirement req = this.requirements[i];
+            if (req == null) {
+                continue;
+            }
+            ItemResourceSlot slot = gridStorage.slot(i);
+            if (slot.isEmpty()) {
+                continue;
+            }
+            ItemStack stack = ItemStackUtil.create(slot);
+            if (AlloyRegistry.requiresFormulatedForRockets(stack)
+                    && stack.get(GCDataComponents.ALLOY_FORMULATION) == null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<RocketMaterialTrait> resolveContextualTraits(

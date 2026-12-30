@@ -1,35 +1,33 @@
 {
   "variants": {
-    "active=false,facing=east": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant",
+    "assembling=false,facing=east": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant",
       "y": 90
     },
-    "active=false,facing=north": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant",
-      "y": 0
+    "assembling=false,facing=north": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant"
     },
-    "active=false,facing=south": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant",
+    "assembling=false,facing=south": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant",
       "y": 180
     },
-    "active=false,facing=west": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant",
+    "assembling=false,facing=west": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant",
       "y": 270
     },
-    "active=true,facing=east": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant_active",
+    "assembling=true,facing=east": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant_assembling",
       "y": 90
     },
-    "active=true,facing=north": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant_active",
-      "y": 0
+    "assembling=true,facing=north": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant_assembling"
     },
-    "active=true,facing=south": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant_active",
+    "assembling=true,facing=south": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant_assembling",
       "y": 180
     },
-    "active=true,facing=west": {
-      "model": "galacticraft:block/machine_v4/chemical_leaching_plant_active",
+    "assembling=true,facing=west": {
+      "model": "galacticraft:block/machine_v5/chemical_leaching_plant_assembling",
       "y": 270
     }
   }

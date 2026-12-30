@@ -33,6 +33,9 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.entity.machine.Helium3FusionReactorBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.IsotopicCentrifugeBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.RegolithThermalDesorberBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.util.FluidUtil;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -40,6 +43,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
 
 public class Helium3ChainTestSuite implements GalacticraftGameTest {
@@ -59,21 +65,21 @@ public class Helium3ChainTestSuite implements GalacticraftGameTest {
         RegolithThermalDesorberBlockEntity noPowerDesorber = context.getBlockEntity(noPowerPos);
 
         // Pre-evacuate and pre-heat powered desorbers to target vacuum + temperature (>700C)
-        ilmeniteDesorber.setVacuumPercent(RegolithThermalDesorberBlockEntity.TARGET_VACUUM);
-        ilmeniteDesorber.setTemperature(RegolithThermalDesorberBlockEntity.TARGET_TEMPERATURE);
+        ilmeniteDesorber.setVacuumPercent(RegolithThermalDesorberBlockEntity.TARGET_VACUUM_PCT);
+        ilmeniteDesorber.setTemperature(RegolithThermalDesorberBlockEntity.TARGET_TEMP_C);
         ilmeniteDesorber.energyStorage().setEnergy(50_000L);
         ilmeniteDesorber.itemStorage().slot(RegolithThermalDesorberBlockEntity.INPUT_SLOT_1)
                 .set(GCBlocks.MOON_ILMENITE_ORE.asItem(), 1);
 
-        turfDesorber.setVacuumPercent(RegolithThermalDesorberBlockEntity.TARGET_VACUUM);
-        turfDesorber.setTemperature(RegolithThermalDesorberBlockEntity.TARGET_TEMPERATURE);
+        turfDesorber.setVacuumPercent(RegolithThermalDesorberBlockEntity.TARGET_VACUUM_PCT);
+        turfDesorber.setTemperature(RegolithThermalDesorberBlockEntity.TARGET_TEMP_C);
         turfDesorber.energyStorage().setEnergy(50_000L);
         turfDesorber.itemStorage().slot(RegolithThermalDesorberBlockEntity.INPUT_SLOT_1)
                 .set(GCBlocks.MOON_TURF.asItem(), 1);
 
         // Unpowered desorber must NOT consume input or emit gas (transactional safety)
-        noPowerDesorber.setVacuumPercent(RegolithThermalDesorberBlockEntity.TARGET_VACUUM);
-        noPowerDesorber.setTemperature(RegolithThermalDesorberBlockEntity.TARGET_TEMPERATURE);
+        noPowerDesorber.setVacuumPercent(RegolithThermalDesorberBlockEntity.TARGET_VACUUM_PCT);
+        noPowerDesorber.setTemperature(RegolithThermalDesorberBlockEntity.TARGET_TEMP_C);
         noPowerDesorber.energyStorage().setEnergy(0L);
         noPowerDesorber.itemStorage().slot(RegolithThermalDesorberBlockEntity.INPUT_SLOT_1)
                 .set(GCBlocks.MOON_ILMENITE_ORE.asItem(), 1);
@@ -238,27 +244,39 @@ public class Helium3ChainTestSuite implements GalacticraftGameTest {
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
     public void pipesAndDeuteriumExtractionWorkTest(GameTestHelper context) {
-        BlockPos desorberPos = new BlockPos(0, 1, 0);
-        BlockPos centrifugePos = new BlockPos(2, 1, 0);
-        BlockPos reactorPos = new BlockPos(4, 1, 0);
+        ServerLevel level = context.getLevel();
+        BlockPos desorberMaster = context.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos centrifugePos = new BlockPos(5, 1, 5);
+        BlockPos reactorPos = new BlockPos(7, 1, 5);
 
-        context.setBlock(desorberPos, GCBlocks.REGOLITH_THERMAL_DESORBER);
+        IndustrialMultiblockBlueprint desorberBp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID);
+        for (IndustrialMultiblockBlueprint.CellRequirement cell : desorberBp.cells()) {
+            BlockPos wp = desorberBp.toWorldPos(desorberMaster, Direction.NORTH, cell.localX(), cell.localY(), cell.localZ());
+            Block block = cell.displayBlock(desorberBp.category(), dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL);
+            BlockState state = block.defaultBlockState();
+            if (state.hasProperty(IndustrialCoreBlock.FACING)) {
+                state = state.setValue(IndustrialCoreBlock.FACING, Direction.NORTH);
+            }
+            level.setBlock(wp, state, Block.UPDATE_ALL);
+        }
+        IndustrialMultiblockRegistry.tryForm(level, desorberMaster, null);
+
         context.setBlock(centrifugePos, GCBlocks.ISOTOPIC_CENTRIFUGE);
         context.setBlock(reactorPos, GCBlocks.HELIUM3_FUSION_REACTOR);
 
-        // Configure fluid I/O on TOP and energy I/O on BOTTOM, then verify FluidStorage.SIDED & EnergyStorage.SIDED lookups
-        for (BlockPos rel : new BlockPos[]{desorberPos, centrifugePos, reactorPos}) {
+        // Configure fluid I/O on TOP and energy I/O on BOTTOM for single-block machines
+        for (BlockPos rel : new BlockPos[]{centrifugePos, reactorPos}) {
             MachineBlockEntity machine = context.getBlockEntity(rel);
             machine.getIOConfig().get(BlockFace.TOP).setOption(ResourceType.FLUID, ResourceFlow.BOTH);
             machine.getIOConfig().get(BlockFace.BOTTOM).setOption(ResourceType.ENERGY, ResourceFlow.BOTH);
             BlockPos abs = context.absolutePos(rel);
-            if (FluidStorage.SIDED.find(context.getLevel(), abs, Direction.UP) == null) {
+            if (FluidStorage.SIDED.find(level, abs, Direction.UP) == null) {
                 context.fail("FluidStorage.SIDED missing for machine at " + rel + " — Glass Fluid Pipes will not connect!");
                 return;
             }
-            if (EnergyStorage.SIDED.find(context.getLevel(), abs, Direction.DOWN) == null) {
+            if (EnergyStorage.SIDED.find(level, abs, Direction.DOWN) == null) {
                 context.fail("EnergyStorage.SIDED missing for machine at " + rel + " — Aluminum Wires will not connect!");
                 return;
             }
@@ -271,7 +289,17 @@ public class Helium3ChainTestSuite implements GalacticraftGameTest {
         centrifuge.itemStorage().slot(IsotopicCentrifugeBlockEntity.COIL_SLOT).set(GCItems.SUPERCONDUCTING_COIL, 1);
         centrifuge.itemStorage().slot(IsotopicCentrifugeBlockEntity.SOLID_INPUT_SLOT).set(GCBlocks.DENSE_ICE.asItem(), 1);
 
-        context.runAfterDelay(70, () -> {
+        context.runAtTickTime(85, () -> {
+            BlockPos desorberEnergyPort = desorberBp.toWorldPos(desorberMaster, Direction.NORTH, 0, 0, 1);
+            BlockPos desorberFluidPort = desorberBp.toWorldPos(desorberMaster, Direction.NORTH, 3, 0, 1);
+            if (EnergyStorage.SIDED.find(level, desorberEnergyPort, Direction.WEST) == null) {
+                context.fail("EnergyStorage.SIDED missing on Regolith Thermal Desorber Port #1");
+                return;
+            }
+            if (FluidStorage.SIDED.find(level, desorberFluidPort, Direction.EAST) == null) {
+                context.fail("FluidStorage.SIDED missing on Regolith Thermal Desorber Fluid Port #3");
+                return;
+            }
             FluidResourceSlot outTank = centrifuge.fluidStorage().slot(IsotopicCentrifugeBlockEntity.OUTPUT_GAS_TANK);
             if (outTank.getResource() != Gases.DEUTERIUM || outTank.getAmount() != 250L * FluidUtil.MILLIBUCKET) {
                 context.fail("Expected DENSE_ICE in Isotopic Centrifuge to yield 250mB DEUTERIUM, got " + outTank.getAmount() + " of " + outTank.getResource());

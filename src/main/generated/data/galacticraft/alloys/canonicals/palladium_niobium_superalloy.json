@@ -1,0 +1,9 @@
+{
+  "base_metal": "palladium",
+  "dopants": [
+    "niobium"
+  ],
+  "id": "palladium_niobium_superalloy",
+  "tier_badge": "T3.5",
+  "translation_key": "alloy.galacticraft.canonical.palladium_niobium_superalloy"
+}

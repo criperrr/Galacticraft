@@ -121,29 +121,33 @@ class RocketMaterialDataTest {
             assertTrue(RocketMaterialRegistry.getById(profile.id()).isPresent());
         }
 
-        // Spot-check key Table 5.1 structural numbers
+        // Spot-check key Phase 2A structural pure-metal numbers (docs/vault/03-Specs/aerospace-industrial-overhaul-alloys.md §2)
         RocketMaterialProfile titanium = RocketMaterialRegistry.resolve(new ItemStack(GCItems.COMPRESSED_TITANIUM), SlotRole.STRUCTURAL_HULL)
                 .orElseThrow();
-        assertEquals(-0.40, titanium.massModifier(), 1.0e-6);
-        assertEquals(750.0, titanium.thermalBonusKelvin(), 1.0e-6);
+        assertEquals(-0.22, titanium.massModifier(), 1.0e-6);
+        assertEquals(680.0, titanium.thermalBonusKelvin(), 1.0e-6);
         assertEquals(2.10, titanium.pressureMultiplier(), 1.0e-6);
-        assertEquals(1.75, titanium.integrityMultiplier(), 1.0e-6);
+        assertEquals(1.70, titanium.integrityMultiplier(), 1.0e-6);
         assertEquals(List.of(RocketMaterialTrait.AEROSPACE_GRADE), titanium.traits());
 
         RocketMaterialProfile lead = RocketMaterialRegistry.resolve(new ItemStack(GCItems.LEAD_INGOT), SlotRole.STRUCTURAL_HULL)
                 .orElseThrow();
-        assertEquals(0.75, lead.massModifier(), 1.0e-6);
+        assertEquals(0.65, lead.massModifier(), 1.0e-6);
         assertEquals(List.of(RocketMaterialTrait.ACID_RADIATION_SHIELD), lead.traits());
+        assertEquals(
+                RocketMaterialRegistry.resolve(new ItemStack(GCItems.COMPRESSED_LEAD), SlotRole.STRUCTURAL_HULL),
+                RocketMaterialRegistry.resolve(new ItemStack(GCItems.LEAD_INGOT), SlotRole.STRUCTURAL_HULL)
+        );
 
         RocketMaterialProfile niobium = RocketMaterialRegistry.resolve(new ItemStack(GCItems.COMPRESSED_NIOBIUM), SlotRole.STRUCTURAL_HULL)
                 .orElseThrow();
-        assertEquals(1400.0, niobium.thermalBonusKelvin(), 1.0e-6);
+        assertEquals(1250.0, niobium.thermalBonusKelvin(), 1.0e-6);
         assertEquals(List.of(RocketMaterialTrait.VACUUM_REFRACTORY), niobium.traits());
 
         RocketMaterialProfile lonsdaleite = RocketMaterialRegistry.resolve(new ItemStack(GCItems.LONSDALEITE_GEM), SlotRole.STRUCTURAL_HULL)
                 .orElseThrow();
-        assertEquals(4.50, lonsdaleite.pressureMultiplier(), 1.0e-6);
-        assertEquals(3.00, lonsdaleite.integrityMultiplier(), 1.0e-6);
+        assertEquals(3.20, lonsdaleite.pressureMultiplier(), 1.0e-6);
+        assertEquals(2.40, lonsdaleite.integrityMultiplier(), 1.0e-6);
         assertEquals(List.of(RocketMaterialTrait.CRYSTALLINE_LATTICE), lonsdaleite.traits());
 
         // Palladium and Magnesium resolve for both compressed plates and ingots

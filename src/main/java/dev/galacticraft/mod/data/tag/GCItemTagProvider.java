@@ -383,6 +383,10 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
                 .add(GCItems.TIN_INGOT);
         this.tag(GCItemTags.ALUMINUM_INGOTS)
                 .add(GCItems.ALUMINUM_INGOT);
+        this.tag(GCItemTags.STEEL_INGOTS)
+                .add(GCItems.STEEL_INGOT);
+        this.tag(GCItemTags.BRONZE_INGOTS)
+                .add(GCItems.BRONZE_INGOT);
         this.tag(GCItemTags.METEORIC_IRON_INGOTS)
                 .add(GCItems.METEORIC_IRON_INGOT);
         this.tag(GCItemTags.DESH_INGOTS)
@@ -404,6 +408,8 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
         this.tag(ConventionalItemTags.INGOTS)
                 .addTag(GCItemTags.TIN_INGOTS)
                 .addTag(GCItemTags.ALUMINUM_INGOTS)
+                .addTag(GCItemTags.STEEL_INGOTS)
+                .addTag(GCItemTags.BRONZE_INGOTS)
                 .addTag(GCItemTags.METEORIC_IRON_INGOTS)
                 .addTag(GCItemTags.DESH_INGOTS)
                 .addTag(GCItemTags.TITANIUM_INGOTS)
@@ -487,6 +493,8 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
                 .add(GCItems.COMPRESSED_METEORIC_IRON);
         this.tag(GCItemTags.DESH_PLATES)
                 .add(GCItems.COMPRESSED_DESH);
+        this.tag(GCItemTags.LEAD_PLATES)
+                .add(GCItems.COMPRESSED_LEAD);
         this.tag(GCItemTags.TITANIUM_PLATES)
                 .add(GCItems.COMPRESSED_TITANIUM);
         this.tag(GCItemTags.NIOBIUM_PLATES)
@@ -515,6 +523,7 @@ public class GCItemTagProvider extends FabricTagProvider.ItemTagProvider {
                 .addTag(GCItemTags.FERRONIOBIUM_PLATES)
                 .addTag(GCItemTags.METEORIC_IRON_PLATES)
                 .addTag(GCItemTags.DESH_PLATES)
+                .addTag(GCItemTags.LEAD_PLATES)
                 .addTag(GCItemTags.TITANIUM_PLATES)
                 .addTag(GCItemTags.NIOBIUM_PLATES)
                 .addTag(GCItemTags.PALLADIUM_PLATES)

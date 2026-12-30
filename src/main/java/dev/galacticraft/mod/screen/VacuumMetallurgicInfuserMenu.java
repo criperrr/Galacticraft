@@ -22,66 +22,72 @@
 
 package dev.galacticraft.mod.screen;
 
+import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
-public class VacuumMetallurgicInfuserMenu extends MachineMenu<VacuumMetallurgicInfuserBlockEntity> {
-    private int infusionTypeId;
-    private int infusionAmount;
-    private int progress;
-    private int maxProgress = 100;
+/**
+ * Synchronized menu for the {@code 2x3x2} Vacuum Metallurgical Infuser (32-bit {@link MenuData} sync).
+ */
+public class VacuumMetallurgicInfuserMenu extends MachineMenu<VacuumMetallurgicInfuserBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
+    private int progress = 0;
+    private int maxProgress = VacuumMetallurgicInfuserBlockEntity.BASE_DURATION_NORMAL;
+    private int vacuumPressurePa = VacuumMetallurgicInfuserBlockEntity.ATMOSPHERIC_PA;
+    private int ratioIndex = AlloyFormulation.Ratio.R70_30.index();
+    private int treatmentIndex = AlloyFormulation.Treatment.REFRACTORY.index();
+    private int pumpEngaged = 1;
+    private int packedPortModes = 0;
 
-    public VacuumMetallurgicInfuserMenu(int syncId, @NotNull ServerPlayer player, @NotNull VacuumMetallurgicInfuserBlockEntity machine) {
-        super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, player, machine);
+    public VacuumMetallurgicInfuserMenu(int syncId, @NotNull Inventory inv, @NotNull VacuumMetallurgicInfuserBlockEntity be) {
+        super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inv.player, be);
+        be.onMenuOpened(inv.player);
     }
 
-    public VacuumMetallurgicInfuserMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inventory, pos, 32, 118);
+    public VacuumMetallurgicInfuserMenu(int syncId, @NotNull Inventory inv, @NotNull BlockPos pos) {
+        super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inv, pos, 37, 124);
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override
     public void registerData(@NotNull MenuData data) {
         super.registerData(data);
-        data.registerInt(this.be::getInfusionTypeId, this::setInfusionTypeId);
-        data.registerInt(this.be::getInfusionAmount, this::setInfusionAmount);
-        data.registerInt(this.be::getProgress, this::setProgress);
-        data.registerInt(this.be::getMaxProgress, this::setMaxProgress);
+        data.registerInt(this.be::getProgress, v -> this.progress = v);
+        data.registerInt(this.be::getMaxProgress, v -> this.maxProgress = Math.max(1, v));
+        data.registerInt(this.be::getVacuumPressurePa, v -> this.vacuumPressurePa = v);
+        data.registerInt(() -> this.be.getRatio().index(), v -> this.ratioIndex = v);
+        data.registerInt(() -> this.be.getTreatment().index(), v -> this.treatmentIndex = v);
+        data.registerInt(() -> this.be.isPumpEngaged() ? 1 : 0, v -> this.pumpEngaged = v);
+        data.registerInt(this.be::getPackedPortModes, v -> this.packedPortModes = v);
     }
 
-    public int getInfusionTypeId() {
-        return this.infusionTypeId;
-    }
+    public int getProgress() { return this.progress; }
+    public int getMaxProgress() { return Math.max(1, this.maxProgress); }
+    public int getVacuumPressurePa() { return this.vacuumPressurePa; }
+    public @NotNull AlloyFormulation.Ratio getRatio() { return AlloyFormulation.Ratio.byIndex(this.ratioIndex); }
+    public @NotNull AlloyFormulation.Treatment getTreatment() { return AlloyFormulation.Treatment.byIndex(this.treatmentIndex); }
+    public boolean isPumpEngaged() { return this.pumpEngaged != 0; }
 
-    public void setInfusionTypeId(int infusionTypeId) {
-        this.infusionTypeId = infusionTypeId;
-    }
-
-    public int getInfusionAmount() {
-        return this.infusionAmount;
-    }
-
-    public void setInfusionAmount(int infusionAmount) {
-        this.infusionAmount = infusionAmount;
-    }
-
-    public int getProgress() {
-        return this.progress;
-    }
-
-    public void setProgress(int progress) {
-        this.progress = progress;
-    }
-
-    public int getMaxProgress() {
-        return this.maxProgress;
-    }
-
-    public void setMaxProgress(int maxProgress) {
-        this.maxProgress = Math.max(1, maxProgress);
+    public @NotNull MultiblockPortMode getPortMode(int portNumber, @NotNull IoPortRole fallback) {
+        return MultiblockPortMode.unpackMode(this.packedPortModes, portNumber, fallback);
     }
 }

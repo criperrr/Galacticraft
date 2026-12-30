@@ -1,0 +1,19 @@
+{
+  "acid_resistance": 0.4,
+  "chamber_bonus": 0.05,
+  "formulated_ingot": "galacticraft:niobium_ingot",
+  "id": "niobium",
+  "input_item": "galacticraft:niobium_ingot",
+  "integrity_multiplier": 1.75,
+  "mass_modifier": 0.06,
+  "micrometeorite_resistance": 0.3,
+  "pressure_multiplier": 1.95,
+  "radiation_shield_sv_h": 0.6,
+  "requires_formulated_for_rockets": true,
+  "requires_vacuum_infuser": true,
+  "rgb_color": 8103120,
+  "rolled_plate": "galacticraft:compressed_niobium",
+  "thermal_bonus_k": 1250.0,
+  "thermal_wear_multiplier": 0.4,
+  "tier": 3
+}

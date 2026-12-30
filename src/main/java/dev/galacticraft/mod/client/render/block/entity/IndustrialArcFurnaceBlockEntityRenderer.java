@@ -30,6 +30,7 @@ import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlo
 import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -57,6 +58,12 @@ import org.jetbrains.annotations.NotNull;
  */
 @Environment(EnvType.CLIENT)
 public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRenderer<IndustrialArcFurnaceBlockEntity> {
+    private static final IndustrialPortOverlayRenderer.PortFaceSpec[] PORT_SPECS = {
+            new IndustrialPortOverlayRenderer.PortFaceSpec(1, Direction.SOUTH, -10.0F, 9.0F, 31.5F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(2, Direction.EAST, 31.5F, 9.0F, 8.5F, 8.0F),
+            new IndustrialPortOverlayRenderer.PortFaceSpec(3, Direction.EAST, 31.5F, 9.0F, 23.5F, 8.0F)
+    };
+
     private static final ResourceLocation TEX_TITANIUM = Constant.id("textures/block/machine_v5/dark_titanium_chassis.png");
     private static final ResourceLocation TEX_IRON = Constant.id("textures/block/machine_v5/dark_iron.png");
     private static final ResourceLocation TEX_COPPER = Constant.id("textures/block/machine_v5/machined_copper.png");
@@ -64,9 +71,11 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
     private static final ResourceLocation TEX_MOLTEN = Constant.id("textures/block/machine_v5/molten_metal_emissive.png");
 
     private final ItemRenderer itemRenderer;
+    private final Font font;
 
     public IndustrialArcFurnaceBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
         this.itemRenderer = context.getItemRenderer();
+        this.font = context.getFont();
     }
 
     @Override
@@ -114,6 +123,28 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
             renderFourStageMechanicalAssembly(be, partialTick, poseStack, buffers, packedLight, packedOverlay);
         } else {
             renderArticulatedMechanisms(this.itemRenderer, be, partialTick, phase, poseStack, buffers, packedLight, packedOverlay);
+            boolean smelting = be.isActiveSmelting();
+            if (smelting && be.getLevel() != null) {
+                IndustrialMachineClientEffects.tickArcFurnace(be.getLevel(), be.getBlockPos(), facing, gameTime);
+            }
+            long energy = be.getClientEnergySnapshot();
+            float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
+            String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
+                    smelting, be.isLeverEngaged(), energy, IndustrialArcFurnaceBlockEntity.ENERGY_PER_TICK, !be.getClientOutputStack().isEmpty());
+            int badgeCol = IndustrialDiegeticDisplayRenderer.resolveStatusColor(
+                    smelting, be.isLeverEngaged(), energy, IndustrialArcFurnaceBlockEntity.ENERGY_PER_TICK);
+            String telemetry = be.getTemperatureK() + "K " + (be.isLeverEngaged() ? "ARC-ON" : "STDBY");
+            IndustrialDiegeticDisplayRenderer.renderOledPanel(
+                    this.font, be.getBlockPos(), poseStack, buffers,
+                    -14.2F, 7.6F, 2.0F, 8.4F, 5.6F, 3.4F, 22.5F,
+                    "ARC", badge, badgeCol, telemetry,
+                    prog, energy, IndustrialArcFurnaceBlockEntity.ENERGY_CAPACITY, 0xFFF5A623
+            );
+            if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
+                for (var spec : PORT_SPECS) {
+                    IndustrialPortOverlayRenderer.renderPortOverlay(poseStack, buffers, spec, be.getPortMode(spec.portNumber()), packedLight);
+                }
+            }
         }
 
         poseStack.popPose();
@@ -184,7 +215,9 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
     ) {
         boolean smelting = be.isActiveSmelting();
         boolean leverOn = be.isLeverEngaged();
-        float electrodeDrop = be.getClientElectrodeBlend(partialTick) * 0.38F;
+        float openT = be.getMenuOpenAnimator().getSmoothOpenProgress(partialTick);
+        float maintRetract = smelting ? 0.0F : (openT * 0.075F);
+        float electrodeDrop = be.getClientElectrodeBlend(partialTick) * 0.38F - maintRetract;
         float jitter = smelting ? Mth.sin(phase * 9.0F) * 0.012F : 0.0F;
 
         // 1. Three descending graphite electrodes aligned 1:1 beneath overhead porcelain insulator collars
@@ -222,6 +255,13 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
             emitBox(poseStack, beacon, -0.825F, 1.47F, 0.35F, -0.738F, 1.535F, 0.438F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
             emitBox(poseStack, beacon, -0.036F, 1.715F, 0.215F, 0.036F, 1.78F, 0.273F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
             emitBox(poseStack, beacon, 0.964F, 1.715F, 0.215F, 1.036F, 1.78F, 0.273F, LightTexture.FULL_BRIGHT, overlay, sr, sg, sb, 255);
+        } else if (leverOn && be.getClientEnergySnapshot() >= IndustrialArcFurnaceBlockEntity.ENERGY_PER_TICK) {
+            // Subtle steady armed standby glow on switchgear roof beacon (dark when off/unpowered)
+            VertexConsumer standbyVc = buffers.getBuffer(RenderType.entityTranslucentEmissive(TEX_AMBER));
+            IndustrialMultiblockRenderHelper.drawBox(poseStack, standbyVc,
+                    -0.825F, 1.47F, 0.35F, -0.738F, 1.535F, 0.438F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.72F, 0.20F, 0.26F);
+            beacon = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX_MOLTEN));
         }
 
         // 4. Physical Solid Ingots/Dopants on the Crucible Hearth when NOT processing;
@@ -265,6 +305,30 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
             emitVolumetricArc(poseStack, lightning, 0.50F, 0.64F, 0.59F, 0.36F, 1.0F * flicker, 0.80F * flicker, 0.42F);
             emitVolumetricArc(poseStack, lightning, 0.75F, 0.64F, 0.47F, 0.34F, 0.85F * flicker, 0.92F * flicker, 1.0F);
         }
+
+        // 6. Articulated Canted Blast-Glass Splash Visor pivoting smoothly UPWARD (+22.5 deg -> +85 deg) on menu open!
+        //    Pivot = top visor hinge bar (8.0, 25.2, 3.4) px = (0.50, 1.575, 0.2125) b.
+        poseStack.pushPose();
+        poseStack.translate(0.50F, 1.575F, 0.2125F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(22.5F + 62.5F * openT));
+        float px = 1.0F / 16.0F;
+        VertexConsumer visorIron = buffers.getBuffer(RenderType.entitySolid(TEX_IRON));
+        // Left & right armored side ribs + slim bottom stiffener rail
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, visorIron,
+                (-8.4F) * px, (-6.0F) * px, (-1.2F) * px, (-7.6F) * px, 0.0F, 0.0F,
+                light, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, visorIron,
+                (7.6F) * px, (-6.0F) * px, (-1.2F) * px, (8.4F) * px, 0.0F, 0.0F,
+                light, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, visorIron,
+                (-8.4F) * px, (-6.4F) * px, (-1.3F) * px, (8.4F) * px, (-5.8F) * px, (0.1F) * px,
+                light, 1.0F, 1.0F, 1.0F, 1.0F);
+        // Clear reinforced blast-glass visor pane drawn LAST for crisp translucency over crucible & arcs!
+        VertexConsumer visorGlass = buffers.getBuffer(RenderType.entityTranslucent(IndustrialMultiblockRenderHelper.TEX_GLASS));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, visorGlass,
+                (-7.6F) * px, (-5.8F) * px, (-1.1F) * px, (7.6F) * px, 0.0F, (-0.1F) * px,
+                smelting ? LightTexture.FULL_BRIGHT : light, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
     }
 
     /**

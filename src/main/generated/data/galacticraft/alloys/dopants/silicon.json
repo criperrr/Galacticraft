@@ -1,0 +1,20 @@
+{
+  "allowed_bases": [
+    "aluminum",
+    "iron",
+    "meteoric_iron",
+    "desh",
+    "magnesium"
+  ],
+  "blocked_bases": [
+    "lead",
+    "palladium"
+  ],
+  "id": "silicon",
+  "items": [
+    "galacticraft:silicon"
+  ],
+  "mass_delta": -0.1,
+  "pressure_delta": -0.05,
+  "thermal_delta_k": 100.0
+}

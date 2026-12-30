@@ -1,0 +1,18 @@
+{
+  "acid_resistance": 0.55,
+  "chamber_bonus": 0.03,
+  "formulated_ingot": "galacticraft:titanium_ingot",
+  "id": "titanium",
+  "input_item": "galacticraft:titanium_ingot",
+  "integrity_multiplier": 1.7,
+  "mass_modifier": -0.22,
+  "micrometeorite_resistance": 0.45,
+  "pressure_multiplier": 2.1,
+  "radiation_shield_sv_h": 0.5,
+  "requires_formulated_for_rockets": true,
+  "requires_vacuum_infuser": true,
+  "rgb_color": 11061468,
+  "rolled_plate": "galacticraft:compressed_titanium",
+  "thermal_bonus_k": 680.0,
+  "tier": 3
+}

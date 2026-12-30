@@ -100,5 +100,6 @@ public class GCPackets {
         PayloadTypeRegistry.playC2S().register(UpdatePlatformLightingPayload.TYPE, UpdatePlatformLightingPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(InstantBuildMultiblockPayload.TYPE, InstantBuildMultiblockPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ArcFurnaceControlPayload.TYPE, ArcFurnaceControlPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(IndustrialMachineControlPayload.TYPE, IndustrialMachineControlPayload.STREAM_CODEC);
     }
 }

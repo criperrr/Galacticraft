@@ -50,6 +50,7 @@ public class GCMenuTypes {
     public static final MenuType<RecipeMachineMenu<SingleRecipeInput, SmeltingRecipe, ElectricFurnaceBlockEntity>> ELECTRIC_FURNACE = SynchronizedMenuType.create(RecipeMachineMenu::new, 21, 114);
     public static final MenuType<RecipeMachineMenu<SingleRecipeInput, BlastingRecipe, ElectricArcFurnaceBlockEntity>> ELECTRIC_ARC_FURNACE = SynchronizedMenuType.create(RecipeMachineMenu::new, 21, 114);
     public static final MenuType<IndustrialArcFurnaceMenu> INDUSTRIAL_ARC_FURNACE = SynchronizedMenuType.create(IndustrialArcFurnaceMenu::new);
+    public static final MenuType<IndustrialRollingPressMenu> INDUSTRIAL_ROLLING_PRESS = SynchronizedMenuType.create(IndustrialRollingPressMenu::new);
 
     public static final MenuType<MachineMenu<RefineryBlockEntity>> REFINERY = SynchronizedMenuType.create(MachineMenu::new, 8, 98);
     public static final MenuType<RegolithThermalDesorberMenu> REGOLITH_THERMAL_DESORBER = SynchronizedMenuType.create(RegolithThermalDesorberMenu::new);
@@ -124,6 +125,7 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ELECTRIC_FURNACE_MENU), ELECTRIC_FURNACE);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ELECTRIC_ARC_FURNACE_MENU), ELECTRIC_ARC_FURNACE);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.INDUSTRIAL_ARC_FURNACE_MENU), INDUSTRIAL_ARC_FURNACE);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.INDUSTRIAL_ROLLING_PRESS_MENU), INDUSTRIAL_ROLLING_PRESS);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.REFINERY_MENU), REFINERY);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.REGOLITH_THERMAL_DESORBER_MENU), REGOLITH_THERMAL_DESORBER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ISOTOPIC_CENTRIFUGE_MENU), ISOTOPIC_CENTRIFUGE);

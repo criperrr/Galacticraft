@@ -1005,6 +1005,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.ELECTRIC_FURNACE,
                 GCBlocks.ELECTRIC_ARC_FURNACE,
                 GCBlocks.INDUSTRIAL_ARC_FURNACE,
+                GCBlocks.INDUSTRIAL_ROLLING_PRESS,
                 GCBlocks.INDUSTRIAL_MULTIBLOCK_PROXY,
                 GCBlocks.METALLURGY_CORE,
                 GCBlocks.CHEMISTRY_CORE,

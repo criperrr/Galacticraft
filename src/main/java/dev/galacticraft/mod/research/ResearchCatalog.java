@@ -196,7 +196,7 @@ public final class ResearchCatalog {
                 "Hyperbaric Acid Ore Leaching",
                 "Uses Venusian sulfuric acid chemistry to triple refractory ore oxide extraction yields.",
                 List.of("Chemical Leaching Plant", "3x Niobium Oxide", "2x Titanium Leaching"),
-                Constant.id("chemical_leaching_plant")
+                Constant.id("chemistry_core")
         ));
         register(new ResearchNode(
                 REFRACTORY_CARBIDE_FOUNDRY, 5, ResearchBranch.METALLURGY_MACHINES, ResearchDomain.THERMODYNAMICS,
@@ -359,7 +359,7 @@ public final class ResearchCatalog {
                 "Lunar 3He Thermal Desorption",
                 "Confirms 10x solar-wind Helium-3 retention inside lunar ilmenite crystals above 700C.",
                 List.of("Regolith Thermal Desorber", "Solar Volatile Gas Extraction"),
-                Constant.id("regolith_thermal_desorber")
+                Constant.id("metallurgy_core")
         ));
         register(new ResearchNode(
                 INTERPLANETARY_SCIENCE_NETWORK, 2, ResearchBranch.ENERGY_SUPERCONDUCTORS, ResearchDomain.ELECTROMAGNETISM,
@@ -665,7 +665,7 @@ public final class ResearchCatalog {
         ));
         bindUnlockedRecipes(LUNAR_VACUUM_METALLURGY, List.of(
                 Constant.id("electric_arc_furnace"),
-                Constant.id("vacuum_metallurgic_infuser")
+                Constant.id("industrial_rolling_press")
         ));
         bindUnlockedRecipes(LUNAR_POLAR_ELECTROLYSIS, List.of(
                 Constant.id("electrolytic_separator"),
@@ -678,7 +678,7 @@ public final class ResearchCatalog {
                 Constant.id("sensor_glasses")
         ));
         bindUnlockedRecipes(LUNAR_HE3_THERMAL_DESORPTION, List.of(
-                Constant.id("regolith_thermal_desorber")
+                Constant.id("metallurgy_core")
         ));
         bindUnlockedRecipes(METHALOX_HEAVY_ENGINES, List.of(
                 Constant.id("platform_upgrade_assembly_mk2")
@@ -696,7 +696,7 @@ public final class ResearchCatalog {
                 Constant.id("datapad_antenna_mk2")
         ));
         bindUnlockedRecipes(ZERO_G_CARBON_SOFI, List.of(
-                Constant.id("composite_autoclave")
+                Constant.id("heavy_engineering_block")
         ));
         bindUnlockedRecipes(ZERO_G_SUPERCONDUCTORS_NB3SN, List.of(
                 Constant.id("superconducting_coil"),
@@ -704,7 +704,7 @@ public final class ResearchCatalog {
                 Constant.id("platform_upgrade_power_mk2")
         ));
         bindUnlockedRecipes(VENUS_ACID_LEACHING, List.of(
-                Constant.id("chemical_leaching_plant")
+                Constant.id("chemistry_core")
         ));
         bindUnlockedRecipes(VENUS_HYPERBARIC_HULLS, List.of(
                 Constant.id("platform_upgrade_safety_mk3")

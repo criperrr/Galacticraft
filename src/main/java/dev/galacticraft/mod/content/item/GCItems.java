@@ -100,6 +100,7 @@ public class GCItems {
     public static final Item RAW_LEAD = registerGeneric(Constant.Item.RAW_LEAD);
     public static final Item LEAD_INGOT = registerGeneric(Constant.Item.LEAD_INGOT);
     public static final Item LEAD_NUGGET = registerGeneric(Constant.Item.LEAD_NUGGET);
+    public static final Item COMPRESSED_LEAD = registerGeneric(Constant.Item.COMPRESSED_LEAD);
 
     public static final Item RAW_NIOBIUM = registerGeneric(Constant.Item.RAW_NIOBIUM);
     public static final Item NIOBIUM_OXIDE = registerGeneric(Constant.Item.NIOBIUM_OXIDE);
@@ -128,6 +129,8 @@ public class GCItems {
 
     public static final Item SUPERIONIC_ICE_CRYSTAL = ITEMS.register(Constant.Item.SUPERIONIC_ICE_CRYSTAL, new Item(new Item.Properties().rarity(Rarity.RARE)));
 
+    public static final Item STEEL_INGOT = registerGeneric(Constant.Item.STEEL_INGOT);
+    public static final Item BRONZE_INGOT = registerGeneric(Constant.Item.BRONZE_INGOT);
     public static final Item COMPRESSED_COPPER = registerGeneric(Constant.Item.COMPRESSED_COPPER);
     public static final Item COMPRESSED_BRONZE = registerGeneric(Constant.Item.COMPRESSED_BRONZE);
     public static final Item COMPRESSED_IRON = registerGeneric(Constant.Item.COMPRESSED_IRON);

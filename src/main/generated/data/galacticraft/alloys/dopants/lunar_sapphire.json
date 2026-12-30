@@ -1,0 +1,22 @@
+{
+  "allowed_bases": [
+    "desh",
+    "titanium",
+    "niobium",
+    "magnesium",
+    "lonsdaleite",
+    "superionic_ice"
+  ],
+  "blocked_bases": [
+    "iron",
+    "copper",
+    "lead"
+  ],
+  "id": "lunar_sapphire",
+  "items": [
+    "galacticraft:lunar_sapphire"
+  ],
+  "micrometeorite_delta": 0.15,
+  "radiation_delta_sv_h": 0.35,
+  "thermal_delta_k": 220.0
+}

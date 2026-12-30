@@ -21,7 +21,7 @@
   "title": "Vacuum Arc Metallurgy & C-103",
   "unlocked_recipes": [
     "galacticraft:electric_arc_furnace",
-    "galacticraft:vacuum_metallurgic_infuser"
+    "galacticraft:industrial_rolling_press"
   ],
   "unlocks": [
     "Electric Arc Furnace",

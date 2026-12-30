@@ -2,6 +2,8 @@
   "values": [
     "#c:ingots/tin",
     "#c:ingots/aluminum",
+    "#c:ingots/steel",
+    "#c:ingots/bronze",
     "#c:ingots/meteoric_iron",
     "#c:ingots/desh",
     "#c:ingots/titanium",

@@ -26,106 +26,152 @@ import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.RegolithThermalDesorberBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.screen.RegolithThermalDesorberMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Modernized aerospace screen for the Regolith Thermal Desorber featuring the 1:1 uncropped
- * rotary vacuum kiln sprite, tumbling regolith/He-3 desorption glow, rising violet vapor,
- * dual analog vacuum/temp needles, mounted left hopper inputs, and external slag/He-3 outputs.
+ * V4 Dark-Titanium focal 1:1 GUI ({@code 236x208}) for the {@code 3x2x2} Regolith Thermal Desorber.
  */
 @Environment(EnvType.CLIENT)
 public class RegolithThermalDesorberScreen extends GCMachineScreen<RegolithThermalDesorberBlockEntity, RegolithThermalDesorberMenu> {
-    private static final int OLED_X = 25;
-    private static final int OLED_Y = 19;
+    private static final int PANEL_W = 236;
+    private static final int PANEL_H = 208;
+    private static final int OLED_X = 29;
+    private static final int OLED_Y = 20;
     private static final int OLED_W = 132;
-    private static final int OLED_H = 91;
+    private static final int OLED_H = 88;
+    private static final int BTN_HEAT_X = 210;
+    private static final int BTN_HEAT_Y = 22;
+    private static final int BTN_HEAT_W = 20;
+    private static final int BTN_HEAT_H = 24;
+    private static final int BTN_IO_X = 191;
+    private static final int BTN_IO_Y = 84;
+    private static final int BTN_IO_W = 39;
+    private static final int BTN_IO_H = 18;
+    private static final int BAR_X = 34;
+    private static final int BAR_Y = 98;
+    private static final int BAR_W = 84;
+    private static final int BAR_H = 7;
 
-    public RegolithThermalDesorberScreen(RegolithThermalDesorberMenu handler, Inventory inv, Component title) {
+    public RegolithThermalDesorberScreen(@NotNull RegolithThermalDesorberMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
-        this.imageWidth = 226;
-        this.imageHeight = 200;
-        this.capacitorX = 5;
+        this.imageWidth = PANEL_W;
+        this.imageHeight = PANEL_H;
+        this.capacitorX = 8;
         this.capacitorY = 22;
-        this.capacitorHeight = 48;
-    }
-
-    @Override
-    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
-        if (slot.index == RegolithThermalDesorberBlockEntity.CHARGE_SLOT) {
-            return GCGuiTheme.SlotRole.ENERGY;
-        }
-        if (slot.index == RegolithThermalDesorberBlockEntity.BYPRODUCT_SLOT_1
-                || slot.index == RegolithThermalDesorberBlockEntity.BYPRODUCT_SLOT_2
-                || slot.index == RegolithThermalDesorberBlockEntity.CANISTER_OUTPUT_SLOT) {
-            return GCGuiTheme.SlotRole.OUTPUT;
-        }
-        return GCGuiTheme.SlotRole.INPUT;
+        this.capacitorHeight = 56;
+        this.inventoryLabelX = 37;
+        this.inventoryLabelY = 113;
     }
 
     @Override
     protected boolean isSlotMounted(Slot slot) {
-        return slot.index == RegolithThermalDesorberBlockEntity.INPUT_SLOT_1
-                || slot.index == RegolithThermalDesorberBlockEntity.INPUT_SLOT_2;
+        return slot.container != this.menu.playerInventory
+                && slot.getContainerSlot() != RegolithThermalDesorberBlockEntity.CHARGE_SLOT
+                && slot.getContainerSlot() != RegolithThermalDesorberBlockEntity.CANISTER_OUTPUT_SLOT;
+    }
+
+    @Override
+    protected @Nullable IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
+        return IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID);
+    }
+
+    @Override
+    protected @NotNull MultiblockPortMode getMultiblockIoPortMode(int portNumber, @NotNull IoPortRole defaultRole) {
+        return this.menu.getPortMode(portNumber, defaultRole);
+    }
+
+    @Override
+    protected void onMultiblockIoPortClicked(int portNumber, int mouseButton) {
+        int encoded = mouseButton == 1 ? -portNumber : portNumber;
+        ClientPlayNetworking.send(new IndustrialMachineControlPayload(
+                this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT, encoded));
+    }
+
+    @Override
+    protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
+        return switch (slot.getContainerSlot()) {
+            case RegolithThermalDesorberBlockEntity.CHARGE_SLOT -> GCGuiTheme.SlotRole.ENERGY;
+            case RegolithThermalDesorberBlockEntity.BYPRODUCT_SLOT_1,
+                 RegolithThermalDesorberBlockEntity.BYPRODUCT_SLOT_2,
+                 RegolithThermalDesorberBlockEntity.CANISTER_OUTPUT_SLOT -> GCGuiTheme.SlotRole.OUTPUT;
+            default -> GCGuiTheme.SlotRole.INPUT;
+        };
     }
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        int maxProgress = Math.max(1, this.menu.getMaxProgress());
+        int lx = this.leftPos;
+        int ty = this.topPos;
         int progress = this.menu.getProgress();
-        float ratio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
+        int maxProgress = this.menu.getMaxProgress();
+        float progRatio = Mth.clamp((float) progress / (float) maxProgress, 0.0F, 1.0F);
         int temp = this.menu.getTemperature();
-        int vac = this.menu.getVacuumPercent();
-        boolean active = progress > 0;
-        boolean hot = temp >= 600;
+        boolean heatOn = this.menu.isHeaterEnabled();
 
-        // Connected conduits: Kiln OLED (156) -> Slag Outputs (170) & behind-slot He-3 Tank (202)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 36, 14, GCGuiTheme.EMERALD, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 58, 14, GCGuiTheme.EMERALD, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 46, 46, GCGuiTheme.INDIGO, active || hot, animSeconds, false);
+        GCGuiTheme.drawOledPanel(graphics, lx + OLED_X, ty + OLED_Y, OLED_W, OLED_H, progress > 0 ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REGOLITH_THERMAL_DESORBER, lx + OLED_X + 9, ty + OLED_Y + 2, 114, 74);
 
-        // Center Rotary Vacuum Kiln OLED
-        int bx = this.leftPos + OLED_X;
-        int by = this.topPos + OLED_Y;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? GCGuiTheme.AMBER_HOT : (hot ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER), true);
+        if (temp > 120) {
+            float heatFrac = Mth.clamp((temp - 120.0F) / 730.0F, 0.0F, 1.0F);
+            int glowA = (int) (heatFrac * 105.0F);
+            graphics.fill(lx + OLED_X + 23, ty + OLED_Y + 30, lx + OLED_X + 75, ty + OLED_Y + 56, (glowA << 24) | 0xF57B20);
+        }
 
-        // 1:1 uncropped 116x76 rotary vacuum kiln sprite (mounted hopper slots at sx+4, sy+20 = 37,40 & sx+4, sy+42 = 37,62)
-        int sx = bx + 8;
-        int sy = by + 1;
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REGOLITH_DESORBER, sx, sy, 116, 76);
+        graphics.fill(lx + BAR_X, ty + BAR_Y, lx + BAR_X + BAR_W, ty + BAR_Y + BAR_H, 0xFF0A1018);
+        int fillW = Math.round(progRatio * (BAR_W - 2));
+        if (fillW > 0) {
+            graphics.enableScissor(lx + BAR_X + 1, ty + BAR_Y + 1, lx + BAR_X + 1 + fillW, ty + BAR_Y + BAR_H - 1);
+            graphics.fill(lx + BAR_X + 1, ty + BAR_Y + 1, lx + BAR_X + BAR_W - 1, ty + BAR_Y + BAR_H - 1, GCGuiTheme.AMBER_HOT);
+            graphics.disableScissor();
+        }
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(temp + "C"),
+                lx + BAR_X + BAR_W + 4, ty + BAR_Y, GCGuiTheme.AMBER_HOT, 0.72F, 0, 36);
 
-        if (active || hot) {
-            graphics.fill(sx + 38, sy + 29, sx + 78, sy + 45, 0x60FF8624);
-            for (int i = 0; i < 6; i++) {
-                int px = sx + 40 + Math.floorMod(Math.round(animSeconds * 16.0F + i * 6), 34);
-                int py = sy + 34 + (i % 3) * 3;
-                graphics.fill(px, py, px + 3, py + 2, (i % 2 != 0) ? 0xFFC49EFF : 0xFFFFCC6B);
+        boolean hovHeat = isOver(mouseX, mouseY, lx + BTN_HEAT_X, ty + BTN_HEAT_Y, BTN_HEAT_W, BTN_HEAT_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_HEAT_X, ty + BTN_HEAT_Y, BTN_HEAT_W, BTN_HEAT_H, hovHeat, heatOn, heatOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(heatOn ? "ON" : "OFF"),
+                lx + BTN_HEAT_X + BTN_HEAT_W / 2, ty + BTN_HEAT_Y + 9, heatOn ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.68F, 1, BTN_HEAT_W - 2);
+
+        boolean ioOpen = this.isMultiblockIoDrawerOpen();
+        boolean hovIo = isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.arc_furnace.io_map"),
+                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, BTN_IO_W - 4);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (button == 0) {
+            if (isOver(mouseX, mouseY, lx + BTN_HEAT_X, ty + BTN_HEAT_Y, BTN_HEAT_W, BTN_HEAT_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                return true;
             }
-            int vy = sy + 16 - Math.floorMod(Math.round(animSeconds * 14.0F), 8);
-            graphics.fill(sx + 57, vy, sx + 59, vy + 2, 0xFFD2B4FF);
+            if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+                this.toggleMultiblockIoDrawer();
+                return true;
+            }
         }
-        float vacFrac = Mth.clamp(vac / 100.0F, 0.0F, 1.0F);
-        float tempFrac = Mth.clamp(temp / 900.0F, 0.0F, 1.0F);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 30.0F, sy + 58.0F, 3.8F, -2.3F + vacFrac * 1.75F, GCGuiTheme.INDIGO);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 86.0F, sy + 58.0F, 3.8F, -2.3F + tempFrac * 1.85F, GCGuiTheme.AMBER_HOT);
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 
-        // Clean bottom progress bar + temp/vac telemetry strictly below the 76px sprite
-        int barX = bx + 6;
-        int barY = by + 78;
-        int barW = OLED_W - 12;
-        graphics.fill(barX, barY, barX + barW, barY + 3, 0xFF0E1520);
-        if (ratio > 0.0F) {
-            graphics.fillGradient(barX, barY, barX + Math.round(barW * ratio), barY + 3, GCGuiTheme.AMBER_HOT, GCGuiTheme.INDIGO);
-        }
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(temp + "\u00B0C • VAC " + vac + "%"),
-                bx + OLED_W / 2, by + 83, active ? GCGuiTheme.AMBER_HOT : (hot ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED), 0.68F, 1, OLED_W - 8);
-
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("He3"), this.leftPos + 210, this.topPos + 97, GCGuiTheme.INDIGO, 0.68F, 1, 18);
+    private static boolean isOver(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

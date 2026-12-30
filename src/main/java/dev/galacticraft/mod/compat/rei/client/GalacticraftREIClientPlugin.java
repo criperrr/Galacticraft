@@ -163,13 +163,13 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
         registry.addWorkstations(GalacticraftREIServerPlugin.CANNING, EntryStacks.of(GCBlocks.FOOD_CANNER));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTRIC_SMELTING, EntryStacks.of(GCBlocks.ELECTRIC_FURNACE));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTRIC_BLASTING, EntryStacks.of(GCBlocks.ELECTRIC_ARC_FURNACE));
-        registry.addWorkstations(GalacticraftREIServerPlugin.THERMAL_DESORPTION, EntryStacks.of(GCBlocks.REGOLITH_THERMAL_DESORBER));
+        registry.addWorkstations(GalacticraftREIServerPlugin.THERMAL_DESORPTION, EntryStacks.of(GCBlocks.METALLURGY_CORE));
         registry.addWorkstations(GalacticraftREIServerPlugin.ISOTOPIC_SEPARATION, EntryStacks.of(GCBlocks.ISOTOPIC_CENTRIFUGE));
         registry.addWorkstations(GalacticraftREIServerPlugin.MHD_FUSION, EntryStacks.of(GCBlocks.HELIUM3_FUSION_REACTOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.FUSION_CELL_SYNTHESIS, EntryStacks.of(GCBlocks.FUSION_CELL_SYNTHESIZER));
-        registry.addWorkstations(GalacticraftREIServerPlugin.METALLURGIC_INFUSING, EntryStacks.of(GCBlocks.VACUUM_METALLURGIC_INFUSER));
-        registry.addWorkstations(GalacticraftREIServerPlugin.CHEMICAL_LEACHING, EntryStacks.of(GCBlocks.CHEMICAL_LEACHING_PLANT));
-        registry.addWorkstations(GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE, EntryStacks.of(GCBlocks.COMPOSITE_AUTOCLAVE));
+        registry.addWorkstations(GalacticraftREIServerPlugin.METALLURGIC_INFUSING, EntryStacks.of(GCBlocks.METALLURGY_CORE));
+        registry.addWorkstations(GalacticraftREIServerPlugin.CHEMICAL_LEACHING, EntryStacks.of(GCBlocks.CHEMISTRY_CORE));
+        registry.addWorkstations(GalacticraftREIServerPlugin.COMPOSITE_AUTOCLAVE, EntryStacks.of(GCBlocks.METALLURGY_CORE));
         registry.addWorkstations(GalacticraftREIServerPlugin.ELECTROLYTIC, EntryStacks.of(GCBlocks.ELECTROLYTIC_SEPARATOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.SABATIER, EntryStacks.of(GCBlocks.SABATIER_CHEMICAL_REACTOR));
         registry.addWorkstations(GalacticraftREIServerPlugin.GAS_PRESSURIZATION,
@@ -254,6 +254,15 @@ public class GalacticraftREIClientPlugin implements REIClientPlugin {
 
         registry.registerDisplayGenerator(GalacticraftREIServerPlugin.CANNING, new CanningDisplayGenerator());
         registry.registerDisplayGenerator(BuiltinPlugin.CRAFTING, new FlagDisplayGenerator());
+        registry.add(me.shedaniel.rei.plugin.common.displays.DefaultInformationDisplay.createFromEntries(
+                me.shedaniel.rei.api.common.util.EntryIngredients.ofItems(java.util.List.of(
+                        GCBlocks.METALLURGY_CORE.asItem(),
+                        GCBlocks.INDUSTRIAL_ROLLING_PRESS.asItem(),
+                        GCItems.STEEL_INGOT,
+                        GCItems.BRONZE_INGOT
+                )),
+                Component.translatable("jei.galacticraft.alloy_formulation_guide.title")
+        ).lines(java.util.List.of(Component.translatable("jei.galacticraft.alloy_formulation_guide"))));
 
         for (CraftingRecipeFiller<?> filler : CRAFTING_RECIPE_FILLERS) {
             filler.registerDisplays(registry);

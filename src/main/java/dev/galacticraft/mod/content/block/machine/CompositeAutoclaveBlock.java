@@ -22,43 +22,45 @@
 
 package dev.galacticraft.mod.content.block.machine;
 
-import com.mojang.serialization.MapCodec;
-import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.entity.machine.CompositeAutoclaveBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
-public class CompositeAutoclaveBlock extends MachineBlock {
-    private static final MapCodec<CompositeAutoclaveBlock> CODEC = simpleCodec(CompositeAutoclaveBlock::new);
+/**
+ * Formed master block ({@code 2x2x3} IE multiblock) for the Pressurized Composite Autoclave.
+ */
+public class CompositeAutoclaveBlock extends AbstractIndustrialMultiblockBlock {
+    public static final com.mojang.serialization.MapCodec<CompositeAutoclaveBlock> CODEC = simpleCodec(CompositeAutoclaveBlock::new);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(1.2, 0.0, 0.0, 16.0, 16.0, 16.0);
+    private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public CompositeAutoclaveBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected @NotNull MapCodec<? extends BaseEntityBlock> codec() {
+    protected @NotNull com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.block.BaseEntityBlock> codec() {
         return CODEC;
     }
 
     @Override
-    public @NotNull MachineBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new CompositeAutoclaveBlockEntity(pos, state);
+    protected @NotNull VoxelShape[] getMasterShapes() {
+        return MASTER_SHAPES;
     }
 
     @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        super.animateTick(state, level, pos, random);
-        if (isActive(state) && random.nextFloat() < 0.45F) {
-            double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.45;
-            double y = pos.getY() + 1.02;
-            double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.45;
-            level.addParticle(ParticleTypes.CLOUD, x, y, z, 0.0, 0.025, 0.0);
-        }
+    protected @NotNull Block getCloneCoreBlock() {
+        return GCBlocks.METALLURGY_CORE;
+    }
+
+    @Override
+    public @NotNull MachineBlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
+        return new CompositeAutoclaveBlockEntity(pos, state);
     }
 }

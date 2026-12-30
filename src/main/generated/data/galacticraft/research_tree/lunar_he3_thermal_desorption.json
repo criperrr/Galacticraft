@@ -4,7 +4,7 @@
   "era": 2,
   "grid_x": -2,
   "grid_y": -5,
-  "icon_item": "galacticraft:regolith_thermal_desorber",
+  "icon_item": "galacticraft:metallurgy_core",
   "id": "galacticraft:research/lunar_he3_thermal_desorption",
   "location_requirement": {
     "allowed_bodies": [
@@ -22,7 +22,7 @@
   "summary": "Confirms 10x solar-wind Helium-3 retention inside lunar ilmenite crystals above 700C.",
   "title": "Lunar 3He Thermal Desorption",
   "unlocked_recipes": [
-    "galacticraft:regolith_thermal_desorber"
+    "galacticraft:metallurgy_core"
   ],
   "unlocks": [
     "Regolith Thermal Desorber",

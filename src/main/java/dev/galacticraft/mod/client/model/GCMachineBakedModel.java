@@ -130,11 +130,23 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
     private static volatile @Nullable TextureAtlas cachedIoAtlas;
     private static final Map<ResourceLocation, TextureAtlasSprite> IO_SPRITE_CACHE = new ConcurrentHashMap<>();
 
+    private final @Nullable BakedModel extraPart;
+    private final float extraDx;
+    private final float extraDy;
+    private final float extraDz;
     private volatile @Nullable Mesh cachedPhaseAMesh;
     private volatile boolean phaseABakeAttempted;
 
     public GCMachineBakedModel(BakedModel wrapped) {
+        this(wrapped, null, 0.0F, 0.0F, 0.0F);
+    }
+
+    public GCMachineBakedModel(BakedModel wrapped, @Nullable BakedModel extraPart, float extraDx, float extraDy, float extraDz) {
         this.wrapped = wrapped;
+        this.extraPart = extraPart;
+        this.extraDx = extraDx;
+        this.extraDy = extraDy;
+        this.extraDz = extraDz;
     }
 
     public static void clearStaticCaches() {
@@ -200,9 +212,16 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
             RandomSource rand = RandomSource.create(42L);
 
             for (Direction side : DIRECTIONS) {
-                bakeSideQuads(emitter, this.wrapped.getQuads(null, side, rand), side, spriteFinder);
+                bakeSideQuads(emitter, this.wrapped.getQuads(null, side, rand), side, spriteFinder, 0.0F, 0.0F, 0.0F);
             }
-            bakeSideQuads(emitter, this.wrapped.getQuads(null, null, rand), null, spriteFinder);
+            bakeSideQuads(emitter, this.wrapped.getQuads(null, null, rand), null, spriteFinder, 0.0F, 0.0F, 0.0F);
+
+            if (this.extraPart != null) {
+                for (Direction side : DIRECTIONS) {
+                    bakeSideQuads(emitter, this.extraPart.getQuads(null, side, rand), null, spriteFinder, this.extraDx, this.extraDy, this.extraDz);
+                }
+                bakeSideQuads(emitter, this.extraPart.getQuads(null, null, rand), null, spriteFinder, this.extraDx, this.extraDy, this.extraDz);
+            }
 
             Mesh mesh = builder.build();
             this.cachedPhaseAMesh = mesh;
@@ -211,10 +230,24 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
         }
     }
 
-    private static void bakeSideQuads(QuadEmitter emitter, List<BakedQuad> quads, @Nullable Direction cullFace, SpriteFinder spriteFinder) {
+    private static void bakeSideQuads(
+            QuadEmitter emitter,
+            List<BakedQuad> quads,
+            @Nullable Direction cullFace,
+            SpriteFinder spriteFinder,
+            float dx,
+            float dy,
+            float dz
+    ) {
+        boolean translate = dx != 0.0F || dy != 0.0F || dz != 0.0F;
         for (int i = 0; i < quads.size(); i++) {
             BakedQuad quad = quads.get(i);
             emitter.fromVanilla(quad, standardMaterial, cullFace);
+            if (translate) {
+                for (int v = 0; v < 4; v++) {
+                    emitter.pos(v, emitter.x(v) + dx, emitter.y(v) + dy, emitter.z(v) + dz);
+                }
+            }
             applyMaterialOverrides(emitter, spriteFinder);
             emitter.emit();
         }
@@ -255,7 +288,7 @@ public final class GCMachineBakedModel extends ForwardingBakedModel {
 
         // Phase B: Dynamic per-BlockPos MachineLib IOConfig flush port overlays (skip on IE multiblocks with physical world I/O ports)
         if (state.getBlock() instanceof MachineBlock
-                && !(state.getBlock() instanceof dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock)
+                && !(state.getBlock() instanceof dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockMasterBlock)
                 && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
             Object data = blockView.getBlockEntityRenderData(pos);
             if (data instanceof MachineRenderData renderData) {

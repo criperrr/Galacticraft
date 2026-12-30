@@ -174,6 +174,8 @@ public final class RocketFlightValidator {
         THERMAL_HAZARD,
         PRESSURE_HAZARD,
         ACID_CORROSION,
+        RADIATION_HAZARD,
+        MICROMETEORITE_HAZARD,
         LOW_SOLAR_POWER,
         PROPELLANT_MISMATCH,
         CRYOGENIC_BOIL_OFF,
@@ -392,7 +394,8 @@ public final class RocketFlightValidator {
             }
 
             boolean partAcidImmune = part.hasTrait(RocketMaterialTrait.ACID_RADIATION_SHIELD)
-                    || part.hasTrait(RocketMaterialTrait.CRYSTALLINE_LATTICE);
+                    || part.hasTrait(RocketMaterialTrait.CRYSTALLINE_LATTICE)
+                    || stats.acidResistance() >= 0.75;
             if (partAcidImmune) {
                 anyAcidShield = true;
             }
@@ -611,7 +614,27 @@ public final class RocketFlightValidator {
             hazards.add(new FlightHazard(
                     HazardCode.ACID_CORROSION,
                     HazardSeverity.CRITICAL,
-                    "Ácido H2SO4: sem Chumbo/Lonsdaleíta"
+                    "Ácido H2SO4: sem Chumbo/Paládio/Lonsdaleíta"
+            ));
+        }
+        double maxVehicleRadShield = 0.0;
+        double maxVehicleMicroShield = 0.0;
+        for (PartSnapshot part : parts) {
+            maxVehicleRadShield = Math.max(maxVehicleRadShield, part.stats().radiationShieldSvPerHour());
+            maxVehicleMicroShield = Math.max(maxVehicleMicroShield, part.stats().micrometeoriteResistance());
+        }
+        if (destination.radiationFlux() > 0.50 && destination.radiationFlux() > maxVehicleRadShield) {
+            hazards.add(new FlightHazard(
+                    HazardCode.RADIATION_HAZARD,
+                    HazardSeverity.WARNING,
+                    String.format(Locale.ROOT, "Radiação %.2f > %.2f Sv/h", destination.radiationFlux(), maxVehicleRadShield)
+            ));
+        }
+        if (destination.pressureAtm() < 0.01 && destination.gravityG() > 0.0 && destination.gravityG() <= 0.12 && maxVehicleMicroShield < 0.50) {
+            hazards.add(new FlightHazard(
+                    HazardCode.MICROMETEORITE_HAZARD,
+                    HazardSeverity.INFO,
+                    String.format(Locale.ROOT, "Micrometeoritos (escudo %.0f%%)", maxVehicleMicroShield * 100.0)
             ));
         }
         if (powerDeficit) {
@@ -1399,6 +1422,7 @@ public final class RocketFlightValidator {
             if (part.hasTrait(RocketMaterialTrait.VACUUM_REFRACTORY)) {
                 thermalWear *= 0.35;
             }
+            thermalWear *= resolveAlloyThermalWearMultiplier(part.composition());
             wear += thermalWear;
         }
 
@@ -1412,12 +1436,41 @@ public final class RocketFlightValidator {
         if (env.corrosiveAcid()) {
             boolean acidImmune = part.hasTrait(RocketMaterialTrait.ACID_RADIATION_SHIELD)
                     || part.hasTrait(RocketMaterialTrait.CRYSTALLINE_LATTICE);
-            if (!acidImmune) {
-                wear += 1.25;
+            double effectiveAcidRes = acidImmune ? 1.0 : stats.acidResistance();
+            if (effectiveAcidRes < 0.99) {
+                wear += 1.25 * (1.0 - effectiveAcidRes);
             }
         }
 
+        // 4. High ionizing radiation belt (Mercury / Jupiter / Io / Europa)
+        double radFlux = env.radiationFlux();
+        if (radFlux > 0.50 && radFlux > stats.radiationShieldSvPerHour()) {
+            double excessRad = radFlux - stats.radiationShieldSvPerHour();
+            wear += Math.min(2.5, excessRad * 0.65);
+        }
+
+        // 5. Micrometeorite impact flux in vacuum / asteroid belts (pressure ~0, non-zero hazard)
+        if (env.pressureAtm() < 0.01 && env.gravityG() > 0.0 && env.gravityG() <= 0.12 && stats.micrometeoriteResistance() < 0.70) {
+            wear += 0.18 * (1.0 - stats.micrometeoriteResistance());
+        }
+
         return wear;
+    }
+
+    private static double resolveAlloyThermalWearMultiplier(@Nullable RocketPartComposition composition) {
+        if (composition == null || composition.isEmpty()) {
+            return 1.0;
+        }
+        double best = 1.0;
+        for (RocketPartComposition.SlotMaterialEntry entry : composition.entries()) {
+            if (entry.formulation() != null) {
+                double m = dev.galacticraft.mod.alloy.AlloyRegistry.evaluate(entry.formulation()).thermalWearMultiplier();
+                if (m < best) {
+                    best = m;
+                }
+            }
+        }
+        return best;
     }
 
     /**
@@ -1449,8 +1502,9 @@ public final class RocketFlightValidator {
         if (env.corrosiveAcid()) {
             boolean acidImmune = part.hasTrait(RocketMaterialTrait.ACID_RADIATION_SHIELD)
                     || part.hasTrait(RocketMaterialTrait.CRYSTALLINE_LATTICE);
-            if (!acidImmune) {
-                damage += 18.0;
+            double effectiveAcidRes = acidImmune ? 1.0 : stats.acidResistance();
+            if (effectiveAcidRes < 0.99) {
+                damage += 18.0 * (1.0 - effectiveAcidRes);
             }
         }
 

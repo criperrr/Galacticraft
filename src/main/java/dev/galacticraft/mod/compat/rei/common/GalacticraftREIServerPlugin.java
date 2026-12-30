@@ -92,6 +92,19 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
                 GCBlocks.ROCKET_PART_PAYLOAD.asItem(),
                 GCBlocks.ROCKET_PART_UTILITY.asItem()
         );
+        registry.register(
+                (context, stack) -> {
+                    var f = stack.get(GCDataComponents.ALLOY_FORMULATION);
+                    return f == null ? 0L : (long) f.hashCode();
+                },
+                GCItems.STEEL_INGOT, GCItems.BRONZE_INGOT, GCItems.ALUMINUM_INGOT, GCItems.METEORIC_IRON_INGOT,
+                GCItems.DESH_INGOT, GCItems.LEAD_INGOT, GCItems.TITANIUM_INGOT, GCItems.NIOBIUM_INGOT,
+                GCItems.FERRONIOBIUM_INGOT, GCItems.PALLADIUM_INGOT, GCItems.MAGNESIUM_INGOT,
+                GCItems.COMPRESSED_STEEL, GCItems.COMPRESSED_BRONZE, GCItems.COMPRESSED_ALUMINUM,
+                GCItems.COMPRESSED_METEORIC_IRON, GCItems.COMPRESSED_DESH, GCItems.COMPRESSED_LEAD,
+                GCItems.COMPRESSED_TITANIUM, GCItems.COMPRESSED_NIOBIUM, GCItems.COMPRESSED_FERRONIOBIUM,
+                GCItems.COMPRESSED_PALLADIUM, GCItems.COMPRESSED_MAGNESIUM, GCItems.CARBON_FIBER_PLATE
+        );
     }
 
     private static long hashRocketPartConfig(@Nullable RocketPartConfig config) {

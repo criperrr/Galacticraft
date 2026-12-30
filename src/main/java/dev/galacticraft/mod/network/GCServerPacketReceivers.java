@@ -80,6 +80,7 @@ public class GCServerPacketReceivers {
         registerPacket(UpdatePlatformLightingPayload.TYPE);
         registerPacket(InstantBuildMultiblockPayload.TYPE);
         registerPacket(ArcFurnaceControlPayload.TYPE);
+        registerPacket(IndustrialMachineControlPayload.TYPE);
     }
 
     public static <P extends C2SPayload> void registerPacket(CustomPacketPayload.Type<P> type) {

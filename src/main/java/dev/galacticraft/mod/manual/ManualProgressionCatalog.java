@@ -259,7 +259,7 @@ public final class ManualProgressionCatalog {
                                 "Marco LUNAR_HE3_SPECTRUM + Infusor Metalúrgico a Vácuo",
                                 List.of(
                                         CheckItem.item("Construir Analisador Geológico", "geological_analyzer", 1, true),
-                                        CheckItem.item("Construir Infusor a Vácuo", "vacuum_metallurgic_infuser", 1, false)
+                                        CheckItem.item("Construir Núcleo de Metalurgia (Infusor)", "metallurgy_core", 1, false)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.LUNAR_VACUUM_METALLURGY.toString(), "Ver Pesquisa ›"),
                         node("m6", 2, "Rover Lunar", "Montar Rover Lunar Modular", "utility_buggy_chassis", 53, 72, false, List.of("m3"),
                                 "Cruzar crateras a pé gasta muito O2: monte seu primeiro veículo na Bancada de Chassi!",
@@ -370,11 +370,11 @@ public final class ManualProgressionCatalog {
                                 List.of(
                                         CheckItem.item("Craftar Normalizador de Gravidade", "gravity_normalizer", 1, true)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.ZERO_G_SUPERCONDUCTORS_NB3SN.toString(), "Ver Pesquisa ›"),
-                        node("a5", 4, "Autoclave TPS", "Autoclave: Carbono, TPS & SOFI", "composite_autoclave", 53, 72, true, List.of("a2", "a3"),
+                        node("a5", 4, "Autoclave TPS", "Autoclave: Carbono, TPS & SOFI", "carbon_fiber_plate", 53, 72, true, List.of("a2", "a3"),
                                 "Vênus (+464°C) e Mercúrio (+430°C) derretem cascos comuns sem Telha TPS e SOFI!",
                                 "Desbloqueia: Escudos Térmicos TPS + Isolamento SOFI",
                                 List.of(
-                                        CheckItem.item("Construir Autoclave de Compósitos", "composite_autoclave", 1, true),
+                                        CheckItem.item("Curar Placa de Carbono COPV", "carbon_fiber_plate", 2, true),
                                         CheckItem.research("Pesquisar Carbono & SOFI 0G", ResearchCatalog.ZERO_G_CARBON_SOFI, true)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.ZERO_G_CARBON_SOFI.toString(), "Ver Pesquisa ›"),
                         node("a6", 4, "Astro Miner", "Lançar o Astro Miner Autônomo", "astro_miner_base", 72, 38, true, List.of("a2", "a5"),
@@ -434,11 +434,11 @@ public final class ManualProgressionCatalog {
                                         CheckItem.milestone("Certificar 92 atm em Vênus", ResearchMilestone.VENUS_92ATM_CERTIFIED, true),
                                         CheckItem.item("Construir Gerador Geotermal", "geothermal_generator", 1, false)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.VENUS_ACID_LEACHING.toString(), "Ver Pesquisa ›"),
-                        node("v7", 5, "Lixiviação 3×", "Planta de Lixiviação Ácida (3× Minérios)", "chemical_leaching_plant", 70, 72, false, List.of("v5", "v6"),
+                        node("v7", 5, "Lixiviação 3×", "Planta de Lixiviação Ácida (3× Minérios)", "chemistry_core", 70, 72, false, List.of("v5", "v6"),
                                 "Use Ácido Sulfúrico de Vênus para multiplicar minérios raros em 2×–3×!",
                                 "Desbloqueia: Multiplicação Industrial 3× + Urânio extra",
                                 List.of(
-                                        CheckItem.item("Construir Planta de Lixiviação Química", "chemical_leaching_plant", 1, true)
+                                        CheckItem.item("Construir Núcleo de Química (Lixiviação)", "chemistry_core", 1, true)
                                 ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_CHAIN_ACID_LEACHING.toString(), "Ver Fluxo Ácido ›"),
                         node("v8", 5, "Sonda Júpiter", "Efemérides Externas & Partida a Júpiter", "atomic_battery", 88, 48, true, List.of("v3", "v7"),
                                 "Com RTG + NERVA + proteção térmica, parta para o gigante Júpiter!",

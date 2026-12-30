@@ -1,0 +1,17 @@
+{
+  "acid_resistance": 0.1,
+  "formulated_ingot": "galacticraft:magnesium_ingot",
+  "id": "magnesium",
+  "input_item": "galacticraft:magnesium_ingot",
+  "integrity_multiplier": 1.35,
+  "mass_modifier": -0.46,
+  "micrometeorite_resistance": 0.2,
+  "pressure_multiplier": 1.6,
+  "radiation_shield_sv_h": 0.3,
+  "requires_formulated_for_rockets": true,
+  "requires_vacuum_infuser": true,
+  "rgb_color": 13031616,
+  "rolled_plate": "galacticraft:compressed_magnesium",
+  "thermal_bonus_k": 180.0,
+  "tier": 4
+}

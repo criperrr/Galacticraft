@@ -1223,6 +1223,13 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("tooltip.galacticraft.arc_furnace.arc_hint", "Liga/desliga a ignição do arco elétrico");
 
         builder.add("manual.galacticraft.multiblock.project_hologram", "Projetar Holograma no Mundo");
+        builder.add("manual.galacticraft.multiblock.mode_3d", "Design 3D");
+        builder.add("manual.galacticraft.multiblock.mode_blocks", "Blocos");
+        builder.add("manual.galacticraft.multiblock.drag_hint_3d", "Arraste para girar a máquina 3D");
+        builder.add("tooltip.galacticraft.waila.assembling", "Montando: %s%%");
+        builder.add("tooltip.galacticraft.waila.status_active", "Status: Ativo (%s%%)");
+        builder.add("tooltip.galacticraft.waila.status_idle", "Status: Em Espera");
+        builder.add("tooltip.galacticraft.waila.energy", "Energia: %s / %s");
         builder.add("message.galacticraft.hologram.projected", "Holograma projetado: %s (DataPad: ancorar / Shift: camada | Criativo Shift+Chave: montar)");
         builder.add("message.galacticraft.hologram.anchored", "Holograma de multibloco ancorado em %s");
         builder.add("message.galacticraft.hologram.layer", "Camada do holograma %s / %s");
@@ -1234,6 +1241,133 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.h1", "Sub-Zonas 3D e Formulação de Ligas");
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Carregue metais base e dopantes direto no cadinho frontal aberto (ou clique com a mão vazia para retirar lingotes prontos) e clique no Painel de Controle à esquerda para abrir a GUI. Abra a aba lateral Planta I/O para configurar livremente cada porta física (#1-#3) entre Energia, Entrada, Saída, Itens E/S ou Desativado. Use o Visor Aeroespacial (ou Capacete Espacial) para telemetria diegética.");
         builder.add("manual.galacticraft.entry.industrial_arc_furnace.tip1", "No modo Hardcore, substitua as Portas I/O Universais por Portas Dedicadas de Energia (#1) e Itens (#2/#3) antes da montagem.");
+
+        // Fase 2A — Ligas Semi-Customizadas, Multiblocos de Metalurgia, Prensa/Laminadora & GUIs Clássicas
+        builder.add("item.galacticraft.steel_ingot", "Lingote de Aço");
+        builder.add("item.galacticraft.bronze_ingot", "Lingote de Bronze");
+        builder.add("item.galacticraft.compressed_lead", "Chumbo Comprimido");
+        builder.add("block.galacticraft.industrial_rolling_press", "Prensa / Laminadora Industrial");
+
+        builder.add("alloy.galacticraft.form.ingot", "Lingote");
+        builder.add("alloy.galacticraft.form.sheet", "Chapa");
+        builder.add("alloy.galacticraft.form.plate", "Placa");
+        builder.add("alloy.galacticraft.form.profile", "Perfil");
+
+        builder.add("alloy.galacticraft.canonical.carbon_steel", "Aço Carbono");
+        builder.add("alloy.galacticraft.canonical.naval_bronze", "Bronze Naval");
+        builder.add("alloy.galacticraft.canonical.al_si_light", "Al-Si Leve");
+        builder.add("alloy.galacticraft.canonical.duralumin", "Duralumínio (Al-Cu)");
+        builder.add("alloy.galacticraft.canonical.meteoric_steel", "Aço Meteórico");
+        builder.add("alloy.galacticraft.canonical.ferroniobium_hsla", "Ferronióbio HSLA");
+        builder.add("alloy.galacticraft.canonical.desh_silicon", "Desh-Silício");
+        builder.add("alloy.galacticraft.canonical.armored_desh", "Desh Blindado");
+        builder.add("alloy.galacticraft.canonical.copv_composite", "Compósito COPV");
+        builder.add("alloy.galacticraft.canonical.ti_6al_4v", "Titânio Aeroespacial (Ti-6Al-4V)");
+        builder.add("alloy.galacticraft.canonical.niobium_c103", "Nióbio C-103");
+        builder.add("alloy.galacticraft.canonical.palladium_niobium_superalloy", "Superliga Paládio-Nióbio");
+        builder.add("alloy.galacticraft.canonical.al_mg_ultralight", "Al-Mg Superleve");
+
+        builder.add("tooltip.galacticraft.alloy_formulation.summary_formed", "Liga: %s | %s | %s");
+        builder.add("tooltip.galacticraft.alloy_formulation.pillars", "Integridade %s%% | Rad %s Sv/h | Ácido %s%% | Micro %s%%");
+        builder.add("tooltip.galacticraft.alloy_formulation.chamber", "Bônus de Câmara / Bocal: +%s%%");
+
+        builder.add("jei.galacticraft.alloy_formulation_guide.title", "Guia de Formulação de Ligas Aeroespaciais");
+        builder.add("jei.galacticraft.alloy_formulation_guide", "Funda Metal Base + Dopante no Forno de Arco Industrial (T1-T2) ou Infusor Metalúrgico a Vácuo (T3-T4 e Refratário) nas proporções 80/20 (4:1), 70/30 (7:3) ou 60/40 (3:2). Dopantes não-metálicos rendem 1:1; metálicos conservam a massa total. Lamine lingotes formulados 1:1 na Prensa/Laminadora preservando 100% da formulação.");
+
+        builder.add("gui.galacticraft.io_port.fluid", "Fluido");
+        builder.add("gui.galacticraft.vacuum_infuser.pump_on", "VÁC ON");
+        builder.add("gui.galacticraft.vacuum_infuser.pump_off", "VENT");
+        builder.add("gui.galacticraft.autoclave.press_on", "PRESS");
+        builder.add("gui.galacticraft.autoclave.press_off", "VENT");
+        builder.add("gui.galacticraft.leaching.agit_on", "AGIT");
+        builder.add("gui.galacticraft.leaching.agit_off", "PARAR");
+        builder.add("gui.galacticraft.rolling_press.on", "LAMIN");
+        builder.add("gui.galacticraft.rolling_press.off", "PARAR");
+        builder.add("gui.galacticraft.machine.idle", "OCIOSO");
+
+        builder.add("gui.galacticraft.fuel_loader.rocket", "FOGUETE");
+        builder.add("gui.galacticraft.fuel_loader.pumping", "BOMBEANDO");
+        builder.add("gui.galacticraft.fuel_loader.docked", "ACOPLADO");
+        builder.add("gui.galacticraft.fuel_loader.no_pad", "SEM BASE");
+        builder.add("gui.galacticraft.fuel_loader.umbilical_locked", "UMBILICAL TRAVADO • ZERO VAZAMENTO");
+        builder.add("gui.galacticraft.fuel_loader.awaiting_rocket", "AGUARDANDO FOGUETE NA PLATAFORMA");
+
+        builder.add("gui.galacticraft.cargo_loader.rocket_ok", "FOGUETE OK");
+        builder.add("gui.galacticraft.cargo_loader.pad_ready", "BASE PRONTA");
+        builder.add("gui.galacticraft.cargo_loader.no_pad", "SEM BASE");
+        builder.add("gui.galacticraft.cargo_loader.cargo_bay", "PORÃO CARGA");
+        builder.add("gui.galacticraft.cargo_loader.loading", "CARREGANDO >>");
+        builder.add("gui.galacticraft.cargo_loader.staging", "AGUARDANDO");
+
+        builder.add("subzone.galacticraft.vacuum_infuser.chamber", "Câmara de Vácuo");
+        builder.add("subzone.galacticraft.vacuum_infuser.chamber.hint", "Clique com metal/dopante para carregar ou mão vazia p/ retirar");
+        builder.add("subzone.galacticraft.vacuum_infuser.valve", "Válvula de Vácuo");
+        builder.add("subzone.galacticraft.vacuum_infuser.valve.hint", "Clique para ligar/desligar a bomba de vácuo");
+        builder.add("subzone.galacticraft.vacuum_infuser.panel", "Painel de Controle");
+        builder.add("subzone.galacticraft.vacuum_infuser.panel.hint", "Clique para abrir a GUI do Infusor a Vácuo");
+
+        builder.add("subzone.galacticraft.autoclave.hatch", "Escotilha Pressurizada");
+        builder.add("subzone.galacticraft.autoclave.hatch.hint", "Clique com fibra/resina para carregar ou mão vazia p/ retirar");
+        builder.add("subzone.galacticraft.autoclave.valve", "Válvula de Pressão");
+        builder.add("subzone.galacticraft.autoclave.valve.hint", "Clique para ligar/desligar a pressurização");
+        builder.add("subzone.galacticraft.autoclave.panel", "Painel de Controle");
+        builder.add("subzone.galacticraft.autoclave.panel.hint", "Clique para abrir a GUI da Autoclave");
+
+        builder.add("subzone.galacticraft.chemical_leaching.hopper", "Tanque Ácido e Funil");
+        builder.add("subzone.galacticraft.chemical_leaching.hopper.hint", "Clique com minério bruto para carregar ou mão vazia p/ retirar");
+        builder.add("subzone.galacticraft.chemical_leaching.valve", "Válvula de Agitação");
+        builder.add("subzone.galacticraft.chemical_leaching.valve.hint", "Clique para ligar/desligar o agitador ácido");
+        builder.add("subzone.galacticraft.chemical_leaching.panel", "Painel de Controle");
+        builder.add("subzone.galacticraft.chemical_leaching.panel.hint", "Clique para abrir a GUI de Lixiviação");
+
+        builder.add("subzone.galacticraft.desorber.drum", "Tambor Rotativo");
+        builder.add("subzone.galacticraft.desorber.drum.hint", "Clique com regolito para carregar ou mão vazia p/ retirar escória");
+        builder.add("subzone.galacticraft.desorber.heater", "Aquecedor do Forno");
+        builder.add("subzone.galacticraft.desorber.heater.hint", "Clique para ligar/desligar o aquecimento térmico");
+        builder.add("subzone.galacticraft.desorber.panel", "Painel de Controle");
+        builder.add("subzone.galacticraft.desorber.panel.hint", "Clique para abrir a GUI do Dessorvedor");
+
+        builder.add("subzone.galacticraft.rolling_press.rollers", "Mesa de Roletes");
+        builder.add("subzone.galacticraft.rolling_press.rollers.hint", "Clique com lingote para laminar ou mão vazia p/ retirar chapa");
+        builder.add("subzone.galacticraft.rolling_press.mode", "Seletor de Molde");
+        builder.add("subzone.galacticraft.rolling_press.mode.hint", "Clique para alternar Chapa / Placa / Perfil");
+        builder.add("subzone.galacticraft.rolling_press.panel", "Painel de Controle");
+        builder.add("subzone.galacticraft.rolling_press.panel.hint", "Clique para abrir a GUI da Prensa/Laminadora");
+
+        builder.add("manual.galacticraft.entry.vacuum_infuser.title", "Infusor Metalúrgico a Vácuo (3x2x2)");
+        builder.add("manual.galacticraft.entry.vacuum_infuser.mb_title", "Infusor Metalúrgico a Vácuo 3x2x2");
+        builder.add("manual.galacticraft.entry.vacuum_infuser.caption", "Monte no Núcleo de Metalurgia com a Chave Padrão para fundir superligas reativas T3-T4 sob vácuo de 5 Pa.");
+        builder.add("manual.galacticraft.entry.vacuum_infuser.h1", "Superligas Reativas e Têmpera Refratária");
+        builder.add("manual.galacticraft.entry.vacuum_infuser.body1", "Obrigatório para Titânio, Nióbio, Paládio, Magnésio, Lonsdaleíta, Gelo Superiônico, dopantes nobres e têmpera Refratária (+300 K). Também executa receitas legadas de infusão como Bobinas Supercondutoras.");
+        builder.add("manual.galacticraft.entry.vacuum_infuser.tip1", "Coloque Gelo, Água ou Tanque de Nitrogênio no slot de Têmpera opcional para -25% tempo e -20% energia.");
+
+        builder.add("manual.galacticraft.entry.composite_autoclave.title", "Autoclave de Compósitos (3x2x2)");
+        builder.add("manual.galacticraft.entry.composite_autoclave.mb_title", "Autoclave de Compósitos 3x2x2");
+        builder.add("manual.galacticraft.entry.composite_autoclave.caption", "Vaso de pressão pesado montado no Núcleo de Metalurgia para curar placas COPV, telhas TPS e SOFI.");
+        builder.add("manual.galacticraft.entry.composite_autoclave.h1", "Cura Pressurizada e Formulação COPV");
+        builder.add("manual.galacticraft.entry.composite_autoclave.body1", "Carregue fibras e resinas na grade 2x2. Placas de Fibra de Carbono recebem automaticamente a formulação COPV (-52% massa, 2.20x pressão, +20% capacidade de tanque). Forneça Petróleo, Combustível ou Água como catalisador para acelerar em 25%.");
+        builder.add("manual.galacticraft.entry.composite_autoclave.tip1", "Compósitos COPV brilham em tanques pressurizados, mas têm baixa tolerância térmica e a ácido.");
+
+        builder.add("manual.galacticraft.entry.chemical_leaching.title", "Planta de Lixiviação Química (3x2x2)");
+        builder.add("manual.galacticraft.entry.chemical_leaching.mb_title", "Planta de Lixiviação Química 3x2x2");
+        builder.add("manual.galacticraft.entry.chemical_leaching.caption", "Montada no Núcleo de Química para purificação úmida/ácida de minérios e recuperação de subprodutos.");
+        builder.add("manual.galacticraft.entry.chemical_leaching.h1", "Multiplicação Ácida de Minérios");
+        builder.add("manual.galacticraft.entry.chemical_leaching.body1", "Forneça Ácido Sulfúrico ou Água na Porta de Fluido #1 e minérios brutos na Porta #3 para render 2x-3x metais purificados além de subprodutos valiosos como Óxido de Nióbio e Urânio Bruto.");
+        builder.add("manual.galacticraft.entry.chemical_leaching.tip1", "Configure as portas #1-#4 ao vivo na aba Planta I/O.");
+
+        builder.add("manual.galacticraft.entry.regolith_desorber.title", "Dessorção Térmica de Regolito (3x2x2)");
+        builder.add("manual.galacticraft.entry.regolith_desorber.mb_title", "Dessorção Térmica de Regolito 3x2x2");
+        builder.add("manual.galacticraft.entry.regolith_desorber.caption", "Tambor rotativo no Núcleo de Metalurgia extraindo Gás Volátil Solar e Hélio-3 de regolito planetário.");
+        builder.add("manual.galacticraft.entry.regolith_desorber.h1", "Condensador Duplo de Gás e Voláteis Secos");
+        builder.add("manual.galacticraft.entry.regolith_desorber.body1", "Alimente regolito lunar ou mercuriano pelo funil superior para aquecer acima de 700C sob vácuo. Gás Volátil Solar sai pela Porta #3 enquanto traços de Hélio-3 condensam na Porta #5 junto à escória de silício/titânio.");
+        builder.add("manual.galacticraft.entry.regolith_desorber.tip1", "Ilmenita Lunar rende 10x mais voláteis solares do que regolito lunar comum.");
+
+        builder.add("manual.galacticraft.entry.rolling_press.title", "Prensa / Laminadora Industrial (2x1x1)");
+        builder.add("manual.galacticraft.entry.rolling_press.h1", "Laminação 1:1 de Ligas Formuladas");
+        builder.add("manual.galacticraft.entry.rolling_press.body1", "Laminadora hidráulica compacta 2x1x1 que converte lingotes puros ou formulados 1:1 em Chapa, Placa ou Perfil preservando 100% da formulação de liga para a Bancada de Foguetes.");
+        builder.add("manual.galacticraft.entry.rolling_press.tip1", "Clique no Seletor de Molde direto no 3D ou na GUI para alternar entre Chapa, Placa e Perfil.");
+        builder.add("manual.galacticraft.entry.rolling_press.recipe", "Prensa / Laminadora Industrial");
+        builder.add("manual.galacticraft.entry.rolling_press.recipe_cap", "Fabrique cedo em T1-T2 para laminar lingotes formulados do Forno de Arco 1:1.");
 
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);

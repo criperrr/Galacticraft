@@ -1,0 +1,9 @@
+{
+  "base_metal": "titanium",
+  "dopants": [
+    "aluminum"
+  ],
+  "id": "ti_6al_4v",
+  "tier_badge": "T3",
+  "translation_key": "alloy.galacticraft.canonical.ti_6al_4v"
+}

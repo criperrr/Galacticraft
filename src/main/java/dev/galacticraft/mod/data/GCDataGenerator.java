@@ -62,6 +62,7 @@ public class GCDataGenerator implements DataGeneratorEntrypoint {
 
         pack.addProvider(GCTranslationProvider::new);
         pack.addProvider(GCPtBrTranslationProvider::new);
+        pack.addProvider(GCAlloyDataProvider::new);
         pack.addProvider(GCBlockLootTableProvider::new);
         pack.addProvider(GCLootTableProvider::create);
 

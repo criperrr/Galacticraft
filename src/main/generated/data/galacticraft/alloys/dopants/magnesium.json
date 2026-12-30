@@ -1,0 +1,14 @@
+{
+  "allowed_bases": [
+    "aluminum",
+    "desh",
+    "titanium"
+  ],
+  "id": "magnesium",
+  "items": [
+    "galacticraft:magnesium_ingot"
+  ],
+  "mass_delta": -0.24,
+  "metallic": true,
+  "thermal_delta_k": -80.0
+}

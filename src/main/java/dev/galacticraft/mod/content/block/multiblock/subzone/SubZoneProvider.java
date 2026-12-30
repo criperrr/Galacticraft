@@ -59,6 +59,13 @@ public interface SubZoneProvider {
      */
     @NotNull VisorTelemetry getVisorTelemetry(@Nullable SubZoneDefinition aimedZone);
 
+    /**
+     * Client-side hook invoked when a {@link dev.galacticraft.mod.network.s2c.SubZoneActionS2CPayload}
+     * arrives for this provider's master position.
+     */
+    default void applyClientSubZoneEvent(@NotNull dev.galacticraft.mod.network.s2c.SubZoneActionS2CPayload payload) {
+    }
+
     record VisorTelemetry(
             @NotNull String machineNameKey,
             boolean active,

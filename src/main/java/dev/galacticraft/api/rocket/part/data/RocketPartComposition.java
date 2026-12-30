@@ -24,12 +24,14 @@ package dev.galacticraft.api.rocket.part.data;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.galacticraft.api.component.AlloyFormulation;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -59,21 +61,33 @@ public record RocketPartComposition(@NotNull List<SlotMaterialEntry> entries) {
             int slotIndex,
             @NotNull String slotRole,
             @NotNull ResourceLocation itemId,
-            @NotNull List<RocketMaterialTrait> traits
+            @NotNull List<RocketMaterialTrait> traits,
+            @Nullable AlloyFormulation formulation
     ) {
+        public SlotMaterialEntry(
+                int slotIndex,
+                @NotNull String slotRole,
+                @NotNull ResourceLocation itemId,
+                @NotNull List<RocketMaterialTrait> traits
+        ) {
+            this(slotIndex, slotRole, itemId, traits, null);
+        }
+
         public static final Codec<SlotMaterialEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ExtraCodecs.NON_NEGATIVE_INT.fieldOf("slot_index").forGetter(SlotMaterialEntry::slotIndex),
                 Codec.STRING.fieldOf("slot_role").forGetter(SlotMaterialEntry::slotRole),
                 ResourceLocation.CODEC.fieldOf("item_id").forGetter(SlotMaterialEntry::itemId),
-                RocketMaterialTrait.CODEC.listOf().optionalFieldOf("traits", List.of()).forGetter(SlotMaterialEntry::traits)
-        ).apply(instance, SlotMaterialEntry::new));
+                RocketMaterialTrait.CODEC.listOf().optionalFieldOf("traits", List.of()).forGetter(SlotMaterialEntry::traits),
+                AlloyFormulation.CODEC.optionalFieldOf("formulation").forGetter(entry -> Optional.ofNullable(entry.formulation()))
+        ).apply(instance, (idx, role, itemId, traits, optForm) -> new SlotMaterialEntry(idx, role, itemId, traits, optForm.orElse(null))));
 
         public static final StreamCodec<ByteBuf, SlotMaterialEntry> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, SlotMaterialEntry::slotIndex,
                 ByteBufCodecs.STRING_UTF8, SlotMaterialEntry::slotRole,
                 ResourceLocation.STREAM_CODEC, SlotMaterialEntry::itemId,
                 RocketMaterialTrait.STREAM_CODEC.apply(ByteBufCodecs.list()), SlotMaterialEntry::traits,
-                SlotMaterialEntry::new
+                ByteBufCodecs.optional(AlloyFormulation.STREAM_CODEC), entry -> Optional.ofNullable(entry.formulation()),
+                (idx, role, itemId, traits, optForm) -> new SlotMaterialEntry(idx, role, itemId, traits, optForm.orElse(null))
         );
 
         public SlotMaterialEntry {
@@ -95,8 +109,18 @@ public record RocketPartComposition(@NotNull List<SlotMaterialEntry> entries) {
                 @NotNull ResourceLocation itemId,
                 @NotNull List<RocketMaterialTrait> traits
         ) {
+            return of(slotIndex, role, itemId, traits, null);
+        }
+
+        public static @NotNull SlotMaterialEntry of(
+                int slotIndex,
+                @NotNull RocketMaterialProfile.SlotRole role,
+                @NotNull ResourceLocation itemId,
+                @NotNull List<RocketMaterialTrait> traits,
+                @Nullable AlloyFormulation formulation
+        ) {
             Objects.requireNonNull(role, "role");
-            return new SlotMaterialEntry(slotIndex, role.getSerializedName(), itemId, traits);
+            return new SlotMaterialEntry(slotIndex, role.getSerializedName(), itemId, traits, formulation);
         }
 
         public static @NotNull SlotMaterialEntry fromProfile(
@@ -105,8 +129,18 @@ public record RocketPartComposition(@NotNull List<SlotMaterialEntry> entries) {
                 @NotNull ResourceLocation itemId,
                 @NotNull RocketMaterialProfile profile
         ) {
+            return fromProfile(slotIndex, role, itemId, profile, null);
+        }
+
+        public static @NotNull SlotMaterialEntry fromProfile(
+                int slotIndex,
+                @NotNull RocketMaterialProfile.SlotRole role,
+                @NotNull ResourceLocation itemId,
+                @NotNull RocketMaterialProfile profile,
+                @Nullable AlloyFormulation formulation
+        ) {
             Objects.requireNonNull(profile, "profile");
-            return of(slotIndex, role, itemId, profile.traits());
+            return of(slotIndex, role, itemId, profile.traits(), formulation);
         }
     }
 

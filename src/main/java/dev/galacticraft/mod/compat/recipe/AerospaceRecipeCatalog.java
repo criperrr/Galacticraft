@@ -127,13 +127,13 @@ public final class AerospaceRecipeCatalog {
 
         public @NotNull Block iconBlock() {
             return switch (this) {
-                case THERMAL_DESORPTION -> GCBlocks.REGOLITH_THERMAL_DESORBER;
+                case THERMAL_DESORPTION -> GCBlocks.METALLURGY_CORE;
                 case ISOTOPIC_CENTRIFUGE -> GCBlocks.ISOTOPIC_CENTRIFUGE;
                 case FUSION_REACTOR -> GCBlocks.HELIUM3_FUSION_REACTOR;
                 case FUSION_CELL_SYNTHESIS -> GCBlocks.FUSION_CELL_SYNTHESIZER;
-                case METALLURGIC_INFUSING -> GCBlocks.VACUUM_METALLURGIC_INFUSER;
-                case CHEMICAL_LEACHING -> GCBlocks.CHEMICAL_LEACHING_PLANT;
-                case COMPOSITE_AUTOCLAVE -> GCBlocks.COMPOSITE_AUTOCLAVE;
+                case METALLURGIC_INFUSING -> GCBlocks.METALLURGY_CORE;
+                case CHEMICAL_LEACHING -> GCBlocks.CHEMISTRY_CORE;
+                case COMPOSITE_AUTOCLAVE -> GCBlocks.METALLURGY_CORE;
                 case ELECTROLYTIC -> GCBlocks.ELECTROLYTIC_SEPARATOR;
                 case SABATIER -> GCBlocks.SABATIER_CHEMICAL_REACTOR;
                 case GAS_PRESSURIZATION -> GCBlocks.GAS_COMPRESSOR;

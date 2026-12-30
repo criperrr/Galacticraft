@@ -3239,6 +3239,13 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("tooltip.galacticraft.arc_furnace.arc_hint", "Toggle electric arc ignition");
 
         this.add("manual.galacticraft.multiblock.project_hologram", "Project Hologram in World");
+        this.add("manual.galacticraft.multiblock.mode_3d", "3D Design");
+        this.add("manual.galacticraft.multiblock.mode_blocks", "Build Blocks");
+        this.add("manual.galacticraft.multiblock.drag_hint_3d", "Drag to rotate formed 3D machine");
+        this.add("tooltip.galacticraft.waila.assembling", "Assembling: %s%%");
+        this.add("tooltip.galacticraft.waila.status_active", "Status: Active (%s%%)");
+        this.add("tooltip.galacticraft.waila.status_idle", "Status: Standby");
+        this.add("tooltip.galacticraft.waila.energy", "Energy: %s / %s");
         this.add("message.galacticraft.hologram.projected", "Hologram projected: %s (DataPad: re-anchor / Shift: layer | Creative Shift+Wrench: build)");
         this.add("message.galacticraft.hologram.anchored", "Multiblock hologram anchored at %s");
         this.add("message.galacticraft.hologram.layer", "Hologram layer %s / %s");
@@ -3250,6 +3257,133 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.industrial_arc_furnace.h1", "3D Sub-Zones & Alloy Formulation");
         this.add("manual.galacticraft.entry.industrial_arc_furnace.body1", "Load base metals and dopants directly into the open front crucible (or click with an empty hand to take finished ingots), and click the left Control Panel to open the Industrial GUI. Open the Multiblock I/O side tab to freely configure each physical port (#1-#3) between Energy, Item In, Item Out, Item I/O, or Disabled. Equip the Aerospace Visor (or any Space Helmet) for live diegetic telemetry.");
         this.add("manual.galacticraft.entry.industrial_arc_furnace.tip1", "In Hardcore mode, replace Universal I/O Ports with dedicated Energy (#1) and Item (#2/#3) ports before assembly.");
+
+        // Phase 2A — Semi-Custom Alloys, Metallurgy Multiblocks, Rolling Press & Classic GUI Localization
+        this.item(GCItems.STEEL_INGOT, "Steel Ingot");
+        this.item(GCItems.BRONZE_INGOT, "Bronze Ingot");
+        this.item(GCItems.COMPRESSED_LEAD, "Compressed Lead");
+        this.block(GCBlocks.INDUSTRIAL_ROLLING_PRESS, "Industrial Rolling Press");
+
+        this.add("alloy.galacticraft.form.ingot", "Ingot");
+        this.add("alloy.galacticraft.form.sheet", "Sheet");
+        this.add("alloy.galacticraft.form.plate", "Plate");
+        this.add("alloy.galacticraft.form.profile", "Profile");
+
+        this.add("alloy.galacticraft.canonical.carbon_steel", "Carbon Steel");
+        this.add("alloy.galacticraft.canonical.naval_bronze", "Naval Bronze");
+        this.add("alloy.galacticraft.canonical.al_si_light", "Al-Si Lightweight Alloy");
+        this.add("alloy.galacticraft.canonical.duralumin", "Duralumin (Al-Cu)");
+        this.add("alloy.galacticraft.canonical.meteoric_steel", "Meteoric Steel");
+        this.add("alloy.galacticraft.canonical.ferroniobium_hsla", "Ferroniobium HSLA");
+        this.add("alloy.galacticraft.canonical.desh_silicon", "Desh-Silicon Alloy");
+        this.add("alloy.galacticraft.canonical.armored_desh", "Armored Desh");
+        this.add("alloy.galacticraft.canonical.copv_composite", "COPV Carbon Composite");
+        this.add("alloy.galacticraft.canonical.ti_6al_4v", "Aerospace Titanium (Ti-6Al-4V)");
+        this.add("alloy.galacticraft.canonical.niobium_c103", "Niobium C-103 Superalloy");
+        this.add("alloy.galacticraft.canonical.palladium_niobium_superalloy", "Palladium-Niobium Superalloy");
+        this.add("alloy.galacticraft.canonical.al_mg_ultralight", "Al-Mg Ultralight Alloy");
+
+        this.add("tooltip.galacticraft.alloy_formulation.summary_formed", "Alloy: %s | %s | %s");
+        this.add("tooltip.galacticraft.alloy_formulation.pillars", "Integrity %s%% | Rad %s Sv/h | Acid %s%% | Micro %s%%");
+        this.add("tooltip.galacticraft.alloy_formulation.chamber", "Chamber / Nozzle Bonus: +%s%%");
+
+        this.add("jei.galacticraft.alloy_formulation_guide.title", "Aerospace Alloy Formulation Guide");
+        this.add("jei.galacticraft.alloy_formulation_guide", "Smelt Base Metal + Dopant in the Industrial Arc Furnace (T1-T2) or Vacuum Metallurgical Infuser (T3-T4 & Refractory) at 80/20 (4:1), 70/30 (7:3), or 60/40 (3:2). Non-metallic dopants yield 1:1; metallic dopants conserve total mass. Roll formulated ingots 1:1 in the Industrial Rolling Press preserving 100% of AlloyFormulation.");
+
+        this.add("gui.galacticraft.io_port.fluid", "Fluid");
+        this.add("gui.galacticraft.vacuum_infuser.pump_on", "VAC ON");
+        this.add("gui.galacticraft.vacuum_infuser.pump_off", "VENT");
+        this.add("gui.galacticraft.autoclave.press_on", "PRESS");
+        this.add("gui.galacticraft.autoclave.press_off", "VENT");
+        this.add("gui.galacticraft.leaching.agit_on", "AGIT");
+        this.add("gui.galacticraft.leaching.agit_off", "STOP");
+        this.add("gui.galacticraft.rolling_press.on", "ROLL");
+        this.add("gui.galacticraft.rolling_press.off", "STOP");
+        this.add("gui.galacticraft.machine.idle", "IDLE");
+
+        this.add("gui.galacticraft.fuel_loader.rocket", "ROCKET");
+        this.add("gui.galacticraft.fuel_loader.pumping", "PUMPING");
+        this.add("gui.galacticraft.fuel_loader.docked", "DOCKED");
+        this.add("gui.galacticraft.fuel_loader.no_pad", "NO PAD");
+        this.add("gui.galacticraft.fuel_loader.umbilical_locked", "UMBILICAL LOCKED • ZERO LEAK");
+        this.add("gui.galacticraft.fuel_loader.awaiting_rocket", "AWAITING ROCKET ON LAUNCH PAD");
+
+        this.add("gui.galacticraft.cargo_loader.rocket_ok", "ROCKET OK");
+        this.add("gui.galacticraft.cargo_loader.pad_ready", "PAD READY");
+        this.add("gui.galacticraft.cargo_loader.no_pad", "NO PAD");
+        this.add("gui.galacticraft.cargo_loader.cargo_bay", "CARGO BAY");
+        this.add("gui.galacticraft.cargo_loader.loading", "LOADING >>");
+        this.add("gui.galacticraft.cargo_loader.staging", "STAGING");
+
+        this.add("subzone.galacticraft.vacuum_infuser.chamber", "Vacuum Chamber");
+        this.add("subzone.galacticraft.vacuum_infuser.chamber.hint", "Click with metal/dopant to load or empty hand to extract");
+        this.add("subzone.galacticraft.vacuum_infuser.valve", "Vacuum Valve");
+        this.add("subzone.galacticraft.vacuum_infuser.valve.hint", "Click to toggle vacuum evacuation pump");
+        this.add("subzone.galacticraft.vacuum_infuser.panel", "Control Panel");
+        this.add("subzone.galacticraft.vacuum_infuser.panel.hint", "Click to open Vacuum Infuser GUI");
+
+        this.add("subzone.galacticraft.autoclave.hatch", "Pressure Hatch");
+        this.add("subzone.galacticraft.autoclave.hatch.hint", "Click with fiber/resin to load or empty hand to extract");
+        this.add("subzone.galacticraft.autoclave.valve", "Pressure Valve");
+        this.add("subzone.galacticraft.autoclave.valve.hint", "Click to toggle chamber pressurization");
+        this.add("subzone.galacticraft.autoclave.panel", "Control Panel");
+        this.add("subzone.galacticraft.autoclave.panel.hint", "Click to open Composite Autoclave GUI");
+
+        this.add("subzone.galacticraft.chemical_leaching.hopper", "Acid Vat & Hopper");
+        this.add("subzone.galacticraft.chemical_leaching.hopper.hint", "Click with raw ore to load or empty hand to extract");
+        this.add("subzone.galacticraft.chemical_leaching.valve", "Agitator Valve");
+        this.add("subzone.galacticraft.chemical_leaching.valve.hint", "Click to toggle acid agitation");
+        this.add("subzone.galacticraft.chemical_leaching.panel", "Control Panel");
+        this.add("subzone.galacticraft.chemical_leaching.panel.hint", "Click to open Chemical Leaching GUI");
+
+        this.add("subzone.galacticraft.desorber.drum", "Rotary Kiln Drum");
+        this.add("subzone.galacticraft.desorber.drum.hint", "Click with regolith to load or empty hand to extract slag");
+        this.add("subzone.galacticraft.desorber.heater", "Kiln Heater");
+        this.add("subzone.galacticraft.desorber.heater.hint", "Click to toggle thermal desorption heater");
+        this.add("subzone.galacticraft.desorber.panel", "Control Panel");
+        this.add("subzone.galacticraft.desorber.panel.hint", "Click to open Thermal Desorber GUI");
+
+        this.add("subzone.galacticraft.rolling_press.rollers", "Rolling Table");
+        this.add("subzone.galacticraft.rolling_press.rollers.hint", "Click with alloy ingot to feed or empty hand to take plate");
+        this.add("subzone.galacticraft.rolling_press.mode", "Die Selector");
+        this.add("subzone.galacticraft.rolling_press.mode.hint", "Click to cycle Sheet / Plate / Profile die");
+        this.add("subzone.galacticraft.rolling_press.panel", "Control Panel");
+        this.add("subzone.galacticraft.rolling_press.panel.hint", "Click to open Rolling Press GUI");
+
+        this.add("manual.galacticraft.entry.vacuum_infuser.title", "Vacuum Metallurgical Infuser (3x2x2)");
+        this.add("manual.galacticraft.entry.vacuum_infuser.mb_title", "Vacuum Metallurgical Infuser 3x2x2");
+        this.add("manual.galacticraft.entry.vacuum_infuser.caption", "Assemble on a Metallurgy Core with Standard Wrench to smelt reactive T3-T4 superalloys under 5 Pa vacuum.");
+        this.add("manual.galacticraft.entry.vacuum_infuser.h1", "Reactive Superalloys & Refractory Treatment");
+        this.add("manual.galacticraft.entry.vacuum_infuser.body1", "Required for Titanium, Niobium, Palladium, Magnesium, Lonsdaleite, Superionic Ice, noble dopants, and Refractory (+300 K) heat treatment. Also supports legacy metallurgic infusing recipes such as Superconducting Coils.");
+        this.add("manual.galacticraft.entry.vacuum_infuser.tip1", "Add Ice, Water, or Nitrogen Tank to the optional Quench slot for -25% time and -20% energy.");
+
+        this.add("manual.galacticraft.entry.composite_autoclave.title", "Composite Autoclave (3x2x2)");
+        this.add("manual.galacticraft.entry.composite_autoclave.mb_title", "Composite Autoclave 3x2x2");
+        this.add("manual.galacticraft.entry.composite_autoclave.caption", "Heavy pressurized vessel built around a Metallurgy Core for curing COPV carbon plates, TPS tiles, and SOFI.");
+        this.add("manual.galacticraft.entry.composite_autoclave.h1", "Pressurized Curing & COPV Formulation");
+        this.add("manual.galacticraft.entry.composite_autoclave.body1", "Load carbon/fiber precursors into the 2x2 bay. Cured Carbon Fiber Plates receive the COPV AlloyFormulation automatically (-52% mass, 2.20x pressure, +20% tank capacity). Supply Crude Oil, Fuel, or Water catalyst to speed curing by 25%.");
+        this.add("manual.galacticraft.entry.composite_autoclave.tip1", "COPV excels for pressurized propellant tanks but has low thermal and acid tolerance.");
+
+        this.add("manual.galacticraft.entry.chemical_leaching.title", "Chemical Leaching Plant (3x2x2)");
+        this.add("manual.galacticraft.entry.chemical_leaching.mb_title", "Chemical Leaching Plant 3x2x2");
+        this.add("manual.galacticraft.entry.chemical_leaching.caption", "Built around a Chemistry Core for wet sulfuric-acid ore purification and byproduct recovery.");
+        this.add("manual.galacticraft.entry.chemical_leaching.h1", "Wet Acid Ore Multiplication");
+        this.add("manual.galacticraft.entry.chemical_leaching.body1", "Feed Sulfuric Acid or Water into Fluid Port #1 and raw refractory ores into Item Port #3 to yield 2x-3x purified metals plus valuable chemical byproducts such as Niobium Oxide and Raw Uranium.");
+        this.add("manual.galacticraft.entry.chemical_leaching.tip1", "Configure ports #1-#4 live from the Multiblock I/O floor-plan tab.");
+
+        this.add("manual.galacticraft.entry.regolith_desorber.title", "Regolith Thermal Desorber (3x2x2)");
+        this.add("manual.galacticraft.entry.regolith_desorber.mb_title", "Regolith Thermal Desorber 3x2x2");
+        this.add("manual.galacticraft.entry.regolith_desorber.caption", "Rotary kiln multiblock on a Metallurgy Core extracting Solar Volatile Gas and trace Helium-3 from planetary regolith.");
+        this.add("manual.galacticraft.entry.regolith_desorber.h1", "Dual Gas Condenser & Dry Volatiles");
+        this.add("manual.galacticraft.entry.regolith_desorber.body1", "Feed lunar or mercurian regolith through the top hopper to heat above 700C under vacuum. Solar Volatile Gas exits Fluid Port #3 while trace Helium-3 condenses in Fluid Port #5 alongside solid silicon/titanium slag.");
+        this.add("manual.galacticraft.entry.regolith_desorber.tip1", "Lunar Ilmenite Ore yields 10x more solar volatiles than standard lunar turf.");
+
+        this.add("manual.galacticraft.entry.rolling_press.title", "Industrial Rolling Press (2x1x1)");
+        this.add("manual.galacticraft.entry.rolling_press.h1", "1:1 Formulated Alloy Rolling");
+        this.add("manual.galacticraft.entry.rolling_press.body1", "Compact 2x1x1 hydraulic rolling mill converting pure or formulated alloy ingots 1:1 into Sheet, Plate, or Profile stock while preserving 100% of their AlloyFormulation metadata for Rocket Workbench fabrication.");
+        this.add("manual.galacticraft.entry.rolling_press.tip1", "Click the upper Die Selector directly in 3D or inside the GUI to switch between Sheet, Plate, and Profile.");
+        this.add("manual.galacticraft.entry.rolling_press.recipe", "Industrial Rolling Press");
+        this.add("manual.galacticraft.entry.rolling_press.recipe_cap", "Craft early in T1-T2 to roll formulated Arc Furnace ingots 1:1.");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

@@ -263,6 +263,11 @@ public class RocketWorkbenchBlockEntity extends BasicRecipeMachineBlockEntity<Pa
 
         profiler.push("modular_match");
         boolean gridMatches = layout.matchesGrid(gridStorage, baseCost.slotItemMultiplier());
+        if (gridMatches && this.level instanceof ServerLevel serverLevel && serverLevel.getDataStorage() != null) {
+            dev.galacticraft.api.difficulty.GCModDifficulty difficulty =
+                    dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+            gridMatches = layout.satisfiesAlloyFormulationPolicy(gridStorage, difficulty, false);
+        }
         profiler.pop();
         if (!gridMatches) {
             this.modularProgress = 0;

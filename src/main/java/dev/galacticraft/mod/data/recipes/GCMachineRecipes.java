@@ -520,15 +520,15 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.REGOLITH_THERMAL_DESORBER)
-                .define('T', GCItems.COMPRESSED_TITANIUM)
-                .define('F', GCBlocks.ELECTRIC_FURNACE)
-                .define('M', GCItems.FLUID_MANIPULATOR)
-                .define('W', GCItems.ADVANCED_WAFER)
-                .pattern("TMT")
-                .pattern("TFT")
-                .pattern("TWT")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_TITANIUM), has(GCItems.COMPRESSED_TITANIUM))
+        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.INDUSTRIAL_ROLLING_PRESS)
+                .define('S', GCItemTags.STEEL_PLATES)
+                .define('A', GCItemTags.ALUMINUM_PLATES)
+                .define('P', Items.PISTON)
+                .define('W', GCItems.BASIC_WAFER)
+                .pattern("SPS")
+                .pattern("AWA")
+                .pattern("SSS")
+                .unlockedBy(getHasName(GCItems.COMPRESSED_STEEL), has(GCItemTags.STEEL_PLATES))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -599,42 +599,6 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .pattern("CGC")
                 .pattern("NWN")
                 .unlockedBy(getHasName(GCItems.SUPERCONDUCTING_COIL), has(GCItems.SUPERCONDUCTING_COIL))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.VACUUM_METALLURGIC_INFUSER)
-                .define('F', GCItems.COMPRESSED_FERRONIOBIUM)
-                .define('C', GCItems.TIN_CANISTER)
-                .define('U', ConventionalItemTags.PLAYER_WORKSTATIONS_FURNACES)
-                .define('W', GCItems.BASIC_WAFER)
-                .pattern("FCF")
-                .pattern("FUF")
-                .pattern("FWF")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_FERRONIOBIUM), has(GCItems.COMPRESSED_FERRONIOBIUM))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.CHEMICAL_LEACHING_PLANT)
-                .define('L', GCItemTags.LEAD_INGOTS)
-                .define('C', GCItems.COPPER_CANISTER)
-                .define('P', GCBlocks.GLASS_FLUID_PIPE)
-                .define('M', GCItems.FLUID_MANIPULATOR)
-                .pattern("LCL")
-                .pattern("PMP")
-                .pattern("LPL")
-                .unlockedBy(getHasName(GCItems.LEAD_INGOT), has(GCItemTags.LEAD_INGOTS))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.COMPOSITE_AUTOCLAVE)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .define('V', GCItems.ATMOSPHERIC_VALVE)
-                .define('D', GCItems.COMPRESSED_DESH)
-                .define('T', GCItems.AMBIENT_THERMAL_CONTROLLER)
-                .pattern("SVS")
-                .pattern("DTD")
-                .pattern("SDS")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_DESH), has(GCItems.COMPRESSED_DESH))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -1468,6 +1432,12 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .requires(GCItemTags.BRONZE_INGOTS)
                 .requires(GCItemTags.BRONZE_INGOTS)
                 .save(output, RecipeBuilder.getDefaultRecipeId(GCItems.COMPRESSED_BRONZE).withSuffix("_from_ingots"));
+        GCShapelessRecipeBuilder.compressing(GCItems.COMPRESSED_LEAD)
+                .unlockedBy(getHasName(GCItems.LEAD_INGOT), has(GCItemTags.LEAD_INGOTS))
+                .requires(GCItemTags.LEAD_INGOTS)
+                .requires(GCItemTags.LEAD_INGOTS)
+                .emiDefaultRecipe(true)
+                .save(output);
         GCShapelessRecipeBuilder.compressing(GCItems.COMPRESSED_COPPER)
                 .unlockedBy(getHasName(Items.COPPER_INGOT), has(ConventionalItemTags.COPPER_INGOTS))
                 .requires(ConventionalItemTags.COPPER_INGOTS)

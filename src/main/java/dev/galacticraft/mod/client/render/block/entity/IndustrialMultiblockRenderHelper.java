@@ -1,0 +1,194 @@
+/*
+ * Copyright (c) 2019-2026 Team Galacticraft
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package dev.galacticraft.mod.client.render.block.entity;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import dev.galacticraft.mod.Constant;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import org.jetbrains.annotations.NotNull;
+import org.joml.Matrix4f;
+
+/**
+ * Shared zero-alloc rendering helpers for {@code 3x2x2} industrial multiblock BERs:
+ * facing yaw transform, 4-stage mechanical assembly animation, and shaded box primitive.
+ */
+@Environment(EnvType.CLIENT)
+public final class IndustrialMultiblockRenderHelper {
+    public static final ResourceLocation TEX_TITANIUM = Constant.id("textures/block/machine_v5/dark_titanium_chassis.png");
+    public static final ResourceLocation TEX_STEEL = Constant.id("textures/block/machine_v5/industrial_steel.png");
+    public static final ResourceLocation TEX_CONCRETE = Constant.id("textures/block/machine_v5/industrial_concrete.png");
+    public static final ResourceLocation TEX_IRON = Constant.id("textures/block/machine_v5/dark_iron.png");
+    public static final ResourceLocation TEX_COPPER = Constant.id("textures/block/machine_v5/machined_copper.png");
+    public static final ResourceLocation TEX_GLASS = Constant.id("textures/block/machine_v5/reinforced_chamber_glass.png");
+    public static final ResourceLocation TEX_ACID_GLASS = Constant.id("textures/block/machine_v5/acid_glass.png");
+    public static final ResourceLocation TEX_CRYO_GLASS = Constant.id("textures/block/machine_v5/cryo_condenser_glass.png");
+    public static final ResourceLocation TEX_AMBER = Constant.id("textures/block/machine_v5/safety_amber.png");
+    public static final ResourceLocation TEX_MOLTEN = Constant.id("textures/block/machine_v5/molten_metal_emissive.png");
+    public static final ResourceLocation TEX_COIL = Constant.id("textures/block/machine_v5/induction_coil_emissive.png");
+    public static final ResourceLocation TEX_KILN = Constant.id("textures/block/machine_v5/kiln_drum.png");
+    public static final ResourceLocation TEX_ROLLER = Constant.id("textures/block/machine_v5/roller_steel.png");
+
+    private IndustrialMultiblockRenderHelper() {
+    }
+
+    public static void applyFacingTransform(@NotNull PoseStack poseStack, @NotNull Direction facing) {
+        poseStack.translate(0.5F, 0.0F, 0.5F);
+        float yaw = switch (facing) {
+            case SOUTH -> 180.0F;
+            case EAST -> -90.0F;
+            case WEST -> 90.0F;
+            default -> 0.0F;
+        };
+        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+        poseStack.translate(-0.5F, 0.0F, -0.5F);
+    }
+
+    public static float smoothStep(float edge0, float edge1, float x) {
+        float t = Mth.clamp((x - edge0) / (edge1 - edge0), 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
+    }
+
+    /**
+     * Renders the universal 4-stage mechanical assembly sequence for a {@code 3x2x2} industrial multiblock.
+     */
+    public static void renderFourStageAssembly(
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource buffer,
+            float progress,
+            int packedLight,
+            @NotNull ResourceLocation coreAccentTex
+    ) {
+        renderFourStageAssembly(poseStack, buffer, progress, packedLight, coreAccentTex,
+                -1.0F, 0.0F, 0.0F, 2.0F, 2.0F, 2.0F);
+    }
+
+    /**
+     * Renders the universal 4-stage mechanical assembly sequence scaled cleanly to any formed multiblock
+     * footprint {@code [minX..maxX] x [minY..maxY] x [minZ..maxZ]} in canonical master-relative blocks.
+     */
+    public static void renderFourStageAssembly(
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource buffer,
+            float progress,
+            int packedLight,
+            @NotNull ResourceLocation coreAccentTex,
+            float minX, float minY, float minZ,
+            float maxX, float maxY, float maxZ
+    ) {
+        float s1 = smoothStep(0.00F, 0.25F, progress);
+        float s2 = smoothStep(0.25F, 0.50F, progress);
+        float s3 = smoothStep(0.50F, 0.80F, progress);
+        float s4 = smoothStep(0.80F, 1.00F, progress);
+
+        float spanX = Math.max(1.0F, maxX - minX);
+        float spanY = Math.max(1.0F, maxY - minY);
+        float spanZ = Math.max(1.0F, maxZ - minZ);
+        float midX = (minX + maxX) * 0.5F;
+
+        if (s1 > 0.01F) {
+            float lift = (1.0F - s1) * 0.16F;
+            drawBox(poseStack, buffer.getBuffer(RenderType.entitySolid(TEX_CONCRETE)),
+                    minX + 0.04F, minY + lift, minZ + 0.04F,
+                    maxX - 0.04F, minY + 0.22F + lift, maxZ - 0.04F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        if (s2 > 0.01F) {
+            float slide = (1.0F - s2) * 0.45F;
+            float sideW = Math.min(0.70F, spanX * 0.26F);
+            float housingTop = minY + Math.min(spanY * 0.72F, spanY - 0.30F);
+            VertexConsumer ti = buffer.getBuffer(RenderType.entitySolid(TEX_TITANIUM));
+            drawBox(poseStack, ti,
+                    minX + 0.06F - slide, minY + 0.22F, minZ + 0.12F,
+                    minX + 0.06F + sideW - slide, housingTop, maxZ - 0.12F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+            drawBox(poseStack, ti,
+                    maxX - 0.06F - sideW + slide, minY + 0.22F, minZ + 0.12F,
+                    maxX - 0.06F + slide, housingTop, maxZ - 0.12F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        if (s3 > 0.01F) {
+            float drop = (1.0F - s3) * 0.70F;
+            float coreHalfW = Math.min(0.60F, spanX * 0.28F);
+            drawBox(poseStack, buffer.getBuffer(RenderType.entitySolid(coreAccentTex)),
+                    midX - coreHalfW, minY + 0.28F + drop, minZ + 0.18F,
+                    midX + coreHalfW, maxY - 0.18F + drop, maxZ - 0.18F,
+                    packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        if (s4 > 0.05F) {
+            VertexConsumer led = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEX_AMBER));
+            drawBox(poseStack, led,
+                    midX - 0.12F, maxY - 0.14F, minZ + 0.20F,
+                    midX + 0.12F, maxY - 0.02F, minZ + 0.44F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.90F, 0.40F, s4);
+        }
+    }
+
+    public static void drawBox(
+            @NotNull PoseStack poseStack,
+            @NotNull VertexConsumer vc,
+            float x0, float y0, float z0,
+            float x1, float y1, float z1,
+            int light,
+            float r, float g, float b, float a
+    ) {
+        PoseStack.Pose pose = poseStack.last();
+        Matrix4f m = pose.pose();
+        // North (-Z)
+        quad(vc, m, pose, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, light, r * 0.92F, g * 0.92F, b * 0.92F, a);
+        // South (+Z)
+        quad(vc, m, pose, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, light, r * 0.88F, g * 0.88F, b * 0.88F, a);
+        // West (-X)
+        quad(vc, m, pose, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, light, r * 0.84F, g * 0.84F, b * 0.84F, a);
+        // East (+X)
+        quad(vc, m, pose, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, light, r * 0.84F, g * 0.84F, b * 0.84F, a);
+        // Up (+Y)
+        quad(vc, m, pose, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, light, r, g, b, a);
+        // Down (-Y)
+        quad(vc, m, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, light, r * 0.72F, g * 0.72F, b * 0.72F, a);
+    }
+
+    private static void quad(
+            VertexConsumer vc, Matrix4f m, PoseStack.Pose pose,
+            float x0, float y0, float z0,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            float x3, float y3, float z3,
+            float nx, float ny, float nz,
+            int light, float r, float g, float b, float a
+    ) {
+        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a).setUv(0.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a).setUv(1.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(m, x2, y2, z2).setColor(r, g, b, a).setUv(1.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(m, x3, y3, z3).setColor(r, g, b, a).setUv(0.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+    }
+}

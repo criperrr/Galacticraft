@@ -1,0 +1,9 @@
+{
+  "base_metal": "aluminum",
+  "dopants": [
+    "magnesium"
+  ],
+  "id": "al_mg_ultralight",
+  "tier_badge": "T4",
+  "translation_key": "alloy.galacticraft.canonical.al_mg_ultralight"
+}

@@ -646,16 +646,25 @@ public class ModularRocketPartTestSuite implements GalacticraftGameTest {
         wbBasic.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_ALUMINUM, hullCount);
         wbBasic.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.BASIC_WAFER, mult);
 
-        // 2. Advanced Gemini: COMPRESSED_TITANIUM + OLIVINE_GLASS + ADVANCED_WAFER + PARACHUTE
+        // Formulated T3 Ti-6Al-4V plate patch (required for T2+ rocket parts in Normal/Hardcore)
+        net.minecraft.core.component.DataComponentPatch tiAlloyPatch = net.minecraft.core.component.DataComponentPatch.builder()
+                .set(GCDataComponents.ALLOY_FORMULATION, new dev.galacticraft.api.component.AlloyFormulation(
+                        "titanium", "aluminum",
+                        dev.galacticraft.api.component.AlloyFormulation.Ratio.R70_30,
+                        dev.galacticraft.api.component.AlloyFormulation.Treatment.TEMPERED,
+                        dev.galacticraft.api.component.AlloyFormulation.RollForm.PLATE))
+                .build();
+
+        // 2. Advanced Gemini: formulated COMPRESSED_TITANIUM + OLIVINE_GLASS + ADVANCED_WAFER + PARACHUTE
         wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.PARACHUTE, noseCount);
-        wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, hullCount);
+        wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, hullCount);
         wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 4).set(GCBlocks.OLIVINE_GLASS.asItem(), mult);
-        wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_TITANIUM, hullCount);
+        wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, hullCount);
         wbAdv.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.ADVANCED_WAFER, mult);
 
-        // 3. Hybrid Hull Gemini: COMPRESSED_TITANIUM (Port) + LEAD_INGOT (Starboard) + OLIVINE_GLASS + ADVANCED_WAFER
+        // 3. Hybrid Hull Gemini: formulated COMPRESSED_TITANIUM (Port) + LEAD_INGOT (Starboard) + OLIVINE_GLASS + ADVANCED_WAFER
         wbHybrid.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.PARACHUTE, noseCount);
-        wbHybrid.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, hullCount);
+        wbHybrid.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, hullCount);
         wbHybrid.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 4).set(GCBlocks.OLIVINE_GLASS.asItem(), mult);
         wbHybrid.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.LEAD_INGOT, hullCount);
         wbHybrid.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.ADVANCED_WAFER, mult);
@@ -743,14 +752,29 @@ public class ModularRocketPartTestSuite implements GalacticraftGameTest {
             wb.energyStorage().setEnergy(RocketWorkbenchBlockEntity.ENERGY_CAPACITY);
         }
 
+        net.minecraft.core.component.DataComponentPatch tiAlloyPatch = net.minecraft.core.component.DataComponentPatch.builder()
+                .set(GCDataComponents.ALLOY_FORMULATION, new dev.galacticraft.api.component.AlloyFormulation(
+                        "titanium", "aluminum",
+                        dev.galacticraft.api.component.AlloyFormulation.Ratio.R70_30,
+                        dev.galacticraft.api.component.AlloyFormulation.Treatment.TEMPERED,
+                        dev.galacticraft.api.component.AlloyFormulation.RollForm.PLATE))
+                .build();
+        net.minecraft.core.component.DataComponentPatch nbAlloyPatch = net.minecraft.core.component.DataComponentPatch.builder()
+                .set(GCDataComponents.ALLOY_FORMULATION, new dev.galacticraft.api.component.AlloyFormulation(
+                        "niobium", "titanium",
+                        dev.galacticraft.api.component.AlloyFormulation.Ratio.R80_20,
+                        dev.galacticraft.api.component.AlloyFormulation.Treatment.REFRACTORY,
+                        dev.galacticraft.api.component.AlloyFormulation.RollForm.PLATE))
+                .build();
+
         // 1. Cryogenic Tank with Helium-3 filled FLUID_CANISTER + HELIUM3_CELL -> SUPERFLUID_CRYO_2K & 0.0 boil-off
         wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.SCHEMATIC_SLOT).set(GCItems.PART_SCHEMATIC_TANK, 1);
         wbTank.setModularSelection("tank_hydrolox_supercryo", 1, 1, 1, RocketLivery.ORANGE);
         RocketPartConfig tankCfg = wbTank.getResolvedModularConfig();
         int tankMult = RocketPartCostCalculator.calculate(tankCfg).slotItemMultiplier();
         ItemStack he3Canister = FluidCanisterItem.getFilledCanister(GCItems.FLUID_CANISTER, Gases.HELIUM_3);
-        wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 0).set(GCItems.COMPRESSED_TITANIUM, 2 * tankMult);
-        wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 2).set(GCItems.COMPRESSED_TITANIUM, 2 * tankMult);
+        wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 0).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, 2 * tankMult);
+        wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 2).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, 2 * tankMult);
         wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3)
                 .set(he3Canister.getItem(), he3Canister.getComponentsPatch(), 1);
         wbTank.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.HELIUM3_CELL, 2 * tankMult);
@@ -762,19 +786,19 @@ public class ModularRocketPartTestSuite implements GalacticraftGameTest {
         wbCmd.setModularSelection("capsule_vostok", 1, 1, 1, RocketLivery.WHITE);
         int cmdMult = RocketPartCostCalculator.calculate(wbCmd.getResolvedModularConfig()).slotItemMultiplier();
         wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.PARACHUTE, 2 * cmdMult);
-        wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, 2 * cmdMult);
+        wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, 2 * cmdMult);
         wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 4).set(GCBlocks.OLIVINE_GLASS.asItem(), cmdMult);
-        wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_TITANIUM, 2 * cmdMult);
+        wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, 2 * cmdMult);
         wbCmd.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.HELIUM3_FUSION_CELL, cmdMult);
 
         // 3. Utility RTG with HELIUM3_FUSION_CELL + Titanium (no heavy lead shielding) -> ANEUTRONIC_BOARD_REACTOR
         wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.SCHEMATIC_SLOT).set(GCItems.PART_SCHEMATIC_UTILITY, 1);
         wbUtil.setModularSelection("power_rtg", 1, 1, 1, RocketLivery.WHITE);
         int utilMult = RocketPartCostCalculator.calculate(wbUtil.getResolvedModularConfig()).slotItemMultiplier();
-        wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.COMPRESSED_TITANIUM, utilMult);
-        wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, utilMult);
+        wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, utilMult);
+        wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, utilMult);
         wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 4).set(GCItems.HELIUM3_FUSION_CELL, utilMult);
-        wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_TITANIUM, utilMult);
+        wbUtil.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 5).set(GCItems.COMPRESSED_TITANIUM, tiAlloyPatch, utilMult);
 
         // 4. NERVA Engine with HELIUM3_CELL -> ANEUTRONIC_HE3_PLASMA
         wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.SCHEMATIC_SLOT).set(GCItems.PART_SCHEMATIC_ENGINE, 1);
@@ -784,9 +808,9 @@ public class ModularRocketPartTestSuite implements GalacticraftGameTest {
         wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.SUPERCONDUCTING_COIL, nervaMult);
         wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.FLUID_MANIPULATOR, nervaMult);
         wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 4).set(GCItems.HELIUM3_CELL, nervaMult);
-        wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 6).set(GCItems.COMPRESSED_NIOBIUM, 2 * nervaMult);
+        wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 6).set(GCItems.COMPRESSED_NIOBIUM, nbAlloyPatch, 2 * nervaMult);
         wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.OLIVINE_SHARD, 2 * nervaMult);
-        wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 8).set(GCItems.COMPRESSED_NIOBIUM, 2 * nervaMult);
+        wbNerva.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 8).set(GCItems.COMPRESSED_NIOBIUM, nbAlloyPatch, 2 * nervaMult);
 
         // 5. VASIMR Engine with HELIUM3_CELL -> ANEUTRONIC_HE3_PLASMA
         wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.SCHEMATIC_SLOT).set(GCItems.PART_SCHEMATIC_ENGINE, 1);
@@ -796,9 +820,9 @@ public class ModularRocketPartTestSuite implements GalacticraftGameTest {
         wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 1).set(GCItems.SUPERCONDUCTING_COIL, vasimrMult);
         wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 3).set(GCItems.FLUID_MANIPULATOR, vasimrMult);
         wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 4).set(GCItems.HELIUM3_CELL, vasimrMult);
-        wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 6).set(GCItems.COMPRESSED_NIOBIUM, 2 * vasimrMult);
-        wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.COMPRESSED_NIOBIUM, 2 * vasimrMult);
-        wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 8).set(GCItems.COMPRESSED_NIOBIUM, 2 * vasimrMult);
+        wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 6).set(GCItems.COMPRESSED_NIOBIUM, nbAlloyPatch, 2 * vasimrMult);
+        wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 7).set(GCItems.COMPRESSED_NIOBIUM, nbAlloyPatch, 2 * vasimrMult);
+        wbVasimr.itemStorage().slot(RocketWorkbenchBlockEntity.INPUT_GRID_START + 8).set(GCItems.COMPRESSED_NIOBIUM, nbAlloyPatch, 2 * vasimrMult);
 
         int maxTicks = Math.max(
                 RocketPartCostCalculator.calculate(nervaCfg).assemblyTimeTicks(),

@@ -498,11 +498,7 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.CIRCUIT_FABRICATOR);
         createV4ActiveMachine(generator, GCBlocks.REFINERY);
         createV4FoodCanner(generator);
-        createV4ActiveMachine(generator, GCBlocks.REGOLITH_THERMAL_DESORBER);
         createV4ActiveMachine(generator, GCBlocks.ISOTOPIC_CENTRIFUGE);
-        createV4ActiveMachine(generator, GCBlocks.VACUUM_METALLURGIC_INFUSER);
-        createV4ActiveMachine(generator, GCBlocks.CHEMICAL_LEACHING_PLANT);
-        createV4ActiveMachine(generator, GCBlocks.COMPOSITE_AUTOCLAVE);
         createV4ActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR);
         createV4ActiveMachine(generator, GCBlocks.WATER_PURIFIER);
         createV4StationWaterMonitor(generator);
@@ -985,6 +981,7 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.RAW_LEAD, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LEAD_INGOT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LEAD_NUGGET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.COMPRESSED_LEAD, ModelTemplates.FLAT_ITEM);
 
         generator.generateFlatItem(GCItems.RAW_NIOBIUM, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.NIOBIUM_OXIDE, ModelTemplates.FLAT_ITEM);
@@ -1030,6 +1027,8 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.TITANIUM_NUGGET, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.COMPRESSED_TITANIUM, ModelTemplates.FLAT_ITEM);
 
+        generator.generateFlatItem(GCItems.STEEL_INGOT, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.BRONZE_INGOT, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.COMPRESSED_BRONZE, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.COMPRESSED_COPPER, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.COMPRESSED_IRON, ModelTemplates.FLAT_ITEM);
@@ -1902,6 +1901,40 @@ public class GCModelProvider extends FabricModelProvider {
         generator.blockStateOutput.accept(
                 MultiVariantGenerator.multiVariant(GCBlocks.INDUSTRIAL_ARC_FURNACE)
                         .with(PropertyDispatch.property(dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock.ASSEMBLING)
+                                .select(false, Variant.variant().with(VariantProperties.MODEL, assembledModel))
+                                .select(true, Variant.variant().with(VariantProperties.MODEL, assemblingModel)))
+                        .with(BlockModelGenerators.createHorizontalFacingDispatch())
+        );
+
+        // Phase 2A 3x2x2 IE Metallurgy & Chemistry multiblock masters (machine_v5)
+        createV5MultiblockMaster(generator, GCBlocks.VACUUM_METALLURGIC_INFUSER, "vacuum_metallurgic_infuser");
+        createV5MultiblockMaster(generator, GCBlocks.COMPOSITE_AUTOCLAVE, "composite_autoclave");
+        createV5MultiblockMaster(generator, GCBlocks.CHEMICAL_LEACHING_PLANT, "chemical_leaching_plant");
+        createV5MultiblockMaster(generator, GCBlocks.REGOLITH_THERMAL_DESORBER, "regolith_thermal_desorber");
+
+        // Phase 2A Compact 2x1x1 Industrial Rolling Press (FOOT left + HEAD right)
+        ResourceLocation pressLeft = Constant.id("block/machine_v5/industrial_rolling_press_left");
+        ResourceLocation pressRight = Constant.id("block/machine_v5/industrial_rolling_press_right");
+        ResourceLocation pressItem = Constant.id("block/machine_v5/industrial_rolling_press_item");
+        PropertyDispatch.C2<Direction, net.minecraft.world.level.block.state.properties.BedPart> pressDispatch =
+                PropertyDispatch.properties(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.BED_PART);
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            pressDispatch.select(dir, net.minecraft.world.level.block.state.properties.BedPart.FOOT,
+                    Variant.variant().with(VariantProperties.MODEL, pressLeft).with(VariantProperties.Y_ROT, rot));
+            pressDispatch.select(dir, net.minecraft.world.level.block.state.properties.BedPart.HEAD,
+                    Variant.variant().with(VariantProperties.MODEL, pressRight).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.INDUSTRIAL_ROLLING_PRESS).with(pressDispatch));
+        generator.delegateItemModel(GCBlocks.INDUSTRIAL_ROLLING_PRESS, pressItem);
+    }
+
+    private static void createV5MultiblockMaster(BlockModelGenerators generator, Block block, String id) {
+        ResourceLocation assembledModel = Constant.id("block/machine_v5/" + id);
+        ResourceLocation assemblingModel = Constant.id("block/machine_v5/" + id + "_assembling");
+        generator.blockStateOutput.accept(
+                MultiVariantGenerator.multiVariant(block)
+                        .with(PropertyDispatch.property(dev.galacticraft.mod.content.block.machine.AbstractIndustrialMultiblockBlock.ASSEMBLING)
                                 .select(false, Variant.variant().with(VariantProperties.MODEL, assembledModel))
                                 .select(true, Variant.variant().with(VariantProperties.MODEL, assemblingModel)))
                         .with(BlockModelGenerators.createHorizontalFacingDispatch())

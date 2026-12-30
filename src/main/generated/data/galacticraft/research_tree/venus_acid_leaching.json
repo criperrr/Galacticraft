@@ -4,7 +4,7 @@
   "era": 4,
   "grid_x": 10,
   "grid_y": -1,
-  "icon_item": "galacticraft:chemical_leaching_plant",
+  "icon_item": "galacticraft:chemistry_core",
   "id": "galacticraft:research/venus_acid_leaching",
   "location_requirement": {
     "label": "Hyperbaric Acid (>=50 atm)",
@@ -22,7 +22,7 @@
   "summary": "Uses Venusian sulfuric acid chemistry to triple refractory ore oxide extraction yields.",
   "title": "Hyperbaric Acid Ore Leaching",
   "unlocked_recipes": [
-    "galacticraft:chemical_leaching_plant"
+    "galacticraft:chemistry_core"
   ],
   "unlocks": [
     "Chemical Leaching Plant",

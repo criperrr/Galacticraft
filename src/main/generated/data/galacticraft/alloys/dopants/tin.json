@@ -1,0 +1,16 @@
+{
+  "allowed_bases": [
+    "copper",
+    "lead",
+    "titanium",
+    "niobium"
+  ],
+  "id": "tin",
+  "integrity_delta": 0.15,
+  "items": [
+    "galacticraft:tin_ingot"
+  ],
+  "metallic": true,
+  "pressure_delta": 0.15,
+  "thermal_delta_k": 60.0
+}

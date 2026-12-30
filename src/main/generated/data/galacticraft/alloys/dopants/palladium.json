@@ -1,0 +1,19 @@
+{
+  "acid_delta": 0.6,
+  "allowed_bases": [
+    "titanium",
+    "niobium",
+    "desh",
+    "lonsdaleite",
+    "superionic_ice"
+  ],
+  "chamber_bonus_delta": 0.05,
+  "id": "palladium",
+  "items": [
+    "galacticraft:palladium_ingot"
+  ],
+  "metallic": true,
+  "radiation_delta_sv_h": 0.5,
+  "requires_vacuum_all": true,
+  "thermal_delta_k": 360.0
+}

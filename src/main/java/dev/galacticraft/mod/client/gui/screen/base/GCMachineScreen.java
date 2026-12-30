@@ -103,8 +103,14 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
     protected static final int MNT_DRAWER_WIDTH = 104;
     protected static final int MNT_DRAWER_HEIGHT = 126;
     protected static final int FLOORPLAN_DRAWER_WIDTH = 108;
-    protected static final int FLOORPLAN_DRAWER_HEIGHT = 118;
+    protected static final int FLOORPLAN_DRAWER_HEIGHT = 136;
     private boolean floorPlanIoDrawerOpen = false;
+
+    private static int computeFloorPlanCellSize(IndustrialMultiblockBlueprint blueprint) {
+        int byWidth = (FLOORPLAN_DRAWER_WIDTH - 22) / Math.max(1, blueprint.sizeX());
+        int byDepth = 38 / Math.max(1, blueprint.sizeZ());
+        return Math.min(16, Math.max(10, Math.min(byWidth, byDepth)));
+    }
 
     // Exact MachineLib internal control positions so checkConfigurationPanelClick and handleSlotHighlight match 1:1
     private static final int REDSTONE_IGNORE_X = 14;
@@ -1052,7 +1058,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.io_floorplan.title"),
                 x + 18, y + 6, GCGuiTheme.TEXT_PRIMARY, 0.78F, 0, FLOORPLAN_DRAWER_WIDTH - 22);
 
-        int cellSize = Math.min(18, Math.max(12, (FLOORPLAN_DRAWER_WIDTH - 22) / Math.max(1, blueprint.sizeX())));
+        int cellSize = computeFloorPlanCellSize(blueprint);
         int gridW = blueprint.sizeX() * cellSize;
         int gridH = blueprint.sizeZ() * cellSize;
         int oledX = x + 6;
@@ -1229,7 +1235,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                     return true;
                 }
                 if (mouseIn(mouseX, mouseY, rightX, fpY, FLOORPLAN_DRAWER_WIDTH, FLOORPLAN_DRAWER_HEIGHT)) {
-                    int cellSize = Math.min(18, Math.max(12, (FLOORPLAN_DRAWER_WIDTH - 22) / Math.max(1, multiblockBp.sizeX())));
+                    int cellSize = computeFloorPlanCellSize(multiblockBp);
                     int gridW = multiblockBp.sizeX() * cellSize;
                     int gridH = multiblockBp.sizeZ() * cellSize;
                     int oledX = rightX + 6;
@@ -1351,7 +1357,7 @@ public abstract class GCMachineScreen<Machine extends MachineBlockEntity, Menu e
                     return;
                 }
             } else if (mouseIn(mouseX, mouseY, rightX, fpY, FLOORPLAN_DRAWER_WIDTH, FLOORPLAN_DRAWER_HEIGHT)) {
-                int cellSize = Math.min(18, Math.max(12, (FLOORPLAN_DRAWER_WIDTH - 22) / Math.max(1, multiblockBp.sizeX())));
+                int cellSize = computeFloorPlanCellSize(multiblockBp);
                 int gridW = multiblockBp.sizeX() * cellSize;
                 int gridH = multiblockBp.sizeZ() * cellSize;
                 int oledX = rightX + 6;

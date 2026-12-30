@@ -24,9 +24,14 @@ package dev.galacticraft.mod.compat.waila;
 
 import dev.galacticraft.mod.compat.waila.provider.CannedFoodProvider;
 import dev.galacticraft.mod.compat.waila.provider.FlagNameProvider;
+import dev.galacticraft.mod.compat.waila.provider.IndustrialMultiblockWailaProvider;
 import dev.galacticraft.mod.compat.waila.provider.OxygenLevelProvider;
 import dev.galacticraft.mod.content.block.decoration.CannedFoodBlock;
 import dev.galacticraft.mod.content.block.decoration.FlagBlock;
+import dev.galacticraft.mod.content.block.machine.AbstractIndustrialMultiblockBlock;
+import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
+import dev.galacticraft.mod.content.block.machine.IndustrialRollingPressBlock;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockProxyBlock;
 import mcp.mobius.waila.api.IClientRegistrar;
 import mcp.mobius.waila.api.IWailaClientPlugin;
 import net.minecraft.world.entity.LivingEntity;
@@ -37,6 +42,13 @@ public class GalacticraftWailaClientPlugin implements IWailaClientPlugin {
     @SuppressWarnings("UnstableApiUsage")
     public void register(IClientRegistrar registrar) {
         registrar.redirect(FlagNameProvider.INSTANCE, FlagBlock.class);
+        registrar.redirect(IndustrialMultiblockWailaProvider.INSTANCE, IndustrialMultiblockProxyBlock.class);
+        registrar.redirect(IndustrialMultiblockWailaProvider.INSTANCE, IndustrialRollingPressBlock.class);
+        registrar.icon(IndustrialMultiblockWailaProvider.INSTANCE, AbstractIndustrialMultiblockBlock.class, 1050);
+        registrar.icon(IndustrialMultiblockWailaProvider.INSTANCE, IndustrialArcFurnaceBlock.class, 1050);
+        registrar.body(IndustrialMultiblockWailaProvider.INSTANCE, AbstractIndustrialMultiblockBlock.class, 1050);
+        registrar.body(IndustrialMultiblockWailaProvider.INSTANCE, IndustrialArcFurnaceBlock.class, 1050);
+        registrar.body(IndustrialMultiblockWailaProvider.INSTANCE, IndustrialRollingPressBlock.class, 1050);
         registrar.body(OxygenLevelProvider.INSTANCE, LivingEntity.class, 1050);
         registrar.icon(CannedFoodProvider.INSTANCE, CannedFoodBlock.class, 1050);
         registrar.body(CannedFoodProvider.INSTANCE, CannedFoodBlock.class, 1050);

@@ -44,8 +44,24 @@ public record RocketPartStats(
         double dryWeightKg,
         long fuelCapacityDroplets,
         double pressureToleranceAtm,
-        double thermalToleranceKelvin
+        double thermalToleranceKelvin,
+        double radiationShieldSvPerHour,
+        double acidResistance,
+        double micrometeoriteResistance
 ) {
+    /**
+     * Backward-compatible 5-argument constructor defaulting environmental alloy pillars to {@code 0.0}.
+     */
+    public RocketPartStats(
+            double thrustKn,
+            double dryWeightKg,
+            long fuelCapacityDroplets,
+            double pressureToleranceAtm,
+            double thermalToleranceKelvin
+    ) {
+        this(thrustKn, dryWeightKg, fuelCapacityDroplets, pressureToleranceAtm, thermalToleranceKelvin, 0.0, 0.0, 0.0);
+    }
+
     /**
      * Compact canonical constructor enforcing defensive non-negative physical bounds and NaN sanitization.
      */
@@ -55,6 +71,9 @@ public record RocketPartStats(
         fuelCapacityDroplets = Math.max(0L, fuelCapacityDroplets);
         pressureToleranceAtm = Double.isNaN(pressureToleranceAtm) ? 0.0 : Math.max(0.0, pressureToleranceAtm);
         thermalToleranceKelvin = Double.isNaN(thermalToleranceKelvin) ? 0.0 : Math.max(0.0, thermalToleranceKelvin);
+        radiationShieldSvPerHour = Double.isNaN(radiationShieldSvPerHour) ? 0.0 : Math.max(0.0, radiationShieldSvPerHour);
+        acidResistance = Double.isNaN(acidResistance) ? 0.0 : Math.max(0.0, Math.min(1.0, acidResistance));
+        micrometeoriteResistance = Double.isNaN(micrometeoriteResistance) ? 0.0 : Math.max(0.0, Math.min(1.0, micrometeoriteResistance));
     }
 
     /**
@@ -71,21 +90,41 @@ public record RocketPartStats(
             Codec.DOUBLE.fieldOf("dry_weight_kg").forGetter(RocketPartStats::dryWeightKg),
             Codec.LONG.fieldOf("fuel_capacity_droplets").forGetter(RocketPartStats::fuelCapacityDroplets),
             Codec.DOUBLE.fieldOf("pressure_tolerance_atm").forGetter(RocketPartStats::pressureToleranceAtm),
-            Codec.DOUBLE.fieldOf("thermal_tolerance_kelvin").forGetter(RocketPartStats::thermalToleranceKelvin)
+            Codec.DOUBLE.fieldOf("thermal_tolerance_kelvin").forGetter(RocketPartStats::thermalToleranceKelvin),
+            Codec.DOUBLE.optionalFieldOf("radiation_shield_sv_h", 0.0).forGetter(RocketPartStats::radiationShieldSvPerHour),
+            Codec.DOUBLE.optionalFieldOf("acid_resistance", 0.0).forGetter(RocketPartStats::acidResistance),
+            Codec.DOUBLE.optionalFieldOf("micrometeorite_resistance", 0.0).forGetter(RocketPartStats::micrometeoriteResistance)
     ).apply(instance, RocketPartStats::new));
 
     /**
-     * High-performance network binary stream codec.
-     * Serializes doubles as 64-bit IEEE floats and fuel droplets as compact VarLongs.
+     * High-performance symmetric network binary stream codec.
      */
-    public static final StreamCodec<ByteBuf, RocketPartStats> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.DOUBLE, RocketPartStats::thrustKn,
-            ByteBufCodecs.DOUBLE, RocketPartStats::dryWeightKg,
-            ByteBufCodecs.VAR_LONG, RocketPartStats::fuelCapacityDroplets,
-            ByteBufCodecs.DOUBLE, RocketPartStats::pressureToleranceAtm,
-            ByteBufCodecs.DOUBLE, RocketPartStats::thermalToleranceKelvin,
-            RocketPartStats::new
-    );
+    public static final StreamCodec<ByteBuf, RocketPartStats> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public @NotNull RocketPartStats decode(@NotNull ByteBuf buf) {
+            double thrust = ByteBufCodecs.DOUBLE.decode(buf);
+            double dryWeight = ByteBufCodecs.DOUBLE.decode(buf);
+            long fuel = ByteBufCodecs.VAR_LONG.decode(buf);
+            double pressure = ByteBufCodecs.DOUBLE.decode(buf);
+            double thermal = ByteBufCodecs.DOUBLE.decode(buf);
+            double rad = ByteBufCodecs.DOUBLE.decode(buf);
+            double acid = ByteBufCodecs.DOUBLE.decode(buf);
+            double micro = ByteBufCodecs.DOUBLE.decode(buf);
+            return new RocketPartStats(thrust, dryWeight, fuel, pressure, thermal, rad, acid, micro);
+        }
+
+        @Override
+        public void encode(@NotNull ByteBuf buf, @NotNull RocketPartStats value) {
+            ByteBufCodecs.DOUBLE.encode(buf, value.thrustKn());
+            ByteBufCodecs.DOUBLE.encode(buf, value.dryWeightKg());
+            ByteBufCodecs.VAR_LONG.encode(buf, value.fuelCapacityDroplets());
+            ByteBufCodecs.DOUBLE.encode(buf, value.pressureToleranceAtm());
+            ByteBufCodecs.DOUBLE.encode(buf, value.thermalToleranceKelvin());
+            ByteBufCodecs.DOUBLE.encode(buf, value.radiationShieldSvPerHour());
+            ByteBufCodecs.DOUBLE.encode(buf, value.acidResistance());
+            ByteBufCodecs.DOUBLE.encode(buf, value.micrometeoriteResistance());
+        }
+    };
 
     @Contract("-> new")
     public static @NotNull Builder builder() {
@@ -93,23 +132,27 @@ public record RocketPartStats(
     }
 
     public @NotNull RocketPartStats withThrust(double thrustKn) {
-        return new RocketPartStats(thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin);
+        return new RocketPartStats(thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin, this.radiationShieldSvPerHour, this.acidResistance, this.micrometeoriteResistance);
     }
 
     public @NotNull RocketPartStats withDryWeight(double dryWeightKg) {
-        return new RocketPartStats(this.thrustKn, dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin);
+        return new RocketPartStats(this.thrustKn, dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin, this.radiationShieldSvPerHour, this.acidResistance, this.micrometeoriteResistance);
     }
 
     public @NotNull RocketPartStats withFuelCapacity(long fuelCapacityDroplets) {
-        return new RocketPartStats(this.thrustKn, this.dryWeightKg, fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin);
+        return new RocketPartStats(this.thrustKn, this.dryWeightKg, fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin, this.radiationShieldSvPerHour, this.acidResistance, this.micrometeoriteResistance);
     }
 
     public @NotNull RocketPartStats withPressureTolerance(double pressureToleranceAtm) {
-        return new RocketPartStats(this.thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, pressureToleranceAtm, this.thermalToleranceKelvin);
+        return new RocketPartStats(this.thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, pressureToleranceAtm, this.thermalToleranceKelvin, this.radiationShieldSvPerHour, this.acidResistance, this.micrometeoriteResistance);
     }
 
     public @NotNull RocketPartStats withThermalTolerance(double thermalToleranceKelvin) {
-        return new RocketPartStats(this.thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, thermalToleranceKelvin);
+        return new RocketPartStats(this.thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, thermalToleranceKelvin, this.radiationShieldSvPerHour, this.acidResistance, this.micrometeoriteResistance);
+    }
+
+    public @NotNull RocketPartStats withEnvironmentalProtection(double radiationSvH, double acidRes, double microRes) {
+        return new RocketPartStats(this.thrustKn, this.dryWeightKg, this.fuelCapacityDroplets, this.pressureToleranceAtm, this.thermalToleranceKelvin, radiationSvH, acidRes, microRes);
     }
 
     /**
@@ -121,6 +164,9 @@ public record RocketPartStats(
         private long fuelCapacityDroplets = 0L;
         private double pressureToleranceAtm = 1.0;
         private double thermalToleranceKelvin = 300.0;
+        private double radiationShieldSvPerHour = 0.0;
+        private double acidResistance = 0.0;
+        private double micrometeoriteResistance = 0.0;
 
         private Builder() {}
 
@@ -158,13 +204,31 @@ public record RocketPartStats(
             return this;
         }
 
+        public Builder radiationShield(double radiationShieldSvPerHour) {
+            this.radiationShieldSvPerHour = radiationShieldSvPerHour;
+            return this;
+        }
+
+        public Builder acidResistance(double acidResistance) {
+            this.acidResistance = acidResistance;
+            return this;
+        }
+
+        public Builder micrometeoriteResistance(double micrometeoriteResistance) {
+            this.micrometeoriteResistance = micrometeoriteResistance;
+            return this;
+        }
+
         public RocketPartStats build() {
             return new RocketPartStats(
                     this.thrustKn,
                     this.dryWeightKg,
                     this.fuelCapacityDroplets,
                     this.pressureToleranceAtm,
-                    this.thermalToleranceKelvin
+                    this.thermalToleranceKelvin,
+                    this.radiationShieldSvPerHour,
+                    this.acidResistance,
+                    this.micrometeoriteResistance
             );
         }
     }
