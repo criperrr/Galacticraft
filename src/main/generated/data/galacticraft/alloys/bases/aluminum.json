@@ -1,0 +1,13 @@
+{
+  "formulated_ingot": "galacticraft:aluminum_ingot",
+  "id": "aluminum",
+  "input_item": "galacticraft:aluminum_ingot",
+  "integrity_multiplier": 0.95,
+  "mass_modifier": -0.32,
+  "pressure_multiplier": 0.85,
+  "radiation_shield_sv_h": 0.15,
+  "rgb_color": 14213868,
+  "rolled_plate": "galacticraft:compressed_aluminum",
+  "thermal_bonus_k": -120.0,
+  "tier": 1
+}

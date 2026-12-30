@@ -1,0 +1,12 @@
+{
+  "base_metal": "carbon_composite",
+  "dopants": [
+    "carbon",
+    "silicon",
+    "olivine"
+  ],
+  "id": "copv_composite",
+  "override_output_ingot": "galacticraft:carbon_fiber_plate",
+  "tier_badge": "T2",
+  "translation_key": "alloy.galacticraft.canonical.copv_composite"
+}

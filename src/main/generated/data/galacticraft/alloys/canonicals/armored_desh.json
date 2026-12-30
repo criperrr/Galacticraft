@@ -1,0 +1,10 @@
+{
+  "base_metal": "desh",
+  "dopants": [
+    "lead",
+    "gold"
+  ],
+  "id": "armored_desh",
+  "tier_badge": "T2",
+  "translation_key": "alloy.galacticraft.canonical.armored_desh"
+}

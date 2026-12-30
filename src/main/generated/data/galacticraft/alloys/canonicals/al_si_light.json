@@ -1,0 +1,8 @@
+{
+  "base_metal": "aluminum",
+  "dopants": [
+    "silicon"
+  ],
+  "id": "al_si_light",
+  "translation_key": "alloy.galacticraft.canonical.al_si_light"
+}

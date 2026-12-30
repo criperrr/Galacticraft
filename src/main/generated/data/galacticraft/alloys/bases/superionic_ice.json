@@ -1,0 +1,19 @@
+{
+  "acid_resistance": 0.7,
+  "chamber_bonus": 0.08,
+  "formulated_ingot": "galacticraft:superionic_ice_crystal",
+  "id": "superionic_ice",
+  "input_item": "galacticraft:superionic_ice_crystal",
+  "integrity_multiplier": 2.1,
+  "mass_modifier": -0.18,
+  "micrometeorite_resistance": 0.5,
+  "pressure_multiplier": 2.8,
+  "radiation_shield_sv_h": 1.6,
+  "requires_formulated_for_rockets": true,
+  "requires_vacuum_infuser": true,
+  "rgb_color": 6217983,
+  "rolled_plate": "galacticraft:superionic_ice_crystal",
+  "thermal_bonus_k": 1800.0,
+  "thermal_wear_multiplier": 0.5,
+  "tier": 4
+}

@@ -1,0 +1,9 @@
+{
+  "base_metal": "copper",
+  "dopants": [
+    "tin"
+  ],
+  "id": "naval_bronze",
+  "override_output_ingot": "galacticraft:bronze_ingot",
+  "translation_key": "alloy.galacticraft.canonical.naval_bronze"
+}

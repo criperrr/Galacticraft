@@ -1,0 +1,22 @@
+{
+  "allowed_bases": [
+    "iron",
+    "meteoric_iron",
+    "desh",
+    "titanium",
+    "niobium"
+  ],
+  "blocked_bases": [
+    "aluminum",
+    "copper",
+    "magnesium",
+    "lead"
+  ],
+  "id": "olivine",
+  "integrity_delta": -0.06,
+  "items": [
+    "galacticraft:olivine_shard"
+  ],
+  "mass_delta": 0.12,
+  "thermal_delta_k": 340.0
+}

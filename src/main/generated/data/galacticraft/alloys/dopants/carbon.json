@@ -1,0 +1,23 @@
+{
+  "allowed_bases": [
+    "iron",
+    "meteoric_iron",
+    "desh",
+    "titanium"
+  ],
+  "blocked_bases": [
+    "aluminum",
+    "copper",
+    "magnesium",
+    "lead"
+  ],
+  "id": "carbon",
+  "integrity_delta": 0.12,
+  "items": [
+    "minecraft:coal",
+    "minecraft:charcoal",
+    "galacticraft:carbon_fragments"
+  ],
+  "mass_delta": 0.08,
+  "pressure_delta": 0.16
+}

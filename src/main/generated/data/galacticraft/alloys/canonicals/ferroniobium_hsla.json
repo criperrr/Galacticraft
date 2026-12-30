@@ -1,0 +1,11 @@
+{
+  "base_metal": "iron",
+  "dopants": [
+    "niobium_oxide",
+    "niobium"
+  ],
+  "id": "ferroniobium_hsla",
+  "override_output_ingot": "galacticraft:ferroniobium_ingot",
+  "tier_badge": "T2",
+  "translation_key": "alloy.galacticraft.canonical.ferroniobium_hsla"
+}

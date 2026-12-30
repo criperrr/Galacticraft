@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_compressed_desh": {
+    "has_lead_ingot": {
       "conditions": {
         "items": [
           {
-            "items": "galacticraft:compressed_desh"
+            "items": "#c:ingots/lead"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "galacticraft:composite_autoclave"
+        "recipe": "galacticraft:compressed_lead"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_compressed_desh"
+      "has_lead_ingot"
     ]
   ],
   "rewards": {
     "recipes": [
-      "galacticraft:composite_autoclave"
+      "galacticraft:compressed_lead"
     ]
   }
 }

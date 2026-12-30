@@ -1,0 +1,37 @@
+{
+  "icon_item": "galacticraft:industrial_rolling_press",
+  "id": "galacticraft:machines/industrial_rolling_press",
+  "order": 20,
+  "pages": [
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.rolling_press.body1",
+      "callout": "manual.galacticraft.entry.rolling_press.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.rolling_press.h1",
+      "link_entries": [
+        "galacticraft:industrial_arc_furnace_3d"
+      ],
+      "showcase_items": [
+        "galacticraft:industrial_rolling_press",
+        "galacticraft:steel_ingot",
+        "galacticraft:compressed_steel"
+      ]
+    },
+    {
+      "type": "crafting",
+      "caption": "manual.galacticraft.entry.rolling_press.recipe_cap",
+      "recipe_id": "galacticraft:industrial_rolling_press",
+      "title": "manual.galacticraft.entry.rolling_press.recipe"
+    }
+  ],
+  "related_items": [
+    "galacticraft:industrial_rolling_press",
+    "galacticraft:steel_ingot",
+    "galacticraft:bronze_ingot",
+    "galacticraft:compressed_steel",
+    "galacticraft:compressed_lead"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.rolling_press.title"
+}

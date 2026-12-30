@@ -1,0 +1,9 @@
+{
+  "base_metal": "iron",
+  "dopants": [
+    "carbon"
+  ],
+  "id": "carbon_steel",
+  "override_output_ingot": "galacticraft:steel_ingot",
+  "translation_key": "alloy.galacticraft.canonical.carbon_steel"
+}

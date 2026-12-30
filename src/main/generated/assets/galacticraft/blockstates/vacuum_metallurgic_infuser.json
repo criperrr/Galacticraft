@@ -1,35 +1,33 @@
 {
   "variants": {
-    "active=false,facing=east": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser",
+    "assembling=false,facing=east": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser",
       "y": 90
     },
-    "active=false,facing=north": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser",
-      "y": 0
+    "assembling=false,facing=north": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser"
     },
-    "active=false,facing=south": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser",
+    "assembling=false,facing=south": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser",
       "y": 180
     },
-    "active=false,facing=west": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser",
+    "assembling=false,facing=west": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser",
       "y": 270
     },
-    "active=true,facing=east": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser_active",
+    "assembling=true,facing=east": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser_assembling",
       "y": 90
     },
-    "active=true,facing=north": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser_active",
-      "y": 0
+    "assembling=true,facing=north": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser_assembling"
     },
-    "active=true,facing=south": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser_active",
+    "assembling=true,facing=south": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser_assembling",
       "y": 180
     },
-    "active=true,facing=west": {
-      "model": "galacticraft:block/machine_v4/vacuum_metallurgic_infuser_active",
+    "assembling=true,facing=west": {
+      "model": "galacticraft:block/machine_v5/vacuum_metallurgic_infuser_assembling",
       "y": 270
     }
   }

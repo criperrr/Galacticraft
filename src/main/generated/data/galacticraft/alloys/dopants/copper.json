@@ -1,0 +1,16 @@
+{
+  "allowed_bases": [
+    "aluminum",
+    "lead",
+    "desh",
+    "titanium"
+  ],
+  "id": "copper",
+  "items": [
+    "minecraft:copper_ingot"
+  ],
+  "mass_delta": 0.1,
+  "metallic": true,
+  "pressure_delta": 0.12,
+  "thermal_delta_k": 140.0
+}

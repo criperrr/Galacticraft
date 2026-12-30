@@ -1,0 +1,15 @@
+{
+  "acid_resistance": 0.85,
+  "formulated_ingot": "galacticraft:lead_ingot",
+  "id": "lead",
+  "input_item": "galacticraft:lead_ingot",
+  "integrity_multiplier": 1.2,
+  "mass_modifier": 0.65,
+  "micrometeorite_resistance": 0.3,
+  "pressure_multiplier": 1.15,
+  "radiation_shield_sv_h": 1.4,
+  "rgb_color": 6055032,
+  "rolled_plate": "galacticraft:compressed_lead",
+  "thermal_bonus_k": 40.0,
+  "tier": 3
+}

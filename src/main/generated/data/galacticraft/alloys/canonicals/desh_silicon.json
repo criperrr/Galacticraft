@@ -1,0 +1,10 @@
+{
+  "base_metal": "desh",
+  "dopants": [
+    "silicon",
+    "aluminum"
+  ],
+  "id": "desh_silicon",
+  "tier_badge": "T2",
+  "translation_key": "alloy.galacticraft.canonical.desh_silicon"
+}

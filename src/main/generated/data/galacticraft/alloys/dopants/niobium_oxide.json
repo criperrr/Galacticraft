@@ -1,0 +1,26 @@
+{
+  "allowed_bases": [
+    "iron",
+    "desh",
+    "titanium",
+    "niobium",
+    "palladium"
+  ],
+  "arc_furnace_allowed_bases": [
+    "iron"
+  ],
+  "blocked_bases": [
+    "aluminum",
+    "copper",
+    "lead",
+    "magnesium"
+  ],
+  "chamber_bonus_delta": 0.03,
+  "id": "niobium_oxide",
+  "items": [
+    "galacticraft:niobium_oxide"
+  ],
+  "pressure_delta": 0.18,
+  "requires_vacuum_all": true,
+  "thermal_delta_k": 280.0
+}

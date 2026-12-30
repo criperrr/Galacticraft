@@ -1,0 +1,10 @@
+{
+  "base_metal": "meteoric_iron",
+  "dopants": [
+    "carbon",
+    "olivine"
+  ],
+  "id": "meteoric_steel",
+  "tier_badge": "T1.5",
+  "translation_key": "alloy.galacticraft.canonical.meteoric_steel"
+}

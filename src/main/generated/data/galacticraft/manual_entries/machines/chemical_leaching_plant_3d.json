@@ -1,0 +1,55 @@
+{
+  "era": 3,
+  "icon_item": "galacticraft:chemistry_core",
+  "id": "galacticraft:machines/chemical_leaching_plant_3d",
+  "order": 16,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "blueprint_id": "galacticraft:chemical_leaching_plant",
+      "caption": "manual.galacticraft.entry.chemical_leaching.caption",
+      "layers": [
+        [
+          "IKI",
+          "IHI"
+        ],
+        [
+          "GGC",
+          "GHC"
+        ]
+      ],
+      "palette": {
+        "C": "galacticraft:aerospace_chassis",
+        "G": "galacticraft:reinforced_chamber_glass",
+        "H": "galacticraft:heavy_engineering_block",
+        "I": "galacticraft:universal_io_port",
+        "K": "galacticraft:chemistry_core"
+      },
+      "title": "manual.galacticraft.entry.chemical_leaching.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.chemical_leaching.body1",
+      "callout": "manual.galacticraft.entry.chemical_leaching.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.chemical_leaching.h1",
+      "link_entries": [
+        "galacticraft:machines/venus_acid_leaching"
+      ],
+      "showcase_items": [
+        "galacticraft:chemistry_core",
+        "galacticraft:sulfuric_acid_bucket",
+        "galacticraft:niobium_oxide"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:chemistry_core",
+    "galacticraft:reinforced_chamber_glass",
+    "galacticraft:heavy_engineering_block",
+    "galacticraft:universal_io_port",
+    "galacticraft:sulfuric_acid_bucket"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.chemical_leaching.title"
+}

@@ -11,7 +11,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "galacticraft:vacuum_metallurgic_infuser"
+          "name": "galacticraft:industrial_rolling_press"
         }
       ],
       "rolls": 1.0

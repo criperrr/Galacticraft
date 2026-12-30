@@ -1,0 +1,19 @@
+{
+  "acid_resistance": 0.95,
+  "chamber_bonus": 0.07,
+  "formulated_ingot": "galacticraft:palladium_ingot",
+  "id": "palladium",
+  "input_item": "galacticraft:palladium_ingot",
+  "integrity_multiplier": 1.85,
+  "mass_modifier": 0.22,
+  "micrometeorite_resistance": 0.35,
+  "pressure_multiplier": 2.25,
+  "radiation_shield_sv_h": 0.9,
+  "requires_formulated_for_rockets": true,
+  "requires_vacuum_infuser": true,
+  "rgb_color": 15127976,
+  "rolled_plate": "galacticraft:compressed_palladium",
+  "thermal_bonus_k": 1100.0,
+  "thermal_wear_multiplier": 0.75,
+  "tier": 3
+}

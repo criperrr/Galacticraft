@@ -1,0 +1,9 @@
+{
+  "base_metal": "niobium",
+  "dopants": [
+    "titanium"
+  ],
+  "id": "niobium_c103",
+  "tier_badge": "T3",
+  "translation_key": "alloy.galacticraft.canonical.niobium_c103"
+}

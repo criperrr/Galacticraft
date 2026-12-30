@@ -1,0 +1,17 @@
+{
+  "capacity_bonus": 0.2,
+  "formulated_ingot": "galacticraft:carbon_fiber_plate",
+  "id": "carbon_composite",
+  "input_item": "galacticraft:carbon_fragments",
+  "integrity_multiplier": 1.15,
+  "mass_modifier": -0.52,
+  "micrometeorite_resistance": 0.1,
+  "pressure_multiplier": 2.2,
+  "radiation_shield_sv_h": 0.1,
+  "requires_autoclave": true,
+  "requires_formulated_for_rockets": true,
+  "rgb_color": 3817287,
+  "rolled_plate": "galacticraft:carbon_fiber_plate",
+  "thermal_bonus_k": -220.0,
+  "tier": 2
+}

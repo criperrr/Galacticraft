@@ -1,0 +1,20 @@
+{
+  "acid_delta": 0.45,
+  "allowed_bases": [
+    "copper",
+    "desh",
+    "titanium",
+    "niobium",
+    "palladium",
+    "lonsdaleite",
+    "superionic_ice"
+  ],
+  "id": "gold",
+  "items": [
+    "minecraft:gold_ingot"
+  ],
+  "mass_delta": 0.22,
+  "metallic": true,
+  "radiation_delta_sv_h": 0.6,
+  "thermal_delta_k": 180.0
+}

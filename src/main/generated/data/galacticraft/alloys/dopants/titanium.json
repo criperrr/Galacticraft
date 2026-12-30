@@ -1,0 +1,19 @@
+{
+  "acid_delta": 0.2,
+  "allowed_bases": [
+    "desh",
+    "niobium",
+    "palladium",
+    "iron",
+    "aluminum",
+    "lonsdaleite",
+    "superionic_ice"
+  ],
+  "id": "titanium",
+  "items": [
+    "galacticraft:titanium_ingot"
+  ],
+  "metallic": true,
+  "pressure_delta": 0.25,
+  "thermal_delta_k": 260.0
+}

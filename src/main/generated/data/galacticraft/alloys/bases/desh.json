@@ -1,0 +1,16 @@
+{
+  "acid_resistance": 0.25,
+  "formulated_ingot": "galacticraft:desh_ingot",
+  "id": "desh",
+  "input_item": "galacticraft:desh_ingot",
+  "integrity_multiplier": 1.45,
+  "mass_modifier": -0.14,
+  "micrometeorite_resistance": 0.35,
+  "pressure_multiplier": 1.65,
+  "radiation_shield_sv_h": 0.4,
+  "requires_formulated_for_rockets": true,
+  "rgb_color": 12868157,
+  "rolled_plate": "galacticraft:compressed_desh",
+  "thermal_bonus_k": 460.0,
+  "tier": 2
+}

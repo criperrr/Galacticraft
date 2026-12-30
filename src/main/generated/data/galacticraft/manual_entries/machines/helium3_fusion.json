@@ -11,7 +11,7 @@
       "steps": [
         {
           "detail": "manual.galacticraft.flow.he3.d1",
-          "icon": "galacticraft:regolith_thermal_desorber",
+          "icon": "galacticraft:metallurgy_core",
           "title": "manual.galacticraft.flow.he3.s1"
         },
         {
@@ -37,7 +37,7 @@
     }
   ],
   "related_items": [
-    "galacticraft:regolith_thermal_desorber",
+    "galacticraft:metallurgy_core",
     "galacticraft:isotopic_centrifuge",
     "galacticraft:helium3_cell",
     "galacticraft:helium3_fusion_cell",

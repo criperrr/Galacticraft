@@ -1,0 +1,15 @@
+{
+  "acid_resistance": 0.1,
+  "formulated_ingot": "galacticraft:steel_ingot",
+  "id": "iron",
+  "input_item": "minecraft:iron_ingot",
+  "integrity_multiplier": 1.25,
+  "mass_modifier": 0.28,
+  "micrometeorite_resistance": 0.25,
+  "pressure_multiplier": 1.3,
+  "radiation_shield_sv_h": 0.25,
+  "rgb_color": 9082270,
+  "rolled_plate": "galacticraft:compressed_steel",
+  "thermal_bonus_k": 220.0,
+  "tier": 1
+}

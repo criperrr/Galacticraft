@@ -1,0 +1,8 @@
+{
+  "base_metal": "aluminum",
+  "dopants": [
+    "copper"
+  ],
+  "id": "duralumin",
+  "translation_key": "alloy.galacticraft.canonical.duralumin"
+}

@@ -1,0 +1,21 @@
+{
+  "acid_delta": 0.55,
+  "allowed_bases": [
+    "iron",
+    "copper",
+    "desh",
+    "titanium"
+  ],
+  "blocked_bases": [
+    "aluminum",
+    "magnesium",
+    "niobium"
+  ],
+  "id": "lead",
+  "items": [
+    "galacticraft:lead_ingot"
+  ],
+  "mass_delta": 0.28,
+  "metallic": true,
+  "radiation_delta_sv_h": 0.85
+}

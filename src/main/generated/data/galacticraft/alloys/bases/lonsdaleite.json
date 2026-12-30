@@ -1,0 +1,19 @@
+{
+  "acid_resistance": 1.0,
+  "chamber_bonus": 0.06,
+  "formulated_ingot": "galacticraft:lonsdaleite_gem",
+  "id": "lonsdaleite",
+  "input_item": "galacticraft:lonsdaleite_gem",
+  "integrity_multiplier": 2.4,
+  "mass_modifier": 0.1,
+  "micrometeorite_resistance": 0.95,
+  "pressure_multiplier": 3.2,
+  "radiation_shield_sv_h": 1.85,
+  "requires_formulated_for_rockets": true,
+  "requires_vacuum_infuser": true,
+  "rgb_color": 8382719,
+  "rolled_plate": "galacticraft:lonsdaleite_gem",
+  "thermal_bonus_k": 1650.0,
+  "thermal_wear_multiplier": 0.5,
+  "tier": 4
+}

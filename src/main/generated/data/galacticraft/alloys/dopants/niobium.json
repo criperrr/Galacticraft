@@ -1,0 +1,19 @@
+{
+  "allowed_bases": [
+    "iron",
+    "desh",
+    "titanium",
+    "palladium",
+    "lonsdaleite",
+    "superionic_ice"
+  ],
+  "chamber_bonus_delta": 0.04,
+  "id": "niobium",
+  "items": [
+    "galacticraft:niobium_ingot"
+  ],
+  "metallic": true,
+  "pressure_delta": 0.2,
+  "requires_vacuum_all": true,
+  "thermal_delta_k": 420.0
+}

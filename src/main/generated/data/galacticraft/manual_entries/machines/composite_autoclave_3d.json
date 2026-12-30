@@ -1,0 +1,51 @@
+{
+  "era": 2,
+  "icon_item": "galacticraft:carbon_fiber_plate",
+  "id": "galacticraft:machines/composite_autoclave_3d",
+  "order": 14,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "blueprint_id": "galacticraft:composite_autoclave",
+      "caption": "manual.galacticraft.entry.composite_autoclave.caption",
+      "layers": [
+        [
+          "IMI",
+          "IHI"
+        ],
+        [
+          "HGH",
+          "HHH"
+        ]
+      ],
+      "palette": {
+        "G": "galacticraft:reinforced_chamber_glass",
+        "H": "galacticraft:heavy_engineering_block",
+        "I": "galacticraft:universal_io_port",
+        "M": "galacticraft:metallurgy_core"
+      },
+      "title": "manual.galacticraft.entry.composite_autoclave.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.composite_autoclave.body1",
+      "callout": "manual.galacticraft.entry.composite_autoclave.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.composite_autoclave.h1",
+      "showcase_items": [
+        "galacticraft:carbon_fiber_plate",
+        "galacticraft:ablative_heat_tile",
+        "galacticraft:sofi_insulation"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:metallurgy_core",
+    "galacticraft:heavy_engineering_block",
+    "galacticraft:reinforced_chamber_glass",
+    "galacticraft:universal_io_port",
+    "galacticraft:carbon_fiber_plate"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.composite_autoclave.title"
+}

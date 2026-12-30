@@ -1,0 +1,15 @@
+{
+  "acid_resistance": 0.15,
+  "formulated_ingot": "galacticraft:meteoric_iron_ingot",
+  "id": "meteoric_iron",
+  "input_item": "galacticraft:meteoric_iron_ingot",
+  "integrity_multiplier": 1.55,
+  "mass_modifier": 0.34,
+  "micrometeorite_resistance": 0.75,
+  "pressure_multiplier": 1.45,
+  "radiation_shield_sv_h": 0.35,
+  "rgb_color": 7168859,
+  "rolled_plate": "galacticraft:compressed_meteoric_iron",
+  "thermal_bonus_k": 320.0,
+  "tier": 1
+}

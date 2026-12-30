@@ -1,6 +1,6 @@
 {
   "era": 4,
-  "icon_item": "galacticraft:chemical_leaching_plant",
+  "icon_item": "galacticraft:chemistry_core",
   "id": "galacticraft:machines/venus_acid_leaching",
   "lock_hint_key": "manual.galacticraft.hint.venus_leaching",
   "order": 60,
@@ -18,7 +18,7 @@
         {
           "color": -429290,
           "detail": "manual.galacticraft.flow.acid.d2",
-          "icon": "galacticraft:chemical_leaching_plant",
+          "icon": "galacticraft:chemistry_core",
           "title": "manual.galacticraft.flow.acid.s2"
         },
         {
@@ -32,7 +32,7 @@
     }
   ],
   "related_items": [
-    "galacticraft:chemical_leaching_plant",
+    "galacticraft:chemistry_core",
     "galacticraft:sulfuric_acid_bucket",
     "galacticraft:raw_niobium",
     "galacticraft:raw_titanium"
