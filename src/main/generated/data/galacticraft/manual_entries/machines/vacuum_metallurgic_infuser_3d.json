@@ -10,12 +10,16 @@
       "caption": "manual.galacticraft.entry.vacuum_infuser.caption",
       "layers": [
         [
-          "CMI",
-          "IHI"
+          "CI",
+          "II"
         ],
         [
-          "GGH",
-          "HGC"
+          "MG",
+          "GG"
+        ],
+        [
+          "HH",
+          "CC"
         ]
       ],
       "palette": {

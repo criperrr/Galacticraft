@@ -10,15 +10,18 @@
       "caption": "manual.galacticraft.entry.composite_autoclave.caption",
       "layers": [
         [
-          "IMI",
-          "IHI"
+          "HI",
+          "MI",
+          "II"
         ],
         [
-          "HGH",
-          "HHH"
+          "GG",
+          "HH",
+          "CC"
         ]
       ],
       "palette": {
+        "C": "galacticraft:aerospace_chassis",
         "G": "galacticraft:reinforced_chamber_glass",
         "H": "galacticraft:heavy_engineering_block",
         "I": "galacticraft:universal_io_port",

@@ -10,12 +10,12 @@
       "caption": "manual.galacticraft.entry.regolith_desorber.caption",
       "layers": [
         [
-          "HMI",
-          "ICI"
+          "HMCC",
+          "IHII"
         ],
         [
-          "HIG",
-          "HCI"
+          "IHHG",
+          "CCCI"
         ]
       ],
       "palette": {

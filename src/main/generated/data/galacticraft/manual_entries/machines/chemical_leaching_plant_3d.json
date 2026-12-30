@@ -10,12 +10,16 @@
       "caption": "manual.galacticraft.entry.chemical_leaching.caption",
       "layers": [
         [
-          "IKI",
+          "IHI",
           "IHI"
         ],
         [
-          "GGC",
-          "GHC"
+          "GKG",
+          "CGG"
+        ],
+        [
+          "CHH",
+          "CHC"
         ]
       ],
       "palette": {
