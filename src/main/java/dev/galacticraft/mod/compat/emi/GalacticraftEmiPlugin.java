@@ -104,13 +104,13 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
     public static final EmiStack ELECTRIC_ARC_FURNACE = EmiStack.of(GCBlocks.ELECTRIC_ARC_FURNACE);
     public static final EmiStack FOOD_CANNER = EmiStack.of(GCBlocks.FOOD_CANNER);
     public static final EmiStack COAL_GENERATOR = EmiStack.of(GCBlocks.COAL_GENERATOR);
-    public static final EmiStack REGOLITH_THERMAL_DESORBER = EmiStack.of(GCBlocks.REGOLITH_THERMAL_DESORBER);
+    public static final EmiStack REGOLITH_THERMAL_DESORBER = EmiStack.of(GCBlocks.METALLURGY_CORE);
     public static final EmiStack ISOTOPIC_CENTRIFUGE = EmiStack.of(GCBlocks.ISOTOPIC_CENTRIFUGE);
     public static final EmiStack HELIUM3_FUSION_REACTOR = EmiStack.of(GCBlocks.HELIUM3_FUSION_REACTOR);
     public static final EmiStack FUSION_CELL_SYNTHESIZER = EmiStack.of(GCBlocks.FUSION_CELL_SYNTHESIZER);
-    public static final EmiStack VACUUM_METALLURGIC_INFUSER = EmiStack.of(GCBlocks.VACUUM_METALLURGIC_INFUSER);
-    public static final EmiStack CHEMICAL_LEACHING_PLANT = EmiStack.of(GCBlocks.CHEMICAL_LEACHING_PLANT);
-    public static final EmiStack COMPOSITE_AUTOCLAVE = EmiStack.of(GCBlocks.COMPOSITE_AUTOCLAVE);
+    public static final EmiStack VACUUM_METALLURGIC_INFUSER = EmiStack.of(GCBlocks.METALLURGY_CORE);
+    public static final EmiStack CHEMICAL_LEACHING_PLANT = EmiStack.of(GCBlocks.CHEMISTRY_CORE);
+    public static final EmiStack COMPOSITE_AUTOCLAVE = EmiStack.of(GCBlocks.METALLURGY_CORE);
     public static final EmiStack ELECTROLYTIC_SEPARATOR = EmiStack.of(GCBlocks.ELECTROLYTIC_SEPARATOR);
     public static final EmiStack SABATIER_CHEMICAL_REACTOR = EmiStack.of(GCBlocks.SABATIER_CHEMICAL_REACTOR);
     public static final EmiStack GAS_COMPRESSOR = EmiStack.of(GCBlocks.GAS_COMPRESSOR);
@@ -239,6 +239,29 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         registry.setDefaultComparison(GCBlocks.ROCKET_PART_ADAPTER.asItem(), rocketPartComparison);
         registry.setDefaultComparison(GCBlocks.ROCKET_PART_PAYLOAD.asItem(), rocketPartComparison);
         registry.setDefaultComparison(GCBlocks.ROCKET_PART_UTILITY.asItem(), rocketPartComparison);
+
+        Comparison alloyComparison = Comparison.compareData(stack -> stack.get(GCDataComponents.ALLOY_FORMULATION));
+        for (var item : List.of(
+                GCItems.STEEL_INGOT, GCItems.BRONZE_INGOT, GCItems.ALUMINUM_INGOT, GCItems.METEORIC_IRON_INGOT,
+                GCItems.DESH_INGOT, GCItems.LEAD_INGOT, GCItems.TITANIUM_INGOT, GCItems.NIOBIUM_INGOT,
+                GCItems.FERRONIOBIUM_INGOT, GCItems.PALLADIUM_INGOT, GCItems.MAGNESIUM_INGOT,
+                GCItems.COMPRESSED_STEEL, GCItems.COMPRESSED_BRONZE, GCItems.COMPRESSED_ALUMINUM,
+                GCItems.COMPRESSED_METEORIC_IRON, GCItems.COMPRESSED_DESH, GCItems.COMPRESSED_LEAD,
+                GCItems.COMPRESSED_TITANIUM, GCItems.COMPRESSED_NIOBIUM, GCItems.COMPRESSED_FERRONIOBIUM,
+                GCItems.COMPRESSED_PALLADIUM, GCItems.COMPRESSED_MAGNESIUM, GCItems.CARBON_FIBER_PLATE
+        )) {
+            registry.setDefaultComparison(item, alloyComparison);
+        }
+        registry.addRecipe(new dev.emi.emi.api.recipe.EmiInfoRecipe(
+                List.of(
+                        EmiStack.of(GCBlocks.METALLURGY_CORE),
+                        EmiStack.of(GCBlocks.INDUSTRIAL_ROLLING_PRESS),
+                        EmiStack.of(GCItems.STEEL_INGOT),
+                        EmiStack.of(GCItems.BRONZE_INGOT)
+                ),
+                List.of(net.minecraft.network.chat.Component.translatable("jei.galacticraft.alloy_formulation_guide")),
+                Constant.id("alloy_formulation_guide")
+        ));
 
         registry.addRecipeHandler(GCMenuTypes.CIRCUIT_FABRICATOR,
                 new MachineRecipeHandler<>(

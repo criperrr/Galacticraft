@@ -176,6 +176,7 @@ public class GCItemTags {
     public static final TagKey<Item> DESH_PLATES = commonTag("plates/desh");
     public static final TagKey<Item> FERRONIOBIUM_PLATES = commonTag("plates/ferroniobium");
     public static final TagKey<Item> IRON_PLATES = commonTag("plates/iron");
+    public static final TagKey<Item> LEAD_PLATES = commonTag("plates/lead");
     public static final TagKey<Item> MAGNESIUM_PLATES = commonTag("plates/magnesium");
     public static final TagKey<Item> METEORIC_IRON_PLATES = commonTag("plates/meteoric_iron");
     public static final TagKey<Item> NIOBIUM_PLATES = commonTag("plates/niobium");

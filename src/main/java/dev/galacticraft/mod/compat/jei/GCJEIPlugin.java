@@ -132,6 +132,17 @@ public class GCJEIPlugin implements IModPlugin {
         registration.registerSubtypeInterpreter(GCBlocks.ROCKET_PART_ADAPTER.asItem(), ModularRocketPartSubtypeInterpreter.INSTANCE);
         registration.registerSubtypeInterpreter(GCBlocks.ROCKET_PART_PAYLOAD.asItem(), ModularRocketPartSubtypeInterpreter.INSTANCE);
         registration.registerSubtypeInterpreter(GCBlocks.ROCKET_PART_UTILITY.asItem(), ModularRocketPartSubtypeInterpreter.INSTANCE);
+        for (var item : List.of(
+                GCItems.STEEL_INGOT, GCItems.BRONZE_INGOT, GCItems.ALUMINUM_INGOT, GCItems.METEORIC_IRON_INGOT,
+                GCItems.DESH_INGOT, GCItems.LEAD_INGOT, GCItems.TITANIUM_INGOT, GCItems.NIOBIUM_INGOT,
+                GCItems.FERRONIOBIUM_INGOT, GCItems.PALLADIUM_INGOT, GCItems.MAGNESIUM_INGOT,
+                GCItems.COMPRESSED_STEEL, GCItems.COMPRESSED_BRONZE, GCItems.COMPRESSED_ALUMINUM,
+                GCItems.COMPRESSED_METEORIC_IRON, GCItems.COMPRESSED_DESH, GCItems.COMPRESSED_LEAD,
+                GCItems.COMPRESSED_TITANIUM, GCItems.COMPRESSED_NIOBIUM, GCItems.COMPRESSED_FERRONIOBIUM,
+                GCItems.COMPRESSED_PALLADIUM, GCItems.COMPRESSED_MAGNESIUM, GCItems.CARBON_FIBER_PLATE
+        )) {
+            registration.registerSubtypeInterpreter(item, dev.galacticraft.mod.compat.jei.subtypes.AlloyFormulationSubtypeInterpreter.INSTANCE);
+        }
     }
 
     @Override
@@ -190,13 +201,13 @@ public class GCJEIPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.COMPRESSOR), RecipeTypes.FUELING);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.COAL_GENERATOR), RecipeTypes.FUELING);
 
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.REGOLITH_THERMAL_DESORBER), GCJEIRecipeTypes.THERMAL_DESORPTION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.METALLURGY_CORE), GCJEIRecipeTypes.THERMAL_DESORPTION);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ISOTOPIC_CENTRIFUGE), GCJEIRecipeTypes.ISOTOPIC_CENTRIFUGE);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.HELIUM3_FUSION_REACTOR), GCJEIRecipeTypes.FUSION_REACTOR);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.FUSION_CELL_SYNTHESIZER), GCJEIRecipeTypes.FUSION_CELL_SYNTHESIS);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.VACUUM_METALLURGIC_INFUSER), GCJEIRecipeTypes.METALLURGIC_INFUSING);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMICAL_LEACHING_PLANT), GCJEIRecipeTypes.CHEMICAL_LEACHING);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.COMPOSITE_AUTOCLAVE), GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.METALLURGY_CORE), GCJEIRecipeTypes.METALLURGIC_INFUSING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMISTRY_CORE), GCJEIRecipeTypes.CHEMICAL_LEACHING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.METALLURGY_CORE), GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ELECTROLYTIC_SEPARATOR), GCJEIRecipeTypes.ELECTROLYTIC);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.SABATIER_CHEMICAL_REACTOR), GCJEIRecipeTypes.SABATIER);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.GAS_COMPRESSOR), GCJEIRecipeTypes.GAS_PRESSURIZATION);
@@ -316,6 +327,16 @@ public class GCJEIPlugin implements IModPlugin {
                 List.of(new ItemStack(GCBlocks.GAS_COMPRESSOR), new ItemStack(GCItems.EVA_RCS_TANK), new ItemStack(GCItems.NITROGEN_TANK)),
                 VanillaTypes.ITEM_STACK,
                 Component.translatable("jei.galacticraft.rcs_refill_info")
+        );
+        registration.addIngredientInfo(
+                List.of(
+                        new ItemStack(GCBlocks.METALLURGY_CORE),
+                        new ItemStack(GCBlocks.INDUSTRIAL_ROLLING_PRESS),
+                        new ItemStack(GCItems.STEEL_INGOT),
+                        new ItemStack(GCItems.BRONZE_INGOT)
+                ),
+                VanillaTypes.ITEM_STACK,
+                Component.translatable("jei.galacticraft.alloy_formulation_guide")
         );
     }
 

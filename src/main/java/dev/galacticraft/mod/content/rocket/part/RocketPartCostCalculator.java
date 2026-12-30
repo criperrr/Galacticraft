@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.content.rocket.part;
 
+import dev.galacticraft.api.alloy.AlloyPillars;
 import dev.galacticraft.api.rocket.part.data.PartIntegrity;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile.SlotRole;
@@ -31,7 +32,11 @@ import dev.galacticraft.api.rocket.part.data.RocketPartComposition.SlotMaterialE
 import dev.galacticraft.api.rocket.part.data.RocketPartStats;
 import dev.galacticraft.api.rocket.part.modular.RocketPartCategory;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
+import dev.galacticraft.mod.alloy.AlloyBaseSpec;
+import dev.galacticraft.mod.alloy.AlloyRegistry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -198,28 +203,44 @@ public final class RocketPartCostCalculator {
         double thermalDeltaSum = 0.0;
         double pressureProduct = 1.0;
         double thrustDeltaSum = 0.0;
+        double alloyChamberBonusSum = 0.0;
         double capacityDeltaSum = 0.0;
         double integrityDeltaSum = 0.0;
         double boilOffProduct = 1.0;
         boolean zeroBoilOff = false;
+        double maxRadShield = 0.0;
+        double maxAcidRes = 0.0;
+        double maxMicroRes = 0.0;
 
         for (SlotMaterialEntry entry : composition.entries()) {
             RocketMaterialProfile profile = RocketMaterialRegistry.resolve(entry).orElse(null);
             if (profile == null) {
                 continue;
             }
-            SlotWeights weights = weightsForSlot(config.category(), entry.slotIndex(), SlotRole.byName(entry.slotRole()));
+            SlotRole role = SlotRole.byName(entry.slotRole());
+            SlotWeights weights = weightsForSlot(config.category(), entry.slotIndex(), role);
 
-            massDeltaSum += weights.massWeight() * profile.massModifier();
-            thermalDeltaSum += weights.thermalWeight() * profile.thermalBonusKelvin();
-            pressureProduct *= Math.pow(profile.pressureMultiplier(), weights.pressureExponent());
-            integrityDeltaSum += weights.integrityWeight() * (profile.integrityMultiplier() - 1.0);
+            AlloyPillars pillars = resolveEntryPillars(entry);
+            double effMass = pillars != null ? pillars.massModifier() : profile.massModifier();
+            double effThermal = pillars != null ? pillars.thermalBonusKelvin() : profile.thermalBonusKelvin();
+            double effPressure = pillars != null ? pillars.pressureMultiplier() : profile.pressureMultiplier();
+            double effIntegrity = pillars != null ? pillars.integrityMultiplier() : profile.integrityMultiplier();
+            double effCapacity = pillars != null && pillars.capacityBonus() > 0.0 ? pillars.capacityBonus() : profile.capacityBonus();
 
-            if (profile.thrustBonus() != 0.0 && weights.thrustWeight() > 0.0) {
-                thrustDeltaSum += weights.thrustWeight() * profile.thrustBonus();
+            massDeltaSum += weights.massWeight() * effMass;
+            thermalDeltaSum += weights.thermalWeight() * effThermal;
+            pressureProduct *= Math.pow(effPressure, weights.pressureExponent());
+            integrityDeltaSum += weights.integrityWeight() * (effIntegrity - 1.0);
+
+            if (weights.thrustWeight() > 0.0) {
+                if (pillars != null) {
+                    alloyChamberBonusSum += weights.thrustWeight() * pillars.chamberBonus();
+                } else if (profile.thrustBonus() != 0.0) {
+                    thrustDeltaSum += weights.thrustWeight() * profile.thrustBonus();
+                }
             }
-            if (profile.capacityBonus() != 0.0 && weights.capacityWeight() > 0.0) {
-                capacityDeltaSum += weights.capacityWeight() * profile.capacityBonus();
+            if (effCapacity != 0.0 && weights.capacityWeight() > 0.0) {
+                capacityDeltaSum += weights.capacityWeight() * effCapacity;
             }
             if (weights.boilOffExponent() > 0.0) {
                 if (profile.boilOffMultiplier() <= 0.0) {
@@ -228,13 +249,29 @@ public final class RocketPartCostCalculator {
                     boilOffProduct *= Math.pow(profile.boilOffMultiplier(), weights.boilOffExponent());
                 }
             }
+            if (pillars != null) {
+                maxRadShield = Math.max(maxRadShield, pillars.radiationShieldSvPerHour());
+                maxAcidRes = Math.max(maxAcidRes, pillars.acidResistance());
+                maxMicroRes = Math.max(maxMicroRes, pillars.micrometeoriteResistance());
+            } else {
+                Item resolvedItem = BuiltInRegistries.ITEM.get(entry.itemId());
+                AlloyBaseSpec pureBase = AlloyRegistry.findBaseByAnyItem(resolvedItem);
+                if (pureBase != null) {
+                    maxRadShield = Math.max(maxRadShield, pureBase.radiationShieldSvPerHour());
+                    maxAcidRes = Math.max(maxAcidRes, pureBase.acidResistance());
+                    maxMicroRes = Math.max(maxMicroRes, pureBase.micrometeoriteResistance());
+                }
+            }
         }
+
+        // Enforce strict +8% ceiling on metallurgical chamber/nozzle bonuses
+        double totalThrustDelta = thrustDeltaSum + Math.min(AlloyPillars.MAX_CHAMBER_BONUS, alloyChamberBonusSum);
 
         double finalMass = round1(baseStats.dryWeightKg() * Math.max(MIN_MASS_MULTIPLIER, 1.0 + massDeltaSum));
         double finalThermal = round1(Math.max(MIN_THERMAL_KELVIN, baseStats.thermalToleranceKelvin() + thermalDeltaSum));
         double finalPressure = round1(Math.max(MIN_PRESSURE_ATM, baseStats.pressureToleranceAtm() * pressureProduct));
         double finalThrust = baseStats.thrustKn() > 0.0
-                ? round1(baseStats.thrustKn() * Math.max(MIN_THRUST_MULTIPLIER, 1.0 + thrustDeltaSum))
+                ? round1(baseStats.thrustKn() * Math.max(MIN_THRUST_MULTIPLIER, 1.0 + totalThrustDelta))
                 : 0.0;
         long finalFuel = baseStats.fuelCapacityDroplets() > 0L
                 ? Math.max(1L, Math.round(baseStats.fuelCapacityDroplets() * Math.max(MIN_CAPACITY_MULTIPLIER, 1.0 + capacityDeltaSum)))
@@ -248,7 +285,10 @@ public final class RocketPartCostCalculator {
                 finalMass,
                 finalFuel,
                 finalPressure,
-                finalThermal
+                finalThermal,
+                round2(maxRadShield),
+                round2(maxAcidRes),
+                round2(maxMicroRes)
         );
 
         return new CostProfile(
@@ -298,13 +338,21 @@ public final class RocketPartCostCalculator {
             }
 
             SlotWeights weights = weightsForSlot(config.category(), entry.slotIndex(), role);
-            double massDelta = weights.massWeight() * profile.massModifier();
-            double thermalDelta = round1(weights.thermalWeight() * profile.thermalBonusKelvin());
-            double pressureFactor = Math.pow(profile.pressureMultiplier(), weights.pressureExponent());
+            AlloyPillars pillars = resolveEntryPillars(entry);
+            double effMass = pillars != null ? pillars.massModifier() : profile.massModifier();
+            double effThermal = pillars != null ? pillars.thermalBonusKelvin() : profile.thermalBonusKelvin();
+            double effPressure = pillars != null ? pillars.pressureMultiplier() : profile.pressureMultiplier();
+            double effIntegrity = pillars != null ? pillars.integrityMultiplier() : profile.integrityMultiplier();
+            double effThrust = pillars != null ? Math.min(AlloyPillars.MAX_CHAMBER_BONUS, pillars.chamberBonus()) : profile.thrustBonus();
+            double effCap = pillars != null && pillars.capacityBonus() > 0.0 ? pillars.capacityBonus() : profile.capacityBonus();
+
+            double massDelta = weights.massWeight() * effMass;
+            double thermalDelta = round1(weights.thermalWeight() * effThermal);
+            double pressureFactor = Math.pow(effPressure, weights.pressureExponent());
             double pressureDeltaAtm = round1(baseStats.pressureToleranceAtm() * (pressureFactor - 1.0));
-            double thrustDelta = baseStats.thrustKn() > 0.0 ? weights.thrustWeight() * profile.thrustBonus() : 0.0;
-            double capDelta = baseStats.fuelCapacityDroplets() > 0L ? weights.capacityWeight() * profile.capacityBonus() : 0.0;
-            double integrityDelta = weights.integrityWeight() * (profile.integrityMultiplier() - 1.0);
+            double thrustDelta = baseStats.thrustKn() > 0.0 ? weights.thrustWeight() * effThrust : 0.0;
+            double capDelta = baseStats.fuelCapacityDroplets() > 0L ? weights.capacityWeight() * effCap : 0.0;
+            double integrityDelta = weights.integrityWeight() * (effIntegrity - 1.0);
             double boilOffFactor = weights.boilOffExponent() > 0.0
                     ? (profile.boilOffMultiplier() <= 0.0 ? 0.0 : Math.pow(profile.boilOffMultiplier(), weights.boilOffExponent()))
                     : 1.0;
@@ -328,6 +376,13 @@ public final class RocketPartCostCalculator {
         }
 
         return List.copyOf(results);
+    }
+
+    private static @Nullable AlloyPillars resolveEntryPillars(@NotNull SlotMaterialEntry entry) {
+        if (entry.formulation() == null) {
+            return null;
+        }
+        return AlloyRegistry.evaluate(entry.formulation());
     }
 
     /**
