@@ -106,17 +106,19 @@ public class FuelLoaderScreen extends GCMachineScreen<FuelLoaderBlockEntity, Fue
 
         // Right-side Live Rocket Tank Preview Telemetry Column inside OLED
         int tx = bx + 143;
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ROCKET"), tx, by + 12, GCGuiTheme.CYAN, 0.70F, 1, 44);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.fuel_loader.rocket"), tx, by + 12, GCGuiTheme.CYAN, 0.70F, 1, 44);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hasRocket ? (Math.round(rocketPct * 100.0F) + "%") : "--"),
                 tx, by + 24, hasRocket ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 1.0F, 1, 44);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("RP-1/LOX"), tx, by + 39, GCGuiTheme.TEXT_MUTED, 0.62F, 1, 44);
-        String linkTag = pumping ? "PUMPING" : (hasRocket ? "DOCKED" : "NO PAD");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(linkTag), tx, by + 51,
+        String linkKey = pumping
+                ? "gui.galacticraft.fuel_loader.pumping"
+                : (hasRocket ? "gui.galacticraft.fuel_loader.docked" : "gui.galacticraft.fuel_loader.no_pad");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(linkKey), tx, by + 51,
                 pumping ? GCGuiTheme.AMBER_HOT : (hasRocket ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL), 0.68F, 1, 44);
 
         // Clean bottom umbilical status strip strictly below the 74px sprite
-        String footer = hasRocket ? "UMBILICAL LOCKED • ZERO LEAK" : "AWAITING ROCKET ON LAUNCH PAD";
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(footer), bx + OLED_W / 2, by + 79,
+        String footerKey = hasRocket ? "gui.galacticraft.fuel_loader.umbilical_locked" : "gui.galacticraft.fuel_loader.awaiting_rocket";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(footerKey), bx + OLED_W / 2, by + 79,
                 hasRocket ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 10);
     }
 

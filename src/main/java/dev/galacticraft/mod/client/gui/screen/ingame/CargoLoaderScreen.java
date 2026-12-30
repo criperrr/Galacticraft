@@ -45,12 +45,12 @@ public class CargoLoaderScreen extends GCMachineScreen<CargoLoaderBlockEntity, C
     private static final int OLED_X = 32;
     private static final int OLED_Y = 18;
     private static final int OLED_W = 186;
-    private static final int OLED_H = 78;
+    private static final int OLED_H = 74;
 
     public CargoLoaderScreen(CargoLoaderMenu handler, Inventory inv, Component title) {
         super(handler, title);
         this.imageWidth = 226;
-        this.imageHeight = 222;
+        this.imageHeight = 218;
         this.capacitorX = 8;
         this.capacitorY = 22;
         this.capacitorHeight = 48;
@@ -73,9 +73,10 @@ public class CargoLoaderScreen extends GCMachineScreen<CargoLoaderBlockEntity, C
         int accent = this.menu.rocketPresent ? GCGuiTheme.CYAN : (this.menu.padLinked ? GCGuiTheme.AMBER : GCGuiTheme.CORAL);
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, accent, true);
 
-        // 1:1 uncropped 116x76 overhead cargo loading gantry sprite
+        // 1:1 uncropped 116x76 overhead cargo loading gantry sprite clipped cleanly inside 74px OLED
         int sx = bx + 3;
         int sy = by + 1;
+        graphics.enableScissor(bx + 1, by + 1, bx + OLED_W - 1, by + OLED_H - 1);
         GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.CARGO_LOADER, sx, sy, 116, 76);
 
         // Animated overhead gantry trolley + hanging cargo crate moving left -> right
@@ -86,23 +87,28 @@ public class CargoLoaderScreen extends GCMachineScreen<CargoLoaderBlockEntity, C
         graphics.fill(hx - 6, sy + 22, hx + 6, sy + 30, 0xFFC88E3C);
         GCGuiTheme.drawOutline(graphics, hx - 6, sy + 22, 12, 8, 0xFF5E3A0E);
         GCGuiTheme.drawDialNeedle(graphics, sx + 58.0F, sy + 65.0F, 3.8F, active ? -0.7F : -2.3F, GCGuiTheme.CYAN);
+        graphics.disableScissor();
 
         // Right-side Live Gantry & Rocket Cargo Bay Telemetry Column inside OLED
         int tx = bx + 124;
-        GCGuiTheme.drawStatusLed(graphics, tx, by + 11, accent, animSeconds);
-        String stateText = this.menu.rocketPresent ? "ROCKET OK" : (this.menu.padLinked ? "PAD READY" : "NO PAD");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(stateText), tx + 8, by + 10, accent, 0.72F, 0, 50);
+        GCGuiTheme.drawStatusLed(graphics, tx, by + 10, accent, animSeconds);
+        String stateKey = this.menu.rocketPresent
+                ? "gui.galacticraft.cargo_loader.rocket_ok"
+                : (this.menu.padLinked ? "gui.galacticraft.cargo_loader.pad_ready" : "gui.galacticraft.cargo_loader.no_pad");
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(stateKey), tx + 8, by + 9, accent, 0.72F, 0, 50);
 
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CARGO BAY"), tx, by + 26, GCGuiTheme.TEXT_MUTED, 0.66F, 0, 56);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.cargo_loader.cargo_bay"), tx, by + 24, GCGuiTheme.TEXT_MUTED, 0.66F, 0, 56);
         String occ = this.menu.rocketPresent ? (this.menu.rocketOccupiedSlots + " / " + this.menu.rocketTotalSlots) : "-- / --";
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(occ), tx, by + 36, GCGuiTheme.CYAN, 0.86F, 0, 56);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(occ), tx, by + 34, GCGuiTheme.CYAN, 0.86F, 0, 56);
 
         int barW = 54;
-        graphics.fill(tx, by + 49, tx + barW, by + 54, 0xFF0E1520);
+        graphics.fill(tx, by + 47, tx + barW, by + 52, 0xFF0E1520);
         if (this.menu.rocketPresent && this.menu.rocketTotalSlots > 0) {
             float fill = Mth.clamp((float) this.menu.rocketOccupiedSlots / (float) this.menu.rocketTotalSlots, 0.0F, 1.0F);
-            graphics.fillGradient(tx, by + 49, tx + Math.round(barW * fill), by + 54, GCGuiTheme.CYAN, GCGuiTheme.EMERALD);
+            graphics.fillGradient(tx, by + 47, tx + Math.round(barW * fill), by + 52, GCGuiTheme.CYAN, GCGuiTheme.EMERALD);
         }
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(active ? "LOADING >>" : "STAGING"), tx, by + 60, active ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.68F, 0, 56);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(active ? "gui.galacticraft.cargo_loader.loading" : "gui.galacticraft.cargo_loader.staging"),
+                tx, by + 58, active ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.68F, 0, 56);
     }
 }

@@ -117,7 +117,8 @@ public class ElectricFurnaceScreen extends GCMachineScreen<ElectricFurnaceBlockE
         if (ratio > 0.0F) {
             graphics.fillGradient(barX, barY, barX + Math.round(barW * ratio), barY + 5, GCGuiTheme.AMBER_HOT, GCGuiTheme.AMBER);
         }
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(active ? (Math.round(ratio * 100.0F) + "%") : "IDLE"),
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                active ? Component.literal(Math.round(ratio * 100.0F) + "%") : Component.translatable("gui.galacticraft.machine.idle"),
                 bx + OLED_W - 6, by + 76, active ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.72F, 2, 34);
 
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(Translations.Ui.OUTPUT_LABEL), this.leftPos + 182, this.topPos + 68, GCGuiTheme.EMERALD, 0.68F, 1, 24);

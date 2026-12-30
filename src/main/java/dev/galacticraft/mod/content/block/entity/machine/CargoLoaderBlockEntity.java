@@ -84,7 +84,7 @@ public class CargoLoaderBlockEntity extends MachineBlockEntity {
             int col = i % 7;
             int row = i / 7;
             slots[BUFFER_START + i] = ItemResourceSlot.builder(TransferType.INPUT)
-                    .pos(50 + col * 18, 100 + row * 18);
+                    .pos(50 + col * 18, 96 + row * 18);
         }
         return StorageSpec.of(
                 MachineItemStorage.spec(slots),
