@@ -584,6 +584,17 @@ public class VacuumMetallurgicInfuserBlockEntity extends AbstractIndustrialMulti
     }
 
     @Override
+    protected void playMenuOpenSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.38F, 1.45F);
+        level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.16F, 1.85F);
+    }
+
+    @Override
+    protected void playMenuCloseSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.38F, 1.25F);
+    }
+
+    @Override
     protected void saveAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putBoolean("Pump", this.pumpEngaged);

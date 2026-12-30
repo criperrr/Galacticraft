@@ -44,6 +44,7 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.alloy.AlloyRegistry;
 import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialControlHost;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneProvider;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
@@ -151,6 +152,7 @@ public class IndustrialRollingPressBlockEntity extends MachineBlockEntity implem
     private long clientEnergySnapshot = 0L;
     private ItemStack clientInputStack = ItemStack.EMPTY;
     private ItemStack clientOutputStack = ItemStack.EMPTY;
+    private final IndustrialMenuOpenAnimator menuOpenAnimator = new IndustrialMenuOpenAnimator();
 
     public IndustrialRollingPressBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
         super(GCBlockEntityTypes.INDUSTRIAL_ROLLING_PRESS, pos, state, SPEC);
@@ -167,11 +169,64 @@ public class IndustrialRollingPressBlockEntity extends MachineBlockEntity implem
         this.chargeFromSlot(CHARGE_SLOT);
         int hash = computeDisplayHash();
         this.syncTicker++;
+        if (this.syncTicker % 10 == 0 && this.menuOpenAnimator.pruneStaleViewers(level,
+                menu -> menu instanceof IndustrialMenuOpenAnimator.BoundMenu bound && bound.isBoundTo(this.worldPosition))) {
+            int remaining = this.menuOpenAnimator.getServerViewerCount();
+            if (remaining == 0) {
+                level.playSound(null, this.worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.36F, 1.15F);
+            }
+            level.blockEvent(this.worldPosition, state.getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, remaining);
+            this.syncToClients();
+        }
         if (hash != this.lastDisplayHash || this.syncTicker >= 10) {
             this.lastDisplayHash = hash;
             this.syncTicker = 0;
             this.syncToClients();
         }
+    }
+
+    public @NotNull IndustrialMenuOpenAnimator getMenuOpenAnimator() {
+        return this.menuOpenAnimator;
+    }
+
+    public void onMenuOpened(@NotNull Player player) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.menuOpenAnimator.addViewer(player.getUUID())) {
+            int count = this.menuOpenAnimator.getServerViewerCount();
+            if (count == 1) {
+                serverLevel.playSound(null, this.worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.36F, 1.35F);
+            }
+            serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, count);
+            this.syncToClients();
+        }
+    }
+
+    public void onMenuClosed(@NotNull Player player) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.menuOpenAnimator.removeViewer(player.getUUID())) {
+            int count = this.menuOpenAnimator.getServerViewerCount();
+            if (count == 0) {
+                serverLevel.playSound(null, this.worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.36F, 1.15F);
+            }
+            serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, count);
+            this.syncToClients();
+        }
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int type) {
+        if (id == IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT) {
+            this.menuOpenAnimator.setClientViewerCount(type);
+            return true;
+        }
+        return super.triggerEvent(id, type);
     }
 
     @Override
@@ -410,6 +465,7 @@ public class IndustrialRollingPressBlockEntity extends MachineBlockEntity implem
         tag.putInt("MaxProg", this.maxProgress);
         tag.putBoolean("ActRoll", this.activeRolling);
         tag.putLong("EnergySnap", this.energyStorage().getAmount());
+        tag.putInt("Viewers", this.menuOpenAnimator.getServerViewerCount());
         ItemResourceSlot in = this.itemStorage().slot(INPUT_SLOT);
         ItemResourceSlot out = this.itemStorage().slot(OUTPUT_SLOT);
         ItemStack inStack = in.isEmpty() ? ItemStack.EMPTY : new ItemStack(in.getResource(), 1);
@@ -442,6 +498,7 @@ public class IndustrialRollingPressBlockEntity extends MachineBlockEntity implem
         if (tag.contains("MaxProg", Tag.TAG_INT)) this.maxProgress = Math.max(1, tag.getInt("MaxProg"));
         if (tag.contains("ActRoll", Tag.TAG_BYTE)) this.activeRolling = tag.getBoolean("ActRoll");
         if (tag.contains("EnergySnap", Tag.TAG_LONG)) this.clientEnergySnapshot = tag.getLong("EnergySnap");
+        if (tag.contains("Viewers", Tag.TAG_INT)) this.menuOpenAnimator.setClientViewerCount(tag.getInt("Viewers"));
         if (tag.contains("DispIn", Tag.TAG_COMPOUND)) this.clientInputStack = ItemStack.parseOptional(registries, tag.getCompound("DispIn"));
         if (tag.contains("DispOut", Tag.TAG_COMPOUND)) this.clientOutputStack = ItemStack.parseOptional(registries, tag.getCompound("DispOut"));
     }

@@ -500,6 +500,16 @@ public class RegolithThermalDesorberBlockEntity extends AbstractIndustrialMultib
     }
 
     @Override
+    protected void playMenuOpenSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.48F, 0.78F);
+    }
+
+    @Override
+    protected void playMenuCloseSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.48F, 0.72F);
+    }
+
+    @Override
     protected void saveAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putBoolean("HeatOn", this.heaterEnabled);

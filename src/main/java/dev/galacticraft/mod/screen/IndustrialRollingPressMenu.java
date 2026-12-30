@@ -26,14 +26,16 @@ import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialRollingPressBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Synchronized menu for the compact {@code 2x1x1} Industrial Rolling Press (32-bit {@link MenuData}).
  */
-public class IndustrialRollingPressMenu extends MachineMenu<IndustrialRollingPressBlockEntity> {
+public class IndustrialRollingPressMenu extends MachineMenu<IndustrialRollingPressBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
     private int progress = 0;
     private int maxProgress = IndustrialRollingPressBlockEntity.BASE_DURATION_NORMAL;
     private int rollFormIndex = AlloyFormulation.RollForm.SHEET.index();
@@ -41,10 +43,24 @@ public class IndustrialRollingPressMenu extends MachineMenu<IndustrialRollingPre
 
     public IndustrialRollingPressMenu(int syncId, @NotNull Inventory inv, @NotNull IndustrialRollingPressBlockEntity be) {
         super(GCMenuTypes.INDUSTRIAL_ROLLING_PRESS, syncId, inv.player, be);
+        be.onMenuOpened(inv.player);
     }
 
     public IndustrialRollingPressMenu(int syncId, @NotNull Inventory inv, @NotNull BlockPos pos) {
         super(GCMenuTypes.INDUSTRIAL_ROLLING_PRESS, syncId, inv, pos, 31, 116);
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override

@@ -282,6 +282,30 @@ public final class IndustrialMultiblockBlueprint {
     }
 
     /**
+     * Computes the world master anchor position so that local bottom layer {@code localY == 0}
+     * rests flush at {@code groundAirPos.getY()} instead of sinking below floor level when
+     * {@code masterLocalPos.getY() > 0} (e.g. {@code 2x3x2} VIM or {@code 3x3x2} Leaching Plant).
+     */
+    public @NotNull BlockPos computeGroundedMasterPos(@NotNull BlockPos groundAirPos) {
+        return groundAirPos.above(this.masterLocalPos.getY());
+    }
+
+    /**
+     * Computes the world master anchor position from a player right-click on {@code clickedPos}
+     * along {@code clickedFace}. Clicking the ground ({@link Direction#UP}) or any horizontal side
+     * aligns local layer {@code 0} flush with {@code clickedPos.relative(clickedFace).getY()};
+     * clicking a ceiling ({@link Direction#DOWN}) aligns the top layer {@code sizeY - 1} flush below it.
+     */
+    public @NotNull BlockPos computeAnchoredMasterPos(@NotNull BlockPos clickedPos, @NotNull Direction clickedFace) {
+        BlockPos adjacentPos = clickedPos.relative(clickedFace);
+        if (clickedFace == Direction.DOWN) {
+            int layersAboveMaster = Math.max(0, (this.sizeY - 1) - this.masterLocalPos.getY());
+            return adjacentPos.below(layersAboveMaster);
+        }
+        return this.computeGroundedMasterPos(adjacentPos);
+    }
+
+    /**
      * Converts a world {@link BlockPos} back into canonical blueprint-local coordinates, or returns
      * {@code null} if {@code worldPos} lies outside this blueprint's bounding grid.
      */

@@ -430,6 +430,16 @@ public class ChemicalLeachingPlantBlockEntity extends AbstractIndustrialMultiblo
     }
 
     @Override
+    protected void playMenuOpenSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.COPPER_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.50F, 1.05F);
+    }
+
+    @Override
+    protected void playMenuCloseSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.50F, 0.95F);
+    }
+
+    @Override
     protected void saveAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putBoolean("AgitOn", this.agitatorEnabled);

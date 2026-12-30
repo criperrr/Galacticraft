@@ -440,8 +440,7 @@
         ],
         "axis": "x",
         "angle": 22.5
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [
@@ -826,8 +825,7 @@
         ],
         "axis": "x",
         "angle": 22.5
-      },
-      "light_emission": 8
+      }
     },
     {
       "from": [
@@ -3849,7 +3847,7 @@
             3,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "south": {
           "uv": [
@@ -3858,7 +3856,7 @@
             3,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "east": {
           "uv": [
@@ -3867,7 +3865,7 @@
             1,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "west": {
           "uv": [
@@ -3876,7 +3874,7 @@
             1,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "up": {
           "uv": [
@@ -3885,7 +3883,7 @@
             3,
             1
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "down": {
           "uv": [
@@ -3894,10 +3892,9 @@
             3,
             1
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         }
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [
@@ -3986,7 +3983,7 @@
             3,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "south": {
           "uv": [
@@ -3995,7 +3992,7 @@
             3,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "east": {
           "uv": [
@@ -4004,7 +4001,7 @@
             1,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "west": {
           "uv": [
@@ -4013,7 +4010,7 @@
             1,
             2
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "up": {
           "uv": [
@@ -4022,7 +4019,7 @@
             3,
             1
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         },
         "down": {
           "uv": [
@@ -4031,10 +4028,9 @@
             3,
             1
           ],
-          "texture": "#molten"
+          "texture": "#titanium"
         }
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [

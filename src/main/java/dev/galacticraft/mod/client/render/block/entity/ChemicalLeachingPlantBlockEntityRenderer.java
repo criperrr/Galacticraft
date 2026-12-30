@@ -93,12 +93,21 @@ public class ChemicalLeachingPlantBlockEntityRenderer implements BlockEntityRend
         }
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+        be.getMenuOpenAnimator().stepClient(gameTime);
+        float openT = be.getMenuOpenAnimator().getSmoothOpenProgress(partialTick);
         float spin = ((gameTime % 24000L) + partialTick) * 0.36F;
         boolean active = be.isActiveLeaching();
         boolean acid = be.isClientSulfuric();
+        float fill = be.getClientAcidFill();
+        long energy = be.getClientEnergySnapshot();
 
-        if (active && be.getLevel() != null) {
-            IndustrialMachineClientEffects.tickChemicalLeaching(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime, acid);
+        if (be.getLevel() != null) {
+            if (be.getMenuOpenAnimator().consumeOpenBurst() && fill > 0.05F) {
+                IndustrialMachineClientEffects.emitLeachingSamplingVapor(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), acid);
+            }
+            if (active) {
+                IndustrialMachineClientEffects.tickChemicalLeaching(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime, acid);
+            }
         }
 
         // 1. Tall 2-stage 4-Blade Crossed Spinning Steel Agitator Impeller inside 2x3x2 cylindrical vat (center X=0.97, Z=1.00)
@@ -137,7 +146,6 @@ public class ChemicalLeachingPlantBlockEntityRenderer implements BlockEntityRend
         }
 
         // 3. Dynamic Swirling Reagent Bath inside tall cylindrical vat + Left Dosing Sight Column + Active Pour Stream
-        float fill = be.getClientAcidFill();
         float rCol = acid ? 0.80F : 0.26F;
         float gCol = acid ? 0.96F : 0.68F;
         float bCol = acid ? 0.22F : 0.96F;
@@ -169,6 +177,42 @@ public class ChemicalLeachingPlantBlockEntityRenderer implements BlockEntityRend
             }
         }
 
+        // 3b. Articulated Sampling Hatch Lid on vat top rim + Rotating Copper Dosing Valve Wheel on menu open!
+        poseStack.pushPose();
+        poseStack.translate(0.97F, 1.485F, 0.70F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(72.0F * openT));
+        var hatchSteel = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_STEEL));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, hatchSteel, -0.19F, 0.0F, -0.28F, 0.19F, 0.045F, 0.0F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        var hatchCopper = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, hatchCopper, -0.09F, 0.045F, -0.22F, 0.09F, 0.085F, -0.16F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
+
+        poseStack.pushPose();
+        poseStack.translate(-0.525F, 0.095F, 0.31F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(90.0F * openT));
+        var valveCopper = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, valveCopper, -0.085F, -0.016F, -0.015F, 0.085F, 0.016F, 0.015F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, valveCopper, -0.016F, -0.085F, -0.015F, 0.016F, 0.085F, 0.015F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
+
+        // 3c. Dynamic Top Status Beacon Lamp (bright pulsing when leaching, gentle standby when ready, dark when off)
+        if (active) {
+            float pulse = 0.60F + 0.40F * Mth.sin(spin * 1.4F);
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    0.895F, 1.882F, 0.682F, 1.045F, 1.995F, 0.805F,
+                    LightTexture.FULL_BRIGHT, rCol, gCol, bCol, 0.72F * pulse
+            );
+        } else if (be.isAgitatorEnabled() && energy >= ChemicalLeachingPlantBlockEntity.ENERGY_PER_TICK) {
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    0.895F, 1.882F, 0.682F, 1.045F, 1.995F, 0.805F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.75F, 0.22F, 0.24F
+            );
+        }
+
         // 4. Dynamic discrete 3D I/O port overlays
         if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
             for (var spec : PORT_SPECS) {
@@ -177,7 +221,6 @@ public class ChemicalLeachingPlantBlockEntityRenderer implements BlockEntityRend
         }
 
         // 5. External Diegetic Aerospace OLED Console (left dosing tower front: X:-13.8..-5.6, Y:-4.4..1.0, Z:0.4)
-        long energy = be.getClientEnergySnapshot();
         float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
                 active, be.isAgitatorEnabled(), energy, 120L, false);

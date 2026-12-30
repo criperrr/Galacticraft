@@ -156,7 +156,7 @@ public final class IndustrialMachineClientEffects {
         }
     }
 
-    /** Vacuum Metallurgic Infuser: RF plasma sparks inside bell dome, quench vapor &amp; soft induction hum. */
+    /** Vacuum Metallurgic Infuser (2x3x2, master 0,1,0): RF plasma sparks inside quartz bell, turbo-pump mist &amp; soft induction hum. */
     public static void tickVacuumInfuser(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
         if (!shouldEmit(level, pos, gameTime)) {
             return;
@@ -165,26 +165,27 @@ public final class IndustrialMachineClientEffects {
         RandomSource rng = level.random;
         if (staggered % 3L == 0L) {
             double ang = rng.nextDouble() * Math.PI * 2.0;
-            double rad = 0.16 + rng.nextDouble() * 0.14;
+            double rad = 0.16 + rng.nextDouble() * 0.16;
             spawnLocalParticle(level, pos, facing, ParticleTypes.ELECTRIC_SPARK,
-                    0.50 + Math.cos(ang) * rad, 1.12 + rng.nextDouble() * 0.32, 0.94 + Math.sin(ang) * rad,
+                    1.00 + Math.cos(ang) * rad, 0.52 + rng.nextDouble() * 0.55, 1.00 + Math.sin(ang) * rad,
                     (rng.nextDouble() - 0.5) * 0.03, 0.02, (rng.nextDouble() - 0.5) * 0.03);
         }
         if (staggered % 6L == 0L) {
             spawnLocalParticle(level, pos, facing, ParticleTypes.END_ROD,
-                    0.50 + (rng.nextDouble() - 0.5) * 0.22, 1.15, 0.94 + (rng.nextDouble() - 0.5) * 0.22,
+                    1.00 + (rng.nextDouble() - 0.5) * 0.24, 0.72, 1.00 + (rng.nextDouble() - 0.5) * 0.24,
                     0.0, 0.018, 0.0);
         }
         if (staggered % 12L == 0L) {
-            // Subtle cool argon mist from right quench cylinder relief
-            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD, 1.58, 1.94, 1.48, 0.0, 0.02, 0.0);
+            // Subtle cool argon mist from twin top turbomolecular pumps (X=0.66 / 1.34, Y=1.98, Z=1.00)
+            double px = (staggered % 24L == 0L) ? 0.66 : 1.34;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD, px, 1.98, 1.00, 0.0, 0.02, 0.0);
         }
         if (staggered % 40L == 0L) {
             playSubtleLocalSound(level, pos, SoundEvents.BEACON_AMBIENT, 0.16F, 1.38F + rng.nextFloat() * 0.14F);
         }
     }
 
-    /** Composite Autoclave: pressurized steam puffs from top brass safety relief valves &amp; gentle pressure hiss. */
+    /** Composite Autoclave (2x2x3, master 0,0,1): pressurized steam puffs from top relief valves &amp; rear vent stack. */
     public static void tickCompositeAutoclave(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
         if (!shouldEmit(level, pos, gameTime)) {
             return;
@@ -192,12 +193,12 @@ public final class IndustrialMachineClientEffects {
         long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
         RandomSource rng = level.random;
         if (staggered % 5L == 0L) {
-            double valveX = (staggered % 10L == 0L) ? 0.26 : 0.74;
-            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD, valveX, 2.02, 0.90,
+            double valveX = (staggered % 10L == 0L) ? 0.72 : 1.28;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD, valveX, 1.98, 0.57,
                     (rng.nextDouble() - 0.5) * 0.012, 0.045 + rng.nextDouble() * 0.02, (rng.nextDouble() - 0.5) * 0.012);
         }
         if (staggered % 9L == 0L) {
-            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE, 0.50, 2.00, 1.92,
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE, 1.44, 2.00, 1.69,
                     0.0, 0.032, 0.0);
         }
         if (staggered % 36L == 0L) {
@@ -205,7 +206,7 @@ public final class IndustrialMachineClientEffects {
         }
     }
 
-    /** Chemical Leaching Plant: agitated chemical vapor / bubbles inside glass vat &amp; soft brewing bubble audio. */
+    /** Chemical Leaching Plant (3x3x2, master 1,1,0): agitated chemical vapor / bubbles inside cylindrical vat. */
     public static void tickChemicalLeaching(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime, boolean sulfuric) {
         if (!shouldEmit(level, pos, gameTime)) {
             return;
@@ -213,15 +214,15 @@ public final class IndustrialMachineClientEffects {
         long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
         RandomSource rng = level.random;
         if (staggered % 3L == 0L) {
-            double bx = 0.24 + rng.nextDouble() * 0.52;
-            double bz = 0.56 + rng.nextDouble() * 0.72;
+            double bx = 0.52 + rng.nextDouble() * 0.90;
+            double bz = 0.55 + rng.nextDouble() * 0.90;
             ParticleOptions p = sulfuric ? ParticleTypes.SNEEZE : ParticleTypes.SPLASH;
-            spawnLocalParticle(level, pos, facing, p, bx, 1.32 + rng.nextDouble() * 0.18, bz,
+            spawnLocalParticle(level, pos, facing, p, bx, 0.96 + rng.nextDouble() * 0.24, bz,
                     (rng.nextDouble() - 0.5) * 0.015, 0.024, (rng.nextDouble() - 0.5) * 0.015);
         }
         if (staggered % 5L == 0L) {
             spawnLocalParticle(level, pos, facing, ParticleTypes.BUBBLE_POP,
-                    0.30 + rng.nextDouble() * 0.40, 1.26, 0.64 + rng.nextDouble() * 0.56,
+                    0.58 + rng.nextDouble() * 0.78, 0.92, 0.62 + rng.nextDouble() * 0.76,
                     0.0, 0.02, 0.0);
         }
         if (staggered % 30L == 0L) {
@@ -229,7 +230,7 @@ public final class IndustrialMachineClientEffects {
         }
     }
 
-    /** Regolith Thermal Desorber: firebox flames, rotary kiln exhaust, cryo-condenser mist &amp; thermal roar. */
+    /** Regolith Thermal Desorber (4x2x2, master 1,0,0): firebox flames, kiln plume, stitched cryo-condenser frost &amp; thermal roar. */
     public static void tickThermalDesorber(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
         if (!shouldEmit(level, pos, gameTime)) {
             return;
@@ -237,26 +238,73 @@ public final class IndustrialMachineClientEffects {
         long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
         RandomSource rng = level.random;
         if (staggered % 3L == 0L) {
-            // Firebox embers behind front grate
+            // Firebox embers behind front 3D steel grate bars
             spawnLocalParticle(level, pos, facing, ParticleTypes.SMALL_FLAME,
-                    0.05 + rng.nextDouble() * 0.85, 0.42 + rng.nextDouble() * 0.22, 0.14,
+                    0.26 + rng.nextDouble() * 1.04, 0.36 + rng.nextDouble() * 0.24, 0.18,
                     0.0, 0.015, -0.008);
         }
         if (staggered % 6L == 0L) {
-            // Kiln thermal plume
+            // Kiln thermal plume above drum
             spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE,
-                    -0.15 + rng.nextDouble() * 0.85, 1.56, 1.00,
+                    0.20 + rng.nextDouble() * 1.30, 1.88, 1.00,
                     0.0, 0.028, 0.0);
         }
         if (staggered % 8L == 0L) {
-            // Cryogenic condenser frost vapor atop right towers
-            double tz = (staggered % 16L == 0L) ? 0.52 : 1.48;
+            // Cryogenic condenser frost vapor atop stitched 4th-column towers (X=2.475)
+            double tz = (staggered % 16L == 0L) ? 0.53 : 1.44;
             spawnLocalParticle(level, pos, facing, ParticleTypes.SNOWFLAKE,
-                    1.58 + (rng.nextDouble() - 0.5) * 0.14, 1.98, tz,
+                    2.475 + (rng.nextDouble() - 0.5) * 0.16, 1.98, tz,
                     0.0, 0.014, 0.0);
         }
         if (staggered % 32L == 0L) {
             playSubtleLocalSound(level, pos, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 0.18F, 0.86F + rng.nextFloat() * 0.16F);
+        }
+    }
+
+    /** Subtle one-shot depressurization steam puff around the Autoclave front hatch seal when opened. */
+    public static void emitAutoclaveHatchVent(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 6; i++) {
+            double ang = (i / 6.0) * Math.PI * 2.0;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    1.00 + Math.cos(ang) * 0.42, 1.09 + Math.sin(ang) * 0.42, -0.88,
+                    (rng.nextDouble() - 0.5) * 0.025, 0.015 + rng.nextDouble() * 0.015, (rng.nextDouble() - 0.5) * 0.025);
+        }
+    }
+
+    /** Subtle one-shot argon equalize mist puff around the VIM vacuum interlock collar when opened. */
+    public static void emitVimInterlockVent(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 5; i++) {
+            double ang = (i / 5.0) * Math.PI * 2.0;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    1.00 + Math.cos(ang) * 0.58, 1.32, 1.00 + Math.sin(ang) * 0.58,
+                    (rng.nextDouble() - 0.5) * 0.02, 0.012 + rng.nextDouble() * 0.012, (rng.nextDouble() - 0.5) * 0.02);
+        }
+    }
+
+    /** Subtle one-shot vapor whiff from the Leaching Plant sampling hatch when opened with reagent inside. */
+    public static void emitLeachingSamplingVapor(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, boolean sulfuric) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        ParticleOptions p = sulfuric ? ParticleTypes.SNEEZE : ParticleTypes.CLOUD;
+        for (int i = 0; i < 4; i++) {
+            spawnLocalParticle(level, pos, facing, p,
+                    0.97 + (rng.nextDouble() - 0.5) * 0.24, 1.50, 0.55 + (rng.nextDouble() - 0.5) * 0.16,
+                    (rng.nextDouble() - 0.5) * 0.012, 0.025 + rng.nextDouble() * 0.015, (rng.nextDouble() - 0.5) * 0.012);
+        }
+    }
+
+    /** Subtle one-shot regolith dust puff from the Desorber feed hopper when its lid opens. */
+    public static void emitDesorberHopperDust(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 4; i++) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE,
+                    -0.49 + (rng.nextDouble() - 0.5) * 0.30, 1.96, 0.56 + (rng.nextDouble() - 0.5) * 0.24,
+                    (rng.nextDouble() - 0.5) * 0.012, 0.022 + rng.nextDouble() * 0.012, (rng.nextDouble() - 0.5) * 0.012);
         }
     }
 

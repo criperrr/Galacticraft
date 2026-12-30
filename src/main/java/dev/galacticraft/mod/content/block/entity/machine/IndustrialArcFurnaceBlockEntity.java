@@ -45,6 +45,7 @@ import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
@@ -221,6 +222,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
     private ItemStack clientBaseBStack = ItemStack.EMPTY;
     private ItemStack clientDopantStack = ItemStack.EMPTY;
     private ItemStack clientOutputStack = ItemStack.EMPTY;
+    private final IndustrialMenuOpenAnimator menuOpenAnimator = new IndustrialMenuOpenAnimator();
 
     public IndustrialArcFurnaceBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
         super(GCBlockEntityTypes.INDUSTRIAL_ARC_FURNACE, pos, state, SPEC);
@@ -443,6 +445,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
      * and Iris shadow-pass double-rendering).
      */
     public void stepClientAnimation(long gameTime) {
+        this.menuOpenAnimator.stepClient(gameTime);
         if (gameTime == this.lastClientAnimTick) {
             return;
         }
@@ -453,6 +456,49 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         if (this.isAssembling()) {
             this.assemblyTicks = Math.min(ASSEMBLY_DURATION_TICKS, this.assemblyTicks + 1);
         }
+    }
+
+    public @NotNull IndustrialMenuOpenAnimator getMenuOpenAnimator() {
+        return this.menuOpenAnimator;
+    }
+
+    public void onMenuOpened(@NotNull Player player) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.menuOpenAnimator.addViewer(player.getUUID())) {
+            int count = this.menuOpenAnimator.getServerViewerCount();
+            if (count == 1) {
+                serverLevel.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.50F, 0.85F);
+            }
+            serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, count);
+            this.syncToClients();
+        }
+    }
+
+    public void onMenuClosed(@NotNull Player player) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.menuOpenAnimator.removeViewer(player.getUUID())) {
+            int count = this.menuOpenAnimator.getServerViewerCount();
+            if (count == 0) {
+                serverLevel.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.50F, 0.78F);
+            }
+            serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, count);
+            this.syncToClients();
+        }
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int type) {
+        if (id == IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT) {
+            this.menuOpenAnimator.setClientViewerCount(type);
+            return true;
+        }
+        return super.triggerEvent(id, type);
     }
 
     // =========================================================================
@@ -486,6 +532,17 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         }
 
         this.chargeFromSlot(CHARGE_SLOT);
+
+        if ((level.getGameTime() % 10L) == 0L && this.menuOpenAnimator.pruneStaleViewers(level,
+                menu -> menu instanceof IndustrialMenuOpenAnimator.BoundMenu bound && bound.isBoundTo(this.worldPosition))) {
+            int remaining = this.menuOpenAnimator.getServerViewerCount();
+            if (remaining == 0) {
+                level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.50F, 0.78F);
+            }
+            level.blockEvent(pos, state.getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, remaining);
+            this.syncToClients();
+        }
 
         if (!this.activeSmelting && this.temperatureK > AMBIENT_TEMP_K) {
             this.temperatureK = Math.max(AMBIENT_TEMP_K, this.temperatureK - 4);
@@ -727,6 +784,10 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
 
     @Override
     public @NotNull Direction getSubZoneFacing() {
+        BlockState state = this.getBlockState();
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            return state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        }
         return this.formedFacing;
     }
 
@@ -1086,6 +1147,7 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         tag.putInt("MaxProg", this.maxProgress);
         tag.putBoolean("ActiveSmelt", this.activeSmelting);
         tag.putLong("EnergySnap", this.energyStorage().getAmount());
+        tag.putInt("Viewers", this.menuOpenAnimator.getServerViewerCount());
         boolean hasCharge = !this.itemStorage().slot(BASE_A_SLOT).isEmpty() || !this.itemStorage().slot(OUTPUT_SLOT).isEmpty();
         tag.putBoolean("HasCharge", hasCharge);
         String summary = "";
@@ -1168,6 +1230,9 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         this.activeSmelting = tag.getBoolean("ActiveSmelt");
         if (tag.contains("EnergySnap")) {
             this.clientEnergySnapshot = tag.getLong("EnergySnap");
+        }
+        if (tag.contains("Viewers", Tag.TAG_INT)) {
+            this.menuOpenAnimator.setClientViewerCount(tag.getInt("Viewers"));
         }
         this.clientHasCharge = tag.getBoolean("HasCharge");
         this.clientChargeSummary = tag.getString("ChargeSummary");

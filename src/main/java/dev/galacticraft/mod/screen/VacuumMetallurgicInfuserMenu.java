@@ -26,16 +26,18 @@ import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
 import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Synchronized menu for the {@code 3x2x2} Vacuum Metallurgical Infuser (32-bit {@link MenuData} sync).
+ * Synchronized menu for the {@code 2x3x2} Vacuum Metallurgical Infuser (32-bit {@link MenuData} sync).
  */
-public class VacuumMetallurgicInfuserMenu extends MachineMenu<VacuumMetallurgicInfuserBlockEntity> {
+public class VacuumMetallurgicInfuserMenu extends MachineMenu<VacuumMetallurgicInfuserBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
     private int progress = 0;
     private int maxProgress = VacuumMetallurgicInfuserBlockEntity.BASE_DURATION_NORMAL;
     private int vacuumPressurePa = VacuumMetallurgicInfuserBlockEntity.ATMOSPHERIC_PA;
@@ -46,10 +48,24 @@ public class VacuumMetallurgicInfuserMenu extends MachineMenu<VacuumMetallurgicI
 
     public VacuumMetallurgicInfuserMenu(int syncId, @NotNull Inventory inv, @NotNull VacuumMetallurgicInfuserBlockEntity be) {
         super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inv.player, be);
+        be.onMenuOpened(inv.player);
     }
 
     public VacuumMetallurgicInfuserMenu(int syncId, @NotNull Inventory inv, @NotNull BlockPos pos) {
         super(GCMenuTypes.VACUUM_METALLURGIC_INFUSER, syncId, inv, pos, 37, 124);
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override

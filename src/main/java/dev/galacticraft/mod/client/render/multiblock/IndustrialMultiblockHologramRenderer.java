@@ -112,7 +112,7 @@ public final class IndustrialMultiblockHologramRenderer {
         activeBlueprintId = blueprintId;
         Direction lookDir = mc.player.getDirection();
         anchorFacing = lookDir.getOpposite();
-        anchorMasterPos = mc.player.blockPosition().relative(lookDir, 3);
+        anchorMasterPos = bp.computeGroundedMasterPos(mc.player.blockPosition().relative(lookDir, 3));
         visibleMaxLayer = -1;
         mc.player.displayClientMessage(
                 Component.translatable("message.galacticraft.hologram.projected", Component.translatable(bp.nameKey())),
@@ -149,7 +149,7 @@ public final class IndustrialMultiblockHologramRenderer {
             );
             return true;
         }
-        anchorMasterPos = ctx.getClickedPos().relative(ctx.getClickedFace());
+        anchorMasterPos = bp.computeAnchoredMasterPos(ctx.getClickedPos(), ctx.getClickedFace());
         anchorFacing = ctx.getHorizontalDirection().getOpposite();
         ctx.getPlayer().displayClientMessage(
                 Component.translatable("message.galacticraft.hologram.anchored", anchorMasterPos.toShortString()),

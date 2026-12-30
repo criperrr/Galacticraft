@@ -93,11 +93,19 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
         }
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+        be.getMenuOpenAnimator().stepClient(gameTime);
+        float openT = be.getMenuOpenAnimator().getSmoothOpenProgress(partialTick);
         float t = ((gameTime % 24000L) + partialTick) * 0.14F;
         boolean active = be.isActiveInfusing();
+        long energy = be.getClientEnergySnapshot();
 
-        if (active && be.getLevel() != null) {
-            IndustrialMachineClientEffects.tickVacuumInfuser(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
+        if (be.getLevel() != null) {
+            if (be.getMenuOpenAnimator().consumeOpenBurst()) {
+                IndustrialMachineClientEffects.emitVimInterlockVent(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing());
+            }
+            if (active) {
+                IndustrialMachineClientEffects.tickVacuumInfuser(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
+            }
         }
 
         ItemStack base = be.getClientBaseStack();
@@ -178,6 +186,48 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
             emitPlasmaFilament(poseStack, buffer.getBuffer(RenderType.lightning()), 1.00F, 0.32F, 1.00F, 0.88F, 0.30F, 0.90F * pulse, 1.0F);
         }
 
+        // 4b. Articulated Upper Vacuum Interlock Collar + 4 Pneumatic Lift-Struts (rises smoothly +0.14b on menu open!)
+        float collarLift = 0.14F * openT;
+        float collarY = 1.24F + collarLift;
+        VertexConsumer steelVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_STEEL));
+        // 4-sided interlock ring encircling upper quartz chamber rim
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, steelVc, 0.38F, collarY, 0.38F, 1.62F, collarY + 0.08F, 0.48F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, steelVc, 0.38F, collarY, 1.52F, 1.62F, collarY + 0.08F, 1.62F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, steelVc, 0.38F, collarY, 0.48F, 0.48F, collarY + 0.08F, 1.52F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, steelVc, 1.52F, collarY, 0.48F, 1.62F, collarY + 0.08F, 1.52F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        // Front-right airlock cooling tray sliding dust shutter (retracts cleanly when menu opens)
+        float traySlide = 0.22F * openT;
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, steelVc,
+                1.35F, -0.095F, 0.06F + traySlide, 1.83F, -0.035F, 0.13F + traySlide,
+                packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        if (openT > 0.01F) {
+            VertexConsumer pistonVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_ROLLER));
+            float[][] pinCoords = {{0.46F, 0.46F}, {1.54F, 0.46F}, {0.46F, 1.54F}, {1.54F, 1.54F}};
+            for (float[] p : pinCoords) {
+                IndustrialMultiblockRenderHelper.drawBox(poseStack, pistonVc,
+                        p[0] - 0.025F, 1.24F, p[1] - 0.025F, p[0] + 0.025F, collarY + 0.02F, p[1] + 0.025F,
+                        packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+            }
+        }
+
+        // 4c. Dynamic Top Status Strobe Lamp (bright pulsing when infusing, subtle standby when ready, dark when off)
+        if (active) {
+            float pulse = 0.58F + 0.42F * Mth.sin(t * 2.4F);
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    0.908F, 1.795F, 0.908F, 1.092F, 1.982F, 1.092F,
+                    LightTexture.FULL_BRIGHT, 0.35F, 0.90F, 1.0F, 0.72F * pulse
+            );
+        } else if (be.isPumpEngaged() && energy >= VacuumMetallurgicInfuserBlockEntity.ENERGY_PER_TICK) {
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    0.908F, 1.795F, 0.908F, 1.092F, 1.982F, 1.092F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.74F, 0.22F, 0.24F
+            );
+        }
+
         // 5. Dynamic discrete 3D I/O port overlays
         if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
             for (var spec : PORT_SPECS) {
@@ -186,7 +236,6 @@ public class VacuumMetallurgicInfuserBlockEntityRenderer implements BlockEntityR
         }
 
         // 6. External Diegetic Aerospace OLED Console (front-left chest height: X:1.8..10.2, Y:-6.4..-1.0, Z:0.4)
-        long energy = be.getClientEnergySnapshot();
         float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
                 active, be.isPumpEngaged(), energy, 160L, !output.isEmpty());

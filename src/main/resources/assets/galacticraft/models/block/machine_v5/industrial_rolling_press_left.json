@@ -2539,8 +2539,7 @@
           ],
           "texture": "#amber"
         }
-      },
-      "light_emission": 9
+      }
     },
     {
       "from": [

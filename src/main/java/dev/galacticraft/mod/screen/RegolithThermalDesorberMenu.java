@@ -25,16 +25,18 @@ package dev.galacticraft.mod.screen;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.RegolithThermalDesorberBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
 import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Synchronized menu for the {@code 3x2x2} Regolith Thermal Desorber (32-bit {@link MenuData}).
+ * Synchronized menu for the {@code 4x2x2} Regolith Thermal Desorber (32-bit {@link MenuData}).
  */
-public class RegolithThermalDesorberMenu extends MachineMenu<RegolithThermalDesorberBlockEntity> {
+public class RegolithThermalDesorberMenu extends MachineMenu<RegolithThermalDesorberBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
     private int temperature = RegolithThermalDesorberBlockEntity.AMBIENT_TEMP_C;
     private int vacuumPercent = 0;
     private int progress = 0;
@@ -44,10 +46,24 @@ public class RegolithThermalDesorberMenu extends MachineMenu<RegolithThermalDeso
 
     public RegolithThermalDesorberMenu(int syncId, @NotNull Inventory inv, @NotNull RegolithThermalDesorberBlockEntity be) {
         super(GCMenuTypes.REGOLITH_THERMAL_DESORBER, syncId, inv.player, be);
+        be.onMenuOpened(inv.player);
     }
 
     public RegolithThermalDesorberMenu(int syncId, @NotNull Inventory inv, @NotNull BlockPos pos) {
         super(GCMenuTypes.REGOLITH_THERMAL_DESORBER, syncId, inv, pos, 37, 124);
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override

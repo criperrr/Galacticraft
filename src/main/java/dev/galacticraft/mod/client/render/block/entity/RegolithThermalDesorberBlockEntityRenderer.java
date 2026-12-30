@@ -94,11 +94,19 @@ public class RegolithThermalDesorberBlockEntityRenderer implements BlockEntityRe
         }
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+        be.getMenuOpenAnimator().stepClient(gameTime);
+        float openT = be.getMenuOpenAnimator().getSmoothOpenProgress(partialTick);
         float t = ((gameTime % 24000L) + partialTick) * 0.16F;
         boolean active = be.isActiveDesorbing();
+        long energy = be.getClientEnergySnapshot();
 
-        if (active && be.getLevel() != null) {
-            IndustrialMachineClientEffects.tickThermalDesorber(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
+        if (be.getLevel() != null) {
+            if (be.getMenuOpenAnimator().consumeOpenBurst()) {
+                IndustrialMachineClientEffects.emitDesorberHopperDust(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing());
+            }
+            if (active) {
+                IndustrialMachineClientEffects.tickThermalDesorber(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
+            }
         }
 
         // 1. Visible regolith feedstock vibrating & feeding inside open hollow 3D steel hopper on left (X=-0.49, Y=1.70, Z=0.56)
@@ -175,6 +183,35 @@ public class RegolithThermalDesorberBlockEntityRenderer implements BlockEntityRe
             );
         }
 
+        // 4b. Articulated Hinged Steel Intake Shutter Cover atop left feed hopper (opens +14 deg -> +78 deg on menu open!)
+        poseStack.pushPose();
+        poseStack.translate(-0.495F, 1.965F, 0.845F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(14.0F + 64.0F * openT));
+        var lidIron = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_IRON));
+        // Rear hinged shutter frame + cross rib (leaves front slot open so regolith stays visible when closed)
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, lidIron, -0.34F, 0.0F, -0.38F, 0.34F, 0.042F, 0.0F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        var lidCopper = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, lidCopper, -0.14F, 0.042F, -0.34F, 0.14F, 0.075F, -0.28F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
+
+        // 4c. Dynamic Top Condenser Status Beacon Lamp (bright pulsing when desorbing, gentle standby when ready, dark when off)
+        if (active) {
+            float pulse = 0.62F + 0.38F * Mth.sin(t * 2.2F);
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    2.408F, 1.908F, 0.465F, 2.542F, 2.002F, 0.595F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.58F, 0.18F, 0.72F * pulse
+            );
+        } else if (be.isHeaterEnabled() && energy >= RegolithThermalDesorberBlockEntity.ENERGY_PER_TICK) {
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    2.408F, 1.908F, 0.465F, 2.542F, 2.002F, 0.595F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.72F, 0.20F, 0.24F
+            );
+        }
+
         // 5. Dynamic discrete 3D I/O port overlays (all 5 ports including stitched condenser tower)
         if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
             for (var spec : PORT_SPECS) {
@@ -183,7 +220,6 @@ public class RegolithThermalDesorberBlockEntityRenderer implements BlockEntityRe
         }
 
         // 6. External Diegetic Aerospace OLED Console (front-left pedestal: X:-13.8..-5.4, Y:7.6..13.0, Z:0.4)
-        long energy = be.getClientEnergySnapshot();
         float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
                 active, be.isHeaterEnabled(), energy, 140L, false);

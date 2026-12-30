@@ -13,7 +13,8 @@
     "glass": "galacticraft:block/machine_v5/reinforced_chamber_glass",
     "heavy_eng": "galacticraft:block/machine_v5/heavy_engineering_block",
     "io_housing": "galacticraft:block/machine_v5/io_port_housing",
-    "panel": "galacticraft:block/machine_v5/panel_screen_emissive"
+    "panel": "galacticraft:block/machine_v5/panel_screen_emissive",
+    "oled_matte": "galacticraft:block/machine_v5/oled_screen_matte"
   },
   "elements": [
     {
@@ -8464,8 +8465,7 @@
           ],
           "texture": "#amber"
         }
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [
@@ -8601,239 +8601,6 @@
           ],
           "texture": "#amber"
         }
-      },
-      "light_emission": 10
-    },
-    {
-      "from": [
-        0.4,
-        19.2,
-        2.2
-      ],
-      "to": [
-        15.6,
-        25.2,
-        3.4
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        }
-      },
-      "rotation": {
-        "origin": [
-          8.0,
-          25.2,
-          3.4
-        ],
-        "axis": "x",
-        "angle": 22.5
-      },
-      "shade": false
-    },
-    {
-      "from": [
-        -0.4,
-        19.2,
-        2.2
-      ],
-      "to": [
-        0.4,
-        25.2,
-        3.4
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            1,
-            1
-          ],
-          "texture": "#iron"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            1,
-            1
-          ],
-          "texture": "#iron"
-        }
-      },
-      "rotation": {
-        "origin": [
-          8.0,
-          25.2,
-          3.4
-        ],
-        "axis": "x",
-        "angle": 22.5
-      }
-    },
-    {
-      "from": [
-        15.6,
-        19.2,
-        2.2
-      ],
-      "to": [
-        16.4,
-        25.2,
-        3.4
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            1,
-            6
-          ],
-          "texture": "#iron"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            1,
-            1
-          ],
-          "texture": "#iron"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            1,
-            1
-          ],
-          "texture": "#iron"
-        }
-      },
-      "rotation": {
-        "origin": [
-          8.0,
-          25.2,
-          3.4
-        ],
-        "axis": "x",
-        "angle": 22.5
       }
     },
     {
@@ -12051,7 +11818,7 @@
             16,
             16
           ],
-          "texture": "#panel"
+          "texture": "#oled_matte"
         },
         "south": {
           "uv": [
@@ -12107,8 +11874,7 @@
         ],
         "axis": "x",
         "angle": 22.5
-      },
-      "light_emission": 12
+      }
     },
     {
       "from": [
@@ -12924,8 +12690,7 @@
           ],
           "texture": "#amber"
         }
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [

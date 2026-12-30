@@ -35,6 +35,7 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.machine.AbstractIndustrialMultiblockBlock;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialControlHost;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
@@ -109,6 +110,7 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
     protected int syncTicker = 0;
     protected int lastDisplaySyncHash = Integer.MIN_VALUE;
     protected long clientEnergySnapshot = 0L;
+    protected final IndustrialMenuOpenAnimator menuOpenAnimator = new IndustrialMenuOpenAnimator();
 
     protected AbstractIndustrialMultiblockBlockEntity(
             @NotNull BlockEntityType<? extends AbstractIndustrialMultiblockBlockEntity> type,
@@ -204,11 +206,74 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
     protected void tickDisplaySync() {
         int hash = this.computeDisplayInventoryHash();
         this.syncTicker++;
+        if (this.level instanceof ServerLevel serverLevel && (this.syncTicker % 10 == 0)) {
+            if (this.menuOpenAnimator.pruneStaleViewers(serverLevel,
+                    menu -> menu instanceof IndustrialMenuOpenAnimator.BoundMenu bound && bound.isBoundTo(this.worldPosition))) {
+                int remaining = this.menuOpenAnimator.getServerViewerCount();
+                if (remaining == 0) {
+                    this.playMenuCloseSound(serverLevel);
+                }
+                serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                        IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, remaining);
+                this.syncToClients();
+            }
+        }
         if (hash != this.lastDisplaySyncHash || this.syncTicker >= 10) {
             this.lastDisplaySyncHash = hash;
             this.syncTicker = 0;
             this.syncToClients();
         }
+    }
+
+    public @NotNull IndustrialMenuOpenAnimator getMenuOpenAnimator() {
+        return this.menuOpenAnimator;
+    }
+
+    public void onMenuOpened(@NotNull Player player) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.menuOpenAnimator.addViewer(player.getUUID())) {
+            int count = this.menuOpenAnimator.getServerViewerCount();
+            if (count == 1) {
+                this.playMenuOpenSound(serverLevel);
+            }
+            serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, count);
+            this.syncToClients();
+        }
+    }
+
+    public void onMenuClosed(@NotNull Player player) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.menuOpenAnimator.removeViewer(player.getUUID())) {
+            int count = this.menuOpenAnimator.getServerViewerCount();
+            if (count == 0) {
+                this.playMenuCloseSound(serverLevel);
+            }
+            serverLevel.blockEvent(this.worldPosition, this.getBlockState().getBlock(),
+                    IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT, count);
+            this.syncToClients();
+        }
+    }
+
+    protected void playMenuOpenSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.48F, 0.85F);
+    }
+
+    protected void playMenuCloseSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.48F, 0.78F);
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int type) {
+        if (id == IndustrialMenuOpenAnimator.BLOCK_EVENT_VIEWER_COUNT) {
+            this.menuOpenAnimator.setClientViewerCount(type);
+            return true;
+        }
+        return super.triggerEvent(id, type);
     }
 
     public boolean isAssembling() {
@@ -521,6 +586,10 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
 
     @Override
     public @NotNull Direction getSubZoneFacing() {
+        BlockState state = this.getBlockState();
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            return state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        }
         return this.formedFacing;
     }
 
@@ -559,6 +628,7 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
         tag.putInt("AsmTicks", this.assemblyTicks);
         tag.putInt("PortModes", this.packedPortModes);
         tag.putLong("EnergySnap", this.energyStorage().getAmount());
+        tag.putInt("Viewers", this.menuOpenAnimator.getServerViewerCount());
         this.writeClientDisplayTag(tag, registries);
         return tag;
     }
@@ -599,6 +669,9 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
         }
         if (tag.contains("EnergySnap", Tag.TAG_LONG)) {
             this.clientEnergySnapshot = tag.getLong("EnergySnap");
+        }
+        if (tag.contains("Viewers", Tag.TAG_INT)) {
+            this.menuOpenAnimator.setClientViewerCount(tag.getInt("Viewers"));
         }
         if (tag.contains("SavedStates", Tag.TAG_LIST)) {
             this.savedOriginalStates.clear();

@@ -86,15 +86,19 @@ public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRen
         IndustrialMultiblockRenderHelper.applyFacingTransform(poseStack, be.getSubZoneFacing());
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+        be.getMenuOpenAnimator().stepClient(gameTime);
+        float openT = be.getMenuOpenAnimator().getSmoothOpenProgress(partialTick);
         float t = ((gameTime % 24000L) + partialTick) * 0.26F;
         boolean active = be.isActiveRolling();
+        long energy = be.getClientEnergySnapshot();
 
         if (active && be.getLevel() != null) {
             IndustrialMachineClientEffects.tickRollingPress(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
         }
 
         // 1. Reciprocating heavy copper die platen + chrome hydraulic piston stem
-        float drop = active ? (Mth.abs(Mth.sin(t)) * 0.24F) : 0.0F;
+        //    (Smoothly retracts upward into maintenance clearance when idle & menu is open!)
+        float drop = active ? (Mth.abs(Mth.sin(t)) * 0.24F) : (-0.065F * openT);
         var copperVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER));
         IndustrialMultiblockRenderHelper.drawBox(
                 poseStack, copperVc,
@@ -117,13 +121,31 @@ public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRen
                 IndustrialMultiblockRenderHelper.drawBox(poseStack, rollerVc, -0.062F, -0.018F, -0.31F, 0.062F, 0.018F, 0.31F, packedLight, 0.92F, 0.96F, 1.0F, 1.0F);
                 poseStack.popPose();
             }
-            // Active amber work-light strobe bar above press throat
+            // Active pulsing throat work-light bar, micrometer scan bar & right pedestal top status beacon
             float strobe = 0.65F + 0.35F * Mth.sin(t * 2.0F);
+            var amberVc = buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER));
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack, amberVc,
+                    0.32F, 0.77F, 0.04F, 0.70F, 0.85F, 0.10F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.82F, 0.25F, 0.65F * strobe
+            );
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack, amberVc,
+                    1.132F, 0.708F, 0.395F, 1.205F, 0.768F, 0.605F,
+                    LightTexture.FULL_BRIGHT, 0.30F, 0.90F, 1.0F, 0.62F * strobe
+            );
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack, amberVc,
+                    1.770F, 0.970F, 0.645F, 1.905F, 1.005F, 0.780F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.78F, 0.24F, 0.72F * strobe
+            );
+        } else if (be.isPressEnabled() && energy >= IndustrialRollingPressBlockEntity.ENERGY_PER_TICK) {
+            // Subtle steady standby beacon on right pedestal (unlit when off/unpowered)
             IndustrialMultiblockRenderHelper.drawBox(
                     poseStack,
                     buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
-                    0.32F, 0.77F, 0.04F, 0.70F, 0.85F, 0.10F,
-                    LightTexture.FULL_BRIGHT, 1.0F, 0.82F, 0.25F, 0.55F * strobe
+                    1.770F, 0.970F, 0.645F, 1.905F, 1.005F, 0.780F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.72F, 0.20F, 0.24F
             );
         }
 
@@ -152,6 +174,18 @@ public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRen
             poseStack.popPose();
         }
 
+        // 4b. Articulated Hinged Polycarbonate Safety Guard Shield over press throat (flips +8 deg -> +76 deg on menu open!)
+        poseStack.pushPose();
+        poseStack.translate(0.52F, 0.775F, 0.115F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(8.0F + 68.0F * openT));
+        var guardIron = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_IRON));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, guardIron, -0.28F, -0.26F, -0.02F, -0.24F, 0.0F, 0.02F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, guardIron, 0.24F, -0.26F, -0.02F, 0.28F, 0.0F, 0.02F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, guardIron, -0.28F, -0.28F, -0.022F, 0.28F, -0.245F, 0.022F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        var guardGlass = buffer.getBuffer(RenderType.entityTranslucent(IndustrialMultiblockRenderHelper.TEX_GLASS));
+        IndustrialMultiblockRenderHelper.drawBox(poseStack, guardGlass, -0.24F, -0.245F, -0.014F, 0.24F, 0.0F, 0.014F, packedLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
+
         // 5. Dynamic discrete 3D I/O port overlays reading live MachineLib IOConfig faces
         if (IndustrialPortOverlayRenderer.isWithinRenderDistance(be.getBlockPos())) {
             var io = be.getIOConfig();
@@ -164,7 +198,6 @@ public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRen
         }
 
         // 6. External Diegetic Aerospace OLED Console on right HEAD recessed alcove (x_right: 9.5..14.9 -> FOOT-relative x0=25.5)
-        long energy = be.getClientEnergySnapshot();
         String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
                 active, be.isPressEnabled(), energy, 80L, !outStack.isEmpty());
         int badgeCol = IndustrialDiegeticDisplayRenderer.resolveStatusColor(

@@ -1791,8 +1791,7 @@
           ],
           "texture": "#amber"
         }
-      },
-      "light_emission": 8
+      }
     },
     {
       "from": [
@@ -2481,8 +2480,7 @@
         ],
         "axis": "x",
         "angle": 22.5
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [
@@ -2867,8 +2865,7 @@
         ],
         "axis": "x",
         "angle": 22.5
-      },
-      "light_emission": 8
+      }
     },
     {
       "from": [
@@ -3013,8 +3010,7 @@
           ],
           "texture": "#amber"
         }
-      },
-      "light_emission": 10
+      }
     },
     {
       "from": [

@@ -25,16 +25,18 @@ package dev.galacticraft.mod.screen;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.CompositeAutoclaveBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
 import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Synchronized menu for the {@code 3x2x2} Composite Autoclave (32-bit {@link MenuData}).
+ * Synchronized menu for the {@code 2x2x3} Composite Autoclave (32-bit {@link MenuData}).
  */
-public class CompositeAutoclaveMenu extends MachineMenu<CompositeAutoclaveBlockEntity> {
+public class CompositeAutoclaveMenu extends MachineMenu<CompositeAutoclaveBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
     private int temperature = CompositeAutoclaveBlockEntity.AMBIENT_TEMPERATURE;
     private int pressureBar = CompositeAutoclaveBlockEntity.AMBIENT_PRESSURE_BAR;
     private int targetTemperature = 400;
@@ -46,10 +48,24 @@ public class CompositeAutoclaveMenu extends MachineMenu<CompositeAutoclaveBlockE
 
     public CompositeAutoclaveMenu(int syncId, @NotNull Inventory inv, @NotNull CompositeAutoclaveBlockEntity be) {
         super(GCMenuTypes.COMPOSITE_AUTOCLAVE, syncId, inv.player, be);
+        be.onMenuOpened(inv.player);
     }
 
     public CompositeAutoclaveMenu(int syncId, @NotNull Inventory inv, @NotNull BlockPos pos) {
         super(GCMenuTypes.COMPOSITE_AUTOCLAVE, syncId, inv, pos, 37, 124);
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override

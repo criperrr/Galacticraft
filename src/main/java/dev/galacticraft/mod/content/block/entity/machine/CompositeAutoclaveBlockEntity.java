@@ -198,6 +198,7 @@ public class CompositeAutoclaveBlockEntity extends AbstractIndustrialMultiblockB
 
     private ItemStack clientPreviewStack = ItemStack.EMPTY;
     private ItemStack clientOutputStack = ItemStack.EMPTY;
+    private float clientCatalystFill = 0.0F;
 
     public CompositeAutoclaveBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
         super(GCBlockEntityTypes.COMPOSITE_AUTOCLAVE, pos, state, SPEC, DEFAULT_PORT_MODES);
@@ -453,12 +454,27 @@ public class CompositeAutoclaveBlockEntity extends AbstractIndustrialMultiblockB
     public boolean isActiveCuring() { return this.activeCuring; }
     public @NotNull ItemStack getClientPreviewStack() { return this.clientPreviewStack; }
     public @NotNull ItemStack getClientOutputStack() { return this.clientOutputStack; }
+    public float getClientCatalystFill() { return this.clientCatalystFill; }
+
+    @Override
+    protected void playMenuOpenSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 0.55F, 0.78F);
+        level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.18F, 1.65F);
+    }
+
+    @Override
+    protected void playMenuCloseSound(@NotNull ServerLevel level) {
+        level.playSound(null, this.worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.55F, 0.72F);
+        level.playSound(null, this.worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.22F, 1.35F);
+    }
 
     @Override
     protected int computeDisplayInventoryHash() {
         int h = 0;
         for (int i = 0; i < INPUT_SLOT_COUNT; i++) h = 31 * h + hashSlot(this.itemStorage().slot(INPUT_SLOT_START + i));
         h = 31 * h + hashSlot(this.itemStorage().slot(OUTPUT_SLOT));
+        h = 31 * h + (int) (this.fluidStorage().slot(CATALYST_TANK).getAmount() / FluidUtil.MILLIBUCKET);
+        h = 31 * h + this.pressureBar;
         h = 31 * h + (this.activeCuring ? 1 : 0);
         return h;
     }
@@ -471,6 +487,7 @@ public class CompositeAutoclaveBlockEntity extends AbstractIndustrialMultiblockB
         tag.putInt("Prog", this.progress);
         tag.putInt("MaxProg", this.maxProgress);
         tag.putBoolean("ActCure", this.activeCuring);
+        tag.putFloat("CatFill", (float) this.fluidStorage().slot(CATALYST_TANK).getAmount() / (float) CATALYST_TANK_CAPACITY);
         ItemStack preview = ItemStack.EMPTY;
         for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
             ItemResourceSlot s = this.itemStorage().slot(INPUT_SLOT_START + i);
@@ -491,6 +508,7 @@ public class CompositeAutoclaveBlockEntity extends AbstractIndustrialMultiblockB
         if (tag.contains("Prog", Tag.TAG_INT)) this.progress = tag.getInt("Prog");
         if (tag.contains("MaxProg", Tag.TAG_INT)) this.maxProgress = Math.max(1, tag.getInt("MaxProg"));
         if (tag.contains("ActCure", Tag.TAG_BYTE)) this.activeCuring = tag.getBoolean("ActCure");
+        if (tag.contains("CatFill", Tag.TAG_FLOAT)) this.clientCatalystFill = Mth.clamp(tag.getFloat("CatFill"), 0.0F, 1.0F);
         if (tag.contains("DispPrev", Tag.TAG_COMPOUND)) this.clientPreviewStack = ItemStack.parseOptional(registries, tag.getCompound("DispPrev"));
         if (tag.contains("DispOut", Tag.TAG_COMPOUND)) this.clientOutputStack = ItemStack.parseOptional(registries, tag.getCompound("DispOut"));
     }
