@@ -361,9 +361,9 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
     public void sidedStorageLookupsConnectedTest(GameTestHelper context) {
         ServerLevel level = context.getLevel();
         // Keep all 3 multiblocks strictly inside the 8x8x8 EMPTY_STRUCTURE arena so adjacent parallel GameTests never overlap
-        BlockPos infuserMaster = context.absolutePos(new BlockPos(2, 2, 2));
-        BlockPos leachingMaster = context.absolutePos(new BlockPos(6, 2, 2));
-        BlockPos autoclaveMaster = context.absolutePos(new BlockPos(2, 2, 5));
+        BlockPos infuserMaster = context.absolutePos(new BlockPos(2, 2, 2));   // 2x3x2 (0,1,0) -> X[2..3], Y[1..3], Z[2..3]
+        BlockPos leachingMaster = context.absolutePos(new BlockPos(6, 2, 2));  // 3x3x2 (1,1,0) -> X[5..7], Y[1..3], Z[2..3]
+        BlockPos autoclaveMaster = context.absolutePos(new BlockPos(1, 1, 5)); // 2x2x3 (0,0,1) -> X[1..2], Y[1..2], Z[4..6]
 
         placeAndFormMultiblock(level, IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID, infuserMaster, Direction.NORTH);
         placeAndFormMultiblock(level, IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID, leachingMaster, Direction.NORTH);
@@ -378,8 +378,8 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
             IndustrialMultiblockBlueprint autoBp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID);
 
             BlockPos infEnergy = infBp.toWorldPos(infuserMaster, Direction.NORTH, 0, 0, 1);
-            BlockPos infItemIn = infBp.toWorldPos(infuserMaster, Direction.NORTH, 2, 0, 0);
-            if (EnergyStorage.SIDED.find(level, infEnergy, Direction.SOUTH) == null) {
+            BlockPos infItemIn = infBp.toWorldPos(infuserMaster, Direction.NORTH, 1, 0, 0);
+            if (EnergyStorage.SIDED.find(level, infEnergy, Direction.WEST) == null) {
                 context.fail("EnergyStorage.SIDED missing on Vacuum Infuser Port #1");
                 return;
             }
@@ -394,18 +394,18 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
                 context.fail("FluidStorage.SIDED missing on Chemical Leaching Plant Port #1");
                 return;
             }
-            if (EnergyStorage.SIDED.find(level, leachEnergy, Direction.SOUTH) == null) {
+            if (EnergyStorage.SIDED.find(level, leachEnergy, Direction.WEST) == null) {
                 context.fail("EnergyStorage.SIDED missing on Chemical Leaching Plant Port #2");
                 return;
             }
 
-            BlockPos autoFluid = autoBp.toWorldPos(autoclaveMaster, Direction.NORTH, 0, 0, 0);
-            BlockPos autoItemOut = autoBp.toWorldPos(autoclaveMaster, Direction.NORTH, 2, 0, 1);
+            BlockPos autoFluid = autoBp.toWorldPos(autoclaveMaster, Direction.NORTH, 0, 0, 2);
+            BlockPos autoItemOut = autoBp.toWorldPos(autoclaveMaster, Direction.NORTH, 1, 0, 1);
             if (FluidStorage.SIDED.find(level, autoFluid, Direction.WEST) == null) {
                 context.fail("FluidStorage.SIDED missing on Composite Autoclave Port #1");
                 return;
             }
-            if (ItemStorage.SIDED.find(level, autoItemOut, Direction.SOUTH) == null) {
+            if (ItemStorage.SIDED.find(level, autoItemOut, Direction.EAST) == null) {
                 context.fail("ItemStorage.SIDED missing on Composite Autoclave Port #4");
                 return;
             }

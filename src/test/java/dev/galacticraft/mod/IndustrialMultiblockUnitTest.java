@@ -210,6 +210,51 @@ class IndustrialMultiblockUnitTest {
     }
 
     @Test
+    void nonUniformFootprintsWithElevatedMasterAndFourBlockWidthRoundTripAllFourFacings() {
+        VoxelShape hopperShape = Shapes.box(0.0, 0.0, 0.0625, 1.0, 0.9375, 1.0);
+        VoxelShape condenserShape = Shapes.box(0.0, 0.0, 0.0, 0.9375, 1.0, 0.875);
+        IndustrialMultiblockBlueprint desorberBp = new IndustrialMultiblockBlueprint(
+                ResourceLocation.fromNamespaceAndPath("galacticraft", "test_4x2x2"),
+                "test.4x2x2",
+                IndustrialCoreCategory.METALLURGY,
+                4, 2, 2,
+                new Vec3i(1, 0, 0),
+                List.of(
+                        new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, hopperShape),
+                        new IndustrialMultiblockBlueprint.CellRequirement(3, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, condenserShape)
+                ),
+                (level, masterPos, facing, originalStates, instantCreative, player) -> true
+        );
+        IndustrialMultiblockBlueprint tallBp = new IndustrialMultiblockBlueprint(
+                ResourceLocation.fromNamespaceAndPath("galacticraft", "test_2x3x2"),
+                "test.2x3x2",
+                IndustrialCoreCategory.METALLURGY,
+                2, 3, 2,
+                new Vec3i(0, 1, 0),
+                List.of(
+                        new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Shapes.block()),
+                        new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, condenserShape)
+                ),
+                (level, masterPos, facing, originalStates, instantCreative, player) -> true
+        );
+
+        BlockPos masterPos = new BlockPos(10, 64, 20);
+        for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            BlockPos farCondenser = desorberBp.toWorldPos(masterPos, facing, 3, 1, 1);
+            assertEquals(new Vec3i(3, 1, 1), desorberBp.toLocalPos(masterPos, facing, farCondenser));
+            assertNotNull(desorberBp.resolveShape(masterPos, facing, farCondenser));
+
+            BlockPos lowerPlinth = tallBp.toWorldPos(masterPos, facing, 0, 0, 0);
+            assertEquals(masterPos.below(), lowerPlinth, "masterLocalPos.y=1 must place localY=0 directly below master");
+            assertEquals(new Vec3i(0, 0, 0), tallBp.toLocalPos(masterPos, facing, lowerPlinth));
+
+            BlockPos topCap = tallBp.toWorldPos(masterPos, facing, 1, 2, 1);
+            assertEquals(new Vec3i(1, 2, 1), tallBp.toLocalPos(masterPos, facing, topCap));
+            assertNotNull(tallBp.resolveShape(masterPos, facing, topCap));
+        }
+    }
+
+    @Test
     void alloyCatalogContains13Bases14Dopants13CanonicalsAndEnforcesChemicalRules() {
         AlloyRegistry.resetToDefaults();
         assertEquals(13, AlloyRegistry.allBases().size(), "Must ship 13 base metals");

@@ -291,12 +291,12 @@ public class Helium3ChainTestSuite implements GalacticraftGameTest {
 
         context.runAtTickTime(85, () -> {
             BlockPos desorberEnergyPort = desorberBp.toWorldPos(desorberMaster, Direction.NORTH, 0, 0, 1);
-            BlockPos desorberFluidPort = desorberBp.toWorldPos(desorberMaster, Direction.NORTH, 2, 0, 1);
-            if (EnergyStorage.SIDED.find(level, desorberEnergyPort, Direction.SOUTH) == null) {
+            BlockPos desorberFluidPort = desorberBp.toWorldPos(desorberMaster, Direction.NORTH, 3, 0, 1);
+            if (EnergyStorage.SIDED.find(level, desorberEnergyPort, Direction.WEST) == null) {
                 context.fail("EnergyStorage.SIDED missing on Regolith Thermal Desorber Port #1");
                 return;
             }
-            if (FluidStorage.SIDED.find(level, desorberFluidPort, Direction.SOUTH) == null) {
+            if (FluidStorage.SIDED.find(level, desorberFluidPort, Direction.EAST) == null) {
                 context.fail("FluidStorage.SIDED missing on Regolith Thermal Desorber Fluid Port #3");
                 return;
             }

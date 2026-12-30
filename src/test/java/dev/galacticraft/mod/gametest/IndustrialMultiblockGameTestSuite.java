@@ -557,9 +557,9 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 360)
     public void vacuumInfuserFormsAndProducesRefractoryTitaniumAlloyTest(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos masterPos = helper.absolutePos(new BlockPos(3, 2, 3));
+        BlockPos masterPos = helper.absolutePos(new BlockPos(3, 3, 3));
         placeBlueprintStructure(level, IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID, masterPos, Direction.NORTH, GCModDifficulty.NORMAL);
-        helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null), "Vacuum Infuser 3x2x2 must form");
+        helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null), "Vacuum Infuser 2x3x2 must form");
         helper.assertTrue(level.getBlockState(masterPos).is(GCBlocks.VACUUM_METALLURGIC_INFUSER), "Master must convert to VACUUM_METALLURGIC_INFUSER");
 
         VacuumMetallurgicInfuserBlockEntity be = (VacuumMetallurgicInfuserBlockEntity) level.getBlockEntity(masterPos);
@@ -656,20 +656,38 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
                 GCBlocks.REGOLITH_THERMAL_DESORBER
         };
 
+        int[][] expectedDims = {
+                {3, 2, 2},
+                {2, 3, 2},
+                {2, 2, 3},
+                {3, 3, 2},
+                {4, 2, 2}
+        };
         BlockPos[] relMasters = {
-                new BlockPos(2, 2, 2),
-                new BlockPos(6, 2, 2),
-                new BlockPos(2, 2, 5),
-                new BlockPos(6, 2, 5),
-                new BlockPos(2, 5, 2)
+                new BlockPos(2, 1, 1), // Arc Furnace 3x2x2 -> X[1..3], Y[1..2], Z[1..2]
+                new BlockPos(5, 2, 1), // VIM 2x3x2 (master 0,1,0) -> X[5..6], Y[1..3], Z[1..2]
+                new BlockPos(1, 1, 5), // Autoclave 2x2x3 (master 0,0,1) -> X[1..2], Y[1..2], Z[4..6]
+                new BlockPos(5, 2, 5), // Leaching 3x3x2 (master 1,1,0) -> X[4..6], Y[1..3], Z[5..6]
+                new BlockPos(2, 5, 1)  // Desorber 4x2x2 (master 1,0,0) -> X[1..4], Y[5..6], Z[1..2]
         };
         for (int i = 0; i < ids.length; i++) {
+            var bp = IndustrialMultiblockRegistry.get(ids[i]);
+            helper.assertTrue(bp != null
+                            && bp.sizeX() == expectedDims[i][0]
+                            && bp.sizeY() == expectedDims[i][1]
+                            && bp.sizeZ() == expectedDims[i][2],
+                    "Blueprint " + ids[i] + " must match distinct realistic footprint");
             BlockPos masterPos = helper.absolutePos(relMasters[i]);
             placeBlueprintStructure(level, ids[i], masterPos, Direction.NORTH, GCModDifficulty.NORMAL);
             helper.assertTrue(IndustrialMultiblockRegistry.tryForm(level, masterPos, null),
                     "Blueprint " + ids[i] + " must form cleanly in NORMAL");
             helper.assertTrue(level.getBlockState(masterPos).is(expectedBlocks[i]),
                     "Blueprint " + ids[i] + " collided with wrong master block: " + level.getBlockState(masterPos).getBlock());
+            for (var cell : bp.cells()) {
+                BlockPos cellPos = bp.toWorldPos(masterPos, Direction.NORTH, cell.localX(), cell.localY(), cell.localZ());
+                helper.assertTrue(!bp.resolveShape(masterPos, Direction.NORTH, cellPos).isEmpty(),
+                        "Blueprint " + ids[i] + " cell " + cell.localX() + "," + cell.localY() + "," + cell.localZ() + " must have non-empty VoxelShape");
+            }
         }
         helper.succeed();
     }
