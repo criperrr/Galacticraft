@@ -417,6 +417,10 @@ public class IndustrialArcFurnaceBlockEntity extends MachineBlockEntity implemen
         return Mth.lerp(partialTick, this.prevElectrodeBlend, this.clientElectrodeBlend);
     }
 
+    public long getClientEnergySnapshot() {
+        return this.level != null && this.level.isClientSide ? this.clientEnergySnapshot : this.energyStorage().getAmount();
+    }
+
     /**
      * Applies an incoming S2C mechanical sub-zone animation event on the client.
      */

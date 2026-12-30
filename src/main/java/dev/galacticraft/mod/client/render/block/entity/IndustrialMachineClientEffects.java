@@ -1,0 +1,279 @@
+/*
+ * Copyright (c) 2019-2026 Team Galacticraft
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package dev.galacticraft.mod.client.render.block.entity;
+
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Zero-packet client-side sensory effects (thematic particles and subtle short-range operational
+ * audio) for all six GC5 industrial metallurgy &amp; chemistry machines.
+ *
+ * <p>Callers invoke these helpers once per {@code gameTime} tick when a machine is actively
+ * processing. Local coordinates follow canonical NORTH ({@code -Z} front) master space and are
+ * accurately rotated into world space for all 4 horizontal facings.
+ */
+@Environment(EnvType.CLIENT)
+public final class IndustrialMachineClientEffects {
+    private static final double MAX_EFFECT_DIST_SQ = 20.0 * 20.0;
+    private static final Long2LongOpenHashMap LAST_TICK_BY_POS = new Long2LongOpenHashMap();
+
+    static {
+        LAST_TICK_BY_POS.defaultReturnValue(Long.MIN_VALUE);
+    }
+
+    private IndustrialMachineClientEffects() {
+    }
+
+    private static boolean shouldEmit(@NotNull Level level, @NotNull BlockPos pos, long gameTime) {
+        if (!level.isClientSide) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.isPaused()) {
+            return false;
+        }
+        long key = pos.asLong();
+        if (LAST_TICK_BY_POS.get(key) == gameTime) {
+            return false;
+        }
+        if (LAST_TICK_BY_POS.size() > 128) {
+            LAST_TICK_BY_POS.clear();
+        }
+        LAST_TICK_BY_POS.put(key, gameTime);
+        var cam = mc.gameRenderer.getMainCamera().getPosition();
+        double dx = (pos.getX() + 0.5) - cam.x;
+        double dy = (pos.getY() + 1.0) - cam.y;
+        double dz = (pos.getZ() + 0.5) - cam.z;
+        return dx * dx + dy * dy + dz * dz <= MAX_EFFECT_DIST_SQ;
+    }
+
+    public static void spawnLocalParticle(
+            @NotNull Level level,
+            @NotNull BlockPos origin,
+            @NotNull Direction facing,
+            @NotNull ParticleOptions particle,
+            double lx,
+            double ly,
+            double lz,
+            double vx,
+            double vy,
+            double vz
+    ) {
+        double dx = lx - 0.5;
+        double dz = lz - 0.5;
+        double rx;
+        double rz;
+        switch (facing) {
+            case SOUTH -> {
+                rx = -dx;
+                rz = -dz;
+            }
+            case EAST -> {
+                rx = -dz;
+                rz = dx;
+            }
+            case WEST -> {
+                rx = dz;
+                rz = -dx;
+            }
+            default -> {
+                rx = dx;
+                rz = dz;
+            }
+        }
+        level.addParticle(particle, origin.getX() + 0.5 + rx, origin.getY() + ly, origin.getZ() + 0.5 + rz, vx, vy, vz);
+    }
+
+    private static void playSubtleLocalSound(
+            @NotNull Level level,
+            @NotNull BlockPos pos,
+            @NotNull SoundEvent sound,
+            float volume,
+            float pitch
+    ) {
+        level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, sound, SoundSource.BLOCKS, volume, pitch, false);
+    }
+
+    /** Industrial Arc Furnace: electric arc sparks, molten embers, hood heat shimmer &amp; subtle arc crackle. */
+    public static void tickArcFurnace(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 3L == 0L) {
+            double ex = 0.25 + rng.nextDouble() * 0.50;
+            double ez = 0.44 + rng.nextDouble() * 0.22;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.ELECTRIC_SPARK, ex, 0.72, ez,
+                    (rng.nextDouble() - 0.5) * 0.08, 0.05 + rng.nextDouble() * 0.06, (rng.nextDouble() - 0.5) * 0.08);
+            if (rng.nextFloat() < 0.45F) {
+                spawnLocalParticle(level, pos, facing, ParticleTypes.FLAME, 0.50 + (rng.nextDouble() - 0.5) * 0.36, 0.66, 0.56,
+                        0.0, 0.025, 0.0);
+            }
+        }
+        if (staggered % 7L == 0L) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE, 0.50 + (rng.nextDouble() - 0.5) * 0.25, 1.78, 0.68,
+                    0.0, 0.035, 0.0);
+        }
+        if (staggered % 30L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 0.18F, 0.80F + rng.nextFloat() * 0.16F);
+        }
+        if (staggered == 15L || staggered == 75L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BEACON_AMBIENT, 0.13F, 1.45F);
+        }
+    }
+
+    /** Vacuum Metallurgic Infuser: RF plasma sparks inside bell dome, quench vapor &amp; soft induction hum. */
+    public static void tickVacuumInfuser(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 3L == 0L) {
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double rad = 0.16 + rng.nextDouble() * 0.14;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.ELECTRIC_SPARK,
+                    0.50 + Math.cos(ang) * rad, 1.12 + rng.nextDouble() * 0.32, 0.94 + Math.sin(ang) * rad,
+                    (rng.nextDouble() - 0.5) * 0.03, 0.02, (rng.nextDouble() - 0.5) * 0.03);
+        }
+        if (staggered % 6L == 0L) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.END_ROD,
+                    0.50 + (rng.nextDouble() - 0.5) * 0.22, 1.15, 0.94 + (rng.nextDouble() - 0.5) * 0.22,
+                    0.0, 0.018, 0.0);
+        }
+        if (staggered % 12L == 0L) {
+            // Subtle cool argon mist from right quench cylinder relief
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD, 1.58, 1.94, 1.48, 0.0, 0.02, 0.0);
+        }
+        if (staggered % 40L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BEACON_AMBIENT, 0.16F, 1.38F + rng.nextFloat() * 0.14F);
+        }
+    }
+
+    /** Composite Autoclave: pressurized steam puffs from top brass safety relief valves &amp; gentle pressure hiss. */
+    public static void tickCompositeAutoclave(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 5L == 0L) {
+            double valveX = (staggered % 10L == 0L) ? 0.26 : 0.74;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD, valveX, 2.02, 0.90,
+                    (rng.nextDouble() - 0.5) * 0.012, 0.045 + rng.nextDouble() * 0.02, (rng.nextDouble() - 0.5) * 0.012);
+        }
+        if (staggered % 9L == 0L) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE, 0.50, 2.00, 1.92,
+                    0.0, 0.032, 0.0);
+        }
+        if (staggered % 36L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.17F, 1.25F + rng.nextFloat() * 0.18F);
+        }
+    }
+
+    /** Chemical Leaching Plant: agitated chemical vapor / bubbles inside glass vat &amp; soft brewing bubble audio. */
+    public static void tickChemicalLeaching(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime, boolean sulfuric) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 3L == 0L) {
+            double bx = 0.24 + rng.nextDouble() * 0.52;
+            double bz = 0.56 + rng.nextDouble() * 0.72;
+            ParticleOptions p = sulfuric ? ParticleTypes.SNEEZE : ParticleTypes.SPLASH;
+            spawnLocalParticle(level, pos, facing, p, bx, 1.32 + rng.nextDouble() * 0.18, bz,
+                    (rng.nextDouble() - 0.5) * 0.015, 0.024, (rng.nextDouble() - 0.5) * 0.015);
+        }
+        if (staggered % 5L == 0L) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.BUBBLE_POP,
+                    0.30 + rng.nextDouble() * 0.40, 1.26, 0.64 + rng.nextDouble() * 0.56,
+                    0.0, 0.02, 0.0);
+        }
+        if (staggered % 30L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, 0.18F, 0.92F + rng.nextFloat() * 0.20F);
+        }
+    }
+
+    /** Regolith Thermal Desorber: firebox flames, rotary kiln exhaust, cryo-condenser mist &amp; thermal roar. */
+    public static void tickThermalDesorber(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 3L == 0L) {
+            // Firebox embers behind front grate
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMALL_FLAME,
+                    0.05 + rng.nextDouble() * 0.85, 0.42 + rng.nextDouble() * 0.22, 0.14,
+                    0.0, 0.015, -0.008);
+        }
+        if (staggered % 6L == 0L) {
+            // Kiln thermal plume
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE,
+                    -0.15 + rng.nextDouble() * 0.85, 1.56, 1.00,
+                    0.0, 0.028, 0.0);
+        }
+        if (staggered % 8L == 0L) {
+            // Cryogenic condenser frost vapor atop right towers
+            double tz = (staggered % 16L == 0L) ? 0.52 : 1.48;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SNOWFLAKE,
+                    1.58 + (rng.nextDouble() - 0.5) * 0.14, 1.98, tz,
+                    0.0, 0.014, 0.0);
+        }
+        if (staggered % 32L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 0.18F, 0.86F + rng.nextFloat() * 0.16F);
+        }
+    }
+
+    /** Industrial Rolling Press: metallic forming sparks &amp; rhythmic hydraulic ram compression sound. */
+    public static void tickRollingPress(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 4L == 0L) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.ELECTRIC_SPARK,
+                    0.52 + (rng.nextDouble() - 0.5) * 0.24, 0.44, 0.50 + (rng.nextDouble() - 0.5) * 0.20,
+                    (rng.nextDouble() - 0.5) * 0.07, 0.04 + rng.nextDouble() * 0.04, (rng.nextDouble() - 0.5) * 0.07);
+        }
+        if (staggered % 24L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.PISTON_CONTRACT, 0.16F, 0.72F + rng.nextFloat() * 0.10F);
+        }
+    }
+}

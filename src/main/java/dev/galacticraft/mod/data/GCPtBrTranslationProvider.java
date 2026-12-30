@@ -1223,6 +1223,13 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("tooltip.galacticraft.arc_furnace.arc_hint", "Liga/desliga a ignição do arco elétrico");
 
         builder.add("manual.galacticraft.multiblock.project_hologram", "Projetar Holograma no Mundo");
+        builder.add("manual.galacticraft.multiblock.mode_3d", "Design 3D");
+        builder.add("manual.galacticraft.multiblock.mode_blocks", "Blocos");
+        builder.add("manual.galacticraft.multiblock.drag_hint_3d", "Arraste para girar a máquina 3D");
+        builder.add("tooltip.galacticraft.waila.assembling", "Montando: %s%%");
+        builder.add("tooltip.galacticraft.waila.status_active", "Status: Ativo (%s%%)");
+        builder.add("tooltip.galacticraft.waila.status_idle", "Status: Em Espera");
+        builder.add("tooltip.galacticraft.waila.energy", "Energia: %s / %s");
         builder.add("message.galacticraft.hologram.projected", "Holograma projetado: %s (DataPad: ancorar / Shift: camada | Criativo Shift+Chave: montar)");
         builder.add("message.galacticraft.hologram.anchored", "Holograma de multibloco ancorado em %s");
         builder.add("message.galacticraft.hologram.layer", "Camada do holograma %s / %s");

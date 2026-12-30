@@ -382,6 +382,9 @@ public class IndustrialRollingPressBlockEntity extends MachineBlockEntity implem
     public boolean isActiveRolling() { return this.activeRolling; }
     public @NotNull ItemStack getClientInputStack() { return this.clientInputStack; }
     public @NotNull ItemStack getClientOutputStack() { return this.clientOutputStack; }
+    public long getClientEnergySnapshot() {
+        return this.level != null && this.level.isClientSide ? this.clientEnergySnapshot : this.energyStorage().getAmount();
+    }
 
     private int computeDisplayHash() {
         ItemResourceSlot in = this.itemStorage().slot(INPUT_SLOT);

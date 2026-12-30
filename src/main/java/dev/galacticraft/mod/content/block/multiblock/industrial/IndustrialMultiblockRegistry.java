@@ -367,19 +367,19 @@ public final class IndustrialMultiblockRegistry {
         var p2 = new IndustrialMultiblockBlueprint.IoPortSpec(2, 2, 0, 0, IoPortRole.ITEM_INPUT, "gui.galacticraft.io_port.item_in");
         var p3 = new IndustrialMultiblockBlueprint.IoPortSpec(3, 2, 0, 1, IoPortRole.ITEM_OUTPUT, "gui.galacticraft.io_port.item_out");
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.2, 0.0, 0.5, 16.0, 16.0, 16.0)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, VacuumMetallurgicInfuserBlock.MASTER_NORTH_SHAPE));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.5, 16.0, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.5, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.5)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.5)));
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(2.0, 0.0, 2.7, 16.0, 15.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 2.0, 16.0, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 3.5, 14.0, 15.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(3.0, 0.0, 0.0, 16.0, 15.0, 13.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 10.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 13.5, 15.0, 12.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(1.5, 0.0, 1.6, 16.0, 14.6, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 4.8, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 3.2, 14.8, 14.6, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(1.4, 0.0, 0.0, 16.0, 14.4, 14.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.0, 16.0, 15.5, 9.2)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 15.9, 15.2, 12.6)));
 
         return new IndustrialMultiblockBlueprint(
                 VACUUM_METALLURGIC_INFUSER_ID,
@@ -403,19 +403,19 @@ public final class IndustrialMultiblockRegistry {
         var p3 = new IndustrialMultiblockBlueprint.IoPortSpec(3, 2, 0, 0, IoPortRole.ITEM_INPUT, "gui.galacticraft.io_port.item_in");
         var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 2, 0, 1, IoPortRole.ITEM_OUTPUT, "gui.galacticraft.io_port.item_out");
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.5, 0.0, 0.5, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.5, 16.0, 16.0, 16.0)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, CompositeAutoclaveBlock.MASTER_NORTH_SHAPE));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.5, 15.5, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.5, 0.0, 0.0, 16.0, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.5, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.5)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 0.0, 15.5, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.5)));
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(2.0, 0.0, 3.0, 16.0, 13.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 1.0, 16.0, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 2.2, 14.5, 11.5, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(2.0, 0.0, 0.0, 16.0, 12.5, 13.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 14.5, 12.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 14.5, 11.5, 13.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(2.2, 0.0, 1.0, 16.0, 15.2, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.9, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.8, 14.8, 13.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.8, 0.0, 0.0, 16.0, 13.2, 14.6)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 15.8, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 15.2, 15.6, 14.6)));
 
         return new IndustrialMultiblockBlueprint(
                 COMPOSITE_AUTOCLAVE_ID,
@@ -438,19 +438,19 @@ public final class IndustrialMultiblockRegistry {
         var p3 = new IndustrialMultiblockBlueprint.IoPortSpec(3, 2, 0, 0, IoPortRole.ITEM_INPUT, "gui.galacticraft.io_port.item_in");
         var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 2, 0, 1, IoPortRole.ITEM_OUTPUT, "gui.galacticraft.io_port.item_out");
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.5, 0.0, 0.5, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.5, 16.0, 16.0, 16.0)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, ChemicalLeachingPlantBlock.MASTER_NORTH_SHAPE));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.5, 15.5, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.5, 0.0, 0.0, 16.0, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.5, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.5)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 0.0, 15.5, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.5)));
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(2.5, 0.0, 2.5, 16.0, 13.5, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 2.5, 16.0, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 2.5, 14.0, 13.5, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(2.5, 0.0, 0.0, 16.0, 13.5, 12.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 11.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 13.5, 13.5, 12.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(1.8, 0.0, 4.0, 16.0, 15.2, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 3.9, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 1.6, 13.7, 15.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(1.8, 0.0, 0.0, 16.0, 15.0, 11.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 15.4, 10.1)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 14.4, 15.0, 13.4)));
 
         return new IndustrialMultiblockBlueprint(
                 CHEMICAL_LEACHING_PLANT_ID,
@@ -476,19 +476,19 @@ public final class IndustrialMultiblockRegistry {
         var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 1, 1, 0, IoPortRole.ITEM_INPUT, "gui.galacticraft.io_port.item_in");
         var p5 = new IndustrialMultiblockBlueprint.IoPortSpec(5, 2, 1, 1, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.5, 0.0, 0.5, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.2, 0.0, 0.5, 16.0, 16.0, 16.0)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, RegolithThermalDesorberBlock.MASTER_NORTH_SHAPE));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.5, 15.5, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.5, 0.0, 0.0, 16.0, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.5, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.5)));
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 15.5, 16.0, 15.5)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.5)));
 
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(1.5, 0.0, 5.2, 16.0, 9.8, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 3.0, 16.0, 15.5, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 3.5, 13.5, 16.0, 13.5)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(1.5, 0.0, 0.0, 16.0, 9.8, 9.8)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 16.0, 13.5, 11.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p5, Block.box(0.0, 0.0, 1.0, 14.5, 14.5, 14.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.6, 0.0, 2.2, 16.0, 14.2, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 2.2, 16.0, 15.6, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 3.6, 15.2, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.6, 0.0, 0.0, 16.0, 9.8, 7.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 16.0, 12.4, 9.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p5, Block.box(0.0, 0.0, 0.0, 15.2, 16.0, 12.4)));
 
         return new IndustrialMultiblockBlueprint(
                 REGOLITH_THERMAL_DESORBER_ID,

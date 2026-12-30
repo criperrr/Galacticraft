@@ -24,6 +24,7 @@ package dev.galacticraft.mod.content.block.machine;
 
 import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.mod.content.block.entity.machine.AbstractIndustrialMultiblockBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockMasterBlock;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
@@ -69,12 +70,7 @@ public abstract class AbstractIndustrialMultiblockBlock extends MachineBlock imp
     protected abstract @NotNull Block getCloneCoreBlock();
 
     private static int horizontalIndex(@NotNull Direction facing) {
-        return switch (facing) {
-            case SOUTH -> 1;
-            case WEST -> 2;
-            case EAST -> 3;
-            default -> 0;
-        };
+        return IndustrialMultiblockBlueprint.horizontalIndex(facing);
     }
 
     @Override

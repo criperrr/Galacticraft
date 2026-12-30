@@ -14,7 +14,8 @@
     "heavy_eng": "galacticraft:block/machine_v5/heavy_engineering_block",
     "energy_port": "galacticraft:block/machine_v5/energy_io_port",
     "item_port": "galacticraft:block/machine_v5/item_io_port",
-    "panel": "galacticraft:block/machine_v5/panel_screen_emissive"
+    "panel": "galacticraft:block/machine_v5/panel_screen_emissive",
+    "oled_matte": "galacticraft:block/machine_v5/oled_screen_matte"
   },
   "elements": [
     {
@@ -12052,7 +12053,7 @@
             16,
             16
           ],
-          "texture": "#panel"
+          "texture": "#oled_matte"
         },
         "south": {
           "uv": [

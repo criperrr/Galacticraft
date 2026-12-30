@@ -25,6 +25,7 @@ package dev.galacticraft.mod.content.block.machine;
 import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialRollingPressBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockMasterBlock;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneDefinition;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneMatcher;
@@ -48,6 +49,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,8 +64,17 @@ public class IndustrialRollingPressBlock extends MachineBlock implements Industr
     public static final com.mojang.serialization.MapCodec<IndustrialRollingPressBlock> CODEC = simpleCodec(IndustrialRollingPressBlock::new);
     public static final EnumProperty<BedPart> PART = BlockStateProperties.BED_PART;
 
-    private static final VoxelShape[] FOOT_SHAPES = GCMachineShapes.precomputeHorizontal(0.5, 0.0, 1.0, 16.0, 16.0, 15.5);
-    private static final VoxelShape[] HEAD_SHAPES = GCMachineShapes.precomputeHorizontal(0.0, 0.0, 1.0, 15.5, 15.4, 15.0);
+    private static final VoxelShape FOOT_NORTH_SHAPE = Shapes.or(
+            Block.box(0.4, 0.0, 0.6, 16.0, 6.8, 15.6),
+            Block.box(0.8, 6.8, 1.0, 15.6, 16.0, 15.6)
+    );
+    private static final VoxelShape HEAD_NORTH_SHAPE = Shapes.or(
+            Block.box(0.0, 0.0, 0.6, 9.4, 9.0, 15.4),
+            Block.box(1.8, 9.0, 1.8, 3.6, 14.6, 14.2),
+            Block.box(9.0, 0.0, 1.2, 15.6, 16.0, 15.4)
+    );
+    private static final VoxelShape[] FOOT_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(FOOT_NORTH_SHAPE);
+    private static final VoxelShape[] HEAD_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(HEAD_NORTH_SHAPE);
 
     public IndustrialRollingPressBlock(Properties settings) {
         super(settings);
@@ -151,7 +162,7 @@ public class IndustrialRollingPressBlock extends MachineBlock implements Industr
 
     @Override
     public @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        int idx = state.getValue(BlockStateProperties.HORIZONTAL_FACING).get2DDataValue() & 3;
+        int idx = IndustrialMultiblockBlueprint.horizontalIndex(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
         return state.getValue(PART) == BedPart.HEAD ? HEAD_SHAPES[idx] : FOOT_SHAPES[idx];
     }
 

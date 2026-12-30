@@ -30,6 +30,7 @@ import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlo
 import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -64,9 +65,11 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
     private static final ResourceLocation TEX_MOLTEN = Constant.id("textures/block/machine_v5/molten_metal_emissive.png");
 
     private final ItemRenderer itemRenderer;
+    private final Font font;
 
     public IndustrialArcFurnaceBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
         this.itemRenderer = context.getItemRenderer();
+        this.font = context.getFont();
     }
 
     @Override
@@ -114,6 +117,23 @@ public class IndustrialArcFurnaceBlockEntityRenderer implements BlockEntityRende
             renderFourStageMechanicalAssembly(be, partialTick, poseStack, buffers, packedLight, packedOverlay);
         } else {
             renderArticulatedMechanisms(this.itemRenderer, be, partialTick, phase, poseStack, buffers, packedLight, packedOverlay);
+            boolean smelting = be.isActiveSmelting();
+            if (smelting && be.getLevel() != null) {
+                IndustrialMachineClientEffects.tickArcFurnace(be.getLevel(), be.getBlockPos(), facing, gameTime);
+            }
+            long energy = be.getClientEnergySnapshot();
+            float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
+            String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
+                    smelting, be.isLeverEngaged(), energy, IndustrialArcFurnaceBlockEntity.ENERGY_PER_TICK, !be.getClientOutputStack().isEmpty());
+            int badgeCol = IndustrialDiegeticDisplayRenderer.resolveStatusColor(
+                    smelting, be.isLeverEngaged(), energy, IndustrialArcFurnaceBlockEntity.ENERGY_PER_TICK);
+            String telemetry = be.getTemperatureK() + "K " + (be.isLeverEngaged() ? "ARC-ON" : "STDBY");
+            IndustrialDiegeticDisplayRenderer.renderOledPanel(
+                    this.font, be.getBlockPos(), poseStack, buffers,
+                    -14.2F, 7.6F, 2.0F, 8.4F, 5.6F, 3.4F, 22.5F,
+                    "ARC", badge, badgeCol, telemetry,
+                    prog, energy, IndustrialArcFurnaceBlockEntity.ENERGY_CAPACITY, 0xFFF5A623
+            );
         }
 
         poseStack.popPose();

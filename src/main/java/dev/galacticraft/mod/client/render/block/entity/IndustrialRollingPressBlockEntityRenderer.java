@@ -27,6 +27,8 @@ import com.mojang.math.Axis;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialRollingPressBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -39,15 +41,20 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Dynamic BER for the {@code 2x1x1} Industrial Rolling Press:
- * displays the physical ingot on the anvil/rollers when idle, drops the hydraulic die press while
- * rolling, and shows the finished rolled sheet on the right discharge rollers.
+ * animates the reciprocating hydraulic die ram + chrome piston stem, spinning steel discharge
+ * rollers, live ingot-to-sheet flattening on the anvil, finished stock on the discharge table,
+ * external diegetic OLED telemetry panel on the right pedestal, and client-side forming sparks/thumps.
  */
 @Environment(EnvType.CLIENT)
 public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRenderer<IndustrialRollingPressBlockEntity> {
+    private static final float[] ROLLER_CENTERS_X = {1.106F, 1.281F, 1.456F};
+
     private final ItemRenderer itemRenderer;
+    private final Font font;
 
     public IndustrialRollingPressBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {
         this.itemRenderer = ctx.getItemRenderer();
+        this.font = ctx.getFont();
     }
 
     @Override
@@ -73,39 +80,91 @@ public class IndustrialRollingPressBlockEntityRenderer implements BlockEntityRen
         IndustrialMultiblockRenderHelper.applyFacingTransform(poseStack, be.getSubZoneFacing());
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
-        float t = ((gameTime % 24000L) + partialTick) * 0.25F;
+        float t = ((gameTime % 24000L) + partialTick) * 0.26F;
         boolean active = be.isActiveRolling();
 
-        // Hydraulic ram head descending onto ingot only when active
-        float drop = active ? (Mth.abs(Mth.sin(t)) * 0.26F) : 0.0F;
+        if (active && be.getLevel() != null) {
+            IndustrialMachineClientEffects.tickRollingPress(be.getLevel(), be.getBlockPos(), be.getSubZoneFacing(), gameTime);
+        }
+
+        // 1. Reciprocating heavy copper die platen + chrome hydraulic piston stem
+        float drop = active ? (Mth.abs(Mth.sin(t)) * 0.24F) : 0.0F;
+        var copperVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER));
         IndustrialMultiblockRenderHelper.drawBox(
-                poseStack,
-                buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_COPPER)),
-                0.30F, 0.72F - drop, 0.22F, 0.74F, 0.86F - drop, 0.78F,
+                poseStack, copperVc,
+                0.30F, 0.67F - drop, 0.24F, 0.74F, 0.79F - drop, 0.76F,
+                packedLight, 1.0F, 1.0F, 1.0F, 1.0F
+        );
+        var rollerVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_ROLLER));
+        IndustrialMultiblockRenderHelper.drawBox(
+                poseStack, rollerVc,
+                0.43F, 0.79F - drop, 0.41F, 0.61F, 0.86F, 0.59F,
                 packedLight, 1.0F, 1.0F, 1.0F, 1.0F
         );
 
-        // Input ingot visible on left anvil bed
+        // 2. Active spinning indicator splines on the 3 hardened-steel discharge rollers (HEAD right block)
+        if (active) {
+            for (float rx : ROLLER_CENTERS_X) {
+                poseStack.pushPose();
+                poseStack.translate(rx, 0.418F, 0.50F);
+                poseStack.mulPose(Axis.ZP.rotation(-t * 1.4F));
+                IndustrialMultiblockRenderHelper.drawBox(poseStack, rollerVc, -0.062F, -0.018F, -0.31F, 0.062F, 0.018F, 0.31F, packedLight, 0.92F, 0.96F, 1.0F, 1.0F);
+                poseStack.popPose();
+            }
+            // Active amber work-light strobe bar above press throat
+            float strobe = 0.65F + 0.35F * Mth.sin(t * 2.0F);
+            IndustrialMultiblockRenderHelper.drawBox(
+                    poseStack,
+                    buffer.getBuffer(RenderType.entityTranslucentEmissive(IndustrialMultiblockRenderHelper.TEX_AMBER)),
+                    0.32F, 0.77F, 0.04F, 0.70F, 0.85F, 0.10F,
+                    LightTexture.FULL_BRIGHT, 1.0F, 0.82F, 0.25F, 0.55F * strobe
+            );
+        }
+
+        // 3. Input ingot resting on left anvil bed (flattens visibly as progress advances!)
         ItemStack inStack = be.getClientInputStack();
+        float prog = be.getMaxProgress() > 0 ? (float) be.getProgress() / (float) be.getMaxProgress() : 0.0F;
         if (!inStack.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(0.52F, 0.44F, 0.50F);
+            float flattenZ = active ? Mth.lerp(prog, 0.42F, 0.16F) : 0.44F;
+            float stretchX = active ? Mth.lerp(prog, 0.46F, 0.58F) : 0.46F;
+            poseStack.translate(0.52F + (active ? prog * 0.12F : 0.0F), 0.435F, 0.50F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.scale(0.45F, 0.45F, active ? 0.28F : 0.45F);
+            poseStack.scale(stretchX, 0.46F, flattenZ);
             this.itemRenderer.renderStatic(inStack, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, buffer, be.getLevel(), 0);
             poseStack.popPose();
         }
 
-        // Finished rolled plate visible on right discharge rollers (HEAD block)
+        // 4. Finished rolled sheet/plate/profile resting on right discharge rollers (HEAD block)
         ItemStack outStack = be.getClientOutputStack();
         if (!outStack.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(1.38F, 0.54F, 0.50F);
+            poseStack.translate(1.29F, 0.50F, 0.50F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.scale(0.48F, 0.48F, 0.48F);
             this.itemRenderer.renderStatic(outStack, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, buffer, be.getLevel(), 0);
             poseStack.popPose();
         }
+
+        // 5. External Diegetic Aerospace OLED Console on right HEAD recessed alcove (x_right: 9.5..14.9 -> FOOT-relative x0=25.5)
+        long energy = be.getClientEnergySnapshot();
+        String badge = IndustrialDiegeticDisplayRenderer.resolveStatusBadge(
+                active, be.isPressEnabled(), energy, 80L, !outStack.isEmpty());
+        int badgeCol = IndustrialDiegeticDisplayRenderer.resolveStatusColor(
+                active, be.isPressEnabled(), energy, 80L);
+        String formLabel = switch (be.getRollForm()) {
+            case INGOT -> "INGOT";
+            case SHEET -> "SHEET";
+            case PLATE -> "PLATE";
+            case PROFILE -> "PROF";
+        };
+        String telemetry = (active ? "240t " : "0t   ") + formLabel;
+        IndustrialDiegeticDisplayRenderer.renderOledPanel(
+                this.font, be.getBlockPos(), poseStack, buffer,
+                25.5F, 9.2F, 1.6F, 5.4F, 4.6F, 2.8F, 22.5F,
+                "PRESS", badge, badgeCol, telemetry,
+                prog, energy, IndustrialRollingPressBlockEntity.ENERGY_CAPACITY, 0xFF38D9F5
+        );
 
         poseStack.popPose();
     }

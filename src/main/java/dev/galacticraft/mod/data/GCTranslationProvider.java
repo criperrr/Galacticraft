@@ -3239,6 +3239,13 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("tooltip.galacticraft.arc_furnace.arc_hint", "Toggle electric arc ignition");
 
         this.add("manual.galacticraft.multiblock.project_hologram", "Project Hologram in World");
+        this.add("manual.galacticraft.multiblock.mode_3d", "3D Design");
+        this.add("manual.galacticraft.multiblock.mode_blocks", "Build Blocks");
+        this.add("manual.galacticraft.multiblock.drag_hint_3d", "Drag to rotate formed 3D machine");
+        this.add("tooltip.galacticraft.waila.assembling", "Assembling: %s%%");
+        this.add("tooltip.galacticraft.waila.status_active", "Status: Active (%s%%)");
+        this.add("tooltip.galacticraft.waila.status_idle", "Status: Standby");
+        this.add("tooltip.galacticraft.waila.energy", "Energy: %s / %s");
         this.add("message.galacticraft.hologram.projected", "Hologram projected: %s (DataPad: re-anchor / Shift: layer | Creative Shift+Wrench: build)");
         this.add("message.galacticraft.hologram.anchored", "Multiblock hologram anchored at %s");
         this.add("message.galacticraft.hologram.layer", "Hologram layer %s / %s");

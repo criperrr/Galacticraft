@@ -35,6 +35,8 @@ import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimRegistry;
 import dev.galacticraft.mod.client.render.block.entity.machine.GCMachineAnimationRenderer;
 import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.block.machine.AbstractIndustrialMultiblockBlock;
+import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberBlock;
 import dev.galacticraft.mod.content.block.special.CryogenicChamberPart;
 import dev.galacticraft.mod.content.block.special.launchpad.AbstractLaunchPad;
@@ -62,6 +64,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -84,6 +87,7 @@ public final class Multiblock3DRendererWidget {
     private final ManualPage.Multiblock3DPage page;
     private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Map<ResourceLocation, Integer> blockCounts = new LinkedHashMap<>();
+    private final @Nullable BlockState formedModelState;
     private final int sizeY;
     private final float boundsMinX, boundsMaxX;
     private final float boundsMinY, boundsMaxY;
@@ -92,6 +96,7 @@ public final class Multiblock3DRendererWidget {
     private float yawDeg = 32.0F;
     private float pitchDeg = 26.0F;
     private boolean autoSpin = true;
+    private boolean showFormedModel;
     private int maxVisibleLayer;
     private boolean dragging = false;
 
@@ -169,6 +174,32 @@ public final class Multiblock3DRendererWidget {
         this.boundsMaxZ = maxZ;
         this.sizeY = Math.max(1, layers);
         this.maxVisibleLayer = this.sizeY - 1;
+        this.formedModelState = resolveFormedMachineState(page);
+        this.showFormedModel = this.formedModelState != null;
+    }
+
+    private static @Nullable BlockState resolveFormedMachineState(@NotNull ManualPage.Multiblock3DPage page) {
+        if (page.blueprintId().isEmpty()) {
+            return null;
+        }
+        Block block = BuiltInRegistries.BLOCK.get(page.blueprintId().get());
+        if (block == Blocks.AIR || !(block instanceof AbstractIndustrialMultiblockBlock || block instanceof IndustrialArcFurnaceBlock)) {
+            return null;
+        }
+        BlockState state = block.defaultBlockState();
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+        }
+        if (state.hasProperty(AbstractIndustrialMultiblockBlock.ASSEMBLING)) {
+            state = state.setValue(AbstractIndustrialMultiblockBlock.ASSEMBLING, false);
+        }
+        if (state.hasProperty(IndustrialArcFurnaceBlock.ASSEMBLING)) {
+            state = state.setValue(IndustrialArcFurnaceBlock.ASSEMBLING, false);
+        }
+        if (state.hasProperty(MachineBlock.ACTIVE)) {
+            state = state.setValue(MachineBlock.ACTIVE, true);
+        }
+        return state;
     }
 
     private static BlockState resolveDisplayState(BlockPos pos, Block block, Map<BlockPos, Block> rawBlocks) {
@@ -230,8 +261,9 @@ public final class Multiblock3DRendererWidget {
 
     public int preferredHeight() {
         int legendRows = Math.max(1, (this.blockCounts.size() + 1) / 2);
+        int toggleExtra = this.formedModelState != null ? 17 : 0;
         int extra = this.page.blueprintId().isPresent() ? 20 : 0;
-        return 146 + legendRows * 16 + extra;
+        return 146 + legendRows * 16 + toggleExtra + extra;
     }
 
     public @NotNull List<ResourceLocation> materialBlockIds() {
@@ -261,10 +293,10 @@ public final class Multiblock3DRendererWidget {
         Component title = Component.translatable(this.page.titleKey());
         GCGuiTheme.drawScaledText(graphics, font, title, x + 6, y + 5, 0xFF34D399, 0.78F, 0, Math.max(40, w - 116));
 
-        // Top-right 3D controls: Auto-Spin toggle + Layer controls (when >1 layer) or Reset
+        // Top-right 3D controls: Auto-Spin toggle + Layer controls (when >1 layer & Blocks mode) or Reset
         int btnY = y + 3;
         drawMiniButton(graphics, font, x + w - 102, btnY, 18, 12, this.autoSpin ? "||" : ">", mouseX, mouseY);
-        if (this.sizeY > 1) {
+        if (this.sizeY > 1 && !this.showFormedModel) {
             drawMiniButton(graphics, font, x + w - 82, btnY, 18, 12, "-", mouseX, mouseY);
             drawMiniButton(graphics, font, x + w - 62, btnY, 18, 12, "+", mouseX, mouseY);
             drawMiniButton(graphics, font, x + w - 42, btnY, 36, 12,
@@ -274,9 +306,22 @@ public final class Multiblock3DRendererWidget {
             drawMiniButton(graphics, font, x + w - 82, btnY, 76, 12, "Reset 3D", mouseX, mouseY);
         }
 
+        // Segmented toggle bar: Formed 3D Design <-> Construction Blocks (for formed industrial multiblocks)
+        int stageY = y + 19;
+        if (this.formedModelState != null) {
+            int toggleY = y + 18;
+            int totalToggleW = w - 12;
+            int leftW = (totalToggleW - 2) / 2;
+            int rightW = totalToggleW - 2 - leftW;
+            String label3d = Component.translatable("manual.galacticraft.multiblock.mode_3d").getString();
+            String labelBlocks = Component.translatable("manual.galacticraft.multiblock.mode_blocks").getString();
+            drawToggleTab(graphics, font, x + 6, toggleY, leftW, 14, label3d, this.showFormedModel, mouseX, mouseY);
+            drawToggleTab(graphics, font, x + 6 + leftW + 2, toggleY, rightW, 14, labelBlocks, !this.showFormedModel, mouseX, mouseY);
+            stageY = y + 35;
+        }
+
         // 3D viewport stage
         int stageX = x + 6;
-        int stageY = y + 19;
         int stageW = w - 12;
         int stageH = STAGE_HEIGHT;
         graphics.fillGradient(stageX, stageY, stageX + stageW, stageY + stageH, 0xCC060C18, 0xCC0A1628);
@@ -291,7 +336,10 @@ public final class Multiblock3DRendererWidget {
 
         renderMultiblock3D(graphics, stageX + stageW / 2, stageY + stageH / 2 + 4, scale);
 
-        String dragHint = Component.translatable("manual.galacticraft.multiblock.drag_hint").getString();
+        String dragHintKey = this.showFormedModel
+                ? "manual.galacticraft.multiblock.drag_hint_3d"
+                : "manual.galacticraft.multiblock.drag_hint";
+        String dragHint = Component.translatable(dragHintKey).getString();
         GCGuiTheme.drawScaledText(graphics, font, Component.literal(dragHint), stageX + 4, stageY + stageH - 9, 0xFF64748B, 0.64F, 0, stageW - 8);
 
         // Caption
@@ -363,60 +411,74 @@ public final class Multiblock3DRendererWidget {
         // Subtle holographic workbench floor pad under Y=0
         drawHologramBasePlate(pose, buffer, this.boundsMinX - cx, this.boundsMaxX - cx, -cy - 0.02F, this.boundsMinZ - cz, this.boundsMaxZ - cz);
 
-        for (Map.Entry<BlockPos, BlockState> entry : this.blocks.entrySet()) {
-            BlockPos pos = entry.getKey();
-            if (pos.getY() > this.maxVisibleLayer) {
-                continue;
-            }
-            BlockState state = entry.getValue();
-            Block block = state.getBlock();
-
+        if (this.showFormedModel && this.formedModelState != null) {
+            // Formed 3x2x2 machine_v5 model (facing SOUTH: X[-1..2], Y[0..2], Z[-1..1] -> center at (0.5, 1.0, 0.0))
             pose.pushPose();
-            pose.translate(pos.getX() - cx, pos.getY() - cy, pos.getZ() - cz);
-
-            // 1. Baked block model
+            pose.translate(-0.5F, -1.0F, 0.0F);
             dispatcher.renderSingleBlock(
-                    state,
+                    this.formedModelState,
                     pose,
                     buffer,
                     LightTexture.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY
             );
+            pose.popPose();
+        } else {
+            for (Map.Entry<BlockPos, BlockState> entry : this.blocks.entrySet()) {
+                BlockPos pos = entry.getKey();
+                if (pos.getY() > this.maxVisibleLayer) {
+                    continue;
+                }
+                BlockState state = entry.getValue();
+                Block block = state.getBlock();
 
-            // 2. Render live BER/animated machine sub-models (e.g., 3x3 Solar Panel mast + array wings, Fuel Loader fittings!)
-            // Skip helium3_fusion_reactor here so players can inspect all 26 individual assembly blocks layer-by-layer!
-            String blockPath = BuiltInRegistries.BLOCK.getKey(block).getPath();
-            GCMachineAnimRegistry.MachineAnimSpec animSpec = !"helium3_fusion_reactor".equals(blockPath)
-                    ? GCMachineAnimRegistry.INSTANCE.get(blockPath)
-                    : null;
-            if (animSpec != null) {
                 pose.pushPose();
-                Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
-                        ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
-                        : Direction.SOUTH;
-                GCMachineAnimationRenderer.applyHorizontalFacing(pose, facing);
-                boolean isSolar = block == GCBlocks.BASIC_SOLAR_PANEL || block == GCBlocks.ADVANCED_SOLAR_PANEL;
-                GCMachineAnimationRenderer.renderSpecCuboids(
-                        animSpec,
-                        "active",
-                        -1,
-                        animSeconds,
-                        true,
+                pose.translate(pos.getX() - cx, pos.getY() - cy, pos.getZ() - cz);
+
+                // 1. Baked block model
+                dispatcher.renderSingleBlock(
+                        state,
                         pose,
                         buffer,
                         LightTexture.FULL_BRIGHT,
-                        isSolar ? -22.5F : 0.0F,
-                        isSolar
+                        OverlayTexture.NO_OVERLAY
                 );
+
+                // 2. Render live BER/animated machine sub-models (e.g., 3x3 Solar Panel mast + array wings, Fuel Loader fittings!)
+                // Skip helium3_fusion_reactor here so players can inspect all 26 individual assembly blocks layer-by-layer!
+                String blockPath = BuiltInRegistries.BLOCK.getKey(block).getPath();
+                GCMachineAnimRegistry.MachineAnimSpec animSpec = !"helium3_fusion_reactor".equals(blockPath)
+                        ? GCMachineAnimRegistry.INSTANCE.get(blockPath)
+                        : null;
+                if (animSpec != null) {
+                    pose.pushPose();
+                    Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                            ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                            : Direction.SOUTH;
+                    GCMachineAnimationRenderer.applyHorizontalFacing(pose, facing);
+                    boolean isSolar = block == GCBlocks.BASIC_SOLAR_PANEL || block == GCBlocks.ADVANCED_SOLAR_PANEL;
+                    GCMachineAnimationRenderer.renderSpecCuboids(
+                            animSpec,
+                            "active",
+                            -1,
+                            animSeconds,
+                            true,
+                            pose,
+                            buffer,
+                            LightTexture.FULL_BRIGHT,
+                            isSolar ? -22.5F : 0.0F,
+                            isSolar
+                    );
+                    pose.popPose();
+                }
+
+                // 3. Connect WireBlock visually to adjacent blocks in the schematic so wires never float disconnected!
+                if (block instanceof WireBlock) {
+                    drawWireConnections(pose, buffer, pos);
+                }
+
                 pose.popPose();
             }
-
-            // 3. Connect WireBlock visually to adjacent blocks in the schematic so wires never float disconnected!
-            if (block instanceof WireBlock) {
-                drawWireConnections(pose, buffer, pos);
-            }
-
-            pose.popPose();
         }
 
         buffer.endBatch();
@@ -501,7 +563,7 @@ public final class Multiblock3DRendererWidget {
             this.autoSpin = !this.autoSpin;
             return true;
         }
-        if (this.sizeY > 1) {
+        if (this.sizeY > 1 && !this.showFormedModel) {
             if (inRect(mouseX, mouseY, this.lastX + this.lastW - 82, btnY, 18, 12)) {
                 this.maxVisibleLayer = Math.max(0, this.maxVisibleLayer - 1);
                 return true;
@@ -520,6 +582,22 @@ public final class Multiblock3DRendererWidget {
             this.autoSpin = true;
             return true;
         }
+        int stageY = this.lastY + 19;
+        if (this.formedModelState != null) {
+            int toggleY = this.lastY + 18;
+            int totalToggleW = this.lastW - 12;
+            int leftW = (totalToggleW - 2) / 2;
+            int rightW = totalToggleW - 2 - leftW;
+            if (inRect(mouseX, mouseY, this.lastX + 6, toggleY, leftW, 14)) {
+                this.showFormedModel = true;
+                return true;
+            }
+            if (inRect(mouseX, mouseY, this.lastX + 6 + leftW + 2, toggleY, rightW, 14)) {
+                this.showFormedModel = false;
+                return true;
+            }
+            stageY = this.lastY + 35;
+        }
         if (this.page.blueprintId().isPresent()) {
             int pBtnX = this.lastX + 6;
             int pBtnY = this.lastY + this.lastH - 18;
@@ -531,7 +609,7 @@ public final class Multiblock3DRendererWidget {
                 return true;
             }
         }
-        if (inRect(mouseX, mouseY, this.lastX + 6, this.lastY + 19, this.lastW - 12, STAGE_HEIGHT)) {
+        if (inRect(mouseX, mouseY, this.lastX + 6, stageY, this.lastW - 12, STAGE_HEIGHT)) {
             this.dragging = true;
             this.autoSpin = false;
             return true;
@@ -550,6 +628,16 @@ public final class Multiblock3DRendererWidget {
 
     public void mouseReleased() {
         this.dragging = false;
+    }
+
+    private static void drawToggleTab(GuiGraphics g, Font font, int x, int y, int w, int h, String label, boolean active, int mx, int my) {
+        boolean hovered = inRect(mx, my, x, y, w, h);
+        int bg = active ? 0xFF103E3A : (hovered ? 0xFF1B3352 : 0xFF0E1B2D);
+        int border = active ? 0xFF10B981 : (hovered ? 0xFF38BDF8 : 0xFF233B59);
+        int textCol = active ? 0xFF6EE7B7 : (hovered ? 0xFFFFFFFF : 0xFF94A3B8);
+        g.fill(x, y, x + w, y + h, bg);
+        g.renderOutline(x, y, w, h, border);
+        GCGuiTheme.drawScaledText(g, font, Component.literal(label), x + w / 2, y + 4, textCol, 0.70F, 1, w - 6);
     }
 
     private static void drawMiniButton(GuiGraphics g, Font font, int x, int y, int w, int h, String label, int mx, int my) {
