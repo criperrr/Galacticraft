@@ -22,8 +22,13 @@
 
 package dev.galacticraft.mod;
 
+import dev.galacticraft.api.alloy.AlloyPillars;
 import dev.galacticraft.api.component.AlloyFormulation;
 import dev.galacticraft.api.difficulty.GCModDifficulty;
+import dev.galacticraft.mod.alloy.AlloyBaseSpec;
+import dev.galacticraft.mod.alloy.AlloyDopantSpec;
+import dev.galacticraft.mod.alloy.AlloyRegistry;
+import dev.galacticraft.mod.alloy.CanonicalAlloySpec;
 import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlockEntity;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreCategory;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
@@ -201,6 +206,78 @@ class IndustrialMultiblockUnitTest {
             );
             assertEquals(0.4375, resolved.bounds().maxY, 1.0e-5, "Low console cap must stay 7px tall for " + facing);
             assertNull(bp.resolveShape(masterPos, facing, masterPos.above(5)), "Out-of-bounds cell must return null");
+        }
+    }
+
+    @Test
+    void alloyCatalogContains13Bases14Dopants13CanonicalsAndEnforcesChemicalRules() {
+        AlloyRegistry.resetToDefaults();
+        assertEquals(13, AlloyRegistry.allBases().size(), "Must ship 13 base metals");
+        assertEquals(14, AlloyRegistry.allDopants().size(), "Must ship 14 dopants (5 non-metallic + 9 metallic)");
+        assertEquals(13, AlloyRegistry.allCanonicals().size(), "Must ship 13 canonical alloy names");
+
+        long nonMetallic = AlloyRegistry.allDopants().stream().filter(d -> !d.metallic()).count();
+        long metallic = AlloyRegistry.allDopants().stream().filter(AlloyDopantSpec::metallic).count();
+        assertEquals(5, nonMetallic, "Must have exactly 5 non-metallic dopants");
+        assertEquals(9, metallic, "Must have exactly 9 metallic dopants");
+
+        // Mass conservation vs 1:1 yield
+        assertEquals(4, AlloyFormulation.Ratio.R80_20.outputCount(false), "Non-metallic 80/20 must yield 4 (base only)");
+        assertEquals(5, AlloyFormulation.Ratio.R80_20.outputCount(true), "Metallic 80/20 must yield 5 (4 base + 1 dopant)");
+        assertEquals(7, AlloyFormulation.Ratio.R70_30.outputCount(false), "Non-metallic 70/30 must yield 7");
+        assertEquals(10, AlloyFormulation.Ratio.R70_30.outputCount(true), "Metallic 70/30 must yield 10 (7+3)");
+        assertEquals(3, AlloyFormulation.Ratio.R60_40.outputCount(false), "Non-metallic 60/40 must yield 3");
+        assertEquals(5, AlloyFormulation.Ratio.R60_40.outputCount(true), "Metallic 60/40 must yield 5 (3+2)");
+
+        // Chemical compatibility blocks
+        AlloyDopantSpec carbon = AlloyRegistry.getDopant("carbon");
+        assertNotNull(carbon);
+        assertTrue(carbon.isAllowedForBase("iron"), "Carbon must alloy with Iron (Steel)");
+        assertFalse(carbon.isAllowedForBase("copper"), "Carbon must be chemically blocked with Copper");
+        assertFalse(carbon.isAllowedForBase("aluminum"), "Carbon must be chemically blocked with Aluminum");
+        assertFalse(carbon.isAllowedForBase("lead"), "Carbon must be chemically blocked with Lead");
+
+        // 60/40 integrity penalty (-15%) & REFRACTORY treatment vs ANNEALED / TEMPERED
+        AlloyPillars r70 = AlloyRegistry.evaluate(new AlloyFormulation("titanium", "aluminum", AlloyFormulation.Ratio.R70_30, AlloyFormulation.Treatment.ANNEALED));
+        AlloyPillars r60 = AlloyRegistry.evaluate(new AlloyFormulation("titanium", "aluminum", AlloyFormulation.Ratio.R60_40, AlloyFormulation.Treatment.ANNEALED));
+        assertTrue(r60.integrityMultiplier() < r70.integrityMultiplier(), "60/40 must apply -15% integrity penalty");
+
+        AlloyPillars refractory = AlloyRegistry.evaluate(new AlloyFormulation("niobium", "titanium", AlloyFormulation.Ratio.R80_20, AlloyFormulation.Treatment.REFRACTORY));
+        assertNotNull(refractory.canonicalNameKey(), "Niobium+Titanium must resolve to canonical C-103 key");
+        assertTrue(refractory.thermalWearMultiplier() <= 0.75, "REFRACTORY must cut thermal wear >=25%");
+        assertTrue(refractory.chamberBonus() <= AlloyPillars.MAX_CHAMBER_BONUS + 1.0e-6, "Chamber bonus must never exceed +8%");
+
+        // Exhaustive chamber bonus hard ceiling across every valid base x dopant x ratio x treatment
+        for (AlloyBaseSpec base : AlloyRegistry.allBases()) {
+            for (AlloyDopantSpec dopant : AlloyRegistry.allDopants()) {
+                if (!dopant.isAllowedForBase(base.id())) {
+                    continue;
+                }
+                for (AlloyFormulation.Ratio ratio : AlloyFormulation.Ratio.values()) {
+                    for (AlloyFormulation.Treatment treatment : AlloyFormulation.Treatment.values()) {
+                        AlloyPillars p = AlloyRegistry.evaluate(new AlloyFormulation(base.id(), dopant.id(), ratio, treatment));
+                        assertTrue(p.chamberBonus() <= AlloyPillars.MAX_CHAMBER_BONUS + 1.0e-6,
+                                "Chamber bonus exceeded +8% for " + base.id() + "+" + dopant.id() + ": " + p.chamberBonus());
+                    }
+                }
+            }
+        }
+
+        // RollForm preservation
+        AlloyFormulation ingot = new AlloyFormulation("iron", "carbon", AlloyFormulation.Ratio.R70_30, AlloyFormulation.Treatment.TEMPERED);
+        assertEquals(AlloyFormulation.RollForm.INGOT, ingot.form());
+        AlloyFormulation plate = ingot.withForm(AlloyFormulation.RollForm.PLATE);
+        assertEquals(AlloyFormulation.RollForm.PLATE, plate.form());
+        assertEquals(ingot.baseMetal(), plate.baseMetal());
+        assertEquals(ingot.dopant(), plate.dopant());
+        assertEquals(ingot.ratio(), plate.ratio());
+        assertEquals(ingot.treatment(), plate.treatment());
+
+        // Verify all 13 canonical specs resolve cleanly via evaluate()
+        for (CanonicalAlloySpec spec : AlloyRegistry.allCanonicals()) {
+            String dopantId = spec.dopantIds().getFirst();
+            AlloyPillars p = AlloyRegistry.evaluate(new AlloyFormulation(spec.baseMetal(), dopantId, AlloyFormulation.Ratio.R80_20, AlloyFormulation.Treatment.ANNEALED));
+            assertEquals(spec.translationKey(), p.canonicalNameKey(), "Canonical alloy translation key mismatch for " + spec.id());
         }
     }
 }

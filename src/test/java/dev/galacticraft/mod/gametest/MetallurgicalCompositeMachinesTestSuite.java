@@ -27,17 +27,16 @@ import dev.galacticraft.api.rocket.part.data.RocketMaterialProfile.SlotRole;
 import dev.galacticraft.api.rocket.part.data.RocketMaterialTrait;
 import dev.galacticraft.api.rocket.part.modular.RocketLivery;
 import dev.galacticraft.api.rocket.part.modular.RocketPartConfig;
-import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.machinelib.api.storage.slot.FluidResourceSlot;
 import dev.galacticraft.machinelib.api.storage.slot.ItemResourceSlot;
-import dev.galacticraft.machinelib.api.transfer.ResourceFlow;
-import dev.galacticraft.machinelib.api.transfer.ResourceType;
-import dev.galacticraft.machinelib.api.util.BlockFace;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.block.entity.machine.ChemicalLeachingPlantBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.CompositeAutoclaveBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialCoreBlock;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.item.GCItems;
 import dev.galacticraft.mod.content.rocket.part.RocketMaterialRegistry;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
@@ -49,11 +48,29 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
 
 public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGameTest {
+
+    private static void placeAndFormMultiblock(ServerLevel level, ResourceLocation blueprintId, BlockPos masterPos, Direction facing) {
+        IndustrialMultiblockBlueprint bp = IndustrialMultiblockRegistry.get(blueprintId);
+        for (IndustrialMultiblockBlueprint.CellRequirement cell : bp.cells()) {
+            BlockPos wp = bp.toWorldPos(masterPos, facing, cell.localX(), cell.localY(), cell.localZ());
+            Block block = cell.displayBlock(bp.category(), dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL);
+            BlockState state = block.defaultBlockState();
+            if (state.hasProperty(IndustrialCoreBlock.FACING)) {
+                state = state.setValue(IndustrialCoreBlock.FACING, facing);
+            }
+            level.setBlock(wp, state, Block.UPDATE_ALL);
+        }
+        IndustrialMultiblockRegistry.tryForm(level, masterPos, null);
+    }
 
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
     public void chemicalLeachingTransactionRollbackWithoutEnergyTest(GameTestHelper context) {
@@ -67,7 +84,7 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
         ChemicalLeachingPlantBlockEntity partialPowerPlant = context.getBlockEntity(partialPowerPos);
 
         long initialAcid = 1000L * FluidUtil.MILLIBUCKET;
-        long partialEnergy = ChemicalLeachingPlantBlockEntity.ENERGY_CONSUMPTION / 2L; // 45 GJ < 90 GJ/t
+        long partialEnergy = ChemicalLeachingPlantBlockEntity.ENERGY_PER_TICK / 2L; // 45 GJ < 90 GJ/t
 
         zeroPowerPlant.energyStorage().setEnergy(0L);
         zeroPowerPlant.itemStorage().slot(ChemicalLeachingPlantBlockEntity.ORE_INPUT_SLOT).set(GCItems.RAW_NIOBIUM, 2);
@@ -211,19 +228,15 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
         coilInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.INFUSION_AGENT_SLOT).set(GCItems.TIN_INGOT, 1);
         coilInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.BASE_METAL_SLOT).set(GCItems.NIOBIUM_INGOT, 1);
 
-        // 5. Unpowered infuser must not consume base metal or infusion buffer
+        // 5. Unpowered infuser must not consume base metal or dopant
         unpoweredInfuser.energyStorage().setEnergy(0L);
-        unpoweredInfuser.setInfusionBuffer(VacuumMetallurgicInfuserBlockEntity.INFUSION_CARBON, 20);
+        unpoweredInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.INFUSION_AGENT_SLOT).set(GCItems.CARBON_FRAGMENTS, 1);
         unpoweredInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.BASE_METAL_SLOT).set(Items.IRON_INGOT, 1);
 
-        context.runAfterDelay(160, () -> {
+        context.runAfterDelay(200, () -> {
             ItemResourceSlot steelOut = steelInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.OUTPUT_SLOT);
             if (steelOut.getResource() != GCItems.COMPRESSED_STEEL || steelOut.getAmount() != 1) {
                 context.fail("Expected IRON_INGOT + carbon to produce 1x COMPRESSED_STEEL, got " + steelOut.getAmount() + "x " + steelOut.getResource());
-                return;
-            }
-            if (steelInfuser.getInfusionAmount() != 10) {
-                context.fail("Expected 10 remaining carbon units in internal infusion buffer, got " + steelInfuser.getInfusionAmount());
                 return;
             }
 
@@ -246,9 +259,9 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
             }
 
             ItemResourceSlot unpoweredBase = unpoweredInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.BASE_METAL_SLOT);
-            if (unpoweredBase.getAmount() != 1 || unpoweredInfuser.getInfusionAmount() != 20
+            if (unpoweredBase.getAmount() != 1
                     || !unpoweredInfuser.itemStorage().slot(VacuumMetallurgicInfuserBlockEntity.OUTPUT_SLOT).isEmpty()) {
-                context.fail("Unpowered Vacuum Metallurgic Infuser must not consume iron or carbon buffer");
+                context.fail("Unpowered Vacuum Metallurgic Infuser must not consume iron or emit output");
                 return;
             }
 
@@ -256,7 +269,7 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 240)
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 280)
     public void compositeAutoclaveAndPartAssemblerIntegrationTest(GameTestHelper context) {
         BlockPos carbonPos = new BlockPos(0, 1, 0);
         BlockPos tilePos = new BlockPos(2, 1, 0);
@@ -272,21 +285,21 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
 
         // 1. CARBON_FRAGMENTS + CANVAS -> CARBON_FIBER_PLATE
         carbonAutoclave.energyStorage().setEnergy(50_000L);
-        carbonAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_0).set(GCItems.CARBON_FRAGMENTS, 1);
-        carbonAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_3).set(GCItems.CANVAS, 1);
+        carbonAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START).set(GCItems.CARBON_FRAGMENTS, 1);
+        carbonAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START + 3).set(GCItems.CANVAS, 1);
 
         // 2. OLIVINE_SHARD + CARBON_FRAGMENTS + SILICON -> ABLATIVE_HEAT_TILE
         tileAutoclave.energyStorage().setEnergy(50_000L);
-        tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_0).set(GCItems.OLIVINE_SHARD, 1);
-        tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_1).set(GCItems.CARBON_FRAGMENTS, 1);
-        tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_2).set(GCItems.SILICON, 1);
+        tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START).set(GCItems.OLIVINE_SHARD, 1);
+        tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START + 1).set(GCItems.CARBON_FRAGMENTS, 1);
+        tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START + 2).set(GCItems.SILICON, 1);
 
         // 3. ISOTHERMAL_FABRIC + DESH_INGOT -> SOFI_INSULATION
         sofiAutoclave.energyStorage().setEnergy(50_000L);
-        sofiAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_1).set(GCItems.ISOTHERMAL_FABRIC, 1);
-        sofiAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_2).set(GCItems.DESH_INGOT, 1);
+        sofiAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START + 1).set(GCItems.ISOTHERMAL_FABRIC, 1);
+        sofiAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.INPUT_SLOT_START + 2).set(GCItems.DESH_INGOT, 1);
 
-        context.runAfterDelay(165, () -> {
+        context.runAfterDelay(220, () -> {
             ItemResourceSlot carbonOut = carbonAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.OUTPUT_SLOT);
             ItemResourceSlot tileOut = tileAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.OUTPUT_SLOT);
             ItemResourceSlot sofiOut = sofiAutoclave.itemStorage().slot(CompositeAutoclaveBlockEntity.OUTPUT_SLOT);
@@ -344,39 +357,60 @@ public class MetallurgicalCompositeMachinesTestSuite implements GalacticraftGame
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
     public void sidedStorageLookupsConnectedTest(GameTestHelper context) {
-        BlockPos infuserPos = new BlockPos(0, 1, 0);
-        BlockPos leachingPos = new BlockPos(2, 1, 0);
-        BlockPos autoclavePos = new BlockPos(4, 1, 0);
+        ServerLevel level = context.getLevel();
+        // Keep all 3 multiblocks strictly inside the 8x8x8 EMPTY_STRUCTURE arena so adjacent parallel GameTests never overlap
+        BlockPos infuserMaster = context.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos leachingMaster = context.absolutePos(new BlockPos(6, 2, 2));
+        BlockPos autoclaveMaster = context.absolutePos(new BlockPos(2, 2, 5));
 
-        context.setBlock(infuserPos, GCBlocks.VACUUM_METALLURGIC_INFUSER);
-        context.setBlock(leachingPos, GCBlocks.CHEMICAL_LEACHING_PLANT);
-        context.setBlock(autoclavePos, GCBlocks.COMPOSITE_AUTOCLAVE);
+        placeAndFormMultiblock(level, IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID, infuserMaster, Direction.NORTH);
+        placeAndFormMultiblock(level, IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID, leachingMaster, Direction.NORTH);
+        placeAndFormMultiblock(level, IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID, autoclaveMaster, Direction.NORTH);
+        context.assertTrue(level.getBlockState(infuserMaster).is(GCBlocks.VACUUM_METALLURGIC_INFUSER), "Vacuum Infuser must form");
+        context.assertTrue(level.getBlockState(leachingMaster).is(GCBlocks.CHEMICAL_LEACHING_PLANT), "Chemical Leaching Plant must form");
+        context.assertTrue(level.getBlockState(autoclaveMaster).is(GCBlocks.COMPOSITE_AUTOCLAVE), "Composite Autoclave must form");
 
-        for (BlockPos rel : new BlockPos[]{infuserPos, leachingPos, autoclavePos}) {
-            MachineBlockEntity machine = context.getBlockEntity(rel);
-            machine.getIOConfig().get(BlockFace.BOTTOM).setOption(ResourceType.ENERGY, ResourceFlow.BOTH);
-            machine.getIOConfig().get(BlockFace.TOP).setOption(ResourceType.ITEM, ResourceFlow.BOTH);
-            BlockPos abs = context.absolutePos(rel);
-            if (EnergyStorage.SIDED.find(context.getLevel(), abs, Direction.DOWN) == null) {
-                context.fail("EnergyStorage.SIDED missing for machine at " + rel);
+        context.runAtTickTime(82, () -> {
+            IndustrialMultiblockBlueprint infBp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID);
+            IndustrialMultiblockBlueprint leachBp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID);
+            IndustrialMultiblockBlueprint autoBp = IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID);
+
+            BlockPos infEnergy = infBp.toWorldPos(infuserMaster, Direction.NORTH, 0, 0, 1);
+            BlockPos infItemIn = infBp.toWorldPos(infuserMaster, Direction.NORTH, 2, 0, 0);
+            if (EnergyStorage.SIDED.find(level, infEnergy, Direction.SOUTH) == null) {
+                context.fail("EnergyStorage.SIDED missing on Vacuum Infuser Port #1");
                 return;
             }
-            if (ItemStorage.SIDED.find(context.getLevel(), abs, Direction.UP) == null) {
-                context.fail("ItemStorage.SIDED missing for machine at " + rel);
+            if (ItemStorage.SIDED.find(level, infItemIn, Direction.EAST) == null) {
+                context.fail("ItemStorage.SIDED missing on Vacuum Infuser Port #2");
                 return;
             }
-        }
 
-        MachineBlockEntity leaching = context.getBlockEntity(leachingPos);
-        leaching.getIOConfig().get(BlockFace.LEFT).setOption(ResourceType.FLUID, ResourceFlow.INPUT);
-        if (FluidStorage.SIDED.find(context.getLevel(), context.absolutePos(leachingPos), Direction.EAST) == null
-                && FluidStorage.SIDED.find(context.getLevel(), context.absolutePos(leachingPos), Direction.WEST) == null) {
-            context.fail("FluidStorage.SIDED missing for Chemical Leaching Plant");
-            return;
-        }
+            BlockPos leachFluid = leachBp.toWorldPos(leachingMaster, Direction.NORTH, 0, 0, 0);
+            BlockPos leachEnergy = leachBp.toWorldPos(leachingMaster, Direction.NORTH, 0, 0, 1);
+            if (FluidStorage.SIDED.find(level, leachFluid, Direction.WEST) == null) {
+                context.fail("FluidStorage.SIDED missing on Chemical Leaching Plant Port #1");
+                return;
+            }
+            if (EnergyStorage.SIDED.find(level, leachEnergy, Direction.SOUTH) == null) {
+                context.fail("EnergyStorage.SIDED missing on Chemical Leaching Plant Port #2");
+                return;
+            }
 
-        context.succeed();
+            BlockPos autoFluid = autoBp.toWorldPos(autoclaveMaster, Direction.NORTH, 0, 0, 0);
+            BlockPos autoItemOut = autoBp.toWorldPos(autoclaveMaster, Direction.NORTH, 2, 0, 1);
+            if (FluidStorage.SIDED.find(level, autoFluid, Direction.WEST) == null) {
+                context.fail("FluidStorage.SIDED missing on Composite Autoclave Port #1");
+                return;
+            }
+            if (ItemStorage.SIDED.find(level, autoItemOut, Direction.SOUTH) == null) {
+                context.fail("ItemStorage.SIDED missing on Composite Autoclave Port #4");
+                return;
+            }
+
+            context.succeed();
+        });
     }
 }

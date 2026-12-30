@@ -180,9 +180,11 @@ class TinkersPartAssemblerTest {
         CostProfile hybridCost = RocketPartCostCalculator.calculate(gemini, hybridComp);
         CostProfile leadCost = RocketPartCostCalculator.calculate(gemini, pureLeadComp);
 
-        // Titanium build must be lighter and far more tolerant than Aluminum+Glass build
-        assertTrue(titaniumCost.stats().dryWeightKg() < basicCost.stats().dryWeightKg());
-        assertTrue(titaniumCost.stats().thermalToleranceKelvin() > basicCost.stats().thermalToleranceKelvin() + 1500.0);
+        // Phase 2A niche balance: pure Aluminum (-32%) is lighter than pure Titanium (-22%), while Titanium
+        // is far lighter than Lead (+65%) and vastly more tolerant in thermal, pressure, and structural integrity
+        assertTrue(basicCost.stats().dryWeightKg() < titaniumCost.stats().dryWeightKg());
+        assertTrue(titaniumCost.stats().dryWeightKg() < leadCost.stats().dryWeightKg());
+        assertTrue(titaniumCost.stats().thermalToleranceKelvin() > basicCost.stats().thermalToleranceKelvin() + 1400.0);
         assertTrue(titaniumCost.stats().pressureToleranceAtm() > basicCost.stats().pressureToleranceAtm() * 2.0);
         assertTrue(titaniumCost.maxIntegrity() > basicCost.maxIntegrity());
 
@@ -194,11 +196,11 @@ class TinkersPartAssemblerTest {
         assertTrue(hybridCost.stats().pressureToleranceAtm() < titaniumCost.stats().pressureToleranceAtm());
         assertTrue(hybridCost.stats().pressureToleranceAtm() > leadCost.stats().pressureToleranceAtm());
 
-        // Slot contributions: single Titanium port hull slot (slot 3) contributes -20% mass & +375 K
+        // Slot contributions: single Titanium port hull slot (slot 3) contributes -11% mass & +340 K
         List<SlotContribution> contribs = RocketPartCostCalculator.computeSlotContributions(gemini, hybridComp);
         SlotContribution portHull = contribs.stream().filter(c -> c.slotIndex() == 3).findFirst().orElseThrow();
-        assertEquals(-0.20, portHull.massDeltaFraction(), 1.0e-6);
-        assertEquals(375.0, portHull.thermalDeltaKelvin(), 1.0e-6);
+        assertEquals(-0.11, portHull.massDeltaFraction(), 1.0e-6);
+        assertEquals(340.0, portHull.thermalDeltaKelvin(), 1.0e-6);
         assertTrue(portHull.pressureDeltaAtm() > 10.0);
 
         // Safe mass floor >= 0.25x base even with ultralight Carbon Composite everywhere
@@ -269,7 +271,7 @@ class TinkersPartAssemblerTest {
         assertTrue(shiftText.contains("Propellant Cell & Cryo:"), "Expected slot 3 He-3 header");
         assertTrue(shiftText.contains("Helium-3 Cryo Canister"), "Expected slot 3 He-3 material name");
         assertTrue(shiftText.contains("0% Boil-Off"), "Expected 0% Boil-Off per-slot delta");
-        assertTrue(shiftText.contains("-20% Mass"), "Expected -20% Mass contribution for Titanium hull slot");
+        assertTrue(shiftText.contains("-11% Mass"), "Expected -11% Mass contribution for Titanium hull slot");
         assertFalse(shiftText.contains("Hold SHIFT"), "SHIFT prompt must not show while SHIFT is held");
         for (Component line : shifted) {
             assertTrue(line.getString().length() <= 54,
