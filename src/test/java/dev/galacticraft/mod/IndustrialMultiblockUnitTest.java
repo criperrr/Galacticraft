@@ -325,4 +325,98 @@ class IndustrialMultiblockUnitTest {
             assertEquals(spec.translationKey(), p.canonicalNameKey(), "Canonical alloy translation key mismatch for " + spec.id());
         }
     }
+
+    @Test
+    void hologramAnchoringGroundsElevatedMastersFlushOnFloorAcrossAllFacings() {
+        IndustrialMultiblockBlueprint elevatedBp = new IndustrialMultiblockBlueprint(
+                ResourceLocation.fromNamespaceAndPath("galacticraft", "test_elevated_3x3x2"),
+                "test.elevated",
+                IndustrialCoreCategory.CHEMISTRY,
+                3, 3, 2,
+                new Vec3i(1, 1, 0),
+                List.of(),
+                (level, pos, facing, orig, instant, player) -> true
+        );
+        IndustrialMultiblockBlueprint groundMasterBp = new IndustrialMultiblockBlueprint(
+                ResourceLocation.fromNamespaceAndPath("galacticraft", "test_ground_4x2x2"),
+                "test.ground",
+                IndustrialCoreCategory.METALLURGY,
+                4, 2, 2,
+                new Vec3i(1, 0, 0),
+                List.of(),
+                (level, pos, facing, orig, instant, player) -> true
+        );
+
+        BlockPos grassFloor = new BlockPos(12, 63, -8);
+        BlockPos airAboveFloor = grassFloor.above(); // Y = 64
+
+        // Clicking the top of a floor block must place local layer Y=0 at Y=64 (never Y=63 inside the grass!)
+        BlockPos elevatedAnchor = elevatedBp.computeAnchoredMasterPos(grassFloor, Direction.UP);
+        assertEquals(65, elevatedAnchor.getY(), "Elevated master (localY=1) must anchor 1 block above floor air");
+        BlockPos groundAnchor = groundMasterBp.computeAnchoredMasterPos(grassFloor, Direction.UP);
+        assertEquals(64, groundAnchor.getY(), "Ground master (localY=0) must anchor directly at floor air");
+
+        // Projecting from manual in front of standing player feet at Y=64 must also keep localY=0 at Y=64
+        assertEquals(65, elevatedBp.computeGroundedMasterPos(airAboveFloor).getY());
+        assertEquals(64, groundMasterBp.computeGroundedMasterPos(airAboveFloor).getY());
+
+        for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            assertEquals(64, elevatedBp.toWorldPos(elevatedAnchor, facing, 0, 0, 0).getY(),
+                    "Bottom cell of 3x3x2 must rest flush on floor (Y=64) for facing " + facing);
+            assertEquals(66, elevatedBp.toWorldPos(elevatedAnchor, facing, 2, 2, 1).getY(),
+                    "Top cell of 3x3x2 must sit at Y=66 for facing " + facing);
+            assertEquals(64, groundMasterBp.toWorldPos(groundAnchor, facing, 3, 0, 1).getY(),
+                    "Bottom cell of 4x2x2 must rest flush on floor (Y=64) for facing " + facing);
+        }
+
+        // Clicking the underside of a ceiling block (Y=70) must place top layer flush at Y=69
+        BlockPos ceilingBlock = new BlockPos(12, 70, -8);
+        BlockPos ceilingAnchor = elevatedBp.computeAnchoredMasterPos(ceilingBlock, Direction.DOWN);
+        assertEquals(69, elevatedBp.toWorldPos(ceilingAnchor, Direction.NORTH, 1, 2, 0).getY(),
+                "Top layer must sit flush directly beneath clicked ceiling");
+        assertEquals(67, elevatedBp.toWorldPos(ceilingAnchor, Direction.NORTH, 1, 0, 0).getY(),
+                "Bottom layer must extend 2 blocks below top layer");
+    }
+
+    @Test
+    void menuOpenAnimatorTracksViewersSmoothlyAndGatesByGameTime() {
+        var animator = new dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator();
+        var p1 = java.util.UUID.randomUUID();
+        var p2 = java.util.UUID.randomUUID();
+
+        assertTrue(animator.addViewer(p1));
+        assertFalse(animator.addViewer(p1), "Duplicate viewer UUID must be ignored");
+        assertTrue(animator.addViewer(p2));
+        assertEquals(2, animator.getServerViewerCount());
+        assertTrue(animator.removeViewer(p1));
+        assertEquals(1, animator.getServerViewerCount(), "Second viewer still open must keep count > 0");
+        assertTrue(animator.removeViewer(p2));
+        assertEquals(0, animator.getServerViewerCount());
+
+        // Client sync + one-shot open burst + tick-rate-locked interpolation
+        animator.setClientViewerCount(1);
+        assertTrue(animator.consumeOpenBurst(), "0 -> 1 transition must trigger one-shot open burst");
+        assertFalse(animator.consumeOpenBurst(), "Open burst must fire strictly once per opening");
+
+        animator.stepClient(100L);
+        float afterOneTick = animator.getOpenProgress(1.0F);
+        assertTrue(afterOneTick > 0.10F && afterOneTick < 0.50F, "First tick must smoothly advance open progress");
+        // Repeating the same gameTime tick (high FPS / Iris shadow pass) must NOT double-advance!
+        animator.stepClient(100L);
+        assertEquals(afterOneTick, animator.getOpenProgress(1.0F), 1.0e-6F,
+                "Same gameTime tick must never double-step animation");
+
+        for (long tick = 101L; tick <= 140L; tick++) {
+            animator.stepClient(tick);
+        }
+        assertEquals(1.0F, animator.getSmoothOpenProgress(1.0F), 1.0e-4F,
+                "Open progress must converge cleanly to 1.0");
+
+        animator.setClientViewerCount(0);
+        for (long tick = 141L; tick <= 190L; tick++) {
+            animator.stepClient(tick);
+        }
+        assertEquals(0.0F, animator.getSmoothOpenProgress(1.0F), 1.0e-4F,
+                "Closing all viewers must converge cleanly back to 0.0");
+    }
 }
