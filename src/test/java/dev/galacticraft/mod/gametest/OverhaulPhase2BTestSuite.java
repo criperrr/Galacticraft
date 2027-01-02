@@ -882,4 +882,84 @@ public final class OverhaulPhase2BTestSuite implements FabricGameTest {
 
         helper.succeed();
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void testCryogenicGasPlantControlSyncAndMenu(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 2, 2);
+        helper.setBlock(pos, GCBlocks.CRYOGENIC_GAS_PLANT);
+        CryogenicGasPlantBlockEntity be = helper.getBlockEntity(pos);
+        ServerPlayer player = createRealPlayer(helper.getLevel(), "gc5_cryo_ctrl", GameType.CREATIVE);
+
+        var menu = new dev.galacticraft.mod.screen.CryogenicGasPlantMenu(1, player, be);
+        menu.registerData(menu.getData());
+
+        helper.assertTrue(be.getOperatingMode() == CryogenicGasPlantBlockEntity.MODE_EXTRACT_ATMOSPHERE,
+                "Cryogenic Gas Plant must start in EXTRACT_ATMOSPHERE mode");
+
+        // Seed all 5 fluid tanks so UpdateTag must carry all 5 fill levels & fluid IDs
+        be.fluidStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_TANK).set(Gases.OXYGEN, FluidUtil.bucketsToDroplets(4));
+        be.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_0).set(GCFluids.LIQUID_OXYGEN, FluidUtil.bucketsToDroplets(8));
+        be.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_1).set(GCFluids.LIQUID_NITROGEN, FluidUtil.bucketsToDroplets(6));
+        be.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_2).set(GCFluids.LIQUID_ARGON, FluidUtil.bucketsToDroplets(5));
+        be.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_3).set(GCFluids.LIQUID_HELIUM, FluidUtil.bucketsToDroplets(3));
+
+        be.handleIndustrialControl(player, dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0);
+        helper.assertTrue(be.getOperatingMode() == CryogenicGasPlantBlockEntity.MODE_LIQUEFY_GAS,
+                "ACTION_CYCLE_MODE_A must toggle Cryogenic Gas Plant to LIQUEFY_GAS");
+
+        var tag = be.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertTrue(tag.getInt("CryoMode") == CryogenicGasPlantBlockEntity.MODE_LIQUEFY_GAS,
+                "UpdateTag must carry CryoMode=LIQUEFY_GAS");
+        helper.assertTrue(tag.getFloat("O2Fill") > 0.25F && tag.getFloat("O3Fill") > 0.15F,
+                "UpdateTag must carry O2Fill and O3Fill for all 4 cryo output dewars");
+        helper.assertTrue(tag.getString("O0Fl").contains("oxygen") && tag.getString("O3Fl").contains("helium"),
+                "UpdateTag must carry synced fluid paths for real opaque fluid sprite rendering");
+
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        menu.getData().synchronizeInitial(buf);
+        helper.assertTrue(buf.readableBytes() > 0, "CryogenicGasPlantMenu MenuData must serialize initial state");
+        buf.release();
+
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void testSabatierReactorControlSyncAndMenu(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 2, 2);
+        helper.setBlock(pos, GCBlocks.SABATIER_CHEMICAL_REACTOR);
+        SabatierChemicalReactorBlockEntity be = helper.getBlockEntity(pos);
+        ServerPlayer player = createRealPlayer(helper.getLevel(), "gc5_sabatier_ctrl", GameType.CREATIVE);
+
+        var menu = new dev.galacticraft.mod.screen.SabatierChemicalReactorMenu(1, player, be);
+        menu.registerData(menu.getData());
+
+        helper.assertTrue(be.isReactorEnabled(), "Sabatier Reactor must start enabled");
+
+        // Seed all 4 tanks to verify 1:1 4-column fluid sync
+        be.fluidStorage().slot(SabatierChemicalReactorBlockEntity.REAGENT_A_TANK).set(Gases.CARBON_DIOXIDE, FluidUtil.bucketsToDroplets(4));
+        be.fluidStorage().slot(SabatierChemicalReactorBlockEntity.REAGENT_B_TANK).set(Gases.HYDROGEN, FluidUtil.bucketsToDroplets(8));
+        be.fluidStorage().slot(SabatierChemicalReactorBlockEntity.PRODUCT_A_TANK).set(GCFluids.LIQUID_METHANE, FluidUtil.bucketsToDroplets(6));
+        be.fluidStorage().slot(SabatierChemicalReactorBlockEntity.PRODUCT_B_TANK).set(net.minecraft.world.level.material.Fluids.WATER, FluidUtil.bucketsToDroplets(5));
+
+        be.handleIndustrialControl(player, dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0);
+        helper.assertFalse(be.isReactorEnabled(), "ACTION_TOGGLE_ACTIVE must disable Sabatier Reactor");
+
+        var tag = be.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertFalse(tag.getBoolean("SabEnabled"), "UpdateTag must carry SabEnabled=false");
+        helper.assertTrue(tag.getFloat("RFill") > 0.20F && tag.getFloat("RBFill") > 0.40F,
+                "UpdateTag must carry both reagent sight column fills");
+        helper.assertTrue(tag.getFloat("PFill") > 0.30F && tag.getFloat("PBFill") > 0.25F,
+                "UpdateTag must carry both product sight column fills");
+        helper.assertTrue(tag.getString("PAFl").contains("methane") && tag.getString("PBFl").contains("water"),
+                "UpdateTag must carry product fluid paths for real opaque fluid sprite rendering");
+
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        menu.getData().synchronizeInitial(buf);
+        helper.assertTrue(buf.readableBytes() > 0, "SabatierChemicalReactorMenu MenuData must serialize initial state");
+        buf.release();
+
+        helper.succeed();
+    }
 }
