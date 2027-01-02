@@ -62,6 +62,8 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
     public static final CategoryIdentifier<AerospaceProcessDisplay> VEHICLE_FABRICATOR = CategoryIdentifier.of(Constant.MOD_ID, "plugins/vehicle_fabricator");
     public static final CategoryIdentifier<AerospaceProcessDisplay> AERO_REFURBISHMENT = CategoryIdentifier.of(Constant.MOD_ID, "plugins/aero_refurbishment");
     public static final CategoryIdentifier<AerospaceProcessDisplay> ZERO_G_RESEARCH = CategoryIdentifier.of(Constant.MOD_ID, "plugins/zero_g_research");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> MULTIBLOCK_ASSEMBLY = CategoryIdentifier.of(Constant.MOD_ID, "plugins/multiblock_assembly");
+    public static final CategoryIdentifier<AerospaceProcessDisplay> ALLOY_SMELTING = CategoryIdentifier.of(Constant.MOD_ID, "plugins/alloy_smelting");
 
     @Override
     public void registerDisplaySerializer(DisplaySerializerRegistry registry) {
@@ -104,6 +106,13 @@ public class GalacticraftREIServerPlugin implements REIServerPlugin {
                 GCItems.COMPRESSED_METEORIC_IRON, GCItems.COMPRESSED_DESH, GCItems.COMPRESSED_LEAD,
                 GCItems.COMPRESSED_TITANIUM, GCItems.COMPRESSED_NIOBIUM, GCItems.COMPRESSED_FERRONIOBIUM,
                 GCItems.COMPRESSED_PALLADIUM, GCItems.COMPRESSED_MAGNESIUM, GCItems.CARBON_FIBER_PLATE
+        );
+        registry.register(
+                (context, stack) -> {
+                    var id = stack.get(GCDataComponents.MULTIBLOCK_ID);
+                    return id == null ? 0L : (long) id.toString().hashCode();
+                },
+                GCItems.MULTIBLOCK_PREVIEW
         );
     }
 

@@ -89,6 +89,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
     private static final int[] OUTER_NERVA = {85, 240, 255, 205};
     private static final int[] OUTER_XENON = {185, 105, 255, 185};
     private static final int[] OUTER_MONO = {255, 140, 80, 170};
+    private static final int[] OUTER_FUSION = {110, 215, 255, 215};
     private static final int[] CORE_RP1 = {255, 245, 195, 240};
     private static final int[] CORE_METHALOX = {215, 235, 255, 240};
     private static final int[] CORE_HYDROLOX = {235, 250, 255, 210};
@@ -96,6 +97,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
     private static final int[] CORE_NERVA = {205, 255, 255, 245};
     private static final int[] CORE_XENON = {235, 195, 255, 235};
     private static final int[] CORE_MONO = {255, 220, 170, 220};
+    private static final int[] CORE_FUSION = {245, 250, 255, 255};
 
     static {
         ModularRocketFlightEntity.CLIENT_REMOVAL_HOOK = STAGE_CACHE::remove;
@@ -397,6 +399,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
             case NERVA -> OUTER_NERVA;
             case XENON_ELECTRIC -> OUTER_XENON;
             case MONOPROPELLANT -> OUTER_MONO;
+            case FUSION_D_HE3 -> OUTER_FUSION;
         };
     }
 
@@ -409,6 +412,7 @@ public class ModularRocketFlightEntityRenderer extends EntityRenderer<ModularRoc
             case NERVA -> CORE_NERVA;
             case XENON_ELECTRIC -> CORE_XENON;
             case MONOPROPELLANT -> CORE_MONO;
+            case FUSION_D_HE3 -> CORE_FUSION;
         };
     }
 

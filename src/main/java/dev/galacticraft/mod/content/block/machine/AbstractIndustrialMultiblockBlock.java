@@ -126,6 +126,9 @@ public abstract class AbstractIndustrialMultiblockBlock extends MachineBlock imp
             if (be.isAssembling()) {
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
             }
+            if (be.tryDirectBucketInteraction(level, pos, player, hand)) {
+                return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            }
             SubZoneDefinition zone = SubZoneMatcher.matchPlayer(player, be.getSubZoneOrigin(), be.getSubZoneFacing(), hit, be.getSubZones());
             if (zone != null) {
                 InteractionResult res = be.interactSubZone(player, hand, zone, hit);

@@ -1,0 +1,57 @@
+{
+  "era": 3,
+  "icon_item": "galacticraft:liquid_methane_bucket",
+  "id": "galacticraft:machines/sabatier_chemical_reactor_3d",
+  "lock_hint_key": "manual.galacticraft.hint.martian_sabatier",
+  "order": 23,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "blueprint_id": "galacticraft:sabatier_chemical_reactor",
+      "caption": "manual.galacticraft.entry.sabatier_reactor_3d.caption",
+      "layers": [
+        [
+          "IMI",
+          "III"
+        ],
+        [
+          "CGH",
+          "HHC"
+        ]
+      ],
+      "palette": {
+        "C": "galacticraft:aerospace_chassis",
+        "G": "galacticraft:reinforced_chamber_glass",
+        "H": "galacticraft:heavy_engineering_block",
+        "I": "galacticraft:universal_io_port",
+        "M": "galacticraft:chemistry_core"
+      },
+      "title": "manual.galacticraft.entry.sabatier_reactor_3d.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.sabatier_reactor_3d.body1",
+      "callout": "manual.galacticraft.entry.sabatier_reactor_3d.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.sabatier_reactor_3d.h1",
+      "link_entries": [
+        "galacticraft:machines/sabatier_isru"
+      ],
+      "showcase_items": [
+        "galacticraft:chemistry_core",
+        "galacticraft:niobium_ingot",
+        "galacticraft:palladium_ingot",
+        "galacticraft:srb_propellant_grain"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:chemistry_core",
+    "galacticraft:liquid_methane_bucket",
+    "galacticraft:liquid_n2o4_bucket",
+    "galacticraft:srb_propellant_grain",
+    "galacticraft:niobium_ingot"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.sabatier_reactor_3d.title"
+}

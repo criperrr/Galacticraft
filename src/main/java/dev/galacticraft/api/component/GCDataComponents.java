@@ -129,6 +129,9 @@ public class GCDataComponents {
     public static final DataComponentType<AlloyFormulation> ALLOY_FORMULATION = register("alloy_formulation", b -> b
             .persistent(AlloyFormulation.CODEC)
             .networkSynchronized(AlloyFormulation.STREAM_CODEC));
+    public static final DataComponentType<ResourceLocation> MULTIBLOCK_ID = register("multiblock_id", b -> b
+            .persistent(ResourceLocation.CODEC)
+            .networkSynchronized(ResourceLocation.STREAM_CODEC));
 
     private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> op) {
         return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, APIConstants.id(id), op.apply(DataComponentType.builder()).build());

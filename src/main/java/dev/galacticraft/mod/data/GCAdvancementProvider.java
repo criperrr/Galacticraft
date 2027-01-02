@@ -216,7 +216,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
 
         AdvancementHolder refineryAdvancement = Advancement.Builder.advancement().parent(oilAdvancement)
                 .display(
-                        GCBlocks.REFINERY,
+                        GCBlocks.CHEMISTRY_CORE,
                         title(REFINERY),
                         description(REFINERY),
                         null,
@@ -225,7 +225,7 @@ public class GCAdvancementProvider extends FabricAdvancementProvider {
                         true,
                         false
                 )
-                .addCriterion("craft_refinery", InventoryChangeTrigger.TriggerInstance.hasItems(GCBlocks.REFINERY))
+                .addCriterion("craft_refinery", InventoryChangeTrigger.TriggerInstance.hasItems(GCBlocks.CHEMISTRY_CORE))
                 .save(consumer, Constant.MOD_ID + "/refinery");
 
         AdvancementHolder fuelAdvancement = Advancement.Builder.advancement().parent(refineryAdvancement)

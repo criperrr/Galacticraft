@@ -71,6 +71,9 @@ public final class ManualCatalog {
     public static final ResourceLocation ENTRY_MULTIBLOCK_COMPOSITE_AUTOCLAVE = Constant.id("machines/composite_autoclave_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_CHEMICAL_LEACHING = Constant.id("machines/chemical_leaching_plant_3d");
     public static final ResourceLocation ENTRY_MULTIBLOCK_REGOLITH_DESORBER = Constant.id("machines/regolith_thermal_desorber_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_REFINERY = Constant.id("machines/refinery_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_CRYOGENIC_GAS_PLANT = Constant.id("machines/cryogenic_gas_plant_3d");
+    public static final ResourceLocation ENTRY_MULTIBLOCK_SABATIER_REACTOR = Constant.id("machines/sabatier_chemical_reactor_3d");
     public static final ResourceLocation ENTRY_MACHINE_ROLLING_PRESS = Constant.id("machines/industrial_rolling_press");
     public static final ResourceLocation ENTRY_CHAIN_NIOBIUM = Constant.id("machines/niobium_metallurgy");
     public static final ResourceLocation ENTRY_CHAIN_SABATIER = Constant.id("machines/sabatier_isru");
@@ -355,7 +358,7 @@ public final class ManualCatalog {
                         Constant.id("mk4_deep_space_chestplate"),
                         Constant.id("eva_rcs_tank"),
                         Constant.id("nitrogen_tank"),
-                        Constant.id("gas_compressor"),
+                        Constant.id("chemistry_core"),
                         Constant.id("shield_controller"),
                         Constant.id("frequency_module"),
                         Constant.id("sensor_glasses"),
@@ -1112,6 +1115,87 @@ public final class ManualCatalog {
         ));
 
         list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_REFINERY,
+                ManualTab.MACHINES, 1, 21,
+                "manual.galacticraft.entry.refinery_3d.title",
+                Constant.id("fuel_bucket"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("chemistry_core"), Constant.id("crude_oil_bucket"), Constant.id("fuel_bucket"), Constant.id("sulfur"), Constant.id("polymer_resin")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.refinery_3d.mb_title",
+                                "manual.galacticraft.entry.refinery_3d.caption",
+                                List.of(List.of("II", "II"), List.of("MG", "HG"), List.of("GG", "CC")),
+                                orderedPalette("M", Constant.id("chemistry_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.REFINERY_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.refinery_3d.h1",
+                                "manual.galacticraft.entry.refinery_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.refinery_3d.tip1",
+                                List.of(Constant.id("chemistry_core"), Constant.id("crude_oil_bucket"), Constant.id("fuel_bucket"), Constant.id("sulfur"), Constant.id("polymer_resin")),
+                                List.of(ENTRY_MULTIBLOCK_CRYOGENIC_GAS_PLANT)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_CRYOGENIC_GAS_PLANT,
+                ManualTab.MACHINES, 2, 22,
+                "manual.galacticraft.entry.cryogenic_gas_plant_3d.title",
+                Constant.id("liquid_oxygen_bucket"),
+                Optional.empty(),
+                "manual.galacticraft.hint.default",
+                List.of(Constant.id("chemistry_core"), Constant.id("liquid_oxygen_bucket"), Constant.id("liquid_nitrogen_bucket"), Constant.id("liquid_helium_bucket"), Constant.id("liquid_xenon_bucket")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.cryogenic_gas_plant_3d.mb_title",
+                                "manual.galacticraft.entry.cryogenic_gas_plant_3d.caption",
+                                List.of(List.of("IMI", "III"), List.of("HCG", "CHG")),
+                                orderedPalette("M", Constant.id("chemistry_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.CRYOGENIC_GAS_PLANT_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.cryogenic_gas_plant_3d.h1",
+                                "manual.galacticraft.entry.cryogenic_gas_plant_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.cryogenic_gas_plant_3d.tip1",
+                                List.of(Constant.id("chemistry_core"), Constant.id("liquid_oxygen_bucket"), Constant.id("liquid_nitrogen_bucket"), Constant.id("liquid_argon_bucket")),
+                                List.of(ENTRY_MULTIBLOCK_SABATIER_REACTOR, ENTRY_CHAIN_SABATIER)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
+                ENTRY_MULTIBLOCK_SABATIER_REACTOR,
+                ManualTab.MACHINES, 3, 23,
+                "manual.galacticraft.entry.sabatier_reactor_3d.title",
+                Constant.id("liquid_methane_bucket"),
+                Optional.empty(),
+                "manual.galacticraft.hint.martian_sabatier",
+                List.of(Constant.id("chemistry_core"), Constant.id("liquid_methane_bucket"), Constant.id("liquid_n2o4_bucket"), Constant.id("srb_propellant_grain"), Constant.id("niobium_ingot")),
+                List.of(
+                        new ManualPage.Multiblock3DPage(
+                                "manual.galacticraft.entry.sabatier_reactor_3d.mb_title",
+                                "manual.galacticraft.entry.sabatier_reactor_3d.caption",
+                                List.of(List.of("IMI", "III"), List.of("CGH", "HHC")),
+                                orderedPalette("M", Constant.id("chemistry_core"), "H", Constant.id("heavy_engineering_block"), "C", Constant.id("aerospace_chassis"), "I", Constant.id("universal_io_port"), "G", Constant.id("reinforced_chamber_glass")),
+                                Optional.of(dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry.SABATIER_CHEMICAL_REACTOR_ID)
+                        ),
+                        new ManualPage.TextPage(
+                                "manual.galacticraft.entry.sabatier_reactor_3d.h1",
+                                "manual.galacticraft.entry.sabatier_reactor_3d.body1",
+                                "tip",
+                                "manual.galacticraft.entry.sabatier_reactor_3d.tip1",
+                                List.of(Constant.id("chemistry_core"), Constant.id("niobium_ingot"), Constant.id("palladium_ingot"), Constant.id("srb_propellant_grain")),
+                                List.of(ENTRY_CHAIN_SABATIER)
+                        )
+                )
+        ));
+
+        list.add(new ManualEntry(
                 ENTRY_MACHINE_FABRICATOR,
                 ManualTab.MACHINES, 1, 38,
                 "manual.galacticraft.entry.circuit_fabricator.title",
@@ -1171,17 +1255,17 @@ public final class ManualCatalog {
                 ENTRY_CHAIN_SABATIER,
                 ManualTab.MACHINES, 3, 50,
                 "manual.galacticraft.entry.sabatier_chain.title",
-                Constant.id("sabatier_chemical_reactor"),
+                Constant.id("liquid_methane_bucket"),
                 Optional.of(ResearchCatalog.MARTIAN_SABATIER_ISRU),
                 "manual.galacticraft.hint.martian_sabatier",
-                List.of(Constant.id("atmospheric_fractionator"), Constant.id("sabatier_chemical_reactor"), Constant.id("liquid_methane_bucket"), Constant.id("electrolytic_separator")),
+                List.of(Constant.id("chemistry_core"), Constant.id("liquid_methane_bucket"), Constant.id("liquid_n2o4_bucket"), Constant.id("electrolytic_separator")),
                 List.of(
                         new ManualPage.FlowchartPage(
                                 "manual.galacticraft.entry.sabatier_chain.flow_title",
                                 List.of(
-                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("atmospheric_fractionator"), "manual.galacticraft.flow.sab.s1", "manual.galacticraft.flow.sab.d1", 0xFFEF4444),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("chemistry_core"), "manual.galacticraft.flow.sab.s1", "manual.galacticraft.flow.sab.d1", 0xFFEF4444),
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("electrolytic_separator"), "manual.galacticraft.flow.sab.s2", "manual.galacticraft.flow.sab.d2", 0xFF38BDF8),
-                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("sabatier_chemical_reactor"), "manual.galacticraft.flow.sab.s3", "manual.galacticraft.flow.sab.d3", 0xFF10B981),
+                                        new ManualPage.FlowchartPage.FlowStep(Constant.id("niobium_ingot"), "manual.galacticraft.flow.sab.s3", "manual.galacticraft.flow.sab.d3", 0xFF10B981),
                                         new ManualPage.FlowchartPage.FlowStep(Constant.id("liquid_methane_bucket"), "manual.galacticraft.flow.sab.s4", "manual.galacticraft.flow.sab.d4", 0xFF34D399)
                                 ),
                                 "manual.galacticraft.entry.sabatier_chain.caption"
@@ -1439,17 +1523,17 @@ public final class ManualCatalog {
                 ENTRY_GUIDE_AEROSTATIC_GIANTS,
                 ManualTab.MISSION, 5, 60,
                 "manual.galacticraft.entry.aerostatic_giants.title",
-                Constant.id("atmospheric_fractionator"),
+                Constant.id("chemistry_core"),
                 Optional.empty(),
                 "manual.galacticraft.hint.outer_ephemeris",
-                List.of(Constant.id("atmospheric_fractionator"), Constant.id("shield_controller"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("helium3_cell")),
+                List.of(Constant.id("chemistry_core"), Constant.id("shield_controller"), Constant.id("hyperbaric_hazard_chestplate"), Constant.id("mk4_deep_space_chestplate"), Constant.id("helium3_cell")),
                 List.of(
                         new ManualPage.TextPage(
                                 "manual.galacticraft.entry.aerostatic_giants.h1",
                                 "manual.galacticraft.entry.aerostatic_giants.body1",
                                 "warn",
                                 "manual.galacticraft.entry.aerostatic_giants.warn1",
-                                List.of(Constant.id("atmospheric_fractionator"), Constant.id("shield_controller"), Constant.id("jupiter_metallic_hydrogen_rock"), Constant.id("saturn_helium_mantle_rock")),
+                                List.of(Constant.id("chemistry_core"), Constant.id("shield_controller"), Constant.id("jupiter_metallic_hydrogen_rock"), Constant.id("saturn_helium_mantle_rock")),
                                 List.of(ENTRY_ATLAS_JUPITER, ENTRY_ATLAS_SATURN, ENTRY_ATLAS_URANUS, ENTRY_ATLAS_NEPTUNE, ENTRY_ATLAS_TITAN)
                         )
                 )

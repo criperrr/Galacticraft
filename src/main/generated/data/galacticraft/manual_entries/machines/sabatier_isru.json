@@ -1,6 +1,6 @@
 {
   "era": 3,
-  "icon_item": "galacticraft:sabatier_chemical_reactor",
+  "icon_item": "galacticraft:liquid_methane_bucket",
   "id": "galacticraft:machines/sabatier_isru",
   "lock_hint_key": "manual.galacticraft.hint.martian_sabatier",
   "order": 50,
@@ -12,7 +12,7 @@
         {
           "color": -1096636,
           "detail": "manual.galacticraft.flow.sab.d1",
-          "icon": "galacticraft:atmospheric_fractionator",
+          "icon": "galacticraft:chemistry_core",
           "title": "manual.galacticraft.flow.sab.s1"
         },
         {
@@ -23,7 +23,7 @@
         {
           "color": -15681151,
           "detail": "manual.galacticraft.flow.sab.d3",
-          "icon": "galacticraft:sabatier_chemical_reactor",
+          "icon": "galacticraft:niobium_ingot",
           "title": "manual.galacticraft.flow.sab.s3"
         },
         {
@@ -49,9 +49,9 @@
     }
   ],
   "related_items": [
-    "galacticraft:atmospheric_fractionator",
-    "galacticraft:sabatier_chemical_reactor",
+    "galacticraft:chemistry_core",
     "galacticraft:liquid_methane_bucket",
+    "galacticraft:liquid_n2o4_bucket",
     "galacticraft:electrolytic_separator"
   ],
   "required_research": "galacticraft:research/martian_sabatier_isru",

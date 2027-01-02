@@ -39,7 +39,7 @@
     "galacticraft:water_tank",
     "galacticraft:beam_receiver",
     "galacticraft:beam_reflector",
-    "galacticraft:atmospheric_fractionator",
+    "galacticraft:cryogenic_gas_plant",
     "galacticraft:sabatier_chemical_reactor",
     "galacticraft:aero_refurbishment_bench",
     "galacticraft:research_workbench",
@@ -69,7 +69,6 @@
     "galacticraft:pressure_gauge",
     "galacticraft:klaxon_alarm",
     "galacticraft:oxygen_compressor",
-    "galacticraft:gas_compressor",
     "galacticraft:oxygen_storage_module",
     "galacticraft:food_canner",
     "galacticraft:rocket_workbench"

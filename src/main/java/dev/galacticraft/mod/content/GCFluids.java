@@ -49,6 +49,16 @@ public class GCFluids {
     public static final FlowingFluid FLOWING_MONOPROPELLANT = new MonopropellantFluid.Flowing();
     public static final FlowingFluid LIQUID_XENON = new LiquidXenonFluid.Still();
     public static final FlowingFluid FLOWING_LIQUID_XENON = new LiquidXenonFluid.Flowing();
+    public static final FlowingFluid LIQUID_N2O4 = new LiquidN2O4Fluid.Still();
+    public static final FlowingFluid FLOWING_LIQUID_N2O4 = new LiquidN2O4Fluid.Flowing();
+    public static final FlowingFluid LIQUID_NITROGEN = new LiquidNitrogenFluid.Still();
+    public static final FlowingFluid FLOWING_LIQUID_NITROGEN = new LiquidNitrogenFluid.Flowing();
+    public static final FlowingFluid LIQUID_HELIUM = new LiquidHeliumFluid.Still();
+    public static final FlowingFluid FLOWING_LIQUID_HELIUM = new LiquidHeliumFluid.Flowing();
+    public static final FlowingFluid LIQUID_ARGON = new LiquidArgonFluid.Still();
+    public static final FlowingFluid FLOWING_LIQUID_ARGON = new LiquidArgonFluid.Flowing();
+    public static final FlowingFluid LIQUID_KRYPTON = new LiquidKryptonFluid.Still();
+    public static final FlowingFluid FLOWING_LIQUID_KRYPTON = new LiquidKryptonFluid.Flowing();
 
     public static void register() {
         register(Constant.Fluid.CRUDE_OIL_STILL, CRUDE_OIL);
@@ -67,6 +77,16 @@ public class GCFluids {
         register(Constant.Fluid.MONOPROPELLANT_FLOWING, FLOWING_MONOPROPELLANT);
         register(Constant.Fluid.LIQUID_XENON_STILL, LIQUID_XENON);
         register(Constant.Fluid.LIQUID_XENON_FLOWING, FLOWING_LIQUID_XENON);
+        register(Constant.Fluid.LIQUID_N2O4_STILL, LIQUID_N2O4);
+        register(Constant.Fluid.LIQUID_N2O4_FLOWING, FLOWING_LIQUID_N2O4);
+        register(Constant.Fluid.LIQUID_NITROGEN_STILL, LIQUID_NITROGEN);
+        register(Constant.Fluid.LIQUID_NITROGEN_FLOWING, FLOWING_LIQUID_NITROGEN);
+        register(Constant.Fluid.LIQUID_HELIUM_STILL, LIQUID_HELIUM);
+        register(Constant.Fluid.LIQUID_HELIUM_FLOWING, FLOWING_LIQUID_HELIUM);
+        register(Constant.Fluid.LIQUID_ARGON_STILL, LIQUID_ARGON);
+        register(Constant.Fluid.LIQUID_ARGON_FLOWING, FLOWING_LIQUID_ARGON);
+        register(Constant.Fluid.LIQUID_KRYPTON_STILL, LIQUID_KRYPTON);
+        register(Constant.Fluid.LIQUID_KRYPTON_FLOWING, FLOWING_LIQUID_KRYPTON);
     }
 
     public static void registerFluidVariantAttributes() {
@@ -116,6 +136,36 @@ public class GCFluids {
                 Component.translatable(GCBlocks.LIQUID_XENON.getDescriptionId())
                         .setStyle(Constant.Text.LIGHT_PURPLE_STYLE),
                 2200,
+                false
+        ));
+        FluidVariantAttributes.register(LIQUID_N2O4, new GCFluidAttribute(
+                Component.translatable(GCBlocks.LIQUID_N2O4.getDescriptionId())
+                        .setStyle(Constant.Text.GOLD_STYLE),
+                1500,
+                false
+        ));
+        FluidVariantAttributes.register(LIQUID_NITROGEN, new GCFluidAttribute(
+                Component.translatable(GCBlocks.LIQUID_NITROGEN.getDescriptionId())
+                        .setStyle(Constant.Text.AQUA_STYLE),
+                1000,
+                false
+        ));
+        FluidVariantAttributes.register(LIQUID_HELIUM, new GCFluidAttribute(
+                Component.translatable(GCBlocks.LIQUID_HELIUM.getDescriptionId())
+                        .setStyle(Constant.Text.AQUA_STYLE),
+                400,
+                true
+        ));
+        FluidVariantAttributes.register(LIQUID_ARGON, new GCFluidAttribute(
+                Component.translatable(GCBlocks.LIQUID_ARGON.getDescriptionId())
+                        .setStyle(Constant.Text.BLUE_STYLE),
+                1800,
+                false
+        ));
+        FluidVariantAttributes.register(LIQUID_KRYPTON, new GCFluidAttribute(
+                Component.translatable(GCBlocks.LIQUID_KRYPTON.getDescriptionId())
+                        .setStyle(Constant.Text.LIGHT_PURPLE_STYLE),
+                2000,
                 false
         ));
     }

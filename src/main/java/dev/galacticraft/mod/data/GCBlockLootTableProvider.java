@@ -522,7 +522,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.ITEM_IO_PORT);
         this.dropSelf(GCBlocks.REINFORCED_CHAMBER_GLASS);
         this.dropSelf(GCBlocks.INDUSTRIAL_ROLLING_PRESS);
-        this.dropSelf(GCBlocks.REFINERY);
         this.dropSelf(GCBlocks.ISOTOPIC_CENTRIFUGE);
         this.dropSelf(GCBlocks.HELIUM3_FUSION_REACTOR);
         this.dropSelf(GCBlocks.FUSION_CELL_SYNTHESIZER);
@@ -532,8 +531,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.WATER_TANK);
         this.dropSelf(GCBlocks.BEAM_RECEIVER);
         this.dropSelf(GCBlocks.BEAM_REFLECTOR);
-        this.dropSelf(GCBlocks.ATMOSPHERIC_FRACTIONATOR);
-        this.dropSelf(GCBlocks.SABATIER_CHEMICAL_REACTOR);
         this.dropSelf(GCBlocks.FUSION_REACTOR_CASING);
         this.dropSelf(GCBlocks.FUSION_MAGNET_COIL);
         this.dropSelf(GCBlocks.FUSION_PLASMA_GLASS);
@@ -550,7 +547,6 @@ public class GCBlockLootTableProvider extends FabricBlockLootTableProvider {
         this.dropSelf(GCBlocks.DOCKING_PORT);
         this.dropSelf(GCBlocks.OXYGEN_DECOMPRESSOR);
         this.dropSelf(GCBlocks.OXYGEN_COMPRESSOR);
-        this.dropSelf(GCBlocks.GAS_COMPRESSOR);
         this.dropSelf(GCBlocks.OXYGEN_STORAGE_MODULE);
         this.dropSelf(GCBlocks.FUEL_LOADER);
         this.dropSelf(GCBlocks.CARGO_LOADER);

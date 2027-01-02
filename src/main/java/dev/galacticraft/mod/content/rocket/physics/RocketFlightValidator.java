@@ -178,6 +178,7 @@ public final class RocketFlightValidator {
         MICROMETEORITE_HAZARD,
         LOW_SOLAR_POWER,
         PROPELLANT_MISMATCH,
+        MISSING_OXIDIZER,
         CRYOGENIC_BOIL_OFF,
         DAMAGED_STRUCTURE,
         VACUUM_NOZZLE_OVEREXPANSION,
@@ -737,9 +738,21 @@ public final class RocketFlightValidator {
             double padMaxMassKg,
             long currentEnergyGj
     ) {
+        return evaluateGraph(graph, origin, destination, padMaxMassKg, currentEnergyGj, null);
+    }
+
+    public static @NotNull GraphFlightValidationReport evaluateGraph(
+            @NotNull RocketAssemblyGraph graph,
+            @NotNull PlanetaryEnvironment origin,
+            @NotNull PlanetaryEnvironment destination,
+            double padMaxMassKg,
+            long currentEnergyGj,
+            @Nullable GCModDifficulty difficulty
+    ) {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(origin, "origin");
         Objects.requireNonNull(destination, "destination");
+        boolean easySimplified = PropellantType.isEasySimplifiedMode(difficulty);
 
         List<RocketStageNode> activeStages = graph.activeStages();
         if (activeStages.isEmpty()) {
@@ -790,12 +803,20 @@ public final class RocketFlightValidator {
         double[] stageMaxPropKg = new double[stageCount];
         double[] stageCurPropKg = new double[stageCount];
 
+        boolean anyMissingOxidizer = false;
         for (int i = 0; i < stageCount; i++) {
             RocketStageNode stage = activeStages.get(i);
             PropellantType coreProp = resolvePropellantById(stage.propellantId());
             double coreDry = stage.coreDryMassKg();
-            double coreMaxProp = (stage.fuelCapacityDroplets() / DROPLETS_PER_BUCKET) * coreProp.densityKgPerBucket();
-            double coreCurProp = (stage.currentFuelDroplets() / DROPLETS_PER_BUCKET) * coreProp.densityKgPerBucket();
+            double coreMaxProp = computeChamberPropellantMassKg(coreProp, stage.fuelCapacityDroplets(), stage.oxidizerCapacityDroplets(), stage.oxidizerCapacityDroplets());
+            double coreCurProp = computeChamberPropellantMassKg(coreProp, stage.currentFuelDroplets(), stage.currentOxidizerDroplets(), stage.oxidizerCapacityDroplets());
+            if (!easySimplified && coreProp.requiresOxidizer() && stage.coreThrustKn() > 0.0) {
+                if (difficulty != null && stage.oxidizerCapacityDroplets() <= 0L) {
+                    anyMissingOxidizer = true;
+                } else if (stage.oxidizerCapacityDroplets() > 0L && stage.currentOxidizerDroplets() <= 0L && stage.currentFuelDroplets() > 0L) {
+                    anyMissingOxidizer = true;
+                }
+            }
 
             double radDry = 0.0;
             double radMaxProp = 0.0;
@@ -806,8 +827,8 @@ public final class RocketFlightValidator {
                 }
                 PropellantType gProp = resolvePropellantById(group.propellantId());
                 radDry += group.dryMassKg();
-                radMaxProp += (group.fuelCapacityDroplets() / DROPLETS_PER_BUCKET) * gProp.densityKgPerBucket();
-                radCurProp += (group.currentFuelDroplets() / DROPLETS_PER_BUCKET) * gProp.densityKgPerBucket();
+                radMaxProp += computeChamberPropellantMassKg(gProp, group.fuelCapacityDroplets(), group.oxidizerCapacityDroplets(), group.oxidizerCapacityDroplets());
+                radCurProp += computeChamberPropellantMassKg(gProp, group.currentFuelDroplets(), group.currentOxidizerDroplets(), group.oxidizerCapacityDroplets());
             }
 
             stageDryKg[i] = coreDry + radDry;
@@ -848,8 +869,8 @@ public final class RocketFlightValidator {
                 upperCurMassKg += stageCurWetKg[j];
             }
 
-            StageDeltaVResult maxRes = computeStageDeltaV(stage, ambientPa, upperMaxMassKg, ispBonusMultiplier, true);
-            StageDeltaVResult curRes = computeStageDeltaV(stage, ambientPa, upperCurMassKg, ispBonusMultiplier, false);
+            StageDeltaVResult maxRes = computeStageDeltaV(stage, ambientPa, upperMaxMassKg, ispBonusMultiplier, true, easySimplified);
+            StageDeltaVResult curRes = computeStageDeltaV(stage, ambientPa, upperCurMassKg, ispBonusMultiplier, false, easySimplified);
 
             double totalStackMassAtStageIgnition = upperMaxMassKg + stageMaxWetKg[i];
             double stageGravityG = (i == 0) ? origin.gravityG() : destination.gravityG();
@@ -951,6 +972,13 @@ public final class RocketFlightValidator {
                     HazardCode.PAD_OVERWEIGHT,
                     HazardSeverity.CRITICAL,
                     String.format(Locale.ROOT, "Massa %.1ft excede limite do pad (%.1ft)", totalWetMassKg / 1000.0, padMaxMassKg / 1000.0)
+            ));
+        }
+        if (anyMissingOxidizer) {
+            hazards.add(new FlightHazard(
+                    HazardCode.MISSING_OXIDIZER,
+                    HazardSeverity.CRITICAL,
+                    "Estagio bipropelente sem oxidante (LOX/N2O4/He-3) ou tanque de antepara comum"
             ));
         }
 
@@ -1081,18 +1109,61 @@ public final class RocketFlightValidator {
         return new EngineGroupMetrics(totalThrustKn, effIsp, hasVac);
     }
 
+    private static double computeChamberPropellantMassKg(
+            PropellantType prop,
+            long fuelDroplets,
+            long oxDroplets,
+            long oxCapacityDroplets
+    ) {
+        if (oxCapacityDroplets > 0L) {
+            return (fuelDroplets / DROPLETS_PER_BUCKET) * prop.fuelDensityKgPerBucket()
+                    + (oxDroplets / DROPLETS_PER_BUCKET) * prop.oxidizerDensityKgPerBucket();
+        }
+        return (fuelDroplets / DROPLETS_PER_BUCKET) * prop.densityKgPerBucket();
+    }
+
+    private static double computeBurnablePropellantMassKg(
+            PropellantType prop,
+            long fuelDroplets,
+            long oxDroplets,
+            long oxCapacityDroplets,
+            boolean useMaxFuel,
+            boolean easySimplified
+    ) {
+        if (oxCapacityDroplets <= 0L) {
+            return (fuelDroplets / DROPLETS_PER_BUCKET) * prop.densityKgPerBucket();
+        }
+        double fuelMass = (fuelDroplets / DROPLETS_PER_BUCKET) * prop.fuelDensityKgPerBucket();
+        double oxMass = (oxDroplets / DROPLETS_PER_BUCKET) * prop.oxidizerDensityKgPerBucket();
+        if (useMaxFuel || easySimplified || !prop.requiresOxidizer()) {
+            return fuelMass + oxMass;
+        }
+        double oxVolFrac = prop.oxidizerVolumeFraction();
+        if (oxVolFrac <= 0.0 || oxVolFrac >= 1.0) {
+            return fuelMass + oxMass;
+        }
+        double maxTotalVol = Math.min(fuelDroplets / (1.0 - oxVolFrac), oxDroplets / oxVolFrac);
+        double usableFuelDroplets = Math.min(fuelDroplets, maxTotalVol * (1.0 - oxVolFrac));
+        double usableOxDroplets = Math.min(oxDroplets, maxTotalVol * oxVolFrac);
+        return (usableFuelDroplets / DROPLETS_PER_BUCKET) * prop.fuelDensityKgPerBucket()
+                + (usableOxDroplets / DROPLETS_PER_BUCKET) * prop.oxidizerDensityKgPerBucket();
+    }
+
     private static StageDeltaVResult computeStageDeltaV(
             RocketStageNode stage,
             double ambientPa,
             double upperPayloadMassKg,
             double ispBonusMultiplier,
-            boolean useMaxFuel
+            boolean useMaxFuel,
+            boolean easySimplified
     ) {
         PropellantType coreProp = resolvePropellantById(stage.propellantId());
         EngineGroupMetrics coreEng = computeEngineMetrics(stage.coreParts(), ambientPa, ispBonusMultiplier);
         double coreDryKg = stage.coreDryMassKg();
         long coreFuelDroplets = useMaxFuel ? stage.fuelCapacityDroplets() : stage.currentFuelDroplets();
-        double remainingCorePropKg = (coreFuelDroplets / DROPLETS_PER_BUCKET) * coreProp.densityKgPerBucket();
+        long coreOxDroplets = useMaxFuel ? stage.oxidizerCapacityDroplets() : stage.currentOxidizerDroplets();
+        double remainingCorePropKg = computeBurnablePropellantMassKg(
+                coreProp, coreFuelDroplets, coreOxDroplets, stage.oxidizerCapacityDroplets(), useMaxFuel, easySimplified);
 
         // Collect active radial booster groups ordered by drainPriorityLayer ascending (0 = outermost first)
         List<ActiveBoosterState> boosters = new ArrayList<>();
@@ -1103,7 +1174,9 @@ public final class RocketFlightValidator {
             PropellantType gProp = resolvePropellantById(group.propellantId());
             EngineGroupMetrics gEng = computeEngineMetrics(group.parts(), ambientPa, ispBonusMultiplier);
             long gFuelDroplets = useMaxFuel ? group.fuelCapacityDroplets() : group.currentFuelDroplets();
-            double gPropKg = (gFuelDroplets / DROPLETS_PER_BUCKET) * gProp.densityKgPerBucket();
+            long gOxDroplets = useMaxFuel ? group.oxidizerCapacityDroplets() : group.currentOxidizerDroplets();
+            double gPropKg = computeBurnablePropellantMassKg(
+                    gProp, gFuelDroplets, gOxDroplets, group.oxidizerCapacityDroplets(), useMaxFuel, easySimplified);
             boosters.add(new ActiveBoosterState(
                     group.drainPriorityLayer(),
                     group.crossfeedMode(),

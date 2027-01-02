@@ -23,19 +23,27 @@
 package dev.galacticraft.mod.content.block.machine;
 
 import com.mojang.serialization.MapCodec;
-import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
+import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.entity.machine.RefineryBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
-public class RefineryBlock extends MachineBlock {
-    private static final MapCodec<RefineryBlock> CODEC = simpleCodec(RefineryBlock::new);
+/**
+ * Formed {@code 2x3x2} IE Multiblock Distillation Refinery master ({@code CHEMISTRY_CORE}).
+ *
+ * <p>Fractional distillation tower converting Crude Oil into RP-1 Rocket Fuel plus solid Sulfur
+ * or Polymer Resin petrochemical byproducts for SRB grains and SOFI cryo insulation.
+ */
+public class RefineryBlock extends AbstractIndustrialMultiblockBlock {
+    public static final MapCodec<RefineryBlock> CODEC = simpleCodec(RefineryBlock::new);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.4, 0.0, 0.4, 15.6, 16.0, 15.6);
+    private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public RefineryBlock(Properties settings) {
         super(settings);
@@ -47,15 +55,17 @@ public class RefineryBlock extends MachineBlock {
     }
 
     @Override
-    public @NotNull MachineBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new RefineryBlockEntity(pos, state);
+    protected @NotNull VoxelShape[] getMasterShapes() {
+        return MASTER_SHAPES;
     }
 
     @Override
-    public void animateTick(BlockState state, Level world, BlockPos pos, RandomSource random) {
-        super.animateTick(state, world, pos, random);
-        if (isActive(state)) {
-            world.addParticle(ParticleTypes.SMOKE, pos.getX() + random.nextDouble(), pos.getY() + 1, pos.getZ() + random.nextDouble(), 0.0D, 0.0D, 0.0D);
-        }
+    protected @NotNull Block getCloneCoreBlock() {
+        return GCBlocks.CHEMISTRY_CORE;
+    }
+
+    @Override
+    public @NotNull MachineBlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
+        return new RefineryBlockEntity(pos, state);
     }
 }

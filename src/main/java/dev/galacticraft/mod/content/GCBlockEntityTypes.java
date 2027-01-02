@@ -71,7 +71,7 @@ public class GCBlockEntityTypes {
     public static final BlockEntityType<WaterTankBlockEntity> WATER_TANK = register(Constant.Block.WATER_TANK, WaterTankBlockEntity::new, GCBlocks.WATER_TANK);
     public static final BlockEntityType<BeamReceiverBlockEntity> BEAM_RECEIVER = register(Constant.Block.BEAM_RECEIVER, BeamReceiverBlockEntity::new, GCBlocks.BEAM_RECEIVER);
     public static final BlockEntityType<BeamReflectorBlockEntity> BEAM_REFLECTOR = register(Constant.Block.BEAM_REFLECTOR, BeamReflectorBlockEntity::new, GCBlocks.BEAM_REFLECTOR);
-    public static final BlockEntityType<AtmosphericFractionatorBlockEntity> ATMOSPHERIC_FRACTIONATOR = register(Constant.Block.ATMOSPHERIC_FRACTIONATOR, AtmosphericFractionatorBlockEntity::new, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
+    public static final BlockEntityType<CryogenicGasPlantBlockEntity> CRYOGENIC_GAS_PLANT = register(Constant.Block.CRYOGENIC_GAS_PLANT, CryogenicGasPlantBlockEntity::new, GCBlocks.CRYOGENIC_GAS_PLANT);
     public static final BlockEntityType<SabatierChemicalReactorBlockEntity> SABATIER_CHEMICAL_REACTOR = register(Constant.Block.SABATIER_CHEMICAL_REACTOR, SabatierChemicalReactorBlockEntity::new, GCBlocks.SABATIER_CHEMICAL_REACTOR);
     public static final BlockEntityType<AeroRefurbishmentBenchBlockEntity> AERO_REFURBISHMENT_BENCH = register(Constant.Block.AERO_REFURBISHMENT_BENCH, AeroRefurbishmentBenchBlockEntity::new, GCBlocks.AERO_REFURBISHMENT_BENCH);
     public static final BlockEntityType<ResearchWorkbenchBlockEntity> RESEARCH_WORKBENCH = register(Constant.Block.RESEARCH_WORKBENCH, ResearchWorkbenchBlockEntity::new, GCBlocks.RESEARCH_WORKBENCH);
@@ -87,7 +87,6 @@ public class GCBlockEntityTypes {
     // OXYGEN MACHINES
     public static final BlockEntityType<OxygenCollectorBlockEntity> OXYGEN_COLLECTOR = register(Constant.Block.OXYGEN_COLLECTOR, OxygenCollectorBlockEntity::new, GCBlocks.OXYGEN_COLLECTOR);
     public static final BlockEntityType<OxygenCompressorBlockEntity> OXYGEN_COMPRESSOR = register(Constant.Block.OXYGEN_COMPRESSOR, OxygenCompressorBlockEntity::new, GCBlocks.OXYGEN_COMPRESSOR);
-    public static final BlockEntityType<GasCompressorBlockEntity> GAS_COMPRESSOR = register(Constant.Block.GAS_COMPRESSOR, GasCompressorBlockEntity::new, GCBlocks.GAS_COMPRESSOR);
     public static final BlockEntityType<OxygenDecompressorBlockEntity> OXYGEN_DECOMPRESSOR = register(Constant.Block.OXYGEN_DECOMPRESSOR, OxygenDecompressorBlockEntity::new, GCBlocks.OXYGEN_DECOMPRESSOR);
     public static final BlockEntityType<OxygenDetectorBlockEntity> OXYGEN_DETECTOR = register(Constant.Block.OXYGEN_DETECTOR, OxygenDetectorBlockEntity::new, GCBlocks.OXYGEN_DETECTOR);
     public static final BlockEntityType<OxygenSealerBlockEntity> OXYGEN_SEALER = register(Constant.Block.OXYGEN_SEALER, OxygenSealerBlockEntity::new, GCBlocks.OXYGEN_SEALER);

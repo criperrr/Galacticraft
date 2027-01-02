@@ -159,7 +159,7 @@ public final class ManualProgressionCatalog {
                                 "Refine Petróleo em RP-1 e monte a plataforma 3×3 com Carregador de Combustível.",
                                 "Desbloqueia: Abastecimento e Montagem Modular",
                                 List.of(
-                                        CheckItem.item("Refinaria de Petróleo (RP-1)", "refinery", 1, false),
+                                        CheckItem.item("Refinaria de Destilação (Núcleo Químico)", "chemistry_core", 1, false),
                                         CheckItem.item("9× Plataforma de Lançamento + Carregador", "rocket_launch_pad", 9, true)
                                 ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_MULTIBLOCK_LAUNCH_PAD.toString(), "Ver Plataforma 3D ›"),
                         node("t8", 0, "Decolagem!", "Montar Foguete RP-1 & Subir à Órbita", "fuel_loader", 87, 50, true, List.of("t3", "t6", "t7"),
@@ -300,11 +300,11 @@ public final class ManualProgressionCatalog {
                                         CheckItem.item("Minerar Desh Bruto em Marte", "raw_desh", 12, true),
                                         CheckItem.item("Prensar Desh Comprimido", "compressed_desh", 8, false)
                                 ), ActionTarget.ATLAS_PLANET, "mars", "Ver Marte no Atlas ›"),
-                        node("ma3", 3, "Capturar CO2", "Fracionador Atmosférico (CO2)", "atmospheric_fractionator", 33, 74, false, List.of("ma1"),
-                                "Marte não tem petróleo! Extraia CO2 direto da atmosfera para alimentar a química ISRU.",
-                                "Desbloqueia: Suprimento infinito de CO2 marciano",
+                        node("ma3", 3, "Capturar CO2", "Planta Criogênica de Gases (CO2)", "chemistry_core", 33, 74, false, List.of("ma1"),
+                                "Marte não tem petróleo! Extraia CO2 direto da atmosfera e liquefaça gases na Planta Criogênica.",
+                                "Desbloqueia: Suprimento infinito de CO2 marciano e gases criogênicos",
                                 List.of(
-                                        CheckItem.item("Construir Fracionador Atmosférico", "atmospheric_fractionator", 1, true)
+                                        CheckItem.item("Construir Núcleo Químico (Planta Criogênica)", "chemistry_core", 1, true)
                                 ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_CHAIN_SABATIER.toString(), "Ver Cadeia Sabatier ›"),
                         node("ma4", 3, "Traje T2", "Traje Crio-Térmico (Tier 2)", "cryo_thermal_chestplate", 53, 26, false, List.of("ma2"),
                                 "Protege de -220°C até +280°C (15 atm, 55% rad) — obrigatório para Asteroides!",
@@ -313,11 +313,11 @@ public final class ManualProgressionCatalog {
                                         CheckItem.research("Pesquisar Elastômeros de Desh", ResearchCatalog.MARTIAN_DESH_ELASTOMERS, true),
                                         CheckItem.item("Forjar Peitoral Crio-Térmico (T2)", "cryo_thermal_chestplate", 1, true)
                                 ), ActionTarget.RESEARCH_NODE, ResearchCatalog.MARTIAN_DESH_ELASTOMERS.toString(), "Ver Pesquisa ›"),
-                        node("ma5", 3, "Sabatier ISRU", "Reator Sabatier: Methalox Infinito", "sabatier_chemical_reactor", 53, 74, true, List.of("ma2", "ma3"),
+                        node("ma5", 3, "Sabatier ISRU", "Reator Sabatier: Methalox Infinito", "chemistry_core", 53, 74, true, List.of("ma2", "ma3"),
                                 "Converte CO2 + Hidrogênio em Metano líquido e Água — independência total da Terra!",
                                 "Desbloqueia: Combustível Methalox local em larga escala",
                                 List.of(
-                                        CheckItem.item("Construir Reator Químico Sabatier", "sabatier_chemical_reactor", 1, true),
+                                        CheckItem.item("Montar Reator Químico Sabatier (3x2x2)", "chemistry_core", 1, true),
                                         CheckItem.research("Pesquisar ISRU Sabatier Marciano", ResearchCatalog.MARTIAN_SABATIER_ISRU, true)
                                 ), ActionTarget.WORKSHOP, ManualCatalog.ENTRY_CHAIN_SABATIER.toString(), "Ver Cadeia Sabatier ›"),
                         node("ma6", 3, "Heli & IA", "Helicóptero Coaxial & Núcleo de IA", "ai_core_module", 71, 26, false, List.of("ma4"),

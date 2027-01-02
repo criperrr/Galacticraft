@@ -4,7 +4,7 @@
   "era": 3,
   "grid_x": 7,
   "grid_y": -2,
-  "icon_item": "galacticraft:sabatier_chemical_reactor",
+  "icon_item": "galacticraft:liquid_methane_bucket",
   "id": "galacticraft:research/martian_sabatier_isru",
   "location_requirement": {
     "allowed_bodies": [
@@ -22,12 +22,11 @@
   "summary": "Captures Martian CO2 and reacts it with H2 to synthesize Methalox propellant and recycled water.",
   "title": "Martian Sabatier ISRU Cycle",
   "unlocked_recipes": [
-    "galacticraft:atmospheric_fractionator",
     "galacticraft:sabatier_chemical_reactor",
     "galacticraft:platform_upgrade_propellant_mk2"
   ],
   "unlocks": [
-    "Atmospheric Fractionator",
+    "Cryogenic Gas Plant",
     "Sabatier Chemical Reactor",
     "Liquid Methane ISRU"
   ]

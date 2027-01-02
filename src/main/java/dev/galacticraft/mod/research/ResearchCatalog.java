@@ -168,8 +168,8 @@ public final class ResearchCatalog {
                 List.of(LUNAR_VACUUM_METALLURGY), ResearchLocationRequirement.forBody(GCCelestialBodies.MARS.location(), "Mars (95% CO2)"), "Geological Analyzer",
                 "Martian Sabatier ISRU Cycle",
                 "Captures Martian CO2 and reacts it with H2 to synthesize Methalox propellant and recycled water.",
-                List.of("Atmospheric Fractionator", "Sabatier Chemical Reactor", "Liquid Methane ISRU"),
-                Constant.id("sabatier_chemical_reactor")
+                List.of("Cryogenic Gas Plant", "Sabatier Chemical Reactor", "Liquid Methane ISRU"),
+                Constant.id("liquid_methane_bucket")
         ));
         register(new ResearchNode(
                 REGOLITH_SINTERING_PLANTS, 3, ResearchBranch.METALLURGY_MACHINES, ResearchDomain.STRUCTURES,
@@ -684,7 +684,6 @@ public final class ResearchCatalog {
                 Constant.id("platform_upgrade_assembly_mk2")
         ));
         bindUnlockedRecipes(MARTIAN_SABATIER_ISRU, List.of(
-                Constant.id("atmospheric_fractionator"),
                 Constant.id("sabatier_chemical_reactor"),
                 Constant.id("platform_upgrade_propellant_mk2")
         ));
@@ -704,7 +703,7 @@ public final class ResearchCatalog {
                 Constant.id("platform_upgrade_power_mk2")
         ));
         bindUnlockedRecipes(VENUS_ACID_LEACHING, List.of(
-                Constant.id("chemistry_core")
+                Constant.id("chemical_leaching_plant")
         ));
         bindUnlockedRecipes(VENUS_HYPERBARIC_HULLS, List.of(
                 Constant.id("platform_upgrade_safety_mk3")

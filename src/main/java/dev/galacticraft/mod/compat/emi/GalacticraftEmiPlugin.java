@@ -49,10 +49,12 @@ import dev.galacticraft.mod.content.block.entity.machine.ElectricArcFurnaceBlock
 import dev.galacticraft.mod.content.block.entity.machine.ElectricCompressorBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ElectricFurnaceBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.FoodCannerBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.item.CannedFoodItem;
 import dev.galacticraft.mod.content.item.EmergencyKitItem;
 import dev.galacticraft.mod.content.item.EvaRcsTankItem;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem;
 import dev.galacticraft.mod.content.item.NitrogenTankItem;
 import dev.galacticraft.mod.content.item.ParachuteItem;
 import dev.galacticraft.mod.recipe.CentrifugeRecipe;
@@ -104,20 +106,23 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
     public static final EmiStack ELECTRIC_ARC_FURNACE = EmiStack.of(GCBlocks.ELECTRIC_ARC_FURNACE);
     public static final EmiStack FOOD_CANNER = EmiStack.of(GCBlocks.FOOD_CANNER);
     public static final EmiStack COAL_GENERATOR = EmiStack.of(GCBlocks.COAL_GENERATOR);
-    public static final EmiStack REGOLITH_THERMAL_DESORBER = EmiStack.of(GCBlocks.METALLURGY_CORE);
+    public static final EmiStack REGOLITH_THERMAL_DESORBER = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID));
     public static final EmiStack ISOTOPIC_CENTRIFUGE = EmiStack.of(GCBlocks.ISOTOPIC_CENTRIFUGE);
     public static final EmiStack HELIUM3_FUSION_REACTOR = EmiStack.of(GCBlocks.HELIUM3_FUSION_REACTOR);
     public static final EmiStack FUSION_CELL_SYNTHESIZER = EmiStack.of(GCBlocks.FUSION_CELL_SYNTHESIZER);
-    public static final EmiStack VACUUM_METALLURGIC_INFUSER = EmiStack.of(GCBlocks.METALLURGY_CORE);
-    public static final EmiStack CHEMICAL_LEACHING_PLANT = EmiStack.of(GCBlocks.CHEMISTRY_CORE);
-    public static final EmiStack COMPOSITE_AUTOCLAVE = EmiStack.of(GCBlocks.METALLURGY_CORE);
+    public static final EmiStack VACUUM_METALLURGIC_INFUSER = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID));
+    public static final EmiStack CHEMICAL_LEACHING_PLANT = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID));
+    public static final EmiStack COMPOSITE_AUTOCLAVE = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID));
     public static final EmiStack ELECTROLYTIC_SEPARATOR = EmiStack.of(GCBlocks.ELECTROLYTIC_SEPARATOR);
-    public static final EmiStack SABATIER_CHEMICAL_REACTOR = EmiStack.of(GCBlocks.SABATIER_CHEMICAL_REACTOR);
-    public static final EmiStack GAS_COMPRESSOR = EmiStack.of(GCBlocks.GAS_COMPRESSOR);
+    public static final EmiStack SABATIER_CHEMICAL_REACTOR = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.SABATIER_CHEMICAL_REACTOR_ID));
+    public static final EmiStack CRYOGENIC_GAS_PLANT = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.CRYOGENIC_GAS_PLANT_ID));
     public static final EmiStack OXYGEN_COMPRESSOR = EmiStack.of(GCBlocks.OXYGEN_COMPRESSOR);
-    public static final EmiStack REFINERY = EmiStack.of(GCBlocks.REFINERY);
+    public static final EmiStack REFINERY = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.REFINERY_ID));
+    public static final EmiStack INDUSTRIAL_ARC_FURNACE = EmiStack.of(IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID));
+    public static final EmiStack STANDARD_WRENCH = EmiStack.of(GCItems.STANDARD_WRENCH);
+    public static final EmiStack METALLURGY_CORE = EmiStack.of(GCBlocks.METALLURGY_CORE);
+    public static final EmiStack CHEMISTRY_CORE = EmiStack.of(GCBlocks.CHEMISTRY_CORE);
     public static final EmiStack WATER_PURIFIER = EmiStack.of(GCBlocks.WATER_PURIFIER);
-    public static final EmiStack ATMOSPHERIC_FRACTIONATOR = EmiStack.of(GCBlocks.ATMOSPHERIC_FRACTIONATOR);
     public static final EmiStack PART_ASSEMBLER = EmiStack.of(GCBlocks.ROCKET_WORKBENCH);
     public static final EmiStack TELEMETRY_ANALYZER = EmiStack.of(GCBlocks.TELEMETRY_ANALYZER);
     public static final EmiStack VEHICLE_CHASSIS_BENCH = EmiStack.of(GCBlocks.CHASSIS_BENCH);
@@ -153,15 +158,17 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
     public static final EmiRecipeCategory COMPOSITE_AUTOCLAVE_CATEGORY = processCategory(ProcessKind.COMPOSITE_AUTOCLAVE, COMPOSITE_AUTOCLAVE);
     public static final EmiRecipeCategory ELECTROLYTIC = processCategory(ProcessKind.ELECTROLYTIC, ELECTROLYTIC_SEPARATOR);
     public static final EmiRecipeCategory SABATIER = processCategory(ProcessKind.SABATIER, SABATIER_CHEMICAL_REACTOR);
-    public static final EmiRecipeCategory GAS_PRESSURIZATION = processCategory(ProcessKind.GAS_PRESSURIZATION, GAS_COMPRESSOR);
+    public static final EmiRecipeCategory GAS_PRESSURIZATION = processCategory(ProcessKind.GAS_PRESSURIZATION, CRYOGENIC_GAS_PLANT);
     public static final EmiRecipeCategory REFINING = processCategory(ProcessKind.REFINING, REFINERY);
     public static final EmiRecipeCategory WATER_PURIFICATION = processCategory(ProcessKind.WATER_PURIFICATION, WATER_PURIFIER);
-    public static final EmiRecipeCategory ATMOSPHERIC_FRACTIONATION = processCategory(ProcessKind.ATMOSPHERIC_FRACTIONATION, ATMOSPHERIC_FRACTIONATOR);
+    public static final EmiRecipeCategory ATMOSPHERIC_FRACTIONATION = processCategory(ProcessKind.ATMOSPHERIC_FRACTIONATION, CRYOGENIC_GAS_PLANT);
     public static final EmiRecipeCategory PART_ASSEMBLER_CATEGORY = processCategory(ProcessKind.PART_ASSEMBLER, PART_ASSEMBLER);
     public static final EmiRecipeCategory TELEMETRY_ANALYSIS = processCategory(ProcessKind.TELEMETRY_ANALYSIS, TELEMETRY_ANALYZER);
     public static final EmiRecipeCategory VEHICLE_FABRICATOR = processCategory(ProcessKind.VEHICLE_FABRICATOR, VEHICLE_CHASSIS_BENCH);
     public static final EmiRecipeCategory AERO_REFURBISHMENT = processCategory(ProcessKind.AERO_REFURBISHMENT, AERO_REFURBISHMENT_BENCH);
     public static final EmiRecipeCategory ZERO_G_RESEARCH = processCategory(ProcessKind.ZERO_G_RESEARCH, ZERO_G_RESEARCH_CHAMBER);
+    public static final EmiRecipeCategory MULTIBLOCK_ASSEMBLY = processCategory(ProcessKind.MULTIBLOCK_ASSEMBLY, STANDARD_WRENCH);
+    public static final EmiRecipeCategory ALLOY_SMELTING = processCategory(ProcessKind.ALLOY_SMELTING, INDUSTRIAL_ARC_FURNACE);
 
     private static EmiRecipeCategory processCategory(ProcessKind kind, EmiStack icon) {
         return new GalacticraftEmiRecipeCategory(kind.id(), icon, kind.titleKey);
@@ -193,6 +200,8 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         registry.addCategory(VEHICLE_FABRICATOR);
         registry.addCategory(AERO_REFURBISHMENT);
         registry.addCategory(ZERO_G_RESEARCH);
+        registry.addCategory(MULTIBLOCK_ASSEMBLY);
+        registry.addCategory(ALLOY_SMELTING);
 
         registry.addWorkstation(FABRICATION, CIRCUIT_FABRICATOR);
         registry.addWorkstation(COMPRESSING, COMPRESSOR);
@@ -204,19 +213,36 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         registry.addWorkstation(VanillaEmiRecipeCategories.FUEL, COAL_GENERATOR);
 
         registry.addWorkstation(THERMAL_DESORPTION, REGOLITH_THERMAL_DESORBER);
+        registry.addWorkstation(THERMAL_DESORPTION, METALLURGY_CORE);
         registry.addWorkstation(CENTRIFUGE, ISOTOPIC_CENTRIFUGE);
         registry.addWorkstation(FUSION_REACTOR, HELIUM3_FUSION_REACTOR);
         registry.addWorkstation(FUSION_CELL_SYNTHESIS, FUSION_CELL_SYNTHESIZER);
         registry.addWorkstation(METALLURGIC_INFUSING, VACUUM_METALLURGIC_INFUSER);
+        registry.addWorkstation(METALLURGIC_INFUSING, METALLURGY_CORE);
         registry.addWorkstation(CHEMICAL_LEACHING, CHEMICAL_LEACHING_PLANT);
+        registry.addWorkstation(CHEMICAL_LEACHING, CHEMISTRY_CORE);
         registry.addWorkstation(COMPOSITE_AUTOCLAVE_CATEGORY, COMPOSITE_AUTOCLAVE);
+        registry.addWorkstation(COMPOSITE_AUTOCLAVE_CATEGORY, METALLURGY_CORE);
         registry.addWorkstation(ELECTROLYTIC, ELECTROLYTIC_SEPARATOR);
         registry.addWorkstation(SABATIER, SABATIER_CHEMICAL_REACTOR);
-        registry.addWorkstation(GAS_PRESSURIZATION, GAS_COMPRESSOR);
+        registry.addWorkstation(SABATIER, CHEMISTRY_CORE);
+        registry.addWorkstation(GAS_PRESSURIZATION, CRYOGENIC_GAS_PLANT);
+        registry.addWorkstation(GAS_PRESSURIZATION, CHEMISTRY_CORE);
         registry.addWorkstation(GAS_PRESSURIZATION, OXYGEN_COMPRESSOR);
         registry.addWorkstation(REFINING, REFINERY);
+        registry.addWorkstation(REFINING, CHEMISTRY_CORE);
         registry.addWorkstation(WATER_PURIFICATION, WATER_PURIFIER);
-        registry.addWorkstation(ATMOSPHERIC_FRACTIONATION, ATMOSPHERIC_FRACTIONATOR);
+        registry.addWorkstation(ATMOSPHERIC_FRACTIONATION, CRYOGENIC_GAS_PLANT);
+        registry.addWorkstation(ATMOSPHERIC_FRACTIONATION, CHEMISTRY_CORE);
+        registry.addWorkstation(ALLOY_SMELTING, INDUSTRIAL_ARC_FURNACE);
+        registry.addWorkstation(ALLOY_SMELTING, VACUUM_METALLURGIC_INFUSER);
+        registry.addWorkstation(ALLOY_SMELTING, METALLURGY_CORE);
+        registry.addWorkstation(MULTIBLOCK_ASSEMBLY, STANDARD_WRENCH);
+        registry.addWorkstation(MULTIBLOCK_ASSEMBLY, METALLURGY_CORE);
+        registry.addWorkstation(MULTIBLOCK_ASSEMBLY, CHEMISTRY_CORE);
+        registry.addWorkstation(MULTIBLOCK_ASSEMBLY, EmiStack.of(GCBlocks.MACHINING_CORE));
+        registry.addWorkstation(MULTIBLOCK_ASSEMBLY, EmiStack.of(GCBlocks.PROPULSION_CORE));
+        registry.addWorkstation(MULTIBLOCK_ASSEMBLY, EmiStack.of(GCBlocks.SCIENCE_CORE));
         registry.addWorkstation(PART_ASSEMBLER_CATEGORY, PART_ASSEMBLER);
         registry.addWorkstation(TELEMETRY_ANALYSIS, TELEMETRY_ANALYZER);
         registry.addWorkstation(VEHICLE_FABRICATOR, VEHICLE_CHASSIS_BENCH);
@@ -230,6 +256,12 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         // EMI can't group stacks, so only show the clear variant of each colored pipe in the index
         for (Block block : PipeColorVariants.colored()) {
             registry.removeEmiStacks(EmiStack.of(block));
+        }
+
+        registry.setDefaultComparison(GCItems.MULTIBLOCK_PREVIEW,
+                Comparison.compareData(stack -> stack.get(GCDataComponents.MULTIBLOCK_ID)));
+        for (ItemStack preview : IndustrialMultiblockPreviewItem.allStacks()) {
+            registry.addEmiStack(EmiStack.of(preview));
         }
 
         Comparison rocketPartComparison = Comparison.compareData(stack -> stack.get(GCDataComponents.ROCKET_PART_CONFIG));
@@ -404,6 +436,12 @@ public class GalacticraftEmiPlugin implements EmiPlugin {
         }
         for (ProcessEntry entry : AerospaceRecipeCatalog.zeroGResearchEntries()) {
             registry.addRecipe(new AerospaceProcessEmiRecipe(ZERO_G_RESEARCH, entry, true));
+        }
+        for (ProcessEntry entry : AerospaceRecipeCatalog.multiblockAssemblyEntries()) {
+            registry.addRecipe(new AerospaceProcessEmiRecipe(MULTIBLOCK_ASSEMBLY, entry, true));
+        }
+        for (ProcessEntry entry : AerospaceRecipeCatalog.alloySmeltingEntries()) {
+            registry.addRecipe(new AerospaceProcessEmiRecipe(ALLOY_SMELTING, entry, true));
         }
 
         for (ItemStack cannedFood : CannedFoodItem.getDefaultCannedFoods()) {

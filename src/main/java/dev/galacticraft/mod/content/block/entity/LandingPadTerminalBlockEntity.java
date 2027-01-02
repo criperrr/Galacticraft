@@ -1849,7 +1849,13 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                     && stage0.activeThrustKn() > 0.0
                     && ModularFlightPhysics.resolvePropellant(stage0.propellantId()) == PropellantType.SOLID;
         }
-        return this.assemblyGraph.totalCurrentFuelDroplets() >= cap;
+        long oxCap = this.assemblyGraph.totalOxidizerCapacityDroplets();
+        boolean oxReady = oxCap <= 0L || this.assemblyGraph.totalCurrentOxidizerDroplets() >= oxCap;
+        if (this.level instanceof ServerLevel sl
+                && PropellantType.isEasySimplifiedMode(dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(sl).getDifficulty())) {
+            oxReady = true;
+        }
+        return this.assemblyGraph.totalCurrentFuelDroplets() >= cap && oxReady;
     }
 
     @Override
@@ -1874,13 +1880,24 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
             if (!stage.decoupled()) {
                 List<RadialBoosterGroup> fullGroups = new ArrayList<>(stage.radialGroups().size());
                 for (RadialBoosterGroup group : stage.radialGroups()) {
-                    if (!group.decoupled() && group.fuelCapacityDroplets() > 0L) {
-                        fullGroups.add(group.withCurrentFuel(group.fuelCapacityDroplets()));
+                    if (!group.decoupled()) {
+                        RadialBoosterGroup filled = group;
+                        if (filled.fuelCapacityDroplets() > 0L) {
+                            filled = filled.withCurrentFuel(filled.fuelCapacityDroplets());
+                        }
+                        if (filled.oxidizerCapacityDroplets() > 0L) {
+                            filled = filled.withCurrentOxidizer(filled.oxidizerCapacityDroplets());
+                        }
+                        fullGroups.add(filled);
                     } else {
                         fullGroups.add(group);
                     }
                 }
-                updated = updated.withUpdatedStage(stage.withUpdatedFuelAndBoosters(stage.fuelCapacityDroplets(), fullGroups));
+                updated = updated.withUpdatedStage(stage.withUpdatedPropellantsAndBoosters(
+                        stage.fuelCapacityDroplets(),
+                        stage.oxidizerCapacityDroplets(),
+                        fullGroups
+                ));
             }
         }
         this.assemblyGraph = updated;
@@ -1946,6 +1963,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
 
         ListTag stageList = new ListTag();
         ListTag boosterList = new ListTag();
+        ListTag stageOxList = new ListTag();
+        ListTag boosterOxList = new ListTag();
         CrossfeedMode preservedCrossfeed = CrossfeedMode.ISOLATED;
         for (RocketStageNode stage : this.assemblyGraph.stages()) {
             if (!stage.decoupled()) {
@@ -1953,6 +1972,12 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                 st.putInt("Stage", stage.stageIndex());
                 st.putLong("Droplets", stage.currentFuelDroplets());
                 stageList.add(st);
+                if (stage.currentOxidizerDroplets() > 0L) {
+                    CompoundTag sot = new CompoundTag();
+                    sot.putInt("Stage", stage.stageIndex());
+                    sot.putLong("Droplets", stage.currentOxidizerDroplets());
+                    stageOxList.add(sot);
+                }
                 for (RadialBoosterGroup group : stage.radialGroups()) {
                     if (!group.decoupled()) {
                         preservedCrossfeed = group.crossfeedMode();
@@ -1960,6 +1985,12 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                         bt.putString("Group", group.groupId());
                         bt.putLong("Droplets", group.currentFuelDroplets());
                         boosterList.add(bt);
+                        if (group.currentOxidizerDroplets() > 0L) {
+                            CompoundTag bot = new CompoundTag();
+                            bot.putString("Group", group.groupId());
+                            bot.putLong("Droplets", group.currentOxidizerDroplets());
+                            boosterOxList.add(bot);
+                        }
                     }
                 }
             }
@@ -1967,6 +1998,8 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         root.putString("CrossfeedMode", preservedCrossfeed.name());
         root.put("StageFuels", stageList);
         root.put("BoosterFuels", boosterList);
+        root.put("StageOxidizers", stageOxList);
+        root.put("BoosterOxidizers", boosterOxList);
         root.putLong("RocketEnergy", this.rocketEnergyGj);
         root.putLong("RocketOxygen", this.rocketOxygenDroplets);
 
@@ -2092,6 +2125,22 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                 boosterFuels.put(bt.getString("Group"), bt.getLong("Droplets"));
             }
         }
+        Map<Integer, Long> stageOxidizers = new HashMap<>();
+        if (rocketTag.contains("StageOxidizers", Tag.TAG_LIST)) {
+            ListTag stageOxList = rocketTag.getList("StageOxidizers", Tag.TAG_COMPOUND);
+            for (int i = 0; i < stageOxList.size(); i++) {
+                CompoundTag st = stageOxList.getCompound(i);
+                stageOxidizers.put(st.getInt("Stage"), st.getLong("Droplets"));
+            }
+        }
+        Map<String, Long> boosterOxidizers = new HashMap<>();
+        if (rocketTag.contains("BoosterOxidizers", Tag.TAG_LIST)) {
+            ListTag boosterOxList = rocketTag.getList("BoosterOxidizers", Tag.TAG_COMPOUND);
+            for (int i = 0; i < boosterOxList.size(); i++) {
+                CompoundTag bt = boosterOxList.getCompound(i);
+                boosterOxidizers.put(bt.getString("Group"), bt.getLong("Droplets"));
+            }
+        }
 
         CrossfeedMode crossfeed = CrossfeedMode.ISOLATED;
         if (rocketTag.contains("CrossfeedMode", Tag.TAG_STRING)) {
@@ -2104,7 +2153,7 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
             }
         }
         RocketAssemblyGraphBuilder.BuildResult built = RocketAssemblyGraphBuilder.buildFromPad(
-                padCenter, placedEntities, this.padSize, null, stageFuels, boosterFuels, crossfeed
+                padCenter, placedEntities, this.padSize, null, stageFuels, boosterFuels, stageOxidizers, boosterOxidizers, crossfeed
         );
         NonNullList<ItemStack> cargo = NonNullList.withSize(this.rocketCargo.getContainerSize(), ItemStack.EMPTY);
         if (rocketTag.contains("RocketCargo", Tag.TAG_LIST)) {
@@ -2340,6 +2389,9 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         }
         if (be.formed && ((serverLevel.getGameTime() + pos.asLong()) % 20L) == 0L) {
             be.refreshTelemetryForecast(serverLevel);
+            if (be.isRocketDocked() && !be.isLaunchSequenceActive()) {
+                be.tickDockedRocketBoilOff(serverLevel);
+            }
         }
         if (be.launchCountdownTicks <= 0) {
             return;
@@ -2380,10 +2432,62 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         }
     }
 
+    private void tickDockedRocketBoilOff(ServerLevel serverLevel) {
+        if (this.assemblyGraph.isEmpty()) {
+            return;
+        }
+        double boilOffMult = this.getBoilOffRemainingMultiplier();
+        if (boilOffMult <= 0.0) {
+            return;
+        }
+        PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(serverLevel);
+        boolean modified = false;
+        RocketAssemblyGraph updated = this.assemblyGraph;
+        for (RocketStageNode stage : updated.stages()) {
+            if (stage.decoupled()) {
+                continue;
+            }
+            PropellantType prop = ModularFlightPhysics.resolvePropellant(stage.propellantId());
+            long nextFuel = stage.currentFuelDroplets();
+            long nextOx = stage.currentOxidizerDroplets();
+            if (nextFuel > 0L) {
+                var defFuel = prop.defaultFuelFluid();
+                if (defFuel != null && PropellantType.isCryogenicFluid(defFuel)) {
+                    double frac = PropellantType.baseBoilOffFractionForFluid(defFuel) * boilOffMult;
+                    long loss = Math.max(0L, Math.round((nextFuel * frac) / 60.0));
+                    if (loss > 0L) {
+                        nextFuel = Math.max(0L, nextFuel - loss);
+                        modified = true;
+                    }
+                }
+            }
+            if (nextOx > 0L) {
+                var defOx = prop.defaultOxidizerFluid();
+                if (defOx != null && PropellantType.isCryogenicFluid(defOx)) {
+                    double frac = PropellantType.baseBoilOffFractionForFluid(defOx) * boilOffMult;
+                    long loss = Math.max(0L, Math.round((nextOx * frac) / 60.0));
+                    if (loss > 0L) {
+                        nextOx = Math.max(0L, nextOx - loss);
+                        modified = true;
+                    }
+                }
+            }
+            if (nextFuel != stage.currentFuelDroplets() || nextOx != stage.currentOxidizerDroplets()) {
+                updated = updated.withUpdatedStage(stage.withUpdatedPropellantsAndBoosters(nextFuel, nextOx, stage.radialGroups()));
+            }
+        }
+        if (modified) {
+            this.assemblyGraph = updated;
+            this.setChanged();
+            this.sync();
+        }
+    }
+
     private void executeLiftoff(ServerLevel serverLevel) {
         BlockPos padCenter = this.getPadCenterPos();
         PlanetaryEnvironment env = PlanetaryEnvironment.fromLevel(serverLevel);
-        double twr = ModularFlightPhysics.computeLiftoffTwr(this.assemblyGraph, env);
+        var difficulty = dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty();
+        double twr = ModularFlightPhysics.computeLiftoffTwr(this.assemblyGraph, env, difficulty);
         if (env.gravityG() > 0.001 && twr <= 0.1) {
             this.launchCountdownTicks = 0;
             this.autonomousLaunchPending = false;
@@ -2708,7 +2812,29 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
         return new LandingPadTerminalMenu(syncId, playerInv, this);
     }
 
+    @Override
+    public long getRocketFuelDroplets() {
+        return this.isRocketDocked() ? this.assemblyGraph.totalCurrentFuelDroplets() : 0L;
+    }
+
+    @Override
+    public long getRocketFuelCapacityDroplets() {
+        return this.isRocketDocked() ? this.assemblyGraph.totalFuelCapacityDroplets() : 0L;
+    }
+
+    @Override
+    public long getRocketOxidizerDroplets() {
+        return this.isRocketDocked() ? this.assemblyGraph.totalCurrentOxidizerDroplets() : 0L;
+    }
+
+    @Override
+    public long getRocketOxidizerCapacityDroplets() {
+        return this.isRocketDocked() ? this.assemblyGraph.totalOxidizerCapacityDroplets() : 0L;
+    }
+
     private final class PadFuelTankStorage extends SnapshotParticipant<RocketAssemblyGraph> implements SingleSlotStorage<FluidVariant> {
+        private FluidVariant lastLoadedVariant = FluidVariant.of(GCFluids.FUEL);
+
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
             if (!LandingPadTerminalBlockEntity.this.isRocketDocked()
@@ -2717,14 +2843,21 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                     || !PropellantType.isRocketPropellantFluid(resource.getFluid())) {
                 return 0L;
             }
-            long cap = LandingPadTerminalBlockEntity.this.assemblyGraph.totalFuelCapacityDroplets();
-            long cur = LandingPadTerminalBlockEntity.this.assemblyGraph.totalCurrentFuelDroplets();
+            boolean isOxidizer = PropellantType.isOxidizerFluid(resource.getFluid())
+                    && LandingPadTerminalBlockEntity.this.assemblyGraph.totalOxidizerCapacityDroplets() > 0L;
+            long cap = isOxidizer
+                    ? LandingPadTerminalBlockEntity.this.assemblyGraph.totalOxidizerCapacityDroplets()
+                    : LandingPadTerminalBlockEntity.this.assemblyGraph.totalFuelCapacityDroplets();
+            long cur = isOxidizer
+                    ? LandingPadTerminalBlockEntity.this.assemblyGraph.totalCurrentOxidizerDroplets()
+                    : LandingPadTerminalBlockEntity.this.assemblyGraph.totalCurrentFuelDroplets();
             long space = Math.max(0L, cap - cur);
             long inserted = Math.min(maxAmount, space);
             if (inserted <= 0L) {
                 return 0L;
             }
             this.updateSnapshots(transaction);
+            this.lastLoadedVariant = resource;
             long remaining = inserted;
             RocketAssemblyGraph updated = LandingPadTerminalBlockEntity.this.assemblyGraph;
             for (RocketStageNode stage : updated.stages()) {
@@ -2732,26 +2865,46 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
                     continue;
                 }
                 long nextCoreFuel = stage.currentFuelDroplets();
-                long coreSpace = Math.max(0L, stage.fuelCapacityDroplets() - nextCoreFuel);
-                if (coreSpace > 0L) {
-                    long add = Math.min(remaining, coreSpace);
-                    nextCoreFuel += add;
-                    remaining -= add;
+                long nextCoreOx = stage.currentOxidizerDroplets();
+                if (isOxidizer) {
+                    long coreSpace = Math.max(0L, stage.oxidizerCapacityDroplets() - nextCoreOx);
+                    if (coreSpace > 0L) {
+                        long add = Math.min(remaining, coreSpace);
+                        nextCoreOx += add;
+                        remaining -= add;
+                    }
+                } else {
+                    long coreSpace = Math.max(0L, stage.fuelCapacityDroplets() - nextCoreFuel);
+                    if (coreSpace > 0L) {
+                        long add = Math.min(remaining, coreSpace);
+                        nextCoreFuel += add;
+                        remaining -= add;
+                    }
                 }
                 List<RadialBoosterGroup> nextGroups = new ArrayList<>(stage.radialGroups().size());
                 for (RadialBoosterGroup group : stage.radialGroups()) {
                     if (remaining > 0L && !group.decoupled()) {
-                        long bSpace = Math.max(0L, group.fuelCapacityDroplets() - group.currentFuelDroplets());
-                        if (bSpace > 0L) {
-                            long add = Math.min(remaining, bSpace);
-                            nextGroups.add(group.withCurrentFuel(group.currentFuelDroplets() + add));
-                            remaining -= add;
-                            continue;
+                        if (isOxidizer) {
+                            long bSpace = Math.max(0L, group.oxidizerCapacityDroplets() - group.currentOxidizerDroplets());
+                            if (bSpace > 0L) {
+                                long add = Math.min(remaining, bSpace);
+                                nextGroups.add(group.withCurrentOxidizer(group.currentOxidizerDroplets() + add));
+                                remaining -= add;
+                                continue;
+                            }
+                        } else {
+                            long bSpace = Math.max(0L, group.fuelCapacityDroplets() - group.currentFuelDroplets());
+                            if (bSpace > 0L) {
+                                long add = Math.min(remaining, bSpace);
+                                nextGroups.add(group.withCurrentFuel(group.currentFuelDroplets() + add));
+                                remaining -= add;
+                                continue;
+                            }
                         }
                     }
                     nextGroups.add(group);
                 }
-                updated = updated.withUpdatedStage(stage.withUpdatedFuelAndBoosters(nextCoreFuel, nextGroups));
+                updated = updated.withUpdatedStage(stage.withUpdatedPropellantsAndBoosters(nextCoreFuel, nextCoreOx, nextGroups));
             }
             LandingPadTerminalBlockEntity.this.assemblyGraph = updated;
             return inserted - remaining;
@@ -2769,20 +2922,22 @@ public class LandingPadTerminalBlockEntity extends BlockEntity
 
         @Override
         public FluidVariant getResource() {
-            return FluidVariant.of(GCFluids.FUEL);
+            return this.lastLoadedVariant;
         }
 
         @Override
         public long getAmount() {
             return LandingPadTerminalBlockEntity.this.isRocketDocked()
-                    ? LandingPadTerminalBlockEntity.this.assemblyGraph.totalCurrentFuelDroplets()
+                    ? (LandingPadTerminalBlockEntity.this.assemblyGraph.totalCurrentFuelDroplets()
+                            + LandingPadTerminalBlockEntity.this.assemblyGraph.totalCurrentOxidizerDroplets())
                     : 0L;
         }
 
         @Override
         public long getCapacity() {
             return LandingPadTerminalBlockEntity.this.isRocketDocked()
-                    ? LandingPadTerminalBlockEntity.this.assemblyGraph.totalFuelCapacityDroplets()
+                    ? (LandingPadTerminalBlockEntity.this.assemblyGraph.totalFuelCapacityDroplets()
+                            + LandingPadTerminalBlockEntity.this.assemblyGraph.totalOxidizerCapacityDroplets())
                     : 0L;
         }
 

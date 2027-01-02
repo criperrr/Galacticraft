@@ -53,7 +53,7 @@ public class GCBlockEntityRenderer {
         BlockEntityRenderers.register(GCBlockEntityTypes.INDUSTRIAL_ARC_FURNACE, IndustrialArcFurnaceBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.INDUSTRIAL_ROLLING_PRESS, IndustrialRollingPressBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.CIRCUIT_FABRICATOR, GCMachineAnimationRenderer::new);
-        BlockEntityRenderers.register(GCBlockEntityTypes.REFINERY, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.REFINERY, RefineryBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.FOOD_CANNER, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.REGOLITH_THERMAL_DESORBER, RegolithThermalDesorberBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.ISOTOPIC_CENTRIFUGE, GCMachineAnimationRenderer::new);
@@ -61,19 +61,18 @@ public class GCBlockEntityRenderer {
         BlockEntityRenderers.register(GCBlockEntityTypes.VACUUM_METALLURGIC_INFUSER, VacuumMetallurgicInfuserBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.CHEMICAL_LEACHING_PLANT, ChemicalLeachingPlantBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.COMPOSITE_AUTOCLAVE, CompositeAutoclaveBlockEntityRenderer::new);
-        BlockEntityRenderers.register(GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR, ElectrolyticSeparatorBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.WATER_PURIFIER, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.BEAM_RECEIVER, BeamNodeBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.BEAM_REFLECTOR, BeamNodeBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.WATER_TANK, WaterTankBlockEntityRenderer::new);
-        BlockEntityRenderers.register(GCBlockEntityTypes.ATMOSPHERIC_FRACTIONATOR, GCMachineAnimationRenderer::new);
-        BlockEntityRenderers.register(GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR, GCMachineAnimationRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.CRYOGENIC_GAS_PLANT, CryogenicGasPlantBlockEntityRenderer::new);
+        BlockEntityRenderers.register(GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR, SabatierChemicalReactorBlockEntityRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.AERO_REFURBISHMENT_BENCH, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.VEHICLE_PART_FABRICATOR, GCMachineAnimationRenderer::new);
 
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_COLLECTOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_COMPRESSOR, GCMachineAnimationRenderer::new);
-        BlockEntityRenderers.register(GCBlockEntityTypes.GAS_COMPRESSOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_DECOMPRESSOR, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_STORAGE_MODULE, GCMachineAnimationRenderer::new);
         BlockEntityRenderers.register(GCBlockEntityTypes.OXYGEN_SEALER, GCMachineAnimationRenderer::new);

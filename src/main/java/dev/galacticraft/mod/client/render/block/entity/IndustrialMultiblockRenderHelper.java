@@ -28,13 +28,16 @@ import com.mojang.math.Axis;
 import dev.galacticraft.mod.Constant;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 
@@ -57,6 +60,88 @@ public final class IndustrialMultiblockRenderHelper {
     public static final ResourceLocation TEX_COIL = Constant.id("textures/block/machine_v5/induction_coil_emissive.png");
     public static final ResourceLocation TEX_KILN = Constant.id("textures/block/machine_v5/kiln_drum.png");
     public static final ResourceLocation TEX_ROLLER = Constant.id("textures/block/machine_v5/roller_steel.png");
+
+    // Real animated Minecraft/GC fluid sprites on InventoryMenu.BLOCK_ATLAS (rendered opaque via entitySolid so liquids
+    // stay 100% vivid and identifiable behind borosilicate glass in Vanilla, Sodium, and Iris!)
+    public static final ResourceLocation SPRITE_CRUDE_OIL = Constant.id("block/fluid/crude_oil_still");
+    public static final ResourceLocation SPRITE_RP1_FUEL = Constant.id("block/fluid/fuel_still");
+    public static final ResourceLocation SPRITE_WATER = ResourceLocation.withDefaultNamespace("block/water_still");
+    public static final ResourceLocation SPRITE_HYDROGEN = Constant.id("block/fluid/liquid_hydrogen_still");
+    public static final ResourceLocation SPRITE_OXYGEN = Constant.id("block/fluid/liquid_oxygen_still");
+    public static final ResourceLocation SPRITE_METHANE = Constant.id("block/fluid/liquid_methane_still");
+    public static final ResourceLocation SPRITE_NITROGEN = Constant.id("block/fluid/liquid_nitrogen_still");
+    public static final ResourceLocation SPRITE_HELIUM = Constant.id("block/fluid/liquid_helium_still");
+    public static final ResourceLocation SPRITE_ARGON = Constant.id("block/fluid/liquid_argon_still");
+    public static final ResourceLocation SPRITE_KRYPTON = Constant.id("block/fluid/liquid_krypton_still");
+    public static final ResourceLocation SPRITE_XENON = Constant.id("block/fluid/liquid_xenon_still");
+    public static final ResourceLocation SPRITE_N2O4 = Constant.id("block/fluid/liquid_n2o4_still");
+    public static final ResourceLocation SPRITE_MONOPROPELLANT = Constant.id("block/fluid/monopropellant_still");
+    public static final ResourceLocation SPRITE_SULFURIC_ACID = Constant.id("block/fluid/sulfuric_acid_still");
+
+    public record FluidVisual(@NotNull ResourceLocation sprite, float r, float g, float b) {
+    }
+
+    private static final FluidVisual VIS_WATER = new FluidVisual(SPRITE_WATER, 0.24F, 0.62F, 1.00F);
+    private static final FluidVisual VIS_OXYGEN = new FluidVisual(SPRITE_OXYGEN, 0.42F, 0.86F, 1.00F);
+    private static final FluidVisual VIS_HYDROGEN = new FluidVisual(SPRITE_HYDROGEN, 0.86F, 0.96F, 1.00F);
+    private static final FluidVisual VIS_METHANE = new FluidVisual(SPRITE_METHANE, 0.96F, 0.72F, 0.28F);
+    private static final FluidVisual VIS_NITROGEN = new FluidVisual(SPRITE_NITROGEN, 0.56F, 0.74F, 0.98F);
+    private static final FluidVisual VIS_HELIUM = new FluidVisual(SPRITE_HELIUM, 0.98F, 0.86F, 0.52F);
+    private static final FluidVisual VIS_ARGON = new FluidVisual(SPRITE_ARGON, 0.76F, 0.56F, 0.98F);
+    private static final FluidVisual VIS_KRYPTON = new FluidVisual(SPRITE_KRYPTON, 0.62F, 0.92F, 0.76F);
+    private static final FluidVisual VIS_XENON = new FluidVisual(SPRITE_XENON, 0.44F, 0.68F, 1.00F);
+    private static final FluidVisual VIS_N2O4 = new FluidVisual(SPRITE_N2O4, 0.92F, 0.36F, 0.16F);
+    private static final FluidVisual VIS_MONOPROP = new FluidVisual(SPRITE_MONOPROPELLANT, 0.98F, 0.78F, 0.24F);
+    private static final FluidVisual VIS_SULFURIC = new FluidVisual(SPRITE_SULFURIC_ACID, 0.78F, 0.96F, 0.24F);
+    private static final FluidVisual VIS_CO2 = new FluidVisual(SPRITE_NITROGEN, 0.78F, 0.82F, 0.86F);
+    private static final FluidVisual VIS_FUEL = new FluidVisual(SPRITE_RP1_FUEL, 0.96F, 0.68F, 0.18F);
+    private static final FluidVisual VIS_OIL = new FluidVisual(SPRITE_CRUDE_OIL, 0.22F, 0.20F, 0.22F);
+
+    /**
+     * Zero-alloc resolver mapping a synced fluid registry path (e.g. {@code "liquid_oxygen"}, {@code "methane"},
+     * {@code "water"}) to its vivid opaque {@link FluidVisual} sprite and tint.
+     */
+    public static @NotNull FluidVisual resolveFluidVisual(@NotNull String fluidPath) {
+        if (fluidPath.isEmpty()) {
+            return VIS_OXYGEN;
+        }
+        if (fluidPath.contains("water")) return VIS_WATER;
+        if (fluidPath.contains("hydrogen") || fluidPath.contains("deuterium")) return VIS_HYDROGEN;
+        if (fluidPath.contains("oxygen")) return VIS_OXYGEN;
+        if (fluidPath.contains("methane")) return VIS_METHANE;
+        if (fluidPath.contains("carbon_dioxide") || fluidPath.contains("co2")) return VIS_CO2;
+        if (fluidPath.contains("n2o4") || fluidPath.contains("nitrogen_dioxide") || fluidPath.contains("tetroxide")) return VIS_N2O4;
+        if (fluidPath.contains("nitrogen")) return VIS_NITROGEN;
+        if (fluidPath.contains("helium")) return VIS_HELIUM;
+        if (fluidPath.contains("argon")) return VIS_ARGON;
+        if (fluidPath.contains("krypton")) return VIS_KRYPTON;
+        if (fluidPath.contains("xenon")) return VIS_XENON;
+        if (fluidPath.contains("monoprop") || fluidPath.contains("hydrazine")) return VIS_MONOPROP;
+        if (fluidPath.contains("sulfuric")) return VIS_SULFURIC;
+        if (fluidPath.contains("oil")) return VIS_OIL;
+        if (fluidPath.contains("fuel")) return VIS_FUEL;
+        return VIS_OXYGEN;
+    }
+
+    /**
+     * Returns {@code true} when {@code fluidPath} represents a gaseous fluid (accumulates top-down in
+     * sight-glass columns), and {@code false} for liquids (pool bottom-up).
+     */
+    public static boolean isGasFluidPath(@NotNull String fluidPath) {
+        if (fluidPath.isEmpty()) {
+            return false;
+        }
+        if (fluidPath.startsWith("liquid_")
+                || (fluidPath.contains("water") && !fluidPath.contains("vapor"))
+                || fluidPath.contains("oil")
+                || fluidPath.contains("fuel")
+                || fluidPath.contains("acid")
+                || fluidPath.contains("monoprop")
+                || fluidPath.contains("lava")) {
+            return false;
+        }
+        return true;
+    }
 
     private IndustrialMultiblockRenderHelper() {
     }
@@ -177,6 +262,36 @@ public final class IndustrialMultiblockRenderHelper {
         quad(vc, m, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, light, r * 0.72F, g * 0.72F, b * 0.72F, a);
     }
 
+    /**
+     * Draws an opaque, vividly identifiable animated fluid volume using a real {@code BLOCK_ATLAS}
+     * fluid sprite in {@link RenderType#entitySolid(ResourceLocation)}, preventing translucent
+     * wash-out or depth-sorting invisibility behind borosilicate sight-glass under Sodium/Iris.
+     */
+    public static void drawFluidBox(
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource buffer,
+            @NotNull ResourceLocation spriteId,
+            float x0, float y0, float z0,
+            float x1, float y1, float z1,
+            int light,
+            float r, float g, float b
+    ) {
+        TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(spriteId);
+        VertexConsumer vc = buffer.getBuffer(RenderType.entitySolid(InventoryMenu.BLOCK_ATLAS));
+        float u0 = sprite.getU0();
+        float u1 = sprite.getU1();
+        float v0 = sprite.getV0();
+        float v1 = sprite.getV1();
+        PoseStack.Pose pose = poseStack.last();
+        Matrix4f m = pose.pose();
+        quadUv(vc, m, pose, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, light, r * 0.94F, g * 0.94F, b * 0.94F, 1.0F, u0, v0, u1, v1);
+        quadUv(vc, m, pose, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, light, r * 0.90F, g * 0.90F, b * 0.90F, 1.0F, u0, v0, u1, v1);
+        quadUv(vc, m, pose, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, light, r * 0.86F, g * 0.86F, b * 0.86F, 1.0F, u0, v0, u1, v1);
+        quadUv(vc, m, pose, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, light, r * 0.86F, g * 0.86F, b * 0.86F, 1.0F, u0, v0, u1, v1);
+        quadUv(vc, m, pose, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, light, r, g, b, 1.0F, u0, v0, u1, v1);
+        quadUv(vc, m, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, light, r * 0.74F, g * 0.74F, b * 0.74F, 1.0F, u0, v0, u1, v1);
+    }
+
     private static void quad(
             VertexConsumer vc, Matrix4f m, PoseStack.Pose pose,
             float x0, float y0, float z0,
@@ -186,9 +301,22 @@ public final class IndustrialMultiblockRenderHelper {
             float nx, float ny, float nz,
             int light, float r, float g, float b, float a
     ) {
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a).setUv(0.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a).setUv(1.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(m, x2, y2, z2).setColor(r, g, b, a).setUv(1.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(m, x3, y3, z3).setColor(r, g, b, a).setUv(0.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        quadUv(vc, m, pose, x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, nx, ny, nz, light, r, g, b, a, 0.0F, 0.0F, 1.0F, 1.0F);
+    }
+
+    private static void quadUv(
+            VertexConsumer vc, Matrix4f m, PoseStack.Pose pose,
+            float x0, float y0, float z0,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            float x3, float y3, float z3,
+            float nx, float ny, float nz,
+            int light, float r, float g, float b, float a,
+            float u0, float v0, float u1, float v1
+    ) {
+        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(m, x2, y2, z2).setColor(r, g, b, a).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(m, x3, y3, z3).setColor(r, g, b, a).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
     }
 }

@@ -39,7 +39,7 @@ import dev.galacticraft.mod.content.GCBlockEntityTypes;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCSounds;
 import dev.galacticraft.mod.content.block.entity.machine.AeroRefurbishmentBenchBlockEntity;
-import dev.galacticraft.mod.content.block.entity.machine.GasCompressorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.item.EvaRcsTankItem;
 import dev.galacticraft.mod.content.item.FluidCanisterItem;
 import dev.galacticraft.mod.content.item.FrequencyModuleItem;
@@ -508,18 +508,18 @@ public class Phase4PolishAndRealisticGearTestSuite implements GalacticraftGameTe
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void testUniversalGasCompressorCanisterInputAndMultiTankFilling(GameTestHelper helper) {
+    public void testCryogenicGasPlantCanisterInputAndMultiTankFilling(GameTestHelper helper) {
         net.minecraft.core.BlockPos relPos = new net.minecraft.core.BlockPos(1, 1, 1);
-        helper.setBlock(relPos, GCBlocks.GAS_COMPRESSOR);
+        helper.setBlock(relPos, GCBlocks.CRYOGENIC_GAS_PLANT);
         net.minecraft.core.BlockPos absPos = helper.absolutePos(relPos);
         ServerLevel level = helper.getLevel();
         net.minecraft.world.level.block.state.BlockState state = level.getBlockState(absPos);
-        if (!(level.getBlockEntity(absPos) instanceof GasCompressorBlockEntity be)) {
-            throw new GameTestAssertException("Expected GasCompressorBlockEntity at placed GAS_COMPRESSOR block");
+        if (!(level.getBlockEntity(absPos) instanceof CryogenicGasPlantBlockEntity be)) {
+            throw new GameTestAssertException("Expected CryogenicGasPlantBlockEntity at placed CRYOGENIC_GAS_PLANT block");
         }
-        var ticker = state.getTicker(level, GCBlockEntityTypes.GAS_COMPRESSOR);
+        var ticker = state.getTicker(level, GCBlockEntityTypes.CRYOGENIC_GAS_PLANT);
         if (ticker == null) {
-            throw new GameTestAssertException("GasCompressor must expose a server BlockEntityTicker");
+            throw new GameTestAssertException("CryogenicGasPlant must expose a server BlockEntityTicker");
         }
 
         // Charge machine internal energy buffer
@@ -527,52 +527,52 @@ public class Phase4PolishAndRealisticGearTestSuite implements GalacticraftGameTe
 
         // 1. Insert a Nitrogen canister into GAS_INPUT_SLOT and an empty Nitrogen Tank into TANK_FILL_SLOT
         ItemStack n2Canister = FluidCanisterItem.getFilledCanister(GCItems.FLUID_CANISTER, Gases.NITROGEN);
-        setItemSlot(be.itemStorage().slot(GasCompressorBlockEntity.GAS_INPUT_SLOT), n2Canister);
-        setItemSlot(be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT), new ItemStack(GCItems.NITROGEN_TANK));
+        setItemSlot(be.itemStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_SLOT), n2Canister);
+        setItemSlot(be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT), new ItemStack(GCItems.NITROGEN_TANK));
 
         for (int i = 0; i < 5; i++) {
             ticker.tick(level, absPos, level.getBlockState(absPos), be);
         }
 
-        ItemStack n2CanisterAfter = slotToStack(be.itemStorage().slot(GasCompressorBlockEntity.GAS_INPUT_SLOT));
+        ItemStack n2CanisterAfter = slotToStack(be.itemStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_SLOT));
         if (FluidCanisterItem.getStorage(n2CanisterAfter).getAmount() > 0L) {
-            throw new GameTestAssertException("Gas Compressor must drain Nitrogen canister from GAS_INPUT_SLOT into internal tank");
+            throw new GameTestAssertException("Cryogenic Gas Plant must drain Nitrogen canister from GAS_INPUT_SLOT into internal tank");
         }
-        ItemStack n2TankAfter = slotToStack(be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT));
+        ItemStack n2TankAfter = slotToStack(be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT));
         long filledN2 = NitrogenTankItem.getNitrogenAmount(n2TankAfter);
         if (filledN2 <= 0L) {
-            throw new GameTestAssertException("Gas Compressor must pressurize NITROGEN_TANK with N2, got " + filledN2);
+            throw new GameTestAssertException("Cryogenic Gas Plant must pressurize NITROGEN_TANK with N2, got " + filledN2);
         }
 
         // 2. Feed a second Nitrogen canister and swap target slot to empty EVA_RCS_TANK -> must fill with N2
         ItemStack n2Canister2 = FluidCanisterItem.getFilledCanister(GCItems.FLUID_CANISTER, Gases.NITROGEN);
-        setItemSlot(be.itemStorage().slot(GasCompressorBlockEntity.GAS_INPUT_SLOT), n2Canister2);
-        setItemSlot(be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT), new ItemStack(GCItems.EVA_RCS_TANK));
+        setItemSlot(be.itemStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_SLOT), n2Canister2);
+        setItemSlot(be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT), new ItemStack(GCItems.EVA_RCS_TANK));
         for (int i = 0; i < 2; i++) {
             ticker.tick(level, absPos, level.getBlockState(absPos), be);
         }
-        ItemStack rcsAfter = slotToStack(be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT));
+        ItemStack rcsAfter = slotToStack(be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT));
         long rcsAmount = EvaRcsTankItem.getPropellantAmount(rcsAfter);
         var rcsData = rcsAfter.get(dev.galacticraft.api.component.GCDataComponents.FLUID_DATA);
         if (rcsAmount <= 0L || rcsData == null || !rcsData.variant().isOf(Gases.NITROGEN)) {
-            throw new GameTestAssertException("Gas Compressor must fill EVA_RCS_TANK with N2, got amount=" + rcsAmount);
+            throw new GameTestAssertException("Cryogenic Gas Plant must fill EVA_RCS_TANK with N2, got amount=" + rcsAmount);
         }
 
         // 3. Incompatible gas check: SMALL_OXYGEN_TANK placed while buffer still holds remaining 500 mB N2 -> must report INCOMPATIBLE_GAS
-        setItemSlot(be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT), new ItemStack(GCItems.SMALL_OXYGEN_TANK));
+        setItemSlot(be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT), new ItemStack(GCItems.SMALL_OXYGEN_TANK));
         ticker.tick(level, absPos, level.getBlockState(absPos), be);
         if (be.getState().getStatus() != GCMachineStatuses.INCOMPATIBLE_GAS) {
-            throw new GameTestAssertException("Expected INCOMPATIBLE_GAS when putting O2 tank into N2-loaded Gas Compressor, got " + be.getState().getStatus());
+            throw new GameTestAssertException("Expected INCOMPATIBLE_GAS when putting O2 tank into N2-loaded Cryogenic Gas Plant, got " + be.getState().getStatus());
         }
 
         // 4. Dump internal N2 buffer via DumpMachineTankPayload.dumpTank, verify empty + bounds guard, then switch to O2
-        if (!dev.galacticraft.mod.network.c2s.DumpMachineTankPayload.dumpTank(be, GasCompressorBlockEntity.GAS_TANK)) {
+        if (!dev.galacticraft.mod.network.c2s.DumpMachineTankPayload.dumpTank(be, CryogenicGasPlantBlockEntity.GAS_INPUT_TANK)) {
             throw new GameTestAssertException("DumpMachineTankPayload.dumpTank must return true when clearing non-empty N2 buffer");
         }
-        if (!be.fluidStorage().slot(GasCompressorBlockEntity.GAS_TANK).isEmpty()) {
-            throw new GameTestAssertException("GAS_TANK must be empty immediately after dumpTank");
+        if (!be.fluidStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_TANK).isEmpty()) {
+            throw new GameTestAssertException("GAS_INPUT_TANK must be empty immediately after dumpTank");
         }
-        if (dev.galacticraft.mod.network.c2s.DumpMachineTankPayload.dumpTank(be, GasCompressorBlockEntity.GAS_TANK)) {
+        if (dev.galacticraft.mod.network.c2s.DumpMachineTankPayload.dumpTank(be, CryogenicGasPlantBlockEntity.GAS_INPUT_TANK)) {
             throw new GameTestAssertException("DumpMachineTankPayload.dumpTank must return false on already-empty tank");
         }
         if (dev.galacticraft.mod.network.c2s.DumpMachineTankPayload.dumpTank(be, -1)
@@ -580,11 +580,11 @@ public class Phase4PolishAndRealisticGearTestSuite implements GalacticraftGameTe
             throw new GameTestAssertException("DumpMachineTankPayload.dumpTank must safely reject out-of-range tank indices");
         }
         ItemStack o2Canister = FluidCanisterItem.getFilledCanister(GCItems.FLUID_CANISTER, Gases.OXYGEN);
-        setItemSlot(be.itemStorage().slot(GasCompressorBlockEntity.GAS_INPUT_SLOT), o2Canister);
+        setItemSlot(be.itemStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_SLOT), o2Canister);
         for (int i = 0; i < 5; i++) {
             ticker.tick(level, absPos, level.getBlockState(absPos), be);
         }
-        ItemStack o2TankAfter = slotToStack(be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT));
+        ItemStack o2TankAfter = slotToStack(be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT));
         var o2Storage = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.ITEM.find(
                 o2TankAfter, net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.withConstant(o2TankAfter)
         );

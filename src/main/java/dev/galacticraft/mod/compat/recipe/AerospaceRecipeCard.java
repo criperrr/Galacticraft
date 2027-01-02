@@ -587,16 +587,41 @@ public final class AerospaceRecipeCard {
                     List.of(new SlotPos(66, 45, GCGuiTheme.SlotRole.OUTPUT)),
                     List.of()
             );
+            case MULTIBLOCK_ASSEMBLY -> new ProcessLayout(
+                    List.of(
+                            new SlotPos(8, 28, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(26, 28, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(44, 28, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(8, 48, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(26, 48, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(44, 48, GCGuiTheme.SlotRole.INPUT)
+                    ),
+                    List.of(),
+                    List.of(new SlotPos(26, 68, GCGuiTheme.SlotRole.UPGRADE)),
+                    List.of(new SlotPos(82, 46, GCGuiTheme.SlotRole.OUTPUT)),
+                    List.of()
+            );
+            case ALLOY_SMELTING -> new ProcessLayout(
+                    List.of(
+                            new SlotPos(14, 34, GCGuiTheme.SlotRole.INPUT),
+                            new SlotPos(14, 58, GCGuiTheme.SlotRole.INPUT)
+                    ),
+                    List.of(),
+                    List.of(),
+                    List.of(new SlotPos(170, 46, GCGuiTheme.SlotRole.OUTPUT)),
+                    List.of()
+            );
         };
     }
 
     public static int accentColorFor(@NotNull ProcessKind kind) {
         return switch (kind) {
-            case THERMAL_DESORPTION, METALLURGIC_INFUSING, COMPOSITE_AUTOCLAVE, SABATIER, REFINING -> GCGuiTheme.AMBER;
+            case THERMAL_DESORPTION, METALLURGIC_INFUSING, COMPOSITE_AUTOCLAVE, SABATIER, REFINING, ALLOY_SMELTING -> GCGuiTheme.AMBER;
             case FUSION_REACTOR -> GCGuiTheme.AMBER_HOT;
             case CHEMICAL_LEACHING -> 0xFFA6F548;
             case TELEMETRY_ANALYSIS, ZERO_G_RESEARCH -> GCGuiTheme.INDIGO;
             case VEHICLE_FABRICATOR -> GCGuiTheme.EMERALD;
+            case MULTIBLOCK_ASSEMBLY -> GCGuiTheme.CYAN;
             default -> GCGuiTheme.CYAN;
         };
     }
@@ -681,7 +706,7 @@ public final class AerospaceRecipeCard {
             }
             case ATMOSPHERIC_FRACTIONATION -> {
                 drawCapacitor(graphics, x + 6, y + 22, 10, 58, 0.82F, anim);
-                drawHardwareOled(graphics, x + 22, y + 20, 96, 76, GCGuiSprites.ATMO_FRACTIONATOR, 92, 64, 106, 74, accent, prog, accent);
+                drawHardwareOled(graphics, x + 22, y + 20, 96, 76, GCGuiSprites.OXYGEN_COMPRESSOR, 92, 64, 106, 74, accent, prog, accent);
             }
             case PART_ASSEMBLER -> {
                 drawFlowH(graphics, x + 87, y + 52, 16, accent, anim);
@@ -690,6 +715,15 @@ public final class AerospaceRecipeCard {
             case VEHICLE_FABRICATOR -> {
                 drawFlowH(graphics, x + 48, y + 51, 14, accent, anim);
                 drawCadSpecOled(graphics, x + 90, y + 22, 112, 70, Component.translatable("ui.galacticraft.recipe.cad_spec"), entry.cadLines(), accent, prog);
+            }
+            case MULTIBLOCK_ASSEMBLY -> {
+                drawFlowH(graphics, x + 64, y + 52, 14, accent, anim);
+                drawCadSpecOled(graphics, x + 106, y + 22, 96, 70, Component.translatable("ui.galacticraft.recipe.cad_spec"), entry.cadLines(), accent, prog);
+            }
+            case ALLOY_SMELTING -> {
+                drawHardwareOled(graphics, x + 48, y + 20, 104, 76, GCGuiSprites.INDUSTRIAL_ARC_FURNACE, 100, 68, 104, 74, accent, prog, accent);
+                drawFlowH(graphics, x + 152, y + 53, 14, accent, anim);
+                drawCapacitor(graphics, x + 192, y + 24, 8, 54, 0.85F, anim);
             }
         }
 

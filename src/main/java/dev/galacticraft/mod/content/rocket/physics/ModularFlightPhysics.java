@@ -343,6 +343,22 @@ public final class ModularFlightPhysics {
             boolean hotStageUpperSupport,
             double fuelConsumptionMultiplier
     ) {
+        return stepStagePropulsion(stage, ambientPressureAtm, throttle, hotStageUpperSupport,
+                fuelConsumptionMultiplier, stage.oxidizerCapacityDroplets() > 0L);
+    }
+
+    /**
+     * Executes one atomic flight-tick propellant drain and thrust evaluation on {@code stage} with explicit
+     * bipropellant oxidizer enforcement (true in Normal/Hard/Hardcore; false in Easy simplified mode).
+     */
+    public static @NotNull PropulsionTickResult stepStagePropulsion(
+            @NotNull RocketStageNode stage,
+            double ambientPressureAtm,
+            double throttle,
+            boolean hotStageUpperSupport,
+            double fuelConsumptionMultiplier,
+            boolean enforceBipropellant
+    ) {
         Objects.requireNonNull(stage, "stage");
         double clampedFuelMult = Math.clamp(
                 Double.isFinite(fuelConsumptionMultiplier) ? fuelConsumptionMultiplier : 1.0,
@@ -354,8 +370,10 @@ public final class ModularFlightPhysics {
         }
 
         PropellantType coreProp = resolvePropellant(stage.propellantId());
+        boolean coreNeedsOx = enforceBipropellant && coreProp.requiresOxidizer();
         boolean coreHasFuelSource = stage.currentFuelDroplets() > 0L
                 || (coreProp == PropellantType.SOLID && stage.fuelCapacityDroplets() == 0L);
+        boolean coreHasOxSource = !coreNeedsOx || stage.currentOxidizerDroplets() > 0L;
 
         // Gather active radial groups sorted by drainPriorityLayer ascending (0 = outermost)
         List<RadialBoosterGroup> activeGroups = new ArrayList<>();
@@ -366,14 +384,17 @@ public final class ModularFlightPhysics {
         }
         activeGroups.sort(Comparator.comparingInt(RadialBoosterGroup::drainPriorityLayer));
 
-        // Check if any Asparagus liquid crossfeed booster currently has fuel to feed the core
+        // Check if any Asparagus liquid crossfeed booster currently has fuel (and oxidizer if required) to feed the core
         boolean asparagusCanFeedCore = false;
+        boolean asparagusCanFeedCoreOx = !coreNeedsOx;
         for (RadialBoosterGroup g : activeGroups) {
-            if (!g.solidBooster()
-                    && g.crossfeedMode() == CrossfeedMode.CONTINUOUS_CROSSFEED
-                    && g.currentFuelDroplets() > 0L) {
-                asparagusCanFeedCore = true;
-                break;
+            if (!g.solidBooster() && g.crossfeedMode() == CrossfeedMode.CONTINUOUS_CROSSFEED) {
+                if (g.currentFuelDroplets() > 0L) {
+                    asparagusCanFeedCore = true;
+                }
+                if (g.currentOxidizerDroplets() > 0L) {
+                    asparagusCanFeedCoreOx = true;
+                }
             }
         }
 
@@ -382,7 +403,9 @@ public final class ModularFlightPhysics {
         double coreDemandDroplets = 0.0;
         boolean vacHazard = false;
 
-        boolean coreCanFire = (coreHasFuelSource || asparagusCanFeedCore) && (throttle > 0.001 || coreProp == PropellantType.SOLID);
+        boolean coreCanFire = (coreHasFuelSource || asparagusCanFeedCore)
+                && (coreHasOxSource || asparagusCanFeedCoreOx)
+                && (throttle > 0.001 || coreProp == PropellantType.SOLID);
         if (coreCanFire) {
             double coreSrbProgress = stage.fuelCapacityDroplets() > 0L
                     ? 1.0 - ((double) stage.currentFuelDroplets() / (double) stage.fuelCapacityDroplets())
@@ -407,21 +430,26 @@ public final class ModularFlightPhysics {
             }
         }
 
-        // Compute per-group booster thrust & fuel demand
+        // Compute per-group booster thrust & propellant demand
         double boosterThrustKn = 0.0;
         double boosterFlowWeight = 0.0;
         Map<String, Double> boosterDemands = new LinkedHashMap<>();
         Map<String, Long> nextBoosterFuels = new LinkedHashMap<>();
+        Map<String, Long> nextBoosterOxidizers = new LinkedHashMap<>();
         for (RadialBoosterGroup g : stage.radialGroups()) {
             nextBoosterFuels.put(g.groupId(), g.currentFuelDroplets());
+            nextBoosterOxidizers.put(g.groupId(), g.currentOxidizerDroplets());
         }
 
         for (RadialBoosterGroup g : activeGroups) {
+            PropellantType gProp = resolvePropellant(g.propellantId());
+            boolean gNeedsOx = enforceBipropellant && !g.solidBooster() && gProp.requiresOxidizer() && g.oxidizerCapacityDroplets() > 0L;
             boolean hasOwnFuel = g.currentFuelDroplets() > 0L || (g.solidBooster() && g.fuelCapacityDroplets() == 0L);
+            boolean hasOwnOx = !gNeedsOx || g.currentOxidizerDroplets() > 0L;
             boolean canFeedAsparagus = !g.solidBooster()
                     && g.crossfeedMode() == CrossfeedMode.CONTINUOUS_CROSSFEED
                     && (hasOwnFuel || hasLowerLayerFuel(activeGroups, g.drainPriorityLayer()));
-            if (!hasOwnFuel && !canFeedAsparagus) {
+            if ((!hasOwnFuel && !canFeedAsparagus) || (!hasOwnOx && !canFeedAsparagus)) {
                 continue;
             }
             if (!g.solidBooster() && throttle <= 0.001) {
@@ -454,15 +482,23 @@ public final class ModularFlightPhysics {
             boosterDemands.put(g.groupId(), gDemand);
         }
 
-        // Drain propellant: Asparagus layers first (lowest drainPriorityLayer -> highest -> core)
+        // Drain propellant: split fuel vs oxidizer when bipropellant is active
         long nextCoreFuel = stage.currentFuelDroplets();
-        double totalAsparagusLiquidDemand = 0.0;
+        long nextCoreOx = stage.currentOxidizerDroplets();
+        double coreOxFrac = coreNeedsOx ? coreProp.oxidizerVolumeFraction() : 0.0;
+        double totalAsparagusFuelDemand = 0.0;
+        double totalAsparagusOxDemand = 0.0;
         boolean coreDrawsFromAsparagus = asparagusCanFeedCore && coreProp != PropellantType.SOLID;
         if (coreDrawsFromAsparagus) {
-            totalAsparagusLiquidDemand += coreDemandDroplets;
+            totalAsparagusFuelDemand += coreDemandDroplets * (1.0 - coreOxFrac);
+            totalAsparagusOxDemand += coreDemandDroplets * coreOxFrac;
         } else if (coreDemandDroplets > 0.0) {
-            long drain = Math.max(1L, Math.round(coreDemandDroplets));
-            nextCoreFuel = Math.max(0L, nextCoreFuel - drain);
+            long fuelDrain = Math.max(1L, Math.round(coreDemandDroplets * (1.0 - coreOxFrac)));
+            nextCoreFuel = Math.max(0L, nextCoreFuel - fuelDrain);
+            if (coreOxFrac > 0.0) {
+                long oxDrain = Math.max(1L, Math.round(coreDemandDroplets * coreOxFrac));
+                nextCoreOx = Math.max(0L, nextCoreOx - oxDrain);
+            }
         }
 
         for (RadialBoosterGroup g : activeGroups) {
@@ -470,19 +506,27 @@ public final class ModularFlightPhysics {
             if (demand <= 0.0) {
                 continue;
             }
+            PropellantType gProp = resolvePropellant(g.propellantId());
+            boolean gNeedsOx = enforceBipropellant && !g.solidBooster() && gProp.requiresOxidizer() && g.oxidizerCapacityDroplets() > 0L;
+            double gOxFrac = gNeedsOx ? gProp.oxidizerVolumeFraction() : 0.0;
             if (!g.solidBooster() && g.crossfeedMode() == CrossfeedMode.CONTINUOUS_CROSSFEED) {
-                totalAsparagusLiquidDemand += demand;
+                totalAsparagusFuelDemand += demand * (1.0 - gOxFrac);
+                totalAsparagusOxDemand += demand * gOxFrac;
             } else {
-                // Isolated liquid or SRB booster drains strictly from its own tanks
-                long drain = Math.max(1L, Math.round(demand));
+                long fuelDrain = Math.max(1L, Math.round(demand * (1.0 - gOxFrac)));
                 long cur = nextBoosterFuels.getOrDefault(g.groupId(), 0L);
-                nextBoosterFuels.put(g.groupId(), Math.max(0L, cur - drain));
+                nextBoosterFuels.put(g.groupId(), Math.max(0L, cur - fuelDrain));
+                if (gOxFrac > 0.0) {
+                    long oxDrain = Math.max(1L, Math.round(demand * gOxFrac));
+                    long curOx = nextBoosterOxidizers.getOrDefault(g.groupId(), 0L);
+                    nextBoosterOxidizers.put(g.groupId(), Math.max(0L, curOx - oxDrain));
+                }
             }
         }
 
-        // Distribute totalAsparagusLiquidDemand strictly by topological drainPriorityLayer (0 -> 1 -> ... -> core)
-        if (totalAsparagusLiquidDemand > 0.0) {
-            long remainingDemand = Math.max(1L, Math.round(totalAsparagusLiquidDemand));
+        // Distribute Asparagus fuel demand strictly by topological drainPriorityLayer (0 -> 1 -> ... -> core)
+        if (totalAsparagusFuelDemand > 0.0) {
+            long remainingDemand = Math.max(1L, Math.round(totalAsparagusFuelDemand));
             for (RadialBoosterGroup g : activeGroups) {
                 if (remainingDemand <= 0L) {
                     break;
@@ -503,24 +547,52 @@ public final class ModularFlightPhysics {
             }
         }
 
+        // Distribute Asparagus oxidizer demand in matching topological order
+        if (totalAsparagusOxDemand > 0.0) {
+            long remainingOx = Math.max(1L, Math.round(totalAsparagusOxDemand));
+            for (RadialBoosterGroup g : activeGroups) {
+                if (remainingOx <= 0L) {
+                    break;
+                }
+                if (g.solidBooster() || g.crossfeedMode() != CrossfeedMode.CONTINUOUS_CROSSFEED) {
+                    continue;
+                }
+                long avail = nextBoosterOxidizers.getOrDefault(g.groupId(), 0L);
+                if (avail > 0L) {
+                    long take = Math.min(avail, remainingOx);
+                    nextBoosterOxidizers.put(g.groupId(), avail - take);
+                    remainingOx -= take;
+                }
+            }
+            if (remainingOx > 0L && nextCoreOx > 0L) {
+                long take = Math.min(nextCoreOx, remainingOx);
+                nextCoreOx -= take;
+            }
+        }
+
         // Build updated radial groups & collect depleted group IDs
         List<RadialBoosterGroup> updatedGroups = new ArrayList<>(stage.radialGroups().size());
         List<String> depletedGroups = new ArrayList<>();
         for (RadialBoosterGroup g : stage.radialGroups()) {
             long nf = nextBoosterFuels.getOrDefault(g.groupId(), g.currentFuelDroplets());
-            RadialBoosterGroup ug = g.withCurrentFuel(nf);
+            long nox = nextBoosterOxidizers.getOrDefault(g.groupId(), g.currentOxidizerDroplets());
+            RadialBoosterGroup ug = g.withCurrentPropellants(nf, nox);
             updatedGroups.add(ug);
-            if (!ug.decoupled() && ug.fuelCapacityDroplets() > 0L && nf <= 0L) {
+            boolean gNeedsOx = enforceBipropellant && !ug.solidBooster() && ug.oxidizerCapacityDroplets() > 0L;
+            if (!ug.decoupled() && ((ug.fuelCapacityDroplets() > 0L && nf <= 0L) || (gNeedsOx && nox <= 0L))) {
                 depletedGroups.add(ug.groupId());
             }
         }
 
-        RocketStageNode updatedStage = stage.withUpdatedFuelAndBoosters(nextCoreFuel, updatedGroups);
+        RocketStageNode updatedStage = stage.withUpdatedPropellantsAndBoosters(nextCoreFuel, nextCoreOx, updatedGroups);
         double totalThrustKn = coreThrustKn + boosterThrustKn;
         double totalFlowWeight = coreFlowWeight + boosterFlowWeight;
         double effectiveIsp = (totalThrustKn > 0.0 && totalFlowWeight > 0.0) ? (totalThrustKn / totalFlowWeight) : 0.0;
-        boolean coreDepleted = updatedStage.fuelCapacityDroplets() > 0L && updatedStage.currentFuelDroplets() <= 0L
+        boolean coreFuelDepleted = updatedStage.fuelCapacityDroplets() > 0L && updatedStage.currentFuelDroplets() <= 0L
                 && !hasAnyActiveAsparagusFuel(updatedGroups);
+        boolean coreOxDepleted = coreNeedsOx && updatedStage.currentOxidizerDroplets() <= 0L
+                && !hasAnyActiveAsparagusOxidizer(updatedGroups);
+        boolean coreDepleted = coreFuelDepleted || coreOxDepleted;
 
         return new PropulsionTickResult(
                 updatedStage,
@@ -534,6 +606,17 @@ public final class ModularFlightPhysics {
         );
     }
 
+    private static boolean hasAnyActiveAsparagusOxidizer(List<RadialBoosterGroup> groups) {
+        for (RadialBoosterGroup g : groups) {
+            if (!g.decoupled() && !g.solidBooster()
+                    && g.crossfeedMode() == CrossfeedMode.CONTINUOUS_CROSSFEED
+                    && g.currentOxidizerDroplets() > 0L) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Computes total current wet mass (kg) of all active stages in {@code graph}.
      */
@@ -545,14 +628,24 @@ public final class ModularFlightPhysics {
             }
             PropellantType coreProp = resolvePropellant(stage.propellantId());
             mass += stage.coreDryMassKg();
-            mass += (stage.currentFuelDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * coreProp.densityKgPerBucket();
+            if (stage.oxidizerCapacityDroplets() > 0L) {
+                mass += (stage.currentFuelDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * coreProp.fuelDensityKgPerBucket();
+                mass += (stage.currentOxidizerDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * coreProp.oxidizerDensityKgPerBucket();
+            } else {
+                mass += (stage.currentFuelDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * coreProp.densityKgPerBucket();
+            }
             for (RadialBoosterGroup group : stage.radialGroups()) {
                 if (group.decoupled()) {
                     continue;
                 }
                 PropellantType gProp = resolvePropellant(group.propellantId());
                 mass += group.dryMassKg();
-                mass += (group.currentFuelDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * gProp.densityKgPerBucket();
+                if (group.oxidizerCapacityDroplets() > 0L) {
+                    mass += (group.currentFuelDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * gProp.fuelDensityKgPerBucket();
+                    mass += (group.currentOxidizerDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * gProp.oxidizerDensityKgPerBucket();
+                } else {
+                    mass += (group.currentFuelDroplets() / RocketFlightValidator.DROPLETS_PER_BUCKET) * gProp.densityKgPerBucket();
+                }
             }
         }
         return mass;
@@ -564,12 +657,26 @@ public final class ModularFlightPhysics {
      * Hold-Down Clamps cleanly abort instead of releasing a falling rocket.
      */
     public static double computeLiftoffTwr(@NotNull RocketAssemblyGraph graph, @NotNull PlanetaryEnvironment env) {
+        return computeLiftoffTwr(graph, env, dev.galacticraft.api.difficulty.GCModDifficulty.NORMAL);
+    }
+
+    /**
+     * Difficulty-aware overload of {@link #computeLiftoffTwr(RocketAssemblyGraph, PlanetaryEnvironment)}
+     * allowing {@code EASY} simplified single-fluid mode to compute non-zero thrust without an oxidizer chamber.
+     */
+    public static double computeLiftoffTwr(
+            @NotNull RocketAssemblyGraph graph,
+            @NotNull PlanetaryEnvironment env,
+            @Nullable dev.galacticraft.api.difficulty.GCModDifficulty difficulty
+    ) {
         RocketStageNode stage = graph.activeStage();
         if (stage == null) {
             return 0.0;
         }
         double wetMassKg = computeTotalWetMassKg(graph);
-        double thrustKn = stepStagePropulsion(stage, env.pressureAtm(), 1.0, false).totalThrustKn();
+        boolean enforceBipropellant = !PropellantType.isEasySimplifiedMode(difficulty)
+                && stage.oxidizerCapacityDroplets() > 0L;
+        double thrustKn = stepStagePropulsion(stage, env.pressureAtm(), 1.0, false, 1.0, enforceBipropellant).totalThrustKn();
         return RocketFlightValidator.computeTwr(thrustKn, wetMassKg, env.gravityG());
     }
 

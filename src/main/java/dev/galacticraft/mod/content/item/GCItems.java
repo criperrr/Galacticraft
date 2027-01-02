@@ -166,6 +166,9 @@ public class GCItems {
     public static final Item CARBON_FIBER_PLATE = registerGeneric(Constant.Item.CARBON_FIBER_PLATE);
     public static final Item ABLATIVE_HEAT_TILE = registerGeneric(Constant.Item.ABLATIVE_HEAT_TILE);
     public static final Item SOFI_INSULATION = registerGeneric(Constant.Item.SOFI_INSULATION);
+    public static final Item SULFUR = registerGeneric(Constant.Item.SULFUR);
+    public static final Item POLYMER_RESIN = registerGeneric(Constant.Item.POLYMER_RESIN);
+    public static final Item SRB_PROPELLANT_GRAIN = registerGeneric(Constant.Item.SRB_PROPELLANT_GRAIN);
 
     public static final Item BEAM_CORE = registerGeneric(Constant.Item.BEAM_CORE);
     public static final Item CARBON_WATER_FILTER = ITEMS.register(Constant.Item.CARBON_WATER_FILTER, new WaterFilterCartridgeItem(WaterFilterCartridgeItem.Tier.CARBON, new Item.Properties()));
@@ -416,6 +419,7 @@ public class GCItems {
     public static final Item BLANK_SCHEMATIC_DISC = ITEMS.register(Constant.Item.BLANK_SCHEMATIC_DISC, new BlankSchematicDiscItem(new Item.Properties().stacksTo(16)));
     public static final Item ORBITAL_SURVEY_MAP = ITEMS.register(Constant.Item.ORBITAL_SURVEY_MAP, new OrbitalSurveyMapItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
     public static final Item AEROSPACE_MANUAL = ITEMS.register(Constant.Item.AEROSPACE_MANUAL, new AerospaceManualItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+    public static final Item MULTIBLOCK_PREVIEW = ITEMS.register(Constant.Item.MULTIBLOCK_PREVIEW, new IndustrialMultiblockPreviewItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 
     public static final Item ASTRO_MINER_SCHEMATIC = ITEMS.register(Constant.Item.ASTRO_MINER_SCHEMATIC, new SchematicItem(new Item.Properties()));
 
@@ -434,6 +438,11 @@ public class GCItems {
     public static final Item LIQUID_METHANE_BUCKET = ITEMS.register(Constant.Item.LIQUID_METHANE_BUCKET, new BucketItem(GCFluids.LIQUID_METHANE, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
     public static final Item MONOPROPELLANT_BUCKET = ITEMS.register(Constant.Item.MONOPROPELLANT_BUCKET, new BucketItem(GCFluids.MONOPROPELLANT, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
     public static final Item LIQUID_XENON_BUCKET = ITEMS.register(Constant.Item.LIQUID_XENON_BUCKET, new BucketItem(GCFluids.LIQUID_XENON, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+    public static final Item LIQUID_N2O4_BUCKET = ITEMS.register(Constant.Item.LIQUID_N2O4_BUCKET, new BucketItem(GCFluids.LIQUID_N2O4, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+    public static final Item LIQUID_NITROGEN_BUCKET = ITEMS.register(Constant.Item.LIQUID_NITROGEN_BUCKET, new BucketItem(GCFluids.LIQUID_NITROGEN, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+    public static final Item LIQUID_HELIUM_BUCKET = ITEMS.register(Constant.Item.LIQUID_HELIUM_BUCKET, new BucketItem(GCFluids.LIQUID_HELIUM, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+    public static final Item LIQUID_ARGON_BUCKET = ITEMS.register(Constant.Item.LIQUID_ARGON_BUCKET, new BucketItem(GCFluids.LIQUID_ARGON, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
+    public static final Item LIQUID_KRYPTON_BUCKET = ITEMS.register(Constant.Item.LIQUID_KRYPTON_BUCKET, new BucketItem(GCFluids.LIQUID_KRYPTON, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
 
     // CANNED FOOD
     public static final CannedFoodItem EMPTY_CAN = ITEMS.register(Constant.Item.EMPTY_CAN, new CannedFoodItem(new Item.Properties().food(null)));
@@ -679,6 +688,11 @@ public class GCItems {
         DispenserBlock.registerBehavior(LIQUID_METHANE_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
         DispenserBlock.registerBehavior(MONOPROPELLANT_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
         DispenserBlock.registerBehavior(LIQUID_XENON_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
+        DispenserBlock.registerBehavior(LIQUID_N2O4_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
+        DispenserBlock.registerBehavior(LIQUID_NITROGEN_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
+        DispenserBlock.registerBehavior(LIQUID_HELIUM_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
+        DispenserBlock.registerBehavior(LIQUID_ARGON_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
+        DispenserBlock.registerBehavior(LIQUID_KRYPTON_BUCKET, DispenserBlock.DISPENSER_REGISTRY.get(Items.WATER_BUCKET));
 
         DispenserBlock.registerBehavior(MOON_VILLAGER_SPAWN_EGG, DispenserBlock.DISPENSER_REGISTRY.get(Items.CREEPER_SPAWN_EGG));
         DispenserBlock.registerBehavior(EVOLVED_ZOMBIE_SPAWN_EGG, DispenserBlock.DISPENSER_REGISTRY.get(Items.CREEPER_SPAWN_EGG));

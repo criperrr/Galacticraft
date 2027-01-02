@@ -34,7 +34,7 @@ import dev.galacticraft.machinelib.api.util.BlockFace;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCCelestialBodies;
 import dev.galacticraft.mod.content.GCFluids;
-import dev.galacticraft.mod.content.block.entity.machine.AtmosphericFractionatorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ElectrolyticSeparatorBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.IsotopicCentrifugeBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.SabatierChemicalReactorBlockEntity;
@@ -70,21 +70,22 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
         context.setBlock(waterPos, GCBlocks.ELECTROLYTIC_SEPARATOR);
         context.setBlock(icePos, GCBlocks.ELECTROLYTIC_SEPARATOR);
         context.setBlock(unpoweredPos, GCBlocks.ELECTROLYTIC_SEPARATOR);
-        context.setBlock(fracPos, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
+        context.setBlock(fracPos, GCBlocks.CRYOGENIC_GAS_PLANT);
         context.setBlock(sabatierPos, GCBlocks.SABATIER_CHEMICAL_REACTOR);
 
-        // Verify FluidStorage.SIDED & EnergyStorage.SIDED lookups for pipes/wires on all 3 new ISRU machines
-        for (BlockPos rel : new BlockPos[]{waterPos, fracPos, sabatierPos}) {
-            MachineBlockEntity machine = context.getBlockEntity(rel);
+        // Verify FluidStorage.SIDED & EnergyStorage.SIDED lookups for pipes/wires on the compact 2x1x1 Electrolytic Separator
+        // (Cryogenic Gas Plant & Sabatier Reactor route I/O through formed IE multiblock proxy ports, tested in OverhaulPhase2BTestSuite)
+        {
+            MachineBlockEntity machine = context.getBlockEntity(waterPos);
             machine.getIOConfig().get(BlockFace.TOP).setOption(ResourceType.FLUID, ResourceFlow.BOTH);
             machine.getIOConfig().get(BlockFace.BOTTOM).setOption(ResourceType.ENERGY, ResourceFlow.BOTH);
-            BlockPos abs = context.absolutePos(rel);
+            BlockPos abs = context.absolutePos(waterPos);
             if (FluidStorage.SIDED.find(context.getLevel(), abs, Direction.UP) == null) {
-                context.fail("FluidStorage.SIDED missing for ISRU machine at " + rel);
+                context.fail("FluidStorage.SIDED missing for ElectrolyticSeparator at " + waterPos);
                 return;
             }
             if (EnergyStorage.SIDED.find(context.getLevel(), abs, Direction.DOWN) == null) {
-                context.fail("EnergyStorage.SIDED missing for ISRU machine at " + rel);
+                context.fail("EnergyStorage.SIDED missing for ElectrolyticSeparator at " + waterPos);
                 return;
             }
         }
@@ -153,7 +154,7 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-    public void atmosphericFractionatorMultiDimensionTest(GameTestHelper context) {
+    public void cryogenicGasPlantMultiDimensionTest(GameTestHelper context) {
         Registry<CelestialBody<?, ?>> bodies = context.getLevel().registryAccess().registryOrThrow(AddonRegistries.CELESTIAL_BODY);
         CelestialBody<?, ?> marsBody = bodies.get(GCCelestialBodies.MARS);
         CelestialBody<?, ?> moonBody = bodies.get(GCCelestialBodies.MOON);
@@ -177,15 +178,15 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
         BlockPos moonPos = new BlockPos(4, 1, 0);
         BlockPos saturnPos = new BlockPos(6, 1, 0);
 
-        context.setBlock(earthPos, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
-        context.setBlock(marsPos, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
-        context.setBlock(moonPos, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
-        context.setBlock(saturnPos, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
+        context.setBlock(earthPos, GCBlocks.CRYOGENIC_GAS_PLANT);
+        context.setBlock(marsPos, GCBlocks.CRYOGENIC_GAS_PLANT);
+        context.setBlock(moonPos, GCBlocks.CRYOGENIC_GAS_PLANT);
+        context.setBlock(saturnPos, GCBlocks.CRYOGENIC_GAS_PLANT);
 
-        AtmosphericFractionatorBlockEntity earthFrac = context.getBlockEntity(earthPos);
-        AtmosphericFractionatorBlockEntity marsFrac = context.getBlockEntity(marsPos);
-        AtmosphericFractionatorBlockEntity moonFrac = context.getBlockEntity(moonPos);
-        AtmosphericFractionatorBlockEntity saturnFrac = context.getBlockEntity(saturnPos);
+        CryogenicGasPlantBlockEntity earthFrac = context.getBlockEntity(earthPos);
+        CryogenicGasPlantBlockEntity marsFrac = context.getBlockEntity(marsPos);
+        CryogenicGasPlantBlockEntity moonFrac = context.getBlockEntity(moonPos);
+        CryogenicGasPlantBlockEntity saturnFrac = context.getBlockEntity(saturnPos);
 
         // Earth runs directly in Overworld with no override; Mars/Moon/Saturn bind their real CelestialBody registry contexts
         marsFrac.setAtmosphereContextForTest(GCDimensions.MARS, marsBody);
@@ -199,45 +200,45 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
 
         context.runAfterDelay(30, () -> {
             // 1) Overworld: N2 + O2
-            FluidResourceSlot earthT0 = earthFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_0);
-            FluidResourceSlot earthT1 = earthFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_1);
+            FluidResourceSlot earthT0 = earthFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_0);
+            FluidResourceSlot earthT1 = earthFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_1);
             if (earthT0.getResource() != Gases.NITROGEN || earthT0.isEmpty()) {
-                context.fail("Expected Overworld Fractionator tank 0 to extract NITROGEN, got " + earthT0.getResource() + " (" + earthT0.getAmount() + ")");
+                context.fail("Expected Overworld CryogenicGasPlant tank 0 to extract NITROGEN, got " + earthT0.getResource() + " (" + earthT0.getAmount() + ")");
                 return;
             }
             if (earthT1.getResource() != Gases.OXYGEN || earthT1.isEmpty()) {
-                context.fail("Expected Overworld Fractionator tank 1 to extract OXYGEN, got " + earthT1.getResource() + " (" + earthT1.getAmount() + ")");
+                context.fail("Expected Overworld CryogenicGasPlant tank 1 to extract OXYGEN, got " + earthT1.getResource() + " (" + earthT1.getAmount() + ")");
                 return;
             }
 
             // 2) Mars: CO2 (dominant 95%+) + N2
-            FluidResourceSlot marsT0 = marsFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_0);
-            FluidResourceSlot marsT1 = marsFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_1);
+            FluidResourceSlot marsT0 = marsFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_0);
+            FluidResourceSlot marsT1 = marsFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_1);
             if (marsT0.getResource() != Gases.CARBON_DIOXIDE || marsT0.isEmpty()) {
-                context.fail("Expected Mars Fractionator tank 0 to extract CARBON_DIOXIDE, got " + marsT0.getResource() + " (" + marsT0.getAmount() + ")");
+                context.fail("Expected Mars CryogenicGasPlant tank 0 to extract CARBON_DIOXIDE, got " + marsT0.getResource() + " (" + marsT0.getAmount() + ")");
                 return;
             }
             if (marsT1.getResource() != Gases.NITROGEN || marsT1.isEmpty()) {
-                context.fail("Expected Mars Fractionator tank 1 to extract NITROGEN, got " + marsT1.getResource());
+                context.fail("Expected Mars CryogenicGasPlant tank 1 to extract NITROGEN, got " + marsT1.getResource());
                 return;
             }
 
             // 3) Moon (Vacuum): NO_ATMOSPHERE and 0 gas
             if (moonFrac.getState().getStatus() != GCMachineStatuses.NO_ATMOSPHERE) {
-                context.fail("Expected Moon Fractionator status NO_ATMOSPHERE, got " + moonFrac.getState().getStatus());
+                context.fail("Expected Moon CryogenicGasPlant status NO_ATMOSPHERE, got " + moonFrac.getState().getStatus());
                 return;
             }
-            for (int t = 0; t < 4; t++) {
+            for (int t = CryogenicGasPlantBlockEntity.OUTPUT_TANK_0; t <= CryogenicGasPlantBlockEntity.OUTPUT_TANK_3; t++) {
                 if (!moonFrac.fluidStorage().slot(t).isEmpty()) {
-                    context.fail("Expected Moon Vacuum Fractionator tank " + t + " to remain empty");
+                    context.fail("Expected Moon Vacuum CryogenicGasPlant tank " + t + " to remain empty");
                     return;
                 }
             }
 
             // 4) Saturn (Gas Giant, 3.5x He-3 peak + Xenon)
-            FluidResourceSlot saturnH2 = saturnFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_0);
-            FluidResourceSlot saturnHe3 = saturnFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_1);
-            FluidResourceSlot saturnXe = saturnFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_3);
+            FluidResourceSlot saturnH2 = saturnFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_0);
+            FluidResourceSlot saturnHe3 = saturnFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_1);
+            FluidResourceSlot saturnXe = saturnFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_3);
             if (saturnH2.getResource() != Gases.HYDROGEN || saturnH2.isEmpty()) {
                 context.fail("Expected Saturn Fractionator tank 0 to extract HYDROGEN, got " + saturnH2.getResource());
                 return;
@@ -273,7 +274,7 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
         BlockPos sabHydroPos = new BlockPos(2, 1, 2);
         BlockPos sabAcidPos = new BlockPos(4, 1, 2);
 
-        context.setBlock(fracPos, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
+        context.setBlock(fracPos, GCBlocks.CRYOGENIC_GAS_PLANT);
         context.setBlock(sepPos, GCBlocks.ELECTROLYTIC_SEPARATOR);
         context.setBlock(sabNbPos, GCBlocks.SABATIER_CHEMICAL_REACTOR);
         context.setBlock(sabPdPos, GCBlocks.SABATIER_CHEMICAL_REACTOR);
@@ -281,7 +282,7 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
         context.setBlock(sabHydroPos, GCBlocks.SABATIER_CHEMICAL_REACTOR);
         context.setBlock(sabAcidPos, GCBlocks.SABATIER_CHEMICAL_REACTOR);
 
-        AtmosphericFractionatorBlockEntity marsFrac = context.getBlockEntity(fracPos);
+        CryogenicGasPlantBlockEntity marsFrac = context.getBlockEntity(fracPos);
         marsFrac.setAtmosphereContextForTest(GCDimensions.MARS, marsBody);
         marsFrac.energyStorage().setEnergy(50_000L);
 
@@ -289,10 +290,10 @@ public class IsruPropellantMachinesTestSuite implements GalacticraftGameTest {
         separator.energyStorage().setEnergy(50_000L);
         separator.itemStorage().slot(ElectrolyticSeparatorBlockEntity.SOLID_ICE_SLOT).set(GCBlocks.DENSE_ICE.asItem(), 2);
 
-        // Wait 85 ticks for Dense Ice electrolysis (>=800mB LH2) and Mars Fractionator (>=240mB CO2), then feed Sabatier reactors
+        // Wait 85 ticks for Dense Ice electrolysis (>=800mB LH2) and Mars Cryogenic Gas Plant (>=240mB CO2), then feed Sabatier reactors
         context.runAfterDelay(85, () -> {
             FluidResourceSlot lh2Slot = separator.fluidStorage().slot(ElectrolyticSeparatorBlockEntity.HYDROGEN_OUTPUT_TANK);
-            FluidResourceSlot marsCo2Slot = marsFrac.fluidStorage().slot(AtmosphericFractionatorBlockEntity.OUTPUT_TANK_0);
+            FluidResourceSlot marsCo2Slot = marsFrac.fluidStorage().slot(CryogenicGasPlantBlockEntity.OUTPUT_TANK_0);
 
             if (marsCo2Slot.getResource() != Gases.CARBON_DIOXIDE || marsCo2Slot.getAmount() < 200L * FluidUtil.MILLIBUCKET) {
                 context.fail("Mars Atmospheric Fractionator failed to harvest >=200mB CO2, got " + marsCo2Slot.getAmount());

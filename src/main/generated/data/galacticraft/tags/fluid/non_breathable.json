@@ -9,6 +9,11 @@
     "#galacticraft:liquid_methane",
     "#galacticraft:monopropellant",
     "#galacticraft:liquid_xenon",
+    "#galacticraft:liquid_n2o4",
+    "#galacticraft:liquid_nitrogen",
+    "#galacticraft:liquid_helium",
+    "#galacticraft:liquid_argon",
+    "#galacticraft:liquid_krypton",
     {
       "id": "#minecraft:water",
       "required": false

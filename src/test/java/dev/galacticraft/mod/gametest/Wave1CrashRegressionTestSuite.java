@@ -31,7 +31,7 @@ import dev.galacticraft.machinelib.api.gametest.annotation.TestSuite;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCEntityTypes;
 import dev.galacticraft.mod.content.GCFluids;
-import dev.galacticraft.mod.content.block.entity.machine.GasCompressorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.entity.ParachestEntity;
 import dev.galacticraft.mod.content.entity.vehicle.LanderEntity;
 import dev.galacticraft.mod.content.item.GCItems;
@@ -59,17 +59,17 @@ public final class Wave1CrashRegressionTestSuite implements GalacticraftGameTest
     @GameTest(template = EMPTY_STRUCTURE)
     public void gasCompressorPartialTankFillDoesNotCrash(GameTestHelper context) {
         BlockPos pos = new BlockPos(1, 2, 1);
-        context.setBlock(pos, GCBlocks.GAS_COMPRESSOR.defaultBlockState());
-        GasCompressorBlockEntity be = context.getBlockEntity(pos);
+        context.setBlock(pos, GCBlocks.CRYOGENIC_GAS_PLANT.defaultBlockState());
+        CryogenicGasPlantBlockEntity be = context.getBlockEntity(pos);
         be.energyStorage().setEnergy(be.energyStorage().getCapacity());
         try (Transaction tx = Transaction.openOuter()) {
-            be.fluidStorage().slot(GasCompressorBlockEntity.GAS_TANK)
+            be.fluidStorage().slot(CryogenicGasPlantBlockEntity.GAS_INPUT_TANK)
                     .insert(Gases.OXYGEN, DataComponentPatch.EMPTY, FluidConstants.BUCKET * 4, tx);
             tx.commit();
         }
 
         // Pre-fill an oxygen tank partially and place it in TANK_FILL_SLOT to verify
-        // sequential transactions in GasCompressorBlockEntity transfer gas without crashing
+        // sequential transactions in CryogenicGasPlantBlockEntity transfer gas without crashing
         OxygenTankItem tankItem = (OxygenTankItem) GCItems.SMALL_OXYGEN_TANK;
         PlaceholderItemStorage placeholder = new PlaceholderItemStorage();
         placeholder.setItem(tankItem);
@@ -81,10 +81,10 @@ public final class Wave1CrashRegressionTestSuite implements GalacticraftGameTest
         }
         ItemStack partialTank = placeholder.variant.toStack();
         long initialAmount = OxygenTankItem.getStorage(partialTank).getAmount();
-        be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT).set(partialTank.getItem(), partialTank.getComponentsPatch(), 1);
+        be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT).set(partialTank.getItem(), partialTank.getComponentsPatch(), 1);
 
         context.runAfterDelay(5, () -> {
-            var slot = be.itemStorage().slot(GasCompressorBlockEntity.TANK_FILL_SLOT);
+            var slot = be.itemStorage().slot(CryogenicGasPlantBlockEntity.TANK_FILL_SLOT);
             ItemStack after = new ItemStack(slot.getResource(), 1);
             after.applyComponents(slot.getComponents());
             long amount = OxygenTankItem.getStorage(after).getAmount();

@@ -52,7 +52,7 @@ public class GCMenuTypes {
     public static final MenuType<IndustrialArcFurnaceMenu> INDUSTRIAL_ARC_FURNACE = SynchronizedMenuType.create(IndustrialArcFurnaceMenu::new);
     public static final MenuType<IndustrialRollingPressMenu> INDUSTRIAL_ROLLING_PRESS = SynchronizedMenuType.create(IndustrialRollingPressMenu::new);
 
-    public static final MenuType<MachineMenu<RefineryBlockEntity>> REFINERY = SynchronizedMenuType.create(MachineMenu::new, 8, 98);
+    public static final MenuType<RefineryMenu> REFINERY = SynchronizedMenuType.create(RefineryMenu::new);
     public static final MenuType<RegolithThermalDesorberMenu> REGOLITH_THERMAL_DESORBER = SynchronizedMenuType.create(RegolithThermalDesorberMenu::new);
     public static final MenuType<IsotopicCentrifugeMenu> ISOTOPIC_CENTRIFUGE = SynchronizedMenuType.create(IsotopicCentrifugeMenu::new);
     public static final MenuType<Helium3FusionReactorMenu> HELIUM3_FUSION_REACTOR = SynchronizedMenuType.create(Helium3FusionReactorMenu::new);
@@ -64,7 +64,7 @@ public class GCMenuTypes {
     public static final MenuType<WaterPurifierMenu> WATER_PURIFIER = SynchronizedMenuType.create(WaterPurifierMenu::new);
     public static final MenuType<StationWaterMonitorMenu> STATION_WATER_MONITOR = new ExtendedScreenHandlerType<>(StationWaterMonitorMenu::new, BlockPos.STREAM_CODEC);
     public static final MenuType<BeamNodeMenu> BEAM_RECEIVER = new ExtendedScreenHandlerType<>(BeamNodeMenu::new, BlockPos.STREAM_CODEC);
-    public static final MenuType<AtmosphericFractionatorMenu> ATMOSPHERIC_FRACTIONATOR = SynchronizedMenuType.create(AtmosphericFractionatorMenu::new);
+    public static final MenuType<CryogenicGasPlantMenu> CRYOGENIC_GAS_PLANT = SynchronizedMenuType.create(CryogenicGasPlantMenu::new);
     public static final MenuType<SabatierChemicalReactorMenu> SABATIER_CHEMICAL_REACTOR = SynchronizedMenuType.create(SabatierChemicalReactorMenu::new);
     public static final MenuType<AeroRefurbishmentBenchMenu> AERO_REFURBISHMENT_BENCH = SynchronizedMenuType.create(AeroRefurbishmentBenchMenu::new);
     public static final MenuType<ResearchWorkbenchMenu> RESEARCH_WORKBENCH = SynchronizedMenuType.create(ResearchWorkbenchMenu::new);
@@ -80,7 +80,6 @@ public class GCMenuTypes {
     public static final MenuType<OxygenDetectorMenu> OXYGEN_DETECTOR = SynchronizedMenuType.create(OxygenDetectorMenu::new);
 
     public static final MenuType<MachineMenu<OxygenCompressorBlockEntity>> OXYGEN_COMPRESSOR = SynchronizedMenuType.create(MachineMenu::new, 8, 110);
-    public static final MenuType<MachineMenu<GasCompressorBlockEntity>> GAS_COMPRESSOR = SynchronizedMenuType.create(MachineMenu::new, 8, 110);
     public static final MenuType<MachineMenu<OxygenDecompressorBlockEntity>> OXYGEN_DECOMPRESSOR = SynchronizedMenuType.create(MachineMenu::new, 8, 110);
     public static final MenuType<OxygenSealerMenu> OXYGEN_SEALER = SynchronizedMenuType.create(OxygenSealerMenu::new);
     public static final MenuType<GravityNormalizerMenu> GRAVITY_NORMALIZER = SynchronizedMenuType.create(GravityNormalizerMenu::new);
@@ -138,7 +137,7 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.WATER_PURIFIER_MENU), WATER_PURIFIER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.STATION_WATER_MONITOR_MENU), STATION_WATER_MONITOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.BEAM_RECEIVER_MENU), BEAM_RECEIVER);
-        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.ATMOSPHERIC_FRACTIONATOR_MENU), ATMOSPHERIC_FRACTIONATOR);
+        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.CRYOGENIC_GAS_PLANT_MENU), CRYOGENIC_GAS_PLANT);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.SABATIER_CHEMICAL_REACTOR_MENU), SABATIER_CHEMICAL_REACTOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.AERO_REFURBISHMENT_BENCH_MENU), AERO_REFURBISHMENT_BENCH);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.RESEARCH_WORKBENCH_MENU), RESEARCH_WORKBENCH);
@@ -153,7 +152,6 @@ public class GCMenuTypes {
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_COLLECTOR_MENU), OXYGEN_COLLECTOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_DETECTOR_MENU), OXYGEN_DETECTOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_COMPRESSOR_MENU), OXYGEN_COMPRESSOR);
-        Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.GAS_COMPRESSOR_MENU), GAS_COMPRESSOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_DECOMPRESSOR_MENU), OXYGEN_DECOMPRESSOR);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.OXYGEN_SEALER_MENU), OXYGEN_SEALER);
         Registry.register(BuiltInRegistries.MENU, Constant.id(Constant.Menu.GRAVITY_NORMALIZER_MENU), GRAVITY_NORMALIZER);

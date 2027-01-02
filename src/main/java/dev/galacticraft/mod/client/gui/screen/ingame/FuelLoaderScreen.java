@@ -50,11 +50,11 @@ import java.util.List;
  */
 @Environment(EnvType.CLIENT)
 public class FuelLoaderScreen extends GCMachineScreen<FuelLoaderBlockEntity, FuelLoaderMenu> {
-    private static final int OLED_X = 50;
+    private static final int OLED_X = 68;
     private static final int OLED_Y = 20;
-    private static final int OLED_W = 168;
+    private static final int OLED_W = 152;
     private static final int OLED_H = 90;
-    private static final int SPRITE_OFF_X = 4;
+    private static final int SPRITE_OFF_X = 2;
     private static final int SPRITE_OFF_Y = 1;
 
     private final List<Component> rocketTooltipBuffer = new ArrayList<>(3);
@@ -75,15 +75,19 @@ public class FuelLoaderScreen extends GCMachineScreen<FuelLoaderBlockEntity, Fue
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        boolean hasRocket = this.menu.rocketCapacity > 0;
+        boolean hasRocket = this.menu.rocketCapacity > 0 || this.menu.rocketOxidizerCapacity > 0;
         boolean pumping = this.menu.getProgress() > 0 && hasRocket;
 
         FluidResourceSlot baseTank = this.menu.fluidStorage.slot(FuelLoaderBlockEntity.FUEL_TANK);
-        float pumpPct = Mth.clamp((float) ((double) baseTank.getAmount() / (double) Math.max(1L, baseTank.getCapacity())), 0.0F, 1.0F);
-        float rocketPct = hasRocket ? Mth.clamp((float) ((double) this.menu.rocketAmount / (double) Math.max(1L, this.menu.rocketCapacity)), 0.0F, 1.0F) : 0.0F;
+        FluidResourceSlot oxTank = this.menu.fluidStorage.slot(FuelLoaderBlockEntity.OXIDIZER_TANK);
+        float pumpPct = Mth.clamp((float) ((double) (baseTank.getAmount() + oxTank.getAmount())
+                / (double) Math.max(1L, baseTank.getCapacity() + oxTank.getCapacity())), 0.0F, 1.0F);
+        long totalRocketAmt = this.menu.rocketAmount + this.menu.rocketOxidizerAmount;
+        long totalRocketCap = this.menu.rocketCapacity + this.menu.rocketOxidizerCapacity;
+        float rocketPct = hasRocket ? Mth.clamp((float) ((double) totalRocketAmt / (double) Math.max(1L, totalRocketCap)), 0.0F, 1.0F) : 0.0F;
 
-        // Exact edge-to-edge fuel conduit: Base Fuel Tank (41) -> Umbilical OLED (50)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 41, this.topPos + 46, 9, GCGuiTheme.AMBER_HOT, pumping || pumpPct > 0.0F, animSeconds, false);
+        // Exact edge-to-edge dual propellant conduit: Tanks (61) -> Umbilical OLED (68)
+        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 61, this.topPos + 46, 7, GCGuiTheme.AMBER_HOT, pumping || pumpPct > 0.0F, animSeconds, false);
 
         int bx = this.leftPos + OLED_X;
         int by = this.topPos + OLED_Y;
@@ -94,7 +98,7 @@ public class FuelLoaderScreen extends GCMachineScreen<FuelLoaderBlockEntity, Fue
         int sy = by + SPRITE_OFF_Y;
         GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.FUEL_LOADER, sx, sy, 114, 74);
 
-        // Strictly scissor-clipped animated amber fuel inside Pump Window (sx+14,sy+19) & Rocket Window (sx+82,sy+20)
+        // Strictly scissor-clipped animated propellant inside Pump Window (sx+14,sy+19) & Rocket Window (sx+82,sy+20)
         drawClippedFuel(graphics, sx + 14, sy + 19, 14, 30, pumpPct, pumping, animSeconds);
         drawClippedFuel(graphics, sx + 82, sy + 20, 14, 30, rocketPct, pumping, animSeconds);
 
@@ -105,21 +109,22 @@ public class FuelLoaderScreen extends GCMachineScreen<FuelLoaderBlockEntity, Fue
         GCGuiTheme.drawDialNeedle(graphics, sx + 49.0F, sy + 47.0F, 3.8F, pumping ? (-0.5F + Mth.sin(animSeconds * 4.0F) * 0.12F) : -2.3F, GCGuiTheme.AMBER_HOT);
 
         // Right-side Live Rocket Tank Preview Telemetry Column inside OLED
-        int tx = bx + 143;
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.fuel_loader.rocket"), tx, by + 12, GCGuiTheme.CYAN, 0.70F, 1, 44);
+        int tx = bx + 134;
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.fuel_loader.rocket"), tx, by + 10, GCGuiTheme.CYAN, 0.68F, 1, 34);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(hasRocket ? (Math.round(rocketPct * 100.0F) + "%") : "--"),
-                tx, by + 24, hasRocket ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 1.0F, 1, 44);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("RP-1/LOX"), tx, by + 39, GCGuiTheme.TEXT_MUTED, 0.62F, 1, 44);
+                tx, by + 22, hasRocket ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.95F, 1, 34);
+        String chemLabel = (this.menu.rocketOxidizerCapacity > 0 || !oxTank.isEmpty()) ? "BIPROP" : "MONO";
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(chemLabel), tx, by + 37, GCGuiTheme.TEXT_MUTED, 0.60F, 1, 34);
         String linkKey = pumping
                 ? "gui.galacticraft.fuel_loader.pumping"
                 : (hasRocket ? "gui.galacticraft.fuel_loader.docked" : "gui.galacticraft.fuel_loader.no_pad");
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(linkKey), tx, by + 51,
-                pumping ? GCGuiTheme.AMBER_HOT : (hasRocket ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL), 0.68F, 1, 44);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(linkKey), tx, by + 49,
+                pumping ? GCGuiTheme.AMBER_HOT : (hasRocket ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL), 0.62F, 1, 34);
 
         // Clean bottom umbilical status strip strictly below the 74px sprite
         String footerKey = hasRocket ? "gui.galacticraft.fuel_loader.umbilical_locked" : "gui.galacticraft.fuel_loader.awaiting_rocket";
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable(footerKey), bx + OLED_W / 2, by + 79,
-                hasRocket ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 10);
+                hasRocket ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.66F, 1, OLED_W - 10);
     }
 
     private static void drawClippedFuel(GuiGraphics graphics, int wx, int wy, int ww, int wh, float pct, boolean active, float animSeconds) {
@@ -150,7 +155,15 @@ public class FuelLoaderScreen extends GCMachineScreen<FuelLoaderBlockEntity, Fue
         int ry = this.topPos + OLED_Y + SPRITE_OFF_Y + 20;
         if (DrawableUtil.mouseIn(mouseX, mouseY, rx - 2, ry - 2, 18, 34)) {
             this.rocketTooltipBuffer.clear();
-            DisplayUtil.createFluidTooltip(this.rocketTooltipBuffer, GCFluids.FUEL, null, this.menu.rocketAmount, this.menu.rocketCapacity);
+            FluidResourceSlot loadedTank = this.menu.fluidStorage.slot(FuelLoaderBlockEntity.FUEL_TANK);
+            net.minecraft.world.level.material.Fluid previewFluid = (loadedTank.getResource() != null && !loadedTank.isEmpty())
+                    ? loadedTank.getResource()
+                    : GCFluids.FUEL;
+            DisplayUtil.createFluidTooltip(this.rocketTooltipBuffer, previewFluid, null, this.menu.rocketAmount, this.menu.rocketCapacity);
+            if (this.menu.rocketOxidizerCapacity > 0L) {
+                DisplayUtil.createFluidTooltip(this.rocketTooltipBuffer, GCFluids.LIQUID_OXYGEN, null,
+                        this.menu.rocketOxidizerAmount, this.menu.rocketOxidizerCapacity);
+            }
             this.setTooltipForNextRenderPass(Lists.transform(this.rocketTooltipBuffer, Component::getVisualOrderText));
         }
     }

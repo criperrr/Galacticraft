@@ -165,7 +165,7 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.WATER_PURIFIER, WaterPurifierScreen::new);
         MenuScreens.register(GCMenuTypes.STATION_WATER_MONITOR, StationWaterMonitorScreen::new);
         MenuScreens.register(GCMenuTypes.BEAM_RECEIVER, BeamNodeScreen::new);
-        MenuScreens.register(GCMenuTypes.ATMOSPHERIC_FRACTIONATOR, AtmosphericFractionatorScreen::new);
+        MenuScreens.register(GCMenuTypes.CRYOGENIC_GAS_PLANT, CryogenicGasPlantScreen::new);
         MenuScreens.register(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, SabatierChemicalReactorScreen::new);
         MenuScreens.register(GCMenuTypes.AERO_REFURBISHMENT_BENCH, AeroRefurbishmentBenchScreen::new);
         MenuScreens.register(GCMenuTypes.RESEARCH_WORKBENCH, ResearchWorkbenchScreen::new);
@@ -186,7 +186,6 @@ public class GalacticraftClient implements ClientModInitializer {
         MenuScreens.register(GCMenuTypes.OXYGEN_COLLECTOR, OxygenCollectorScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_DETECTOR, OxygenDetectorScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_COMPRESSOR, OxygenCompressorScreen::new);
-        MenuScreens.register(GCMenuTypes.GAS_COMPRESSOR, GasCompressorScreen::new);
         MenuScreens.register(GCMenuTypes.FOOD_CANNER, FoodCannerScreen::new);
         MenuScreens.register(GCMenuTypes.OXYGEN_DECOMPRESSOR, OxygenDecompressorScreen::new);
         MenuScreens.register(GCMenuTypes.PLAYER_INV_GC, GCPlayerInventoryScreen::new);
@@ -454,6 +453,26 @@ public class GalacticraftClient implements ClientModInitializer {
                 Constant.Fluid.fluidId(Constant.Fluid.LIQUID_XENON_STILL),
                 Constant.Fluid.fluidId(Constant.Fluid.LIQUID_XENON_FLOWING)
         );
+        FluidRenderHandler liquidN2O4 = new SimpleFluidRenderHandler(
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_N2O4_STILL),
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_N2O4_FLOWING)
+        );
+        FluidRenderHandler liquidNitrogen = new SimpleFluidRenderHandler(
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_NITROGEN_STILL),
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_NITROGEN_FLOWING)
+        );
+        FluidRenderHandler liquidHelium = new SimpleFluidRenderHandler(
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_HELIUM_STILL),
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_HELIUM_FLOWING)
+        );
+        FluidRenderHandler liquidArgon = new SimpleFluidRenderHandler(
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_ARGON_STILL),
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_ARGON_FLOWING)
+        );
+        FluidRenderHandler liquidKrypton = new SimpleFluidRenderHandler(
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_KRYPTON_STILL),
+                Constant.Fluid.fluidId(Constant.Fluid.LIQUID_KRYPTON_FLOWING)
+        );
 
         FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.CRUDE_OIL, GCFluids.FLOWING_CRUDE_OIL, oil);
         FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.FUEL, GCFluids.FLOWING_FUEL, fuel);
@@ -463,6 +482,11 @@ public class GalacticraftClient implements ClientModInitializer {
         FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_METHANE, GCFluids.FLOWING_LIQUID_METHANE, liquidMethane);
         FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.MONOPROPELLANT, GCFluids.FLOWING_MONOPROPELLANT, monopropellant);
         FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_XENON, GCFluids.FLOWING_LIQUID_XENON, liquidXenon);
+        FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_N2O4, GCFluids.FLOWING_LIQUID_N2O4, liquidN2O4);
+        FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_NITROGEN, GCFluids.FLOWING_LIQUID_NITROGEN, liquidNitrogen);
+        FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_HELIUM, GCFluids.FLOWING_LIQUID_HELIUM, liquidHelium);
+        FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_ARGON, GCFluids.FLOWING_LIQUID_ARGON, liquidArgon);
+        FluidRenderHandlerRegistry.INSTANCE.register(GCFluids.LIQUID_KRYPTON, GCFluids.FLOWING_LIQUID_KRYPTON, liquidKrypton);
 
         for (var gas : dev.galacticraft.api.gas.GasFluid.GAS_FLUIDS) {
             FluidRenderHandlerRegistry.INSTANCE.register(gas, new SimpleFluidRenderHandler(gas.getTexture(), gas.getTexture(), gas.getTint()));
@@ -475,6 +499,11 @@ public class GalacticraftClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_METHANE, GCFluids.FLOWING_LIQUID_METHANE);
         BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.MONOPROPELLANT, GCFluids.FLOWING_MONOPROPELLANT);
         BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_XENON, GCFluids.FLOWING_LIQUID_XENON);
+        BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_N2O4, GCFluids.FLOWING_LIQUID_N2O4);
+        BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_NITROGEN, GCFluids.FLOWING_LIQUID_NITROGEN);
+        BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_HELIUM, GCFluids.FLOWING_LIQUID_HELIUM);
+        BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_ARGON, GCFluids.FLOWING_LIQUID_ARGON);
+        BlockRenderLayerMap.INSTANCE.putFluids(RenderType.translucent(), GCFluids.LIQUID_KRYPTON, GCFluids.FLOWING_LIQUID_KRYPTON);
 
         ColorProviderRegistry.BLOCK.register((state, world, pos, tintIndex) -> FallenMeteorBlock.colorMultiplier(state, world, pos), GCBlocks.FALLEN_METEOR);
         ColorProviderRegistry.ITEM.register((stack, layer) -> layer != 1 ? -1 : ColorUtil.getRainbowOpaque(), GCItems.INFINITE_BATTERY, GCItems.INFINITE_OXYGEN_TANK);
@@ -502,6 +531,11 @@ public class GalacticraftClient implements ClientModInitializer {
                 if (data.variant().isOf(GCFluids.LIQUID_METHANE)) return 0xFF47E3A8;
                 if (data.variant().isOf(GCFluids.MONOPROPELLANT)) return 0xFFFF9A36;
                 if (data.variant().isOf(GCFluids.LIQUID_XENON)) return 0xFFB078FF;
+                if (data.variant().isOf(GCFluids.LIQUID_N2O4)) return 0xFFD96426;
+                if (data.variant().isOf(GCFluids.LIQUID_NITROGEN)) return 0xFF9AD8FF;
+                if (data.variant().isOf(GCFluids.LIQUID_HELIUM)) return 0xFFE3DCFF;
+                if (data.variant().isOf(GCFluids.LIQUID_ARGON)) return 0xFF8AA8FF;
+                if (data.variant().isOf(GCFluids.LIQUID_KRYPTON)) return 0xFF72D6E6;
                 if (data.variant().isOf(Gases.CARBON_DIOXIDE)) return 0xFFD98B5A;
                 if (data.variant().isOf(Gases.NITROGEN)) return 0xFF6BA6FF;
                 if (data.variant().isOf(Gases.HYDROGEN)) return 0xFFD2FAFF;
@@ -546,6 +580,7 @@ public class GalacticraftClient implements ClientModInitializer {
         BuiltinItemRendererRegistry.INSTANCE.register(GCBlocks.ROCKET_PART_PAYLOAD.asItem(), ModularRocketPartItemRenderer.INSTANCE);
         BuiltinItemRendererRegistry.INSTANCE.register(GCBlocks.ROCKET_PART_UTILITY.asItem(), ModularRocketPartItemRenderer.INSTANCE);
         BuiltinItemRendererRegistry.INSTANCE.register(GCItems.AEROSPACE_MANUAL, dev.galacticraft.mod.client.render.item.AerospaceTabletItemRenderer.INSTANCE);
+        BuiltinItemRendererRegistry.INSTANCE.register(GCItems.MULTIBLOCK_PREVIEW, dev.galacticraft.mod.client.render.item.IndustrialMultiblockPreviewItemRenderer.INSTANCE);
 
         InventoryTabRegistry.INSTANCE.register(GCItems.OXYGEN_MASK.getDefaultInstance(), () -> ClientPlayNetworking.send(new OpenGcInventoryPayload()), GCPlayerInventoryMenu.class);
         InventoryTabRegistry.INSTANCE.register(GCBlocks.ROCKET_PART_COMMAND.asItem().getDefaultInstance(), () -> ClientPlayNetworking.send(new OpenRocketPayload()), player -> player.getVehicle() instanceof ModularRocketFlightEntity, RocketCargoMenu.class);

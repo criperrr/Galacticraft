@@ -26,198 +26,220 @@ import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.SabatierChemicalReactorBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.screen.SabatierChemicalReactorMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-
-import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Modernized aerospace screen for the Sabatier Chemical Reactor featuring the 1:1 uncropped
- * catalytic honeycomb reactor and copper condenser sprite, glowing Pd/Nb reaction bed, dripping
- * condenser, dual analog dials, and connected CO2/H2 to CH4/H2O tank conduits.
+ * Industrial V5 screen ({@code 232x220}) for the {@code 3x2x2} Sabatier Chemical Reactor multiblock.
+ * Validated via {@code verify_gui_layout.py} with native {@code 1:1} {@code 102x74} focal 3D catalytic
+ * reactor diagram (zero cropping), gradient thermal/synthesis progress bar, localized {@code en_us}/{@code pt_br}
+ * controls, optimistic power toggle, tooltips, and Floor-Plan I/O configuration drawer.
  */
 @Environment(EnvType.CLIENT)
 public class SabatierChemicalReactorScreen extends GCMachineScreen<SabatierChemicalReactorBlockEntity, SabatierChemicalReactorMenu> {
-    private static final int OLED_X = 61;
+    private static final int OLED_X = 71;
     private static final int OLED_Y = 18;
     private static final int OLED_W = 106;
-    private static final int OLED_H = 76;
+    private static final int OLED_H = 88;
+    private static final int BAR_X = 77;
+    private static final int BAR_Y = 94;
+    private static final int BAR_W = 94;
+    private static final int BAR_H = 4;
+    private static final int BTN_PWR_X = 88;
+    private static final int BTN_PWR_Y = 109;
+    private static final int BTN_PWR_W = 36;
+    private static final int BTN_PWR_H = 16;
+    private static final int BTN_IO_X = 128;
+    private static final int BTN_IO_Y = 109;
+    private static final int BTN_IO_W = 30;
+    private static final int BTN_IO_H = 16;
 
-    public SabatierChemicalReactorScreen(SabatierChemicalReactorMenu handler, Inventory inv, Component title) {
+    public SabatierChemicalReactorScreen(@NotNull SabatierChemicalReactorMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
-        this.imageWidth = 226;
-        this.imageHeight = 204;
-        this.capacitorX = 4;
+        this.imageWidth = 232;
+        this.imageHeight = 220;
+        this.capacitorX = 8;
         this.capacitorY = 22;
-        this.capacitorHeight = 48;
+        this.capacitorHeight = 54;
+        this.inventoryLabelX = 35;
+        this.inventoryLabelY = 128;
+    }
+
+    @Override
+    protected @Nullable IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
+        return IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.SABATIER_CHEMICAL_REACTOR_ID);
+    }
+
+    @Override
+    protected @NotNull MultiblockPortMode getMultiblockIoPortMode(int portNumber, @NotNull IoPortRole defaultRole) {
+        return this.menu.getPortMode(portNumber, defaultRole);
+    }
+
+    @Override
+    protected void onMultiblockIoPortClicked(int portNumber, int mouseButton) {
+        int encoded = mouseButton == 1 ? -portNumber : portNumber;
+        ClientPlayNetworking.send(new IndustrialMachineControlPayload(
+                this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT, encoded));
     }
 
     @Override
     protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
-        if (slot.index == SabatierChemicalReactorBlockEntity.CHARGE_SLOT) {
-            return GCGuiTheme.SlotRole.ENERGY;
-        }
-        if (slot.index == SabatierChemicalReactorBlockEntity.CATALYST_SLOT) {
-            return GCGuiTheme.SlotRole.UPGRADE;
-        }
-        if (slot.index == SabatierChemicalReactorBlockEntity.PRODUCT_A_CANISTER_SLOT || slot.index == SabatierChemicalReactorBlockEntity.PRODUCT_B_CANISTER_SLOT) {
-            return GCGuiTheme.SlotRole.OUTPUT;
-        }
-        return GCGuiTheme.SlotRole.INPUT;
+        return switch (slot.getContainerSlot()) {
+            case SabatierChemicalReactorBlockEntity.CHARGE_SLOT -> GCGuiTheme.SlotRole.ENERGY;
+            case SabatierChemicalReactorBlockEntity.PRODUCT_A_CANISTER_SLOT,
+                 SabatierChemicalReactorBlockEntity.PRODUCT_B_CANISTER_SLOT,
+                 SabatierChemicalReactorBlockEntity.SOLID_PRODUCT_SLOT -> GCGuiTheme.SlotRole.OUTPUT;
+            default -> GCGuiTheme.SlotRole.INPUT;
+        };
     }
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        int temp = this.menu.getTemperatureC();
-        int targetTemp = this.menu.getTargetTempC();
-        int progress = this.menu.getProgress();
-        int maxProgress = Math.max(1, this.menu.getMaxProgress());
-        int catTier = this.menu.getCatalystTier();
-        int reactionCode = this.menu.getActiveReactionCode();
-        boolean hot = temp >= targetTemp;
-        boolean reacting = reactionCode != SabatierChemicalReactorBlockEntity.REACTION_STANDBY && hot;
-        boolean isPd = catTier == SabatierChemicalReactorBlockEntity.CATALYST_PALLADIUM;
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        boolean enabled = this.menu.isReactorEnabled();
+        int react = this.menu.getActiveReactionId();
+        boolean active = react != SabatierChemicalReactorBlockEntity.REACTION_NONE;
+        float prog = Mth.clamp((float) this.menu.getProgress() / (float) Math.max(1, this.menu.getMaxProgress()), 0.0F, 1.0F);
+        int reactColor = reactionColor(react);
 
-        // Connected behind-tank gas conduits: Left CO2/H2 Tanks -> Sabatier OLED -> Right CH4/H2O Tanks
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 58, this.topPos + 46, 3, GCGuiTheme.CYAN, reacting, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 38, 7, GCGuiTheme.AMBER_HOT, reacting, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 56, 31, 0xFF58B0FF, reacting, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 66, ty + 50, 5, GCGuiTheme.AMBER_HOT, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 177, ty + 50, 5, GCGuiTheme.EMERALD, active, animSeconds, false);
 
-        // Center Catalytic Honeycomb Reactor OLED
-        int bx = this.leftPos + OLED_X;
-        int by = this.topPos + OLED_Y;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, reacting ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
+        int bx = lx + OLED_X;
+        int by = ty + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? reactColor : GCGuiTheme.OLED_BORDER, true);
 
-        // 1:1 uncropped 102x74 Sabatier honeycomb reactor & condenser sprite
-        int sx = bx + 2;
-        int sy = by + 1;
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.SABATIER, sx, sy, 102, 74);
-
-        if (reacting) {
-            for (int row = 0; row < 6; row++) {
-                for (int col = 0; col < 5; col++) {
-                    float w = 0.45F + 0.55F * Mth.sin(animSeconds * 5.0F - col * 0.8F + row * 0.4F);
-                    int a = Math.round((0.35F + w * 0.55F) * 255.0F);
-                    int cellCol = isPd
-                            ? ((a << 24) | (255 << 16) | (Math.round(125 + w * 110) << 8) | 36)
-                            : ((a << 24) | (110 << 16) | (Math.round(170 + w * 70) << 8) | 255);
-                    int cx = sx + 37 + ((row % 2 != 0) ? 2 : 0) + col * 5;
-                    int cy = sy + 26 + row * 4;
-                    graphics.fill(cx, cy, cx + 2, cy + 2, cellCol);
-                }
-            }
-            for (int d = 0; d < 2; d++) {
-                int dy = sy + 52 + Math.floorMod(Math.round(animSeconds * 10.0F + d * 4), 8);
-                graphics.fill(sx + 84 + d * 6, dy, sx + 86 + d * 6, dy + 2, 0xFF5CCEFF);
-            }
+        // Exact 1:1 native 102x74 focal 3D Sabatier Catalytic Reactor diagram (zero cropping!)
+        graphics.enableScissor(bx + 2, by + 1, bx + OLED_W - 2, by + 75);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.SABATIER, bx + 2, by + 1, 102, 74);
+        if (active) {
+            float pulse = 0.55F + 0.45F * Mth.sin(animSeconds * 7.2F);
+            int glowA = (int) (pulse * 64.0F);
+            // Catalytic pellet bed exothermic glow inside central sight window of sabatier.png
+            graphics.fill(bx + 32, by + 23, bx + 72, by + 54, (glowA << 24) | (reactColor & 0x00FFFFFF));
         }
+        graphics.disableScissor();
 
-        float heatRatio = Mth.clamp((float) (temp - SabatierChemicalReactorBlockEntity.AMBIENT_TEMP_C)
-                / (float) (SabatierChemicalReactorBlockEntity.MAX_TEMP_C - SabatierChemicalReactorBlockEntity.AMBIENT_TEMP_C), 0.0F, 1.0F);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 14.0F, sy + 58.0F, 3.2F, -2.4F + heatRatio * 1.8F, GCGuiTheme.AMBER_HOT);
-        GCGuiTheme.drawDialNeedle(graphics, sx + 88.0F, sy + 58.0F, 3.2F, reacting ? -0.8F : -2.4F, GCGuiTheme.CYAN);
+        // Scissored gradient synthesis progress bar
+        drawOledMeterBar(graphics, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H, prog, 0xFF8C4212, reactColor);
 
-        // Top corner Catalyst badge & temperature readout inside OLED
-        String catLabel = switch (catTier) {
+        String catLabel = switch (this.menu.getCatalystTier()) {
             case SabatierChemicalReactorBlockEntity.CATALYST_PALLADIUM -> "Pd 1.5x";
             case SabatierChemicalReactorBlockEntity.CATALYST_NIOBIUM -> "Nb 1.0x";
             default -> "NO CAT";
         };
-        int catColor = isPd ? GCGuiTheme.AMBER_HOT : (catTier == SabatierChemicalReactorBlockEntity.CATALYST_NIOBIUM ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(catLabel), bx + 4, by + 3, catColor, 0.65F, 0, 36);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(temp + "\u00B0C"), bx + OLED_W - 4, by + 3, hot ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.68F, 2, 34);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.literal(this.menu.getTemperatureC() + "C | " + catLabel),
+                bx + OLED_W / 2, ty + 99, active ? reactColor : GCGuiTheme.TEXT_MUTED, 0.60F, 1, OLED_W - 6);
 
-        if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.CATALYST_SLOT).isEmpty()) {
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CAT"), this.leftPos + 68, this.topPos + 101, 0xFF8C7A52, 0.66F, 1, 16);
-        }
-        if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.SOLID_REAGENT_SLOT).isEmpty()) {
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ORE"), this.leftPos + 88, this.topPos + 101, 0xFF7A8598, 0.66F, 1, 16);
-        }
+        boolean hovPwr = isOver(mouseX, mouseY, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H, hovPwr, enabled,
+                enabled ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(enabled ? "gui.galacticraft.sabatier_chemical_reactor.power_on" : "gui.galacticraft.sabatier_chemical_reactor.power_off"),
+                lx + BTN_PWR_X + BTN_PWR_W / 2, ty + BTN_PWR_Y + 5, enabled ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.64F, 1, BTN_PWR_W - 4);
 
-        // Compact chemical equation & progress OLED beside CAT/ORE slots below main viewport
-        GCGuiTheme.drawOledPanel(graphics, this.leftPos + 100, this.topPos + 97, 67, 16, GCGuiTheme.OLED_BORDER, false);
-        String equation = getEquationText(reactionCode);
-        int eqColor = reacting ? GCGuiTheme.EMERALD : (reactionCode != 0 ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(equation), this.leftPos + 133, this.topPos + 99, eqColor, 0.62F, 1, 63);
-        int pFill = Mth.clamp((int) ((float) progress / (float) maxProgress * 61.0F), 0, 61);
-        graphics.fill(this.leftPos + 103, this.topPos + 109, this.leftPos + 164, this.topPos + 111, 0xFF0A0F16);
-        if (pFill > 0) {
-            graphics.fill(this.leftPos + 103, this.topPos + 109, this.leftPos + 103 + pFill, this.topPos + 111, GCGuiTheme.EMERALD);
-        }
+        boolean ioOpen = this.isMultiblockIoDrawerOpen();
+        boolean hovIo = isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable("gui.galacticraft.industrial.io_button"),
+                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 5, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.64F, 1, BTN_IO_W - 4);
+    }
 
-        // Tank labels
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CO2"), this.leftPos + 27, this.topPos + 97, GCGuiTheme.TEXT_MUTED, 0.68F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("H2"), this.leftPos + 47, this.topPos + 97, GCGuiTheme.CYAN, 0.68F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("CH4"), this.leftPos + 181, this.topPos + 97, GCGuiTheme.AMBER_HOT, 0.68F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("H2O"), this.leftPos + 205, this.topPos + 97, 0xFF58B0FF, 0.68F, 1, 18);
-
-        if (mouseIn(mouseX, mouseY, bx, by, OLED_W, OLED_H)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Catalytic Sabatier Reactor Bed").withStyle(ChatFormatting.GOLD).getVisualOrderText(),
-                    Component.literal("Bed Temp: " + temp + "\u00B0C / " + targetTemp + "\u00B0C").withStyle(hot ? ChatFormatting.GREEN : ChatFormatting.YELLOW).getVisualOrderText(),
-                    Component.literal("Catalyst: " + (catTier == 2 ? "Palladium (1.5x Speed)" : (catTier == 1 ? "Niobium (1.0x)" : "None"))).withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Cycle: " + equation + " | 110 GJ/t").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.CATALYST_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 59, this.topPos + 96, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Catalyst Slot (Not Consumed)").withStyle(ChatFormatting.GOLD).getVisualOrderText(),
-                    Component.literal("Niobium Ingot (1.0x) or Palladium Ingot (1.5x)").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.SOLID_REAGENT_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 79, this.topPos + 96, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Solid Reagent Slot (Optional)").withStyle(ChatFormatting.YELLOW).getVisualOrderText(),
-                    Component.literal("Mercury Sulfide Ore + Water -> Sulfuric Acid").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.REAGENT_A_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 18, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Reagent Tank A Input").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Insert CO2, N2, Xenon, or Water Canister/Bucket").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.REAGENT_B_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 38, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Reagent Tank B Input").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Insert LH2, H2, or LOX Canister/Bucket").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.PRODUCT_A_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 172, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Primary Product Drain").withStyle(ChatFormatting.GREEN).getVisualOrderText(),
-                    Component.literal("Insert Empty Bucket or Fluid Canister").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(SabatierChemicalReactorBlockEntity.PRODUCT_B_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 196, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Secondary Product Drain").withStyle(ChatFormatting.GREEN).getVisualOrderText(),
-                    Component.literal("Insert Empty Bucket or Fluid Canister").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
+    @Override
+    protected void renderForeground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.renderForeground(graphics, mouseX, mouseY, delta);
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (isOver(mouseX, mouseY, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H + 10)) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.sabatier_chemical_reactor.telemetry",
+                            reactionLabel(this.menu.getActiveReactionId()),
+                            this.menu.getTemperatureC(),
+                            this.menu.getTargetTempC()),
+                    mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H)) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.sabatier_chemical_reactor.power_hint"),
+                    mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.industrial.io_hint"),
+                    mouseX, mouseY);
         }
     }
 
-    private static int lerpThermalColor(float t) {
-        int r = (int) Mth.lerp(t, 68, 255);
-        int g = (int) Mth.lerp(t, 76, 152);
-        int b = (int) Mth.lerp(t, 90, 36);
-        return (0xFF << 24) | (r << 16) | (g << 8) | b;
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (button == 0) {
+            if (isOver(mouseX, mouseY, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H)) {
+                this.menu.setClientReactorEnabled(!this.menu.isReactorEnabled());
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                this.playButtonSound();
+                return true;
+            }
+            if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+                this.toggleMultiblockIoDrawer();
+                this.playButtonSound();
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private static String getEquationText(int reactionCode) {
-        return switch (reactionCode) {
-            case SabatierChemicalReactorBlockEntity.REACTION_METHALOX -> "CO2 + 4H2 -> CH4 + 2H2O";
-            case SabatierChemicalReactorBlockEntity.REACTION_HYDRAZINE -> "N2 + 2H2 -> N2H4 (MONO)";
-            case SabatierChemicalReactorBlockEntity.REACTION_SULFURIC -> "S + H2O -> H2SO4";
-            case SabatierChemicalReactorBlockEntity.REACTION_XENON -> "Xe + LOX -> LXe + O2";
-            default -> "STANDBY - INSERT REAGENTS";
+    private static void drawOledMeterBar(GuiGraphics graphics, int x, int y, int w, int h, float ratio, int colorLow, int colorHigh) {
+        graphics.fill(x, y, x + w, y + h, GCGuiTheme.OLED_BORDER);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0A101A);
+        int fillW = Math.round(Math.max(0, w - 2) * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            graphics.enableScissor(x + 1, y + 1, x + 1 + fillW, y + h - 1);
+            graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, colorHigh, colorLow);
+            graphics.disableScissor();
+        }
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, 0x24FFFFFF);
+    }
+
+    private static int reactionColor(int id) {
+        return switch (id) {
+            case SabatierChemicalReactorBlockEntity.REACTION_HYDRAZINE -> 0xFFFFC13B;
+            case SabatierChemicalReactorBlockEntity.REACTION_SULFURIC -> 0xFFC2F53D;
+            case SabatierChemicalReactorBlockEntity.REACTION_XENON -> GCGuiTheme.CYAN;
+            case SabatierChemicalReactorBlockEntity.REACTION_N2O4 -> 0xFFFA5A28;
+            default -> GCGuiTheme.AMBER_HOT;
         };
+    }
+
+    private static String reactionLabel(int id) {
+        return switch (id) {
+            case SabatierChemicalReactorBlockEntity.REACTION_METHALOX -> "CO2+4H2->CH4";
+            case SabatierChemicalReactorBlockEntity.REACTION_HYDRAZINE -> "N2+2H2->N2H4";
+            case SabatierChemicalReactorBlockEntity.REACTION_SULFURIC -> "H2O+HgS->H2SO4";
+            case SabatierChemicalReactorBlockEntity.REACTION_XENON -> "Xe+LOX->LXe";
+            case SabatierChemicalReactorBlockEntity.REACTION_N2O4 -> "N2+2O2->N2O4";
+            case SabatierChemicalReactorBlockEntity.REACTION_SRB_GRAIN -> "S+POLY->SRB";
+            default -> "STANDBY";
+        };
+    }
+
+    private static boolean isOver(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

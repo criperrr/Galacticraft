@@ -1,0 +1,57 @@
+{
+  "era": 2,
+  "icon_item": "galacticraft:liquid_oxygen_bucket",
+  "id": "galacticraft:machines/cryogenic_gas_plant_3d",
+  "order": 22,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "blueprint_id": "galacticraft:cryogenic_gas_plant",
+      "caption": "manual.galacticraft.entry.cryogenic_gas_plant_3d.caption",
+      "layers": [
+        [
+          "IMI",
+          "III"
+        ],
+        [
+          "HCG",
+          "CHG"
+        ]
+      ],
+      "palette": {
+        "C": "galacticraft:aerospace_chassis",
+        "G": "galacticraft:reinforced_chamber_glass",
+        "H": "galacticraft:heavy_engineering_block",
+        "I": "galacticraft:universal_io_port",
+        "M": "galacticraft:chemistry_core"
+      },
+      "title": "manual.galacticraft.entry.cryogenic_gas_plant_3d.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.cryogenic_gas_plant_3d.body1",
+      "callout": "manual.galacticraft.entry.cryogenic_gas_plant_3d.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.cryogenic_gas_plant_3d.h1",
+      "link_entries": [
+        "galacticraft:machines/sabatier_chemical_reactor_3d",
+        "galacticraft:machines/sabatier_isru"
+      ],
+      "showcase_items": [
+        "galacticraft:chemistry_core",
+        "galacticraft:liquid_oxygen_bucket",
+        "galacticraft:liquid_nitrogen_bucket",
+        "galacticraft:liquid_argon_bucket"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:chemistry_core",
+    "galacticraft:liquid_oxygen_bucket",
+    "galacticraft:liquid_nitrogen_bucket",
+    "galacticraft:liquid_helium_bucket",
+    "galacticraft:liquid_xenon_bucket"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.cryogenic_gas_plant_3d.title"
+}

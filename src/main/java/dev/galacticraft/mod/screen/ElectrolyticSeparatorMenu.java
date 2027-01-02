@@ -25,63 +25,73 @@ package dev.galacticraft.mod.screen;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.ElectrolyticSeparatorBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
-public class ElectrolyticSeparatorMenu extends MachineMenu<ElectrolyticSeparatorBlockEntity> {
-    private int progress;
+public class ElectrolyticSeparatorMenu extends MachineMenu<ElectrolyticSeparatorBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
+    private int progress = 0;
     private int maxProgress = 20;
-    private int electrodeAmps;
-    private int cellVoltageMv;
+    private int electrodeAmps = 0;
+    private int cellVoltageMv = 0;
+    private int currentEnabled = 1;
+    private int outputPhase = ElectrolyticSeparatorBlockEntity.OUTPUT_PHASE_LIQUID;
 
     public ElectrolyticSeparatorMenu(int syncId, @NotNull ServerPlayer player, @NotNull ElectrolyticSeparatorBlockEntity machine) {
         super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, player, machine);
+        machine.onMenuOpened(player);
     }
 
     public ElectrolyticSeparatorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, inventory, pos, 32, 122);
+        super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, inventory, pos, 41, 140);
+        if (this.be != null) {
+            this.currentEnabled = this.be.isCurrentEnabled() ? 1 : 0;
+            this.outputPhase = this.be.getOutputPhase();
+            this.electrodeAmps = this.be.getElectrodeAmps();
+            this.progress = this.be.getProgress();
+            this.maxProgress = Math.max(1, this.be.getMaxProgress());
+        }
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override
     public void registerData(@NotNull MenuData data) {
         super.registerData(data);
-        data.registerInt(this.be::getProgress, this::setProgress);
-        data.registerInt(this.be::getMaxProgress, this::setMaxProgress);
-        data.registerInt(this.be::getElectrodeAmps, this::setElectrodeAmps);
-        data.registerInt(this.be::getCellVoltageMv, this::setCellVoltageMv);
+        data.registerInt(this.be::getProgress, v -> this.progress = v);
+        data.registerInt(this.be::getMaxProgress, v -> this.maxProgress = Math.max(1, v));
+        data.registerInt(this.be::getElectrodeAmps, v -> this.electrodeAmps = v);
+        data.registerInt(this.be::getCellVoltageMv, v -> this.cellVoltageMv = v);
+        data.registerInt(() -> this.be.isCurrentEnabled() ? 1 : 0, v -> this.currentEnabled = v);
+        data.registerInt(this.be::getOutputPhase, v -> this.outputPhase = v);
     }
 
-    public int getProgress() {
-        return this.progress;
+    public int getProgress() { return this.progress; }
+    public int getMaxProgress() { return this.maxProgress; }
+    public int getElectrodeAmps() { return this.electrodeAmps; }
+    public int getCellVoltageMv() { return this.cellVoltageMv; }
+    public boolean isCurrentEnabled() { return this.currentEnabled != 0; }
+    public int getOutputPhase() { return this.outputPhase; }
+
+    public void setClientCurrentEnabled(boolean enabled) {
+        this.currentEnabled = enabled ? 1 : 0;
     }
 
-    public void setProgress(int progress) {
-        this.progress = progress;
-    }
-
-    public int getMaxProgress() {
-        return this.maxProgress;
-    }
-
-    public void setMaxProgress(int maxProgress) {
-        this.maxProgress = Math.max(1, maxProgress);
-    }
-
-    public int getElectrodeAmps() {
-        return this.electrodeAmps;
-    }
-
-    public void setElectrodeAmps(int electrodeAmps) {
-        this.electrodeAmps = electrodeAmps;
-    }
-
-    public int getCellVoltageMv() {
-        return this.cellVoltageMv;
-    }
-
-    public void setCellVoltageMv(int cellVoltageMv) {
-        this.cellVoltageMv = cellVoltageMv;
+    public void setClientOutputPhase(int phase) {
+        this.outputPhase = phase;
     }
 }

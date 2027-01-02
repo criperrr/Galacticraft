@@ -1,6 +1,6 @@
 {
   "era": 5,
-  "icon_item": "galacticraft:atmospheric_fractionator",
+  "icon_item": "galacticraft:chemistry_core",
   "id": "galacticraft:mission/aerostatic_giants",
   "lock_hint_key": "manual.galacticraft.hint.outer_ephemeris",
   "order": 60,
@@ -19,7 +19,7 @@
         "galacticraft:atlas/titan"
       ],
       "showcase_items": [
-        "galacticraft:atmospheric_fractionator",
+        "galacticraft:chemistry_core",
         "galacticraft:shield_controller",
         "galacticraft:jupiter_metallic_hydrogen_rock",
         "galacticraft:saturn_helium_mantle_rock"
@@ -27,7 +27,7 @@
     }
   ],
   "related_items": [
-    "galacticraft:atmospheric_fractionator",
+    "galacticraft:chemistry_core",
     "galacticraft:shield_controller",
     "galacticraft:hyperbaric_hazard_chestplate",
     "galacticraft:mk4_deep_space_chestplate",
