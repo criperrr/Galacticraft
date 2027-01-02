@@ -54,24 +54,24 @@ import org.jetbrains.annotations.Nullable;
 public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, RefineryMenu> {
     private static final int PANEL_W = 236;
     private static final int PANEL_H = 208;
-    private static final int OLED_X = 52;
-    private static final int OLED_Y = 20;
-    private static final int OLED_W = 94;
-    private static final int OLED_H = 88;
-    private static final int BAR_X = 56;
-    private static final int BAR_Y = 79;
-    private static final int BAR_W = 86;
-    private static final int BAR_H = 7;
+    private static final int OLED_X = 49;
+    private static final int OLED_Y = 18;
+    private static final int OLED_W = 100;
+    private static final int OLED_H = 90;
+    private static final int BAR_X = 55;
+    private static final int BAR_Y = 87;
+    private static final int BAR_W = 88;
+    private static final int BAR_H = 6;
     private static final int CTRL_X = 170;
-    private static final int CTRL_Y = 20;
+    private static final int CTRL_Y = 18;
     private static final int CTRL_W = 62;
-    private static final int CTRL_H = 88;
+    private static final int CTRL_H = 90;
     private static final int BTN_VALVE_X = 174;
-    private static final int BTN_VALVE_Y = 23;
+    private static final int BTN_VALVE_Y = 22;
     private static final int BTN_VALVE_W = 54;
     private static final int BTN_VALVE_H = 13;
     private static final int BTN_CUT_X = 174;
-    private static final int BTN_CUT_Y = 38;
+    private static final int BTN_CUT_Y = 37;
     private static final int BTN_CUT_W = 54;
     private static final int BTN_CUT_H = 13;
     private static final int BTN_IO_X = 174;
@@ -135,27 +135,27 @@ public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, Refiner
         FluidResourceSlot oilTank = this.menu.fluidStorage.slot(RefineryBlockEntity.OIL_TANK);
         FluidResourceSlot fuelTank = this.menu.fluidStorage.slot(RefineryBlockEntity.FUEL_TANK);
 
-        GCGuiTheme.drawPipeFlowH(graphics, lx + 46, ty + 48, 6, GCGuiTheme.TEXT_MUTED, refining || !oilTank.isEmpty(), animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, lx + 146, ty + 48, 6, GCGuiTheme.AMBER_HOT, refining || !fuelTank.isEmpty(), animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 46, ty + 48, 3, GCGuiTheme.TEXT_MUTED, refining || !oilTank.isEmpty(), animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 149, ty + 48, 3, GCGuiTheme.AMBER_HOT, refining || !fuelTank.isEmpty(), animSeconds, false);
 
-        // Center OLED distillation chamber viewport + thermal bar
+        // Center OLED distillation chamber viewport (exact 1:1 96x66 focal 3D sprite — zero cropping!) + thermal bar
         int bx = lx + OLED_X;
         int by = ty + OLED_Y;
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.OLED_BORDER, true);
 
-        graphics.enableScissor(bx + 2, by + 2, bx + OLED_W - 2, by + 56);
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REFINERY_PROCESS, bx - 10, by - 4, 114, 74);
+        graphics.enableScissor(bx + 2, by + 1, bx + OLED_W - 2, by + 67);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REFINERY_PROCESS, bx + 2, by + 1, 96, 66);
         if (refining) {
             float pulse = 0.55F + 0.45F * Mth.sin(animSeconds * 7.0F);
-            int glowA = (int) (pulse * 78.0F);
-            graphics.fill(bx + 24, by + 8, bx + 70, by + 52, (glowA << 24) | 0xF5A424);
+            int glowA = (int) (pulse * 68.0F);
+            graphics.fill(bx + 36, by + 8, bx + 64, by + 58, (glowA << 24) | 0xF5A424);
         }
         graphics.disableScissor();
 
         drawOledMeterBar(graphics, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H, heatRatio, 0xFFDF6B27, GCGuiTheme.AMBER_HOT);
         GCGuiTheme.drawScaledText(graphics, this.font,
                 Component.literal(tempC + " C | " + (polymerCut ? "POLY" : "SULF")),
-                bx + OLED_W / 2, ty + 91, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 6);
+                bx + OLED_W / 2, ty + 96, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 6);
 
         // Right control & byproduct bay
         GCGuiTheme.drawOledPanel(graphics, lx + CTRL_X, ty + CTRL_Y, CTRL_W, CTRL_H,

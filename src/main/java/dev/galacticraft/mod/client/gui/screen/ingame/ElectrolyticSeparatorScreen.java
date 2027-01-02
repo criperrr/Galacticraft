@@ -47,13 +47,13 @@ import org.jetbrains.annotations.NotNull;
 @Environment(EnvType.CLIENT)
 public class ElectrolyticSeparatorScreen extends GCMachineScreen<ElectrolyticSeparatorBlockEntity, ElectrolyticSeparatorMenu> {
     private static final int OLED_X = 48;
-    private static final int OLED_Y = 20;
+    private static final int OLED_Y = 16;
     private static final int OLED_W = 102;
-    private static final int OLED_H = 72;
+    private static final int OLED_H = 79;
     private static final int BAR_X = 54;
-    private static final int BAR_Y = 74;
+    private static final int BAR_Y = 82;
     private static final int BAR_W = 90;
-    private static final int BAR_H = 6;
+    private static final int BAR_H = 4;
     private static final int BTN_PHASE_X = 66;
     private static final int BTN_PHASE_Y = 97;
     private static final int BTN_PHASE_W = 48;
@@ -100,12 +100,13 @@ public class ElectrolyticSeparatorScreen extends GCMachineScreen<ElectrolyticSep
         int bx = lx + OLED_X;
         int by = ty + OLED_Y;
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, running ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
-        graphics.enableScissor(bx + 2, by + 2, bx + OLED_W - 2, by + 52);
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ELECTROLYZER, bx - 6, by - 4, 114, 72);
+        // Exact 1:1 native 94x66 focal 3D electrolyzer diagram (zero cropping, crisp '-' & '+' terminals!)
+        graphics.enableScissor(bx + 2, by + 1, bx + OLED_W - 2, by + 66);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ELECTROLYZER, bx + 4, by, 94, 66);
         if (running) {
             float pulse = 0.55F + 0.45F * Mth.sin(animSeconds * 7.5F);
-            int glowA = (int) (pulse * 56.0F);
-            graphics.fill(bx + 18, by + 10, bx + 84, by + 48, (glowA << 24) | 0x38D9F5);
+            int glowA = (int) (pulse * 52.0F);
+            graphics.fill(bx + 18, by + 14, bx + 84, by + 56, (glowA << 24) | 0x38D9F5);
         }
         graphics.disableScissor();
 
@@ -113,7 +114,7 @@ public class ElectrolyticSeparatorScreen extends GCMachineScreen<ElectrolyticSep
         drawOledMeterBar(graphics, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H, ratio, 0xFF1F7FA8, GCGuiTheme.CYAN);
         GCGuiTheme.drawScaledText(graphics, this.font,
                 Component.literal(this.menu.getElectrodeAmps() + "A | " + (gasMode ? "H2/O2 GAS" : "LH2/LOX")),
-                bx + OLED_W / 2, ty + 82, running ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.62F, 1, OLED_W - 6);
+                bx + OLED_W / 2, ty + 88, running ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.60F, 1, OLED_W - 6);
 
         boolean hovPhase = isOver(mouseX, mouseY, lx + BTN_PHASE_X, ty + BTN_PHASE_Y, BTN_PHASE_W, BTN_PHASE_H);
         GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_PHASE_X, ty + BTN_PHASE_Y, BTN_PHASE_W, BTN_PHASE_H, hovPhase, true, GCGuiTheme.CYAN);
