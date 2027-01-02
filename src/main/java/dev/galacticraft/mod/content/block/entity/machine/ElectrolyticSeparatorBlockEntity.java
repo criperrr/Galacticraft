@@ -127,25 +127,25 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
 
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
-                    ZONE_CELLS,
-                    new AABB(0.65, 0.16, 0.10, 1.96, 0.96, 0.90),
-                    SubZoneDefinition.Role.CRADLE,
-                    "subzone.galacticraft.electrolytic_separator.cells",
-                    "subzone.galacticraft.electrolytic_separator.cells.hint"
-            ),
-            new SubZoneDefinition(
                     ZONE_CURRENT_SWITCH,
-                    new AABB(0.05, 0.52, 0.00, 0.64, 0.94, 0.42),
+                    new AABB(1.26, 0.52, 0.00, 1.64, 0.94, 0.42),
                     SubZoneDefinition.Role.LEVER,
                     "subzone.galacticraft.electrolytic_separator.switch",
                     "subzone.galacticraft.electrolytic_separator.switch.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(0.05, 0.16, 0.00, 0.64, 0.52, 0.42),
+                    new AABB(1.26, 0.16, 0.00, 1.64, 0.52, 0.42),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.electrolytic_separator.panel",
                     "subzone.galacticraft.electrolytic_separator.panel.hint"
+            ),
+            new SubZoneDefinition(
+                    ZONE_CELLS,
+                    new AABB(0.06, 0.16, 0.10, 1.94, 0.96, 0.90),
+                    SubZoneDefinition.Role.CRADLE,
+                    "subzone.galacticraft.electrolytic_separator.cells",
+                    "subzone.galacticraft.electrolytic_separator.cells.hint"
             )
     );
 
