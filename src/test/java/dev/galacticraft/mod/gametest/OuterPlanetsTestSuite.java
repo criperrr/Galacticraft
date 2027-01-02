@@ -31,7 +31,7 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCCelestialBodies;
 import dev.galacticraft.mod.content.GCTeleporterTypes;
-import dev.galacticraft.mod.content.block.entity.machine.AtmosphericFractionatorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.teleporters.AerostaticCelestialTeleporterType;
 import dev.galacticraft.mod.events.GCGasGiantAtmosphereHandler;
 import dev.galacticraft.mod.world.biome.GCBiomes;
@@ -1071,10 +1071,10 @@ public class OuterPlanetsTestSuite implements GalacticraftGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void testAtmosphericFractionatorAltitudeYieldScaling(GameTestHelper context) {
-        var saturnAero = AtmosphericFractionatorBlockEntity.resolveAtmosphereProfile(GCDimensions.SATURN, null, 216);
-        var saturnCloud = AtmosphericFractionatorBlockEntity.resolveAtmosphereProfile(GCDimensions.SATURN, null, 80);
-        var saturnCore = AtmosphericFractionatorBlockEntity.resolveAtmosphereProfile(GCDimensions.SATURN, null, -20);
+    public void testCryogenicGasPlantAltitudeYieldScaling(GameTestHelper context) {
+        var saturnAero = CryogenicGasPlantBlockEntity.resolveAtmosphereProfile(GCDimensions.SATURN, null, 216);
+        var saturnCloud = CryogenicGasPlantBlockEntity.resolveAtmosphereProfile(GCDimensions.SATURN, null, 80);
+        var saturnCore = CryogenicGasPlantBlockEntity.resolveAtmosphereProfile(GCDimensions.SATURN, null, -20);
 
         long he3Aero = saturnAero.channels().get(1).mbPerCycle();
         long he3Cloud = saturnCloud.channels().get(1).mbPerCycle();

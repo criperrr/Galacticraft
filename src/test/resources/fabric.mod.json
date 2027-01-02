@@ -88,7 +88,8 @@
       "dev.galacticraft.mod.gametest.atmosphere.BulkheadAndApiContractsTestSuite",
       "dev.galacticraft.mod.gametest.disaster.PlanetaryDisastersTestSuite",
       "dev.galacticraft.mod.gametest.CampusLabInfraGameTestSuite",
-      "dev.galacticraft.mod.gametest.IndustrialMultiblockGameTestSuite"
+      "dev.galacticraft.mod.gametest.IndustrialMultiblockGameTestSuite",
+      "dev.galacticraft.mod.gametest.OverhaulPhase2BTestSuite"
     ]
   },
   "custom": {

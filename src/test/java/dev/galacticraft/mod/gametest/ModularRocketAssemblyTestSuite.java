@@ -22,6 +22,7 @@
 
 package dev.galacticraft.mod.gametest;
 
+import com.mojang.authlib.GameProfile;
 import dev.galacticraft.api.platform.PlatformSize;
 import dev.galacticraft.api.platform.PlatformType;
 import dev.galacticraft.api.rocket.assembly.AttachmentNode.CrossfeedMode;
@@ -38,6 +39,7 @@ import dev.galacticraft.mod.content.item.ModularRocketPartBlockItem;
 import dev.galacticraft.mod.content.rocket.assembly.RocketAssemblyGraphBuilder;
 import dev.galacticraft.mod.content.rocket.part.RocketPartCatalog;
 import dev.galacticraft.mod.content.rocket.part.RocketPartSpec;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -45,12 +47,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Headless Minecraft GameTests validating Entrega 1 modular rocket assembly:
@@ -88,8 +96,14 @@ public class ModularRocketAssemblyTestSuite implements GalacticraftGameTest {
     @GameTest(template = PLATFORM_ARENA, batch = "modularAssembly", timeoutTicks = 200)
     public void testSurvivalProgressiveAssemblyAndCancelRefund(GameTestHelper helper) {
         HangarTerminalBlockEntity terminal = createFormedTerminal(helper, new BlockPos(8, 1, 13), PlatformSize.SIZE_3X3);
-        ServerPlayer survivalPlayer = helper.makeMockServerPlayerInLevel();
-        survivalPlayer.setGameMode(GameType.SURVIVAL);
+        var serverLevel = helper.getLevel();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "gc5_surv_assembly");
+        ServerPlayer survivalPlayer = new ServerPlayer(serverLevel.getServer(), serverLevel, profile, ClientInformation.createDefault());
+        Connection conn = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(conn);
+        survivalPlayer.connection = new ServerGamePacketListenerImpl(
+                serverLevel.getServer(), conn, survivalPlayer, CommonListenerCookie.createInitial(profile, false));
+        survivalPlayer.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
 
         ItemStack engine = partStack("srb_dart_1x1_1b", RocketPartCategory.ENGINE);
         ItemStack tank = partStack("tank_canister_1x1_1b", RocketPartCategory.TANK);
@@ -139,8 +153,14 @@ public class ModularRocketAssemblyTestSuite implements GalacticraftGameTest {
     @GameTest(template = PLATFORM_ARENA, batch = "modularAssembly", timeoutTicks = 60)
     public void testCreativeInstantAssemblyBypass(GameTestHelper helper) {
         HangarTerminalBlockEntity terminal = createFormedTerminal(helper, new BlockPos(8, 1, 13), PlatformSize.SIZE_3X3);
-        ServerPlayer creativePlayer = helper.makeMockServerPlayerInLevel();
-        creativePlayer.setGameMode(GameType.CREATIVE);
+        var serverLevel = helper.getLevel();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "gc5_crea_assembly");
+        ServerPlayer creativePlayer = new ServerPlayer(serverLevel.getServer(), serverLevel, profile, ClientInformation.createDefault());
+        Connection conn = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(conn);
+        creativePlayer.connection = new ServerGamePacketListenerImpl(
+                serverLevel.getServer(), conn, creativePlayer, CommonListenerCookie.createInitial(profile, false));
+        creativePlayer.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
 
         creativePlayer.getInventory().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));
         creativePlayer.getInventory().setItem(1, partStack("tank_fuel_rp1_3x3_2b", RocketPartCategory.TANK));
@@ -263,8 +283,14 @@ public class ModularRocketAssemblyTestSuite implements GalacticraftGameTest {
     @GameTest(template = PLATFORM_ARENA, batch = "modularAssembly", timeoutTicks = 80)
     public void testInPlaceRocketCoreEditingPreservesBoostersAndRefundsRemovedParts(GameTestHelper helper) {
         HangarTerminalBlockEntity terminal = createFormedTerminal(helper, new BlockPos(8, 1, 14), PlatformSize.SIZE_5X5);
-        ServerPlayer creativePlayer = helper.makeMockServerPlayerInLevel();
-        creativePlayer.setGameMode(GameType.CREATIVE);
+        var serverLevel = helper.getLevel();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "gc5_crea_edit");
+        ServerPlayer creativePlayer = new ServerPlayer(serverLevel.getServer(), serverLevel, profile, ClientInformation.createDefault());
+        Connection conn = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(conn);
+        creativePlayer.connection = new ServerGamePacketListenerImpl(
+                serverLevel.getServer(), conn, creativePlayer, CommonListenerCookie.createInitial(profile, false));
+        creativePlayer.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
 
         // Build 3x3 core (engine + tank + capsule) + 2x radial boosters
         terminal.getRocketSlots().setItem(0, partStack("engine_falcon1d_3x3_2b", RocketPartCategory.ENGINE));

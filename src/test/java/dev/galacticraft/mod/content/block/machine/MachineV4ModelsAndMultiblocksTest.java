@@ -60,7 +60,7 @@ class MachineV4ModelsAndMultiblocksTest {
             root = GSON.fromJson(reader, JsonObject.class);
         }
         assertNotNull(root);
-        assertEquals(55, root.size(), "All 55 GC5 machines must have v4 animation definitions");
+        assertEquals(50, root.size(), "All 50 remaining v4 GC5 machines must have v4 animation definitions");
 
         int totalAnimated = 0;
         for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
@@ -166,7 +166,7 @@ class MachineV4ModelsAndMultiblocksTest {
         try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
             root = GSON.fromJson(reader, JsonObject.class);
         }
-        assertEquals(55, root.size(), "All 55 GC5 machines must have flat-hull IO face metadata");
+        assertEquals(50, root.size(), "All 50 remaining v4 GC5 machines must have flat-hull IO face metadata");
 
         String[] noSideConsoles = {
                 "station_controller", "launch_controller", "landing_pad_terminal",

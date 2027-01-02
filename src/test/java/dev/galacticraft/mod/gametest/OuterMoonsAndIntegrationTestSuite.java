@@ -30,7 +30,7 @@ import dev.galacticraft.impl.universe.celestialbody.config.PlanetConfig;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCCelestialBodies;
-import dev.galacticraft.mod.content.block.entity.machine.AtmosphericFractionatorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.rocket.physics.PlanetaryEnvironment;
 import dev.galacticraft.mod.manual.ManualCatalog;
 import dev.galacticraft.mod.research.ResearchCatalog;
@@ -54,7 +54,7 @@ import java.util.List;
 
 /**
  * Headless GameTest suite validating Phase 4 Outer Moons (Titan, Enceladus, Titania, Oberon, Triton)
- * and final integration with ResearchCatalog, AtmosphericFractionator, PlanetaryEnvironment, and ManualCatalog.
+ * and final integration with ResearchCatalog, CryogenicGasPlant, PlanetaryEnvironment, and ManualCatalog.
  */
 public class OuterMoonsAndIntegrationTestSuite implements GalacticraftGameTest {
 
@@ -140,21 +140,21 @@ public class OuterMoonsAndIntegrationTestSuite implements GalacticraftGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void testTitanFractionatorAndResearchCatalogEquivalents(GameTestHelper context) {
-        // 1. Titan 1.45 bar atmosphere yields N2 + CH4 in AtmosphericFractionator
-        var titanProfile = AtmosphericFractionatorBlockEntity.resolveAtmosphereProfile(GCDimensions.TITAN, null, 70);
-        if (titanProfile.planetCode() != AtmosphericFractionatorBlockEntity.PLANET_TITAN
+        // 1. Titan 1.45 bar atmosphere yields N2 + CH4 in CryogenicGasPlant
+        var titanProfile = CryogenicGasPlantBlockEntity.resolveAtmosphereProfile(GCDimensions.TITAN, null, 70);
+        if (titanProfile.planetCode() != CryogenicGasPlantBlockEntity.PLANET_TITAN
                 || titanProfile.pressureMilliAtm() != 1450
                 || titanProfile.channels().size() < 2
                 || !titanProfile.channels().get(0).fluid().equals(Gases.NITROGEN)
                 || !titanProfile.channels().get(1).fluid().equals(Gases.METHANE)) {
-            context.fail("Expected Titan AtmosphericFractionator profile with 1450 mAtm and N2/CH4 primary channels!");
+            context.fail("Expected Titan CryogenicGasPlant profile with 1450 mAtm and N2/CH4 primary channels!");
             return;
         }
 
         // Vacuum outer moons report PLANET_VACUUM
         for (var vacuumMoon : List.of(GCDimensions.ENCELADUS, GCDimensions.TITANIA, GCDimensions.OBERON, GCDimensions.TRITON)) {
-            var p = AtmosphericFractionatorBlockEntity.resolveAtmosphereProfile(vacuumMoon, null, 70);
-            if (p.planetCode() != AtmosphericFractionatorBlockEntity.PLANET_VACUUM || !p.channels().isEmpty()) {
+            var p = CryogenicGasPlantBlockEntity.resolveAtmosphereProfile(vacuumMoon, null, 70);
+            if (p.planetCode() != CryogenicGasPlantBlockEntity.PLANET_VACUUM || !p.channels().isEmpty()) {
                 context.fail("Expected vacuum fractionator profile on " + vacuumMoon.location());
                 return;
             }
