@@ -1796,12 +1796,16 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         this.entityData.set(THROTTLE, requestedThrottle);
 
         // Execute per-tick propulsion & Asparagus crossfeed drain
+        boolean enforceBipropellant = !dev.galacticraft.mod.content.rocket.physics.PropellantType.isEasySimplifiedMode(
+                dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty()
+        ) && activeStage.oxidizerCapacityDroplets() > 0L;
         ModularFlightPhysics.PropulsionTickResult propRes = ModularFlightPhysics.stepStagePropulsion(
                 activeStage,
                 ambientPa,
                 requestedThrottle,
                 isHotStaging,
-                this.ascentFuelMultiplier
+                this.ascentFuelMultiplier,
+                enforceBipropellant
         );
         graph = graph.withUpdatedStage(propRes.updatedStage());
         this.setAssemblyGraphFuelOnly(graph);
@@ -2082,7 +2086,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         }
 
         if (effectiveThrottle > 0.005F && hasRetroPropellant && activeStage != null) {
-            ModularFlightPhysics.PropulsionTickResult res = ModularFlightPhysics.stepStagePropulsion(activeStage, ambientPa, effectiveThrottle, false);
+            boolean enforceBipropellant = !dev.galacticraft.mod.content.rocket.physics.PropellantType.isEasySimplifiedMode(
+                    dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty()
+            ) && activeStage.oxidizerCapacityDroplets() > 0L;
+            ModularFlightPhysics.PropulsionTickResult res = ModularFlightPhysics.stepStagePropulsion(
+                    activeStage, ambientPa, effectiveThrottle, false, 1.0, enforceBipropellant);
             this.setAssemblyGraphFuelOnly(graph.withUpdatedStage(res.updatedStage()));
             this.entityData.set(THROTTLE, effectiveThrottle);
             this.entityData.set(CAMERA_SHAKE, effectiveThrottle * 0.28F);
@@ -2159,8 +2167,11 @@ public class ModularRocketFlightEntity extends Entity implements IgnoreShift {
         if (visualThrottle > 0.05F) {
             RocketStageNode activeStage = graph.activeStage();
             if (activeStage != null && activeStage.totalCurrentFuelDroplets() > 0L) {
+                boolean enforceBipropellant = !dev.galacticraft.mod.content.rocket.physics.PropellantType.isEasySimplifiedMode(
+                        dev.galacticraft.mod.difficulty.DifficultyProfileSavedData.get(serverLevel).getDifficulty()
+                ) && activeStage.oxidizerCapacityDroplets() > 0L;
                 ModularFlightPhysics.PropulsionTickResult res = ModularFlightPhysics.stepStagePropulsion(
-                        activeStage, ambientPa, visualThrottle * 0.25F, false);
+                        activeStage, ambientPa, visualThrottle * 0.25F, false, 1.0, enforceBipropellant);
                 this.setAssemblyGraphFuelOnly(graph.withUpdatedStage(res.updatedStage()));
             }
             this.entityData.set(THROTTLE, visualThrottle);

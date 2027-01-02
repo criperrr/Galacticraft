@@ -125,6 +125,26 @@ public record RocketAssemblyGraph(
         return sum;
     }
 
+    public long totalOxidizerCapacityDroplets() {
+        long sum = 0L;
+        for (RocketStageNode stage : this.stages) {
+            if (!stage.decoupled()) {
+                sum += stage.totalOxidizerCapacityDroplets();
+            }
+        }
+        return sum;
+    }
+
+    public long totalCurrentOxidizerDroplets() {
+        long sum = 0L;
+        for (RocketStageNode stage : this.stages) {
+            if (!stage.decoupled()) {
+                sum += stage.totalCurrentOxidizerDroplets();
+            }
+        }
+        return sum;
+    }
+
     public @NotNull RocketAssemblyGraph withoutStage(int stageIndex) {
         List<RocketStageNode> updated = new ArrayList<>(this.stages.size());
         for (RocketStageNode stage : this.stages) {

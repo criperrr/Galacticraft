@@ -25,18 +25,17 @@ package dev.galacticraft.mod.compat.jei;
 import dev.galacticraft.machinelib.api.menu.RecipeMachineMenu;
 import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.client.gui.screen.ingame.AeroRefurbishmentBenchScreen;
-import dev.galacticraft.mod.client.gui.screen.ingame.AtmosphericFractionatorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ChemicalLeachingPlantScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.CircuitFabricatorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.CompositeAutoclaveScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.CompressorScreen;
+import dev.galacticraft.mod.client.gui.screen.ingame.CryogenicGasPlantScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricArcFurnaceScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricCompressorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectricFurnaceScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.ElectrolyticSeparatorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.FoodCannerScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.FusionCellSynthesizerScreen;
-import dev.galacticraft.mod.client.gui.screen.ingame.GasCompressorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.Helium3FusionReactorScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.IsotopicCentrifugeScreen;
 import dev.galacticraft.mod.client.gui.screen.ingame.PartAssemblerScreen;
@@ -162,11 +161,10 @@ public class GCJEIPlugin implements IModPlugin {
         registration.addRecipeClickArea(ChemicalLeachingPlantScreen.class, 54, 97, 126, 10, GCJEIRecipeTypes.CHEMICAL_LEACHING);
         registration.addRecipeClickArea(CompositeAutoclaveScreen.class, 76, 96, 106, 10, GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE);
         registration.addRecipeClickArea(ElectrolyticSeparatorScreen.class, 66, 100, 78, 10, GCJEIRecipeTypes.ELECTROLYTIC);
-        registration.addRecipeClickArea(SabatierChemicalReactorScreen.class, 100, 97, 67, 16, GCJEIRecipeTypes.SABATIER);
-        registration.addRecipeClickArea(GasCompressorScreen.class, 58, 92, 106, 10, GCJEIRecipeTypes.GAS_PRESSURIZATION);
-        registration.addRecipeClickArea(RefineryScreen.class, 50, 20, 98, 68, GCJEIRecipeTypes.REFINING);
+        registration.addRecipeClickArea(SabatierChemicalReactorScreen.class, 66, 42, 106, 50, GCJEIRecipeTypes.SABATIER);
+        registration.addRecipeClickArea(RefineryScreen.class, 52, 20, 94, 88, GCJEIRecipeTypes.REFINING);
         registration.addRecipeClickArea(WaterPurifierScreen.class, 46, 98, 146, 12, GCJEIRecipeTypes.WATER_PURIFICATION);
-        registration.addRecipeClickArea(AtmosphericFractionatorScreen.class, 30, 105, 96, 8, GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION);
+        registration.addRecipeClickArea(CryogenicGasPlantScreen.class, 46, 20, 78, 58, GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION, GCJEIRecipeTypes.GAS_PRESSURIZATION);
         registration.addRecipeClickArea(PartAssemblerScreen.class, 143, 44, 28, 10, GCJEIRecipeTypes.PART_ASSEMBLER);
         registration.addRecipeClickArea(TelemetryAnalyzerScreen.class, 34, 98, 148, 12, GCJEIRecipeTypes.TELEMETRY_ANALYSIS);
         registration.addRecipeClickArea(AeroRefurbishmentBenchScreen.class, 34, 100, 148, 12, GCJEIRecipeTypes.AERO_REFURBISHMENT);
@@ -209,12 +207,12 @@ public class GCJEIPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMISTRY_CORE), GCJEIRecipeTypes.CHEMICAL_LEACHING);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.METALLURGY_CORE), GCJEIRecipeTypes.COMPOSITE_AUTOCLAVE);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ELECTROLYTIC_SEPARATOR), GCJEIRecipeTypes.ELECTROLYTIC);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.SABATIER_CHEMICAL_REACTOR), GCJEIRecipeTypes.SABATIER);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.GAS_COMPRESSOR), GCJEIRecipeTypes.GAS_PRESSURIZATION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMISTRY_CORE), GCJEIRecipeTypes.SABATIER);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMISTRY_CORE), GCJEIRecipeTypes.GAS_PRESSURIZATION);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.OXYGEN_COMPRESSOR), GCJEIRecipeTypes.GAS_PRESSURIZATION);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.REFINERY), GCJEIRecipeTypes.REFINING);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMISTRY_CORE), GCJEIRecipeTypes.REFINING);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.WATER_PURIFIER), GCJEIRecipeTypes.WATER_PURIFICATION);
-        registration.addRecipeCatalyst(new ItemStack(GCBlocks.ATMOSPHERIC_FRACTIONATOR), GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION);
+        registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHEMISTRY_CORE), GCJEIRecipeTypes.ATMOSPHERIC_FRACTIONATION);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.ROCKET_WORKBENCH), GCJEIRecipeTypes.PART_ASSEMBLER);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.TELEMETRY_ANALYZER), GCJEIRecipeTypes.TELEMETRY_ANALYSIS);
         registration.addRecipeCatalyst(new ItemStack(GCBlocks.CHASSIS_BENCH), GCJEIRecipeTypes.VEHICLE_FABRICATOR);
@@ -324,7 +322,7 @@ public class GCJEIPlugin implements IModPlugin {
         var specialCraftingRecipes = replaceSpecialCraftingRecipes(craftingRecipes, jeiHelpers);
         registration.addRecipes(RecipeTypes.CRAFTING, specialCraftingRecipes);
         registration.addIngredientInfo(
-                List.of(new ItemStack(GCBlocks.GAS_COMPRESSOR), new ItemStack(GCItems.EVA_RCS_TANK), new ItemStack(GCItems.NITROGEN_TANK)),
+                List.of(new ItemStack(GCBlocks.CHEMISTRY_CORE), new ItemStack(GCItems.EVA_RCS_TANK), new ItemStack(GCItems.NITROGEN_TANK)),
                 VanillaTypes.ITEM_STACK,
                 Component.translatable("jei.galacticraft.rcs_refill_info")
         );

@@ -142,6 +142,22 @@ public interface ModularPadHost {
 
     float getRocketFuelPercent();
 
+    default long getRocketFuelDroplets() {
+        return 0L;
+    }
+
+    default long getRocketFuelCapacityDroplets() {
+        return 0L;
+    }
+
+    default long getRocketOxidizerDroplets() {
+        return 0L;
+    }
+
+    default long getRocketOxidizerCapacityDroplets() {
+        return 0L;
+    }
+
     boolean startAutonomousLaunchSequence(
             int originFrequency,
             int destinationFrequency,

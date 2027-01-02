@@ -44,6 +44,16 @@ public class GCFluidTags {
     public static final TagKey<Fluid> MONOPROPELLANT_COMMON = commonTag("monopropellant");
     public static final TagKey<Fluid> LIQUID_XENON = galacticraftTag("liquid_xenon");
     public static final TagKey<Fluid> LIQUID_XENON_COMMON = commonTag("liquid_xenon");
+    public static final TagKey<Fluid> LIQUID_N2O4 = galacticraftTag("liquid_n2o4");
+    public static final TagKey<Fluid> LIQUID_N2O4_COMMON = commonTag("liquid_n2o4");
+    public static final TagKey<Fluid> LIQUID_NITROGEN = galacticraftTag("liquid_nitrogen");
+    public static final TagKey<Fluid> LIQUID_NITROGEN_COMMON = commonTag("liquid_nitrogen");
+    public static final TagKey<Fluid> LIQUID_HELIUM = galacticraftTag("liquid_helium");
+    public static final TagKey<Fluid> LIQUID_HELIUM_COMMON = commonTag("liquid_helium");
+    public static final TagKey<Fluid> LIQUID_ARGON = galacticraftTag("liquid_argon");
+    public static final TagKey<Fluid> LIQUID_ARGON_COMMON = commonTag("liquid_argon");
+    public static final TagKey<Fluid> LIQUID_KRYPTON = galacticraftTag("liquid_krypton");
+    public static final TagKey<Fluid> LIQUID_KRYPTON_COMMON = commonTag("liquid_krypton");
     public static final TagKey<Fluid> OXYGEN = galacticraftTag("oxygen");
     public static final TagKey<Fluid> NON_BREATHABLE = galacticraftTag("non_breathable");
     public static final TagKey<Fluid> FLUID_CANISTER_EXCLUSIONS = galacticraftTag("fluid_canister_exclusions");

@@ -831,7 +831,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.ENERGY_STORAGE_MODULE, "Energy Storage Module");
         this.block(GCBlocks.ELECTRIC_FURNACE, "Electric Furnace");
         this.block(GCBlocks.ELECTRIC_ARC_FURNACE, "Electric Arc Furnace");
-        this.block(GCBlocks.REFINERY, "Refinery");
+        this.block(GCBlocks.REFINERY, "Distillation Refinery");
         this.block(GCBlocks.REGOLITH_THERMAL_DESORBER, "Regolith Thermal Desorber");
         this.block(GCBlocks.ISOTOPIC_CENTRIFUGE, "Isotopic Centrifuge");
         this.block(GCBlocks.HELIUM3_FUSION_REACTOR, "Helium-3 Fusion Reactor");
@@ -845,7 +845,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.WATER_TANK, "Modular Water Tank");
         this.block(GCBlocks.BEAM_RECEIVER, "Optical Beam Transceiver");
         this.block(GCBlocks.BEAM_REFLECTOR, "Optical Beam Reflector");
-        this.block(GCBlocks.ATMOSPHERIC_FRACTIONATOR, "Atmospheric Fractionator");
+        this.block(GCBlocks.CRYOGENIC_GAS_PLANT, "Cryogenic Gas Plant");
         this.block(GCBlocks.SABATIER_CHEMICAL_REACTOR, "Sabatier Chemical Reactor");
         this.block(GCBlocks.AERO_REFURBISHMENT_BENCH, "Aerospace Refurbishment Bench");
         this.block(GCBlocks.RESEARCH_WORKBENCH, "Research & Prototyping Workbench");
@@ -867,7 +867,6 @@ public class GCTranslationProvider extends TranslationProvider {
         this.block(GCBlocks.DOCKING_PORT, "Orbital Docking Port");
         this.block(GCBlocks.OXYGEN_DECOMPRESSOR, "Oxygen Decompressor");
         this.block(GCBlocks.OXYGEN_COMPRESSOR, "Oxygen Compressor");
-        this.block(GCBlocks.GAS_COMPRESSOR, "Gas Compressor");
         this.block(GCBlocks.OXYGEN_STORAGE_MODULE, "Oxygen Storage Module");
         this.block(GCBlocks.FUEL_LOADER, "Fuel Loader");
         this.block(GCBlocks.CARGO_LOADER, "Cargo Loader");
@@ -1107,6 +1106,14 @@ public class GCTranslationProvider extends TranslationProvider {
         this.item(GCItems.LIQUID_METHANE_BUCKET, "Liquid Methane Bucket");
         this.item(GCItems.MONOPROPELLANT_BUCKET, "Monopropellant Bucket");
         this.item(GCItems.LIQUID_XENON_BUCKET, "Liquid Xenon Bucket");
+        this.item(GCItems.LIQUID_N2O4_BUCKET, "Dinitrogen Tetroxide (N2O4) Bucket");
+        this.item(GCItems.LIQUID_NITROGEN_BUCKET, "Liquid Nitrogen (LN2) Bucket");
+        this.item(GCItems.LIQUID_HELIUM_BUCKET, "Liquid Helium (LHe) Bucket");
+        this.item(GCItems.LIQUID_ARGON_BUCKET, "Liquid Argon (LAr) Bucket");
+        this.item(GCItems.LIQUID_KRYPTON_BUCKET, "Liquid Krypton (LKr) Bucket");
+        this.item(GCItems.SULFUR, "Sulfur");
+        this.item(GCItems.POLYMER_RESIN, "Polymer Resin");
+        this.item(GCItems.SRB_PROPELLANT_GRAIN, "SRB Composite Propellant Grain");
 
         // GALACTICRAFT INVENTORY
         this.item(GCItems.PARACHUTE, "Parachute");
@@ -1742,7 +1749,7 @@ public class GCTranslationProvider extends TranslationProvider {
         this.blockDesc(GCBlocks.OXYGEN_COLLECTOR, "Collects oxygen from nearby crops and trees.");
         this.blockDesc(GCBlocks.OXYGEN_DETECTOR, "Will emit a redstone signal when surrounded by oxygen.");
         this.blockDesc(GCBlocks.OXYGEN_COMPRESSOR, "Fills oxygen tanks.");
-        this.blockDesc(GCBlocks.GAS_COMPRESSOR, "Universal pressurized gas compressor. Accepts any gas via pipes or gas canisters and fills compatible tanks (O2, N2, EVA RCS, and future gas cylinders).");
+        this.blockDesc(GCBlocks.CRYOGENIC_GAS_PLANT, "3x2x2 Cryogenic Gas Plant. Extracts planetary atmospheres, liquefies gases into cryogenic rocket propellants & coolants (LOX, LH2, LCH4, LN2, LHe, LAr, LKr, LXe, N2O4), and fills pressurized gas tanks.");
         this.blockDesc(GCBlocks.OXYGEN_SEALER, "Fills an airtight room with oxygen to make it breathable.");
         this.blockDesc(GCBlocks.GRAVITY_NORMALIZER, "Generates an adjustable artificial gravity field (0.16g-2.00g) in Approximate Radius or Sealed Room mode with radius inversely proportional to gravity strength.");
         this.blockDesc(GCBlocks.STATION_CONTROLLER, "Orbital station command terminal for telemetry (orbit time, power, oxygen), station naming, team permissions, and public/private visibility.");
@@ -3384,6 +3391,72 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("manual.galacticraft.entry.rolling_press.tip1", "Click the upper Die Selector directly in 3D or inside the GUI to switch between Sheet, Plate, and Profile.");
         this.add("manual.galacticraft.entry.rolling_press.recipe", "Industrial Rolling Press");
         this.add("manual.galacticraft.entry.rolling_press.recipe_cap", "Craft early in T1-T2 to roll formulated Arc Furnace ingots 1:1.");
+
+        // Phase 2B: Propellant Chemistry, Fluids, Sub-zones & Chemical Multiblocks
+        this.block(GCBlocks.LIQUID_N2O4, "Dinitrogen Tetroxide (N2O4)");
+        this.block(GCBlocks.LIQUID_NITROGEN, "Liquid Nitrogen (LN2)");
+        this.block(GCBlocks.LIQUID_HELIUM, "Liquid Helium (LHe)");
+        this.block(GCBlocks.LIQUID_ARGON, "Liquid Argon (LAr)");
+        this.block(GCBlocks.LIQUID_KRYPTON, "Liquid Krypton (LKr)");
+
+        this.add("subzone.galacticraft.refinery.column", "Glass Distillation Column");
+        this.add("subzone.galacticraft.refinery.column.hint", "Right-click with buckets to fill Crude Oil or extract RP-1");
+        this.add("subzone.galacticraft.refinery.valve", "Cut-Off Valve");
+        this.add("subzone.galacticraft.refinery.valve.hint", "Click to open or close distillation flow");
+        this.add("subzone.galacticraft.refinery.byproduct", "Byproduct Tray (Sulfur / Polymer)");
+        this.add("subzone.galacticraft.refinery.byproduct.hint", "Click to collect byproduct or cycle Sulfur / Polymer cut");
+        this.add("subzone.galacticraft.refinery.panel", "Distillation Console");
+        this.add("subzone.galacticraft.refinery.panel.hint", "Click to open Distillation Refinery GUI");
+
+        this.add("subzone.galacticraft.electrolytic_separator.cells", "Dual Electrolysis Glass Cells");
+        this.add("subzone.galacticraft.electrolytic_separator.cells.hint", "Right-click with Water or empty buckets for direct transfer");
+        this.add("subzone.galacticraft.electrolytic_separator.switch", "Current & Phase Switch");
+        this.add("subzone.galacticraft.electrolytic_separator.switch.hint", "Click to toggle current; Shift-click to toggle Cryo/Gas phase");
+        this.add("subzone.galacticraft.electrolytic_separator.panel", "Electrolysis Panel");
+        this.add("subzone.galacticraft.electrolytic_separator.panel.hint", "Click to open Electrolytic Separator GUI");
+
+        this.add("subzone.galacticraft.cryogenic_gas_plant.turbine", "Atmospheric Intake Turbine");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.turbine.hint", "Draws planetary atmosphere in Extract mode");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.mode_lever", "Mode Selector Lever");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.mode_lever.hint", "Click to switch Extract Atmosphere / Liquefy Gas");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.cryo_tanks", "Cryogenic Sight Dewars");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.cryo_tanks.hint", "Right-click with buckets or canisters to fill/extract");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.purge_valve", "Gas Purge Valve");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.purge_valve.hint", "Click to vent residual gas from the intake buffer");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.panel", "Cryogenic Control Console");
+        this.add("subzone.galacticraft.cryogenic_gas_plant.panel.hint", "Click to open Cryogenic Gas Plant GUI");
+
+        this.add("subzone.galacticraft.sabatier.vessel", "Catalytic Reactor Vessel");
+        this.add("subzone.galacticraft.sabatier.vessel.hint", "Right-click with buckets/canisters for direct fluid transfer");
+        this.add("subzone.galacticraft.sabatier.catalyst", "Catalyst Bed (Nb / Pd)");
+        this.add("subzone.galacticraft.sabatier.catalyst.hint", "Click with Niobium or Palladium ingot to load catalyst");
+        this.add("subzone.galacticraft.sabatier.valves", "Reagent Manifold Valves");
+        this.add("subzone.galacticraft.sabatier.valves.hint", "Feeds dual reagent streams into the catalytic chamber");
+        this.add("subzone.galacticraft.sabatier.button", "Reaction Switch");
+        this.add("subzone.galacticraft.sabatier.button.hint", "Click to start or halt catalytic synthesis");
+        this.add("subzone.galacticraft.sabatier.panel", "Sabatier Control Panel");
+        this.add("subzone.galacticraft.sabatier.panel.hint", "Click to open Sabatier Reactor GUI");
+
+        this.add("manual.galacticraft.entry.refinery_3d.title", "Distillation Refinery (2x3x2)");
+        this.add("manual.galacticraft.entry.refinery_3d.mb_title", "Distillation Refinery 2x3x2");
+        this.add("manual.galacticraft.entry.refinery_3d.caption", "Tall 2x3x2 distillation column anchored on a Chemistry Core. Converts Crude Oil into RP-1 Fuel plus Sulfur or Polymer Resin.");
+        this.add("manual.galacticraft.entry.refinery_3d.h1", "Fractional Distillation & Petrochemical Cuts");
+        this.add("manual.galacticraft.entry.refinery_3d.body1", "Feed Crude Oil via Port #1 or right-click directly with oil buckets. Produces RP-1 Rocket Fuel plus solid Sulfur or Polymer Resin byproducts for SRB grains and SOFI cryo insulation.");
+        this.add("manual.galacticraft.entry.refinery_3d.tip1", "Click the Byproduct Tray or GUI Cut button to switch between Sulfur and Polymer Resin output.");
+
+        this.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.title", "Cryogenic Gas Plant (3x2x2)");
+        this.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.mb_title", "Cryogenic Gas Plant 3x2x2");
+        this.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.caption", "3x2x2 Chemistry Core multiblock uniting atmospheric harvesting, cryogenic liquefaction, and high-pressure gas tank compression.");
+        this.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.h1", "Dual Mode: Extract Atmosphere & Liquefy Gas");
+        this.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.body1", "In Atmosphere Mode, extracts real planetary gas fractions (CO2 on Mars, CH4 on Titan, He-3 & Xe on Gas Giants). Flip the Mode Lever to Liquefy Gas to condense LOX, LH2, LCH4, LN2, LHe, LAr, LKr, LXe, and N2O4.");
+        this.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.tip1", "Place Oxygen, Nitrogen, or EVA RCS tanks in the Tank Fill slot to pressurize them directly from the intake gas buffer.");
+
+        this.add("manual.galacticraft.entry.sabatier_reactor_3d.title", "Sabatier Chemical Reactor (3x2x2)");
+        this.add("manual.galacticraft.entry.sabatier_reactor_3d.mb_title", "Sabatier Chemical Reactor 3x2x2");
+        this.add("manual.galacticraft.entry.sabatier_reactor_3d.caption", "3x2x2 Chemistry Core catalytic reactor for ISRU Methalox, Hydrazine, N2O4 oxidizer, Sulfuric Acid, and SRB solid propellant grains.");
+        this.add("manual.galacticraft.entry.sabatier_reactor_3d.h1", "Catalytic Synthesis & Solid SRB Grains");
+        this.add("manual.galacticraft.entry.sabatier_reactor_3d.body1", "Load a non-consumed Niobium (1.0x) or Palladium (1.5x) ingot into the Catalyst Bed. Synthesizes LCH4, N2H4, N2O4, H2SO4, or casts SRB Composite Propellant Grains from Sulfur/Polymer Resin + LOX/N2O4.");
+        this.add("manual.galacticraft.entry.sabatier_reactor_3d.tip1", "Right-click the physical Catalyst Bed on the front vessel with a Niobium or Palladium ingot to swap catalysts without opening the GUI.");
     }
 
     protected void decorationSet(DecorationSet decoSet, String translation) {

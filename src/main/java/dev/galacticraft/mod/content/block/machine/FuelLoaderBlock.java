@@ -27,10 +27,13 @@ import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
 import dev.galacticraft.mod.api.block.MultiBlockBase;
 import dev.galacticraft.mod.content.block.entity.machine.FuelLoaderBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialFluidBucketHelper;
 import dev.galacticraft.mod.content.block.special.launchpad.AbstractLaunchPad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -46,6 +49,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
@@ -136,8 +140,42 @@ public class FuelLoaderBlock extends MachineBlock implements MultiBlockBase {
     }
 
     @Override
+    protected @NotNull ItemInteractionResult useItemOn(
+            @NotNull ItemStack stack,
+            @NotNull BlockState state,
+            @NotNull Level level,
+            @NotNull BlockPos pos,
+            @NotNull Player player,
+            @NotNull InteractionHand hand,
+            @NotNull BlockHitResult hit
+    ) {
+        if (level.getBlockEntity(pos) instanceof FuelLoaderBlockEntity be) {
+            if (IndustrialFluidBucketHelper.tryInteract(level, pos, player, hand, be.fluidStorage(), () -> {
+                be.setChanged();
+                level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+            })) {
+                return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            }
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    @Override
     public InteractionResult multiBlockUseWithoutItem(BlockState baseState, Level level, BlockPos basePos, Player player) {
         return this.useWithoutItem(baseState, level, basePos, player, null);
+    }
+
+    @Override
+    public ItemInteractionResult multiBlockUseItemOn(
+            ItemStack stack,
+            BlockState baseState,
+            Level level,
+            BlockPos basePos,
+            Player player,
+            InteractionHand hand,
+            BlockHitResult hit
+    ) {
+        return this.useItemOn(stack, baseState, level, basePos, player, hand, hit);
     }
 
     @Override

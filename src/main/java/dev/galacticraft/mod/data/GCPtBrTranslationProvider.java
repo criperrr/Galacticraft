@@ -803,8 +803,8 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add(GCItems.NITROGEN_TANK, "Tanque Auxiliar de Nitrogênio (N2)");
         builder.add("tooltip.galacticraft.nitrogen_tank.amount", "Nitrogênio (N2): %s (%s/%s bar)");
         builder.add("tooltip.galacticraft.nitrogen_tank.usage", "Equipe nos Acessórios (slots 4-7) junto ao EVA RCS como reserva extra de N2 (100% Isp)");
-        builder.add(GCBlocks.GAS_COMPRESSOR, "Compressor de Gás");
-        builder.add(GCBlocks.GAS_COMPRESSOR.getDescriptionId() + ".description", "Compressor universal de gases pressurizados. Aceita qualquer gás por tubulação ou canisters e abastece tanques compatíveis (O2, N2, EVA RCS e futuros cilindros).");
+        builder.add(GCBlocks.CRYOGENIC_GAS_PLANT, "Planta Criogênica de Gases");
+        builder.add(GCBlocks.CRYOGENIC_GAS_PLANT.getDescriptionId() + ".description", "Multibloco 3x2x2 que extrai atmosferas planetárias, liquefaça gases em propelentes/refrigerantes criogênicos (LOX, LH2, LCH4, LN2, LHe, LAr, LKr, LXe, N2O4) e pressuriza tanques de gás.");
         builder.add(Translations.MachineStatus.COMPRESSING_GAS, "Comprimindo Gás");
         builder.add(Translations.MachineStatus.NOT_ENOUGH_GAS, "Gás Insuficiente");
         builder.add(Translations.MachineStatus.MISSING_GAS_TANK, "Sem Tanque de Gás");
@@ -972,7 +972,7 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("block.galacticraft.food_canner", "Enlatadora de Alimentos");
         builder.add("block.galacticraft.rocket_workbench", "Montador de Foguetes");
         builder.add("block.galacticraft.coal_generator", "Gerador a Carvão");
-        builder.add("block.galacticraft.refinery", "Refinaria de Combustível");
+        builder.add("block.galacticraft.refinery", "Refinaria de Destilação");
         builder.add("block.galacticraft.water_purifier", "Purificador de Água");
         builder.add("block.galacticraft.oxygen_compressor", "Compressor de Oxigênio");
         builder.add("block.galacticraft.regolith_thermal_desorber", "Dessorvedor Térmico de Regolito");
@@ -983,7 +983,6 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("block.galacticraft.composite_autoclave", "Autoclave de Compósitos");
         builder.add("block.galacticraft.electrolytic_separator", "Separador Eletrolítico");
         builder.add("block.galacticraft.sabatier_chemical_reactor", "Reator Químico Sabatier");
-        builder.add("block.galacticraft.atmospheric_fractionator", "Fracionador Atmosférico");
         builder.add("block.galacticraft.telemetry_analyzer", "Analisador de Telemetria");
         builder.add("block.galacticraft.aero_refurbishment_bench", "Bancada de Recondicionamento");
         builder.add("block.galacticraft.zero_g_research_chamber", "Câmara de Pesquisa 0G");
@@ -1368,6 +1367,80 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("manual.galacticraft.entry.rolling_press.tip1", "Clique no Seletor de Molde direto no 3D ou na GUI para alternar entre Chapa, Placa e Perfil.");
         builder.add("manual.galacticraft.entry.rolling_press.recipe", "Prensa / Laminadora Industrial");
         builder.add("manual.galacticraft.entry.rolling_press.recipe_cap", "Fabrique cedo em T1-T2 para laminar lingotes formulados do Forno de Arco 1:1.");
+
+        // Fase 2B: Química Real de Propelentes, Fluidos, Sub-zonas e Multiblocos Químicos
+        builder.add(GCBlocks.LIQUID_N2O4, "Tetróxido de Dinitrogênio (N2O4)");
+        builder.add(GCBlocks.LIQUID_NITROGEN, "Nitrogênio Líquido (LN2)");
+        builder.add(GCBlocks.LIQUID_HELIUM, "Hélio Líquido (LHe)");
+        builder.add(GCBlocks.LIQUID_ARGON, "Argônio Líquido (LAr)");
+        builder.add(GCBlocks.LIQUID_KRYPTON, "Criptônio Líquido (LKr)");
+        builder.add(GCItems.LIQUID_N2O4_BUCKET, "Balde de Tetróxido de Dinitrogênio (N2O4)");
+        builder.add(GCItems.LIQUID_NITROGEN_BUCKET, "Balde de Nitrogênio Líquido (LN2)");
+        builder.add(GCItems.LIQUID_HELIUM_BUCKET, "Balde de Hélio Líquido (LHe)");
+        builder.add(GCItems.LIQUID_ARGON_BUCKET, "Balde de Argônio Líquido (LAr)");
+        builder.add(GCItems.LIQUID_KRYPTON_BUCKET, "Balde de Criptônio Líquido (LKr)");
+        builder.add(GCItems.SULFUR, "Enxofre");
+        builder.add(GCItems.POLYMER_RESIN, "Resina Polimérica");
+        builder.add(GCItems.SRB_PROPELLANT_GRAIN, "Grão Compósito SRB");
+
+        builder.add("subzone.galacticraft.refinery.column", "Coluna de Destilação em Vidro");
+        builder.add("subzone.galacticraft.refinery.column.hint", "Clique direito com baldes para abastecer Petróleo ou extrair RP-1");
+        builder.add("subzone.galacticraft.refinery.valve", "Válvula de Corte");
+        builder.add("subzone.galacticraft.refinery.valve.hint", "Clique para abrir ou fechar o fluxo de destilação");
+        builder.add("subzone.galacticraft.refinery.byproduct", "Bandeja de Subproduto (Enxofre / Polímero)");
+        builder.add("subzone.galacticraft.refinery.byproduct.hint", "Clique para coletar subproduto ou alternar corte Enxofre / Polímero");
+        builder.add("subzone.galacticraft.refinery.panel", "Painel da Refinaria");
+        builder.add("subzone.galacticraft.refinery.panel.hint", "Clique para abrir a GUI da Refinaria de Destilação");
+
+        builder.add("subzone.galacticraft.electrolytic_separator.cells", "Câmaras Duplas de Eletrólise");
+        builder.add("subzone.galacticraft.electrolytic_separator.cells.hint", "Clique direito com baldes de Água ou vazios para transferência direta");
+        builder.add("subzone.galacticraft.electrolytic_separator.switch", "Chave de Corrente e Fase");
+        builder.add("subzone.galacticraft.electrolytic_separator.switch.hint", "Clique para ligar/desligar; Shift+Clique para alternar fase Cryo/Gás");
+        builder.add("subzone.galacticraft.electrolytic_separator.panel", "Painel do Separador");
+        builder.add("subzone.galacticraft.electrolytic_separator.panel.hint", "Clique para abrir a GUI do Separador Eletrolítico");
+
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.turbine", "Turbina de Admissão Atmosférica");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.turbine.hint", "Captura atmosfera real do planeta no modo Extração");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.mode_lever", "Alavanca Seletora de Modo");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.mode_lever.hint", "Clique para alternar Extrair Atmosfera / Liquefazer Gás");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.cryo_tanks", "Tanques Criogênicos com Visor");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.cryo_tanks.hint", "Clique direito com baldes ou canisters para transferir fluido");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.purge_valve", "Válvula de Purga");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.purge_valve.hint", "Clique para purgar o gás residual da câmara de entrada");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.panel", "Console Criogênico");
+        builder.add("subzone.galacticraft.cryogenic_gas_plant.panel.hint", "Clique para abrir a GUI da Planta Criogênica de Gases");
+
+        builder.add("subzone.galacticraft.sabatier.vessel", "Vaso Reator Catalítico");
+        builder.add("subzone.galacticraft.sabatier.vessel.hint", "Clique direito com baldes ou canisters para transferir reagentes");
+        builder.add("subzone.galacticraft.sabatier.catalyst", "Leito Catalisador (Nb / Pd)");
+        builder.add("subzone.galacticraft.sabatier.catalyst.hint", "Clique segurando Nióbio ou Paládio para instalar catalisador");
+        builder.add("subzone.galacticraft.sabatier.valves", "Válvulas de Reagentes");
+        builder.add("subzone.galacticraft.sabatier.valves.hint", "Alimenta os reagentes A/B na câmara catalítica");
+        builder.add("subzone.galacticraft.sabatier.button", "Botão de Reação");
+        builder.add("subzone.galacticraft.sabatier.button.hint", "Clique para iniciar ou pausar a síntese catalítica");
+        builder.add("subzone.galacticraft.sabatier.panel", "Painel do Reator Sabatier");
+        builder.add("subzone.galacticraft.sabatier.panel.hint", "Clique para abrir a GUI do Reator Químico Sabatier");
+
+        builder.add("manual.galacticraft.entry.refinery_3d.title", "Refinaria de Destilação (2x3x2)");
+        builder.add("manual.galacticraft.entry.refinery_3d.mb_title", "Refinaria de Destilação 2x3x2");
+        builder.add("manual.galacticraft.entry.refinery_3d.caption", "Torre de destilação 2x3x2 montada no Núcleo de Química. Converte Petróleo em RP-1 e Enxofre ou Resina Polimérica.");
+        builder.add("manual.galacticraft.entry.refinery_3d.h1", "Destilação Fracionada e Cortes Petroquímicos");
+        builder.add("manual.galacticraft.entry.refinery_3d.body1", "Abasteça Petróleo pela Porta #1 ou clique direito diretamente com baldes. Gera RP-1 e subprodutos sólidos (Enxofre ou Resina Polimérica) para grãos SRB e isolamento SOFI.");
+        builder.add("manual.galacticraft.entry.refinery_3d.tip1", "Clique na Bandeja de Subproduto ou no botão de corte da GUI para alternar entre Enxofre e Resina Polimérica.");
+
+        builder.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.title", "Planta Criogênica de Gases (3x2x2)");
+        builder.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.mb_title", "Planta Criogênica de Gases 3x2x2");
+        builder.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.caption", "Multibloco 3x2x2 no Núcleo de Química que funde extração atmosférica, liquefação criogênica e compressão de tanques de gás.");
+        builder.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.h1", "Modo Duplo: Extrair Atmosfera e Liquefazer Gás");
+        builder.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.body1", "No modo Atmosfera extrai frações reais do planeta (CO2 em Marte, CH4 em Titã, He-3 e Xe nos Gigantes). Acione a Alavanca para Liquefazer Gás em LOX, LH2, LCH4, LN2, LHe, LAr, LKr, LXe e N2O4.");
+        builder.add("manual.galacticraft.entry.cryogenic_gas_plant_3d.tip1", "Coloque tanques de O2, Nitrogênio ou EVA RCS no slot de compressão para pressurizá-los direto do buffer de entrada.");
+
+        builder.add("manual.galacticraft.entry.sabatier_reactor_3d.title", "Reator Químico Sabatier (3x2x2)");
+        builder.add("manual.galacticraft.entry.sabatier_reactor_3d.mb_title", "Reator Químico Sabatier 3x2x2");
+        builder.add("manual.galacticraft.entry.sabatier_reactor_3d.caption", "Reator catalítico 3x2x2 no Núcleo de Química para síntese ISRU de Methalox, Hidrazina, oxidante N2O4, Ácido Sulfúrico e grãos SRB.");
+        builder.add("manual.galacticraft.entry.sabatier_reactor_3d.h1", "Síntese Catalítica e Grãos Sólidos SRB");
+        builder.add("manual.galacticraft.entry.sabatier_reactor_3d.body1", "Insira um lingote não consumido de Nióbio (1.0x) ou Paládio (1.5x) no Leito Catalisador. Sintetiza LCH4, N2H4, N2O4, H2SO4 ou molda Grãos Compósitos SRB com Enxofre/Resina + LOX/N2O4.");
+        builder.add("manual.galacticraft.entry.sabatier_reactor_3d.tip1", "Clique direito direto no Leito Catalisador 3D segurando Nióbio ou Paládio para trocar o catalisador sem abrir a GUI.");
 
         // 100% pt_br parity backfill for all remaining Galacticraft 5 keys
         GCPtBrBackfillTranslations.addAll(builder);

@@ -33,6 +33,8 @@ import org.jetbrains.annotations.NotNull;
 public class FuelLoaderMenu extends MachineMenu<FuelLoaderBlockEntity> {
     public long rocketAmount;
     public long rocketCapacity;
+    public long rocketOxidizerAmount;
+    public long rocketOxidizerCapacity;
     public BlockPos connectionPos = BlockPos.ZERO;
     private int progress;
 
@@ -48,8 +50,10 @@ public class FuelLoaderMenu extends MachineMenu<FuelLoaderBlockEntity> {
     public void registerData(@NotNull MenuData data) {
         super.registerData(data);
         data.register(BlockPos.STREAM_CODEC, this.be::getConnectionPos, p -> this.connectionPos = p);
-        data.registerLong(() -> this.be.linkedRocket == null ? 0 : this.be.linkedRocket.getFuelTankAmount(), l -> this.rocketAmount = l);
-        data.registerLong(() -> this.be.linkedRocket == null ? 0 : this.be.linkedRocket.getFuelTankCapacity(), l -> this.rocketCapacity = l);
+        data.registerLong(this.be::getConnectedRocketFuelAmount, l -> this.rocketAmount = l);
+        data.registerLong(this.be::getConnectedRocketFuelCapacity, l -> this.rocketCapacity = l);
+        data.registerLong(this.be::getConnectedRocketOxidizerAmount, l -> this.rocketOxidizerAmount = l);
+        data.registerLong(this.be::getConnectedRocketOxidizerCapacity, l -> this.rocketOxidizerCapacity = l);
         data.registerInt(this.be::getProgress, this::setProgress);
     }
 

@@ -88,6 +88,36 @@ public class GCFluidTagProvider extends FabricTagProvider.FluidTagProvider {
         this.getOrCreateTagBuilder(GCFluidTags.LIQUID_XENON_COMMON)
                 .addTag(GCFluidTags.LIQUID_XENON);
 
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_N2O4)
+                .add(GCFluids.LIQUID_N2O4)
+                .add(GCFluids.FLOWING_LIQUID_N2O4);
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_N2O4_COMMON)
+                .addTag(GCFluidTags.LIQUID_N2O4);
+
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_NITROGEN)
+                .add(GCFluids.LIQUID_NITROGEN)
+                .add(GCFluids.FLOWING_LIQUID_NITROGEN);
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_NITROGEN_COMMON)
+                .addTag(GCFluidTags.LIQUID_NITROGEN);
+
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_HELIUM)
+                .add(GCFluids.LIQUID_HELIUM)
+                .add(GCFluids.FLOWING_LIQUID_HELIUM);
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_HELIUM_COMMON)
+                .addTag(GCFluidTags.LIQUID_HELIUM);
+
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_ARGON)
+                .add(GCFluids.LIQUID_ARGON)
+                .add(GCFluids.FLOWING_LIQUID_ARGON);
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_ARGON_COMMON)
+                .addTag(GCFluidTags.LIQUID_ARGON);
+
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_KRYPTON)
+                .add(GCFluids.LIQUID_KRYPTON)
+                .add(GCFluids.FLOWING_LIQUID_KRYPTON);
+        this.getOrCreateTagBuilder(GCFluidTags.LIQUID_KRYPTON_COMMON)
+                .addTag(GCFluidTags.LIQUID_KRYPTON);
+
         this.getOrCreateTagBuilder(GCFluidTags.NON_BREATHABLE)
                 .addTag(GCFluidTags.OIL)
                 .addTag(GCFluidTags.FUEL)
@@ -98,6 +128,11 @@ public class GCFluidTagProvider extends FabricTagProvider.FluidTagProvider {
                 .addTag(GCFluidTags.LIQUID_METHANE)
                 .addTag(GCFluidTags.MONOPROPELLANT)
                 .addTag(GCFluidTags.LIQUID_XENON)
+                .addTag(GCFluidTags.LIQUID_N2O4)
+                .addTag(GCFluidTags.LIQUID_NITROGEN)
+                .addTag(GCFluidTags.LIQUID_HELIUM)
+                .addTag(GCFluidTags.LIQUID_ARGON)
+                .addTag(GCFluidTags.LIQUID_KRYPTON)
                 .addOptionalTag(FluidTags.WATER);
 
         // Add fluids here so they can't be inserted into the Fluid Canister

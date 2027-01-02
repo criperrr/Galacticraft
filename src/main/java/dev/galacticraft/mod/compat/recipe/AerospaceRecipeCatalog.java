@@ -28,7 +28,7 @@ import dev.galacticraft.mod.Constant;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.block.entity.machine.AeroRefurbishmentBenchBlockEntity;
-import dev.galacticraft.mod.content.block.entity.machine.AtmosphericFractionatorBlockEntity;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.WaterPurifierBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity;
@@ -135,11 +135,11 @@ public final class AerospaceRecipeCatalog {
                 case CHEMICAL_LEACHING -> GCBlocks.CHEMISTRY_CORE;
                 case COMPOSITE_AUTOCLAVE -> GCBlocks.METALLURGY_CORE;
                 case ELECTROLYTIC -> GCBlocks.ELECTROLYTIC_SEPARATOR;
-                case SABATIER -> GCBlocks.SABATIER_CHEMICAL_REACTOR;
-                case GAS_PRESSURIZATION -> GCBlocks.GAS_COMPRESSOR;
-                case REFINING -> GCBlocks.REFINERY;
+                case SABATIER -> GCBlocks.CHEMISTRY_CORE;
+                case GAS_PRESSURIZATION -> GCBlocks.CHEMISTRY_CORE;
+                case REFINING -> GCBlocks.CHEMISTRY_CORE;
                 case WATER_PURIFICATION -> GCBlocks.WATER_PURIFIER;
-                case ATMOSPHERIC_FRACTIONATION -> GCBlocks.ATMOSPHERIC_FRACTIONATOR;
+                case ATMOSPHERIC_FRACTIONATION -> GCBlocks.CHEMISTRY_CORE;
                 case PART_ASSEMBLER -> GCBlocks.ROCKET_WORKBENCH;
                 case TELEMETRY_ANALYSIS -> GCBlocks.TELEMETRY_ANALYZER;
                 case VEHICLE_FABRICATOR -> GCBlocks.CHASSIS_BENCH;
@@ -697,11 +697,11 @@ public final class AerospaceRecipeCatalog {
 
         List<ProcessEntry> entries = new ArrayList<>(targets.size());
         for (PlanetTarget target : targets) {
-            AtmosphericFractionatorBlockEntity.AtmosphereProfile profile =
-                    AtmosphericFractionatorBlockEntity.resolveAtmosphereProfile(target.dim(), null);
+            CryogenicGasPlantBlockEntity.AtmosphereProfile profile =
+                    CryogenicGasPlantBlockEntity.resolveAtmosphereProfile(target.dim(), null);
             List<FluidAmount> outputs = new ArrayList<>(4);
-            for (AtmosphericFractionatorBlockEntity.GasChannel ch : profile.channels()) {
-                long mb = Math.max(1L, ch.droplets() / FluidUtil.MILLIBUCKET);
+            for (CryogenicGasPlantBlockEntity.GasChannel ch : profile.channels()) {
+                long mb = Math.max(1L, ch.mbPerCycle());
                 outputs.add(new FluidAmount(ch.fluid(), mb));
             }
             if (outputs.isEmpty()) {
@@ -718,7 +718,7 @@ public final class AerospaceRecipeCatalog {
                     List.of(),
                     List.of(),
                     outputs,
-                    AtmosphericFractionatorBlockEntity.CYCLE_TICKS,
+                    CryogenicGasPlantBlockEntity.CYCLE_TICKS,
                     Component.translatable("ui.galacticraft.recipe.atmo_footer", bodyName, atmText),
                     List.of(bodyName),
                     0,

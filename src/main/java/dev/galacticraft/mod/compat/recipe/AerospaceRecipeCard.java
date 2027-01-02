@@ -681,7 +681,7 @@ public final class AerospaceRecipeCard {
             }
             case ATMOSPHERIC_FRACTIONATION -> {
                 drawCapacitor(graphics, x + 6, y + 22, 10, 58, 0.82F, anim);
-                drawHardwareOled(graphics, x + 22, y + 20, 96, 76, GCGuiSprites.ATMO_FRACTIONATOR, 92, 64, 106, 74, accent, prog, accent);
+                drawHardwareOled(graphics, x + 22, y + 20, 96, 76, GCGuiSprites.OXYGEN_COMPRESSOR, 92, 64, 106, 74, accent, prog, accent);
             }
             case PART_ASSEMBLER -> {
                 drawFlowH(graphics, x + 87, y + 52, 16, accent, anim);

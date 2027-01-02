@@ -125,11 +125,10 @@ public final class MachineMaintenanceRegistry {
         register(GCBlocks.REFINERY, fluidChemSpec);
         register(GCBlocks.ELECTROLYTIC_SEPARATOR, fluidChemSpec);
         register(GCBlocks.SABATIER_CHEMICAL_REACTOR, fluidChemSpec);
-        register(GCBlocks.ATMOSPHERIC_FRACTIONATOR, fluidChemSpec);
+        register(GCBlocks.CRYOGENIC_GAS_PLANT, fluidChemSpec);
         register(GCBlocks.CHEMICAL_LEACHING_PLANT, fluidChemSpec);
         register(GCBlocks.ISOTOPIC_CENTRIFUGE, fluidChemSpec);
         register(GCBlocks.FUEL_LOADER, fluidChemSpec);
-        register(GCBlocks.GAS_COMPRESSOR, fluidChemSpec);
 
         // 5. Compressors & Fabrication (1x BASIC_WAFER in NORMAL; 2x ACTUATOR_MODULE + 1x BASIC_WAFER in HARDCORE)
         MachineMaintenanceSpec fabricatorSpec = new MachineMaintenanceSpec(

@@ -552,6 +552,21 @@ public final class RocketAssemblyGraphBuilder {
             @Nullable Map<String, Long> boosterCurrentFuel,
             @NotNull CrossfeedMode defaultRadialCrossfeed
     ) {
+        return buildFromPad(padCenter, entities, platformSize, blueprint,
+                stageCurrentFuel, boosterCurrentFuel, null, null, defaultRadialCrossfeed);
+    }
+
+    public static @NotNull BuildResult buildFromPad(
+            @NotNull BlockPos padCenter,
+            @NotNull List<ModularRocketPartBlockEntity> entities,
+            @Nullable PlatformSize platformSize,
+            @Nullable PlatformBlueprint blueprint,
+            @Nullable Map<Integer, Long> stageCurrentFuel,
+            @Nullable Map<String, Long> boosterCurrentFuel,
+            @Nullable Map<Integer, Long> stageCurrentOxidizer,
+            @Nullable Map<String, Long> boosterCurrentOxidizer,
+            @NotNull CrossfeedMode defaultRadialCrossfeed
+    ) {
         List<ModularRocketPartBlockEntity> active = new ArrayList<>(entities.size());
         boolean anyHorizontal = false;
         for (ModularRocketPartBlockEntity be : entities) {
@@ -567,7 +582,8 @@ public final class RocketAssemblyGraphBuilder {
             for (ModularRocketPartBlockEntity be : active) {
                 inputs.add(PartInput.fromBlockEntity(padCenter, be));
             }
-            return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel, defaultRadialCrossfeed);
+            return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel,
+                    stageCurrentOxidizer, boosterCurrentOxidizer, defaultRadialCrossfeed);
         }
 
         // Normalize horizontal assembly along pad-local Z into vertical-equivalent PartInput coordinates
@@ -607,7 +623,8 @@ public final class RocketAssemblyGraphBuilder {
                     (comp != null && !comp.isEmpty()) ? comp : null
             ));
         }
-        return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel, defaultRadialCrossfeed);
+        return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel,
+                stageCurrentOxidizer, boosterCurrentOxidizer, defaultRadialCrossfeed);
     }
 
     /**
@@ -620,6 +637,19 @@ public final class RocketAssemblyGraphBuilder {
             @Nullable PlatformBlueprint blueprint,
             @Nullable Map<Integer, Long> stageCurrentFuel,
             @Nullable Map<String, Long> boosterCurrentFuel,
+            @NotNull CrossfeedMode defaultRadialCrossfeed
+    ) {
+        return build(inputs, platformSize, blueprint, stageCurrentFuel, boosterCurrentFuel, null, null, defaultRadialCrossfeed);
+    }
+
+    public static @NotNull BuildResult build(
+            @NotNull List<PartInput> inputs,
+            @Nullable PlatformSize platformSize,
+            @Nullable PlatformBlueprint blueprint,
+            @Nullable Map<Integer, Long> stageCurrentFuel,
+            @Nullable Map<String, Long> boosterCurrentFuel,
+            @Nullable Map<Integer, Long> stageCurrentOxidizer,
+            @Nullable Map<String, Long> boosterCurrentOxidizer,
             @NotNull CrossfeedMode defaultRadialCrossfeed
     ) {
         Objects.requireNonNull(inputs, "inputs");
@@ -768,7 +798,10 @@ public final class RocketAssemblyGraphBuilder {
         for (StageAccumulator acc : stageAccumulators) {
             int stageIdx = acc.stageIndex;
             List<MountedPartNode> coreNodes = new ArrayList<>(acc.coreInputs.size());
+            PropellantType stageProp = resolvePropellantForInputs(acc.coreInputs);
             long stageFuelCap = 0L;
+            long stageOxCap = 0L;
+            boolean stageBulkhead = false;
 
             for (PartInput p : acc.coreInputs) {
                 coreNodes.add(new MountedPartNode(
@@ -780,7 +813,20 @@ public final class RocketAssemblyGraphBuilder {
                         stageIdx,
                         false
                 ));
-                stageFuelCap += p.stats().fuelCapacityDroplets();
+                long cap = p.stats().fuelCapacityDroplets();
+                if (cap > 0L) {
+                    if (PropellantType.isCommonBulkheadTank(p.config())) {
+                        stageBulkhead = true;
+                        double oxFrac = stageProp.oxidizerVolumeFraction() > 0.0 ? stageProp.oxidizerVolumeFraction() : 0.65;
+                        long oxShare = Math.round(cap * oxFrac);
+                        stageOxCap += oxShare;
+                        stageFuelCap += Math.max(0L, cap - oxShare);
+                    } else if (PropellantType.isOxidizerTank(p.config())) {
+                        stageOxCap += cap;
+                    } else {
+                        stageFuelCap += cap;
+                    }
+                }
                 hasLandingGear |= isLandingGearPart(p.config());
                 hasLesAbort |= isLesAbortPart(p.config());
                 hasFairing |= isFairingPart(p.config());
@@ -800,12 +846,27 @@ public final class RocketAssemblyGraphBuilder {
                 maxRadiusBlocks = Math.max(maxRadiusBlocks, partRadius);
             }
 
-            PropellantType stageProp = resolvePropellantForInputs(acc.coreInputs);
+            if (stageFuelCap <= 0L && stageOxCap > 0L && stageProp.requiresOxidizer()) {
+                // Single cryogenic tank mounted alone on a bipropellant stage (e.g. 3x3 tank_lox_cryo):
+                // partition as an integrated Common Bulkhead so 3x3 Hydrolox/Methalox stages remain fueled & launchable.
+                stageBulkhead = true;
+                double oxFrac = stageProp.oxidizerVolumeFraction() > 0.0 ? stageProp.oxidizerVolumeFraction() : 0.65;
+                long totalCap = stageOxCap;
+                stageOxCap = Math.round(totalCap * oxFrac);
+                stageFuelCap = Math.max(0L, totalCap - stageOxCap);
+            }
+
             long stageFuelCur = stageCurrentFuel != null
                     ? Math.clamp(stageCurrentFuel.getOrDefault(stageIdx, 0L), 0L, stageFuelCap)
                     : 0L;
-            totalWetMassKg += computeInputsDryMass(acc.coreInputs)
-                    + (stageFuelCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * stageProp.densityKgPerBucket();
+            long stageOxCur = stageCurrentOxidizer != null
+                    ? Math.clamp(stageCurrentOxidizer.getOrDefault(stageIdx, 0L), 0L, stageOxCap)
+                    : 0L;
+            double corePropMassKg = stageOxCap > 0L
+                    ? (stageFuelCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * stageProp.fuelDensityKgPerBucket()
+                            + (stageOxCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * stageProp.oxidizerDensityKgPerBucket()
+                    : (stageFuelCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * stageProp.densityKgPerBucket();
+            totalWetMassKg += computeInputsDryMass(acc.coreInputs) + corePropMassKg;
 
             // Build radial booster groups sorted outermost-first for Asparagus drainPriorityLayer
             Map<String, List<BoosterColumn>> rings = stageRings.getOrDefault(stageIdx, Map.of());
@@ -819,7 +880,6 @@ public final class RocketAssemblyGraphBuilder {
                 RadialSymmetry symmetry = inferSymmetry(cand.columns(), issues);
                 List<PartInput> groupInputs = new ArrayList<>();
                 List<MountedPartNode> groupNodes = new ArrayList<>();
-                long groupFuelCap = 0L;
                 boolean solid = false;
 
                 for (BoosterColumn col : cand.columns()) {
@@ -834,7 +894,6 @@ public final class RocketAssemblyGraphBuilder {
                                 stageIdx,
                                 true
                         ));
-                        groupFuelCap += p.stats().fuelCapacityDroplets();
                         solid |= isSolidBoosterPart(p.config());
                         hasLandingGear |= isLandingGearPart(p.config());
                         hasFairing |= isFairingPart(p.config());
@@ -867,14 +926,49 @@ public final class RocketAssemblyGraphBuilder {
                 }
 
                 PropellantType groupProp = solid ? PropellantType.SOLID : resolvePropellantForInputs(groupInputs);
+                long groupFuelCap = 0L;
+                long groupOxCap = 0L;
+                boolean groupBulkhead = false;
+                for (PartInput p : groupInputs) {
+                    long cap = p.stats().fuelCapacityDroplets();
+                    if (cap <= 0L) {
+                        continue;
+                    }
+                    if (!solid && PropellantType.isCommonBulkheadTank(p.config())) {
+                        groupBulkhead = true;
+                        double oxFrac = groupProp.oxidizerVolumeFraction() > 0.0 ? groupProp.oxidizerVolumeFraction() : 0.65;
+                        long oxShare = Math.round(cap * oxFrac);
+                        groupOxCap += oxShare;
+                        groupFuelCap += Math.max(0L, cap - oxShare);
+                    } else if (!solid && PropellantType.isOxidizerTank(p.config())) {
+                        groupOxCap += cap;
+                    } else {
+                        groupFuelCap += cap;
+                    }
+                }
+
+                if (!solid && groupFuelCap <= 0L && groupOxCap > 0L && groupProp.requiresOxidizer()) {
+                    groupBulkhead = true;
+                    double oxFrac = groupProp.oxidizerVolumeFraction() > 0.0 ? groupProp.oxidizerVolumeFraction() : 0.65;
+                    long totalCap = groupOxCap;
+                    groupOxCap = Math.round(totalCap * oxFrac);
+                    groupFuelCap = Math.max(0L, totalCap - groupOxCap);
+                }
+
                 CrossfeedMode effectiveCrossfeed = solid ? CrossfeedMode.ISOLATED : defaultRadialCrossfeed;
                 String groupId = "stage" + stageIdx + "_radial_" + ringIdx;
                 long groupFuelCur = boosterCurrentFuel != null
                         ? Math.clamp(boosterCurrentFuel.getOrDefault(groupId, solid ? groupFuelCap : 0L), 0L, groupFuelCap)
                         : (solid ? groupFuelCap : 0L);
+                long groupOxCur = boosterCurrentOxidizer != null
+                        ? Math.clamp(boosterCurrentOxidizer.getOrDefault(groupId, 0L), 0L, groupOxCap)
+                        : 0L;
 
-                totalWetMassKg += computeInputsDryMass(groupInputs)
-                        + (groupFuelCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * groupProp.densityKgPerBucket();
+                double groupPropMassKg = groupOxCap > 0L
+                        ? (groupFuelCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * groupProp.fuelDensityKgPerBucket()
+                                + (groupOxCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * groupProp.oxidizerDensityKgPerBucket()
+                        : (groupFuelCap / RocketFlightValidator.DROPLETS_PER_BUCKET) * groupProp.densityKgPerBucket();
+                totalWetMassKg += computeInputsDryMass(groupInputs) + groupPropMassKg;
 
                 radialGroups.add(new RadialBoosterGroup(
                         groupId,
@@ -886,6 +980,9 @@ public final class RocketAssemblyGraphBuilder {
                         groupProp.name().toLowerCase(Locale.ROOT),
                         groupFuelCap,
                         groupFuelCur,
+                        groupOxCap,
+                        groupOxCur,
+                        groupBulkhead,
                         groupNodes,
                         false
                 ));
@@ -898,6 +995,9 @@ public final class RocketAssemblyGraphBuilder {
                     stageProp.name().toLowerCase(Locale.ROOT),
                     stageFuelCap,
                     stageFuelCur,
+                    stageOxCap,
+                    stageOxCur,
+                    stageBulkhead,
                     coreNodes,
                     radialGroups,
                     false

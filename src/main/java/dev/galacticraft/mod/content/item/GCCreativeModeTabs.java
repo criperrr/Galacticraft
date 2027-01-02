@@ -465,7 +465,6 @@ public class GCCreativeModeTabs {
                 output.accept(ITEM_IO_PORT);
                 output.accept(REINFORCED_CHAMBER_GLASS);
                 output.accept(INDUSTRIAL_ROLLING_PRESS);
-                output.accept(REFINERY);
                 output.accept(ISOTOPIC_CENTRIFUGE);
                 output.accept(HELIUM3_FUSION_REACTOR);
                 output.accept(FUSION_CELL_SYNTHESIZER);
@@ -475,8 +474,6 @@ public class GCCreativeModeTabs {
                 output.accept(WATER_TANK);
                 output.accept(BEAM_RECEIVER);
                 output.accept(BEAM_REFLECTOR);
-                output.accept(ATMOSPHERIC_FRACTIONATOR);
-                output.accept(SABATIER_CHEMICAL_REACTOR);
                 output.accept(AERO_REFURBISHMENT_BENCH);
                 output.accept(RESEARCH_WORKBENCH);
                 output.accept(OBSERVATORY_TELESCOPE);
@@ -502,7 +499,6 @@ public class GCCreativeModeTabs {
                 output.accept(DOCKING_PORT);
                 output.accept(OXYGEN_DECOMPRESSOR);
                 output.accept(OXYGEN_COMPRESSOR);
-                output.accept(GAS_COMPRESSOR);
                 output.accept(OXYGEN_DETECTOR);
                 output.accept(PRESSURE_GAUGE);
                 output.accept(KLAXON_ALARM);
@@ -544,6 +540,11 @@ public class GCCreativeModeTabs {
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_METHANE));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.MONOPROPELLANT));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_XENON));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_N2O4));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_NITROGEN));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_HELIUM));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_ARGON));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_KRYPTON));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.CARBON_DIOXIDE));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.NITROGEN));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.HYDROGEN));
@@ -552,8 +553,10 @@ public class GCCreativeModeTabs {
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.SOLAR_VOLATILE_GAS));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.HELIUM_3));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.DEUTERIUM));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.ARGON));
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.KRYPTON));
                 output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.XENON));
-                //output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, GCFluids.LIQUID_NITROGEN)); // Liquid nitrogen not added yet
+                output.accept(FluidCanisterItem.getFilledCanister(FLUID_CANISTER, Gases.NITROGEN_DIOXIDE));
 
                 output.accept(SMALL_OXYGEN_TANK);
                 output.accept(OxygenTankItem.getFullTank(SMALL_OXYGEN_TANK));
@@ -919,6 +922,14 @@ public class GCCreativeModeTabs {
                 output.accept(LIQUID_METHANE_BUCKET);
                 output.accept(MONOPROPELLANT_BUCKET);
                 output.accept(LIQUID_XENON_BUCKET);
+                output.accept(LIQUID_N2O4_BUCKET);
+                output.accept(LIQUID_NITROGEN_BUCKET);
+                output.accept(LIQUID_HELIUM_BUCKET);
+                output.accept(LIQUID_ARGON_BUCKET);
+                output.accept(LIQUID_KRYPTON_BUCKET);
+                output.accept(SULFUR);
+                output.accept(POLYMER_RESIN);
+                output.accept(SRB_PROPELLANT_GRAIN);
 
                 // ADAPTIVE PLATFORM UPGRADES (MK I - MK III)
                 for (PlatformUpgradeItem upgrade : GCItems.allPlatformUpgradeItems()) {

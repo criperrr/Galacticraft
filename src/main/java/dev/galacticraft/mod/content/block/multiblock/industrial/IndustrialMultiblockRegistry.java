@@ -30,8 +30,11 @@ import dev.galacticraft.mod.content.block.entity.machine.IndustrialArcFurnaceBlo
 import dev.galacticraft.mod.content.block.machine.AbstractIndustrialMultiblockBlock;
 import dev.galacticraft.mod.content.block.machine.ChemicalLeachingPlantBlock;
 import dev.galacticraft.mod.content.block.machine.CompositeAutoclaveBlock;
+import dev.galacticraft.mod.content.block.machine.CryogenicGasPlantBlock;
 import dev.galacticraft.mod.content.block.machine.IndustrialArcFurnaceBlock;
+import dev.galacticraft.mod.content.block.machine.RefineryBlock;
 import dev.galacticraft.mod.content.block.machine.RegolithThermalDesorberBlock;
+import dev.galacticraft.mod.content.block.machine.SabatierChemicalReactorBlock;
 import dev.galacticraft.mod.content.block.machine.VacuumMetallurgicInfuserBlock;
 import dev.galacticraft.mod.difficulty.DifficultyProfileSavedData;
 import net.minecraft.core.BlockPos;
@@ -66,6 +69,9 @@ public final class IndustrialMultiblockRegistry {
     public static final ResourceLocation COMPOSITE_AUTOCLAVE_ID = Constant.id(Constant.Block.COMPOSITE_AUTOCLAVE);
     public static final ResourceLocation CHEMICAL_LEACHING_PLANT_ID = Constant.id(Constant.Block.CHEMICAL_LEACHING_PLANT);
     public static final ResourceLocation REGOLITH_THERMAL_DESORBER_ID = Constant.id(Constant.Block.REGOLITH_THERMAL_DESORBER);
+    public static final ResourceLocation REFINERY_ID = Constant.id(Constant.Block.REFINERY);
+    public static final ResourceLocation CRYOGENIC_GAS_PLANT_ID = Constant.id(Constant.Block.CRYOGENIC_GAS_PLANT);
+    public static final ResourceLocation SABATIER_CHEMICAL_REACTOR_ID = Constant.id(Constant.Block.SABATIER_CHEMICAL_REACTOR);
 
     private static final Map<ResourceLocation, IndustrialMultiblockBlueprint> BY_ID = new LinkedHashMap<>();
     private static boolean initialized = false;
@@ -83,6 +89,9 @@ public final class IndustrialMultiblockRegistry {
         register(buildCompositeAutoclaveBlueprint());
         register(buildChemicalLeachingPlantBlueprint());
         register(buildRegolithThermalDesorberBlueprint());
+        register(buildRefineryBlueprint());
+        register(buildCryogenicGasPlantBlueprint());
+        register(buildSabatierChemicalReactorBlueprint());
     }
 
     public static void register(@NotNull IndustrialMultiblockBlueprint blueprint) {
@@ -520,6 +529,126 @@ public final class IndustrialMultiblockRegistry {
                 new Vec3i(1, 0, 0),
                 cells,
                 standardFormation(GCBlocks.REGOLITH_THERMAL_DESORBER)
+        );
+    }
+
+    /**
+     * {@code 2x3x2} Distillation Refinery ({@link IndustrialCoreCategory#CHEMISTRY}).
+     * Vertical fractional distillation tower with boiler hearth, glass tray column, and reflux condenser; master at {@code (0, 1, 0)}.
+     */
+    private static IndustrialMultiblockBlueprint buildRefineryBlueprint() {
+        List<IndustrialMultiblockBlueprint.CellRequirement> cells = new ArrayList<>(12);
+        var p1 = new IndustrialMultiblockBlueprint.IoPortSpec(1, 0, 0, 0, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p2 = new IndustrialMultiblockBlueprint.IoPortSpec(2, 1, 0, 0, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p3 = new IndustrialMultiblockBlueprint.IoPortSpec(3, 1, 0, 1, IoPortRole.ITEM_OUTPUT, "gui.galacticraft.io_port.item_out");
+        var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 0, 0, 1, IoPortRole.ENERGY, "gui.galacticraft.io_port.energy");
+
+        // Layer Y = 0 (Reboiler Hearth, Pump Skid & 4 I/O Ports)
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.2, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.2, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.8)));
+
+        // Layer Y = 1 (Core Console, Glass Fractionating Column & Heat Exchanger)
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, RefineryBlock.MASTER_NORTH_SHAPE));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 1.0, 15.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(1.0, 0.0, 0.0, 16.0, 16.0, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.0, 15.0, 16.0, 15.0)));
+
+        // Layer Y = 2 (Upper Glass Column, Overhead Reflux Condenser & Vapor Vent)
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 2, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(1.0, 0.0, 1.0, 16.0, 15.5, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 1.0, 15.0, 15.5, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(1.0, 0.0, 0.0, 16.0, 14.5, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 15.0, 14.5, 15.0)));
+
+        return new IndustrialMultiblockBlueprint(
+                REFINERY_ID,
+                "block.galacticraft.refinery",
+                IndustrialCoreCategory.CHEMISTRY,
+                2, 3, 2,
+                new Vec3i(0, 1, 0),
+                cells,
+                standardFormation(GCBlocks.REFINERY)
+        );
+    }
+
+    /**
+     * {@code 3x2x2} Cryogenic Gas Plant ({@link IndustrialCoreCategory#CHEMISTRY}).
+     * Left atmospheric intake turbine {@code x=0}, central heat exchanger/console {@code x=1},
+     * and right twin cryogenic dewar sight tanks {@code x=2}; master at {@code (1, 0, 0)}.
+     */
+    private static IndustrialMultiblockBlueprint buildCryogenicGasPlantBlueprint() {
+        List<IndustrialMultiblockBlueprint.CellRequirement> cells = new ArrayList<>(12);
+        var p1 = new IndustrialMultiblockBlueprint.IoPortSpec(1, 0, 0, 1, IoPortRole.ENERGY, "gui.galacticraft.io_port.energy");
+        var p2 = new IndustrialMultiblockBlueprint.IoPortSpec(2, 2, 0, 1, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p3 = new IndustrialMultiblockBlueprint.IoPortSpec(3, 0, 0, 0, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 2, 0, 0, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p5 = new IndustrialMultiblockBlueprint.IoPortSpec(5, 1, 0, 1, IoPortRole.ITEM_INPUT, "gui.galacticraft.io_port.item_in");
+
+        // Layer Y = 0 (Heavy Cryo Skid & 5 I/O Ports; Master at (1,0,0))
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.2, 0.0, 0.2, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, CryogenicGasPlantBlock.MASTER_NORTH_SHAPE));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 0.2, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p5, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.8)));
+
+        // Layer Y = 1 (Left Intake Turbine, Center Condenser Coils, Right Twin Cryo Glass Dewars)
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.6, 0.0, 1.0, 16.0, 15.5, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 1.0, 16.0, 14.5, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 1.0, 15.2, 15.8, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.6, 0.0, 0.0, 16.0, 15.5, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 14.8, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.0, 15.2, 15.8, 15.0)));
+
+        return new IndustrialMultiblockBlueprint(
+                CRYOGENIC_GAS_PLANT_ID,
+                "block.galacticraft.cryogenic_gas_plant",
+                IndustrialCoreCategory.CHEMISTRY,
+                3, 2, 2,
+                new Vec3i(1, 0, 0),
+                cells,
+                standardFormation(GCBlocks.CRYOGENIC_GAS_PLANT)
+        );
+    }
+
+    /**
+     * {@code 3x2x2} Sabatier Chemical Reactor ({@link IndustrialCoreCategory#CHEMISTRY}).
+     * Left reagent valve manifold {@code x=0}, central catalytic pressure vessel with sight glass {@code x=1},
+     * and right thermal condenser / grain discharge console {@code x=2}; master at {@code (1, 0, 0)}.
+     */
+    private static IndustrialMultiblockBlueprint buildSabatierChemicalReactorBlueprint() {
+        List<IndustrialMultiblockBlueprint.CellRequirement> cells = new ArrayList<>(12);
+        var p1 = new IndustrialMultiblockBlueprint.IoPortSpec(1, 0, 0, 0, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p2 = new IndustrialMultiblockBlueprint.IoPortSpec(2, 2, 0, 0, IoPortRole.FLUID, "gui.galacticraft.io_port.fluid");
+        var p3 = new IndustrialMultiblockBlueprint.IoPortSpec(3, 0, 0, 1, IoPortRole.ENERGY, "gui.galacticraft.io_port.energy");
+        var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 1, 0, 1, IoPortRole.ITEM_INPUT, "gui.galacticraft.io_port.item_in");
+        var p5 = new IndustrialMultiblockBlueprint.IoPortSpec(5, 2, 0, 1, IoPortRole.ITEM_OUTPUT, "gui.galacticraft.io_port.item_out");
+
+        // Layer Y = 0 (Reactor Base Skid & 5 I/O Ports; Master at (1,0,0))
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.2, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, SabatierChemicalReactorBlock.MASTER_NORTH_SHAPE));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.2, 15.8, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p5, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.8)));
+
+        // Layer Y = 1 (Left Manifold, Center Catalytic Sight Vessel, Right Exchanger & Console)
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.8, 0.0, 1.0, 16.0, 14.8, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.6, 16.0, 15.8, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 0, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 1.0, 15.4, 15.2, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.8, 0.0, 0.0, 16.0, 14.8, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.0, 0.0, 0.0, 16.0, 15.8, 15.2)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(2, 1, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 15.4, 14.5, 15.0)));
+
+        return new IndustrialMultiblockBlueprint(
+                SABATIER_CHEMICAL_REACTOR_ID,
+                "block.galacticraft.sabatier_chemical_reactor",
+                IndustrialCoreCategory.CHEMISTRY,
+                3, 2, 2,
+                new Vec3i(1, 0, 0),
+                cells,
+                standardFormation(GCBlocks.SABATIER_CHEMICAL_REACTOR)
         );
     }
 }

@@ -22,105 +22,161 @@
 
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
-import dev.galacticraft.machinelib.api.menu.MachineMenu;
+import dev.galacticraft.machinelib.api.storage.slot.FluidResourceSlot;
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.RefineryBlockEntity;
-import dev.galacticraft.mod.util.Translations;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
+import dev.galacticraft.mod.screen.RefineryMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Modernized aerospace screen for the Fuel Refinery featuring left-to-right physical flow
- * (Energy and Crude Oil on left, shaded boiler, 3-porthole distillation tower and copper condenser
- * in the central OLED, and refined Rocket Fuel tank on the right).
+ * Industrial V5 screen ({@code 236x208}) for the {@code 2x3x2} Distillation Refinery multiblock.
  */
 @Environment(EnvType.CLIENT)
-public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, MachineMenu<RefineryBlockEntity>> {
-    private static final int OLED_X = 50;
+public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, RefineryMenu> {
+    private static final int PANEL_W = 236;
+    private static final int PANEL_H = 208;
+    private static final int OLED_X = 52;
     private static final int OLED_Y = 20;
-    private static final int OLED_W = 98;
-    private static final int OLED_H = 68;
+    private static final int OLED_W = 94;
+    private static final int OLED_H = 88;
+    private static final int BTN_VALVE_X = 174;
+    private static final int BTN_VALVE_Y = 22;
+    private static final int BTN_VALVE_W = 54;
+    private static final int BTN_VALVE_H = 14;
+    private static final int BTN_CUT_X = 174;
+    private static final int BTN_CUT_Y = 38;
+    private static final int BTN_CUT_W = 54;
+    private static final int BTN_CUT_H = 14;
+    private static final int BTN_IO_X = 174;
+    private static final int BTN_IO_Y = 84;
+    private static final int BTN_IO_W = 54;
+    private static final int BTN_IO_H = 18;
 
-    private static final int[] PORTHOLE_Y = {36, 22, 9};
-    private static final int[] PORTHOLE_H = {7, 7, 6};
-    private static final int[] PORTHOLE_BG = {0xFF2B3144, 0xFF134659, 0xFF6E4B11};
-    private static final int[] PORTHOLE_BUBBLE = {0xFF5B6A8A, 0xFF5BE6FF, 0xFFFFE066};
-
-    public RefineryScreen(MachineMenu<RefineryBlockEntity> handler, Inventory inv, Component title) {
+    public RefineryScreen(@NotNull RefineryMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
-        this.imageWidth = 176;
-        this.imageHeight = 180;
+        this.imageWidth = PANEL_W;
+        this.imageHeight = PANEL_H;
         this.capacitorX = 8;
-        this.capacitorY = 21;
-        this.capacitorHeight = 44;
+        this.capacitorY = 22;
+        this.capacitorHeight = 56;
+        this.inventoryLabelX = 37;
+        this.inventoryLabelY = 113;
+    }
+
+    @Override
+    protected @Nullable IndustrialMultiblockBlueprint getMultiblockIoBlueprint() {
+        return IndustrialMultiblockRegistry.get(IndustrialMultiblockRegistry.REFINERY_ID);
+    }
+
+    @Override
+    protected @NotNull MultiblockPortMode getMultiblockIoPortMode(int portNumber, @NotNull IoPortRole defaultRole) {
+        return this.menu.getPortMode(portNumber, defaultRole);
+    }
+
+    @Override
+    protected void onMultiblockIoPortClicked(int portNumber, int mouseButton) {
+        int encoded = mouseButton == 1 ? -portNumber : portNumber;
+        ClientPlayNetworking.send(new IndustrialMachineControlPayload(
+                this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT, encoded));
     }
 
     @Override
     protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
-        if (slot.index == RefineryBlockEntity.CHARGE_SLOT) {
-            return GCGuiTheme.SlotRole.ENERGY;
-        }
-        if (slot.index == RefineryBlockEntity.OIL_INPUT_SLOT) {
-            return GCGuiTheme.SlotRole.INPUT;
-        }
-        if (slot.index == RefineryBlockEntity.FUEL_OUTPUT_SLOT) {
-            return GCGuiTheme.SlotRole.OUTPUT;
-        }
-        return super.getSlotRole(slot);
+        return switch (slot.getContainerSlot()) {
+            case RefineryBlockEntity.CHARGE_SLOT -> GCGuiTheme.SlotRole.ENERGY;
+            case RefineryBlockEntity.FUEL_OUTPUT_SLOT, RefineryBlockEntity.BYPRODUCT_OUTPUT_SLOT -> GCGuiTheme.SlotRole.OUTPUT;
+            default -> GCGuiTheme.SlotRole.INPUT;
+        };
     }
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        boolean active = this.isMachineActive();
-        boolean alert = this.isMachineAlert();
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        boolean refining = this.menu.isActiveRefining();
+        boolean valveOpen = this.menu.isDistillationEnabled();
+        boolean polymerCut = this.menu.getByproductMode() == RefineryBlockEntity.BYPRODUCT_POLYMER;
 
-        // Exact edge-to-edge animated fluid conduits connecting Oil Tank -> OLED -> Fuel Tank
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 46, this.topPos + 42, 4, 0xFF6B7792, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 42, 4, GCGuiTheme.AMBER_HOT, active, animSeconds, false);
+        FluidResourceSlot oilTank = this.menu.fluidStorage.slot(RefineryBlockEntity.OIL_TANK);
+        FluidResourceSlot fuelTank = this.menu.fluidStorage.slot(RefineryBlockEntity.FUEL_TANK);
 
-        int bx = this.leftPos + OLED_X;
-        int by = this.topPos + OLED_Y;
-        int border = alert ? GCGuiTheme.CORAL : (active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER);
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, border, true);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 46, ty + 48, 6, GCGuiTheme.TEXT_MUTED, refining || !oilTank.isEmpty(), animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 146, ty + 48, 6, GCGuiTheme.AMBER_HOT, refining || !fuelTank.isEmpty(), animSeconds, false);
 
-        int sx = bx + 1;
-        int sy = by + 1;
-        graphics.blit(GCGuiSprites.REFINERY_PROCESS, sx, sy, 0, 0, 96, 66, 96, 66);
+        int bx = lx + OLED_X;
+        int by = ty + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.OLED_BORDER, true);
 
-        // Boiler firebox chamber
-        graphics.fill(sx + 10, sy + 36, sx + 24, sy + 49, 0xFF1E202B);
-        if (active) {
-            int burnerColor = Mth.sin(animSeconds * 8.0F) > 0.0F ? 0xFFFFE680 : GCGuiTheme.AMBER;
-            graphics.fill(sx + 11, sy + 46, sx + 23, sy + 48, burnerColor);
+        // Distillation column visual inside OLED
+        graphics.enableScissor(bx + 2, by + 2, bx + OLED_W - 2, by + OLED_H - 18);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REFINERY_PROCESS, bx - 10, by + 1, 114, 74);
+        if (refining) {
+            float pulse = 0.55F + 0.45F * Mth.sin(animSeconds * 7.0F);
+            int glowA = (int) (pulse * 80.0F);
+            graphics.fill(bx + 24, by + 12, bx + 70, by + 62, (glowA << 24) | 0xF5A424);
+        }
+        graphics.disableScissor();
 
-            // 3 bubbling fractional distillation portholes
-            for (int idx = 0; idx < 3; idx++) {
-                int py = sy + PORTHOLE_Y[idx];
-                int ph = PORTHOLE_H[idx];
-                graphics.fill(sx + 42, py, sx + 54, py + ph, PORTHOLE_BG[idx]);
-                for (int k = 0; k < 3; k++) {
-                    int bpx = sx + 43 + ((k * 4 + idx * 3) % 10);
-                    int bpy = py + ph - 2 - Math.floorMod(Math.round(animSeconds * 16.0F + k * 3 + idx * 2), Math.max(2, ph - 1));
-                    graphics.fill(bpx, bpy, bpx + 2, bpy + 1, PORTHOLE_BUBBLE[idx]);
-                }
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.literal(this.menu.getBoilerTempC() + " C | " + (polymerCut ? "POLY" : "SULF")),
+                bx + OLED_W / 2, by + 76, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 6);
+
+        boolean hovValve = isOver(mouseX, mouseY, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H, hovValve, valveOpen,
+                valveOpen ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(valveOpen ? "VALVE ON" : "VALVE OFF"),
+                lx + BTN_VALVE_X + BTN_VALVE_W / 2, ty + BTN_VALVE_Y + 4, valveOpen ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.62F, 1, BTN_VALVE_W - 4);
+
+        boolean hovCut = isOver(mouseX, mouseY, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H, hovCut, true, GCGuiTheme.AMBER_HOT);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(polymerCut ? "POLYMER" : "SULFUR"),
+                lx + BTN_CUT_X + BTN_CUT_W / 2, ty + BTN_CUT_Y + 4, GCGuiTheme.AMBER_HOT, 0.62F, 1, BTN_CUT_W - 4);
+
+        boolean ioOpen = this.isMultiblockIoDrawerOpen();
+        boolean hovIo = isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.arc_furnace.io_map"),
+                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, BTN_IO_W - 4);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (button == 0) {
+            if (isOver(mouseX, mouseY, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                return true;
             }
-
-            // Copper condenser fuel pool and falling refined fuel droplets
-            graphics.fill(sx + 71, sy + 46, sx + 87, sy + 50, 0xFFD99B1E);
-            for (int d = 0; d < 2; d++) {
-                int dropY = sy + 27 + Math.floorMod(Math.round(animSeconds * 19.0F + d * 10), 19);
-                graphics.fill(sx + 75 + d * 6, dropY, sx + 77 + d * 6, dropY + 2, 0xFFFFE67A);
+            if (isOver(mouseX, mouseY, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0));
+                return true;
+            }
+            if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+                this.toggleMultiblockIoDrawer();
+                return true;
             }
         }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 
-        Component stateLabel = Component.translatable(active ? Translations.Ui.REFINERY_REFINING : Translations.Ui.REFINERY_IDLE);
-        GCGuiTheme.drawScaledText(graphics, this.font, stateLabel, bx + OLED_W / 2, by + 58, active ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.78F, 1);
+    private static boolean isOver(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

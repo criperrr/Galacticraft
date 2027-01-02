@@ -25,83 +25,69 @@ package dev.galacticraft.mod.screen;
 import dev.galacticraft.machinelib.api.menu.MachineMenu;
 import dev.galacticraft.machinelib.api.menu.MenuData;
 import dev.galacticraft.mod.content.block.entity.machine.SabatierChemicalReactorBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IoPortRole;
+import dev.galacticraft.mod.content.block.multiblock.industrial.MultiblockPortMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
-public class SabatierChemicalReactorMenu extends MachineMenu<SabatierChemicalReactorBlockEntity> {
-    private int progress;
+public class SabatierChemicalReactorMenu extends MachineMenu<SabatierChemicalReactorBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
+    private int progress = 0;
     private int maxProgress = 40;
     private int temperatureC = SabatierChemicalReactorBlockEntity.AMBIENT_TEMP_C;
     private int targetTempC = 350;
-    private int catalystTier;
-    private int activeReactionCode;
+    private int activeReactionId = SabatierChemicalReactorBlockEntity.REACTION_NONE;
+    private int catalystTier = SabatierChemicalReactorBlockEntity.CATALYST_NONE;
+    private int reactorEnabled = 1;
+    private int packedPortModes = 0;
 
     public SabatierChemicalReactorMenu(int syncId, @NotNull ServerPlayer player, @NotNull SabatierChemicalReactorBlockEntity machine) {
         super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, player, machine);
+        machine.onMenuOpened(player);
     }
 
     public SabatierChemicalReactorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, inventory, pos, 32, 122);
+        super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, inventory, pos, 32, 128);
+    }
+
+    @Override
+    public void removed(@NotNull Player player) {
+        super.removed(player);
+        if (this.be != null) {
+            this.be.onMenuClosed(player);
+        }
+    }
+
+    @Override
+    public boolean isBoundTo(@NotNull BlockPos pos) {
+        return this.be != null && this.be.getBlockPos().equals(pos);
     }
 
     @Override
     public void registerData(@NotNull MenuData data) {
         super.registerData(data);
-        data.registerInt(this.be::getProgress, this::setProgress);
-        data.registerInt(this.be::getMaxProgress, this::setMaxProgress);
-        data.registerInt(this.be::getTemperatureC, this::setTemperatureC);
-        data.registerInt(this.be::getTargetTempC, this::setTargetTempC);
-        data.registerInt(this.be::getCatalystTier, this::setCatalystTier);
-        data.registerInt(this.be::getActiveReactionCode, this::setActiveReactionCode);
+        data.registerInt(this.be::getProgress, v -> this.progress = v);
+        data.registerInt(this.be::getMaxProgress, v -> this.maxProgress = Math.max(1, v));
+        data.registerInt(this.be::getTemperatureC, v -> this.temperatureC = v);
+        data.registerInt(this.be::getTargetTempC, v -> this.targetTempC = v);
+        data.registerInt(this.be::getActiveReactionId, v -> this.activeReactionId = v);
+        data.registerInt(this.be::getCatalystTier, v -> this.catalystTier = v);
+        data.registerInt(() -> this.be.isReactorEnabled() ? 1 : 0, v -> this.reactorEnabled = v);
+        data.registerInt(this.be::getPackedPortModes, v -> this.packedPortModes = v);
     }
 
-    public int getProgress() {
-        return this.progress;
-    }
+    public int getProgress() { return this.progress; }
+    public int getMaxProgress() { return this.maxProgress; }
+    public int getTemperatureC() { return this.temperatureC; }
+    public int getTargetTempC() { return this.targetTempC; }
+    public int getActiveReactionId() { return this.activeReactionId; }
+    public int getCatalystTier() { return this.catalystTier; }
+    public boolean isReactorEnabled() { return this.reactorEnabled != 0; }
 
-    public void setProgress(int progress) {
-        this.progress = progress;
-    }
-
-    public int getMaxProgress() {
-        return this.maxProgress;
-    }
-
-    public void setMaxProgress(int maxProgress) {
-        this.maxProgress = Math.max(1, maxProgress);
-    }
-
-    public int getTemperatureC() {
-        return this.temperatureC;
-    }
-
-    public void setTemperatureC(int temperatureC) {
-        this.temperatureC = temperatureC;
-    }
-
-    public int getTargetTempC() {
-        return this.targetTempC;
-    }
-
-    public void setTargetTempC(int targetTempC) {
-        this.targetTempC = Math.max(1, targetTempC);
-    }
-
-    public int getCatalystTier() {
-        return this.catalystTier;
-    }
-
-    public void setCatalystTier(int catalystTier) {
-        this.catalystTier = catalystTier;
-    }
-
-    public int getActiveReactionCode() {
-        return this.activeReactionCode;
-    }
-
-    public void setActiveReactionCode(int activeReactionCode) {
-        this.activeReactionCode = activeReactionCode;
+    public @NotNull MultiblockPortMode getPortMode(int portNumber, @NotNull IoPortRole fallback) {
+        return MultiblockPortMode.unpackMode(this.packedPortModes, portNumber, fallback);
     }
 }

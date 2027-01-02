@@ -178,6 +178,21 @@ public record HangarTerminalActionPayload(BlockPos pos, Action action, int value
                     }
                 }
             }
+            case SET_FUEL_TARGET_STAGE -> {
+                if (terminal.isFormed()) {
+                    terminal.setTargetFuelStageIndex(this.value);
+                }
+            }
+            case TOGGLE_SUBCOOLING_2K -> {
+                if (terminal.isFormed()) {
+                    terminal.toggleSubcooling2K();
+                }
+            }
+            case AUTO_FUEL_ROCKET -> {
+                if (terminal.isFormed()) {
+                    terminal.autoFuelFromAdjacentLoaders();
+                }
+            }
         }
     }
 
@@ -208,7 +223,10 @@ public record HangarTerminalActionPayload(BlockPos pos, Action action, int value
         INSTALL_UPGRADE_FROM_INV,
         REMOVE_OR_CANCEL_UPGRADE,
         INSTALL_CAMPUS_LAB_FROM_INV,
-        REMOVE_OR_CANCEL_CAMPUS_LAB;
+        REMOVE_OR_CANCEL_CAMPUS_LAB,
+        SET_FUEL_TARGET_STAGE,
+        TOGGLE_SUBCOOLING_2K,
+        AUTO_FUEL_ROCKET;
 
         public static final StreamCodec<ByteBuf, Action> STREAM_CODEC = ByteBufCodecs.idMapper(
                 i -> values()[Math.floorMod(i, values().length)],

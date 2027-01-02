@@ -1033,7 +1033,7 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.WATER_TANK,
                 GCBlocks.BEAM_RECEIVER,
                 GCBlocks.BEAM_REFLECTOR,
-                GCBlocks.ATMOSPHERIC_FRACTIONATOR,
+                GCBlocks.CRYOGENIC_GAS_PLANT,
                 GCBlocks.SABATIER_CHEMICAL_REACTOR,
                 GCBlocks.AERO_REFURBISHMENT_BENCH,
                 GCBlocks.RESEARCH_WORKBENCH,
@@ -1063,7 +1063,6 @@ public class GCBlockTagProvider extends FabricTagProvider.BlockTagProvider {
                 GCBlocks.PRESSURE_GAUGE,
                 GCBlocks.KLAXON_ALARM,
                 GCBlocks.OXYGEN_COMPRESSOR,
-                GCBlocks.GAS_COMPRESSOR,
                 GCBlocks.OXYGEN_STORAGE_MODULE,
                 GCBlocks.FOOD_CANNER,
                 GCBlocks.ROCKET_WORKBENCH

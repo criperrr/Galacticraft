@@ -177,7 +177,12 @@ public class PropellantGasBlock extends Block {
         HYDROGEN("hydrogen", 1, 0.80F, 0.96F, 1.00F, true, false, false),
         METHANE("methane", 1, 0.32F, 0.92F, 0.72F, true, false, false),
         HYDRAZINE("hydrazine", -1, 0.92F, 0.42F, 0.84F, true, true, false),
-        XENON("xenon", -1, 0.70F, 0.52F, 1.00F, false, false, false);
+        N2O4("n2o4", -1, 0.86F, 0.38F, 0.14F, false, true, false),
+        XENON("xenon", -1, 0.70F, 0.52F, 1.00F, false, false, false),
+        NITROGEN("nitrogen", 0, 0.68F, 0.84F, 1.00F, false, false, false),
+        HELIUM("helium", 1, 0.92F, 0.90F, 1.00F, false, false, false),
+        ARGON("argon", -1, 0.64F, 0.68F, 0.98F, false, false, false),
+        KRYPTON("krypton", -1, 0.54F, 0.82F, 0.96F, false, false, false);
 
         private final String serializedName;
         private final int buoyancy;

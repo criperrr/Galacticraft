@@ -63,9 +63,8 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.VACUUM_METALLURGIC_INFUSER,
             GCBlockEntityTypes.CHEMICAL_LEACHING_PLANT,
             GCBlockEntityTypes.COMPOSITE_AUTOCLAVE,
-            GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR,
             GCBlockEntityTypes.WATER_PURIFIER,
-            GCBlockEntityTypes.ATMOSPHERIC_FRACTIONATOR,
+            GCBlockEntityTypes.CRYOGENIC_GAS_PLANT,
             GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR,
             GCBlockEntityTypes.AERO_REFURBISHMENT_BENCH,
             GCBlockEntityTypes.RESEARCH_WORKBENCH,
@@ -83,7 +82,6 @@ public class GCApiLookupProviders {
             GCBlockEntityTypes.OXYGEN_COLLECTOR,
             GCBlockEntityTypes.OXYGEN_DETECTOR,
             GCBlockEntityTypes.OXYGEN_COMPRESSOR,
-            GCBlockEntityTypes.GAS_COMPRESSOR,
             GCBlockEntityTypes.OXYGEN_DECOMPRESSOR,
             GCBlockEntityTypes.OXYGEN_SEALER,
             GCBlockEntityTypes.METEOR_DEFLECTOR,
@@ -164,6 +162,33 @@ public class GCApiLookupProviders {
             }
             return null;
         }, GCBlocks.INDUSTRIAL_ROLLING_PRESS);
+
+        // Unified 2x1x1 Electrolytic Separator I/O lookup (GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR):
+        // both FOOT and HEAD cells route cleanly to the FOOT master BlockEntity without duplicate Fabric providers.
+        ItemStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var footPos = dev.galacticraft.mod.content.block.machine.ElectrolyticSeparatorBlock.resolveFootPos(pos, state);
+            if (world.getBlockEntity(footPos) instanceof dev.galacticraft.mod.content.block.entity.machine.ElectrolyticSeparatorBlockEntity be
+                    && be.getType() == GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR) {
+                return be.itemStorage().getExposedStorage(dev.galacticraft.machinelib.api.transfer.ResourceFlow.BOTH);
+            }
+            return null;
+        }, GCBlocks.ELECTROLYTIC_SEPARATOR);
+        FluidStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var footPos = dev.galacticraft.mod.content.block.machine.ElectrolyticSeparatorBlock.resolveFootPos(pos, state);
+            if (world.getBlockEntity(footPos) instanceof dev.galacticraft.mod.content.block.entity.machine.ElectrolyticSeparatorBlockEntity be
+                    && be.getType() == GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR) {
+                return be.fluidStorage().getExposedStorage(dev.galacticraft.machinelib.api.transfer.ResourceFlow.BOTH);
+            }
+            return null;
+        }, GCBlocks.ELECTROLYTIC_SEPARATOR);
+        EnergyStorage.SIDED.registerForBlocks((world, pos, state, blockEntity, direction) -> {
+            var footPos = dev.galacticraft.mod.content.block.machine.ElectrolyticSeparatorBlock.resolveFootPos(pos, state);
+            if (world.getBlockEntity(footPos) instanceof dev.galacticraft.mod.content.block.entity.machine.ElectrolyticSeparatorBlockEntity be
+                    && be.getType() == GCBlockEntityTypes.ELECTROLYTIC_SEPARATOR) {
+                return be.energyStorage().getExposedStorage(dev.galacticraft.machinelib.api.transfer.ResourceFlow.INPUT);
+            }
+            return null;
+        }, GCBlocks.ELECTROLYTIC_SEPARATOR);
 
         // Zero direct pipe/cable inputs on Hangar/Landing Terminals:
         // Resources enter via color-coded lateral perimeter ports (PLATFORM_PROXY / REINFORCED_LAUNCH_PAD)

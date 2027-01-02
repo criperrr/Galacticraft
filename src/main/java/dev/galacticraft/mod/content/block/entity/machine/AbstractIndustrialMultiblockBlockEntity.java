@@ -35,6 +35,7 @@ import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.block.machine.AbstractIndustrialMultiblockBlock;
 import dev.galacticraft.mod.content.block.multiblock.AbstractBoundsProxyBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialControlHost;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialFluidBucketHelper;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMenuOpenAnimator;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
@@ -399,6 +400,26 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
+    /**
+     * Attempts a direct right-click bucket or fluid-canister transfer against this multiblock's fluid tanks,
+     * syncing immediately to client BERs on success.
+     */
+    public boolean tryDirectBucketInteraction(
+            @NotNull Level level,
+            @NotNull BlockPos hitPos,
+            @NotNull Player player,
+            @NotNull InteractionHand hand
+    ) {
+        if (this.isAssembling() || this.fluidStorage().size() <= 0) {
+            return false;
+        }
+        return IndustrialFluidBucketHelper.tryInteract(level, hitPos, player, hand, this.fluidStorage(), () -> {
+            this.lastDisplaySyncHash = Integer.MIN_VALUE;
+            this.setChanged();
+            this.syncToClients();
+        });
+    }
+
     @Override
     public @NotNull net.minecraft.world.ItemInteractionResult onProxyUseItemOn(
             @NotNull ItemStack stack,
@@ -409,6 +430,9 @@ public abstract class AbstractIndustrialMultiblockBlockEntity extends MachineBlo
             @NotNull BlockHitResult hit
     ) {
         if (this.isAssembling()) {
+            return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (this.tryDirectBucketInteraction(level, proxyPos, player, hand)) {
             return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         SubZoneDefinition zone = SubZoneMatcher.matchPlayer(player, this.getSubZoneOrigin(), this.getSubZoneFacing(), hit, this.getSubZones());

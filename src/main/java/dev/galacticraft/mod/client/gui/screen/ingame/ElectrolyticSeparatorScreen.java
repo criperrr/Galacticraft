@@ -26,150 +26,117 @@ import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
 import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.ElectrolyticSeparatorBlockEntity;
+import dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload;
 import dev.galacticraft.mod.screen.ElectrolyticSeparatorMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-
-import java.util.List;
+import org.jetbrains.annotations.NotNull;
 
 /**
- * Modernized aerospace screen for the Electrolytic Separator featuring the 1:1 uncropped
- * Hoffmann electrolysis cell sprite, Water (H2O) input tank on the left, animated H2/O2 bubbles
- * on the copper cathode and platinum anode, and all 3 output gas tanks (LH2, LOX, D2) on the right.
+ * Industrial V5 screen ({@code 226x210}) for the compact {@code 2x1x1} Electrolytic Separator.
  */
 @Environment(EnvType.CLIENT)
 public class ElectrolyticSeparatorScreen extends GCMachineScreen<ElectrolyticSeparatorBlockEntity, ElectrolyticSeparatorMenu> {
-    private static final int OLED_X = 46;
-    private static final int OLED_Y = 19;
+    private static final int OLED_X = 48;
+    private static final int OLED_Y = 20;
     private static final int OLED_W = 102;
-    private static final int OLED_H = 76;
+    private static final int OLED_H = 72;
+    private static final int BTN_PHASE_X = 68;
+    private static final int BTN_PHASE_Y = 97;
+    private static final int BTN_PHASE_W = 46;
+    private static final int BTN_PHASE_H = 16;
+    private static final int BTN_PWR_X = 116;
+    private static final int BTN_PWR_Y = 97;
+    private static final int BTN_PWR_W = 34;
+    private static final int BTN_PWR_H = 16;
 
-    public ElectrolyticSeparatorScreen(ElectrolyticSeparatorMenu handler, Inventory inv, Component title) {
+    public ElectrolyticSeparatorScreen(@NotNull ElectrolyticSeparatorMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
         this.imageWidth = 226;
-        this.imageHeight = 204;
+        this.imageHeight = 210;
         this.capacitorX = 5;
         this.capacitorY = 22;
         this.capacitorHeight = 48;
+        this.inventoryLabelX = 32;
+        this.inventoryLabelY = 117;
     }
 
     @Override
     protected GCGuiTheme.SlotRole getSlotRole(Slot slot) {
-        if (slot.index == ElectrolyticSeparatorBlockEntity.CHARGE_SLOT) {
-            return GCGuiTheme.SlotRole.ENERGY;
-        }
-        if (slot.index == ElectrolyticSeparatorBlockEntity.WATER_BUCKET_SLOT || slot.index == ElectrolyticSeparatorBlockEntity.SOLID_ICE_SLOT) {
-            return GCGuiTheme.SlotRole.INPUT;
-        }
-        return GCGuiTheme.SlotRole.OUTPUT;
+        return switch (slot.getContainerSlot()) {
+            case ElectrolyticSeparatorBlockEntity.CHARGE_SLOT -> GCGuiTheme.SlotRole.ENERGY;
+            case ElectrolyticSeparatorBlockEntity.LH2_CANISTER_SLOT,
+                 ElectrolyticSeparatorBlockEntity.LOX_CANISTER_SLOT,
+                 ElectrolyticSeparatorBlockEntity.DEUTERIUM_CANISTER_SLOT -> GCGuiTheme.SlotRole.OUTPUT;
+            default -> GCGuiTheme.SlotRole.INPUT;
+        };
     }
 
     @Override
     protected void renderAerospaceContent(GuiGraphics graphics, int mouseX, int mouseY, float delta, float animSeconds) {
-        int amps = this.menu.getElectrodeAmps();
-        int mv = this.menu.getCellVoltageMv();
-        boolean active = amps > 0;
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        boolean running = this.menu.getElectrodeAmps() > 0;
+        boolean enabled = this.menu.isCurrentEnabled();
+        boolean gasMode = this.menu.getOutputPhase() == ElectrolyticSeparatorBlockEntity.OUTPUT_PHASE_GAS;
+        float ratio = Mth.clamp((float) this.menu.getProgress() / (float) Math.max(1, this.menu.getMaxProgress()), 0.0F, 1.0F);
 
-        // Pass 1: Behind-tank conduits: Left H2O Tank (41) -> Cell OLED (46) -> Right LH2 (156) / LOX (180) / D2 (204)
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + 41, this.topPos + 46, 5, 0xFF58B0FF, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 34, 8, 0xFFA4F2FF, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 46, 32, 0xFF5CC4FF, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, this.leftPos + OLED_X + OLED_W, this.topPos + 58, 56, GCGuiTheme.INDIGO, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 41, ty + 46, 7, GCGuiTheme.CYAN, running, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 150, ty + 46, 6, GCGuiTheme.EMERALD, running, animSeconds, false);
 
-        // Center Hoffmann Electrolysis Cell OLED
-        int bx = this.leftPos + OLED_X;
-        int by = this.topPos + OLED_Y;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
+        int bx = lx + OLED_X;
+        int by = ty + OLED_Y;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, running ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
+        graphics.enableScissor(bx + 2, by + 2, bx + OLED_W - 2, by + OLED_H - 16);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ELECTROLYZER, bx - 6, by, 114, 72);
+        graphics.disableScissor();
 
-        // 1:1 uncropped 94x66 Hoffmann electrolysis cell sprite
-        int sx = bx + 4;
-        int sy = by + 2;
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.ELECTROLYZER, sx, sy, 94, 66);
+        // Progress bar
+        graphics.fill(bx + 6, by + 58, bx + OLED_W - 6, by + 64, 0xFF0A1018);
+        int fillW = Math.round(ratio * (OLED_W - 14));
+        if (fillW > 0) {
+            graphics.fill(bx + 7, by + 59, bx + 7 + fillW, by + 63, GCGuiTheme.CYAN);
+        }
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.literal(this.menu.getElectrodeAmps() + "A | " + (gasMode ? "H2/O2 GAS" : "LH2/LOX")),
+                bx + OLED_W / 2, by + 65, running ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.62F, 1, OLED_W - 6);
 
-        if (active) {
-            graphics.fill(sx + 15, sy + 28, sx + 31, sy + 49, 0x482298E8);
-            graphics.fill(sx + 63, sy + 28, sx + 79, sy + 49, 0x482298E8);
-            for (int i = 0; i < 6; i++) {
-                int bxL = sx + 16 + ((i * 3) % 13);
-                int byL = sy + 47 - Math.floorMod(Math.round(animSeconds * 22.0F + i * 5), 30);
-                graphics.fill(bxL, byL, bxL + 2, byL + 1, 0xFFD4FDFF);
+        boolean hovPhase = isOver(mouseX, mouseY, lx + BTN_PHASE_X, ty + BTN_PHASE_Y, BTN_PHASE_W, BTN_PHASE_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_PHASE_X, ty + BTN_PHASE_Y, BTN_PHASE_W, BTN_PHASE_H, hovPhase, true, GCGuiTheme.CYAN);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(gasMode ? "GAS" : "CRYO"),
+                lx + BTN_PHASE_X + BTN_PHASE_W / 2, ty + BTN_PHASE_Y + 5, GCGuiTheme.CYAN, 0.64F, 1, BTN_PHASE_W - 4);
+
+        boolean hovPwr = isOver(mouseX, mouseY, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H, hovPwr, enabled,
+                enabled ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(enabled ? "ON" : "OFF"),
+                lx + BTN_PWR_X + BTN_PWR_W / 2, ty + BTN_PWR_Y + 5, enabled ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.64F, 1, BTN_PWR_W - 4);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (button == 0) {
+            if (isOver(mouseX, mouseY, lx + BTN_PHASE_X, ty + BTN_PHASE_Y, BTN_PHASE_W, BTN_PHASE_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0));
+                return true;
             }
-            for (int i = 0; i < 3; i++) {
-                int bxR = sx + 64 + ((i * 5) % 13);
-                int byR = sy + 47 - Math.floorMod(Math.round(animSeconds * 16.0F + i * 9), 30);
-                graphics.fill(bxR, byR, bxR + 2, byR + 1, 0xFF5CD6FF);
+            if (isOver(mouseX, mouseY, lx + BTN_PWR_X, ty + BTN_PWR_Y, BTN_PWR_W, BTN_PWR_H)) {
+                ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                return true;
             }
         }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 
-        // Live amperage badge inside bridge + voltage readout below sprite
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(active ? (amps + "A") : "0A"), sx + 47, sy + 16, active ? GCGuiTheme.EMERALD : GCGuiTheme.TEXT_MUTED, 0.68F, 1, 22);
-        String electricText = active ? String.format("%.2fV • 2H2 + O2", mv / 1000.0F) : "STANDBY • H2O -> H2+O2";
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(electricText), bx + OLED_W / 2, by + 68, active ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_MUTED, 0.65F, 1, OLED_W - 6);
-
-        // Progress bar beside SOLID_ICE_SLOT (44, 97) below OLED
-        if (this.menu.itemStorage.slot(ElectrolyticSeparatorBlockEntity.SOLID_ICE_SLOT).isEmpty()) {
-            GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("ICE"), this.leftPos + 52, this.topPos + 101, 0xFF7FA6C4, 0.68F, 1, 16);
-        }
-        int barX = this.leftPos + 66;
-        int barY = this.topPos + 102;
-        int barW = 78;
-        int barH = 6;
-        GCGuiTheme.drawOledPanel(graphics, barX - 1, barY - 1, barW + 2, barH + 2, GCGuiTheme.OLED_BORDER, false);
-        int fill = Mth.clamp((int) ((float) this.menu.getProgress() / (float) Math.max(1, this.menu.getMaxProgress()) * barW), 0, barW);
-        if (fill > 0) {
-            graphics.fillGradient(barX, barY, barX + fill, barY + barH, 0xFF66F0FF, 0xFF238BE6);
-        }
-
-        // Clean tank labels under H2O (left) and LH2 / LOX / D2 (right)
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("H2O"), this.leftPos + 28, this.topPos + 97, 0xFF58B0FF, 0.70F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("LH2"), this.leftPos + 164, this.topPos + 97, 0xFFA4F2FF, 0.70F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("LOX"), this.leftPos + 188, this.topPos + 97, 0xFF5CC4FF, 0.70F, 1, 18);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("D2"), this.leftPos + 212, this.topPos + 97, GCGuiTheme.INDIGO, 0.70F, 1, 18);
-
-        if (mouseIn(mouseX, mouseY, bx, by, OLED_W, OLED_H)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("PEM Cryogenic Electrolyzer").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("2 H2O -> 2 LH2 + LOX").withStyle(ChatFormatting.GRAY).getVisualOrderText(),
-                    Component.literal("Dense Ice yields trace Deuterium (D2)").withStyle(ChatFormatting.BLUE).getVisualOrderText(),
-                    Component.literal(String.format("Stack: %.2f V | %d A | 120 GJ/t", mv / 1000.0F, amps))
-                            .withStyle(active ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(ElectrolyticSeparatorBlockEntity.SOLID_ICE_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 43, this.topPos + 96, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Cryo Ice Feedstock").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Insert Dense Ice, Blue Ice, Packed Ice, or Ice").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(ElectrolyticSeparatorBlockEntity.WATER_BUCKET_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 19, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Water Input Slot").withStyle(ChatFormatting.BLUE).getVisualOrderText(),
-                    Component.literal("Insert Water Bucket or Fluid Canister").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(ElectrolyticSeparatorBlockEntity.LH2_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 155, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Liquid Hydrogen (LH2) Drain").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Insert Empty Bucket or Fluid Canister").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(ElectrolyticSeparatorBlockEntity.LOX_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 179, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Liquid Oxygen (LOX) Drain").withStyle(ChatFormatting.AQUA).getVisualOrderText(),
-                    Component.literal("Insert Empty Bucket or Fluid Canister").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        } else if (this.menu.itemStorage.slot(ElectrolyticSeparatorBlockEntity.DEUTERIUM_CANISTER_SLOT).isEmpty()
-                && mouseIn(mouseX, mouseY, this.leftPos + 203, this.topPos + 75, 18, 18)) {
-            this.setTooltipForNextRenderPass(List.of(
-                    Component.literal("Deuterium Gas (D2) Drain").withStyle(ChatFormatting.BLUE).getVisualOrderText(),
-                    Component.literal("Insert Empty Fluid Canister").withStyle(ChatFormatting.GRAY).getVisualOrderText()
-            ));
-        }
+    private static boolean isOver(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

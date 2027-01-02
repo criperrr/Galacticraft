@@ -448,19 +448,6 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .emiDefaultRecipe(true)
                 .save(output);
 
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.GAS_COMPRESSOR)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .define('A', GCItems.COMPRESSED_ALUMINUM)
-                .define('V', GCItems.ATMOSPHERIC_VALVE)
-                .define('C', GCItems.FLUID_CANISTER)
-                .define('W', GCItems.ADVANCED_WAFER)
-                .pattern("SVS")
-                .pattern("ACA")
-                .pattern("SWS")
-                .unlockedBy(getHasName(GCItems.ATMOSPHERIC_VALVE), has(GCItems.ATMOSPHERIC_VALVE))
-                .emiDefaultRecipe(true)
-                .save(output);
-
         GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.OXYGEN_DECOMPRESSOR)
                 .define('S', GCItems.COMPRESSED_STEEL)
                 .define('R', Items.REDSTONE_TORCH)
@@ -506,17 +493,6 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .pattern("TTT")
                 .pattern("SSS")
                 .unlockedBy(getHasName(GCItems.LARGE_OXYGEN_TANK), has(GCItems.LARGE_OXYGEN_TANK))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.REFINERY)
-                .define('S', GCItems.COMPRESSED_STEEL)
-                .define('C', GCItems.COPPER_CANISTER)
-                .define('F', Items.BLAST_FURNACE)
-                .pattern("SCS")
-                .pattern("SCS")
-                .pattern("SFS")
-                .unlockedBy(getHasName(GCItems.CRUDE_OIL_BUCKET), has(GCItems.CRUDE_OIL_BUCKET))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -708,32 +684,6 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .pattern(" B ")
                 .pattern("SWS")
                 .unlockedBy(getHasName(GCItems.BEAM_CORE), has(GCItems.BEAM_CORE))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.ATMOSPHERIC_FRACTIONATOR)
-                .define('D', GCItems.COMPRESSED_DESH)
-                .define('V', GCItems.ATMOSPHERIC_VALVE)
-                .define('F', GCItems.OXYGEN_FAN)
-                .define('O', GCItems.OXYGEN_CONCENTRATOR)
-                .define('W', GCItems.ADVANCED_WAFER)
-                .pattern("DVD")
-                .pattern("FOF")
-                .pattern("DWD")
-                .unlockedBy(getHasName(GCItems.ATMOSPHERIC_VALVE), has(GCItems.ATMOSPHERIC_VALVE))
-                .emiDefaultRecipe(true)
-                .save(output);
-
-        GCShapedRecipeBuilder.crafting(RecipeCategory.DECORATIONS, GCBlocks.SABATIER_CHEMICAL_REACTOR)
-                .define('T', GCItems.COMPRESSED_TITANIUM)
-                .define('N', GCItems.COMPRESSED_NIOBIUM)
-                .define('M', GCItems.FLUID_MANIPULATOR)
-                .define('H', GCItems.AMBIENT_THERMAL_CONTROLLER)
-                .define('W', GCItems.ADVANCED_WAFER)
-                .pattern("TMT")
-                .pattern("NHN")
-                .pattern("TWT")
-                .unlockedBy(getHasName(GCItems.COMPRESSED_NIOBIUM), has(GCItems.COMPRESSED_NIOBIUM))
                 .emiDefaultRecipe(true)
                 .save(output);
 
@@ -1805,6 +1755,22 @@ public class GCMachineRecipes extends FabricRecipeProvider {
                 .energyPerTick(110L)
                 .formula("Xe + LOX -> LXe + O2")
                 .save(output, Constant.id("cryo_xenon_condensation"));
+        SabatierRecipeBuilder.create(Gases.NITROGEN, 100L, GCFluids.LIQUID_N2O4, 100L)
+                .reagentB(GCFluids.LIQUID_OXYGEN, 200L)
+                .catalyst(GCItems.NIOBIUM_INGOT, GCItems.PALLADIUM_INGOT)
+                .targetTemp(380)
+                .time(45)
+                .energyPerTick(110L)
+                .formula("N2 + 2 LOX -> N2O4")
+                .save(output, Constant.id("n2o4_oxidizer_lox"));
+        SabatierRecipeBuilder.create(Gases.NITROGEN, 100L, GCFluids.LIQUID_N2O4, 100L)
+                .reagentB(Gases.OXYGEN, 200L)
+                .catalyst(GCItems.NIOBIUM_INGOT, GCItems.PALLADIUM_INGOT)
+                .targetTemp(380)
+                .time(45)
+                .energyPerTick(110L)
+                .formula("N2 + 2 O2 -> N2O4")
+                .save(output, Constant.id("n2o4_oxidizer_o2"));
 
         // Isotopic Centrifuge Recipes (magnetic separation, radioisotope refinement, and metal scrap recovery)
         CentrifugeRecipeBuilder.create(GCBlocks.DENSE_ICE)

@@ -463,6 +463,11 @@ public interface Constant {
         String LIQUID_METHANE = "liquid_methane";
         String MONOPROPELLANT = "monopropellant";
         String LIQUID_XENON = "liquid_xenon";
+        String LIQUID_N2O4 = "liquid_n2o4";
+        String LIQUID_NITROGEN = "liquid_nitrogen";
+        String LIQUID_HELIUM = "liquid_helium";
+        String LIQUID_ARGON = "liquid_argon";
+        String LIQUID_KRYPTON = "liquid_krypton";
         String PROPELLANT_GAS = "propellant_gas";
 
         // Machines
@@ -488,7 +493,6 @@ public interface Constant {
         String REINFORCED_CHAMBER_GLASS = "reinforced_chamber_glass";
         String OXYGEN_COLLECTOR = "oxygen_collector";
         String OXYGEN_COMPRESSOR = "oxygen_compressor";
-        String GAS_COMPRESSOR = "gas_compressor";
         String FOOD_CANNER = "food_canner";
         String OXYGEN_DECOMPRESSOR = "oxygen_decompressor";
         String OXYGEN_DETECTOR = "oxygen_detector";
@@ -604,7 +608,7 @@ public interface Constant {
         String WATER_PURIFIER = "water_purifier";
         String STATION_WATER_MONITOR = "station_water_monitor";
         String WATER_TANK = "water_tank";
-        String ATMOSPHERIC_FRACTIONATOR = "atmospheric_fractionator";
+        String CRYOGENIC_GAS_PLANT = "cryogenic_gas_plant";
         String SABATIER_CHEMICAL_REACTOR = "sabatier_chemical_reactor";
         String AERO_REFURBISHMENT_BENCH = "aero_refurbishment_bench";
         String RESEARCH_WORKBENCH = "research_workbench";
@@ -661,6 +665,16 @@ public interface Constant {
         String MONOPROPELLANT_STILL = "monopropellant_still";
         String LIQUID_XENON_FLOWING = "liquid_xenon_flowing";
         String LIQUID_XENON_STILL = "liquid_xenon_still";
+        String LIQUID_N2O4_FLOWING = "liquid_n2o4_flowing";
+        String LIQUID_N2O4_STILL = "liquid_n2o4_still";
+        String LIQUID_NITROGEN_FLOWING = "liquid_nitrogen_flowing";
+        String LIQUID_NITROGEN_STILL = "liquid_nitrogen_still";
+        String LIQUID_HELIUM_FLOWING = "liquid_helium_flowing";
+        String LIQUID_HELIUM_STILL = "liquid_helium_still";
+        String LIQUID_ARGON_FLOWING = "liquid_argon_flowing";
+        String LIQUID_ARGON_STILL = "liquid_argon_still";
+        String LIQUID_KRYPTON_FLOWING = "liquid_krypton_flowing";
+        String LIQUID_KRYPTON_STILL = "liquid_krypton_still";
         String OXYGEN_GAS = "oxygen_gas";
         String LIQUID_OXYGEN = "liquid_oxygen";
 
@@ -874,6 +888,16 @@ public interface Constant {
         String LIQUID_METHANE_BUCKET = "liquid_methane_bucket";
         String MONOPROPELLANT_BUCKET = "monopropellant_bucket";
         String LIQUID_XENON_BUCKET = "liquid_xenon_bucket";
+        String LIQUID_N2O4_BUCKET = "liquid_n2o4_bucket";
+        String LIQUID_NITROGEN_BUCKET = "liquid_nitrogen_bucket";
+        String LIQUID_HELIUM_BUCKET = "liquid_helium_bucket";
+        String LIQUID_ARGON_BUCKET = "liquid_argon_bucket";
+        String LIQUID_KRYPTON_BUCKET = "liquid_krypton_bucket";
+
+        // Chemical propellant feedstocks
+        String SULFUR = "sulfur";
+        String POLYMER_RESIN = "polymer_resin";
+        String SRB_PROPELLANT_GRAIN = "srb_propellant_grain";
 
         //GC INVENTORY
         String PARACHUTE = "parachute";
@@ -998,7 +1022,6 @@ public interface Constant {
         ResourceLocation CHEMICAL_LEACHING_PLANT_SCREEN = id("textures/gui/chemical_leaching_plant_screen.png");
         ResourceLocation COMPOSITE_AUTOCLAVE_SCREEN = id("textures/gui/composite_autoclave_screen.png");
         ResourceLocation ELECTROLYTIC_SEPARATOR_SCREEN = id("textures/gui/electrolytic_separator_screen.png");
-        ResourceLocation ATMOSPHERIC_FRACTIONATOR_SCREEN = id("textures/gui/atmospheric_fractionator_screen.png");
         ResourceLocation SABATIER_CHEMICAL_REACTOR_SCREEN = id("textures/gui/sabatier_chemical_reactor_screen.png");
         ResourceLocation AERO_REFURBISHMENT_BENCH_SCREEN = id("textures/gui/aero_refurbishment_bench_screen.png");
         ResourceLocation RESEARCH_WORKBENCH_SCREEN = id("textures/gui/research_workbench_screen.png");
@@ -1599,7 +1622,7 @@ public interface Constant {
         String WATER_PURIFIER_MENU = "water_purifier_menu";
         String STATION_WATER_MONITOR_MENU = "station_water_monitor_menu";
         String BEAM_RECEIVER_MENU = "beam_receiver_menu";
-        String ATMOSPHERIC_FRACTIONATOR_MENU = "atmospheric_fractionator_menu";
+        String CRYOGENIC_GAS_PLANT_MENU = "cryogenic_gas_plant_menu";
         String SABATIER_CHEMICAL_REACTOR_MENU = "sabatier_chemical_reactor_menu";
         String AERO_REFURBISHMENT_BENCH_MENU = "aero_refurbishment_bench_menu";
         String RESEARCH_WORKBENCH_MENU = "research_workbench_menu";
@@ -1618,7 +1641,6 @@ public interface Constant {
         String OXYGEN_DETECTOR_MENU = "oxygen_detector_menu";
         String BUBBLE_DISTRIBUTOR_MENU = "bubble_distributor_menu";
         String OXYGEN_COMPRESSOR_MENU = "oxygen_compressor_menu";
-        String GAS_COMPRESSOR_MENU = "gas_compressor_menu";
         String FOOD_CANNER_MENU = "food_canner_menu";
         String OXYGEN_DECOMPRESSOR_MENU = "oxygen_decompressor_menu";
         String OXYGEN_STORAGE_MODULE_MENU = "oxygen_storage_module_menu";

@@ -23,21 +23,30 @@
 package dev.galacticraft.mod.content.block.machine;
 
 import com.mojang.serialization.MapCodec;
-import dev.galacticraft.machinelib.api.block.MachineBlock;
 import dev.galacticraft.machinelib.api.block.entity.MachineBlockEntity;
-import dev.galacticraft.mod.content.block.entity.machine.AtmosphericFractionatorBlockEntity;
+import dev.galacticraft.mod.content.GCBlocks;
+import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
-public class AtmosphericFractionatorBlock extends MachineBlock {
-    private static final MapCodec<AtmosphericFractionatorBlock> CODEC = simpleCodec(AtmosphericFractionatorBlock::new);
+/**
+ * Formed {@code 3x2x2} IE Multiblock Cryogenic Gas Plant master ({@code CHEMISTRY_CORE}).
+ *
+ * <p>Unifies planetary atmospheric extraction and cryogenic gas liquefaction ({@code LOX}, {@code LH2},
+ * {@code LCH4}, {@code LN2}, {@code LHe}, {@code LAr}, {@code LKr}, {@code LXe}, {@code N2O4}) plus
+ * high-pressure canister/tank filling.
+ */
+public class CryogenicGasPlantBlock extends AbstractIndustrialMultiblockBlock {
+    public static final MapCodec<CryogenicGasPlantBlock> CODEC = simpleCodec(CryogenicGasPlantBlock::new);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.4, 16.0, 16.0, 16.0);
+    private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
-    public AtmosphericFractionatorBlock(Properties settings) {
+    public CryogenicGasPlantBlock(Properties settings) {
         super(settings);
     }
 
@@ -47,18 +56,17 @@ public class AtmosphericFractionatorBlock extends MachineBlock {
     }
 
     @Override
-    public @NotNull MachineBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new AtmosphericFractionatorBlockEntity(pos, state);
+    protected @NotNull VoxelShape[] getMasterShapes() {
+        return MASTER_SHAPES;
     }
 
     @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        super.animateTick(state, level, pos, random);
-        if (isActive(state) && random.nextFloat() < 0.45F) {
-            double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.7;
-            double y = pos.getY() + 1.05;
-            double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.7;
-            level.addParticle(ParticleTypes.CLOUD, x, y, z, (pos.getX() + 0.5 - x) * 0.08, -0.02, (pos.getZ() + 0.5 - z) * 0.08);
-        }
+    protected @NotNull Block getCloneCoreBlock() {
+        return GCBlocks.CHEMISTRY_CORE;
+    }
+
+    @Override
+    public @NotNull MachineBlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
+        return new CryogenicGasPlantBlockEntity(pos, state);
     }
 }

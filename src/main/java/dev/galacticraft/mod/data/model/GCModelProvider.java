@@ -496,22 +496,17 @@ public class GCModelProvider extends FabricModelProvider {
         createV4ActiveMachine(generator, GCBlocks.ELECTRIC_FURNACE);
         createV4ActiveMachine(generator, GCBlocks.ELECTRIC_ARC_FURNACE);
         createV4ActiveMachine(generator, GCBlocks.CIRCUIT_FABRICATOR);
-        createV4ActiveMachine(generator, GCBlocks.REFINERY);
         createV4FoodCanner(generator);
         createV4ActiveMachine(generator, GCBlocks.ISOTOPIC_CENTRIFUGE);
-        createV4ActiveMachine(generator, GCBlocks.ELECTROLYTIC_SEPARATOR);
         createV4ActiveMachine(generator, GCBlocks.WATER_PURIFIER);
         createV4StationWaterMonitor(generator);
         createV4WaterTank(generator);
         createV4BeamReceiver(generator);
         createV4BeamReflector(generator);
-        createV4ActiveMachine(generator, GCBlocks.ATMOSPHERIC_FRACTIONATOR);
-        createV4ActiveMachine(generator, GCBlocks.SABATIER_CHEMICAL_REACTOR);
         createV4ActiveMachine(generator, GCBlocks.AERO_REFURBISHMENT_BENCH);
 
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_COLLECTOR);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_COMPRESSOR);
-        createV4ActiveMachine(generator, GCBlocks.GAS_COMPRESSOR);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_DECOMPRESSOR);
         createV4ResourceStorageBlock(generator, GCBlocks.OXYGEN_STORAGE_MODULE);
         createV4ActiveMachine(generator, GCBlocks.OXYGEN_SEALER);
@@ -551,6 +546,11 @@ public class GCModelProvider extends FabricModelProvider {
         generator.createNonTemplateModelBlock(GCBlocks.LIQUID_METHANE);
         generator.createNonTemplateModelBlock(GCBlocks.MONOPROPELLANT);
         generator.createNonTemplateModelBlock(GCBlocks.LIQUID_XENON);
+        generator.createNonTemplateModelBlock(GCBlocks.LIQUID_N2O4);
+        generator.createNonTemplateModelBlock(GCBlocks.LIQUID_NITROGEN);
+        generator.createNonTemplateModelBlock(GCBlocks.LIQUID_HELIUM);
+        generator.createNonTemplateModelBlock(GCBlocks.LIQUID_ARGON);
+        generator.createNonTemplateModelBlock(GCBlocks.LIQUID_KRYPTON);
         generator.createAirLikeBlock(GCBlocks.PROPELLANT_GAS, GCItems.FLUID_CANISTER);
 
         generator.createTrivialCube(GCBlocks.AIR_LOCK_FRAME);
@@ -1239,6 +1239,14 @@ public class GCModelProvider extends FabricModelProvider {
         generator.generateFlatItem(GCItems.LIQUID_METHANE_BUCKET, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.MONOPROPELLANT_BUCKET, ModelTemplates.FLAT_ITEM);
         generator.generateFlatItem(GCItems.LIQUID_XENON_BUCKET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.LIQUID_N2O4_BUCKET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.LIQUID_NITROGEN_BUCKET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.LIQUID_HELIUM_BUCKET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.LIQUID_ARGON_BUCKET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.LIQUID_KRYPTON_BUCKET, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.SULFUR, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.POLYMER_RESIN, ModelTemplates.FLAT_ITEM);
+        generator.generateFlatItem(GCItems.SRB_PROPELLANT_GRAIN, ModelTemplates.FLAT_ITEM);
 
         // GALACTICRAFT INVENTORY
         generator.generateFlatItem(GCItems.PARACHUTE, ModelTemplates.FLAT_ITEM);
@@ -1911,6 +1919,27 @@ public class GCModelProvider extends FabricModelProvider {
         createV5MultiblockMaster(generator, GCBlocks.COMPOSITE_AUTOCLAVE, "composite_autoclave");
         createV5MultiblockMaster(generator, GCBlocks.CHEMICAL_LEACHING_PLANT, "chemical_leaching_plant");
         createV5MultiblockMaster(generator, GCBlocks.REGOLITH_THERMAL_DESORBER, "regolith_thermal_desorber");
+
+        // Phase 2B Chemical IE multiblock masters (machine_v5)
+        createV5MultiblockMaster(generator, GCBlocks.REFINERY, "refinery");
+        createV5MultiblockMaster(generator, GCBlocks.CRYOGENIC_GAS_PLANT, "cryogenic_gas_plant");
+        createV5MultiblockMaster(generator, GCBlocks.SABATIER_CHEMICAL_REACTOR, "sabatier_chemical_reactor");
+
+        // Phase 2B Compact 2x1x1 Electrolytic Separator (FOOT left + HEAD right)
+        ResourceLocation elecLeft = Constant.id("block/machine_v5/electrolytic_separator_left");
+        ResourceLocation elecRight = Constant.id("block/machine_v5/electrolytic_separator_right");
+        ResourceLocation elecItem = Constant.id("block/machine_v5/electrolytic_separator_item");
+        PropertyDispatch.C2<Direction, net.minecraft.world.level.block.state.properties.BedPart> elecDispatch =
+                PropertyDispatch.properties(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.BED_PART);
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            VariantProperties.Rotation rot = getRotationFromDirection(dir);
+            elecDispatch.select(dir, net.minecraft.world.level.block.state.properties.BedPart.FOOT,
+                    Variant.variant().with(VariantProperties.MODEL, elecLeft).with(VariantProperties.Y_ROT, rot));
+            elecDispatch.select(dir, net.minecraft.world.level.block.state.properties.BedPart.HEAD,
+                    Variant.variant().with(VariantProperties.MODEL, elecRight).with(VariantProperties.Y_ROT, rot));
+        }
+        generator.blockStateOutput.accept(MultiVariantGenerator.multiVariant(GCBlocks.ELECTROLYTIC_SEPARATOR).with(elecDispatch));
+        generator.delegateItemModel(GCBlocks.ELECTROLYTIC_SEPARATOR, elecItem);
 
         // Phase 2A Compact 2x1x1 Industrial Rolling Press (FOOT left + HEAD right)
         ResourceLocation pressLeft = Constant.id("block/machine_v5/industrial_rolling_press_left");

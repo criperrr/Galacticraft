@@ -93,7 +93,6 @@ public final class GCGuiSprites {
     public static final ResourceLocation WATER_PURIFIER = tex("water_purifier.png");
     public static final ResourceLocation BEAM_TRANSCEIVER = tex("beam_transceiver.png");
     public static final ResourceLocation SABATIER = tex("sabatier.png");
-    public static final ResourceLocation ATMO_FRACTIONATOR = tex("atmo_fractionator.png");
     public static final ResourceLocation CHEMICAL_LEACHING = tex("chemical_leaching.png");
     public static final ResourceLocation REGOLITH_DESORBER = tex("regolith_desorber.png");
 
