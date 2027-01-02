@@ -45,7 +45,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Industrial V5 screen ({@code 236x208}) for the {@code 2x3x2} Distillation Refinery multiblock.
+ * Industrial V5 screen ({@code 236x208}) for the {@code 2x3x2} Fractional Distillation Refinery.
+ * Layout validated via {@code verify_gui_layout.py} for GUI Scale 2x-4x with zero overlap,
+ * localized en_us/pt_br controls, thermal reboiler meter, hover tooltips, button audio, and
+ * retractable 2x3x2 Floor-Plan I/O drawer.
  */
 @Environment(EnvType.CLIENT)
 public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, RefineryMenu> {
@@ -55,16 +58,24 @@ public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, Refiner
     private static final int OLED_Y = 20;
     private static final int OLED_W = 94;
     private static final int OLED_H = 88;
+    private static final int BAR_X = 56;
+    private static final int BAR_Y = 79;
+    private static final int BAR_W = 86;
+    private static final int BAR_H = 7;
+    private static final int CTRL_X = 170;
+    private static final int CTRL_Y = 20;
+    private static final int CTRL_W = 62;
+    private static final int CTRL_H = 88;
     private static final int BTN_VALVE_X = 174;
-    private static final int BTN_VALVE_Y = 22;
+    private static final int BTN_VALVE_Y = 23;
     private static final int BTN_VALVE_W = 54;
-    private static final int BTN_VALVE_H = 14;
+    private static final int BTN_VALVE_H = 13;
     private static final int BTN_CUT_X = 174;
     private static final int BTN_CUT_Y = 38;
     private static final int BTN_CUT_W = 54;
-    private static final int BTN_CUT_H = 14;
+    private static final int BTN_CUT_H = 13;
     private static final int BTN_IO_X = 174;
-    private static final int BTN_IO_Y = 84;
+    private static final int BTN_IO_Y = 86;
     private static final int BTN_IO_W = 54;
     private static final int BTN_IO_H = 18;
 
@@ -77,6 +88,12 @@ public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, Refiner
         this.capacitorHeight = 56;
         this.inventoryLabelX = 37;
         this.inventoryLabelY = 113;
+    }
+
+    @Override
+    protected boolean isSlotMounted(Slot slot) {
+        return slot.container != this.menu.playerInventory
+                && slot.getContainerSlot() == RefineryBlockEntity.BYPRODUCT_OUTPUT_SLOT;
     }
 
     @Override
@@ -112,6 +129,8 @@ public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, Refiner
         boolean refining = this.menu.isActiveRefining();
         boolean valveOpen = this.menu.isDistillationEnabled();
         boolean polymerCut = this.menu.getByproductMode() == RefineryBlockEntity.BYPRODUCT_POLYMER;
+        int tempC = this.menu.getBoilerTempC();
+        float heatRatio = Mth.clamp((tempC - 20.0F) / 360.0F, 0.0F, 1.0F);
 
         FluidResourceSlot oilTank = this.menu.fluidStorage.slot(RefineryBlockEntity.OIL_TANK);
         FluidResourceSlot fuelTank = this.menu.fluidStorage.slot(RefineryBlockEntity.FUEL_TANK);
@@ -119,40 +138,74 @@ public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, Refiner
         GCGuiTheme.drawPipeFlowH(graphics, lx + 46, ty + 48, 6, GCGuiTheme.TEXT_MUTED, refining || !oilTank.isEmpty(), animSeconds, false);
         GCGuiTheme.drawPipeFlowH(graphics, lx + 146, ty + 48, 6, GCGuiTheme.AMBER_HOT, refining || !fuelTank.isEmpty(), animSeconds, false);
 
+        // Center OLED distillation chamber viewport + thermal bar
         int bx = lx + OLED_X;
         int by = ty + OLED_Y;
         GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.OLED_BORDER, true);
 
-        // Distillation column visual inside OLED
-        graphics.enableScissor(bx + 2, by + 2, bx + OLED_W - 2, by + OLED_H - 18);
-        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REFINERY_PROCESS, bx - 10, by + 1, 114, 74);
+        graphics.enableScissor(bx + 2, by + 2, bx + OLED_W - 2, by + 56);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.REFINERY_PROCESS, bx - 10, by - 4, 114, 74);
         if (refining) {
             float pulse = 0.55F + 0.45F * Mth.sin(animSeconds * 7.0F);
-            int glowA = (int) (pulse * 80.0F);
-            graphics.fill(bx + 24, by + 12, bx + 70, by + 62, (glowA << 24) | 0xF5A424);
+            int glowA = (int) (pulse * 78.0F);
+            graphics.fill(bx + 24, by + 8, bx + 70, by + 52, (glowA << 24) | 0xF5A424);
         }
         graphics.disableScissor();
 
+        drawOledMeterBar(graphics, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H, heatRatio, 0xFFDF6B27, GCGuiTheme.AMBER_HOT);
         GCGuiTheme.drawScaledText(graphics, this.font,
-                Component.literal(this.menu.getBoilerTempC() + " C | " + (polymerCut ? "POLY" : "SULF")),
-                bx + OLED_W / 2, by + 76, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 6);
+                Component.literal(tempC + " C | " + (polymerCut ? "POLY" : "SULF")),
+                bx + OLED_W / 2, ty + 91, refining ? GCGuiTheme.AMBER_HOT : GCGuiTheme.TEXT_MUTED, 0.68F, 1, OLED_W - 6);
+
+        // Right control & byproduct bay
+        GCGuiTheme.drawOledPanel(graphics, lx + CTRL_X, ty + CTRL_Y, CTRL_W, CTRL_H,
+                refining ? GCGuiTheme.AMBER : GCGuiTheme.OLED_BORDER, true);
 
         boolean hovValve = isOver(mouseX, mouseY, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H);
         GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H, hovValve, valveOpen,
                 valveOpen ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(valveOpen ? "VALVE ON" : "VALVE OFF"),
-                lx + BTN_VALVE_X + BTN_VALVE_W / 2, ty + BTN_VALVE_Y + 4, valveOpen ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.62F, 1, BTN_VALVE_W - 4);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(valveOpen ? "gui.galacticraft.refinery.valve_on" : "gui.galacticraft.refinery.valve_off"),
+                lx + BTN_VALVE_X + BTN_VALVE_W / 2, ty + BTN_VALVE_Y + 4,
+                valveOpen ? GCGuiTheme.EMERALD : GCGuiTheme.CORAL, 0.64F, 1, BTN_VALVE_W - 4);
 
         boolean hovCut = isOver(mouseX, mouseY, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H);
         GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H, hovCut, true, GCGuiTheme.AMBER_HOT);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(polymerCut ? "POLYMER" : "SULFUR"),
-                lx + BTN_CUT_X + BTN_CUT_W / 2, ty + BTN_CUT_Y + 4, GCGuiTheme.AMBER_HOT, 0.62F, 1, BTN_CUT_W - 4);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(polymerCut ? "gui.galacticraft.refinery.cut_polymer" : "gui.galacticraft.refinery.cut_sulfur"),
+                lx + BTN_CUT_X + BTN_CUT_W / 2, ty + BTN_CUT_Y + 4, GCGuiTheme.AMBER_HOT, 0.64F, 1, BTN_CUT_W - 4);
+
+        // Compact byproduct indicator tag beside byproduct output slot (176,54)
+        graphics.fill(lx + 196, ty + 54, lx + 228, ty + 70, 0xFF101722);
+        GCGuiTheme.drawOutline(graphics, lx + 196, ty + 54, 32, 16, GCGuiTheme.OLED_BORDER);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable("gui.galacticraft.refinery.byproduct_tag"),
+                lx + 212, ty + 59, GCGuiTheme.TEXT_MUTED, 0.66F, 1, 28);
 
         boolean ioOpen = this.isMultiblockIoDrawerOpen();
         boolean hovIo = isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H);
         GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
         GCGuiTheme.drawScaledText(graphics, this.font, Component.translatable("gui.galacticraft.arc_furnace.io_map"),
-                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, BTN_IO_W - 4);
+                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6,
+                ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.68F, 1, BTN_IO_W - 4);
+    }
+
+    @Override
+    protected void renderForeground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.renderForeground(graphics, mouseX, mouseY, delta);
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (isOver(mouseX, mouseY, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H + 16)) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.refinery.boiler_temp", this.menu.getBoilerTempC()),
+                    mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H)) {
+            graphics.renderTooltip(this.font, Component.translatable("tooltip.galacticraft.refinery.valve_hint"), mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H)) {
+            graphics.renderTooltip(this.font, Component.translatable("tooltip.galacticraft.refinery.cut_hint"), mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+            graphics.renderTooltip(this.font, Component.translatable("tooltip.galacticraft.refinery.io_map_hint"), mouseX, mouseY);
+        }
     }
 
     @Override
@@ -162,18 +215,33 @@ public class RefineryScreen extends GCMachineScreen<RefineryBlockEntity, Refiner
         if (button == 0) {
             if (isOver(mouseX, mouseY, lx + BTN_VALVE_X, ty + BTN_VALVE_Y, BTN_VALVE_W, BTN_VALVE_H)) {
                 ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0));
+                this.playButtonSound();
                 return true;
             }
             if (isOver(mouseX, mouseY, lx + BTN_CUT_X, ty + BTN_CUT_Y, BTN_CUT_W, BTN_CUT_H)) {
                 ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0));
+                this.playButtonSound();
                 return true;
             }
             if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
                 this.toggleMultiblockIoDrawer();
+                this.playButtonSound();
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private static void drawOledMeterBar(GuiGraphics graphics, int x, int y, int w, int h, float ratio, int colorLow, int colorHigh) {
+        graphics.fill(x, y, x + w, y + h, GCGuiTheme.OLED_BORDER);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0A101A);
+        int fillW = Math.round(Math.max(0, w - 2) * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            graphics.enableScissor(x + 1, y + 1, x + 1 + fillW, y + h - 1);
+            graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, colorHigh, colorLow);
+            graphics.disableScissor();
+        }
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, 0x24FFFFFF);
     }
 
     private static boolean isOver(double mx, double my, int x, int y, int w, int h) {

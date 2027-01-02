@@ -324,4 +324,73 @@ public final class IndustrialMachineClientEffects {
             playSubtleLocalSound(level, pos, SoundEvents.PISTON_CONTRACT, 0.16F, 0.72F + rng.nextFloat() * 0.10F);
         }
     }
+
+    /** Fractional Distillation Refinery (2x3x2, master 0,1,0): firebox embers, top vapor plume &amp; gentle boiling crackle. */
+    public static void tickRefinery(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 4L == 0L) {
+            // Reboiler firebox embers behind front-left 3D steel grate
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMALL_FLAME,
+                    0.46 + rng.nextDouble() * 0.30, -0.56 + rng.nextDouble() * 0.20, 0.14,
+                    0.0, 0.012, -0.006);
+        }
+        if (staggered % 6L == 0L) {
+            // Overhead relief valve & reflux vapor plume atop distillation tower
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    1.32 + (rng.nextDouble() - 0.5) * 0.22, 1.98, 1.02 + (rng.nextDouble() - 0.5) * 0.22,
+                    (rng.nextDouble() - 0.5) * 0.01, 0.032 + rng.nextDouble() * 0.015, (rng.nextDouble() - 0.5) * 0.01);
+        }
+        if (staggered % 32L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.16F, 0.90F + rng.nextFloat() * 0.16F);
+        }
+    }
+
+    /** Subtle one-shot vapor/sulfur whiff from the Refinery front-right byproduct hopper when its inspection cover opens. */
+    public static void emitRefinerySamplingVent(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 5; i++) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    1.47 + (rng.nextDouble() - 0.5) * 0.32, -0.34, 0.18 + (rng.nextDouble() - 0.5) * 0.10,
+                    (rng.nextDouble() - 0.5) * 0.016, 0.018 + rng.nextDouble() * 0.014, -0.012);
+        }
+    }
+
+    /** PEM Electrolytic Separator (2x1x1, FOOT left): electrolysis bubble pops, bipolar busbar micro-sparks &amp; soft DC hum. */
+    public static void tickElectrolyticSeparator(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 4L == 0L) {
+            double vx = (staggered % 8L == 0L) ? 0.48 : 1.36;
+            spawnLocalParticle(level, pos, facing, ParticleTypes.BUBBLE_POP,
+                    vx + (rng.nextDouble() - 0.5) * 0.18, 0.96, 0.50 + (rng.nextDouble() - 0.5) * 0.18,
+                    0.0, 0.022, 0.0);
+        }
+        if (staggered % 10L == 0L) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.ELECTRIC_SPARK,
+                    0.94 + (rng.nextDouble() - 0.5) * 0.14, 0.94, 0.50 + (rng.nextDouble() - 0.5) * 0.10,
+                    (rng.nextDouble() - 0.5) * 0.03, 0.02, (rng.nextDouble() - 0.5) * 0.03);
+        }
+        if (staggered % 36L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BEACON_AMBIENT, 0.12F, 1.55F + rng.nextFloat() * 0.12F);
+        }
+    }
+
+    /** Subtle one-shot mist whiff around the Electrolytic Separator safety visor when opened. */
+    public static void emitElectrolyzerVent(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 5; i++) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    0.92 + (rng.nextDouble() - 0.5) * 0.58, 0.68, 0.14,
+                    (rng.nextDouble() - 0.5) * 0.015, 0.016 + rng.nextDouble() * 0.012, -0.012);
+        }
+    }
 }

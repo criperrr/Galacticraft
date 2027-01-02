@@ -3407,6 +3407,15 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("subzone.galacticraft.refinery.byproduct.hint", "Click to collect byproduct or cycle Sulfur / Polymer cut");
         this.add("subzone.galacticraft.refinery.panel", "Distillation Console");
         this.add("subzone.galacticraft.refinery.panel.hint", "Click to open Distillation Refinery GUI");
+        this.add("gui.galacticraft.refinery.valve_on", "VALVE ON");
+        this.add("gui.galacticraft.refinery.valve_off", "VALVE OFF");
+        this.add("gui.galacticraft.refinery.cut_sulfur", "SULFUR");
+        this.add("gui.galacticraft.refinery.cut_polymer", "POLYMER");
+        this.add("gui.galacticraft.refinery.byproduct_tag", "BYP");
+        this.add("tooltip.galacticraft.refinery.boiler_temp", "Reboiler Temperature: %s C");
+        this.add("tooltip.galacticraft.refinery.valve_hint", "Toggle Crude Oil feed cut-off valve");
+        this.add("tooltip.galacticraft.refinery.cut_hint", "Switch solid fractionation cut: Sulfur (SRB) or Polymer Resin (SOFI)");
+        this.add("tooltip.galacticraft.refinery.io_map_hint", "Open 2x3x2 multiblock floor-plan I/O port mapper");
 
         this.add("subzone.galacticraft.electrolytic_separator.cells", "Dual Electrolysis Glass Cells");
         this.add("subzone.galacticraft.electrolytic_separator.cells.hint", "Right-click with Water or empty buckets for direct transfer");
@@ -3414,6 +3423,13 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("subzone.galacticraft.electrolytic_separator.switch.hint", "Click to toggle current; Shift-click to toggle Cryo/Gas phase");
         this.add("subzone.galacticraft.electrolytic_separator.panel", "Electrolysis Panel");
         this.add("subzone.galacticraft.electrolytic_separator.panel.hint", "Click to open Electrolytic Separator GUI");
+        this.add("gui.galacticraft.electrolytic_separator.phase_gas", "GAS");
+        this.add("gui.galacticraft.electrolytic_separator.phase_cryo", "CRYO");
+        this.add("gui.galacticraft.electrolytic_separator.power_on", "ON");
+        this.add("gui.galacticraft.electrolytic_separator.power_off", "OFF");
+        this.add("tooltip.galacticraft.electrolytic_separator.stack_telemetry", "PEM Stack: %s A @ %s mV");
+        this.add("tooltip.galacticraft.electrolytic_separator.phase_hint", "Switch output phase: Cryo Liquid (LH2/LOX) or Compressed Gas (H2/O2)");
+        this.add("tooltip.galacticraft.electrolytic_separator.power_hint", "Toggle DC rectifier current breaker");
 
         this.add("subzone.galacticraft.cryogenic_gas_plant.turbine", "Atmospheric Intake Turbine");
         this.add("subzone.galacticraft.cryogenic_gas_plant.turbine.hint", "Draws planetary atmosphere in Extract mode");

@@ -1391,6 +1391,15 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("subzone.galacticraft.refinery.byproduct.hint", "Clique para coletar subproduto ou alternar corte Enxofre / Polímero");
         builder.add("subzone.galacticraft.refinery.panel", "Painel da Refinaria");
         builder.add("subzone.galacticraft.refinery.panel.hint", "Clique para abrir a GUI da Refinaria de Destilação");
+        builder.add("gui.galacticraft.refinery.valve_on", "VÁLV. ON");
+        builder.add("gui.galacticraft.refinery.valve_off", "VÁLV. OFF");
+        builder.add("gui.galacticraft.refinery.cut_sulfur", "ENXOFRE");
+        builder.add("gui.galacticraft.refinery.cut_polymer", "POLÍMERO");
+        builder.add("gui.galacticraft.refinery.byproduct_tag", "SUB");
+        builder.add("tooltip.galacticraft.refinery.boiler_temp", "Temperatura da Caldeira: %s °C");
+        builder.add("tooltip.galacticraft.refinery.valve_hint", "Alternar válvula de corte de entrada de Petróleo");
+        builder.add("tooltip.galacticraft.refinery.cut_hint", "Alternar corte sólido: Enxofre (SRB) ou Resina Polimérica (SOFI)");
+        builder.add("tooltip.galacticraft.refinery.io_map_hint", "Abrir planta baixa de portas I/O do multibloco 2x3x2");
 
         builder.add("subzone.galacticraft.electrolytic_separator.cells", "Câmaras Duplas de Eletrólise");
         builder.add("subzone.galacticraft.electrolytic_separator.cells.hint", "Clique direito com baldes de Água ou vazios para transferência direta");
@@ -1398,6 +1407,13 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("subzone.galacticraft.electrolytic_separator.switch.hint", "Clique para ligar/desligar; Shift+Clique para alternar fase Cryo/Gás");
         builder.add("subzone.galacticraft.electrolytic_separator.panel", "Painel do Separador");
         builder.add("subzone.galacticraft.electrolytic_separator.panel.hint", "Clique para abrir a GUI do Separador Eletrolítico");
+        builder.add("gui.galacticraft.electrolytic_separator.phase_gas", "GÁS");
+        builder.add("gui.galacticraft.electrolytic_separator.phase_cryo", "CRIO");
+        builder.add("gui.galacticraft.electrolytic_separator.power_on", "LIG");
+        builder.add("gui.galacticraft.electrolytic_separator.power_off", "DESL");
+        builder.add("tooltip.galacticraft.electrolytic_separator.stack_telemetry", "Pilha PEM: %s A @ %s mV");
+        builder.add("tooltip.galacticraft.electrolytic_separator.phase_hint", "Alternar fase de saída: Líquido Criogênico (LH2/LOX) ou Gás (H2/O2)");
+        builder.add("tooltip.galacticraft.electrolytic_separator.power_hint", "Ligar/desligar disjuntor de corrente contínua");
 
         builder.add("subzone.galacticraft.cryogenic_gas_plant.turbine", "Turbina de Admissão Atmosférica");
         builder.add("subzone.galacticraft.cryogenic_gas_plant.turbine.hint", "Captura atmosfera real do planeta no modo Extração");

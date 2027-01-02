@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.compat.waila.provider;
 
 import dev.galacticraft.mod.attachments.MultiblockLinkManager;
+import dev.galacticraft.mod.content.block.machine.ElectrolyticSeparatorBlock;
 import dev.galacticraft.mod.content.block.machine.IndustrialRollingPressBlock;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockProxyBlock;
 import dev.galacticraft.mod.content.block.multiblock.subzone.SubZoneProvider;
@@ -96,6 +97,14 @@ public enum IndustrialMultiblockWailaProvider implements IBlockComponentProvider
                 && state.getValue(IndustrialRollingPressBlock.PART) == BedPart.HEAD) {
             BlockPos footPos = IndustrialRollingPressBlock.resolveFootPos(pos, state);
             if (!footPos.equals(pos) && level.getBlockState(footPos).getBlock() instanceof IndustrialRollingPressBlock) {
+                return footPos;
+            }
+        }
+        if (block instanceof ElectrolyticSeparatorBlock
+                && state.hasProperty(ElectrolyticSeparatorBlock.PART)
+                && state.getValue(ElectrolyticSeparatorBlock.PART) == BedPart.HEAD) {
+            BlockPos footPos = ElectrolyticSeparatorBlock.resolveFootPos(pos, state);
+            if (!footPos.equals(pos) && level.getBlockState(footPos).getBlock() instanceof ElectrolyticSeparatorBlock) {
                 return footPos;
             }
         }

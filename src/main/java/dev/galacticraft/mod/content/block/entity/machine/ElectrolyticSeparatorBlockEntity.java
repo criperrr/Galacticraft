@@ -135,14 +135,14 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
             ),
             new SubZoneDefinition(
                     ZONE_CURRENT_SWITCH,
-                    new AABB(1.48, 0.45, 0.00, 1.92, 0.92, 0.45),
+                    new AABB(1.48, 0.50, 0.00, 1.92, 0.94, 0.45),
                     SubZoneDefinition.Role.LEVER,
                     "subzone.galacticraft.electrolytic_separator.switch",
                     "subzone.galacticraft.electrolytic_separator.switch.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(1.45, 0.05, 0.00, 1.98, 0.45, 0.45),
+                    new AABB(1.45, 0.18, 0.00, 1.98, 0.50, 0.45),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.electrolytic_separator.panel",
                     "subzone.galacticraft.electrolytic_separator.panel.hint"
@@ -239,6 +239,7 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
     private float clientWaterFill = 0.0F;
     private float clientH2Fill = 0.0F;
     private float clientO2Fill = 0.0F;
+    private float clientD2Fill = 0.0F;
     private long clientEnergySnapshot = 0L;
 
     public ElectrolyticSeparatorBlockEntity(BlockPos pos, BlockState state) {
@@ -271,6 +272,10 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
 
     public float getClientO2Fill() {
         return this.clientO2Fill;
+    }
+
+    public float getClientD2Fill() {
+        return this.clientD2Fill;
     }
 
     public long getClientEnergySnapshot() {
@@ -459,6 +464,7 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
         h = 31 * h + (int) (this.fluidStorage().slot(WATER_INPUT_TANK).getAmount() / 2000L);
         h = 31 * h + (int) (this.fluidStorage().slot(HYDROGEN_OUTPUT_TANK).getAmount() / 2000L);
         h = 31 * h + (int) (this.fluidStorage().slot(OXYGEN_OUTPUT_TANK).getAmount() / 2000L);
+        h = 31 * h + (int) (this.fluidStorage().slot(DEUTERIUM_OUTPUT_TANK).getAmount() / 2000L);
         return h;
     }
 
@@ -646,9 +652,11 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
         FluidResourceSlot w = this.fluidStorage().slot(WATER_INPUT_TANK);
         FluidResourceSlot h2 = this.fluidStorage().slot(HYDROGEN_OUTPUT_TANK);
         FluidResourceSlot o2 = this.fluidStorage().slot(OXYGEN_OUTPUT_TANK);
+        FluidResourceSlot d2 = this.fluidStorage().slot(DEUTERIUM_OUTPUT_TANK);
         tag.putFloat("WFill", w.getCapacity() > 0L ? (float) w.getAmount() / (float) w.getCapacity() : 0.0F);
         tag.putFloat("H2Fill", h2.getCapacity() > 0L ? (float) h2.getAmount() / (float) h2.getCapacity() : 0.0F);
         tag.putFloat("O2Fill", o2.getCapacity() > 0L ? (float) o2.getAmount() / (float) o2.getCapacity() : 0.0F);
+        tag.putFloat("D2Fill", d2.getCapacity() > 0L ? (float) d2.getAmount() / (float) d2.getCapacity() : 0.0F);
         tag.putLong("EnergySnap", this.energyStorage().getAmount());
         return tag;
     }
@@ -676,6 +684,7 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
         this.clientWaterFill = tag.getFloat("WFill");
         this.clientH2Fill = tag.getFloat("H2Fill");
         this.clientO2Fill = tag.getFloat("O2Fill");
+        this.clientD2Fill = tag.getFloat("D2Fill");
         this.clientEnergySnapshot = tag.getLong("EnergySnap");
     }
 

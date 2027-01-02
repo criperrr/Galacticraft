@@ -544,22 +544,22 @@ public final class IndustrialMultiblockRegistry {
         var p4 = new IndustrialMultiblockBlueprint.IoPortSpec(4, 0, 0, 1, IoPortRole.ENERGY, "gui.galacticraft.io_port.energy");
 
         // Layer Y = 0 (Reboiler Hearth, Pump Skid & 4 I/O Ports)
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.2, 0.0, 0.2, 16.0, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.2, 15.8, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.2, 0.0, 0.0, 16.0, 16.0, 15.8)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 15.8, 16.0, 15.8)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p1, Block.box(0.1, 0.0, 0.4, 16.0, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 0, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p2, Block.box(0.0, 0.0, 0.4, 15.9, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p4, Block.box(0.3, 0.0, 0.0, 16.0, 16.0, 15.6)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 0, 1, IndustrialMultiblockBlueprint.CellKind.IO_PORT, p3, Block.box(0.0, 0.0, 0.0, 15.9, 16.0, 15.6)));
 
         // Layer Y = 1 (Core Console, Glass Fractionating Column & Heat Exchanger)
         cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 0, IndustrialMultiblockBlueprint.CellKind.CORE, null, RefineryBlock.MASTER_NORTH_SHAPE));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 1.0, 15.0, 16.0, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(1.0, 0.0, 0.0, 16.0, 16.0, 15.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.0, 15.0, 16.0, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.6, 15.2, 16.0, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 1, 1, IndustrialMultiblockBlueprint.CellKind.HEAVY_ENGINEERING, null, Block.box(0.8, 0.0, 0.0, 16.0, 16.0, 15.4)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 1, 1, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 0.0, 15.2, 16.0, 15.4)));
 
         // Layer Y = 2 (Upper Glass Column, Overhead Reflux Condenser & Vapor Vent)
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 2, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(1.0, 0.0, 1.0, 16.0, 15.5, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 1.0, 15.0, 15.5, 16.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(1.0, 0.0, 0.0, 16.0, 14.5, 15.0)));
-        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 15.0, 14.5, 15.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 2, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(1.5, 0.0, 8.8, 16.0, 14.2, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 0, IndustrialMultiblockBlueprint.CellKind.REINFORCED_GLASS, null, Block.box(0.0, 0.0, 7.8, 13.8, 15.8, 16.0)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(0, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(1.5, 0.0, 0.0, 16.0, 14.2, 13.6)));
+        cells.add(new IndustrialMultiblockBlueprint.CellRequirement(1, 2, 1, IndustrialMultiblockBlueprint.CellKind.CHASSIS, null, Block.box(0.0, 0.0, 0.0, 13.8, 15.6, 12.2)));
 
         return new IndustrialMultiblockBlueprint(
                 REFINERY_ID,
