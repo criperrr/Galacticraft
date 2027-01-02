@@ -35,7 +35,7 @@ import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Synchronized menu for the {@code 3x2x2} Cryogenic Gas Plant multiblock.
+ * Synchronized menu for the {@code 3x2x2} Cryogenic Gas Plant multiblock ({@code 236x212}).
  */
 public class CryogenicGasPlantMenu extends MachineMenu<CryogenicGasPlantBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
     private int operatingMode = CryogenicGasPlantBlockEntity.MODE_EXTRACT_ATMOSPHERE;
@@ -50,7 +50,14 @@ public class CryogenicGasPlantMenu extends MachineMenu<CryogenicGasPlantBlockEnt
     }
 
     public CryogenicGasPlantMenu(int syncId, @NotNull Inventory inv, @NotNull BlockPos pos) {
-        super(GCMenuTypes.CRYOGENIC_GAS_PLANT, syncId, inv, pos, 32, 124);
+        super(GCMenuTypes.CRYOGENIC_GAS_PLANT, syncId, inv, pos, 37, 126);
+        if (this.be != null) {
+            this.operatingMode = this.be.getOperatingMode();
+            this.progress = this.be.getProgress();
+            this.planetCode = this.be.getPlanetCode();
+            this.pressureMilliAtm = this.be.getPressureMilliAtm();
+            this.packedPortModes = this.be.getPackedPortModes();
+        }
     }
 
     @Override
@@ -80,6 +87,10 @@ public class CryogenicGasPlantMenu extends MachineMenu<CryogenicGasPlantBlockEnt
     public int getProgress() { return this.progress; }
     public int getPlanetCode() { return this.planetCode; }
     public int getPressureMilliAtm() { return this.pressureMilliAtm; }
+
+    public void setClientOperatingMode(int mode) {
+        this.operatingMode = mode;
+    }
 
     public @NotNull MultiblockPortMode getPortMode(int portNumber, @NotNull IoPortRole fallback) {
         return MultiblockPortMode.unpackMode(this.packedPortModes, portNumber, fallback);

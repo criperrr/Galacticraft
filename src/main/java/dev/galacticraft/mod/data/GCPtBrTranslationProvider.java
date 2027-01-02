@@ -1437,6 +1437,13 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("subzone.galacticraft.cryogenic_gas_plant.purge_valve.hint", "Clique para purgar o gás residual da câmara de entrada");
         builder.add("subzone.galacticraft.cryogenic_gas_plant.panel", "Console Criogênico");
         builder.add("subzone.galacticraft.cryogenic_gas_plant.panel.hint", "Clique para abrir a GUI da Planta Criogênica de Gases");
+        builder.add("gui.galacticraft.industrial.io_button", "E/S");
+        builder.add("tooltip.galacticraft.industrial.io_hint", "Abrir painel de portas E/S do Multibloco 3D");
+        builder.add("gui.galacticraft.cryogenic_gas_plant.mode_atmo", "ATMO");
+        builder.add("gui.galacticraft.cryogenic_gas_plant.mode_liq", "LIQ");
+        builder.add("tooltip.galacticraft.cryogenic_gas_plant.telemetry_atmo", "Extração Atmosférica: %s (%s atm)");
+        builder.add("tooltip.galacticraft.cryogenic_gas_plant.telemetry_liq", "Liquefação Criogênica: -183 C (%s)");
+        builder.add("tooltip.galacticraft.cryogenic_gas_plant.mode_hint", "Alternar Extrair Atmosfera / Liquefazer Gás");
 
         builder.add("subzone.galacticraft.sabatier.vessel", "Vaso Reator Catalítico");
         builder.add("subzone.galacticraft.sabatier.vessel.hint", "Clique direito com baldes ou canisters para transferir reagentes");
@@ -1448,6 +1455,10 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("subzone.galacticraft.sabatier.button.hint", "Clique para iniciar ou pausar a síntese catalítica");
         builder.add("subzone.galacticraft.sabatier.panel", "Painel do Reator Sabatier");
         builder.add("subzone.galacticraft.sabatier.panel.hint", "Clique para abrir a GUI do Reator Químico Sabatier");
+        builder.add("gui.galacticraft.sabatier_chemical_reactor.power_on", "LIG");
+        builder.add("gui.galacticraft.sabatier_chemical_reactor.power_off", "DESL");
+        builder.add("tooltip.galacticraft.sabatier_chemical_reactor.telemetry", "Via: %s | Leito: %s / %s C");
+        builder.add("tooltip.galacticraft.sabatier_chemical_reactor.power_hint", "Ligar/desligar disjuntor de síntese do reator");
 
         builder.add("manual.galacticraft.entry.refinery_3d.title", "Refinaria de Destilação (2x3x2)");
         builder.add("manual.galacticraft.entry.refinery_3d.mb_title", "Refinaria de Destilação 2x3x2");

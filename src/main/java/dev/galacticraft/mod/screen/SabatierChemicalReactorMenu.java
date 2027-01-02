@@ -34,6 +34,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * Synchronized menu for the {@code 3x2x2} Sabatier Chemical Reactor multiblock ({@code 232x220}).
+ */
 public class SabatierChemicalReactorMenu extends MachineMenu<SabatierChemicalReactorBlockEntity> implements IndustrialMenuOpenAnimator.BoundMenu {
     private int progress = 0;
     private int maxProgress = 40;
@@ -50,7 +53,17 @@ public class SabatierChemicalReactorMenu extends MachineMenu<SabatierChemicalRea
     }
 
     public SabatierChemicalReactorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, inventory, pos, 32, 128);
+        super(GCMenuTypes.SABATIER_CHEMICAL_REACTOR, syncId, inventory, pos, 35, 139);
+        if (this.be != null) {
+            this.progress = this.be.getProgress();
+            this.maxProgress = Math.max(1, this.be.getMaxProgress());
+            this.temperatureC = this.be.getTemperatureC();
+            this.targetTempC = this.be.getTargetTempC();
+            this.activeReactionId = this.be.getActiveReactionId();
+            this.catalystTier = this.be.getCatalystTier();
+            this.reactorEnabled = this.be.isReactorEnabled() ? 1 : 0;
+            this.packedPortModes = this.be.getPackedPortModes();
+        }
     }
 
     @Override
@@ -86,6 +99,10 @@ public class SabatierChemicalReactorMenu extends MachineMenu<SabatierChemicalRea
     public int getActiveReactionId() { return this.activeReactionId; }
     public int getCatalystTier() { return this.catalystTier; }
     public boolean isReactorEnabled() { return this.reactorEnabled != 0; }
+
+    public void setClientReactorEnabled(boolean enabled) {
+        this.reactorEnabled = enabled ? 1 : 0;
+    }
 
     public @NotNull MultiblockPortMode getPortMode(int portNumber, @NotNull IoPortRole fallback) {
         return MultiblockPortMode.unpackMode(this.packedPortModes, portNumber, fallback);

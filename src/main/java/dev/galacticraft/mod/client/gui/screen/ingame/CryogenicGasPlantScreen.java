@@ -23,6 +23,7 @@
 package dev.galacticraft.mod.client.gui.screen.ingame;
 
 import dev.galacticraft.mod.client.gui.screen.base.GCMachineScreen;
+import dev.galacticraft.mod.client.gui.theme.GCGuiSprites;
 import dev.galacticraft.mod.client.gui.theme.GCGuiTheme;
 import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockEntity;
 import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
@@ -43,32 +44,39 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Industrial V5 screen ({@code 226x208}) for the {@code 3x2x2} Cryogenic Gas Plant multiblock.
+ * Industrial V5 screen ({@code 236x212}) for the {@code 3x2x2} Cryogenic Gas Plant multiblock.
+ * Validated via {@code verify_gui_layout.py} with native {@code 1:1} {@code 80x42} focal 3D machine
+ * diagram (zero cropping), gradient progress meter, localized {@code en_us}/{@code pt_br} controls,
+ * optimistic mode toggle, tooltips, and Floor-Plan I/O configuration drawer.
  */
 @Environment(EnvType.CLIENT)
 public class CryogenicGasPlantScreen extends GCMachineScreen<CryogenicGasPlantBlockEntity, CryogenicGasPlantMenu> {
-    private static final int OLED_X = 46;
+    private static final int OLED_X = 52;
     private static final int OLED_Y = 20;
-    private static final int OLED_W = 78;
-    private static final int OLED_H = 58;
-    private static final int BTN_MODE_X = 66;
+    private static final int OLED_W = 84;
+    private static final int OLED_H = 60;
+    private static final int BAR_X = 56;
+    private static final int BAR_Y = 65;
+    private static final int BAR_W = 76;
+    private static final int BAR_H = 5;
+    private static final int BTN_MODE_X = 72;
     private static final int BTN_MODE_Y = 84;
     private static final int BTN_MODE_W = 34;
     private static final int BTN_MODE_H = 18;
-    private static final int BTN_IO_X = 102;
+    private static final int BTN_IO_X = 108;
     private static final int BTN_IO_Y = 84;
-    private static final int BTN_IO_W = 24;
+    private static final int BTN_IO_W = 26;
     private static final int BTN_IO_H = 18;
 
     public CryogenicGasPlantScreen(@NotNull CryogenicGasPlantMenu handler, @NotNull Inventory inv, @NotNull Component title) {
         super(handler, title);
-        this.imageWidth = 226;
-        this.imageHeight = 208;
-        this.capacitorX = 5;
+        this.imageWidth = 236;
+        this.imageHeight = 212;
+        this.capacitorX = 8;
         this.capacitorY = 22;
         this.capacitorHeight = 54;
-        this.inventoryLabelX = 32;
-        this.inventoryLabelY = 113;
+        this.inventoryLabelX = 37;
+        this.inventoryLabelY = 114;
     }
 
     @Override
@@ -106,41 +114,75 @@ public class CryogenicGasPlantScreen extends GCMachineScreen<CryogenicGasPlantBl
         int ty = this.topPos;
         boolean liqMode = this.menu.getOperatingMode() == CryogenicGasPlantBlockEntity.MODE_LIQUEFY_GAS;
         float ratio = Mth.clamp((float) this.menu.getProgress() / (float) CryogenicGasPlantBlockEntity.CYCLE_TICKS, 0.0F, 1.0F);
-        boolean active = this.menu.getProgress() > 0;
+        boolean active = this.menu.getProgress() > 0 || (this.menu.be != null && this.menu.be.isActiveCryo());
 
-        GCGuiTheme.drawPipeFlowH(graphics, lx + 41, ty + 48, 5, GCGuiTheme.CYAN, active, animSeconds, false);
-        GCGuiTheme.drawPipeFlowH(graphics, lx + 124, ty + 48, 6, GCGuiTheme.CYAN, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 44, ty + 48, 8, GCGuiTheme.CYAN, active, animSeconds, false);
+        GCGuiTheme.drawPipeFlowH(graphics, lx + 136, ty + 48, 6, liqMode ? 0xFFA78BFA : GCGuiTheme.CYAN, active, animSeconds, false);
 
         int bx = lx + OLED_X;
         int by = ty + OLED_Y;
-        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? GCGuiTheme.CYAN : GCGuiTheme.OLED_BORDER, true);
+        int accent = liqMode ? 0xFFA78BFA : GCGuiTheme.CYAN;
+        GCGuiTheme.drawOledPanel(graphics, bx, by, OLED_W, OLED_H, active ? accent : GCGuiTheme.OLED_BORDER, true);
 
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(liqMode ? "LIQUEFY" : "ATMO"),
-                bx + OLED_W / 2, by + 6, GCGuiTheme.CYAN, 0.72F, 1, OLED_W - 6);
-        String bodyLabel = planetName(this.menu.getPlanetCode());
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(liqMode ? "GAS->CRYO" : bodyLabel),
-                bx + OLED_W / 2, by + 19, GCGuiTheme.TEXT_PRIMARY, 0.65F, 1, OLED_W - 6);
-        double atm = this.menu.getPressureMilliAtm() / 1000.0;
-        GCGuiTheme.drawScaledText(graphics, this.font,
-                Component.literal(liqMode ? "COMP+LIQ" : String.format("%.2f atm", atm)),
-                bx + OLED_W / 2, by + 31, GCGuiTheme.TEXT_MUTED, 0.62F, 1, OLED_W - 6);
-
-        graphics.fill(bx + 6, by + 44, bx + OLED_W - 6, by + 51, 0xFF0A1018);
-        int fillW = Math.round(ratio * (OLED_W - 14));
-        if (fillW > 0) {
-            graphics.fill(bx + 7, by + 45, bx + 7 + fillW, by + 50, GCGuiTheme.CYAN);
+        // Exact 1:1 native 80x42 focal 3D Cryogenic Gas Plant sprite (zero cropping!)
+        graphics.enableScissor(bx + 2, by + 1, bx + OLED_W - 2, by + 43);
+        GCGuiTheme.drawBlendedSprite(graphics, GCGuiSprites.CRYOGENIC_GAS_PLANT, bx + 2, by + 1, 80, 42);
+        if (active) {
+            float pulse = 0.50F + 0.50F * Mth.sin(animSeconds * 6.5F);
+            int glowA = (int) (pulse * 48.0F);
+            int rgb = liqMode ? 0xA78BFA : 0x38D9F5;
+            // Frost shimmer across central copper cold-box coils
+            graphics.fill(bx + 30, by + 14, bx + 48, by + 32, (glowA << 24) | rgb);
         }
+        graphics.disableScissor();
+
+        // Scissored gradient liquefaction/extraction progress bar
+        drawOledMeterBar(graphics, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H, ratio,
+                liqMode ? 0xFF5B3FA8 : 0xFF1F7FA8, accent);
+
+        double atm = this.menu.getPressureMilliAtm() / 1000.0;
+        String telemetry = liqMode
+                ? "LIQ -183C"
+                : planetName(this.menu.getPlanetCode()) + " " + String.format("%.2fa", atm);
+        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(telemetry),
+                bx + OLED_W / 2, ty + 72, active ? accent : GCGuiTheme.TEXT_MUTED, 0.62F, 1, OLED_W - 6);
 
         boolean hovMode = isOver(mouseX, mouseY, lx + BTN_MODE_X, ty + BTN_MODE_Y, BTN_MODE_W, BTN_MODE_H);
-        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_MODE_X, ty + BTN_MODE_Y, BTN_MODE_W, BTN_MODE_H, hovMode, true, GCGuiTheme.CYAN);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal(liqMode ? "LIQ" : "ATMO"),
-                lx + BTN_MODE_X + BTN_MODE_W / 2, ty + BTN_MODE_Y + 6, GCGuiTheme.CYAN, 0.64F, 1, BTN_MODE_W - 4);
+        GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_MODE_X, ty + BTN_MODE_Y, BTN_MODE_W, BTN_MODE_H, hovMode, true, accent);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable(liqMode ? "gui.galacticraft.cryogenic_gas_plant.mode_liq" : "gui.galacticraft.cryogenic_gas_plant.mode_atmo"),
+                lx + BTN_MODE_X + BTN_MODE_W / 2, ty + BTN_MODE_Y + 6, accent, 0.66F, 1, BTN_MODE_W - 4);
 
         boolean ioOpen = this.isMultiblockIoDrawerOpen();
         boolean hovIo = isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H);
         GCGuiTheme.drawAerospaceButton(graphics, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H, hovIo, ioOpen, GCGuiTheme.CYAN);
-        GCGuiTheme.drawScaledText(graphics, this.font, Component.literal("I/O"),
-                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.64F, 1, BTN_IO_W - 4);
+        GCGuiTheme.drawScaledText(graphics, this.font,
+                Component.translatable("gui.galacticraft.industrial.io_button"),
+                lx + BTN_IO_X + BTN_IO_W / 2, ty + BTN_IO_Y + 6, ioOpen || hovIo ? GCGuiTheme.CYAN : GCGuiTheme.TEXT_PRIMARY, 0.66F, 1, BTN_IO_W - 4);
+    }
+
+    @Override
+    protected void renderForeground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.renderForeground(graphics, mouseX, mouseY, delta);
+        int lx = this.leftPos;
+        int ty = this.topPos;
+        if (isOver(mouseX, mouseY, lx + BAR_X, ty + BAR_Y, BAR_W, BAR_H + 10)) {
+            boolean liqMode = this.menu.getOperatingMode() == CryogenicGasPlantBlockEntity.MODE_LIQUEFY_GAS;
+            double atm = this.menu.getPressureMilliAtm() / 1000.0;
+            graphics.renderTooltip(this.font,
+                    Component.translatable(
+                            liqMode ? "tooltip.galacticraft.cryogenic_gas_plant.telemetry_liq" : "tooltip.galacticraft.cryogenic_gas_plant.telemetry_atmo",
+                            planetName(this.menu.getPlanetCode()), String.format("%.2f", atm)),
+                    mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_MODE_X, ty + BTN_MODE_Y, BTN_MODE_W, BTN_MODE_H)) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.cryogenic_gas_plant.mode_hint"),
+                    mouseX, mouseY);
+        } else if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable("tooltip.galacticraft.industrial.io_hint"),
+                    mouseX, mouseY);
+        }
     }
 
     @Override
@@ -149,15 +191,31 @@ public class CryogenicGasPlantScreen extends GCMachineScreen<CryogenicGasPlantBl
         int ty = this.topPos;
         if (button == 0) {
             if (isOver(mouseX, mouseY, lx + BTN_MODE_X, ty + BTN_MODE_Y, BTN_MODE_W, BTN_MODE_H)) {
+                int nextMode = (this.menu.getOperatingMode() + 1) % 2;
+                this.menu.setClientOperatingMode(nextMode);
                 ClientPlayNetworking.send(new IndustrialMachineControlPayload(this.menu.be.getBlockPos(), IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0));
+                this.playButtonSound();
                 return true;
             }
             if (isOver(mouseX, mouseY, lx + BTN_IO_X, ty + BTN_IO_Y, BTN_IO_W, BTN_IO_H)) {
                 this.toggleMultiblockIoDrawer();
+                this.playButtonSound();
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private static void drawOledMeterBar(GuiGraphics graphics, int x, int y, int w, int h, float ratio, int colorLow, int colorHigh) {
+        graphics.fill(x, y, x + w, y + h, GCGuiTheme.OLED_BORDER);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0A101A);
+        int fillW = Math.round(Math.max(0, w - 2) * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            graphics.enableScissor(x + 1, y + 1, x + 1 + fillW, y + h - 1);
+            graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, colorHigh, colorLow);
+            graphics.disableScissor();
+        }
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, 0x24FFFFFF);
     }
 
     private static String planetName(int code) {

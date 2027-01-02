@@ -3453,6 +3453,13 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("subzone.galacticraft.cryogenic_gas_plant.purge_valve.hint", "Click to vent residual gas from the intake buffer");
         this.add("subzone.galacticraft.cryogenic_gas_plant.panel", "Cryogenic Control Console");
         this.add("subzone.galacticraft.cryogenic_gas_plant.panel.hint", "Click to open Cryogenic Gas Plant GUI");
+        this.add("gui.galacticraft.industrial.io_button", "I/O");
+        this.add("tooltip.galacticraft.industrial.io_hint", "Open 3D Multiblock I/O Port Floor-Plan Drawer");
+        this.add("gui.galacticraft.cryogenic_gas_plant.mode_atmo", "ATMO");
+        this.add("gui.galacticraft.cryogenic_gas_plant.mode_liq", "LIQ");
+        this.add("tooltip.galacticraft.cryogenic_gas_plant.telemetry_atmo", "Atmosphere Extraction: %s (%s atm)");
+        this.add("tooltip.galacticraft.cryogenic_gas_plant.telemetry_liq", "Cryogenic Liquefaction: -183 C (%s)");
+        this.add("tooltip.galacticraft.cryogenic_gas_plant.mode_hint", "Toggle Extract Atmosphere / Liquefy Gas");
 
         this.add("subzone.galacticraft.sabatier.vessel", "Catalytic Reactor Vessel");
         this.add("subzone.galacticraft.sabatier.vessel.hint", "Right-click with buckets/canisters for direct fluid transfer");
@@ -3464,6 +3471,10 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("subzone.galacticraft.sabatier.button.hint", "Click to start or halt catalytic synthesis");
         this.add("subzone.galacticraft.sabatier.panel", "Sabatier Control Panel");
         this.add("subzone.galacticraft.sabatier.panel.hint", "Click to open Sabatier Reactor GUI");
+        this.add("gui.galacticraft.sabatier_chemical_reactor.power_on", "ON");
+        this.add("gui.galacticraft.sabatier_chemical_reactor.power_off", "OFF");
+        this.add("tooltip.galacticraft.sabatier_chemical_reactor.telemetry", "Pathway: %s | Bed: %s / %s C");
+        this.add("tooltip.galacticraft.sabatier_chemical_reactor.power_hint", "Toggle Catalytic Reactor Synthesis Breaker");
 
         this.add("manual.galacticraft.entry.refinery_3d.title", "Distillation Refinery (2x3x2)");
         this.add("manual.galacticraft.entry.refinery_3d.mb_title", "Distillation Refinery 2x3x2");
