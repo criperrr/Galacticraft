@@ -691,4 +691,54 @@ public final class IndustrialMultiblockGameTestSuite implements FabricGameTest {
         }
         helper.succeed();
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "industrialMultiblock", timeoutTicks = 40)
+    public void testMultiblockRecipeDiscoveryPreviewAndWailaRedirect(GameTestHelper helper) {
+        var allBlueprints = IndustrialMultiblockRegistry.all();
+        helper.assertTrue(allBlueprints.size() >= 8, "Expected at least 8 registered industrial multiblocks");
+
+        var previewStacks = dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem.allStacks();
+        helper.assertTrue(previewStacks.size() == allBlueprints.size(),
+                "Every registered industrial multiblock must have a searchable JEI/REI/EMI preview stack");
+
+        for (var bp : allBlueprints) {
+            var bom = dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem.billOfMaterials(bp);
+            int totalBlocks = bom.values().stream().mapToInt(Integer::intValue).sum();
+            helper.assertTrue(totalBlocks == bp.cells().size(),
+                    "Bill of materials total (" + totalBlocks + ") must equal cell count (" + bp.cells().size() + ") for " + bp.id());
+            var stack = dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem.createStack(bp.id());
+            helper.assertTrue(bp.id().equals(dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem.getBlueprintId(stack)),
+                    "Preview stack must preserve MULTIBLOCK_ID component for " + bp.id());
+        }
+
+        var assemblyEntries = dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.multiblockAssemblyEntries();
+        helper.assertTrue(assemblyEntries.size() == allBlueprints.size(),
+                "MULTIBLOCK_ASSEMBLY catalog must emit 1 entry per registered multiblock");
+        for (var entry : assemblyEntries) {
+            helper.assertTrue(!entry.itemInputs().isEmpty() && !entry.catalysts().isEmpty() && entry.itemOutputs().size() == 1,
+                    "Assembly recipe " + entry.recipeId() + " must expose structural blocks, wrench catalyst, and preview output");
+            helper.assertTrue(dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem.getBlueprintId(entry.itemOutputs().getFirst()) != null,
+                    "Assembly output must carry MULTIBLOCK_ID");
+        }
+
+        var alloyEntries = dev.galacticraft.mod.compat.recipe.AerospaceRecipeCatalog.alloySmeltingEntries();
+        helper.assertTrue(!alloyEntries.isEmpty(), "ALLOY_SMELTING catalog must expose canonical aerospace alloys");
+
+        // Verify ElectrolyticSeparator HEAD -> FOOT WTHIT redirect in real ServerLevel
+        ServerLevel level = helper.getLevel();
+        BlockPos footPos = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos headPos = footPos.east();
+        level.setBlockAndUpdate(footPos, GCBlocks.ELECTROLYTIC_SEPARATOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(dev.galacticraft.mod.content.block.machine.ElectrolyticSeparatorBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT));
+        level.setBlockAndUpdate(headPos, GCBlocks.ELECTROLYTIC_SEPARATOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(dev.galacticraft.mod.content.block.machine.ElectrolyticSeparatorBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        BlockPos resolved = dev.galacticraft.mod.compat.waila.provider.IndustrialMultiblockWailaProvider.resolveMasterPos(
+                level, headPos, level.getBlockState(headPos));
+        helper.assertTrue(footPos.equals(resolved),
+                "WTHIT provider must redirect ElectrolyticSeparator HEAD to FOOT master pos (got " + resolved + ")");
+
+        helper.succeed();
+    }
 }
