@@ -3430,6 +3430,18 @@ public class GCTranslationProvider extends TranslationProvider {
         this.add("tooltip.galacticraft.electrolytic_separator.stack_telemetry", "PEM Stack: %s A @ %s mV");
         this.add("tooltip.galacticraft.electrolytic_separator.phase_hint", "Switch output phase: Cryo Liquid (LH2/LOX) or Compressed Gas (H2/O2)");
         this.add("tooltip.galacticraft.electrolytic_separator.power_hint", "Toggle DC rectifier current breaker");
+        this.item(GCItems.MULTIBLOCK_PREVIEW, "Industrial Multiblock Blueprint");
+        this.add(RecipeCategory.MULTIBLOCK_ASSEMBLY, "Industrial Multiblock Assembly");
+        this.add(RecipeCategory.ALLOY_SMELTING, "Aerospace Alloy Smelting");
+        this.add("tooltip.galacticraft.multiblock_blueprint.generic", "Industrial Multiblock Blueprint");
+        this.add("tooltip.galacticraft.multiblock_blueprint.size", "Structure: %sx%sx%s | Core: %s");
+        this.add("tooltip.galacticraft.multiblock_blueprint.assemble_hint", "Assemble in-world with Standard Wrench (R = blocks, U = recipes)");
+        this.add("ui.galacticraft.recipe.mb_size", "Size: %sx%sx%s");
+        this.add("ui.galacticraft.recipe.mb_core", "Core: %s");
+        this.add("ui.galacticraft.recipe.mb_ports", "I/O Ports: %s");
+        this.add("ui.galacticraft.recipe.mb_wrench", "Assemble: Standard Wrench");
+        this.add("ui.galacticraft.recipe.mb_footer", "%sx%sx%s Multiblock | %s");
+        this.add("ui.galacticraft.recipe.alloy_footer", "%s | %s | %s");
 
         this.add("subzone.galacticraft.cryogenic_gas_plant.turbine", "Atmospheric Intake Turbine");
         this.add("subzone.galacticraft.cryogenic_gas_plant.turbine.hint", "Draws planetary atmosphere in Extract mode");

@@ -419,6 +419,7 @@ public class GCItems {
     public static final Item BLANK_SCHEMATIC_DISC = ITEMS.register(Constant.Item.BLANK_SCHEMATIC_DISC, new BlankSchematicDiscItem(new Item.Properties().stacksTo(16)));
     public static final Item ORBITAL_SURVEY_MAP = ITEMS.register(Constant.Item.ORBITAL_SURVEY_MAP, new OrbitalSurveyMapItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
     public static final Item AEROSPACE_MANUAL = ITEMS.register(Constant.Item.AEROSPACE_MANUAL, new AerospaceManualItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+    public static final Item MULTIBLOCK_PREVIEW = ITEMS.register(Constant.Item.MULTIBLOCK_PREVIEW, new IndustrialMultiblockPreviewItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 
     public static final Item ASTRO_MINER_SCHEMATIC = ITEMS.register(Constant.Item.ASTRO_MINER_SCHEMATIC, new SchematicItem(new Item.Properties()));
 

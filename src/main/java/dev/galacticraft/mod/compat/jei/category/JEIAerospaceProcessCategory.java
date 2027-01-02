@@ -62,7 +62,7 @@ public class JEIAerospaceProcessCategory implements IRecipeCategory<ProcessEntry
     ) {
         this.recipeType = recipeType;
         this.kind = kind;
-        this.icon = helper.createDrawableItemStack(new ItemStack(kind.iconBlock()));
+        this.icon = helper.createDrawableItemStack(kind.iconStack());
     }
 
     @Override

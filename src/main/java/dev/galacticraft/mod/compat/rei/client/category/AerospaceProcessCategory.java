@@ -71,7 +71,7 @@ public class AerospaceProcessCategory implements DisplayCategory<AerospaceProces
 
     @Override
     public Renderer getIcon() {
-        return EntryStacks.of(this.kind.iconBlock());
+        return EntryStacks.of(this.kind.iconStack());
     }
 
     @Override

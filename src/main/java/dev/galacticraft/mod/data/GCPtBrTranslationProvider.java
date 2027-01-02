@@ -1414,6 +1414,18 @@ public class GCPtBrTranslationProvider extends FabricLanguageProvider {
         builder.add("tooltip.galacticraft.electrolytic_separator.stack_telemetry", "Pilha PEM: %s A @ %s mV");
         builder.add("tooltip.galacticraft.electrolytic_separator.phase_hint", "Alternar fase de saída: Líquido Criogênico (LH2/LOX) ou Gás (H2/O2)");
         builder.add("tooltip.galacticraft.electrolytic_separator.power_hint", "Ligar/desligar disjuntor de corrente contínua");
+        builder.add(GCItems.MULTIBLOCK_PREVIEW, "Planta de Multibloco Industrial");
+        builder.add(Translations.RecipeCategory.MULTIBLOCK_ASSEMBLY, "Montagem de Multibloco Industrial");
+        builder.add(Translations.RecipeCategory.ALLOY_SMELTING, "Fundição de Ligas Aeroespaciais");
+        builder.add("tooltip.galacticraft.multiblock_blueprint.generic", "Planta de Multibloco Industrial");
+        builder.add("tooltip.galacticraft.multiblock_blueprint.size", "Estrutura: %sx%sx%s | Núcleo: %s");
+        builder.add("tooltip.galacticraft.multiblock_blueprint.assemble_hint", "Monte no mundo com Chave Inglesa (R = blocos, U = receitas)");
+        builder.add("ui.galacticraft.recipe.mb_size", "Tamanho: %sx%sx%s");
+        builder.add("ui.galacticraft.recipe.mb_core", "Núcleo: %s");
+        builder.add("ui.galacticraft.recipe.mb_ports", "Portas I/O: %s");
+        builder.add("ui.galacticraft.recipe.mb_wrench", "Montar: Chave Inglesa");
+        builder.add("ui.galacticraft.recipe.mb_footer", "Multibloco %sx%sx%s | %s");
+        builder.add("ui.galacticraft.recipe.alloy_footer", "%s | %s | %s");
 
         builder.add("subzone.galacticraft.cryogenic_gas_plant.turbine", "Turbina de Admissão Atmosférica");
         builder.add("subzone.galacticraft.cryogenic_gas_plant.turbine.hint", "Captura atmosfera real do planeta no modo Extração");

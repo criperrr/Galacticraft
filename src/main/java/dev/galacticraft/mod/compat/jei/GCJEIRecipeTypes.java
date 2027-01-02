@@ -57,6 +57,8 @@ public interface GCJEIRecipeTypes {
     RecipeType<ProcessEntry> VEHICLE_FABRICATOR = processType(ProcessKind.VEHICLE_FABRICATOR);
     RecipeType<ProcessEntry> AERO_REFURBISHMENT = processType(ProcessKind.AERO_REFURBISHMENT);
     RecipeType<ProcessEntry> ZERO_G_RESEARCH = processType(ProcessKind.ZERO_G_RESEARCH);
+    RecipeType<ProcessEntry> MULTIBLOCK_ASSEMBLY = processType(ProcessKind.MULTIBLOCK_ASSEMBLY);
+    RecipeType<ProcessEntry> ALLOY_SMELTING = processType(ProcessKind.ALLOY_SMELTING);
 
     private static RecipeType<ProcessEntry> processType(ProcessKind kind) {
         return RecipeType.create(Constant.MOD_ID, kind.idPath, ProcessEntry.class);

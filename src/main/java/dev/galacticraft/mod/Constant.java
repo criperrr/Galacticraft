@@ -985,6 +985,7 @@ public interface Constant {
         String BLANK_SCHEMATIC_DISC = "blank_schematic_disc";
         String ORBITAL_SURVEY_MAP = "orbital_survey_map";
         String AEROSPACE_MANUAL = "aerospace_manual";
+        String MULTIBLOCK_PREVIEW = "multiblock_blueprint";
     }
 
     interface Particle {

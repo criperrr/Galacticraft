@@ -22,9 +22,15 @@
 
 package dev.galacticraft.mod.compat.recipe;
 
+import dev.galacticraft.api.component.AlloyFormulation;
+import dev.galacticraft.api.component.GCDataComponents;
 import dev.galacticraft.api.gas.Gases;
 import dev.galacticraft.api.vehicle.VehicleBenchCategory;
 import dev.galacticraft.mod.Constant;
+import dev.galacticraft.mod.alloy.AlloyBaseSpec;
+import dev.galacticraft.mod.alloy.AlloyDopantSpec;
+import dev.galacticraft.mod.alloy.AlloyRegistry;
+import dev.galacticraft.mod.alloy.CanonicalAlloySpec;
 import dev.galacticraft.mod.content.GCBlocks;
 import dev.galacticraft.mod.content.GCFluids;
 import dev.galacticraft.mod.content.block.entity.machine.AeroRefurbishmentBenchBlockEntity;
@@ -32,8 +38,11 @@ import dev.galacticraft.mod.content.block.entity.machine.CryogenicGasPlantBlockE
 import dev.galacticraft.mod.content.block.entity.machine.VacuumMetallurgicInfuserBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.WaterPurifierBlockEntity;
 import dev.galacticraft.mod.content.block.entity.machine.ZeroGResearchChamberBlockEntity;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockBlueprint;
+import dev.galacticraft.mod.content.block.multiblock.industrial.IndustrialMultiblockRegistry;
 import dev.galacticraft.mod.content.item.EvaRcsTankItem;
 import dev.galacticraft.mod.content.item.GCItems;
+import dev.galacticraft.mod.content.item.IndustrialMultiblockPreviewItem;
 import dev.galacticraft.mod.content.item.NitrogenTankItem;
 import dev.galacticraft.mod.content.vehicle.VehicleFabricatorRecipes;
 import dev.galacticraft.mod.recipe.CentrifugeRecipe;
@@ -50,11 +59,13 @@ import dev.galacticraft.mod.recipe.ThermalDesorptionRecipe;
 import dev.galacticraft.mod.util.FluidUtil;
 import dev.galacticraft.mod.util.Translations.RecipeCategory;
 import dev.galacticraft.mod.world.dimension.GCDimensions;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import net.minecraft.world.level.Level;
@@ -103,7 +114,9 @@ public final class AerospaceRecipeCatalog {
         TELEMETRY_ANALYSIS("telemetry_analysis", RecipeCategory.TELEMETRY_ANALYSIS, 206, 112),
         VEHICLE_FABRICATOR("vehicle_fabricator", RecipeCategory.VEHICLE_FABRICATOR, 208, 112),
         AERO_REFURBISHMENT("aero_refurbishment", RecipeCategory.AERO_REFURBISHMENT, 206, 112),
-        ZERO_G_RESEARCH("zero_g_research", RecipeCategory.ZERO_G_RESEARCH, 206, 112);
+        ZERO_G_RESEARCH("zero_g_research", RecipeCategory.ZERO_G_RESEARCH, 206, 112),
+        MULTIBLOCK_ASSEMBLY("multiblock_assembly", RecipeCategory.MULTIBLOCK_ASSEMBLY, 210, 112),
+        ALLOY_SMELTING("alloy_smelting", RecipeCategory.ALLOY_SMELTING, 206, 112);
 
         public final String idPath;
         public final String titleKey;
@@ -145,6 +158,28 @@ public final class AerospaceRecipeCatalog {
                 case VEHICLE_FABRICATOR -> GCBlocks.CHASSIS_BENCH;
                 case AERO_REFURBISHMENT -> GCBlocks.AERO_REFURBISHMENT_BENCH;
                 case ZERO_G_RESEARCH -> GCBlocks.ZERO_G_RESEARCH_CHAMBER;
+                case MULTIBLOCK_ASSEMBLY -> GCBlocks.METALLURGY_CORE;
+                case ALLOY_SMELTING -> GCBlocks.METALLURGY_CORE;
+            };
+        }
+
+        /**
+         * Returns the exact icon {@link ItemStack} for category tabs in JEI, REI, and EMI.
+         * Multiblock process categories return their dedicated 3D miniature blueprint stack so each
+         * tab is immediately recognizable instead of repeating a generic Core block icon.
+         */
+        public @NotNull ItemStack iconStack() {
+            return switch (this) {
+                case THERMAL_DESORPTION -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.REGOLITH_THERMAL_DESORBER_ID);
+                case METALLURGIC_INFUSING -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.VACUUM_METALLURGIC_INFUSER_ID);
+                case CHEMICAL_LEACHING -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.CHEMICAL_LEACHING_PLANT_ID);
+                case COMPOSITE_AUTOCLAVE -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.COMPOSITE_AUTOCLAVE_ID);
+                case SABATIER -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.SABATIER_CHEMICAL_REACTOR_ID);
+                case REFINING -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.REFINERY_ID);
+                case GAS_PRESSURIZATION, ATMOSPHERIC_FRACTIONATION -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.CRYOGENIC_GAS_PLANT_ID);
+                case ALLOY_SMELTING -> IndustrialMultiblockPreviewItem.createStack(IndustrialMultiblockRegistry.INDUSTRIAL_ARC_FURNACE_ID);
+                case MULTIBLOCK_ASSEMBLY -> new ItemStack(GCItems.STANDARD_WRENCH);
+                default -> new ItemStack(this.iconBlock());
             };
         }
     }
@@ -838,6 +873,103 @@ public final class AerospaceRecipeCatalog {
                     List.of(),
                     ZeroGResearchChamberBlockEntity.EXPERIMENT_TICKS,
                     Component.translatable("ui.galacticraft.recipe.zerog_footer", exp.points()),
+                    List.of(),
+                    0,
+                    0
+            ));
+        }
+        return entries;
+    }
+
+    /**
+     * Generates one universal assembly recipe per industrial multiblock registered in
+     * {@link IndustrialMultiblockRegistry}, listing the exact structural blocks and Standard Wrench
+     * required to build it so pressing {@code R} on any multiblock in JEI/REI/EMI shows how to build it.
+     */
+    public static @NotNull List<ProcessEntry> multiblockAssemblyEntries() {
+        List<ProcessEntry> entries = new ArrayList<>();
+        for (IndustrialMultiblockBlueprint bp : IndustrialMultiblockRegistry.all()) {
+            Map<Block, Integer> bom = IndustrialMultiblockPreviewItem.billOfMaterials(bp);
+            List<Ingredient> inputs = new ArrayList<>(bom.size());
+            List<Integer> counts = new ArrayList<>(bom.size());
+            for (Map.Entry<Block, Integer> e : bom.entrySet()) {
+                inputs.add(Ingredient.of(e.getKey()));
+                counts.add(e.getValue());
+            }
+            Block core = IndustrialMultiblockRegistry.coreBlockFor(bp.category());
+            Component dimsLine = Component.translatable("ui.galacticraft.recipe.mb_size", bp.sizeX(), bp.sizeY(), bp.sizeZ());
+            Component coreLine = Component.translatable("ui.galacticraft.recipe.mb_core", core.getName());
+            Component portsLine = Component.translatable("ui.galacticraft.recipe.mb_ports", bp.ioPorts().size());
+            Component wrenchLine = Component.translatable("ui.galacticraft.recipe.mb_wrench");
+            entries.add(new ProcessEntry(
+                    ProcessKind.MULTIBLOCK_ASSEMBLY,
+                    Constant.id("multiblock_assembly/" + bp.id().getPath()),
+                    inputs,
+                    counts,
+                    List.of(),
+                    List.of(Ingredient.of(GCItems.STANDARD_WRENCH)),
+                    List.of(IndustrialMultiblockPreviewItem.createStack(bp.id())),
+                    List.of(),
+                    80,
+                    Component.translatable("ui.galacticraft.recipe.mb_footer", bp.sizeX(), bp.sizeY(), bp.sizeZ(), core.getName()),
+                    List.of(dimsLine, coreLine, portsLine, wrenchLine),
+                    0,
+                    0
+            ));
+        }
+        return entries;
+    }
+
+    /**
+     * Generates canonical aerospace alloy smelting recipes from {@link AlloyRegistry} for the
+     * {@code 3x2x2} Industrial Arc Furnace and {@code 2x3x2} Vacuum Metallurgic Infuser.
+     */
+    public static @NotNull List<ProcessEntry> alloySmeltingEntries() {
+        List<ProcessEntry> entries = new ArrayList<>();
+        for (CanonicalAlloySpec canonical : AlloyRegistry.allCanonicals()) {
+            AlloyBaseSpec base = AlloyRegistry.getBase(canonical.baseMetal());
+            if (base == null || canonical.dopantIds().isEmpty()) {
+                continue;
+            }
+            String dopantId = canonical.dopantIds().get(0);
+            AlloyDopantSpec dopant = AlloyRegistry.getDopant(dopantId);
+            if (dopant == null || dopant.itemIds().isEmpty()) {
+                continue;
+            }
+            Item baseItem = BuiltInRegistries.ITEM.get(base.inputItemId());
+            Item dopantItem = BuiltInRegistries.ITEM.get(dopant.itemIds().get(0));
+            if (baseItem == Items.AIR || dopantItem == Items.AIR) {
+                continue;
+            }
+            ResourceLocation outId = canonical.overrideOutputIngot().orElse(base.formulatedIngotId());
+            Item outItem = BuiltInRegistries.ITEM.get(outId);
+            if (outItem == Items.AIR) {
+                continue;
+            }
+            boolean needsVacuum = base.requiresVacuumInfuser() || dopant.requiresVacuumForBase(base.id());
+            AlloyFormulation.Ratio ratio = AlloyFormulation.Ratio.R80_20;
+            ItemStack outStack = new ItemStack(outItem, ratio.baseCost());
+            outStack.set(GCDataComponents.ALLOY_FORMULATION, new AlloyFormulation(
+                    base.id(),
+                    dopant.id(),
+                    ratio,
+                    needsVacuum ? AlloyFormulation.Treatment.REFRACTORY : AlloyFormulation.Treatment.TEMPERED,
+                    AlloyFormulation.RollForm.INGOT
+            ));
+            Component machineTag = Component.translatable(needsVacuum
+                    ? "block.galacticraft.vacuum_metallurgic_infuser"
+                    : "block.galacticraft.industrial_arc_furnace");
+            entries.add(new ProcessEntry(
+                    ProcessKind.ALLOY_SMELTING,
+                    Constant.id("alloy_smelting/" + canonical.id()),
+                    List.of(Ingredient.of(baseItem), Ingredient.of(dopantItem)),
+                    List.of(ratio.baseCost(), ratio.dopantCost()),
+                    List.of(),
+                    List.of(),
+                    List.of(outStack),
+                    List.of(),
+                    160,
+                    Component.translatable("ui.galacticraft.recipe.alloy_footer", canonical.tierBadge(), ratio.displayLabel(), machineTag),
                     List.of(),
                     0,
                     0

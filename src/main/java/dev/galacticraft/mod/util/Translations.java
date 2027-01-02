@@ -90,6 +90,8 @@ public interface Translations {
         String PART_ASSEMBLER = PREFIX + "part_assembler";
         String TELEMETRY_ANALYSIS = PREFIX + "telemetry_analysis";
         String VEHICLE_FABRICATOR = PREFIX + "vehicle_fabricator";
+        String MULTIBLOCK_ASSEMBLY = PREFIX + "multiblock_assembly";
+        String ALLOY_SMELTING = PREFIX + "alloy_smelting";
         String AERO_REFURBISHMENT = PREFIX + "aero_refurbishment";
         String ZERO_G_RESEARCH = PREFIX + "zero_g_research";
 
