@@ -1,0 +1,60 @@
+{
+  "icon_item": "galacticraft:fuel_bucket",
+  "id": "galacticraft:machines/refinery_3d",
+  "order": 21,
+  "pages": [
+    {
+      "type": "multiblock_3d",
+      "blueprint_id": "galacticraft:refinery",
+      "caption": "manual.galacticraft.entry.refinery_3d.caption",
+      "layers": [
+        [
+          "II",
+          "II"
+        ],
+        [
+          "MG",
+          "HG"
+        ],
+        [
+          "GG",
+          "CC"
+        ]
+      ],
+      "palette": {
+        "C": "galacticraft:aerospace_chassis",
+        "G": "galacticraft:reinforced_chamber_glass",
+        "H": "galacticraft:heavy_engineering_block",
+        "I": "galacticraft:universal_io_port",
+        "M": "galacticraft:chemistry_core"
+      },
+      "title": "manual.galacticraft.entry.refinery_3d.mb_title"
+    },
+    {
+      "type": "text",
+      "body": "manual.galacticraft.entry.refinery_3d.body1",
+      "callout": "manual.galacticraft.entry.refinery_3d.tip1",
+      "callout_style": "tip",
+      "heading": "manual.galacticraft.entry.refinery_3d.h1",
+      "link_entries": [
+        "galacticraft:machines/cryogenic_gas_plant_3d"
+      ],
+      "showcase_items": [
+        "galacticraft:chemistry_core",
+        "galacticraft:crude_oil_bucket",
+        "galacticraft:fuel_bucket",
+        "galacticraft:sulfur",
+        "galacticraft:polymer_resin"
+      ]
+    }
+  ],
+  "related_items": [
+    "galacticraft:chemistry_core",
+    "galacticraft:crude_oil_bucket",
+    "galacticraft:fuel_bucket",
+    "galacticraft:sulfur",
+    "galacticraft:polymer_resin"
+  ],
+  "tab": "machines",
+  "title_key": "manual.galacticraft.entry.refinery_3d.title"
+}

@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "galacticraft:refinery"
+            "items": "galacticraft:chemistry_core"
           }
         ]
       },
@@ -18,7 +18,7 @@
     },
     "icon": {
       "count": 1,
-      "id": "galacticraft:refinery"
+      "id": "galacticraft:chemistry_core"
     },
     "title": {
       "translate": "advancement.galacticraft.refinery.title"
