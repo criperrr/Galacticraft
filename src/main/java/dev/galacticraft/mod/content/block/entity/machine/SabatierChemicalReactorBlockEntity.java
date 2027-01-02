@@ -56,6 +56,7 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -155,35 +156,35 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_VESSEL,
-                    new AABB(-0.20, 0.25, 0.20, 1.20, 1.85, 1.80),
+                    new AABB(0.05, 0.78, 0.48, 0.95, 1.94, 1.56),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.sabatier.vessel",
                     "subzone.galacticraft.sabatier.vessel.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CATALYST_BED,
-                    new AABB(0.20, 0.72, 0.00, 0.85, 1.38, 0.45),
+                    new AABB(0.20, 0.92, 0.36, 0.80, 1.66, 0.65),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.sabatier.catalyst",
                     "subzone.galacticraft.sabatier.catalyst.hint"
             ),
             new SubZoneDefinition(
                     ZONE_REAGENT_VALVES,
-                    new AABB(-0.98, 0.30, 0.00, -0.25, 1.25, 0.55),
+                    new AABB(1.02, 0.20, 0.04, 1.96, 1.88, 0.88),
                     SubZoneDefinition.Role.VALVE,
                     "subzone.galacticraft.sabatier.valves",
                     "subzone.galacticraft.sabatier.valves.hint"
             ),
             new SubZoneDefinition(
                     ZONE_REACTION_BUTTON,
-                    new AABB(1.25, 0.75, 0.00, 1.92, 1.30, 0.45),
+                    new AABB(-0.05, 0.26, 0.00, 0.23, 0.66, 0.34),
                     SubZoneDefinition.Role.LEVER,
                     "subzone.galacticraft.sabatier.button",
                     "subzone.galacticraft.sabatier.button.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(1.22, 0.05, 0.00, 1.96, 0.72, 0.45),
+                    new AABB(0.22, 0.18, 0.00, 0.82, 0.64, 0.42),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.sabatier.panel",
                     "subzone.galacticraft.sabatier.panel.hint"
@@ -193,44 +194,44 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(5, 76)
+                            .pos(8, 84)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(25, 76)
+                            .pos(30, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(45, 76)
+                            .pos(50, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(106, 22)
+                            .pos(50, 108)
                             .capacity(1)
                             .filter((item, components) -> item == GCItems.NIOBIUM_INGOT || item == GCItems.PALLADIUM_INGOT),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(68, 97)
+                            .pos(30, 108)
                             .filter((item, components) -> item == GCBlocks.MERCURY_SULFIDE_ORE.asItem()
                                     || item == GCItems.SULFUR
                                     || item == GCItems.POLYMER_RESIN),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(178, 76)
+                            .pos(182, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(198, 76)
+                            .pos(202, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(142, 97)
+                            .pos(182, 108)
             ),
             MachineEnergyStorage.spec(ENERGY_CAPACITY, ENERGY_CONSUMPTION * 4, 0),
             MachineFluidStorage.spec(
-                    FluidResourceSlot.builder(TransferType.INPUT).pos(25, 22).height(48).capacity(TANK_CAPACITY),
-                    FluidResourceSlot.builder(TransferType.INPUT).pos(45, 22).height(48).capacity(TANK_CAPACITY),
-                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(178, 22).height(48).capacity(TANK_CAPACITY),
-                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(198, 22).height(48).capacity(TANK_CAPACITY)
+                    FluidResourceSlot.builder(TransferType.INPUT).pos(30, 22).height(54).capacity(TANK_CAPACITY),
+                    FluidResourceSlot.builder(TransferType.INPUT).pos(50, 22).height(54).capacity(TANK_CAPACITY),
+                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(182, 22).height(54).capacity(TANK_CAPACITY),
+                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(202, 22).height(54).capacity(TANK_CAPACITY)
             )
     );
 
@@ -258,7 +259,13 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
     private int catalystTier = CATALYST_NONE;
 
     private float clientReagentFill = 0.0F;
+    private float clientReagentBFill = 0.0F;
     private float clientProductFill = 0.0F;
+    private float clientProductBFill = 0.0F;
+    private String clientReagentAFluid = "";
+    private String clientReagentBFluid = "";
+    private String clientProductAFluid = "";
+    private String clientProductBFluid = "";
 
     public SabatierChemicalReactorBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.SABATIER_CHEMICAL_REACTOR, pos, state, SPEC, DEFAULT_PORT_MODES);
@@ -370,8 +377,14 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
             this.reactorEnabled = !this.reactorEnabled;
             this.setChanged();
             this.syncToClients();
+            if (player.containerMenu != null) {
+                player.containerMenu.broadcastChanges();
+            }
         } else if (action == IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT) {
             this.cyclePortMode(Math.abs(value), value < 0);
+            if (player.containerMenu != null) {
+                player.containerMenu.broadcastChanges();
+            }
         }
     }
 
@@ -671,8 +684,39 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
         return this.clientReagentFill;
     }
 
+    public float getClientReagentBFill() {
+        return this.clientReagentBFill;
+    }
+
     public float getClientProductFill() {
         return this.clientProductFill;
+    }
+
+    public float getClientProductBFill() {
+        return this.clientProductBFill;
+    }
+
+    public @NotNull String getClientReagentAFluid() {
+        return this.clientReagentAFluid;
+    }
+
+    public @NotNull String getClientReagentBFluid() {
+        return this.clientReagentBFluid;
+    }
+
+    public @NotNull String getClientProductAFluid() {
+        return this.clientProductAFluid;
+    }
+
+    public @NotNull String getClientProductBFluid() {
+        return this.clientProductBFluid;
+    }
+
+    private static @NotNull String fluidPathOf(@NotNull FluidResourceSlot slot) {
+        if (slot.isEmpty() || slot.getResource() == null || slot.getResource() == Fluids.EMPTY) {
+            return "";
+        }
+        return BuiltInRegistries.FLUID.getKey(slot.getResource()).getPath();
     }
 
     @Override
@@ -681,8 +725,11 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
         h = 31 * h + (this.reactorEnabled ? 1 : 0);
         h = 31 * h + this.catalystTier;
         h = 31 * h + (this.temperatureC / 15);
-        h = 31 * h + (int) (this.fluidStorage().slot(REAGENT_A_TANK).getAmount() / 2000L);
-        h = 31 * h + (int) (this.fluidStorage().slot(PRODUCT_A_TANK).getAmount() / 2000L);
+        for (int i = REAGENT_A_TANK; i <= PRODUCT_B_TANK; i++) {
+            FluidResourceSlot s = this.fluidStorage().slot(i);
+            h = 31 * h + (int) (s.getAmount() / 2000L);
+            h = 31 * h + (s.getResource() != null ? System.identityHashCode(s.getResource()) : 0);
+        }
         h = 31 * h + this.packedPortModes;
         return h;
     }
@@ -694,9 +741,17 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
         tag.putInt("SabCat", this.catalystTier);
         tag.putInt("SabTemp", this.temperatureC);
         FluidResourceSlot ra = this.fluidStorage().slot(REAGENT_A_TANK);
+        FluidResourceSlot rb = this.fluidStorage().slot(REAGENT_B_TANK);
         FluidResourceSlot pa = this.fluidStorage().slot(PRODUCT_A_TANK);
+        FluidResourceSlot pb = this.fluidStorage().slot(PRODUCT_B_TANK);
         tag.putFloat("RFill", ra.getCapacity() > 0L ? (float) ra.getAmount() / (float) ra.getCapacity() : 0.0F);
+        tag.putFloat("RBFill", rb.getCapacity() > 0L ? (float) rb.getAmount() / (float) rb.getCapacity() : 0.0F);
         tag.putFloat("PFill", pa.getCapacity() > 0L ? (float) pa.getAmount() / (float) pa.getCapacity() : 0.0F);
+        tag.putFloat("PBFill", pb.getCapacity() > 0L ? (float) pb.getAmount() / (float) pb.getCapacity() : 0.0F);
+        tag.putString("RAFl", fluidPathOf(ra));
+        tag.putString("RBFl", fluidPathOf(rb));
+        tag.putString("PAFl", fluidPathOf(pa));
+        tag.putString("PBFl", fluidPathOf(pb));
     }
 
     @Override
@@ -706,7 +761,13 @@ public class SabatierChemicalReactorBlockEntity extends AbstractIndustrialMultib
         this.catalystTier = tag.getInt("SabCat");
         this.temperatureC = tag.contains("SabTemp") ? tag.getInt("SabTemp") : AMBIENT_TEMP_C;
         this.clientReagentFill = tag.getFloat("RFill");
+        this.clientReagentBFill = tag.getFloat("RBFill");
         this.clientProductFill = tag.getFloat("PFill");
+        this.clientProductBFill = tag.getFloat("PBFill");
+        this.clientReagentAFluid = tag.getString("RAFl");
+        this.clientReagentBFluid = tag.getString("RBFl");
+        this.clientProductAFluid = tag.getString("PAFl");
+        this.clientProductBFluid = tag.getString("PBFl");
     }
 
     @Override

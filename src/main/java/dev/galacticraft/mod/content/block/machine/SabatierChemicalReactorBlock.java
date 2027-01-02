@@ -43,7 +43,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public class SabatierChemicalReactorBlock extends AbstractIndustrialMultiblockBlock {
     public static final MapCodec<SabatierChemicalReactorBlock> CODEC = simpleCodec(SabatierChemicalReactorBlock::new);
-    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.4, 16.0, 16.0, 16.0);
+    public static final VoxelShape MASTER_NORTH_SHAPE = Block.box(0.0, 0.0, 0.6, 16.0, 16.0, 16.0);
     private static final VoxelShape[] MASTER_SHAPES = IndustrialMultiblockBlueprint.buildHorizontalShapes(MASTER_NORTH_SHAPE);
 
     public SabatierChemicalReactorBlock(Properties settings) {

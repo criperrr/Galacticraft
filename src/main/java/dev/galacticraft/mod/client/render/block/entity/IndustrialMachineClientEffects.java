@@ -393,4 +393,74 @@ public final class IndustrialMachineClientEffects {
                     (rng.nextDouble() - 0.5) * 0.015, 0.016 + rng.nextDouble() * 0.012, -0.012);
         }
     }
+
+    /** Cryogenic Gas Plant (3x2x2, master 1,0,0): turboexpander frost wisps, cold-box snowflakes &amp; crisp turbine hum. */
+    public static void tickCryogenicGasPlant(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 4L == 0L) {
+            // Cold frost wisps drifting across central finned cold-box coils (X=0.45..1.05, Y=1.05..1.65, Z=0.45)
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SNOWFLAKE,
+                    0.46 + rng.nextDouble() * 0.58, 1.05 + rng.nextDouble() * 0.52, 0.36,
+                    (rng.nextDouble() - 0.5) * 0.012, -0.008, -0.010);
+        }
+        if (staggered % 8L == 0L) {
+            // Turboexpander intake swirl outside EAST (+X) cowling mouth (X=1.96, Y=1.35, Z=1.31)
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    1.96, 1.25 + rng.nextDouble() * 0.24, 1.15 + rng.nextDouble() * 0.32,
+                    -0.025, 0.008, (rng.nextDouble() - 0.5) * 0.012);
+        }
+        if (staggered % 36L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.BEACON_AMBIENT, 0.13F, 1.65F + rng.nextFloat() * 0.14F);
+        }
+    }
+
+    /** Subtle one-shot cold frost vapor puff from the Cryogenic Gas Plant cold-box hatch when opened. */
+    public static void emitCryoHatchVent(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 6; i++) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SNOWFLAKE,
+                    0.75 + (rng.nextDouble() - 0.5) * 0.52, 1.25 + (rng.nextDouble() - 0.5) * 0.36, 0.22,
+                    (rng.nextDouble() - 0.5) * 0.018, -0.012, -0.018);
+        }
+    }
+
+    /** Sabatier Chemical Reactor (3x2x2, master 1,0,0): exothermic catalytic sparks, relief steam &amp; warm reactor hum. */
+    public static void tickSabatierReactor(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing, long gameTime) {
+        if (!shouldEmit(level, pos, gameTime)) {
+            return;
+        }
+        long staggered = Math.floorMod(gameTime + pos.asLong(), 120L);
+        RandomSource rng = level.random;
+        if (staggered % 5L == 0L) {
+            // Exothermic steam wisps from top SRV dome (X=0.50, Y=1.98, Z=0.92)
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    0.50 + (rng.nextDouble() - 0.5) * 0.16, 1.98, 0.92 + (rng.nextDouble() - 0.5) * 0.16,
+                    (rng.nextDouble() - 0.5) * 0.010, 0.028 + rng.nextDouble() * 0.012, (rng.nextDouble() - 0.5) * 0.010);
+        }
+        if (staggered % 7L == 0L) {
+            // Warm exhaust plume from WEST (-X) radiator fan mouth (X=-0.95, Y=1.28, Z=1.38)
+            spawnLocalParticle(level, pos, facing, ParticleTypes.SMOKE,
+                    -0.96, 1.20 + rng.nextDouble() * 0.16, 1.28 + rng.nextDouble() * 0.20,
+                    -0.024, 0.010, (rng.nextDouble() - 0.5) * 0.010);
+        }
+        if (staggered % 34L == 0L) {
+            playSubtleLocalSound(level, pos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.16F, 1.08F + rng.nextFloat() * 0.14F);
+        }
+    }
+
+    /** Subtle one-shot warm steam puff around the Sabatier Reactor viewport hatch when opened. */
+    public static void emitSabatierHatchVent(@NotNull Level level, @NotNull BlockPos pos, @NotNull Direction facing) {
+        if (!level.isClientSide) return;
+        RandomSource rng = level.random;
+        for (int i = 0; i < 6; i++) {
+            spawnLocalParticle(level, pos, facing, ParticleTypes.CLOUD,
+                    0.50 + (rng.nextDouble() - 0.5) * 0.44, 1.30 + (rng.nextDouble() - 0.5) * 0.34, 0.46,
+                    (rng.nextDouble() - 0.5) * 0.016, 0.018 + rng.nextDouble() * 0.012, -0.016);
+        }
+    }
 }

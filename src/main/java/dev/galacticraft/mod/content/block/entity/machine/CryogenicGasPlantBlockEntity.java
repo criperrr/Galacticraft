@@ -174,35 +174,35 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_INTAKE_TURBINE,
-                    new AABB(-0.98, 0.20, 0.15, -0.05, 1.85, 1.85),
+                    new AABB(1.00, 0.18, 0.15, 1.98, 1.94, 1.88),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.cryogenic_gas_plant.turbine",
                     "subzone.galacticraft.cryogenic_gas_plant.turbine.hint"
             ),
             new SubZoneDefinition(
                     ZONE_MODE_LEVER,
-                    new AABB(-0.05, 0.70, 0.00, 0.55, 1.35, 0.45),
+                    new AABB(1.02, 0.48, 0.00, 1.32, 0.80, 0.34),
                     SubZoneDefinition.Role.LEVER,
                     "subzone.galacticraft.cryogenic_gas_plant.mode_lever",
                     "subzone.galacticraft.cryogenic_gas_plant.mode_lever.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CRYO_TANKS,
-                    new AABB(0.95, 0.15, 0.15, 1.98, 1.90, 1.85),
+                    new AABB(-0.96, 0.20, 0.18, 0.28, 1.92, 1.85),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.cryogenic_gas_plant.cryo_tanks",
                     "subzone.galacticraft.cryogenic_gas_plant.cryo_tanks.hint"
             ),
             new SubZoneDefinition(
                     ZONE_PURGE_VALVE,
-                    new AABB(0.55, 0.10, 0.00, 0.95, 0.58, 0.42),
+                    new AABB(0.24, 0.26, 0.00, 0.52, 0.66, 0.34),
                     SubZoneDefinition.Role.VALVE,
                     "subzone.galacticraft.cryogenic_gas_plant.purge_valve",
                     "subzone.galacticraft.cryogenic_gas_plant.purge_valve.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(-0.10, 0.05, 0.00, 0.55, 0.68, 0.42),
+                    new AABB(0.48, 0.18, 0.00, 1.04, 0.66, 0.42),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.cryogenic_gas_plant.panel",
                     "subzone.galacticraft.cryogenic_gas_plant.panel.hint"
@@ -224,46 +224,46 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(5, 84)
+                            .pos(8, 84)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(25, 84)
+                            .pos(28, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(45, 84)
+                            .pos(50, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.OXYGEN_TANK)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(130, 84)
+                            .pos(142, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(152, 84)
+                            .pos(164, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(174, 84)
+                            .pos(186, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(196, 84)
+                            .pos(208, 84)
                             .capacity(1)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
             ),
             MachineEnergyStorage.spec(ENERGY_CAPACITY, ENERGY_CONSUMPTION * 6, 0),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(25, 22)
+                            .pos(28, 22)
                             .height(54)
                             .capacity(TANK_CAPACITY)
                             .filter((fluid, components) -> fluid instanceof GasFluid),
-                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(130, 22).height(54).capacity(TANK_CAPACITY),
-                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(152, 22).height(54).capacity(TANK_CAPACITY),
-                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(174, 22).height(54).capacity(TANK_CAPACITY),
-                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(196, 22).height(54).capacity(TANK_CAPACITY)
+                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(142, 22).height(54).capacity(TANK_CAPACITY),
+                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(164, 22).height(54).capacity(TANK_CAPACITY),
+                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(186, 22).height(54).capacity(TANK_CAPACITY),
+                    FluidResourceSlot.builder(TransferType.OUTPUT).pos(208, 22).height(54).capacity(TANK_CAPACITY)
             )
     );
 
@@ -278,6 +278,13 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
     private float clientInputFill = 0.0F;
     private float clientOut0Fill = 0.0F;
     private float clientOut1Fill = 0.0F;
+    private float clientOut2Fill = 0.0F;
+    private float clientOut3Fill = 0.0F;
+    private String clientInFluid = "";
+    private String clientOut0Fluid = "";
+    private String clientOut1Fluid = "";
+    private String clientOut2Fluid = "";
+    private String clientOut3Fluid = "";
 
     public CryogenicGasPlantBlockEntity(BlockPos pos, BlockState state) {
         super(GCBlockEntityTypes.CRYOGENIC_GAS_PLANT, pos, state, SPEC, DEFAULT_PORT_MODES);
@@ -368,6 +375,38 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
 
     public float getClientOut1Fill() {
         return this.clientOut1Fill;
+    }
+
+    public float getClientOut2Fill() {
+        return this.clientOut2Fill;
+    }
+
+    public float getClientOut3Fill() {
+        return this.clientOut3Fill;
+    }
+
+    public @NotNull String getClientInFluid() {
+        return this.clientInFluid;
+    }
+
+    public @NotNull String getClientOutFluid(int idx) {
+        return switch (idx) {
+            case 0 -> this.clientOut0Fluid;
+            case 1 -> this.clientOut1Fluid;
+            case 2 -> this.clientOut2Fluid;
+            case 3 -> this.clientOut3Fluid;
+            default -> "";
+        };
+    }
+
+    public float getClientOutFill(int idx) {
+        return switch (idx) {
+            case 0 -> this.clientOut0Fill;
+            case 1 -> this.clientOut1Fill;
+            case 2 -> this.clientOut2Fill;
+            case 3 -> this.clientOut3Fill;
+            default -> 0.0F;
+        };
     }
 
     public int getProgress() {
@@ -592,8 +631,14 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
     public void handleIndustrialControl(@NotNull ServerPlayer player, int action, int value) {
         if (action == IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A) {
             this.setOperatingMode((this.operatingMode + 1) % 2);
+            if (player.containerMenu != null) {
+                player.containerMenu.broadcastChanges();
+            }
         } else if (action == IndustrialMachineControlPayload.ACTION_CYCLE_IO_PORT) {
             this.cyclePortMode(Math.abs(value), value < 0);
+            if (player.containerMenu != null) {
+                player.containerMenu.broadcastChanges();
+            }
         }
     }
 
@@ -825,14 +870,23 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
         return GCMachineStatuses.FRACTIONATING;
     }
 
+    private static @NotNull String fluidPathOf(@NotNull FluidResourceSlot slot) {
+        if (slot.isEmpty() || slot.getResource() == null || slot.getResource() == Fluids.EMPTY) {
+            return "";
+        }
+        return BuiltInRegistries.FLUID.getKey(slot.getResource()).getPath();
+    }
+
     @Override
     protected int computeDisplayInventoryHash() {
         int h = this.activeCryo ? 1 : 0;
         h = 31 * h + this.operatingMode;
         h = 31 * h + this.planetCode;
-        h = 31 * h + (int) (this.fluidStorage().slot(GAS_INPUT_TANK).getAmount() / 2000L);
-        h = 31 * h + (int) (this.fluidStorage().slot(OUTPUT_TANK_0).getAmount() / 2000L);
-        h = 31 * h + (int) (this.fluidStorage().slot(OUTPUT_TANK_1).getAmount() / 2000L);
+        for (int i = GAS_INPUT_TANK; i <= OUTPUT_TANK_3; i++) {
+            FluidResourceSlot s = this.fluidStorage().slot(i);
+            h = 31 * h + (int) (s.getAmount() / 2000L);
+            h = 31 * h + (s.getResource() != null ? System.identityHashCode(s.getResource()) : 0);
+        }
         h = 31 * h + this.packedPortModes;
         return h;
     }
@@ -846,9 +900,18 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
         FluidResourceSlot in = this.fluidStorage().slot(GAS_INPUT_TANK);
         FluidResourceSlot o0 = this.fluidStorage().slot(OUTPUT_TANK_0);
         FluidResourceSlot o1 = this.fluidStorage().slot(OUTPUT_TANK_1);
+        FluidResourceSlot o2 = this.fluidStorage().slot(OUTPUT_TANK_2);
+        FluidResourceSlot o3 = this.fluidStorage().slot(OUTPUT_TANK_3);
         tag.putFloat("InFill", in.getCapacity() > 0L ? (float) in.getAmount() / (float) in.getCapacity() : 0.0F);
         tag.putFloat("O0Fill", o0.getCapacity() > 0L ? (float) o0.getAmount() / (float) o0.getCapacity() : 0.0F);
         tag.putFloat("O1Fill", o1.getCapacity() > 0L ? (float) o1.getAmount() / (float) o1.getCapacity() : 0.0F);
+        tag.putFloat("O2Fill", o2.getCapacity() > 0L ? (float) o2.getAmount() / (float) o2.getCapacity() : 0.0F);
+        tag.putFloat("O3Fill", o3.getCapacity() > 0L ? (float) o3.getAmount() / (float) o3.getCapacity() : 0.0F);
+        tag.putString("InFl", fluidPathOf(in));
+        tag.putString("O0Fl", fluidPathOf(o0));
+        tag.putString("O1Fl", fluidPathOf(o1));
+        tag.putString("O2Fl", fluidPathOf(o2));
+        tag.putString("O3Fl", fluidPathOf(o3));
     }
 
     @Override
@@ -860,6 +923,13 @@ public class CryogenicGasPlantBlockEntity extends AbstractIndustrialMultiblockBl
         this.clientInputFill = tag.getFloat("InFill");
         this.clientOut0Fill = tag.getFloat("O0Fill");
         this.clientOut1Fill = tag.getFloat("O1Fill");
+        this.clientOut2Fill = tag.getFloat("O2Fill");
+        this.clientOut3Fill = tag.getFloat("O3Fill");
+        this.clientInFluid = tag.getString("InFl");
+        this.clientOut0Fluid = tag.getString("O0Fl");
+        this.clientOut1Fluid = tag.getString("O1Fl");
+        this.clientOut2Fluid = tag.getString("O2Fl");
+        this.clientOut3Fluid = tag.getString("O3Fl");
     }
 
     @Override

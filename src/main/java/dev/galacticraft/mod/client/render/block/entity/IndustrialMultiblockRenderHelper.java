@@ -68,6 +68,60 @@ public final class IndustrialMultiblockRenderHelper {
     public static final ResourceLocation SPRITE_WATER = ResourceLocation.withDefaultNamespace("block/water_still");
     public static final ResourceLocation SPRITE_HYDROGEN = Constant.id("block/fluid/liquid_hydrogen_still");
     public static final ResourceLocation SPRITE_OXYGEN = Constant.id("block/fluid/liquid_oxygen_still");
+    public static final ResourceLocation SPRITE_METHANE = Constant.id("block/fluid/liquid_methane_still");
+    public static final ResourceLocation SPRITE_NITROGEN = Constant.id("block/fluid/liquid_nitrogen_still");
+    public static final ResourceLocation SPRITE_HELIUM = Constant.id("block/fluid/liquid_helium_still");
+    public static final ResourceLocation SPRITE_ARGON = Constant.id("block/fluid/liquid_argon_still");
+    public static final ResourceLocation SPRITE_KRYPTON = Constant.id("block/fluid/liquid_krypton_still");
+    public static final ResourceLocation SPRITE_XENON = Constant.id("block/fluid/liquid_xenon_still");
+    public static final ResourceLocation SPRITE_N2O4 = Constant.id("block/fluid/liquid_n2o4_still");
+    public static final ResourceLocation SPRITE_MONOPROPELLANT = Constant.id("block/fluid/monopropellant_still");
+    public static final ResourceLocation SPRITE_SULFURIC_ACID = Constant.id("block/fluid/sulfuric_acid_still");
+
+    public record FluidVisual(@NotNull ResourceLocation sprite, float r, float g, float b) {
+    }
+
+    private static final FluidVisual VIS_WATER = new FluidVisual(SPRITE_WATER, 0.24F, 0.62F, 1.00F);
+    private static final FluidVisual VIS_OXYGEN = new FluidVisual(SPRITE_OXYGEN, 0.42F, 0.86F, 1.00F);
+    private static final FluidVisual VIS_HYDROGEN = new FluidVisual(SPRITE_HYDROGEN, 0.86F, 0.96F, 1.00F);
+    private static final FluidVisual VIS_METHANE = new FluidVisual(SPRITE_METHANE, 0.96F, 0.72F, 0.28F);
+    private static final FluidVisual VIS_NITROGEN = new FluidVisual(SPRITE_NITROGEN, 0.56F, 0.74F, 0.98F);
+    private static final FluidVisual VIS_HELIUM = new FluidVisual(SPRITE_HELIUM, 0.98F, 0.86F, 0.52F);
+    private static final FluidVisual VIS_ARGON = new FluidVisual(SPRITE_ARGON, 0.76F, 0.56F, 0.98F);
+    private static final FluidVisual VIS_KRYPTON = new FluidVisual(SPRITE_KRYPTON, 0.62F, 0.92F, 0.76F);
+    private static final FluidVisual VIS_XENON = new FluidVisual(SPRITE_XENON, 0.44F, 0.68F, 1.00F);
+    private static final FluidVisual VIS_N2O4 = new FluidVisual(SPRITE_N2O4, 0.92F, 0.36F, 0.16F);
+    private static final FluidVisual VIS_MONOPROP = new FluidVisual(SPRITE_MONOPROPELLANT, 0.98F, 0.78F, 0.24F);
+    private static final FluidVisual VIS_SULFURIC = new FluidVisual(SPRITE_SULFURIC_ACID, 0.78F, 0.96F, 0.24F);
+    private static final FluidVisual VIS_CO2 = new FluidVisual(SPRITE_NITROGEN, 0.78F, 0.82F, 0.86F);
+    private static final FluidVisual VIS_FUEL = new FluidVisual(SPRITE_RP1_FUEL, 0.96F, 0.68F, 0.18F);
+    private static final FluidVisual VIS_OIL = new FluidVisual(SPRITE_CRUDE_OIL, 0.22F, 0.20F, 0.22F);
+
+    /**
+     * Zero-alloc resolver mapping a synced fluid registry path (e.g. {@code "liquid_oxygen"}, {@code "methane"},
+     * {@code "water"}) to its vivid opaque {@link FluidVisual} sprite and tint.
+     */
+    public static @NotNull FluidVisual resolveFluidVisual(@NotNull String fluidPath) {
+        if (fluidPath.isEmpty()) {
+            return VIS_OXYGEN;
+        }
+        if (fluidPath.contains("water")) return VIS_WATER;
+        if (fluidPath.contains("hydrogen") || fluidPath.contains("deuterium")) return VIS_HYDROGEN;
+        if (fluidPath.contains("oxygen")) return VIS_OXYGEN;
+        if (fluidPath.contains("methane")) return VIS_METHANE;
+        if (fluidPath.contains("carbon_dioxide") || fluidPath.contains("co2")) return VIS_CO2;
+        if (fluidPath.contains("n2o4") || fluidPath.contains("nitrogen_dioxide") || fluidPath.contains("tetroxide")) return VIS_N2O4;
+        if (fluidPath.contains("nitrogen")) return VIS_NITROGEN;
+        if (fluidPath.contains("helium")) return VIS_HELIUM;
+        if (fluidPath.contains("argon")) return VIS_ARGON;
+        if (fluidPath.contains("krypton")) return VIS_KRYPTON;
+        if (fluidPath.contains("xenon")) return VIS_XENON;
+        if (fluidPath.contains("monoprop") || fluidPath.contains("hydrazine")) return VIS_MONOPROP;
+        if (fluidPath.contains("sulfuric")) return VIS_SULFURIC;
+        if (fluidPath.contains("oil")) return VIS_OIL;
+        if (fluidPath.contains("fuel")) return VIS_FUEL;
+        return VIS_OXYGEN;
+    }
 
     private IndustrialMultiblockRenderHelper() {
     }
