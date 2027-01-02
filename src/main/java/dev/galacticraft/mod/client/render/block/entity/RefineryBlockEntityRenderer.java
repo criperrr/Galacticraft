@@ -126,43 +126,45 @@ public class RefineryBlockEntityRenderer implements BlockEntityRenderer<Refinery
             }
         }
 
-        // 1. Lower Octagonal Borosilicate Chamber: Crude Oil live fill + rippling meniscus (strictly empty at 0%)
+        // 1. Lower Octagonal Borosilicate Chamber: Opaque Animated Crude Oil live fill (strictly empty at 0%)
+        //    Uses real BLOCK_ATLAS crude_oil_still sprite in entitySolid -> unmistakable glossy black petroleum behind glass!
         //    Tower center: (21.2/16 = 1.325, 16.4/16 = 1.025), inner half-width ~0.38b, Y: 0.16..0.81
         if (oilFill > 0.01F) {
             float oilWave = active ? (Mth.sin(t * 1.9F) * 0.008F) : 0.0F;
-            float topY = Mth.clamp(0.16F + oilFill * 0.64F + oilWave, 0.175F, 0.805F);
-            var oilVc = buffer.getBuffer(RenderType.entityTranslucent(IndustrialMultiblockRenderHelper.TEX_GLASS));
-            IndustrialMultiblockRenderHelper.drawBox(
-                    poseStack, oilVc,
+            float topY = Mth.clamp(0.16F + oilFill * 0.64F + oilWave, 0.180F, 0.805F);
+            IndustrialMultiblockRenderHelper.drawFluidBox(
+                    poseStack, buffer, IndustrialMultiblockRenderHelper.SPRITE_CRUDE_OIL,
                     0.945F, 0.16F, 0.645F, 1.705F, topY, 1.405F,
-                    packedLight, 0.13F, 0.11F, 0.10F, 0.86F
+                    packedLight, 1.0F, 1.0F, 1.0F
             );
-            // Subtle warm hydrocarbon surface meniscus rim
+            // Warm dark-hydrocarbon surface meniscus rim so the oil level reads sharply at a glance
+            var oilRimVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_CONCRETE));
             IndustrialMultiblockRenderHelper.drawBox(
-                    poseStack, oilVc,
-                    0.950F, Math.max(0.162F, topY - 0.016F), 0.650F, 1.700F, topY + 0.004F, 1.400F,
-                    packedLight, 0.34F, 0.25F, 0.16F, 0.72F
+                    poseStack, oilRimVc,
+                    0.942F, Math.max(0.162F, topY - 0.020F), 0.642F, 1.708F, topY + 0.004F, 1.408F,
+                    packedLight, 0.24F, 0.19F, 0.15F, 1.0F
             );
         }
 
-        // 2. Upper Octagonal Borosilicate Chamber: Clean Golden RP-1 Fuel live fill (neutral TEX_GLASS — zero stripes, zero cyan cast!)
+        // 2. Upper Octagonal Borosilicate Chamber: Opaque Animated Golden RP-1 Fuel live fill (zero stripes, zero wash-out!)
+        //    Uses real BLOCK_ATLAS fuel_still sprite in entitySolid -> unmistakable rich aviation-kerosene gold!
         //    Y: 1.015..1.655
         if (fuelFill > 0.01F) {
             float wave = active ? (Mth.sin(t * 1.6F) * 0.010F) : 0.0F;
-            float topY = Mth.clamp(1.015F + fuelFill * 0.625F + wave, 1.030F, 1.650F);
-            var fuelVc = buffer.getBuffer(RenderType.entityTranslucent(IndustrialMultiblockRenderHelper.TEX_GLASS));
-            IndustrialMultiblockRenderHelper.drawBox(
-                    poseStack, fuelVc,
+            float topY = Mth.clamp(1.015F + fuelFill * 0.625F + wave, 1.035F, 1.650F);
+            IndustrialMultiblockRenderHelper.drawFluidBox(
+                    poseStack, buffer, IndustrialMultiblockRenderHelper.SPRITE_RP1_FUEL,
                     0.945F, 1.015F, 0.645F, 1.705F, topY, 1.405F,
                     active ? LightTexture.FULL_BRIGHT : packedLight,
-                    1.00F, 0.74F, 0.14F, 0.78F
+                    1.0F, 0.96F, 0.88F
             );
-            // Rippling bright golden meniscus highlight
+            // Crisp bright golden meniscus collar on top of the RP-1 column
+            var fuelRimVc = buffer.getBuffer(RenderType.entitySolid(IndustrialMultiblockRenderHelper.TEX_CONCRETE));
             IndustrialMultiblockRenderHelper.drawBox(
-                    poseStack, fuelVc,
-                    0.950F, Math.max(1.018F, topY - 0.018F), 0.650F, 1.700F, topY + 0.006F, 1.400F,
+                    poseStack, fuelRimVc,
+                    0.942F, Math.max(1.018F, topY - 0.020F), 0.642F, 1.708F, topY + 0.006F, 1.408F,
                     active ? LightTexture.FULL_BRIGHT : packedLight,
-                    1.00F, 0.90F, 0.36F, 0.88F
+                    1.00F, 0.86F, 0.26F, 1.0F
             );
         }
 
