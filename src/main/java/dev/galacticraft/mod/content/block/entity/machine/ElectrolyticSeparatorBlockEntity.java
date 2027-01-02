@@ -128,21 +128,21 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
     public static final List<SubZoneDefinition> SUB_ZONES = List.of(
             new SubZoneDefinition(
                     ZONE_CELLS,
-                    new AABB(0.10, 0.25, 0.12, 1.45, 0.96, 0.88),
+                    new AABB(0.65, 0.16, 0.10, 1.96, 0.96, 0.90),
                     SubZoneDefinition.Role.CRADLE,
                     "subzone.galacticraft.electrolytic_separator.cells",
                     "subzone.galacticraft.electrolytic_separator.cells.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CURRENT_SWITCH,
-                    new AABB(1.48, 0.50, 0.00, 1.92, 0.94, 0.45),
+                    new AABB(0.05, 0.52, 0.00, 0.64, 0.94, 0.42),
                     SubZoneDefinition.Role.LEVER,
                     "subzone.galacticraft.electrolytic_separator.switch",
                     "subzone.galacticraft.electrolytic_separator.switch.hint"
             ),
             new SubZoneDefinition(
                     ZONE_CONTROL_PANEL,
-                    new AABB(1.45, 0.18, 0.00, 1.98, 0.50, 0.45),
+                    new AABB(0.05, 0.16, 0.00, 0.64, 0.52, 0.42),
                     SubZoneDefinition.Role.PANEL,
                     "subzone.galacticraft.electrolytic_separator.panel",
                     "subzone.galacticraft.electrolytic_separator.panel.hint"
@@ -152,35 +152,35 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
     private static final StorageSpec SPEC = StorageSpec.of(
             MachineItemStorage.spec(
                     ItemResourceSlot.builder(TransferType.TRANSFER)
-                            .pos(5, 76)
+                            .pos(8, 76)
                             .capacity(1)
                             .filter(ResourceFilters.CAN_EXTRACT_ENERGY)
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.ENERGY)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(25, 76)
+                            .pos(30, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canExtractFluid(Fluids.WATER))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.INPUT)
-                            .pos(44, 97)
+                            .pos(54, 107)
                             .filter((item, components) -> item == GCBlocks.DENSE_ICE.asItem()
                                     || item == Items.BLUE_ICE
                                     || item == Items.PACKED_ICE
                                     || item == Items.ICE),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(156, 76)
+                            .pos(160, 76)
                             .capacity(1)
                             .filter((item, components) -> ResourceFilters.canInsertFluid(GCFluids.LIQUID_HYDROGEN).test(item, components)
                                     || ResourceFilters.canInsertFluid(Gases.HYDROGEN).test(item, components))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(180, 76)
+                            .pos(188, 76)
                             .capacity(1)
                             .filter((item, components) -> ResourceFilters.canInsertFluid(GCFluids.LIQUID_OXYGEN).test(item, components)
                                     || ResourceFilters.canInsertFluid(Gases.OXYGEN).test(item, components))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET)),
                     ItemResourceSlot.builder(TransferType.PROCESSING)
-                            .pos(204, 76)
+                            .pos(216, 76)
                             .capacity(1)
                             .filter(ResourceFilters.canInsertFluid(Gases.DEUTERIUM))
                             .icon(Pair.of(InventoryMenu.BLOCK_ATLAS, Constant.SlotSprite.BUCKET))
@@ -192,22 +192,22 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
             ),
             MachineFluidStorage.spec(
                     FluidResourceSlot.builder(TransferType.INPUT)
-                            .pos(25, 22)
+                            .pos(30, 22)
                             .height(48)
                             .capacity(TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Fluids.WATER)),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(156, 22)
+                            .pos(160, 22)
                             .height(48)
                             .capacity(TANK_CAPACITY)
                             .filter((fluid, components) -> fluid == GCFluids.LIQUID_HYDROGEN || fluid == Gases.HYDROGEN),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(180, 22)
+                            .pos(188, 22)
                             .height(48)
                             .capacity(TANK_CAPACITY)
                             .filter((fluid, components) -> fluid == GCFluids.LIQUID_OXYGEN || fluid == Gases.OXYGEN),
                     FluidResourceSlot.builder(TransferType.OUTPUT)
-                            .pos(204, 22)
+                            .pos(216, 22)
                             .height(48)
                             .capacity(TANK_CAPACITY)
                             .filter(ResourceFilters.ofResource(Gases.DEUTERIUM))
@@ -403,9 +403,15 @@ public class ElectrolyticSeparatorBlockEntity extends MachineBlockEntity
         if (action == IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE) {
             this.currentEnabled = !this.currentEnabled;
             this.syncImmediately();
+            if (player.containerMenu != null) {
+                player.containerMenu.broadcastChanges();
+            }
         } else if (action == IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A) {
             this.outputPhase = (this.outputPhase + 1) % 2;
             this.syncImmediately();
+            if (player.containerMenu != null) {
+                player.containerMenu.broadcastChanges();
+            }
         }
     }
 

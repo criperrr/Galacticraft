@@ -46,7 +46,14 @@ public class ElectrolyticSeparatorMenu extends MachineMenu<ElectrolyticSeparator
     }
 
     public ElectrolyticSeparatorMenu(int syncId, @NotNull Inventory inventory, @NotNull BlockPos pos) {
-        super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, inventory, pos, 32, 128);
+        super(GCMenuTypes.ELECTROLYTIC_SEPARATOR, syncId, inventory, pos, 41, 140);
+        if (this.be != null) {
+            this.currentEnabled = this.be.isCurrentEnabled() ? 1 : 0;
+            this.outputPhase = this.be.getOutputPhase();
+            this.electrodeAmps = this.be.getElectrodeAmps();
+            this.progress = this.be.getProgress();
+            this.maxProgress = Math.max(1, this.be.getMaxProgress());
+        }
     }
 
     @Override
@@ -79,4 +86,12 @@ public class ElectrolyticSeparatorMenu extends MachineMenu<ElectrolyticSeparator
     public int getCellVoltageMv() { return this.cellVoltageMv; }
     public boolean isCurrentEnabled() { return this.currentEnabled != 0; }
     public int getOutputPhase() { return this.outputPhase; }
+
+    public void setClientCurrentEnabled(boolean enabled) {
+        this.currentEnabled = enabled ? 1 : 0;
+    }
+
+    public void setClientOutputPhase(int phase) {
+        this.outputPhase = phase;
+    }
 }
