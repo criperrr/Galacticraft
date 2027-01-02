@@ -138,15 +138,20 @@ public class CryogenicGasPlantBlockEntityRenderer implements BlockEntityRenderer
         // =========================================================================
         // 1. FIVE DEDICATED OPAQUE FLUID COLUMNS — EXACT 1:1 GUI ORDER (Left -> Right)
         //    [Tank 0: Gas Feed (+X)] -> [Cold Box Coils] -> [O0][O1][O2][O3] (-X)
+        //    Gases accumulate TOP-DOWN; cryogenic liquids pool BOTTOM-UP!
         // =========================================================================
         float inFill = Mth.clamp(be.getClientInputFill(), 0.0F, 1.0F);
         if (inFill > 0.01F) {
+            String inPath = be.getClientInFluid();
+            boolean gas = IndustrialMultiblockRenderHelper.isGasFluidPath(inPath);
             float wave = active ? (Mth.sin(time * 0.22F) * 0.008F) : 0.0F;
-            float topY = Mth.clamp(0.935F + inFill * 0.765F + wave, 0.960F, 1.705F);
-            var vis = IndustrialMultiblockRenderHelper.resolveFluidVisual(be.getClientInFluid());
+            float span = Mth.clamp(inFill * 0.765F + wave, 0.025F, 0.770F);
+            float y0 = gas ? (1.705F - span) : 0.935F;
+            float y1 = gas ? 1.705F : (0.935F + span);
+            var vis = IndustrialMultiblockRenderHelper.resolveFluidVisual(inPath);
             IndustrialMultiblockRenderHelper.drawFluidBox(
                     poseStack, buffer, vis.sprite(),
-                    1.462F, 0.935F, 0.340F, 1.688F, topY, 0.610F,
+                    1.462F, y0, 0.340F, 1.688F, y1, 0.610F,
                     sightLight, vis.r(), vis.g(), vis.b()
             );
         }
@@ -157,12 +162,16 @@ public class CryogenicGasPlantBlockEntityRenderer implements BlockEntityRenderer
             if (fill > 0.01F) {
                 anyOutFilled = true;
                 float cx = OUTPUT_DEWAR_CX[i];
+                String outPath = be.getClientOutFluid(i);
+                boolean gas = IndustrialMultiblockRenderHelper.isGasFluidPath(outPath);
                 float wave = active ? (Mth.sin(time * 0.24F + i * 1.1F) * 0.007F) : 0.0F;
-                float topY = Mth.clamp(0.935F + fill * 0.755F + wave, 0.958F, 1.695F);
-                var vis = IndustrialMultiblockRenderHelper.resolveFluidVisual(be.getClientOutFluid(i));
+                float span = Mth.clamp(fill * 0.755F + wave, 0.023F, 0.760F);
+                float y0 = gas ? (1.695F - span) : 0.935F;
+                float y1 = gas ? 1.695F : (0.935F + span);
+                var vis = IndustrialMultiblockRenderHelper.resolveFluidVisual(outPath);
                 IndustrialMultiblockRenderHelper.drawFluidBox(
                         poseStack, buffer, vis.sprite(),
-                        cx - 0.068F, 0.935F, 0.445F, cx + 0.068F, topY, 0.630F,
+                        cx - 0.068F, y0, 0.445F, cx + 0.068F, y1, 0.630F,
                         active ? LightTexture.FULL_BRIGHT : sightLight,
                         vis.r(), vis.g(), vis.b()
                 );

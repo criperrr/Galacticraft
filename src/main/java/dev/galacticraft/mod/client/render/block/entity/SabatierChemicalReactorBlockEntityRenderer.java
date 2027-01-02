@@ -317,12 +317,15 @@ public class SabatierChemicalReactorBlockEntityRenderer implements BlockEntityRe
         if (fill <= 0.01F) {
             return;
         }
+        boolean gas = IndustrialMultiblockRenderHelper.isGasFluidPath(fluidPath);
         float wave = active ? (Mth.sin(time * 0.22F + phaseOffset) * 0.007F) : 0.0F;
-        float topY = Mth.clamp(0.935F + fill * 0.755F + wave, 0.958F, 1.695F);
+        float span = Mth.clamp(fill * 0.755F + wave, 0.023F, 0.760F);
+        float y0 = gas ? (1.695F - span) : 0.935F;
+        float y1 = gas ? 1.695F : (0.935F + span);
         var vis = IndustrialMultiblockRenderHelper.resolveFluidVisual(fluidPath);
         IndustrialMultiblockRenderHelper.drawFluidBox(
                 poseStack, buffer, vis.sprite(),
-                cx - 0.098F, 0.935F, 0.405F, cx + 0.098F, topY, 0.645F,
+                cx - 0.098F, y0, 0.405F, cx + 0.098F, y1, 0.645F,
                 light, vis.r(), vis.g(), vis.b()
         );
     }

@@ -123,6 +123,26 @@ public final class IndustrialMultiblockRenderHelper {
         return VIS_OXYGEN;
     }
 
+    /**
+     * Returns {@code true} when {@code fluidPath} represents a gaseous fluid (accumulates top-down in
+     * sight-glass columns), and {@code false} for liquids (pool bottom-up).
+     */
+    public static boolean isGasFluidPath(@NotNull String fluidPath) {
+        if (fluidPath.isEmpty()) {
+            return false;
+        }
+        if (fluidPath.startsWith("liquid_")
+                || (fluidPath.contains("water") && !fluidPath.contains("vapor"))
+                || fluidPath.contains("oil")
+                || fluidPath.contains("fuel")
+                || fluidPath.contains("acid")
+                || fluidPath.contains("monoprop")
+                || fluidPath.contains("lava")) {
+            return false;
+        }
+        return true;
+    }
+
     private IndustrialMultiblockRenderHelper() {
     }
 
