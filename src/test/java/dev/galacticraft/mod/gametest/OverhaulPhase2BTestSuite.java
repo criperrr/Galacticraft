@@ -843,4 +843,43 @@ public final class OverhaulPhase2BTestSuite implements FabricGameTest {
             diffData.setDifficulty(originalDiff);
         }
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void testElectrolyticSeparatorControlSyncAndMenu(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 2, 1);
+        helper.setBlock(pos, GCBlocks.ELECTROLYTIC_SEPARATOR);
+        ElectrolyticSeparatorBlockEntity be = helper.getBlockEntity(pos);
+        ServerPlayer player = createRealPlayer(helper.getLevel(), "gc5_elec_ctrl", GameType.CREATIVE);
+
+        var menu = new dev.galacticraft.mod.screen.ElectrolyticSeparatorMenu(1, player, be);
+        menu.registerData(menu.getData());
+
+        helper.assertTrue(be.isCurrentEnabled(), "Electrolytic Separator must start with DC breaker enabled");
+        helper.assertTrue(be.getOutputPhase() == ElectrolyticSeparatorBlockEntity.OUTPUT_PHASE_LIQUID,
+                "Electrolytic Separator must start in CRYO liquid phase");
+
+        // Toggle phase (CRYO -> GAS) and power (ON -> OFF) through real C2S control handler
+        be.handleIndustrialControl(player, dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload.ACTION_CYCLE_MODE_A, 0);
+        be.handleIndustrialControl(player, dev.galacticraft.mod.network.c2s.IndustrialMachineControlPayload.ACTION_TOGGLE_ACTIVE, 0);
+
+        helper.assertTrue(be.getOutputPhase() == ElectrolyticSeparatorBlockEntity.OUTPUT_PHASE_GAS,
+                "ACTION_CYCLE_MODE_A must toggle output phase to GAS");
+        helper.assertFalse(be.isCurrentEnabled(),
+                "ACTION_TOGGLE_ACTIVE must toggle DC breaker OFF");
+
+        // Verify update tag round-trip preserves control state for client BE & BER
+        var tag = be.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertFalse(tag.getBoolean("CurrEnabled"), "UpdateTag must carry CurrEnabled=false");
+        helper.assertTrue(tag.getInt("OutPhase") == ElectrolyticSeparatorBlockEntity.OUTPUT_PHASE_GAS,
+                "UpdateTag must carry OutPhase=GAS");
+
+        // Verify MenuData initial + delta serialization succeeds without index/codec mismatch
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        menu.getData().synchronizeInitial(buf);
+        helper.assertTrue(buf.readableBytes() > 0, "ElectrolyticSeparatorMenu MenuData must serialize initial state");
+        buf.release();
+
+        helper.succeed();
+    }
 }
